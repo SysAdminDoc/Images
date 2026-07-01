@@ -1637,6 +1637,18 @@ Details written to:
   <data name="SettingsConfirmRecycleBinDescription" xml:space="preserve">
     <value>Turn this back on if you used 'don't ask again' on the delete confirmation.</value>
   </data>
+  <data name="SettingsSiblingFolderTitle" xml:space="preserve">
+    <value>Sibling folder auto-switch</value>
+  </data>
+  <data name="SettingsSiblingFolderDescription" xml:space="preserve">
+    <value>When reaching the last or first image in a folder, continue into the next or previous sibling folder instead of wrapping.</value>
+  </data>
+  <data name="SettingsSiblingFolderOnStatus" xml:space="preserve">
+    <value>Sibling folder auto-switch enabled. Navigation continues into adjacent folders.</value>
+  </data>
+  <data name="SettingsSiblingFolderOffStatus" xml:space="preserve">
+    <value>Sibling folder auto-switch disabled. Navigation wraps within the current folder.</value>
+  </data>
   <data name="SettingsSectionAccessibility" xml:space="preserve">
     <value>Accessibility</value>
   </data>
