@@ -65,16 +65,16 @@ public sealed class SupportBundleServiceTests
     public void SanitizeText_RedactsRootedPathsWithoutRemovingDiagnosticCopy()
     {
         var text = """
-            opened C:\Users\MATTHE~1\Pictures\a,b.jpg
-            uri file:///C:/Users/Matthew%20Parker/Pictures/a.jpg
+            opened C:\Users\JANEDO~1\Pictures\a,b.jpg
+            uri file:///C:/Users/Jane%20Doe/Pictures/a.jpg
             slash C:/Users/Somebody/Pictures/a.jpg
             status decoder=Magick.NET exit=7
             """;
 
         var redacted = SupportBundleService.SanitizeText(text);
 
-        Assert.DoesNotContain("MATTHE~1", redacted, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Matthew%20Parker", redacted, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("JANEDO~1", redacted, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Jane%20Doe", redacted, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Somebody", redacted, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("a,b.jpg", redacted, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(3, redacted.Split("%PATH%").Length - 1);
