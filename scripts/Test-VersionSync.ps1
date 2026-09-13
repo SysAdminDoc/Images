@@ -58,8 +58,9 @@ if ($installer -notmatch [regex]::Escape("#define MyAppVersion `"$Version`"")) {
 
 $readme = Get-Content -Raw -LiteralPath (Resolve-RepoPath "README.md")
 if ($readme -notmatch [regex]::Escape("version-$Version-") -or
-    $readme -notmatch [regex]::Escape("MyAppVersion=$Version")) {
-    throw "README version badge or installer command is not synced to '$Version'."
+    $readme -notmatch [regex]::Escape("Images-v$Version-setup-win-x64.exe") -or
+    $readme -notmatch [regex]::Escape("Images-v$Version-win-x64.zip")) {
+    throw "README version badge or download links are not synced to '$Version'."
 }
 
 Write-Host "Version sync validated for $Version."
