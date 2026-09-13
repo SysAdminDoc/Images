@@ -71,7 +71,7 @@ Desktop.ini
 *.orig
 *.tmp
 
-## AI agent working files — never commit
+## Local working notes, never commit
 CLAUDE.md
 AGENTS.md
 CODEX_CHANGELOG.md
@@ -81,15 +81,15 @@ CODEX_CHANGELOG.md
 ## Factory loop working state
 .factory/
 
-## Internal briefs — not public
+## Internal briefs, not public
 assets/logo-prompt.md
 Images-*.zip
 
-# AI artifacts
+# Generated working artifacts
 .ai/
 PROJECT_CONTEXT.md
 CONTINUATION_PROMPT.md
 RESEARCH_FEATURE_PLAN*.md
 
-# AI config
+# Local tool config
 .codex/

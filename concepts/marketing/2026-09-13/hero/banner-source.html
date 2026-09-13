@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { width: 1600px; height: 400px; margin: 0; overflow: hidden; }
+    body {
+      display: flex;
+      align-items: center;
+      padding: 0 112px;
+      color: #f8fafc;
+      font-family: "Segoe UI Variable Display", "Segoe UI", Arial, sans-serif;
+      background:
+        radial-gradient(circle at 78% 20%, rgba(34,211,238,.18), transparent 35%),
+        radial-gradient(circle at 58% 120%, rgba(139,92,246,.18), transparent 42%),
+        linear-gradient(135deg, #0b1220, #070b14 67%);
+    }
+    body::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: linear-gradient(rgba(255,255,255,.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.02) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: linear-gradient(90deg, transparent, #000 50%, transparent);
+    }
+    img { width: 176px; height: 176px; filter: drop-shadow(0 24px 48px rgba(0,0,0,.42)); }
+    .copy { z-index: 1; margin-left: 42px; padding-left: 42px; border-left: 1px solid rgba(103,232,249,.27); }
+    .name { font-size: 76px; line-height: 1; font-weight: 780; letter-spacing: -.055em; }
+    .tagline { margin-top: 16px; color: #b8c4d7; font-size: 27px; letter-spacing: -.02em; }
+    .label { position: absolute; right: 110px; top: 62px; color: #67e8f9; font-size: 13px; font-weight: 750; letter-spacing: .17em; }
+    .rule { position: absolute; right: 112px; bottom: 65px; width: 390px; height: 2px; background: linear-gradient(90deg, transparent, #4f8cff, #a855f7); }
+  </style>
+</head>
+<body>
+  <img src="../../../../assets/marketing/brand-mark.svg" alt="">
+  <div class="copy">
+    <div class="name">Images</div>
+    <div class="tagline">See the shot. Name the file.</div>
+  </div>
+  <div class="label">WINDOWS IMAGE WORKSPACE</div>
+  <div class="rule"></div>
+</body>
+</html>

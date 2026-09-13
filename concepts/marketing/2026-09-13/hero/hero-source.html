@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Images marketing hero</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { width: 1600px; height: 900px; margin: 0; overflow: hidden; }
+    body {
+      color: #f7f9ff;
+      font-family: "Segoe UI Variable Display", "Segoe UI", Arial, sans-serif;
+      background:
+        radial-gradient(circle at 77% 27%, rgba(34, 211, 238, .15), transparent 31%),
+        radial-gradient(circle at 60% 89%, rgba(139, 92, 246, .13), transparent 36%),
+        linear-gradient(135deg, #0b1220 0%, #070b14 55%, #080c18 100%);
+    }
+    body::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,.018) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.018) 1px, transparent 1px);
+      background-size: 56px 56px;
+      mask-image: linear-gradient(90deg, rgba(0,0,0,.55), transparent 78%);
+    }
+    .orb {
+      position: absolute;
+      right: -130px;
+      top: -190px;
+      width: 620px;
+      height: 620px;
+      border: 1px solid rgba(96, 165, 250, .12);
+      border-radius: 50%;
+      box-shadow: 0 0 140px rgba(34, 211, 238, .08) inset;
+    }
+    .left {
+      position: absolute;
+      z-index: 2;
+      left: 68px;
+      top: 66px;
+      width: 468px;
+    }
+    .lockup { display: flex; align-items: center; gap: 17px; }
+    .mark {
+      width: 68px;
+      height: 68px;
+      filter: drop-shadow(0 14px 28px rgba(0,0,0,.35));
+    }
+    .eyebrow {
+      color: #67e8f9;
+      font-size: 13px;
+      font-weight: 750;
+      letter-spacing: .17em;
+    }
+    .name {
+      margin-top: 4px;
+      font-size: 25px;
+      font-weight: 760;
+      letter-spacing: -.02em;
+    }
+    h1 {
+      margin: 72px 0 24px;
+      max-width: 460px;
+      font-size: 66px;
+      line-height: .99;
+      letter-spacing: -.055em;
+      font-weight: 770;
+    }
+    .copy {
+      margin: 0;
+      max-width: 438px;
+      color: #c6cfdf;
+      font-size: 21px;
+      line-height: 1.48;
+      letter-spacing: -.012em;
+    }
+    .pills {
+      display: grid;
+      grid-template-columns: max-content max-content;
+      gap: 11px;
+      margin-top: 36px;
+    }
+    .pill {
+      padding: 10px 15px 11px;
+      color: #eaf0fb;
+      font-size: 14px;
+      font-weight: 650;
+      border: 1px solid rgba(103, 232, 249, .27);
+      border-radius: 999px;
+      background: rgba(18, 29, 50, .68);
+      box-shadow: 0 8px 28px rgba(0,0,0,.18);
+    }
+    .stage {
+      position: absolute;
+      z-index: 1;
+      left: 584px;
+      top: 112px;
+      width: 962px;
+    }
+    .window {
+      padding: 7px;
+      overflow: hidden;
+      border: 1px solid rgba(139, 190, 255, .32);
+      border-radius: 22px;
+      background: rgba(19, 30, 51, .88);
+      box-shadow:
+        0 36px 90px rgba(0,0,0,.52),
+        0 0 70px rgba(34, 211, 238, .08);
+    }
+    .chrome {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      height: 29px;
+      padding: 0 11px;
+      border-bottom: 1px solid rgba(255,255,255,.07);
+      background: #101827;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #33445f; }
+    .dot:first-child { background: #22d3ee; }
+    .product {
+      margin-left: 8px;
+      color: #9aa8bd;
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+    }
+    .screenshot {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 0 0 15px 15px;
+    }
+    .feature-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin: 16px 8px 0;
+    }
+    .feature {
+      min-height: 72px;
+      padding: 14px 15px;
+      border: 1px solid rgba(255,255,255,.075);
+      border-radius: 13px;
+      background: rgba(15, 23, 39, .8);
+    }
+    .feature b {
+      display: block;
+      margin-bottom: 4px;
+      color: #f8fafc;
+      font-size: 13px;
+    }
+    .feature span { color: #8795aa; font-size: 11px; line-height: 1.35; }
+    .accent { color: #ffd166; }
+    .url {
+      position: absolute;
+      left: 70px;
+      bottom: 52px;
+      color: #7f91ad;
+      font-size: 14px;
+      letter-spacing: .01em;
+    }
+  </style>
+</head>
+<body>
+  <div class="orb"></div>
+  <section class="left">
+    <div class="lockup">
+      <img class="mark" src="../../../../assets/marketing/brand-mark.svg" alt="">
+      <div>
+        <div class="eyebrow">WINDOWS IMAGE WORKSPACE</div>
+        <div class="name">Images</div>
+      </div>
+    </div>
+    <h1>See the shot.<br>Name the file.</h1>
+    <p class="copy">A focused Windows viewer that lets you rename in place. Browse, inspect, edit, and export without losing your place.</p>
+    <div class="pills">
+      <div class="pill">Local by default</div>
+      <div class="pill">25+ formats</div>
+      <div class="pill">Color managed</div>
+      <div class="pill">No account</div>
+    </div>
+  </section>
+  <section class="stage">
+    <div class="window">
+      <div class="chrome">
+        <i class="dot"></i><i class="dot"></i><i class="dot"></i>
+        <span class="product">Images workspace</span>
+      </div>
+      <img class="screenshot" src="../../../../assets/screenshots/viewer.png" alt="Images app showing a landscape photo">
+    </div>
+    <div class="feature-row">
+      <div class="feature"><b>Rename while viewing</b><span>Keep the image and filename together.</span></div>
+      <div class="feature"><b>Folder flow</b><span>Filmstrip, gallery, sorting, and compare.</span></div>
+      <div class="feature"><b>Private tools</b><span>OCR and analysis stay on this PC.</span></div>
+      <div class="feature"><b class="accent">Safe edits</b><span>Preview changes, then save a copy.</span></div>
+    </div>
+  </section>
+  <div class="url">github.com/SysAdminDoc/Images</div>
+</body>
+</html>

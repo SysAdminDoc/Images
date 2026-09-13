@@ -6,6 +6,12 @@ All notable changes to **Images** are documented here.
 
 - The in-app face-review workbench now sends a folder through the existing batched YuNet/SFace inference path, reuses one session per model, and can cancel analysis from the workbench or when the window closes without publishing partial results.
 
+## v0.2.32 - 2026-09-13
+
+- Replaced the generic picture-frame icon with the Focus Prism identity across the app, installer, and public project assets.
+- Rebuilt the project page around a clear product promise, direct downloads, and genuine captures of the viewer and editing tools.
+- Corrected the theme contract test so High Contrast verifies the operating system's paired highlight colors instead of rejecting a valid system palette because of a rounding boundary.
+
 ## v0.2.31 - 2026-07-20
 
 - Local ML batch commands now reuse a single inference session for the whole run. `--face-cluster`, `--object-detect`, and `--orientation-suggest` previously reloaded their ONNX model once per image (`--face-cluster` loaded both a detection and a recognition model per image); they now open one session per model per batch, matching the scene/aesthetic/safety commands.
@@ -1133,7 +1139,7 @@ Security + accessibility + CI hardening plus a three-wave premium-polish pass th
 
 ### Docs
 
-- `ROADMAP.md` refreshed to v2 (2026-04-24). Seeded v1 covered viewer/editor/organizer/converter/AI/plugins; v2 adds nine cross-cutting tracks — security (S-01–S-10 incl. WIC CVE-2025-50165, libwebp CVE-2023-4863, SharpCompress zip-slip, ExifTool safe invocation, MSIX AppContainer, Wasmtime-hosted decoder spike), privacy (P-01–P-07 incl. strip-location, default-off telemetry, network-egress log panel, C2PA read/verify via `c2patool`), accessibility (A-01–A-06 incl. custom `ImageAutomationPeer`, high-contrast `SystemColors` theme, Magnifier-aware UIA events, published UIA tree), i18n/l10n (I-01–I-05 incl. Crowdin for OSS, RTL audit, `DateTimeOffset` switch), observability (O-01–O-05 incl. Serilog, opt-in Sentry, ETW decode counters, local minidump), testing (T-01–T-05 incl. `Images.Domain` pure lib + FlaUI smoke + golden-image diff), distribution (D-01–D-07 incl. winget via `WinGet Releaser`, Scoop `extras`, Microsoft Store MSIX, Azure Trusted Signing), catalog-schema strategy (SCH-01–SCH-05 — XMP sidecars authoritative, forward-only hop-don't-jump EF Core migrations), and migration-from-competing-tools (M-01–M-06 — Picasa `.picasa.ini`, Lightroom `.lrcat`, digiKam, XnView, Apple Photos, IrfanView). Refreshes AI track with Windows ML dual-path (saves ~150 MB installer on Win11 24H2+ by skipping private ORT), cjpegli export (F-03, ~35% smaller JPEG), LaMa generative erase (U-03), Copilot+ Restyle (U-04); drops HEVC-bundling (Nokia enforcement). Adds Appendix A with 220+ deduplicated source URLs so every item is traceable. Companion research filed under `docs/gap-research-report-1.md` + `docs/gap-research-report-2.md`.
+- `ROADMAP.md` was refreshed to v2 on 2026-04-24. It added cross-cutting work for security, privacy, accessibility, localization, observability, testing, distribution, catalog migration, and migration from other tools. The companion research is under `docs/gap-research-report-1.md` and `docs/gap-research-report-2.md`.
 - README architecture tree now shows `Resources/icon.ico`, `icon.svg`, `logo.png` instead of the "not yet added" placeholder.
 
 ## v0.1.1 — 2026-04-24

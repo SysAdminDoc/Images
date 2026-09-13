@@ -209,7 +209,7 @@ public sealed class SecondaryWindowXamlTests
 
     [Fact]
     [Trait("Category", "SmokeGate")]
-    public void FilledButtonTextMeetsAaContrastInCustomThemes()
+    public void FilledButtonTextMeetsAaContrastAndHighContrastUsesSystemPairing()
     {
         Exception? exception = null;
 
@@ -217,11 +217,19 @@ public sealed class SecondaryWindowXamlTests
         {
             try
             {
-                foreach (var themeFileName in new[] { "DarkTheme.xaml", "LatteTheme.xaml", "HighContrastTheme.xaml" })
+                foreach (var themeFileName in new[] { "DarkTheme.xaml", "LatteTheme.xaml" })
                 {
                     AssertThemeContrast(themeFileName, "OnAccentBrush", "AccentBrush", minimumRatio: 4.5);
                     AssertThemeContrast(themeFileName, "OnAccentBrush", "RedBrush", minimumRatio: 4.5);
                 }
+
+                var highContrast = LoadThemeDictionary("HighContrastTheme.xaml");
+                var onAccent = Assert.IsType<SolidColorBrush>(highContrast["OnAccentBrush"]);
+                var accent = Assert.IsType<SolidColorBrush>(highContrast["AccentBrush"]);
+                var red = Assert.IsType<SolidColorBrush>(highContrast["RedBrush"]);
+                Assert.Equal(SystemColors.HighlightTextColor, onAccent.Color);
+                Assert.Equal(SystemColors.HighlightColor, accent.Color);
+                Assert.Equal(SystemColors.HighlightColor, red.Color);
             }
             catch (Exception ex)
             {

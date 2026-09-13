@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="surface" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#17233d"/>
+      <stop offset="1" stop-color="#080c16"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset=".52" stop-color="#60a5fa"/>
+      <stop offset="1" stop-color="#a855f7"/>
+    </linearGradient>
+  </defs>
+  <rect x="96" y="96" width="832" height="832" rx="226" fill="url(#surface)"/>
+  <g fill="none" stroke="#3d4d6a" stroke-width="28" stroke-linecap="round">
+    <path d="M300 374v-74h92"/>
+    <path d="M724 374v-74h-92"/>
+    <path d="M300 650v74h92"/>
+    <path d="M724 650v74h-92"/>
+  </g>
+  <path d="M400 310h224v76h-65v252h65v76H400v-76h65V386h-65Z" fill="url(#mark)"/>
+  <circle cx="512" cy="512" r="38" fill="#ffd166"/>
+</svg>

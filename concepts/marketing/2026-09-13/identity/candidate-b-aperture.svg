@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="surface" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#15213a"/>
+      <stop offset="1" stop-color="#080c17"/>
+    </linearGradient>
+    <linearGradient id="iris" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2dd4bf"/>
+      <stop offset=".48" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#8b5cf6"/>
+    </linearGradient>
+  </defs>
+  <rect x="96" y="96" width="832" height="832" rx="226" fill="url(#surface)"/>
+  <circle cx="512" cy="512" r="282" fill="none" stroke="#273755" stroke-width="42"/>
+  <circle cx="512" cy="512" r="245" fill="#0b1220" stroke="url(#iris)" stroke-width="34"/>
+  <g fill="url(#iris)">
+    <path d="M512 286c73 0 139 35 181 89L541 494 512 286Z"/>
+    <path d="M708 399c37 63 40 138 16 202L545 531 708 399Z"/>
+    <path d="M708 625c-37 63-101 103-169 113L516 546 708 625Z"/>
+    <path d="M512 738c-73 0-139-35-181-89l152-119 29 208Z"/>
+    <path d="M316 625c-37-63-40-138-16-202l179 70-163 132Z"/>
+    <path d="M316 399c37-63 101-103 169-113l23 192-192-79Z"/>
+  </g>
+  <circle cx="512" cy="512" r="84" fill="#0b1020"/>
+</svg>
