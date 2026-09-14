@@ -5,6 +5,16 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-22d3ee?style=flat-square)](#requirements)
 [![.NET](https://img.shields.io/badge/.NET-10.0-a855f7?style=flat-square)](https://dotnet.microsoft.com/)
 
+<p align="center">
+  <a href="https://ko-fi.com/X8K126YVER">
+    <img height="42" src="https://storage.ko-fi.com/cdn/kofi2.png?v=3" alt="Buy me a coffee on Ko-fi" />
+  </a>
+</p>
+
+<p align="center">
+  <sub><em>If this project helps you, a coffee helps me keep working on it.</em></sub>
+</p>
+
 # Images
 
 Images is a fast Windows viewer for people who work through real folders. Open a photo, rename it beside the preview, compare nearby files, inspect metadata, and export a clean copy without bouncing between apps.
