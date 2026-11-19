@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Picasa imports write their XMP fields under the same namespace as face review and object tags.
 - The in-app face-review workbench now sends a folder through the existing batched YuNet/SFace inference path, reuses one session per model, and can cancel analysis from the workbench or when the window closes without publishing partial results.
 
 ## v0.2.32 - 2026-09-13

@@ -51,7 +51,7 @@ public sealed class PicasaImportService
     private static readonly XNamespace Lr = "http://ns.adobe.com/lightroom/1.0/";
     private static readonly XNamespace MwgRs = "http://www.metadataworkinggroup.com/schemas/regions/";
     private static readonly XNamespace StArea = "http://ns.adobe.com/xmp/sType/Area#";
-    private static readonly XNamespace Imv = "http://maven.imaging/1.0/";
+    private static readonly XNamespace Imv = "https://github.com/SysAdminDoc/Images/ns/1.0/";
 
     public PicasaImportSummary ImportFolder(
         string folderPath,

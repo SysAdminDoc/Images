@@ -111,7 +111,7 @@ Target use: auto-tag photos with COCO 80 classes (cat/dog/car/person/…) → po
 
 **darktable** is the reference OSS implementation — every edit stored in `image.ext.xmp` alongside the RAW, synchronized automatically, full edit history reconstructible. RawTherapee uses `.pp3` (not XMP) and cross-vendor XMP interop is notoriously unreliable — even Adobe↔darktable loses most edits beyond crop.
 
-For our own implementation: write `<basename>.<ext>.xmp` (matches darktable/digiKam naming), namespace edits under a custom RDF namespace (`xmlns:imv="http://maven.imaging/1.0/"`), store a JSON payload of the edit stack in a single `<imv:edits>` element, and optionally read darktable's tags for import round-trips.
+For our own implementation: write `<basename>.<ext>.xmp` (matches darktable/digiKam naming), namespace edits under a custom RDF namespace (`xmlns:imv="https://github.com/SysAdminDoc/Images/ns/1.0/"`), store a JSON payload of the edit stack in a single `<imv:edits>` element, and optionally read darktable's tags for import round-trips.
 
 **Libraries**: `MetadataExtractor` (MIT) for reading, `XmpCore` or shell-out to ExifTool for writing. ExifTool handles namespace priority, rationals, `xml:lang` alternatives correctly — write operations are safer via shell-out.
 
