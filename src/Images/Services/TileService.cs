@@ -440,10 +440,7 @@ public static class TileService
 
     private static string GetDefaultCacheRoot()
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (string.IsNullOrWhiteSpace(appData))
-            appData = Path.GetTempPath();
-        return Path.Combine(appData, "Images", "tiles");
+        return AppStorage.TryGetAppDirectory("tiles") ?? Path.Combine(Path.GetTempPath(), "Images", "tiles");
     }
 
     private static string ComputeSourceKey(string path, int pageIndex)
