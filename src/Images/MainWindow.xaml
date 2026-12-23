@@ -162,12 +162,12 @@
                                 VerticalAlignment="Center">
                         <Button Style="{StaticResource ContextActionButton}"
                                 Command="{Binding StartCompareCommand}"
-                                Content="&#xE7A8;"
+                                Content="&#xE8AB;"
                                 ToolTip="{loc:Loc AutomationMainWindowCompareWithNextImage}"
                                 AutomationProperties.Name="{loc:Loc AutomationMainWindowCompareWithNextImage}" />
                         <Button Style="{StaticResource ContextActionButton}"
                                 Command="{Binding RotateCwCommand}"
-                                Content="&#xE7AC;"
+                                Content="&#xE7AD;"
                                 Margin="4,0,0,0"
                                 ToolTip="{loc:Loc AutomationMainWindowRotateRight}"
                                 AutomationProperties.Name="{loc:Loc AutomationMainWindowRotateRight}" />
@@ -3085,14 +3085,19 @@
 
                             <Border x:Name="ImageViewGroup" Style="{StaticResource ToolbarGroup}">
                                 <StackPanel Orientation="Horizontal">
-                                    <Button Style="{StaticResource ToolbarButton}" Command="{Binding RotateCcwCommand}" Content="&#xE7AD;" ToolTip="{loc:Loc AutomationMainWindowRotateLeft}" AutomationProperties.Name="{loc:Loc AutomationMainWindowRotateLeft}" />
+                                    <Button Style="{StaticResource ToolbarButton}" Command="{Binding RotateCcwCommand}" Content="&#xE7AD;" RenderTransformOrigin="0.5,0.5" ToolTip="{loc:Loc AutomationMainWindowRotateLeft}" AutomationProperties.Name="{loc:Loc AutomationMainWindowRotateLeft}">
+                                        <!-- The icon font only has a clockwise arrow, so this one is mirrored. -->
+                                        <Button.RenderTransform>
+                                            <ScaleTransform ScaleX="-1" />
+                                        </Button.RenderTransform>
+                                    </Button>
                                     <Button x:Name="FitButton"
                                             Style="{StaticResource ToolbarTextButton}"
                                             Content="{loc:Loc MainUiFit}"
                                             Click="FitButton_Click"
                                             ToolTip="{loc:Loc MainUiFitImageToViewport}"
                                             AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
-                                    <Button Style="{StaticResource ToolbarButton}" Command="{Binding RotateCwCommand}" Content="&#xE7AC;" ToolTip="{loc:Loc AutomationMainWindowRotateRight}" AutomationProperties.Name="{loc:Loc AutomationMainWindowRotateRight}" />
+                                    <Button Style="{StaticResource ToolbarButton}" Command="{Binding RotateCwCommand}" Content="&#xE7AD;" ToolTip="{loc:Loc AutomationMainWindowRotateRight}" AutomationProperties.Name="{loc:Loc AutomationMainWindowRotateRight}" />
                                     <Button Style="{StaticResource ToolbarButton}" Content="&#xE949;" Click="ZoomOutButton_Click" ToolTip="{loc:Loc MainUiZoomOut}" AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
                                     <Button Style="{StaticResource ToolbarButton}" Content="&#xE948;" Click="ZoomInButton_Click" ToolTip="{loc:Loc MainUiZoomIn}" AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
                                 </StackPanel>
