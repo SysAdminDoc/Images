@@ -35,6 +35,25 @@ public sealed class ImageExportServiceTests
         Assert.Null(ImageExportService.TryResolveFormat(extension));
     }
 
+    public static TheoryData<string> ExportExtensions => new(ImageExportService.ExportExtensions);
+
+    [Theory]
+    [MemberData(nameof(ExportExtensions))]
+    public void Save_WritesEveryOfferedTypeAsAFileThatOpens(string extension)
+    {
+        using var temp = TestDirectory.Create();
+        var requested = Path.Combine(temp.Path, "copy" + extension);
+        var pixels = new byte[64 * 48 * 4];
+        Array.Fill(pixels, (byte)0xFF);
+        var bitmap = BitmapSource.Create(64, 48, 96, 96, PixelFormats.Bgra32, null, pixels, 64 * 4);
+        bitmap.Freeze();
+
+        var saved = ImageExportService.Save(bitmap, requested);
+
+        Assert.Equal(requested, saved);
+        Assert.True(ImageLoader.Load(saved).PixelWidth > 0);
+    }
+
     [Fact]
     public void Save_WhenTargetExists_ReplacesAtomically()
     {

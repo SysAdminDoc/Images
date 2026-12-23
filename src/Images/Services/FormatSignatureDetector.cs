@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO;
 using System.Text;
 
@@ -15,14 +16,15 @@ public sealed record FormatSignature(
 public static class FormatSignatureDetector
 {
     public static readonly FormatSignature Png = new("PNG", ".png", [".png", ".apng"]);
-    public static readonly FormatSignature Jpeg = new("JPEG", ".jpg", [".jpg", ".jpeg", ".jpe", ".jfif", ".jif"]);
+    public static readonly FormatSignature Jpeg = new("JPEG", ".jpg", [".jpg", ".jpeg", ".jpe", ".jfif", ".jif", ".jps"]);
     public static readonly FormatSignature Gif = new("GIF", ".gif", [".gif"]);
     public static readonly FormatSignature WebP = new("WebP", ".webp", [".webp"]);
-    public static readonly FormatSignature Tiff = new("TIFF", ".tif", [".tif", ".tiff"]);
+    // Most camera RAW formats are TIFF containers, so TIFF bytes say nothing against their name.
+    public static readonly FormatSignature Tiff = new("TIFF", ".tif", [".tif", ".tiff", .. SupportedImageFormats.RawExtensions]);
     public static readonly FormatSignature Bmp = new("BMP", ".bmp", [".bmp", ".dib"]);
-    public static readonly FormatSignature Ico = new("ICO", ".ico", [".ico"]);
-    public static readonly FormatSignature Pdf = new("PDF", ".pdf", [".pdf", ".pdfa"]);
-    public static readonly FormatSignature Psd = new("Photoshop", ".psd", [".psd"]);
+    public static readonly FormatSignature Ico = new("ICO", ".ico", [".ico", ".cur"]);
+    public static readonly FormatSignature Pdf = new("PDF", ".pdf", [".pdf", ".pdfa", ".epdf", ".ai"]);
+    public static readonly FormatSignature Psd = new("Photoshop", ".psd", [".psd", ".psb"]);
     public static readonly FormatSignature Qoi = new("QOI", ".qoi", [".qoi"]);
     public static readonly FormatSignature Jxl = new("JPEG XL", ".jxl", [".jxl"]);
     public static readonly FormatSignature Avif = new("AVIF", ".avif", [".avif"]);
@@ -30,7 +32,7 @@ public static class FormatSignatureDetector
 
     public static FormatSignature? Detect(string path)
     {
-        Span<byte> buffer = stackalloc byte[32];
+        Span<byte> buffer = stackalloc byte[64];
         int read;
         try
         {
@@ -74,6 +76,10 @@ public static class FormatSignatureDetector
             var brand = Encoding.ASCII.GetString(bytes[8..12]);
             if (brand.StartsWith("avif", StringComparison.OrdinalIgnoreCase) || brand.StartsWith("avis", StringComparison.OrdinalIgnoreCase))
                 return Avif;
+            // "mif1" only says HEIF container; an AVIF file can lead with it and name itself in
+            // the compatible brands that follow the minor version.
+            if (brand.Equals("mif1", StringComparison.OrdinalIgnoreCase) && HasCompatibleBrand(bytes, "avif"))
+                return Avif;
             if (brand.StartsWith("heic", StringComparison.OrdinalIgnoreCase) ||
                 brand.StartsWith("heix", StringComparison.OrdinalIgnoreCase) ||
                 brand.StartsWith("hevc", StringComparison.OrdinalIgnoreCase) ||
@@ -96,6 +102,18 @@ public static class FormatSignatureDetector
         if (signature is null) return null;
         var ext = Path.GetExtension(path);
         return signature.MatchesExtension(ext) ? null : (signature, ext);
+    }
+
+    private static bool HasCompatibleBrand(ReadOnlySpan<byte> bytes, string brand)
+    {
+        var boxLength = (int)Math.Min(BinaryPrimitives.ReadUInt32BigEndian(bytes), (uint)bytes.Length);
+        for (var offset = 16; offset + 4 <= boxLength; offset += 4)
+        {
+            if (AsciiEquals(bytes.Slice(offset, 4), brand))
+                return true;
+        }
+
+        return false;
     }
 
     private static bool StartsWith(ReadOnlySpan<byte> bytes, ReadOnlySpan<byte> prefix)

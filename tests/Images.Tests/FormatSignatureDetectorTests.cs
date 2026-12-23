@@ -1,10 +1,96 @@
 using System.IO;
+using ImageMagick;
 using Images.Services;
 
 namespace Images.Tests;
 
 public sealed class FormatSignatureDetectorTests
 {
+    public static TheoryData<string> SupportedExtensions =>
+        new(SupportedImageFormats.Extensions.OrderBy(extension => extension, StringComparer.Ordinal));
+
+    [Theory]
+    [MemberData(nameof(SupportedExtensions))]
+    public void HealthyFile_IsNeverReportedAsMislabeled(string extension)
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "healthy" + extension);
+        WriteWithRealSignature(path, extension);
+
+        Assert.False(FormatSignatureDetector.HasMismatch(path));
+    }
+
+    [Theory]
+    [InlineData(".png")]
+    [InlineData(".nef")]
+    [InlineData(".ai")]
+    [InlineData(".cur")]
+    public void PhotoUnderAnotherFormatsName_IsStillReported(string extension)
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "photo" + extension);
+        File.WriteAllBytes(path, [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10]);
+
+        var mismatch = FormatSignatureDetector.DetectMismatch(path);
+
+        Assert.Equal(".jpg", mismatch?.Signature.SuggestedExtension);
+    }
+
+    [Theory]
+    [InlineData("mif1", "avif", "AVIF")]
+    [InlineData("mif1", "heic", "HEIC/HEIF")]
+    public void DetectFromBytes_ReadsCompatibleBrandsOfAGenericHeifFile(string major, string compatible, string expected)
+    {
+        byte[] header = [0, 0, 0, 24, .. "ftyp"u8, .. System.Text.Encoding.ASCII.GetBytes(major), 0, 0, 0, 0, .. System.Text.Encoding.ASCII.GetBytes("miaf" + compatible)];
+        header[3] = (byte)header.Length;
+
+        Assert.Equal(expected, FormatSignatureDetector.DetectFromBytes(header)?.FormatName);
+    }
+
+    /// <summary>
+    /// Leading bytes real files of the format carry. Extensions without an entry are written by the
+    /// codec itself, or have nothing the detector could confuse them with.
+    /// </summary>
+    private static void WriteWithRealSignature(string path, string extension)
+    {
+        byte[]? header = extension switch
+        {
+            ".cr3" => [0, 0, 0, 24, .. "ftypcrx "u8],
+            ".crw" => [.. "II"u8, 26, 0, 0, 0, .. "HEAPCCDR"u8],
+            ".raf" => [.. "FUJIFILMCCD-RAW "u8],
+            ".orf" => [.. "IIRO"u8, 8, 0, 0, 0],
+            ".rw2" or ".rwl" => [.. "IIU"u8, 0, 24, 0, 0, 0],
+            ".mrw" => [0, .. "MRM"u8, 0, 0, 0, 0],
+            ".x3f" => [.. "FOVb"u8, 0, 0, 2, 0],
+            ".pef" => [.. "MM"u8, 0, 42, 0, 0, 0, 8],
+            ".heic" or ".heif" or ".hif" => [0, 0, 0, 24, .. "ftypheic"u8, 0, 0, 0, 0, .. "mif1heic"u8],
+            ".psb" => [.. "8BPS"u8, 0, 2],
+            ".pdf" or ".pdfa" or ".epdf" or ".ai" => [.. "%PDF-1.7"u8],
+            ".zip" or ".cbz" => [.. "PK"u8, 3, 4],
+            ".rar" or ".cbr" => [.. "Rar!"u8, 26, 7, 1, 0],
+            ".7z" or ".cb7" => [.. "7z"u8, 0xBC, 0xAF, 0x27, 0x1C],
+            ".cur" => [0, 0, 2, 0, 1, 0],
+            ".hdp" or ".jxr" or ".wdp" => [.. "II"u8, 0xBC, 1],
+            _ when SupportedImageFormats.IsRawExtension(extension) => [.. "II"u8, 42, 0, 8, 0, 0, 0],
+            _ when SupportedImageFormats.RequiresGhostscriptExtension(extension) => [.. "%!PS-Adobe-3.0"u8],
+            _ => null
+        };
+        if (header is not null)
+        {
+            File.WriteAllBytes(path, header);
+            return;
+        }
+
+        if (ImageExportService.TryResolveFormat(extension) is { } format && ImageExportService.CanWriteFormat(format))
+        {
+            using var image = new MagickImage(MagickColors.Teal, 32, 24);
+            image.Write(path, format);
+            return;
+        }
+
+        File.WriteAllText(path, "no signature the detector knows");
+    }
+
     [Fact]
     public void DetectFromBytes_IdentifiesPng()
     {
