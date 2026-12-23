@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.IO;
 using System.Xml.Linq;
+using ImageMagick;
 
 namespace Images.Services;
 
@@ -17,20 +19,17 @@ public static class FaceMwgRegionService
         if (!result.Success)
             throw new ArgumentException("A successful face detection result is required.", nameof(result));
 
+        var orientation = File.Exists(result.SourcePath) ? ReadOrientation(result.SourcePath) : Orientation.Undefined;
+        var (storedWidth, storedHeight) = IsSideways(orientation)
+            ? (result.ImageHeight, result.ImageWidth)
+            : (result.ImageWidth, result.ImageHeight);
         var regions = result.Faces.Select((face, index) =>
             new XElement(
                 Rdf + "li",
                 new XAttribute(Rdf + "parseType", "Resource"),
                 new XElement(MwgRs + "Name", $"Unassigned face {index + 1}"),
                 new XElement(MwgRs + "Type", "Face"),
-                new XElement(
-                    MwgRs + "Area",
-                    new XAttribute(Rdf + "parseType", "Resource"),
-                    new XAttribute(StArea + "x", Format(face.NormalizedCenterX(result.ImageWidth))),
-                    new XAttribute(StArea + "y", Format(face.NormalizedCenterY(result.ImageHeight))),
-                    new XAttribute(StArea + "w", Format(face.NormalizedWidth(result.ImageWidth))),
-                    new XAttribute(StArea + "h", Format(face.NormalizedHeight(result.ImageHeight))),
-                    new XAttribute(StArea + "unit", "normalized")),
+                BuildArea(face, result.ImageWidth, result.ImageHeight, orientation),
                 new XElement(
                     Imv + "DetectionConfidence",
                     face.Confidence.ToString("0.######", CultureInfo.InvariantCulture))))
@@ -45,8 +44,8 @@ public static class FaceMwgRegionService
         var description = new XElement(
             Rdf + "Description",
             new XAttribute(Imv + "FaceRegionDraft", "true"),
-            new XAttribute(Imv + "FaceRegionSourceWidth", result.ImageWidth),
-            new XAttribute(Imv + "FaceRegionSourceHeight", result.ImageHeight),
+            new XAttribute(Imv + "FaceRegionSourceWidth", storedWidth),
+            new XAttribute(Imv + "FaceRegionSourceHeight", storedHeight),
             regionContainer);
         var rdf = new XElement(Rdf + "RDF", description);
         var root = new XElement(
@@ -60,6 +59,50 @@ public static class FaceMwgRegionService
         var document = new XDocument(root);
         return document;
     }
+
+    internal static Orientation ReadOrientation(string path)
+    {
+        using var header = MagickSafeReader.Ping(path);
+        return header.Orientation;
+    }
+
+    /// <summary>
+    /// Faces are found on the upright picture, but other programs place a region on the picture as
+    /// it is stored, before its orientation tag is applied.
+    /// </summary>
+    internal static XElement BuildArea(FaceDetection face, int uprightWidth, int uprightHeight, Orientation orientation)
+    {
+        var x = face.NormalizedCenterX(uprightWidth);
+        var y = face.NormalizedCenterY(uprightHeight);
+        var width = face.NormalizedWidth(uprightWidth);
+        var height = face.NormalizedHeight(uprightHeight);
+        (x, y) = orientation switch
+        {
+            Orientation.TopRight => (1 - x, y),
+            Orientation.BottomRight => (1 - x, 1 - y),
+            Orientation.BottomLeft => (x, 1 - y),
+            Orientation.LeftTop => (y, x),
+            Orientation.RightTop => (y, 1 - x),
+            Orientation.RightBottom => (1 - y, 1 - x),
+            Orientation.LeftBottom => (1 - y, x),
+            _ => (x, y),
+        };
+        if (IsSideways(orientation))
+            (width, height) = (height, width);
+
+        return new XElement(
+            MwgRs + "Area",
+            new XAttribute(Rdf + "parseType", "Resource"),
+            new XAttribute(StArea + "x", Format(x)),
+            new XAttribute(StArea + "y", Format(y)),
+            new XAttribute(StArea + "w", Format(width)),
+            new XAttribute(StArea + "h", Format(height)),
+            new XAttribute(StArea + "unit", "normalized"));
+    }
+
+    private static bool IsSideways(Orientation orientation)
+        => orientation is Orientation.LeftTop or Orientation.RightTop or
+            Orientation.RightBottom or Orientation.LeftBottom;
 
     private static string Format(double value) =>
         Math.Clamp(value, 0, 1).ToString("0.######", CultureInfo.InvariantCulture);

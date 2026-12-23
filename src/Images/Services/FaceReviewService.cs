@@ -201,7 +201,7 @@ public static class FaceReviewService
                 using var image = MagickSafeReader.Read(
                     sourcePath,
                     new MagickReadSettings { FrameIndex = 0, FrameCount = 1 });
-                image.AutoOrient();
+                var orientation = FaceMwgRegionService.ReadOrientation(sourcePath);
                 var sourceWidth = checked((int)image.Width);
                 var sourceHeight = checked((int)image.Height);
                 foreach (var item in accepted)
@@ -209,7 +209,8 @@ public static class FaceReviewService
                         item.Candidate,
                         item.Review.Name!.Trim(),
                         sourceWidth,
-                        sourceHeight));
+                        sourceHeight,
+                        orientation));
 
                 description.SetAttributeValue(
                     Imv + "FaceReviewMergedUtc",
@@ -247,7 +248,8 @@ public static class FaceReviewService
         FaceReviewCandidate candidate,
         string name,
         int sourceWidth,
-        int sourceHeight)
+        int sourceHeight,
+        Orientation orientation)
     {
         var face = candidate.Detection;
         return new XElement(
@@ -256,14 +258,7 @@ public static class FaceReviewService
             new XAttribute(Imv + "FaceReviewSource", "Images"),
             new XElement(MwgRs + "Name", name),
             new XElement(MwgRs + "Type", "Face"),
-            new XElement(
-                MwgRs + "Area",
-                new XAttribute(Rdf + "parseType", "Resource"),
-                new XAttribute(StArea + "x", Format(face.NormalizedCenterX(sourceWidth))),
-                new XAttribute(StArea + "y", Format(face.NormalizedCenterY(sourceHeight))),
-                new XAttribute(StArea + "w", Format(face.NormalizedWidth(sourceWidth))),
-                new XAttribute(StArea + "h", Format(face.NormalizedHeight(sourceHeight))),
-                new XAttribute(StArea + "unit", "normalized")),
+            FaceMwgRegionService.BuildArea(face, sourceWidth, sourceHeight, orientation),
             new XElement(Imv + "DetectionConfidence", face.Confidence.ToString("0.######", CultureInfo.InvariantCulture)),
             candidate.ClusterId is null ? null : new XElement(Imv + "FaceClusterId", candidate.ClusterId.Value));
     }
@@ -329,8 +324,6 @@ public static class FaceReviewService
         root.SetAttributeValue(XNamespace.Xmlns + "imv", Imv.NamespaceName);
     }
 
-    private static string Format(double value) =>
-        Math.Clamp(value, 0, 1).ToString("0.######", CultureInfo.InvariantCulture);
 
     private sealed class FaceReviewKeyComparer : IEqualityComparer<FaceReviewKey>
     {
