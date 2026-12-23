@@ -10,6 +10,7 @@ Before bumping or publishing a release:
 2. Check `git log --oneline` since the last release tag and confirm shipped user-facing work is represented in `CHANGELOG.md`.
 3. Confirm the "Current verified state" and "Important gaps" sections do not repeat stale claims from the historical roadmap appendix.
 4. Confirm any known local-only or ignored working files are intentionally excluded from the release commit.
+5. Move `global.json` to the newest stable .NET 10 SDK and regenerate the lock files with `dotnet restore Images.sln --force-evaluate`. The package ships the runtime that SDK knows, so an old pin means an old runtime.
 
 ## Shipped-Roadmap Closure Pass
 

@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Updated the bundled .NET runtime from 10.0.9 to 10.0.16, which brings the fixes from seven servicing releases.
 - Face names you save on a photo the camera stored sideways land on the right spot in other programs.
 - TIFF and JPEG 2000 files keep their camera, date, location and other tags when you rotate, crop or export them. They used to lose nearly all of it. Copies exported from a camera RAW photo carry the camera's tags too.
 - Files that hold more than their pictures, such as map TIFFs, AVIF files with several stills or TIFFs in formats an edit would flatten, can't be edited in place anymore, because saving would have thrown that part away. The menu says so, and Save a copy still works.
