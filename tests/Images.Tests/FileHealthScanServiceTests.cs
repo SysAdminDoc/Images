@@ -47,6 +47,22 @@ public sealed class FileHealthScanServiceTests
     }
 
     [Fact]
+    public void Scan_NeverDecodesDocuments()
+    {
+        using var temp = TestDirectory.Create();
+        temp.WriteFile("a.pdf", "%PDF-1.4 ");
+        temp.WriteFile("b.ps", "%!PS-Adobe-3.0 ");
+        temp.WriteFile("c.png", "\u0004%!PS-Adobe-3.0 ");
+        var photo = temp.WriteFile("d.png", "any other content");
+        var decoded = new List<string>();
+
+        var result = new FileHealthScanService(loadImage: path => { decoded.Add(path); return null!; }).Scan([temp.Path]);
+
+        Assert.Equal(4, result.ScannedCount);
+        Assert.Equal([photo], decoded);
+    }
+
+    [Fact]
     public void Scan_DetectsSuspiciousTemporaryFiles()
     {
         using var temp = TestDirectory.Create();

@@ -308,7 +308,7 @@ public static class ImageLoader
             return LoadArchiveSpreadPreview(path, requestedPageIndex, rightToLeft, password);
 
         var page = ArchiveBookService.LoadPage(path, requestedPageIndex, password);
-        var loaded = LoadRasterBytes(page.Bytes, page.EntryName, Path.GetExtension(page.EntryName));
+        var loaded = LoadArchivePage(page.Bytes, page.EntryName);
         var pageDescription = page.IsCover
             ? $"archive cover, page {page.PageIndex + 1} of {page.PageCount}"
             : $"archive page {page.PageIndex + 1} of {page.PageCount}";
@@ -318,6 +318,15 @@ public static class ImageLoader
             Pages = new PageSequence(page.PageIndex, page.PageCount, "Page")
         };
     }
+
+    /// <summary>
+    /// Archives are preloaded while someone looks at the file next to them, and document entries
+    /// aren't listed as pages, so a document posing as a page picture is refused.
+    /// </summary>
+    private static LoadResult LoadArchivePage(byte[] bytes, string entryName)
+        => BackgroundDecodePolicy.GetDocumentType(bytes) is { } type
+            ? throw new NotSupportedException($"Archive page '{entryName}' holds {type} content, not a picture.")
+            : LoadRasterBytes(bytes, entryName, Path.GetExtension(entryName));
 
     private static LoadResult LoadArchiveSpreadPreview(
         string path,
@@ -333,7 +342,7 @@ public static class ImageLoader
             .Select(page => new
             {
                 Page = page,
-                Loaded = LoadRasterBytes(page.Bytes, page.EntryName, Path.GetExtension(page.EntryName))
+                Loaded = LoadArchivePage(page.Bytes, page.EntryName)
             })
             .ToList();
 
@@ -947,6 +956,15 @@ public static class ImageLoader
             return (0, 0);
         }
     }
+
+    /// <summary>
+    /// Preview for the selected row of a scan list. A list selects its first row by itself, so this
+    /// follows the same rule as thumbnails and leaves documents out.
+    /// </summary>
+    public static ImageSource LoadListPreview(string path)
+        => BackgroundDecodePolicy.GetHeldType(path) is { } type
+            ? throw new NotSupportedException($"{type} files have no preview in a list.")
+            : LoadPreviewImage(path);
 
     public static ImageSource LoadPreviewImage(string path, int maxPixelDimension = 1024)
     {

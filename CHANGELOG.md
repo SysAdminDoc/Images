@@ -4,6 +4,10 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Closed a way for a crafted SVG to show another file from your PC by pairing an embedded picture with a second link.
+- Duplicate and File Health scans, semantic indexing and the previews in their lists no longer render PDF and PostScript files. Neither does the preload of a comic archive with a document hidden behind a picture name.
+- JPT is gone from the export types, because the codec behind it can't write that format and every attempt failed.
+- RAW, PSB, AI and CUR files are no longer reported as having the wrong extension, so File Health stops offering to rename a healthy .nef or .dng to .tif.
 - Camera RAW files open at full size again. In the last release many Sony, Pentax and Olympus files were refused, and Nikon and Canon files could show only their small built-in preview.
 - Icons, cursors, TGA, PICT, SIXEL, WBMP and fax images open again. The last release refused all of them.
 - Deleting a photo on a network share or any drive without a Recycle Bin no longer erases it. Images moves it to its own quarantine, shows an Undo button on the message, and lists the file in Recovery Center. Moves between drives also check that the original is gone before they report success.

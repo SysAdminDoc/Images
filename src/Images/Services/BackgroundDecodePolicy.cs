@@ -23,8 +23,14 @@ internal static class BackgroundDecodePolicy
 
         Span<byte> header = stackalloc byte[HeaderLength];
         using var stream = MagickSafeReader.OpenSharedRead(path);
-        header = header[..stream.ReadAtLeast(header, HeaderLength, throwOnEndOfStream: false)];
+        return GetDocumentType(header[..stream.ReadAtLeast(header, HeaderLength, throwOnEndOfStream: false)]);
+    }
 
+    /// <summary>
+    /// Returns the type name when the content is a document that Ghostscript would render.
+    /// </summary>
+    public static string? GetDocumentType(ReadOnlySpan<byte> header)
+    {
         if (header.StartsWith("%PDF"u8)) return "PDF";
         if (header.StartsWith("%!"u8) || header.StartsWith("\u0004%!"u8)) return "PS";
         if (header.StartsWith((ReadOnlySpan<byte>)[0xC5, 0xD0, 0xD3, 0xC6])) return "EPS"; // EPS with a preview image

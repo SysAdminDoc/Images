@@ -117,8 +117,9 @@ public sealed class FolderPreviewController : IDisposable
 
             _ = _uiDispatcher.InvokeAsync(() =>
             {
-                if (!_isDisposed() && FindItem(path) is { } item)
-                    item.Thumbnail = thumbnail;
+                if (_isDisposed() || FindItem(path) is not { } item) return;
+                ForgetThumbnailFailure(item);
+                item.Thumbnail = thumbnail;
             });
         });
     }
@@ -214,12 +215,7 @@ public sealed class FolderPreviewController : IDisposable
                     if (_isDisposed() || token.IsCancellationRequested || generation != _generation) return;
                     if (!Items.Contains(item)) return;
 
-                    if (item.ThumbnailFailed)
-                    {
-                        _thumbnailFailureCount--;
-                        RaiseStateChanged();
-                    }
-
+                    ForgetThumbnailFailure(item);
                     if (thumbnail is null)
                         item.MarkThumbnailHeld(heldType!);
                     else
@@ -257,6 +253,13 @@ public sealed class FolderPreviewController : IDisposable
             _thumbnailFailureCount++;
             RaiseStateChanged();
         });
+    }
+
+    private void ForgetThumbnailFailure(FolderPreviewItem item)
+    {
+        if (!item.ThumbnailFailed) return;
+        _thumbnailFailureCount--;
+        RaiseStateChanged();
     }
 
     private void ResetThumbnailFailures()

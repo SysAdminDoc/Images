@@ -37,6 +37,21 @@ public sealed class ArchiveBookServiceTests
         Assert.NotEmpty(second.Bytes);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Load_WhenAPageHoldsADocument_RefusesIt(bool spread)
+    {
+        using var temp = TestDirectory.Create();
+        var archivePath = Path.Combine(temp.Path, "book.cbz");
+        using (var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create))
+            WriteBytesEntry(archive, "01.jpg", [.. "%!PS-Adobe-3.0\nshowpage"u8]);
+
+        var error = Assert.Throws<NotSupportedException>(() => ImageLoader.Load(archivePath, archiveSpreadMode: spread));
+
+        Assert.Contains("PS content", error.Message);
+    }
+
     [Fact]
     public void LoadPage_WithGeneratedCb7_UsesManagedArchiveAdapterAndNaturalSortsPages()
     {

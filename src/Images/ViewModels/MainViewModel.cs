@@ -5028,7 +5028,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _fileSize = diskState.FileSize;
         Raise(nameof(FileSizeText));
         RefreshFolderPreview();
-        if (loaded && PageIndex == 0 && result?.Image is BitmapSource openedPage)
+        if (loaded && PageIndex == 0 && result is { TilePyramid: null, Image: BitmapSource openedPage })
             _folderPreview.UseOpenedPage(path, openedPage);
         if (!HasDisplayImage)
         {

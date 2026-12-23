@@ -1,3 +1,4 @@
+using System.IO;
 using Images.Services;
 
 namespace Images.Tests;
@@ -45,15 +46,47 @@ public sealed class PreloadServiceTests
     public async Task Enqueue_DocumentNamedLikeAPhoto_IsNotDecoded()
     {
         using var temp = TestDirectory.Create();
+        var document = temp.WriteFile("photo.jpg", "%PDF-1.4 ");
+        var photo = temp.WriteFile("other.jpg", "any other content");
+        var decoded = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        using var service = new PreloadService(probeCandidate: null, load: path =>
+        {
+            decoded.Enqueue(path);
+            throw new NotSupportedException();
+        });
+
+        foreach (var path in new[] { document, photo })
+        {
+            service.Enqueue(path);
+            var preload = service.TryGetInFlight(path);
+            Assert.NotNull(preload);
+            Assert.Null(await preload.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        }
+
+        Assert.Equal([photo], decoded);
+    }
+
+    [Fact]
+    public async Task Enqueue_WhenTheTypeCannotBeRead_DoesNotDecode()
+    {
+        using var temp = TestDirectory.Create();
         var path = temp.WriteFile("photo.jpg", "%PDF-1.4 ");
-        using var service = new PreloadService();
+        var decoded = 0;
+        using var service = new PreloadService(probeCandidate: null, load: _ =>
+        {
+            Interlocked.Increment(ref decoded);
+            throw new NotSupportedException();
+        });
 
-        service.Enqueue(path);
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            service.Enqueue(path);
+            var preload = service.TryGetInFlight(path);
+            Assert.NotNull(preload);
+            Assert.Null(await preload.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        }
 
-        var preload = service.TryGetInFlight(path);
-        Assert.NotNull(preload);
-        Assert.Null(await preload.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
-        Assert.Null(service.TryGet(path));
+        Assert.Equal(0, decoded);
     }
 
     [Fact]

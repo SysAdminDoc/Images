@@ -35,15 +35,19 @@ public sealed class PreloadService : IDisposable
     private volatile bool _isDisposed;
     private readonly ILogger _log = Log.For<PreloadService>();
     private readonly Func<string, PreloadProbeResult> _probeCandidate;
+    private readonly Func<string, ImageLoader.LoadResult> _load;
 
     public PreloadService()
-        : this(ProbeCandidate)
+        : this(null)
     {
     }
 
-    internal PreloadService(Func<string, PreloadProbeResult> probeCandidate)
+    internal PreloadService(
+        Func<string, PreloadProbeResult>? probeCandidate,
+        Func<string, ImageLoader.LoadResult>? load = null)
     {
-        _probeCandidate = probeCandidate ?? throw new ArgumentNullException(nameof(probeCandidate));
+        _probeCandidate = probeCandidate ?? ProbeCandidate;
+        _load = load ?? (path => ImageLoader.Load(path));
     }
 
     /// <summary>
@@ -108,7 +112,7 @@ public sealed class PreloadService : IDisposable
                 }
 
                 token.ThrowIfCancellationRequested();
-                var res = ImageLoader.Load(path);
+                var res = _load(path);
                 token.ThrowIfCancellationRequested();
                 _log.LogDebug("preload decoded: {Path} via {Decoder}", path, res.DecoderUsed);
                 return (ImageLoader.LoadResult?)res;
@@ -202,8 +206,15 @@ public sealed class PreloadService : IDisposable
             return PreloadProbeResult.Skip("file is missing");
         if (file.Length >= FileSizeSkipThreshold)
             return PreloadProbeResult.Skip($"{file.Length} bytes is at or above the preload limit");
-        if (BackgroundDecodePolicy.GetHeldType(path) is { } heldType && !SupportedImageFormats.IsArchive(path))
-            return PreloadProbeResult.Skip($"{heldType} content waits for an explicit open");
+        try
+        {
+            if (BackgroundDecodePolicy.GetHeldType(path) is { } heldType && !SupportedImageFormats.IsArchive(path))
+                return PreloadProbeResult.Skip($"{heldType} content waits for an explicit open");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return PreloadProbeResult.Skip("its type could not be read");
+        }
 
         var (width, height) = ImageLoader.QuickDimensions(path);
         if ((long)width * height > MegapixelSkipThreshold)

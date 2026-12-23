@@ -78,8 +78,10 @@ internal static partial class SvgSanitizer
             switch (reader.NodeType)
             {
                 case XmlNodeType.Element:
-                    if (IsNamed(reader, "image") && !HasEmbeddedPicture(reader))
+                    if (IsNamed(reader, "image"))
                     {
+                        if (FindEmbeddedPicture(reader) is { } picture)
+                            WriteImage(reader, writer, picture);
                         reader.Skip();
                         continue;
                     }
@@ -112,6 +114,26 @@ internal static partial class SvgSanitizer
     {
         writer.WriteStartElement(reader.Prefix, reader.LocalName, reader.NamespaceURI);
         var isEmpty = reader.IsEmptyElement;
+        WriteAttributes(reader, writer, keepInternalReferences: true);
+        if (isEmpty)
+            writer.WriteEndElement();
+    }
+
+    /// <summary>
+    /// ImageMagick remembers the last href it saw anywhere and opens it when an &lt;image&gt; ends,
+    /// and to Windows "#/../a.png" is a path to a.png. So a picture is written with one plain href
+    /// that holds its data, and without children that could bring another.
+    /// </summary>
+    private static void WriteImage(XmlReader reader, XmlWriter writer, string picture)
+    {
+        writer.WriteStartElement(reader.Prefix, reader.LocalName, reader.NamespaceURI);
+        WriteAttributes(reader, writer, keepInternalReferences: false);
+        writer.WriteAttributeString("href", picture);
+        writer.WriteEndElement();
+    }
+
+    private static void WriteAttributes(XmlReader reader, XmlWriter writer, bool keepInternalReferences)
+    {
         while (reader.MoveToNextAttribute())
         {
             if (reader.Prefix == "xmlns" || (reader.Prefix.Length == 0 && reader.LocalName == "xmlns"))
@@ -122,7 +144,7 @@ internal static partial class SvgSanitizer
 
             if (IsNamed(reader, "href"))
             {
-                if (IsInternalReference(reader.Value) || IsEmbeddedPicture(reader.Value))
+                if (keepInternalReferences && reader.Value.StartsWith('#'))
                     writer.WriteAttributeString(reader.Prefix, reader.LocalName, reader.NamespaceURI, reader.Value);
                 continue;
             }
@@ -132,25 +154,24 @@ internal static partial class SvgSanitizer
         }
 
         reader.MoveToElement();
-        if (isEmpty)
-            writer.WriteEndElement();
     }
 
-    private static bool HasEmbeddedPicture(XmlReader reader)
+    private static string? FindEmbeddedPicture(XmlReader reader)
     {
-        var found = false;
+        string? picture = null;
         while (reader.MoveToNextAttribute())
-            found |= IsNamed(reader, "href") && IsEmbeddedPicture(reader.Value);
+        {
+            if (IsNamed(reader, "href") && IsEmbeddedPicture(reader.Value))
+                picture = reader.Value;
+        }
+
         reader.MoveToElement();
-        return found;
+        return picture;
     }
 
     // ImageMagick matches SVG names without regard to case.
     private static bool IsNamed(XmlReader reader, string name)
         => reader.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsInternalReference(string value)
-        => value.StartsWith('#');
 
     private static bool IsEmbeddedPicture(string value)
     {

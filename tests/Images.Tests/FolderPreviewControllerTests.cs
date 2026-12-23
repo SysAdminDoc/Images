@@ -172,6 +172,12 @@ public sealed class FolderPreviewControllerTests
             Assert.False(controller.Items[1].IsHeld);
             Assert.NotNull(cache.TryGet(files[1]));
             Assert.Equal([photo], decoded);
+
+            controller.UseOpenedPage(files[^1], (BitmapSource)CreateThumbnail());
+            PumpFor(TimeSpan.FromMilliseconds(200));
+
+            Assert.True(controller.Items[^1].IsHeld);
+            Assert.Null(cache.TryGet(files[^1]));
         });
     }
 
@@ -208,6 +214,29 @@ public sealed class FolderPreviewControllerTests
             PumpUntil(() => controller.Items.All(item => item.HasThumbnail));
             Assert.All(controller.Items, item => Assert.False(item.ThumbnailFailed));
             Assert.False(controller.HasThumbnailFailures);
+        });
+    }
+
+    [Fact]
+    public void UseOpenedPage_WhenTheTileHadFailed_ClearsTheFailure()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            string[] files = [temp.WriteFile("a.pdf", "%PDF-1.4 "), temp.WriteFile("b.jpg", "broken")];
+            using var controller = new FolderPreviewController(
+                Dispatcher.CurrentDispatcher,
+                isDisposed: () => false,
+                loadThumbnail: (_, _) => throw new IOException("locked"),
+                storeThumbnail: (_, page) => page);
+            controller.Refresh(files, currentIndex: 0);
+            PumpUntil(() => controller.ThumbnailFailureCount == 2);
+
+            controller.UseOpenedPage(files[0], (BitmapSource)CreateThumbnail());
+            PumpUntil(() => controller.Items[0].HasThumbnail);
+
+            Assert.False(controller.Items[0].ThumbnailFailed);
+            Assert.Equal(1, controller.ThumbnailFailureCount);
         });
     }
 

@@ -137,8 +137,12 @@ public sealed class DuplicateCleanupService
                 }
 
                 var sha256 = ComputeSha256(path, cancellationToken);
-                var perceptualHash = PerceptualHashService.TryComputeAverageHash(path, hashLuminance, cancellationToken);
-                if (perceptualHash is null)
+                // Documents and archives are compared by content only; a scan never renders them.
+                var isHeld = BackgroundDecodePolicy.GetHeldType(path) is not null;
+                var perceptualHash = isHeld
+                    ? null
+                    : PerceptualHashService.TryComputeAverageHash(path, hashLuminance, cancellationToken);
+                if (perceptualHash is null && !isHeld)
                     failures++;
 
                 candidates.Add(new DuplicateCleanupCandidate(

@@ -36,6 +36,10 @@ public sealed class ClipImagePreprocessor
 
     public float[] Preprocess(string imagePath)
     {
+        // Indexing walks whole folders, so documents are left out like in every other scan.
+        if (BackgroundDecodePolicy.GetHeldType(imagePath) is { } type)
+            throw new NotSupportedException($"{type} files aren't indexed by their picture.");
+
         using var image = MagickSafeReader.Read(
             imagePath,
             new MagickReadSettings { FrameIndex = 0, FrameCount = 1 });

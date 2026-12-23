@@ -220,7 +220,7 @@ public partial class FileHealthScanWindow : Window
     {
         try
         {
-            var source = await Task.Run(() => ImageLoader.LoadPreviewImage(path));
+            var source = await Task.Run(() => ImageLoader.LoadListPreview(path));
             if (!string.Equals(PreviewImage.Tag as string, path, StringComparison.OrdinalIgnoreCase))
                 return;
 

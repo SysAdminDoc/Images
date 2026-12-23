@@ -29,6 +29,29 @@ public sealed class SvgSanitizerTests
         Assert.Equal(Blue, CenterColor(path));
     }
 
+    // {0} reaches a red picture on disk through "#/..", {1} is a red-free picture inside the file.
+    [Theory]
+    [InlineData("""<image width="40" height="40" xlink:href="{1}" href="{0}"/>""")]
+    [InlineData("""<image width="40" height="40" href="{1}" xlink:href="{0}"/>""")]
+    [InlineData("""<image width="40" height="40" HREF="{1}" href="{0}"/>""")]
+    [InlineData("""<image width="40" height="40" href="{1}"><a href="{0}"/></image>""")]
+    [InlineData("""<a href="{0}"/><image width="40" height="40" x:href="{1}"/>""")]
+    public void EmbeddedPictureWithASecondReference_ShowsOnlyTheEmbeddedOne(string content)
+    {
+        using var temp = TestDirectory.Create();
+        var linked = Path.Combine(temp.Path, "a.png");
+        CodecRuntime.Configure();
+        using (var red = new MagickImage(MagickColors.Red, 40, 40))
+            red.Write(linked);
+        var reference = "#/../" + Path.GetRelativePath(Environment.CurrentDirectory, linked).Replace('\\', '/');
+        Assert.True(File.Exists(reference));
+        using var lime = new MagickImage(MagickColors.Lime, 40, 40);
+        var embedded = "data:image/png;base64," + lime.ToBase64(MagickFormat.Png);
+        var path = temp.WriteFile("two.svg", Svg(content.Replace("{0}", reference).Replace("{1}", embedded)));
+
+        Assert.Equal("#00FF00", CenterColor(path));
+    }
+
     [Theory]
     [InlineData("""<image width="40" height="40" href="//host/share/a.png"/>""")]
     [InlineData("""<image width="40" height="40" href="\\host\share\a.png"/>""")]

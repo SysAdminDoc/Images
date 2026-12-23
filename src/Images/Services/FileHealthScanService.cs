@@ -223,12 +223,13 @@ public sealed class FileHealthScanService
                 $"Detected {signature.FormatName} content from the file header, but the extension is {info.Extension}.");
         }
 
-        if (ShouldDecodeForHealth(info.FullName))
+        if (SupportedImageFormats.IsSupported(info.FullName))
         {
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                _loadImage(info.FullName);
+                if (MayDecode(info.FullName))
+                    _loadImage(info.FullName);
             }
             catch (OperationCanceledException)
             {
@@ -275,16 +276,9 @@ public sealed class FileHealthScanService
             suggestedExtension,
             detail);
 
-    private static bool ShouldDecodeForHealth(string path)
-    {
-        if (!SupportedImageFormats.IsSupported(path))
-            return false;
-
-        if (SupportedImageFormats.RequiresGhostscript(path) && !CodecRuntime.Status.GhostscriptAvailable)
-            return false;
-
-        return true;
-    }
+    // A scan never renders documents. Archive pages have their own check in ImageLoader.
+    private static bool MayDecode(string path)
+        => SupportedImageFormats.IsArchive(path) || BackgroundDecodePolicy.GetHeldType(path) is null;
 
     private static bool LooksTemporary(FileInfo info)
     {

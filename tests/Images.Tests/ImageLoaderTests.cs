@@ -83,6 +83,17 @@ public sealed class ImageLoaderTests
             delay => Assert.Equal(TimeSpan.FromMilliseconds(milliseconds), delay));
     }
 
+    [Theory]
+    [InlineData("a.pdf", "%PDF-1.4 ")]
+    [InlineData("b.jpg", "%!PS-Adobe-3.0 ")]
+    public void LoadListPreview_LeavesDocumentsOut(string name, string content)
+    {
+        using var temp = TestDirectory.Create();
+        var path = temp.WriteFile(name, content);
+
+        Assert.Throws<NotSupportedException>(() => ImageLoader.LoadListPreview(path));
+    }
+
     [Fact]
     public void LoadPreviewImage_CapsLongestEdge()
     {

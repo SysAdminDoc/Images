@@ -44,6 +44,20 @@ public sealed class DuplicateCleanupServiceTests
     }
 
     [Fact]
+    public void Scan_ComparesDocumentsByContentWithoutCountingThemAsFailures()
+    {
+        using var temp = TestDirectory.Create();
+        temp.WriteFile("a.pdf", "%PDF-1.4 ");
+        temp.WriteFile("b.jpg", "%PDF-1.4 ");
+        temp.WriteFile("c.jpg", "damaged");
+
+        var result = new DuplicateCleanupService().Scan([temp.Path], similarityThreshold: 6);
+
+        Assert.Equal(1, result.ExactGroupCount);
+        Assert.Equal(1, result.FailedCount);
+    }
+
+    [Fact]
     public void Scan_SortsReferenceFolderCandidateAsPreferredKeep()
     {
         using var temp = TestDirectory.Create();
