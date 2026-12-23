@@ -207,7 +207,7 @@ public sealed class ThumbnailCache
         if (SupportedImageFormats.RequiresGhostscript(sourcePath))
         {
             image.BackgroundColor = MagickColors.White;
-            image.Alpha(AlphaOption.Remove);
+            image.Alpha(AlphaAction.Remove);
         }
 
         return image;

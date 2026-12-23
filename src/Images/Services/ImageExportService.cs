@@ -523,7 +523,7 @@ public static class ImageExportService
         if (RequiresOpaqueBackground(format))
         {
             image.BackgroundColor = MagickColors.White;
-            image.Alpha(AlphaOption.Remove);
+            image.Alpha(AlphaAction.Remove);
         }
     }
 

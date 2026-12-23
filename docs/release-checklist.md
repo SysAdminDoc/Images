@@ -37,7 +37,7 @@ That single local gate runs version sync, restore, Release build, tests, vulnera
 
 ## Runtime And Artifact Checks
 
-1. Run the vulnerable package gate.
+1. Run the vulnerable package gate. It only sees managed advisories, so also read the [Magick.NET release notes](https://github.com/dlemstra/Magick.NET/releases), the [Artifex CVE page](https://ghostscript.com/releases/cve/) and the [SharpCompress advisories](https://github.com/adamhathcock/sharpcompress/security/advisories) for anything newer than the pinned versions.
 2. Run `scripts\Prepare-JpegTranBundle.ps1 -Force` or confirm the approved libjpeg-turbo artifact from `src\Images\Codecs\JpegTran\PROVENANCE.md` is staged locally, including `jpegtran.exe` and adjacent `jpeg62.dll`.
 3. Confirm optional runtime provenance for Ghostscript and any staged `jpegtran.exe` artifact.
 4. Run `scripts\Test-ReleaseReadiness.ps1` against the portable output and release-assets directory; it calls `scripts\Test-ReleaseDiagnostics.ps1` and writes diagnostics under `artifacts\release-readiness\diagnostics`.

@@ -65,16 +65,16 @@
       },
       "Magick.NET-Q16-HDRI-AnyCPU": {
         "type": "Transitive",
-        "resolved": "14.15.0",
-        "contentHash": "W9kdbBPijaAMmXsvv7AzQCPe1LXyEgzaYq7TrQf84tH4u+bZSYVOcnr46+kFNmuo3kZqCFmvXtgjK32flHuwvw==",
+        "resolved": "15.1.2",
+        "contentHash": "843KQGLu+fcsFJryyjYn+tYPHcq4adO1DF27hFcMscnk3cAmBRa+3dcuraxeWKPqFRV1tnm/UGAjEuuUQO/YMw==",
         "dependencies": {
-          "Magick.NET.Core": "14.15.0"
+          "Magick.NET.Core": "15.1.2"
         }
       },
       "Magick.NET.Core": {
         "type": "Transitive",
-        "resolved": "14.15.0",
-        "contentHash": "xgD1zqb4KQ1gMQcd3eIRp8hFMHBxzW9fOpLLDR7BWN0oCwZ0i6NW7rIUiCdsEi/NuZi1UlCLWBHh3v7Y2E3LIw=="
+        "resolved": "15.1.2",
+        "contentHash": "M22/jgdjaHrV4Msda2fv3VHs1WPT1zfSzYtBSd2QBBJR37ovaK+pOEb0WDD3ouKfnaKR7ZyxsTbgbAJ07ARzBA=="
       },
       "Microsoft.ApplicationInsights": {
         "type": "Transitive",
@@ -486,8 +486,8 @@
       "images": {
         "type": "Project",
         "dependencies": {
-          "Magick.NET-Q16-HDRI-AnyCPU": "[14.15.0, )",
-          "Magick.NET.Core": "[14.15.0, )",
+          "Magick.NET-Q16-HDRI-AnyCPU": "[15.1.2, )",
+          "Magick.NET.Core": "[15.1.2, )",
           "Microsoft.Data.Sqlite": "[10.0.10, )",
           "Microsoft.Extensions.Logging": "[10.0.10, )",
           "Microsoft.Windows.AI.MachineLearning": "[2.1.74, )",

@@ -273,7 +273,7 @@ public sealed class MacroActionService
         if (RequiresOpaqueBackground(format))
         {
             image.BackgroundColor = MagickColors.White;
-            image.Alpha(AlphaOption.Remove);
+            image.Alpha(AlphaAction.Remove);
         }
 
         WriteAtomically(image, targetPath);

@@ -93,7 +93,7 @@ public static class ImageColorAnalysisService
     private static ChannelStats BuildChannelStats(MagickImage image)
     {
         using var sample = image.Clone();
-        sample.Alpha(AlphaOption.Set);
+        sample.Alpha(AlphaAction.Set);
         sample.Resize(new MagickGeometry(MaxSampleEdge, MaxSampleEdge)
         {
             Greater = true

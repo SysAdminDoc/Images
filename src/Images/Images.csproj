@@ -35,8 +35,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Magick.NET-Q16-HDRI-AnyCPU" Version="14.15.0" />
-    <PackageReference Include="Magick.NET.Core" Version="14.15.0" />
+    <PackageReference Include="Magick.NET-Q16-HDRI-AnyCPU" Version="15.1.2" />
+    <PackageReference Include="Magick.NET.Core" Version="15.1.2" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.10" />
     <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.10" />
     <PackageReference Include="Microsoft.Windows.AI.MachineLearning" Version="2.1.74" />

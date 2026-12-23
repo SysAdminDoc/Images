@@ -52,6 +52,37 @@ public sealed class ImageLoaderTests
             delay => Assert.Equal(TimeSpan.FromMilliseconds(expectedMilliseconds), delay));
     }
 
+    [Theory]
+    [InlineData(100)]
+    [InlineData(250)]
+    public void Load_AnimatedWebP_PlaysAtTheAuthoredFrameRate(int milliseconds)
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "animated.webp");
+        using (var frames = new MagickImageCollection())
+        {
+            foreach (var color in new[] { MagickColors.Red, MagickColors.Blue, MagickColors.Lime })
+            {
+                frames.Add(new MagickImage(color, 6, 4)
+                {
+                    Format = MagickFormat.WebP,
+                    AnimationTicksPerSecond = 1000,
+                    AnimationDelay = (uint)milliseconds
+                });
+            }
+
+            frames.Write(path);
+        }
+
+        var result = ImageLoader.Load(path);
+
+        Assert.NotNull(result.Animation);
+        Assert.Equal(3, result.Animation.Delays.Count);
+        Assert.All(
+            result.Animation.Delays,
+            delay => Assert.Equal(TimeSpan.FromMilliseconds(milliseconds), delay));
+    }
+
     [Fact]
     public void LoadPreviewImage_CapsLongestEdge()
     {

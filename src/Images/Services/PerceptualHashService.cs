@@ -27,7 +27,7 @@ public static class PerceptualHashService
                 new MagickReadSettings { Width = 64, Height = 64 });
             image.AutoOrient();
             image.BackgroundColor = MagickColors.White;
-            image.Alpha(AlphaOption.Remove);
+            image.Alpha(AlphaAction.Remove);
             image.Resize(new MagickGeometry(HashSize, HashSize) { IgnoreAspectRatio = true });
             image.Format = MagickFormat.Bgra;
 

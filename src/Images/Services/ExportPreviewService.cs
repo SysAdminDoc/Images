@@ -205,7 +205,7 @@ public sealed class ExportPreviewService
         if (ImageExportService.FormatRequiresOpaqueBackground(format))
         {
             image.BackgroundColor = MagickColors.White;
-            image.Alpha(AlphaOption.Remove);
+            image.Alpha(AlphaAction.Remove);
         }
     }
 

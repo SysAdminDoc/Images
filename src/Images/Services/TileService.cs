@@ -477,7 +477,7 @@ public static class TileService
     private static BitmapSource MagickToBitmap(IMagickImage<float> image)
     {
         image.Format = MagickFormat.Bgra;
-        image.Alpha(AlphaOption.Set);
+        image.Alpha(AlphaAction.Set);
 
         var width = (int)image.Width;
         var height = (int)image.Height;

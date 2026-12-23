@@ -440,7 +440,7 @@ public static class ImageLoader
 
             using var first = collection[0].Clone();
             first.BackgroundColor = MagickColors.White;
-            first.Alpha(AlphaOption.Remove);
+            first.Alpha(AlphaAction.Remove);
 
             var wb = MagickToBitmap(first);
             var pageSuffix = pageCount > 1 ? $", page {pageIndex + 1} of {pageCount}" : "";
@@ -751,12 +751,14 @@ public static class ImageLoader
                 }
                 frames.Add(wb);
 
-                // GIF frame delays are stored in 1/100 s units. Browsers clamp anything under 20 ms
-                // up to 100 ms to stop "0-delay" GIFs from pinning a CPU core — we match that
-                // convention rather than shipping a faster-than-browser playback. AnimationDelay is a
-                // uint (32-bit for WebP/APNG); compute in long so a large/malformed field cannot
-                // overflow int into a negative delay, and cap absurd values at 60 s.
-                var ms = (long)frame.AnimationDelay * 10;
+                // The tick length depends on the format: GIF counts in 1/100 s, WebP in 1/1000 s.
+                // Browsers clamp anything under 20 ms up to 100 ms to stop "0-delay" GIFs from
+                // pinning a CPU core — we match that convention rather than shipping a
+                // faster-than-browser playback. AnimationDelay is a uint (32-bit for WebP/APNG);
+                // compute in long so a large/malformed field cannot overflow int into a negative
+                // delay, and cap absurd values at 60 s.
+                var ticksPerSecond = Math.Max(1L, frame.AnimationTicksPerSecond);
+                var ms = frame.AnimationDelay * 1000L / ticksPerSecond;
                 if (ms < 20) ms = 100;
                 else if (ms > 60_000) ms = 60_000;
                 delays.Add(TimeSpan.FromMilliseconds(ms));
@@ -865,7 +867,7 @@ public static class ImageLoader
     private static WriteableBitmap MagickToBitmap(IMagickImage<float> image)
     {
         image.Format = MagickFormat.Bgra;
-        image.Alpha(AlphaOption.Set);
+        image.Alpha(AlphaAction.Set);
 
         if (!MagickSecurityPolicy.IsRenderableDimensions((long)image.Width, (long)image.Height))
             throw new InvalidOperationException("Decoded image dimensions are not supported.");

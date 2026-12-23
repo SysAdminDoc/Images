@@ -122,7 +122,7 @@ Copy this block into a new design or decision document before adding the integra
 
 | Integration | Review status | Notes |
 | --- | --- | --- |
-| Magick.NET 14.15.0 | Accepted | Existing NuGet dependency; release workflow vulnerable-package gate covers managed package advisories. Upgraded from 14.14.0 for ImageMagick 7.1.2-27 / libheif >=1.22.0, addressing CVE-2026-32740 and 2026 ImageMagick heap/OOB-write CVEs on the untrusted-file decode path. |
+| Magick.NET 15.1.2 | Accepted | Existing NuGet dependency. The vulnerable-package gate covers managed advisories only, so the bundled ImageMagick and libheif are checked by hand at each release. Upgraded from 14.15.0 for ImageMagick 7.1.2-37 and libheif 1.23.6, which fix three critical HEIC memory-corruption advisories on the untrusted-file decode path. |
 | Ghostscript 10.08.1 | Conditionally accepted | Optional app-local/system runtime; bundling requires exact approved artifact and SHA-256 continuity. See `docs/codec-bundling.md`. |
 | SharpCompress 0.50.0 | Accepted | Managed MIT NuGet dependency for read-only RAR/CBR and 7z/CB7 archive books. Upgraded from 0.49.1 for the LZMA/RAR decode allocation reductions and Zip64 non-seekable-stream / entry-metadata-corruption fixes; the 0.50.0 Tar auto-decompress and Detection API breaking changes do not affect the `ArchiveFactory.OpenArchive` + `IArchive.Entries` path Images uses. See `docs/archive-runtime-review.md`. |
 | Microsoft.Data.Sqlite 10.0.10 + SQLitePCLRaw.bundle_e_sqlite3 3.0.3 | Accepted | App-local catalog, settings, and semantic index storage use managed ADO.NET over the bundled SQLitePCLRaw e_sqlite3 runtime; release readiness keeps package and vulnerability gates local. |
