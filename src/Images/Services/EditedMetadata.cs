@@ -53,6 +53,13 @@ internal static class EditedMetadata
                 image.SetProfile(new ImageProfile("xmp", refreshed));
         }
 
+        if (JpegMetadataSegments.GetExtendedXmp(image) is { } extended)
+        {
+            var refreshed = RefreshXmp(extended, image.Width, image.Height, turnedUpright: true);
+            if (!ReferenceEquals(refreshed, extended))
+                JpegMetadataSegments.SetExtendedXmp(image, refreshed);
+        }
+
         // Camera makers' own JPEG segments, which are written back as they were read.
         foreach (var name in image.ProfileNames.Where(name => name.StartsWith("app", StringComparison.OrdinalIgnoreCase)).ToList())
         {
@@ -95,20 +102,26 @@ internal static class EditedMetadata
     /// <summary>Returns the same array when nothing had to go.</summary>
     internal static byte[] RemovePhotoshopThumbnails(byte[] resources)
     {
+        // 1033 is the old thumbnail format, 1036 the current one.
+        var result = RemovePhotoshopResources(resources, (id, _) => id is 1033 or 1036);
+        return ErasePictures(result) || result.Length != resources.Length ? result : resources;
+    }
+
+    /// <summary>Returns a copy without the resources that <paramref name="isUnwanted"/> picks by number and content.</summary>
+    internal static byte[] RemovePhotoshopResources(byte[] resources, Func<int, byte[], bool> isUnwanted)
+    {
         using var kept = new MemoryStream(resources.Length);
         var position = 0;
-        while (TryReadPhotoshopResource(resources, position, out var id, out var end))
+        while (TryReadPhotoshopResource(resources, position, out var id, out var content, out var end))
         {
-            // 1033 is the old thumbnail format, 1036 the current one.
-            if (id is not (1033 or 1036))
+            if (!isUnwanted(id, resources[content]))
                 kept.Write(resources, position, end - position);
             position = end;
         }
 
-        // The rest is padding, or damaged. Either way it stays, minus any picture inside.
+        // The rest is padding, or damaged.
         kept.Write(resources, position, resources.Length - position);
-        var result = kept.ToArray();
-        return ErasePictures(result) || result.Length != resources.Length ? result : resources;
+        return kept.ToArray();
     }
 
     /// <summary>
@@ -153,6 +166,40 @@ internal static class EditedMetadata
         }
 
         return changed ? MetadataEditService.SerializeXmp(document) : packet;
+    }
+
+    /// <summary>
+    /// Drops the longest values until the packet fits, so the short ones (title, keywords, rating)
+    /// survive a move into a format with little room. Returns null when it can't be read.
+    /// </summary>
+    internal static byte[]? ShrinkXmp(byte[] packet, int maxLength)
+    {
+        try
+        {
+            using var stream = new MemoryStream(packet, 0, packet.AsSpan().TrimEnd((byte)0).Length);
+            var document = BoundedXmlReader.Load(stream);
+            var descriptions = document.Descendants(Rdf + "RDF").Elements().ToList();
+            var longestFirst = descriptions.Elements().Select(element => (Node: (XObject)element, element.ToString(SaveOptions.DisableFormatting).Length))
+                .Concat(descriptions.Attributes().Where(attribute => !attribute.IsNamespaceDeclaration).Select(attribute => (Node: (XObject)attribute, attribute.Value.Length)))
+                .OrderByDescending(item => item.Length)
+                .ToList();
+
+            var shorter = MetadataEditService.SerializeXmp(document);
+            foreach (var (node, _) in longestFirst.TakeWhile(_ => shorter.Length > maxLength))
+            {
+                if (node is XElement element)
+                    element.Remove();
+                else
+                    ((XAttribute)node).Remove();
+                shorter = MetadataEditService.SerializeXmp(document);
+            }
+
+            return shorter.Length <= maxLength ? shorter : null;
+        }
+        catch (Exception ex) when (ex is XmlException or InvalidDataException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -255,9 +302,10 @@ internal static class EditedMetadata
         return position + 1 >= data.Length ? data.Length : position;
     }
 
-    private static bool TryReadPhotoshopResource(ReadOnlySpan<byte> data, int position, out int id, out int end)
+    private static bool TryReadPhotoshopResource(ReadOnlySpan<byte> data, int position, out int id, out Range content, out int end)
     {
         id = 0;
+        content = default;
         end = position;
 
         // Signature (4), id (2), name with its length byte padded to an even size, data size (4).
@@ -273,6 +321,7 @@ internal static class EditedMetadata
         if (size > data.Length - sizeAt - 4)
             return false;
 
+        content = new Range(sizeAt + 4, sizeAt + 4 + (int)size);
         end = Math.Min(sizeAt + 4 + (int)size + (int)(size & 1), data.Length);
         return true;
     }

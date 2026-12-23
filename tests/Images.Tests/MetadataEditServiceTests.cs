@@ -131,6 +131,23 @@ public sealed class MetadataEditServiceTests
         Assert.Null(image.GetIptcProfile());
     }
 
+    [Theory]
+    [InlineData(new ushort[] { 0 }, 0)]
+    [InlineData(new ushort[] { 0, 0x1F }, 2)]
+    public void StripMetadata_GpsCategory_KnowsWhatIsALocation(ushort[] tags, int expected)
+    {
+        // 0 is the version of the GPS block, which cameras write even without a fix. 0x1F is the
+        // accuracy, a tag the library has no name for.
+        var exif = new JpegMetadataSamples.ExifBuilder(littleEndian: true);
+        var location = exif.AddDirectory(0, [.. tags.Select(tag => tag == 0
+            ? (tag, (ushort)1, new byte[] { 2, 3, 0, 0 })
+            : (tag, (ushort)5, [.. exif.Long(5), .. exif.Long(1)]))]);
+        using var image = new MagickImage(MagickColors.Blue, 8, 8);
+        image.SetProfile(new ExifProfile(exif.Build(exif.AddDirectory(0, (0x8825, 4, exif.Long(location))))));
+
+        Assert.Equal(expected, MetadataEditService.StripMetadata(image, MetadataStripCategory.Gps).RemovedCount);
+    }
+
     private const string XmpWithLocation =
         """
         <x:xmpmeta xmlns:x="adobe:ns:meta/">

@@ -31,10 +31,16 @@ internal static class JpegTranTransformService
 {
     private const int TransformTimeoutMilliseconds = 30000;
 
+    // The tool wrote the file, but met something odd on the way, such as stray bytes between segments.
+    private const int ExitCodeWithWarnings = 2;
+
     private static readonly HashSet<string> JpegExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".jpg", ".jpeg", ".jpe", ".jfif", ".jif"
     };
+
+    private static bool WroteFile(JpegTranProcessResult result, string outputPath)
+        => result.ExitCode == 0 || (result.ExitCode == ExitCodeWithWarnings && File.Exists(outputPath));
 
     public static JpegTranWriteResult TryApplyExactCrop(
         string sourcePath,
@@ -82,7 +88,7 @@ internal static class JpegTranTransformService
             if (result.OutputLimitExceeded)
                 return JpegTranWriteResult.Failed("JPEG crop failed: jpegtran output exceeded the 4 MiB safety limit.");
 
-            if (result.ExitCode != 0)
+            if (!WroteFile(result, outputPath))
             {
                 var details = FirstNonEmptyLine(result.StandardError, result.StandardOutput);
                 return JpegTranWriteResult.Failed(
@@ -177,7 +183,7 @@ internal static class JpegTranTransformService
             if (result.OutputLimitExceeded)
                 return JpegTranWriteResult.Failed("JPEG rotation failed: jpegtran output exceeded the 4 MiB safety limit.");
 
-            if (result.ExitCode != 0)
+            if (!WroteFile(result, outputPath))
             {
                 var details = FirstNonEmptyLine(result.StandardError, result.StandardOutput);
                 return JpegTranWriteResult.Failed(

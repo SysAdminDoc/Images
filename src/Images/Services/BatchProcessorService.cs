@@ -259,7 +259,7 @@ public sealed class BatchProcessorService
         using var encodedImage = (MagickImage)image.Clone();
         ImageExportService.PrepareForExport(encodedImage, format, (uint)request.Quality);
         using var encoded = new MemoryStream();
-        CodecMetadata.Write(encodedImage, encoded, encodedImage.Write);
+        CodecMetadata.Write([encodedImage], encoded, encodedImage.Write);
 
         // Reuse the run/caller's already-reserved destination when given one; otherwise resolve
         // against the shared reservation set so a preview never reports a name a sibling will take.

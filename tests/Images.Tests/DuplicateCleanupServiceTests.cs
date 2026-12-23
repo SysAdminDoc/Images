@@ -134,6 +134,29 @@ public sealed class DuplicateCleanupServiceTests
         Assert.Equal("stem sidecar", File.ReadAllText(Path.Combine(Path.GetDirectoryName(moved.DestinationPath)!, "duplicate.xmp")));
     }
 
+    [Theory]
+    [InlineData("DSC1.jpg", "DSC1.nef", false)]
+    [InlineData("DSC1.nef", "DSC1.jpg", true)]
+    [InlineData("DSC1.nef", "DSC1.dng", false)]
+    [InlineData("DSC1.jpg", "DSC1.png", false)]
+    [InlineData("DSC1.jpg", "DSC1.txt", true)]
+    [InlineData("DSC1.jpg", "DSC1.edit.nef", true)]
+    public void Sidecar_StaysWithTheOtherPhotoItMayBelongTo(string moving, string staying, bool sidecarMoves)
+    {
+        using var temp = TestDirectory.Create();
+        temp.WriteFile(staying, "stays");
+        temp.WriteFile("DSC1.xmp", "edits");
+        temp.WriteFile(moving + ".xmp", "tags");
+        var target = Path.Combine(temp.Path, "moved");
+
+        var moved = SidecarCompanionFiles.TryMoveAlongside(Path.Combine(temp.Path, moving), Path.Combine(target, moving));
+
+        Assert.Equal(sidecarMoves, File.Exists(Path.Combine(target, "DSC1.xmp")));
+        Assert.Equal(!sidecarMoves, File.Exists(Path.Combine(temp.Path, "DSC1.xmp")));
+        Assert.True(File.Exists(Path.Combine(target, moving + ".xmp")));
+        Assert.Equal(sidecarMoves ? 2 : 1, moved.Count);
+    }
+
     [Fact]
     public void HammingDistance_CountsChangedBits()
     {

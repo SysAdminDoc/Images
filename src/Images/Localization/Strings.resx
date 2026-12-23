@@ -3523,7 +3523,7 @@ Details written to:
     <value>Images can't write changes back into this file type. Use Save a copy and edit the copy instead.</value>
   </data>
   <data name="InPlaceEditFrames" xml:space="preserve">
-    <value>This file holds frames or layers that an edit would throw away. Use Save a copy and edit the copy instead.</value>
+    <value>This file holds more than its pictures, such as layers or a map position, and an edit would throw that away. Use Save a copy and edit the copy instead.</value>
   </data>
   <data name="InPlaceEditPages" xml:space="preserve">
     <value>This file has several pages, and a crop would keep only this one. Use Save a copy to get this page as its own file, then crop that.</value>

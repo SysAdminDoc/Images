@@ -4,6 +4,11 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- TIFF and JPEG 2000 files keep their camera, date, location and other tags when you rotate, crop or export them. They used to lose nearly all of it. Copies exported from a camera RAW photo carry the camera's tags too.
+- Files that hold more than their pictures, such as map TIFFs, AVIF files with several stills or TIFFs in formats an edit would flatten, can't be edited in place anymore, because saving would have thrown that part away. The menu says so, and Save a copy still works.
+- Lossless rotate and crop finish on JPEGs that have small faults the tool only warns about. A PNG that was named .jpg is edited as a PNG instead of failing.
+- When you move or delete a JPEG that sits beside a RAW photo of the same name, the RAW photo keeps its .xmp file.
+- GIF frames with no delay of their own keep the timing they had after an edit, and the first frame keeps its full size.
 - The library lists the camera, date and location of WebP photos, and portrait photos have their width and height the right way around.
 - Photos that a camera or phone stored sideways are upright everywhere: in the viewer, the filmstrip, the gallery, Compare, batch output and exports. Rotating or cropping one saves it upright, so other programs show it the same way, and a crop cuts exactly the part you selected. Text recognition reads them the right way up. Edits you saved earlier still line up with the picture.
 - Lossless rotation works on photos whose size doesn't fit JPEG's block grid. Agreeing to trim the edge used to end in "rotation failed" for most of them, 4000 x 3000 and 1920 x 1080 included. Images now reads the real block size, trims only the edge that needs it, and asks less often.
@@ -12,7 +17,7 @@ All notable changes to **Images** are documented here.
 - Lossless JPEG rotate and crop keep the photo's capture date, location, camera data, captions, keywords and ratings. They used to keep only the color profile.
 - The Compare and Rotate buttons have the right icons. Compare looked like Crop, Rotate right looked like a list, and Rotate left showed the clockwise arrow.
 - Rotating, cropping or removing metadata no longer throws away the rest of an animated GIF or WebP or a multi-page TIFF. Every frame and page stays, with its timing, and TIFF pages keep their compression. When an edit can't be saved without losing something, it's turned off and the menu tells you why.
-- Removing location data works on animated WebP and GIF files, where it used to report that there was nothing to remove. Import checks every file it copies. If a file has a location that can't be removed, it's left out and you're told why.
+- Removing location data works on TIFF, JPEG 2000, animated WebP and GIF files, where it used to report that there was nothing to remove. It also clears the copies it used to miss, in long XMP data, in Photoshop's own block and in PNG text, and the map position of a GeoTIFF counts as a location too. Import checks every file it copies, camera RAW included. If a file has a location that can't be removed, it's left out and you're told why.
 - Transparent GIFs whose frames are smaller than the picture show clear edges instead of a solid color.
 - Save a copy and the edit history export the page you're looking at instead of always the first one. Cropped GIF, PNG and TIFF files no longer carry their old canvas size, which made other programs show them off-center.
 - Files and folders with a percent sign in the name can be saved, exported and cleaned. Names like "100%d" used to fail or end up under a different name.

@@ -36,7 +36,6 @@ internal static class InPlaceImageFile
     private const uint LosslessQuality = 100;
     private const int HeaderLength = 64;
     private const int MaxPngChunksBeforePixels = 4096;
-    private const ushort PhotoshopLayersTag = 37724;
 
     /// <summary>Reads just enough of the file to tell what it holds. Never throws for a bad file.</summary>
     public static FrameLayout Inspect(string path)
@@ -54,14 +53,16 @@ internal static class InPlaceImageFile
                 return FrameLayout.Single;
             if (header.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47]))
                 return HasAnimationChunk(stream) ? FrameLayout.Other : FrameLayout.Single;
-            if (header.Length >= 12 && header[4..8].SequenceEqual("ftyp"u8))
-                return IsHeifSequence(header) ? FrameLayout.Other : FrameLayout.Single;
+            if (header.Length >= 12 && header[4..8].SequenceEqual("ftyp"u8) && IsHeifSequence(header))
+                return FrameLayout.Other;
+            if (header.Length >= 12 && header[4..8].SequenceEqual("jP  "u8) && CodecMetadata.HoldsUnknownJp2Boxes(stream))
+                return FrameLayout.Other;
 
             var isWebP = header.Length >= 16 && header.StartsWith("RIFF"u8) && header[8..12].SequenceEqual("WEBP"u8);
             var isTiff = header.StartsWith("II"u8) || header.StartsWith("MM"u8);
             if (isWebP && !header[12..16].SequenceEqual("VP8X"u8))
                 return FrameLayout.Single;
-            if (isTiff && HasPhotoshopLayers(stream, header))
+            if (isTiff && TiffTags.HoldsMoreThanPages(stream))
                 return FrameLayout.Other;
 
             var isGif = header.StartsWith("GIF8"u8);
@@ -160,7 +161,7 @@ internal static class InPlaceImageFile
     /// treats a percent sign in a file or folder name as a page-number pattern.
     /// </summary>
     public static void Write(MagickImageCollection frames, Stream stream)
-        => CodecMetadata.Write(frames[0], stream, target => frames.Write(target, frames[0].Format));
+        => CodecMetadata.Write(frames, stream, target => frames.Write(target, frames[0].Format));
 
     private static bool HasAnimationChunk(Stream stream)
     {
@@ -198,35 +199,4 @@ internal static class InPlaceImageFile
         return false;
     }
 
-    // Photoshop keeps a TIFF's layers in one private tag that the codec doesn't write back.
-    private static bool HasPhotoshopLayers(Stream stream, ReadOnlySpan<byte> header)
-    {
-        if (header.Length < 8)
-            return false;
-
-        var little = header[0] == (byte)'I';
-        if (ReadUInt16(header[2..], little) != 42)
-            return false;
-
-        Span<byte> entry = stackalloc byte[12];
-        stream.Position = ReadUInt32(header[4..], little);
-        if (stream.ReadAtLeast(entry[..2], 2, throwOnEndOfStream: false) < 2)
-            return false;
-
-        for (var remaining = ReadUInt16(entry, little); remaining > 0; remaining--)
-        {
-            if (stream.ReadAtLeast(entry, entry.Length, throwOnEndOfStream: false) < entry.Length)
-                return false;
-            if (ReadUInt16(entry, little) == PhotoshopLayersTag)
-                return true;
-        }
-
-        return false;
-    }
-
-    private static ushort ReadUInt16(ReadOnlySpan<byte> bytes, bool little)
-        => little ? BinaryPrimitives.ReadUInt16LittleEndian(bytes) : BinaryPrimitives.ReadUInt16BigEndian(bytes);
-
-    private static uint ReadUInt32(ReadOnlySpan<byte> bytes, bool little)
-        => little ? BinaryPrimitives.ReadUInt32LittleEndian(bytes) : BinaryPrimitives.ReadUInt32BigEndian(bytes);
 }

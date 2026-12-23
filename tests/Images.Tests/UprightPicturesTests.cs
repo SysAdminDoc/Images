@@ -307,6 +307,33 @@ public sealed class UprightPicturesTests
         Assert.Null(damaged.GetExifProfile());
     }
 
+    [Fact]
+    public void AnimatedWebP_HasTheSizeItIsShownIn()
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "moving.webp");
+        using (var frames = new MagickImageCollection())
+        {
+            for (var i = 0; i < 2; i++)
+            {
+                var frame = new MagickImage(i == 0 ? MagickColors.Red : MagickColors.Blue, 60, 40) { AnimationDelay = 10, Orientation = Orientation.RightTop };
+                var exif = new ExifProfile();
+                exif.SetValue(ExifTag.Orientation, (ushort)6);
+                frame.SetProfile(exif);
+                frames.Add(frame);
+            }
+
+            using var stream = File.Create(path);
+            frames.Write(stream, MagickFormat.WebP);
+        }
+
+        Assert.True(File.ReadAllBytes(path).AsSpan().IndexOf("EXIF"u8) > 0);
+
+        // Nothing turns the frames of an animation, so the header has to say the same.
+        var loaded = ImageLoader.Load(path);
+        Assert.Equal((loaded.PixelWidth, loaded.PixelHeight), ImageLoader.QuickDimensions(path));
+    }
+
     private static void AssertRedThenGreen(string path, int red, int green)
     {
         using var image = new MagickImage(path);

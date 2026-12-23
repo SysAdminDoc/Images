@@ -162,12 +162,9 @@ public static class MagickSafeReader
                 if (length > Math.Min(maxLength, stream.Length - stream.Position))
                     return;
 
-                // ExifProfile only reads data with this prefix, which the format leaves out.
-                var prefix = "Exif\0\0"u8;
-                var data = new byte[prefix.Length + length];
-                prefix.CopyTo(data);
-                stream.ReadExactly(data, prefix.Length, (int)length);
-                var exif = new ExifProfile(data.AsSpan(prefix.Length).StartsWith(prefix) ? data[prefix.Length..] : data);
+                var data = new byte[length];
+                stream.ReadExactly(data);
+                var exif = CodecMetadata.CreateExif(data);
                 image.SetProfile(exif);
                 if (exif.GetValue(ExifTag.Orientation)?.Value is { } orientation)
                     image.Orientation = (Orientation)orientation;

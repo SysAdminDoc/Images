@@ -142,7 +142,7 @@ public static class ImageExportService
         using var image = MagickSafeReader.Read(
             normalizedSourcePath,
             pageIndex > 0 ? new MagickReadSettings { FrameIndex = (uint)pageIndex, FrameCount = 1 } : null);
-        CodecMetadata.Restore(normalizedSourcePath, [image]);
+        CodecMetadata.Restore(normalizedSourcePath, [image], pageIndex);
         NonDestructiveEditService.ApplyOperations(image, operations);
         PrepareForWrite(image, target.Format, 92);
 
@@ -335,11 +335,22 @@ public static class ImageExportService
 
         // Not OptimizePlus(): it merges frames that look the same, which changes the count.
         if (frames[0].Format == MagickFormat.Gif)
-            frames.Optimize();
+            OptimizeGif(frames);
 
         InPlaceImageFile.KeepCompression(frames);
         WriteAtomically(path, stream => InPlaceImageFile.Write(frames, stream));
         File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+    }
+
+    private static void OptimizeGif(MagickImageCollection frames)
+    {
+        var first = frames[0].Clone();
+        frames.Optimize();
+
+        // It trims the first frame too, and then many programs paint its clear edges in a solid color.
+        first.GifDisposeMethod = frames[0].GifDisposeMethod;
+        frames[0].Dispose();
+        frames[0] = first;
     }
 
     private static bool TurnsWholePicture(EditOperation operation)
@@ -363,6 +374,8 @@ public static class ImageExportService
             return JpegTranWriteResult.NotAttempted("Lossless JPEG writeback requires exactly one enabled operation.");
 
         var operation = enabledOperations[0];
+        if (header.Format != MagickFormat.Jpeg)
+            return JpegTranWriteResult.NotAttempted("Lossless JPEG writeback needs a file that really is a JPEG.");
         if (MagickSafeReader.IsTurned(header))
             return JpegTranWriteResult.NotAttempted("Lossless JPEG writeback is skipped for files with EXIF orientation metadata.");
 
@@ -557,7 +570,7 @@ public static class ImageExportService
 
     /// <summary>Writes a finished picture with all of its metadata.</summary>
     internal static void WriteAtomically(string targetPath, IMagickImage<float> image)
-        => WriteAtomically(targetPath, stream => CodecMetadata.Write(image, stream, image.Write));
+        => WriteAtomically(targetPath, stream => CodecMetadata.Write([image], stream, image.Write));
 
     /// <summary>
     /// Writes to a temporary file next to the target, then swaps it in. The codec gets a stream,

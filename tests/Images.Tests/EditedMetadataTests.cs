@@ -58,24 +58,67 @@ public sealed class EditedMetadataTests
         if (extension != ".jpg")
         {
             path = Path.Combine(temp.Path, "photo" + extension);
-            using var image = new MagickImage(photo);
-            // The PNG writer drops the XMP without it.
-            image.Settings.SetDefine(MagickFormat.Png, "preserve-iCCP", true);
-            image.Write(path);
+            using var image = new MagickImage(photo) { Format = Enum.Parse<MagickFormat>(extension[1..], ignoreCase: true) };
+            using var stream = new FileStream(path, FileMode.Create, FileAccess.ReadWrite);
+            CodecMetadata.Write([image], stream, image.Write);
         }
 
         ImageExportService.Overwrite(path, [Crop(3, 5, 31, 17)], JpegTranRuntimeStatus.Missing("not here"), null);
 
         using var edited = new MagickImage(path);
+        CodecMetadata.Restore(path, [edited]);
         Assert.Equal((31u, 17u), (edited.Width, edited.Height));
         Assert.False(JpegMetadataSamples.HoldsOldPicture(File.ReadAllBytes(path)));
         Assert.Equal("4", XmpValue(edited, "Rating"));
         Assert.Equal("31", XmpValue(edited, "PixelXDimension"));
-        if (extension != ".tif")
+        Assert.Equal("A camera maker", edited.GetExifProfile()?.GetValue(ExifTag.Make)?.Value);
+        Assert.Equal((Number)17u, edited.GetExifProfile()?.GetValue(ExifTag.PixelYDimension)?.Value);
+        if (extension == ".jpg")
+            AssertExtendedPacket(path);
+    }
+
+    [Fact]
+    public void LongPacketOfSeveralSegments_SurvivesAReencode()
+    {
+        using var temp = TestDirectory.Create();
+        var path = JpegMetadataSamples.Write(temp.Path, "photo.jpg", 64, 48);
+        var packet = JpegMetadataSamples.Xmp("", $"<dc:source xmlns:dc=\"http://purl.org/dc/elements/1.1/\">{new string('y', 150_000)}</dc:source>");
+        using (var image = new MagickImage(path))
         {
-            Assert.Equal("A camera maker", edited.GetExifProfile()?.GetValue(ExifTag.Make)?.Value);
-            Assert.Equal((Number)17u, edited.GetExifProfile()?.GetValue(ExifTag.PixelYDimension)?.Value);
+            CodecMetadata.Restore(path, [image]);
+            JpegMetadataSegments.SetExtendedXmp(image, packet);
+            using var stream = new FileStream(path, FileMode.Create, FileAccess.ReadWrite);
+            CodecMetadata.Write([image], stream, image.Write);
         }
+
+        ImageExportService.Overwrite(path, [Crop(3, 5, 31, 17)], JpegTranRuntimeStatus.Missing("not here"), null);
+
+        using var edited = new MagickImage(path);
+        CodecMetadata.Restore(path, [edited]);
+        Assert.Equal(packet, JpegMetadataSegments.GetExtendedXmp(edited));
+        Assert.Equal(Convert.ToHexString(MD5.HashData(packet)), XmpValue(edited, "HasExtendedXMP"));
+        Assert.Equal(3, File.ReadAllBytes(path).AsSpan().Count("http://ns.adobe.com/xmp/extension/"u8));
+    }
+
+    [Fact]
+    public void HiddenLocations_AreRemovedFromAPhoto()
+    {
+        using var temp = TestDirectory.Create();
+        var path = JpegMetadataSamples.Write(temp.Path, "photo.jpg", 64, 48, hiddenLocation: true);
+
+        var removed = MetadataEditService.StripMetadata(path, MetadataStripCategory.Gps).RemovedTagNames;
+
+        Assert.Equal(["GPSLatitude", "GPSLatitudeRef", "Xmp:GPSLatitude"], removed.Order(StringComparer.Ordinal));
+        AssertExtendedPacket(path);
+        using var cleaned = new MagickImage(path);
+        CodecMetadata.Restore(path, [cleaned]);
+        Assert.DoesNotContain("GPSLatitude", Encoding.UTF8.GetString(JpegMetadataSegments.GetExtendedXmp(cleaned)!), StringComparison.Ordinal);
+        Assert.Equal(-1, File.ReadAllBytes(path).AsSpan().IndexOf(new byte[] { (byte)'8', (byte)'B', (byte)'I', (byte)'M', 0x04, 0x22 }));
+        Assert.Equal("A caption", cleaned.GetIptcProfile()?.GetValue(IptcTag.Caption)?.Value);
+        Assert.Equal(0, MetadataEditService.PreviewStrip(path, MetadataStripCategory.Gps).RemovedCount);
+
+        MetadataEditService.StripMetadata(path, MetadataStripCategory.All);
+        Assert.Equal(-1, File.ReadAllBytes(path).AsSpan().IndexOf("http://ns.adobe.com/xmp/extension/"u8));
     }
 
     [Fact]

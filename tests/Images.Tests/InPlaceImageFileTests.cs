@@ -60,6 +60,10 @@ public sealed class InPlaceImageFileTests
         Assert.Equal(FrameLayout.Other, InPlaceImageFile.Inspect(MultiFrameSamples.WriteAnimatedPng(temp.Path, "moving.png")));
         Assert.Equal(FrameLayout.Other, InPlaceImageFile.Inspect(MultiFrameSamples.WriteLayeredTiff(temp.Path, "layers.tif")));
         Assert.Equal(FrameLayout.Other, InPlaceImageFile.Inspect(avif));
+        Assert.Equal(FrameLayout.Other, InPlaceImageFile.Inspect(WriteSeveralStills(temp.Path)));
+        Assert.Equal(FrameLayout.Other, InPlaceImageFile.Inspect(WriteJp2(temp.Path, "unknown.jp2", "asoc")));
+        Assert.Equal(FrameLayout.Other, InPlaceImageFile.Inspect(WriteJp2(temp.Path, "private.jp2", "uuid")));
+        Assert.Equal(FrameLayout.Single, InPlaceImageFile.Inspect(WriteJp2(temp.Path, "plain.jp2", "free")));
         Assert.Equal(FrameLayout.Other, InPlaceImageFile.Inspect(moreFramesThanTheDecoderLists));
         Assert.Equal(FrameLayout.Other, InPlaceImageFile.Inspect(temp.WriteFile("document.jpg", "%PDF-1.7")));
         Assert.Equal(FrameLayout.Other, InPlaceImageFile.Inspect(temp.WriteFile("broken.gif", "GIF89a")));
@@ -418,6 +422,23 @@ public sealed class InPlaceImageFileTests
             Strings.InPlaceEditFormat,
             Assert.Throws<InPlaceEditRefusedException>(() => MetadataEditService.StripMetadata(located, MetadataStripCategory.Gps)).Message);
         Assert.True(MetadataEditService.PreviewStrip(temp.WriteFile("book.cbz", "PK"), MetadataStripCategory.Gps).ReadFailed);
+    }
+
+    private static string WriteSeveralStills(string folder)
+    {
+        var path = Path.Combine(folder, "stills.avif");
+        using var stills = new MagickImageCollection { new MagickImage(MagickColors.Red, 64, 64), new MagickImage(MagickColors.Blue, 64, 64) };
+        using var stream = File.Create(path);
+        stills.Write(stream, MagickFormat.Avif);
+        return path;
+    }
+
+    private static string WriteJp2(string folder, string name, string extraBox)
+    {
+        var path = Path.Combine(folder, name);
+        using var image = new MagickImage(MagickColors.Red, 16, 16);
+        File.WriteAllBytes(path, [.. image.ToByteArray(MagickFormat.Jp2), 0, 0, 0, 28, .. Encoding.ASCII.GetBytes(extraBox), .. new byte[20]]);
+        return path;
     }
 
     private static void AssertOneReadableXmpBlock(string path)

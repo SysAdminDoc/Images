@@ -38,6 +38,8 @@ public sealed record MetadataStripResult(int RemovedCount, IReadOnlyList<string>
 /// </summary>
 public static class MetadataEditService
 {
+    private const ushort LastGpsTag = 0x1F;
+
     private static readonly IptcTag[] IptcLocationTags =
     [
         IptcTag.City, IptcTag.SubLocation, IptcTag.ProvinceState,
@@ -160,9 +162,15 @@ public static class MetadataEditService
             if (BackgroundDecodePolicy.GetHeldType(path) is not null)
                 return PreviewDocument(path, categories);
 
+            if (SupportedImageFormats.IsRawExtension(Path.GetExtension(path)) && CodecMetadata.ReadRawExif(path) is null)
+                throw new NotSupportedException("Images can't check this camera RAW type for metadata.");
+
             // StripCore mutates only the in-memory frames, which are discarded.
             using var frames = InPlaceImageFile.ReadFrames(path, InPlaceImageFile.Inspect(path));
-            return StripCore(frames, categories);
+            var result = StripCore(frames, categories);
+            return categories.HasFlag(MetadataStripCategory.Gps) && HasMapPosition(path, frames[0].Format)
+                ? new MetadataStripResult(result.RemovedCount + 1, [.. result.RemovedTagNames, "Tiff:MapPosition"])
+                : result;
         }
         catch (Exception ex)
         {
@@ -172,6 +180,15 @@ public static class MetadataEditService
                 ErrorMessage = ex.Message
             };
         }
+    }
+
+    private static bool HasMapPosition(string path, MagickFormat format)
+    {
+        if (format is not (MagickFormat.Tiff or MagickFormat.Tiff64))
+            return false;
+
+        using var stream = MagickSafeReader.OpenSharedRead(path);
+        return TiffTags.HasMapPosition(stream);
     }
 
     /// <summary>
@@ -221,29 +238,82 @@ public static class MetadataEditService
     {
         var removedNames = new List<string>();
 
+        // First, since setting this profile also replaces the ones stored inside it.
+        var photoshopNames = StripPhotoshopExif(image, categories);
+
         var exif = image.GetExifProfile();
         if (exif is not null)
         {
-            var tagsToRemove = exif.Values
-                .Where(v => ShouldRemoveTag(v.Tag.ToString(), categories))
-                .Select(v => v.Tag)
-                .ToList();
-
+            var tagsToRemove = FindTags(exif, categories);
             if (tagsToRemove.Count > 0)
             {
                 removedNames.AddRange(tagsToRemove.Select(t => t.ToString()));
                 foreach (var tag in tagsToRemove)
                     exif.RemoveValue(tag);
                 image.SetProfile(exif);
+
+                // The TIFF reader keeps the description a second time, and the writer would use it.
+                if (tagsToRemove.Contains(ExifTag.ImageDescription))
+                    image.RemoveAttribute("comment");
             }
         }
+
+        removedNames.AddRange(photoshopNames.Except(removedNames).Select(name => $"Photoshop:{name}"));
 
         if (categories.HasFlag(MetadataStripCategory.All))
             removedNames.AddRange(RemoveSidecarProfiles(image));
         else if (categories.HasFlag(MetadataStripCategory.Gps))
             removedNames.AddRange(StripLocationData(image));
 
+        // Some programs store the tags of a PNG only as text. That text is never written back, so it
+        // just has to count as something to remove.
+        if (removedNames.Count == 0 && image.Format == MagickFormat.Png)
+            removedNames.AddRange(image.AttributeNames.Where(name => IsTagStoredAsText(name, categories)).Select(name => $"Text:{name}"));
+
         return new MetadataStripResult(removedNames.Count, removedNames);
+    }
+
+    private static List<ExifTag> FindTags(IExifProfile exif, MetadataStripCategory categories)
+    {
+        var tags = exif.Values.Select(value => value.Tag).Where(tag => ShouldRemoveTag(tag, categories)).ToList();
+
+        // Cameras write which GPS version they use even when they don't know where they are.
+        return tags is [var only] && only == ExifTag.GPSVersionID ? [] : tags;
+    }
+
+    /// <summary>Photoshop keeps copies of the EXIF data in resources 1058 and 1059.</summary>
+    private static List<string> StripPhotoshopExif(IMagickImage<float> image, MetadataStripCategory categories)
+    {
+        var names = new List<string>();
+        if (image.GetProfile("8bim")?.ToByteArray() is not { } resources)
+            return names;
+
+        var kept = EditedMetadata.RemovePhotoshopResources(resources, (id, content) =>
+        {
+            if (id is not (1058 or 1059))
+                return false;
+
+            var tags = FindTags(CodecMetadata.CreateExif(content), categories);
+            names.AddRange(tags.Select(tag => tag.ToString()));
+            return tags.Count > 0;
+        });
+
+        if (kept.Length == 0)
+            image.RemoveProfile("8bim");
+        else if (kept.Length != resources.Length)
+            image.SetProfile(new ImageProfile("8bim", kept));
+        return names;
+    }
+
+    private static bool IsTagStoredAsText(string attribute, MetadataStripCategory categories)
+    {
+        if (attribute.LastIndexOf(':') is not (var colon and > 0))
+            return false;
+
+        var name = attribute[(colon + 1)..];
+        return ShouldRemoveTag(name, categories)
+            ? name is not ("GPSInfo" or "GPSVersionID")
+            : categories.HasFlag(MetadataStripCategory.Gps) && XmpLocationLocalNames.Contains(name);
     }
 
     /// <summary>
@@ -261,6 +331,12 @@ public static class MetadataEditService
                 image.RemoveProfile(name);
                 removed.Add($"Profile:{name}");
             }
+        }
+
+        if (JpegMetadataSegments.GetExtendedXmp(image) is not null)
+        {
+            JpegMetadataSegments.SetExtendedXmp(image, null);
+            removed.Add("Profile:xmp-extended");
         }
 
         return removed;
@@ -293,27 +369,40 @@ public static class MetadataEditService
                 image.SetProfile(iptc);
         }
 
-        var xmp = image.GetXmpProfile();
-        if (xmp is null)
-            return removed;
+        if (JpegMetadataSegments.GetExtendedXmp(image) is { } extended)
+        {
+            var kept = StripLocationXmp(extended, removed);
+            if (!ReferenceEquals(kept, extended))
+                JpegMetadataSegments.SetExtendedXmp(image, kept);
+        }
 
-        XDocument? doc;
+        if (image.GetProfile("xmp")?.ToByteArray() is { } xmp)
+        {
+            var kept = StripLocationXmp(xmp, removed);
+            if (kept is null)
+                image.RemoveProfile("xmp");
+            else if (!ReferenceEquals(kept, xmp))
+                image.SetProfile(new ImageProfile("xmp", kept));
+        }
+
+        return removed;
+    }
+
+    /// <summary>Returns the same array when the packet has no location, or null when it has to go.</summary>
+    private static byte[]? StripLocationXmp(byte[] packet, List<string> removed)
+    {
+        XDocument doc;
         try
         {
-            doc = xmp.ToXDocument();
+            using var stream = new MemoryStream(packet, 0, packet.AsSpan().TrimEnd((byte)0).Length);
+            doc = BoundedXmlReader.Load(stream);
         }
-        catch (XmlException)
-        {
-            doc = null;
-        }
-
-        if (doc is null)
+        catch (Exception ex) when (ex is XmlException or InvalidDataException)
         {
             // Unparseable XMP can't be selectively scrubbed; fail closed for
             // a privacy strip and drop the whole packet.
-            image.RemoveProfile("xmp");
             removed.Add("Profile:xmp");
-            return removed;
+            return null;
         }
 
         var elements = doc.Descendants().Where(e => IsLocationName(e.Name)).ToList();
@@ -339,10 +428,7 @@ public static class MetadataEditService
             changed = true;
         }
 
-        if (changed)
-            image.SetProfile(new XmpProfile(SerializeXmp(doc)));
-
-        return removed;
+        return changed ? SerializeXmp(doc) : packet;
     }
 
     /// <summary>Writes an XMP packet the way image files store it: UTF-8 without a declaration.</summary>
@@ -365,6 +451,11 @@ public static class MetadataEditService
         name.LocalName.StartsWith("GPS", StringComparison.OrdinalIgnoreCase) ||
         (XmpLocationNamespaces.Contains(name.NamespaceName) &&
          XmpLocationLocalNames.Contains(name.LocalName));
+
+    // The library has no names for the newest GPS tags. No other tag it reads has a number that low.
+    private static bool ShouldRemoveTag(ExifTag tag, MetadataStripCategory categories) =>
+        ShouldRemoveTag(tag.ToString(), categories) ||
+        (categories.HasFlag(MetadataStripCategory.Gps) && (ushort)tag <= LastGpsTag);
 
     private static bool ShouldRemoveTag(string tagName, MetadataStripCategory categories)
     {

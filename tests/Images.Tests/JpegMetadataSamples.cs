@@ -17,7 +17,8 @@ internal static class JpegMetadataSamples
     /// <summary>What an edit has to leave out: a preview of the picture as it was.</summary>
     public static readonly byte[] OldPicture = CreateOldPicture();
 
-    public static string Write(string folder, string name, uint width, uint height, bool littleEndian = true)
+    /// <param name="hiddenLocation">Puts a location in the long XMP packet and in Photoshop's copy of the EXIF data.</param>
+    public static string Write(string folder, string name, uint width, uint height, bool littleEndian = true, bool hiddenLocation = false)
     {
         using var image = new MagickImage(MagickColors.SteelBlue, width, height);
         using (var corner = new MagickImage(MagickColors.Orange, width / 4, height / 4))
@@ -27,7 +28,11 @@ internal static class JpegMetadataSamples
         var jpeg = image.ToByteArray(MagickFormat.Jpeg);
 
         var photoshop = Photoshop();
-        var extended = Xmp("xmlns:GImage=\"http://ns.google.com/photos/1.0/image/\" GImage:Data=\"" + Convert.ToBase64String(OldPicture) + "\"",
+        if (hiddenLocation)
+            photoshop = [.. photoshop, .. Resource(1058, Exif(littleEndian, width, height)[6..])];
+        var extended = Xmp(
+            (hiddenLocation ? "xmlns:exif=\"http://ns.adobe.com/exif/1.0/\" exif:GPSLatitude=\"27,20.5N\" " : "") +
+            "xmlns:GImage=\"http://ns.google.com/photos/1.0/image/\" GImage:Data=\"" + Convert.ToBase64String(OldPicture) + "\"",
             "<dc:source xmlns:dc=\"http://purl.org/dc/elements/1.1/\">" + ExtendedNote + "</dc:source>");
         var extendedName = Convert.ToHexString(MD5.HashData(extended));
         var pieces = extended.Chunk(extended.Length / 2 + 1).ToArray();
@@ -149,7 +154,8 @@ internal static class JpegMetadataSamples
         return [.. "8BIM"u8, .. numbers, .. data, .. new byte[data.Length & 1]];
     }
 
-    private sealed class ExifBuilder(bool littleEndian)
+    /// <summary>Puts a TIFF structure together by hand, so tests don't depend on the code they check.</summary>
+    public sealed class ExifBuilder(bool littleEndian)
     {
         private readonly List<byte> _data = [.. new byte[8]];
 

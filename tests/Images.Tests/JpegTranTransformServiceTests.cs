@@ -248,6 +248,46 @@ public sealed class JpegTranTransformServiceTests
     }
 
     [Fact]
+    public void Crop_WorksWhenJpegTranOnlyWarns()
+    {
+        using var temp = TestDirectory.Create();
+        var source = WriteJpeg(temp.Path, "source.jpg", 32, 32, MagickColors.Red);
+        var cropped = File.ReadAllBytes(WriteJpeg(temp.Path, "cropped.jpg", 16, 16, MagickColors.Red));
+
+        var result = JpegTranTransformService.TryApplyExactCrop(
+            source,
+            new PixelSelection(0, 0, 16, 16),
+            imageWidth: 32,
+            imageHeight: 32,
+            RuntimeFor(temp),
+            (_, arguments, _) =>
+            {
+                File.WriteAllBytes(arguments[arguments.ToList().IndexOf("-outfile") + 1], cropped);
+                return new JpegTranProcessResult(2, "", "extraneous bytes before marker");
+            });
+
+        Assert.True(result.Applied, result.Message);
+        Assert.Equal(16, ImageLoader.QuickDimensions(source).Item1);
+    }
+
+    [Fact]
+    public void Rotate_WorksOnAPngWithAJpegName()
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "picture.jpg");
+        using (var image = new MagickImage(MagickColors.Red, 32, 16))
+            File.WriteAllBytes(path, image.ToByteArray(MagickFormat.Png));
+
+        ImageExportService.Overwrite(
+            path,
+            [new EditOperation("r", "rotate", DateTimeOffset.UtcNow, true, new Dictionary<string, string> { ["degrees"] = "90" })],
+            RuntimeFor(temp),
+            (_, _, _) => throw new InvalidOperationException("jpegtran can't read a PNG."));
+
+        Assert.Equal((16, 32), ImageLoader.QuickDimensions(path));
+    }
+
+    [Fact]
     public void TryApplyExactCrop_WhenOutputValidationFails_LeavesOriginalSource()
     {
         using var temp = TestDirectory.Create();

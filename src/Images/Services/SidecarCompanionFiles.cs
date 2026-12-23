@@ -74,7 +74,8 @@ public static class SidecarCompanionFiles
         if (!string.IsNullOrWhiteSpace(oldFolder) &&
             !string.IsNullOrWhiteSpace(oldStem) &&
             !string.IsNullOrWhiteSpace(newFolder) &&
-            !string.IsNullOrWhiteSpace(newStem))
+            !string.IsNullOrWhiteSpace(newStem) &&
+            !BelongsToAnotherImage(oldImagePath, oldFolder, oldStem))
         {
             Add(
                 Path.Combine(oldFolder, oldStem + ".xmp"),
@@ -90,6 +91,29 @@ public static class SidecarCompanionFiles
                 return;
 
             plans.Add(new SidecarMovePlan(normalizedSource, NormalizePath(destinationPath)));
+        }
+    }
+
+    /// <summary>
+    /// A sidecar named like "DSC1.xmp" can stand for any picture called DSC1. Next to a RAW file it
+    /// holds that file's edits, so a JPEG shot along with it must not take it away.
+    /// </summary>
+    private static bool BelongsToAnotherImage(string imagePath, string folder, string stem)
+    {
+        try
+        {
+            if (!File.Exists(Path.Combine(folder, stem + ".xmp")))
+                return false;
+
+            var isRaw = SupportedImageFormats.IsRawExtension(Path.GetExtension(imagePath));
+            return Directory.EnumerateFiles(folder, stem + ".*").Any(other =>
+                !SamePathIgnoreCase(other, imagePath) &&
+                string.Equals(Path.GetFileNameWithoutExtension(other), stem, StringComparison.OrdinalIgnoreCase) &&
+                (isRaw ? SupportedImageFormats.IsRawExtension(Path.GetExtension(other)) : SupportedImageFormats.IsSupported(other)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
+        {
+            return true;
         }
     }
 

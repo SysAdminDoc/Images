@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using ImageMagick;
 
 namespace Images.Services;
 
@@ -35,6 +36,73 @@ internal static class JpegMetadataSegments
     {
         public bool Is(byte marker, ReadOnlySpan<byte> header) => Marker == marker && Payload.AsSpan().StartsWith(header);
     }
+
+    /// <summary>Reads the EXIF data of the JPEG at the stream's position, or null when it has none.</summary>
+    internal static byte[]? ReadExif(Stream source)
+        => ReadSegmentsBeforePicture(source).Find(segment => segment.Is(App1, Exif))?.Payload;
+
+    /// <summary>
+    /// True for a segment the codec passes on under a name like "app2" that a lossless edit would
+    /// leave out.
+    /// </summary>
+    internal static bool DescribesAnotherPicture(string profileName, byte[] payload)
+        => profileName.StartsWith("app", StringComparison.OrdinalIgnoreCase) &&
+           int.TryParse(profileName.AsSpan(3), out var number) &&
+           number is >= 0 and <= 15 &&
+           !IsKept(new Segment((byte)(App0 + number), payload));
+
+    // Long XMP continues in segments of its own. The codec keeps only the last of them, as "app1",
+    // and writes that name back in pieces of the full segment size. So the pieces are cut to
+    // exactly that size here, each with its header, and come out as proper segments again.
+
+    internal static void RestoreExtendedXmp(Stream source, IMagickImage<float> image)
+    {
+        List<Segment> segments;
+        try
+        {
+            segments = ReadSegmentsBeforePicture(source);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
+        {
+            return;
+        }
+
+        var parts = segments.Where(segment => segment.Is(App1, ExtendedXmp)).GroupBy(ExtendedXmpName).FirstOrDefault();
+        if (parts is not null)
+            SetExtendedXmp(image, JoinExtendedXmp(parts), parts.Key);
+    }
+
+    /// <summary>Returns null when the picture has no long XMP.</summary>
+    internal static byte[]? GetExtendedXmp(IMagickImage<float> image)
+        => ReadCarriedParts(image) is { Count: > 0 } parts ? JoinExtendedXmp(parts) : null;
+
+    /// <summary>Stores the long XMP and updates its name in the short one, or removes it when it's null.</summary>
+    internal static void SetExtendedXmp(IMagickImage<float> image, byte[]? packet, string? currentName = null)
+    {
+        currentName ??= ReadCarriedParts(image).Select(ExtendedXmpName).FirstOrDefault();
+        image.RemoveProfile("app1");
+        if (packet is null)
+            return;
+
+        var name = Convert.ToHexString(MD5.HashData(packet));
+        var parts = Split(App1, packet, offset => ExtendedXmpHeader(name, packet.Length, offset), ExtendedXmp.Length + 40);
+        image.SetProfile(new ImageProfile("app1", parts.SelectMany(part => part.Payload).ToArray()));
+
+        if (currentName is { Length: 32 } &&
+            image.GetProfile("xmp")?.ToByteArray() is { } main &&
+            main.AsSpan().IndexOf(Encoding.ASCII.GetBytes(currentName)) is var at and >= 0)
+        {
+            Encoding.ASCII.GetBytes(name).CopyTo(main, at);
+            image.SetProfile(new ImageProfile("xmp", main));
+        }
+    }
+
+    private static List<Segment> ReadCarriedParts(IMagickImage<float> image)
+        => (image.GetProfile("app1")?.ToByteArray() ?? [])
+            .Chunk(MaxPayloadBytes)
+            .Select(payload => new Segment(App1, payload))
+            .Where(segment => segment.Is(App1, ExtendedXmp))
+            .ToList();
 
     /// <summary>Updates the file in place, through a temporary file next to it.</summary>
     internal static void Refresh(string path, int width, int height, bool turnedUpright)
