@@ -54,6 +54,38 @@ internal static class JpegMetadataSegments
         }
     }
 
+    /// <summary>
+    /// The size of the blocks that a lossless edit can't cut through: 8 pixels times the largest
+    /// sampling factor, or 8 for a picture with a single component. A file that can't be read gets
+    /// the most common size.
+    /// </summary>
+    internal static JpegMcuSize ReadMcuSize(string path)
+    {
+        try
+        {
+            using var stream = MagickSafeReader.OpenSharedRead(path);
+            var frame = ReadSegmentsBeforePicture(stream).Find(segment => IsFrameHeader(segment.Marker))?.Payload ?? [];
+
+            // Bit depth, height, width and component count, then three bytes for every component.
+            var components = frame.Length > 5 ? frame[5] : 0;
+            if (components == 1)
+                return new JpegMcuSize(8, 8);
+            if (components > 1 && frame.Length >= 6 + components * 3)
+            {
+                var factors = Enumerable.Range(0, components).Select(i => frame[7 + i * 3]).ToList();
+                var size = new JpegMcuSize(factors.Max(factor => factor >> 4) * 8, factors.Max(factor => factor & 15) * 8);
+                if (size.IsValid)
+                    return size;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            // The edit itself reports what's wrong with the file.
+        }
+
+        return JpegMcuSize.Conservative420;
+    }
+
     internal static void Refresh(Stream source, Stream destination, uint width, uint height, bool turnedUpright)
     {
         var segments = ReadSegmentsBeforePicture(source);
@@ -110,6 +142,9 @@ internal static class JpegMetadataSegments
             segments.Add(new Segment(marker, payload));
         }
     }
+
+    // C4, C8 and CC mean something else.
+    private static bool IsFrameHeader(byte marker) => marker is >= 0xC0 and <= 0xCF and not (0xC4 or 0xC8 or 0xCC);
 
     private static bool IsKept(Segment segment) => segment.Marker switch
     {

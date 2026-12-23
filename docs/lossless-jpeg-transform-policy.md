@@ -74,7 +74,7 @@ Required before enabling the feature:
 
 `LosslessJpegTransformPolicy` deliberately trims inward when a requested crop does not align to the JPEG MCU grid. This avoids writing pixels outside the user's selected area and gives the UI exact copy for a confirmation dialog.
 
-The actual runtime path must replace the conservative default with the MCU size parsed from the JPEG sampling factors before presenting the final confirmation.
+The MCU size comes from the sampling factors in the photo's frame header (`JpegMetadataSegments.ReadMcuSize`), and 16x16 is only the fallback for a file that can't be read. A 90 degree rotation trims only the bottom edge, 270 degrees only the right edge and 180 degrees both, the same edges `jpegtran -trim` cuts.
 
 ## Completion criteria for `V30-02`
 

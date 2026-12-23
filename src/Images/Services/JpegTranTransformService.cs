@@ -56,7 +56,7 @@ internal static class JpegTranTransformService
             requestedSelection,
             imageWidth,
             imageHeight,
-            JpegMcuSize.Conservative420);
+            JpegMetadataSegments.ReadMcuSize(normalizedSourcePath));
         if (!plan.CanApplyLosslessly || plan.AlignedSelection is not { } crop)
             return JpegTranWriteResult.NotAttempted(plan.UserMessage);
 
@@ -146,7 +146,7 @@ internal static class JpegTranTransformService
             imageWidth,
             imageHeight,
             rotation,
-            JpegMcuSize.Conservative420);
+            JpegMetadataSegments.ReadMcuSize(normalizedSourcePath));
         if (!plan.CanApplyLosslessly || plan.PreservedSourceBounds is not { } preservedSourceBounds)
             return JpegTranWriteResult.NotAttempted(plan.UserMessage);
 

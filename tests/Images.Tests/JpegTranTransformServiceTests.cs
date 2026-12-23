@@ -116,15 +116,15 @@ public sealed class JpegTranTransformServiceTests
     public void TryApplyExactRotation_WhenRotationNeedsTrim_DoesNotRunJpegTran()
     {
         using var temp = TestDirectory.Create();
-        var source = WriteJpeg(temp.Path, "source.jpg", 33, 48, MagickColors.Red);
+        var source = WriteJpeg(temp.Path, "source.jpg", 48, 33, MagickColors.Red);
         var runtime = RuntimeFor(temp);
         var invoked = false;
 
         var result = JpegTranTransformService.TryApplyExactRotation(
             source,
             LosslessJpegRotation.Rotate90,
-            imageWidth: 33,
-            imageHeight: 48,
+            imageWidth: 48,
+            imageHeight: 33,
             runtime,
             (_, _, _) =>
             {
@@ -135,27 +135,27 @@ public sealed class JpegTranTransformServiceTests
         Assert.False(result.Attempted);
         Assert.False(result.Applied);
         Assert.False(invoked);
-        Assert.Equal((33, 48), ReadImageSize(source));
+        Assert.Equal((48, 33), ReadImageSize(source));
     }
 
     [Fact]
     public void TryApplyExactRotation_WhenTrimConfirmed_RunsJpegTranWithTrim()
     {
         using var temp = TestDirectory.Create();
-        var source = WriteJpeg(temp.Path, "source.jpg", 33, 48, MagickColors.Red);
+        var source = WriteJpeg(temp.Path, "source.jpg", 48, 33, MagickColors.Red);
         var runtime = RuntimeFor(temp);
         IReadOnlyList<string>? capturedArgs = null;
 
         var result = JpegTranTransformService.TryApplyExactRotation(
             source,
             LosslessJpegRotation.Rotate90,
-            imageWidth: 33,
-            imageHeight: 48,
+            imageWidth: 48,
+            imageHeight: 33,
             runtime,
             (_, args, _) =>
             {
                 capturedArgs = args.ToList();
-                WriteJpeg(PathFromOutfile(args), 48, 32, MagickColors.Blue);
+                WriteJpeg(PathFromOutfile(args), 32, 48, MagickColors.Blue);
                 return new JpegTranProcessResult(0, "", "");
             },
             allowTrim: true);
@@ -165,7 +165,7 @@ public sealed class JpegTranTransformServiceTests
         Assert.Contains("confirmed MCU trim", result.Message);
         var args = Assert.IsAssignableFrom<IReadOnlyList<string>>(capturedArgs);
         Assert.Contains("-trim", args);
-        Assert.Equal((48, 32), ReadImageSize(source));
+        Assert.Equal((32, 48), ReadImageSize(source));
     }
 
     [Fact]
@@ -379,7 +379,7 @@ public sealed class JpegTranTransformServiceTests
     public void Overwrite_WhenConfirmedTrimJpegRotation_UsesTrimmedJpegTranPath()
     {
         using var temp = TestDirectory.Create();
-        var source = WriteJpeg(temp.Path, "source.jpg", 33, 48, MagickColors.Red);
+        var source = WriteJpeg(temp.Path, "source.jpg", 48, 33, MagickColors.Red);
         var runtime = RuntimeFor(temp);
         var operation = new EditOperation(
             "rotate",
@@ -401,14 +401,14 @@ public sealed class JpegTranTransformServiceTests
             {
                 invoked = true;
                 Assert.Contains("-trim", args);
-                WriteJpeg(PathFromOutfile(args), 48, 32, MagickColors.Green);
+                WriteJpeg(PathFromOutfile(args), 32, 48, MagickColors.Green);
                 return new JpegTranProcessResult(0, "", "");
             },
             allowLosslessJpegTrim: true);
 
         Assert.True(invoked);
         Assert.Equal(Path.GetFullPath(source), savedPath);
-        Assert.Equal((48, 32), ReadImageSize(source));
+        Assert.Equal((32, 48), ReadImageSize(source));
     }
 
     [Fact]
@@ -429,6 +429,108 @@ public sealed class JpegTranTransformServiceTests
         Assert.True(plan.RequiresTrimConfirmation);
         Assert.Equal(new PixelSelection(16, 16, 48, 48), plan.AlignedSelection);
     }
+
+    [Theory]
+    [InlineData("4:2:0", 16, 16)]
+    [InlineData("4:2:2", 16, 8)]
+    [InlineData("4:4:4", 8, 8)]
+    [InlineData("4:1:1", 32, 8)]
+    [InlineData("1x2", 8, 16)]
+    [InlineData("gray", 8, 8)]
+    public void Rotation_AsksForExactlyWhatItTrims(string sampling, int blockWidth, int blockHeight)
+    {
+        var runtime = JpegTranRuntime.Inspect();
+        Assert.SkipUnless(runtime.Available, "jpegtran isn't staged in this checkout.");
+        using var temp = TestDirectory.Create();
+        var source = WritePhoto(Path.Combine(temp.Path, "source.jpg"), sampling, 107, 77);
+        Assert.Equal(new JpegMcuSize(blockWidth, blockHeight), JpegMetadataSegments.ReadMcuSize(source));
+
+        foreach (var rotation in Enum.GetValues<LosslessJpegRotation>())
+        {
+            var path = Path.Combine(temp.Path, $"{rotation}.jpg");
+            File.Copy(source, path);
+
+            var plan = ImageExportService.TryPlanLosslessJpegRotationTrimConfirmation(path, rotation, [], runtime);
+            Assert.NotNull(plan);
+            Assert.Equal(rotation == LosslessJpegRotation.Rotate90 ? 0 : 107 % blockWidth, plan.TrimRight);
+            Assert.Equal(rotation == LosslessJpegRotation.Rotate270 ? 0 : 77 % blockHeight, plan.TrimBottom);
+            ImageExportService.Overwrite(path, [Rotate((int)rotation)], runtime, null, allowLosslessJpegTrim: true);
+
+            // What's left is the same picture, not one that was compressed again.
+            using var expected = new MagickImage(source);
+            expected.Crop(new MagickGeometry(0, 0, (uint)(107 - plan.TrimRight), (uint)(77 - plan.TrimBottom)));
+            expected.ResetPage();
+            expected.Rotate((int)rotation);
+            using var actual = new MagickImage(path);
+            Assert.Equal((expected.Width, expected.Height), (actual.Width, actual.Height));
+            Assert.InRange(expected.Compare(actual, ErrorMetric.RootMeanSquared), 0, 0.02);
+        }
+    }
+
+    [Theory]
+    [InlineData("4:2:2", 96, 72, 90)]
+    [InlineData("4:4:4", 104, 72, 180)]
+    [InlineData("4:2:0", 107, 64, 90)]
+    [InlineData("4:2:0", 96, 77, 270)]
+    public void Rotation_AsksNothingWhenNothingIsLost(string sampling, uint width, uint height, int degrees)
+    {
+        var runtime = JpegTranRuntime.Inspect();
+        Assert.SkipUnless(runtime.Available, "jpegtran isn't staged in this checkout.");
+        using var temp = TestDirectory.Create();
+        var path = WritePhoto(Path.Combine(temp.Path, "source.jpg"), sampling, width, height);
+
+        Assert.Null(ImageExportService.TryPlanLosslessJpegRotationTrimConfirmation(path, (LosslessJpegRotation)degrees, [], runtime));
+        var result = JpegTranTransformService.TryApplyExactRotation(path, (LosslessJpegRotation)degrees, (int)width, (int)height, runtime);
+
+        Assert.True(result.Applied, result.Message);
+        Assert.Equal(degrees == 180 ? ((int)width, (int)height) : ((int)height, (int)width), ReadImageSize(path));
+    }
+
+    [Fact]
+    public void Crop_FollowsTheBlocksOfThePhoto()
+    {
+        var runtime = JpegTranRuntime.Inspect();
+        Assert.SkipUnless(runtime.Available, "jpegtran isn't staged in this checkout.");
+        using var temp = TestDirectory.Create();
+        var wide = WritePhoto(Path.Combine(temp.Path, "wide.jpg"), "4:1:1", 128, 64);
+        var small = WritePhoto(Path.Combine(temp.Path, "small.jpg"), "4:4:4", 128, 64);
+        var selection = new PixelSelection(16, 8, 80, 40);
+
+        Assert.Null(ImageExportService.TryPlanLosslessJpegCropTrimConfirmation(small, selection, 128, 64, [], runtime));
+        var plan = ImageExportService.TryPlanLosslessJpegCropTrimConfirmation(wide, selection, 128, 64, [], runtime);
+        Assert.Equal(new PixelSelection(32, 8, 64, 40), plan?.AlignedSelection);
+        ImageExportService.Overwrite(wide, [new EditOperation("crop", "crop", DateTimeOffset.UtcNow, true, CropSelectionService.ToEditParameters(selection), "Crop")], runtime, null, allowLosslessJpegTrim: true);
+
+        Assert.Equal((64, 40), ReadImageSize(wide));
+    }
+
+    [Fact]
+    public void ReadMcuSize_FallsBackForADamagedFile()
+    {
+        using var temp = TestDirectory.Create();
+
+        Assert.Equal(JpegMcuSize.Conservative420, JpegMetadataSegments.ReadMcuSize(temp.WriteFile("broken.jpg", "not a photo")));
+        Assert.Equal(JpegMcuSize.Conservative420, JpegMetadataSegments.ReadMcuSize(Path.Combine(temp.Path, "gone.jpg")));
+    }
+
+    private static string WritePhoto(string path, string sampling, uint width, uint height)
+    {
+        using var image = new MagickImage(MagickColors.Navy, width, height);
+        using (var sun = new MagickImage(MagickColors.Orange, width / 2, height / 3))
+            image.Composite(sun, (int)width / 3, (int)height / 2, CompositeOperator.Over);
+        using (var mark = new MagickImage(MagickColors.White, 30, 20))
+            image.Composite(mark, 12, 9, CompositeOperator.Over);
+        image.Blur(0, 2);
+        image.Quality = 95;
+        if (sampling == "gray")
+            image.ColorType = ColorType.Grayscale;
+        image.Settings.SetDefine(MagickFormat.Jpeg, "sampling-factor", sampling == "gray" ? "2x2" : sampling);
+        image.Write(path, MagickFormat.Jpeg);
+        return path;
+    }
+
+    private static EditOperation Rotate(int degrees)
+        => new("rotate", "rotate", DateTimeOffset.UtcNow, true, new Dictionary<string, string> { ["degrees"] = $"{degrees}" }, "Rotate");
 
     private static JpegTranRuntimeStatus RuntimeFor(TestDirectory temp)
     {
@@ -461,6 +563,7 @@ public sealed class JpegTranTransformServiceTests
         {
             Format = MagickFormat.Jpeg
         };
+        image.Settings.SetDefine(MagickFormat.Jpeg, "sampling-factor", "4:2:0");
         image.Write(path);
         return path;
     }

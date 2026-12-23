@@ -413,7 +413,7 @@ public static class ImageExportService
             requestedSelection,
             imageWidth,
             imageHeight,
-            JpegMcuSize.Conservative420);
+            JpegMetadataSegments.ReadMcuSize(sourcePath));
 
         return plan is { CanApplyLosslessly: true, RequiresTrimConfirmation: true }
             ? plan
@@ -444,7 +444,7 @@ public static class ImageExportService
             imageWidth,
             imageHeight,
             rotation,
-            JpegMcuSize.Conservative420);
+            JpegMetadataSegments.ReadMcuSize(sourcePath));
 
         return plan is { CanApplyLosslessly: true, RequiresTrimConfirmation: true }
             ? plan

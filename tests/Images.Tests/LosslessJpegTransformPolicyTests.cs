@@ -83,20 +83,24 @@ public sealed class LosslessJpegTransformPolicyTests
         Assert.False(plan.RequiresTrimConfirmation);
     }
 
-    [Fact]
-    public void PlanRotation_UnalignedImageReportsRightAndBottomTrim()
+    [Theory]
+    [InlineData(LosslessJpegRotation.Rotate90, 0, 2, "before rotating 90 degrees")]
+    [InlineData(LosslessJpegRotation.Rotate180, 1, 2, "before rotating 180 degrees")]
+    [InlineData(LosslessJpegRotation.Rotate270, 1, 0, "before rotating 270 degrees")]
+    public void PlanRotation_TrimsOnlyTheEdgesTheRotationNeeds(
+        LosslessJpegRotation rotation, int trimRight, int trimBottom, string message)
     {
         var plan = LosslessJpegTransformPolicy.PlanRotation(
             imageWidth: 81,
             imageHeight: 66,
-            LosslessJpegRotation.Rotate270,
+            rotation,
             Mcu8);
 
-        Assert.Equal(new PixelSelection(0, 0, 80, 64), plan.PreservedSourceBounds);
+        Assert.Equal(new PixelSelection(0, 0, 81 - trimRight, 66 - trimBottom), plan.PreservedSourceBounds);
         Assert.True(plan.RequiresTrimConfirmation);
-        Assert.Equal(1, plan.TrimRight);
-        Assert.Equal(2, plan.TrimBottom);
-        Assert.Contains("before rotating 270 degrees", plan.UserMessage);
+        Assert.Equal(trimRight, plan.TrimRight);
+        Assert.Equal(trimBottom, plan.TrimBottom);
+        Assert.Contains(message, plan.UserMessage);
     }
 
     [Fact]

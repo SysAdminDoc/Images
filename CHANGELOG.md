@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Lossless rotation works on photos whose size doesn't fit JPEG's block grid. Agreeing to trim the edge used to end in "rotation failed" for most of them, 4000 x 3000 and 1920 x 1080 included. Images now reads the real block size, trims only the edge that needs it, and asks less often.
 - PNG files keep their captions, keywords, ratings and color profile when you crop, rotate, clean or export them. They used to lose all of it whenever the picture carried an sRGB profile, and other programs couldn't read the rating even when it was kept. Location data that a program stored compressed in a PNG is now found and removed, in batch runs too.
 - A cropped photo no longer carries a small copy of the uncropped one. Thumbnails and previews of the old picture are removed from EXIF, camera maker notes, XMP and Photoshop data on every crop, rotation and export, and the recorded pixel size matches the new picture.
 - Lossless JPEG rotate and crop keep the photo's capture date, location, camera data, captions, keywords and ratings. They used to keep only the color profile.

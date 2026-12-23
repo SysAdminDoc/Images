@@ -131,8 +131,9 @@ public static class LosslessJpegTransformPolicy
                 UserMessage: "Open a valid JPEG image before using lossless rotation.");
         }
 
-        var trimRight = imageWidth % mcu.Width;
-        var trimBottom = imageHeight % mcu.Height;
+        // Only the edges that end up on the left or on top need whole blocks.
+        var trimRight = rotation == LosslessJpegRotation.Rotate90 ? 0 : imageWidth % mcu.Width;
+        var trimBottom = rotation == LosslessJpegRotation.Rotate270 ? 0 : imageHeight % mcu.Height;
         var preservedWidth = imageWidth - trimRight;
         var preservedHeight = imageHeight - trimBottom;
 
