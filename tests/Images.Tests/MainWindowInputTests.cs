@@ -135,6 +135,119 @@ public sealed class MainWindowInputTests
     }
 
     [Fact]
+    public void GalleryPanel_KeepsEveryTileThroughScrollingAndListChanges()
+    {
+        RunOnSta(() =>
+        {
+            var window = new MainWindow();
+            try
+            {
+                var items = new System.Collections.ObjectModel.ObservableCollection<string>(
+                    Enumerable.Range(0, 200).Select(index => $"item {index}"));
+                var list = Assert.IsType<ListBox>(window.FindName("GalleryItems"));
+                list.ItemsSource = items;
+                list.ApplyTemplate();
+                Layout();
+                var panel = FindVisualDescendant<VirtualizingWrapPanel>(list);
+                Assert.NotNull(panel);
+                AssertTiles("first layout");
+
+                panel.SetVerticalOffset(panel.ExtentHeight);
+                Layout();
+                AssertTiles("after scrolling to the end");
+
+                panel.SetVerticalOffset(0);
+                Layout();
+                AssertTiles("after scrolling back");
+
+                items.RemoveAt(1);
+                Layout();
+                AssertTiles("after a removal");
+
+                items.Move(4, 0);
+                Layout();
+                AssertTiles("after a move");
+
+                items.Insert(0, "inserted");
+                Layout();
+                AssertTiles("after an insertion");
+
+                items[2] = "replaced";
+                Layout();
+                AssertTiles("after a replacement");
+
+                items.Clear();
+                items.Add("only");
+                Layout();
+                AssertTiles("after a reset");
+
+                void Layout()
+                {
+                    list.Measure(new Size(650, 320));
+                    list.Arrange(new Rect(0, 0, 650, 320));
+                    list.UpdateLayout();
+                }
+
+                void AssertTiles(string when)
+                {
+                    var tiles = Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(panel))
+                        .Select(index => Assert.IsType<ListBoxItem>(VisualTreeHelper.GetChild(panel, index)))
+                        .ToArray();
+                    var first = list.ItemContainerGenerator.IndexFromContainer(tiles[0]);
+                    Assert.True(first >= 0, when);
+                    Assert.True(first * panel.ItemHeight / Math.Floor(650 / panel.ItemWidth) <= panel.VerticalOffset + panel.ItemHeight, when);
+                    var expected = items.Skip(first).Take(tiles.Length).ToArray();
+                    Assert.True(
+                        expected.SequenceEqual(tiles.Select(tile => tile.Content as string)),
+                        $"{when}: expected {string.Join(", ", expected)}; showed {string.Join(", ", tiles.Select(tile => tile.Content))}");
+                    var needed = Math.Min(items.Count - first, (int)(Math.Floor(650 / panel.ItemWidth) * Math.Ceiling(320 / panel.ItemHeight)));
+                    Assert.True(tiles.Length >= needed, $"{when}: {tiles.Length} tiles for {needed} places");
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void GalleryTile_FitsItsRowAtEverySize()
+    {
+        RunOnSta(() =>
+        {
+            var window = new MainWindow();
+            try
+            {
+                var viewModel = Assert.IsType<Images.ViewModels.MainViewModel>(window.DataContext);
+                var list = Assert.IsType<ListBox>(window.FindName("GalleryItems"));
+                list.ItemsSource = new[] { "one" };
+                foreach (var size in new[] { 120d, 180d, 320d })
+                {
+                    viewModel.GalleryTileSize = size;
+                    list.ApplyTemplate();
+                    list.Measure(new Size(650, 600));
+                    list.Arrange(new Rect(0, 0, 650, 600));
+                    list.UpdateLayout();
+
+                    var panel = FindVisualDescendant<VirtualizingWrapPanel>(list);
+                    Assert.NotNull(panel);
+                    var tile = FindVisualDescendant<Button>(panel);
+                    Assert.NotNull(tile);
+                    tile.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    Assert.True(
+                        tile.DesiredSize.Height <= panel.ItemHeight,
+                        $"size {size}: the tile needs {tile.DesiredSize.Height:F1} and its row has {panel.ItemHeight:F1}");
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void PrimaryWindows_ResolveVisibleCopyFromPseudoLocale()
     {
         RunOnSta(() =>

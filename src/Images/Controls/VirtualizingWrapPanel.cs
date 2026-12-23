@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -70,7 +71,7 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel, IScrollInfo
             itemCount - 1,
             (firstVisibleRow + visibleRows + cacheRows) * _itemsPerRow - 1);
 
-        RealizeItems(owner!, firstIndex, lastIndex);
+        RealizeItems(firstIndex, lastIndex);
         CleanupItems(firstIndex, lastIndex);
 
         return new Size(width, height);
@@ -101,7 +102,22 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel, IScrollInfo
     protected override void OnItemsChanged(object sender, ItemsChangedEventArgs args)
     {
         base.OnItemsChanged(sender, args);
+
+        // The generator has already let go of these containers. Taking them out here keeps the
+        // children in step with its list, which CleanupItems relies on. A reset clears them itself.
+        if (args.Action is NotifyCollectionChangedAction.Remove or NotifyCollectionChangedAction.Replace)
+            RemoveContainers(args.Position, args.ItemUICount);
+        else if (args.Action == NotifyCollectionChangedAction.Move)
+            RemoveContainers(args.OldPosition, args.ItemUICount);
+
         InvalidateMeasure();
+    }
+
+    private void RemoveContainers(GeneratorPosition position, int count)
+    {
+        var first = position.Offset > 0 ? position.Index + 1 : position.Index;
+        if (count > 0 && first >= 0 && first + count <= InternalChildren.Count)
+            RemoveInternalChildRange(first, count);
     }
 
     protected override void BringIndexIntoView(int index)
@@ -117,17 +133,13 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel, IScrollInfo
             SetVerticalOffset(rowBottom - ViewportHeight);
     }
 
-    private void RealizeItems(ItemsControl owner, int firstIndex, int lastIndex)
+    private void RealizeItems(int firstIndex, int lastIndex)
     {
-        var generator = ItemContainerGenerator ??
-                        ((IItemContainerGenerator)owner.ItemContainerGenerator)
-                        .GetItemContainerGeneratorForPanel(this);
-        if (generator is null)
-        {
-            // An ItemsPanelTemplate may be measured once before WPF connects its panel generator.
-            // Loaded/layout invalidation will measure again with the generator attached.
-            return;
-        }
+        // Reading InternalChildren attaches the panel to its generator, and attaching throws away
+        // every container made before it. Do it first, or the first tile loses its item.
+        _ = InternalChildren;
+        var generator = ItemContainerGenerator;
+        if (generator is null) return;
 
         var startPosition = generator.GeneratorPositionFromIndex(firstIndex);
         var childIndex = startPosition.Offset == 0 ? startPosition.Index : startPosition.Index + 1;
@@ -139,9 +151,12 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel, IScrollInfo
 
         for (var itemIndex = firstIndex; itemIndex <= lastIndex; itemIndex++, childIndex++)
         {
-            if (generator.GenerateNext(out var newlyRealized) is not UIElement child)
+            if (generator.GenerateNext(out _) is not UIElement child)
                 break;
-            if (newlyRealized)
+
+            // A recycled container isn't reported as newly realized, yet it still has to go back
+            // into the panel and be prepared for its new item.
+            if (childIndex >= InternalChildren.Count || !ReferenceEquals(InternalChildren[childIndex], child))
             {
                 if (childIndex >= InternalChildren.Count)
                     AddInternalChild(child);

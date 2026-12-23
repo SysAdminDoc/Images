@@ -3466,7 +3466,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
     public double GalleryTileImageHeight => Math.Round(_galleryTileSize * 0.7);
     public double GalleryTileStrideWidth => _galleryTileSize + 10;
-    public double GalleryTileStrideHeight => GalleryTileImageHeight + 62;
+    public double GalleryTileStrideHeight => GalleryTileImageHeight + 72;
 
     private bool _isGalleryOpen;
     public bool IsGalleryOpen

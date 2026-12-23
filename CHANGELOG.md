@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Fixed the gallery showing the wrong picture in its first tile, dropping tiles after you scrolled away and back, and cutting off the line under each file name.
 - Updated the image codecs (Magick.NET 15.1.2). This closes three critical flaws in HEIC decoding that a crafted photo could use to run code. Animated WebP files keep their original speed.
 - Updated the bundled Ghostscript to 10.08.1. It fixes seven security flaws in PDF and PostScript handling, including one that let a crafted file run code.
 - Picasa imports write their XMP fields under the same namespace as face review and object tags.
