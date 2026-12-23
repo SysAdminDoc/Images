@@ -91,7 +91,7 @@ public sealed class CodecCapabilityServiceTests
             GhostscriptAvailable: true,
             GhostscriptDirectory: @"C:\Images\Codecs\Ghostscript",
             GhostscriptSource: "app-local Codecs\\Ghostscript",
-            GhostscriptVersion: "10.07.0",
+            GhostscriptVersion: "10.08.1",
             GhostscriptDllPath: null,
             GhostscriptDllSha256: "sha256:ghostscript-test",
             JpegTranAvailable: false,

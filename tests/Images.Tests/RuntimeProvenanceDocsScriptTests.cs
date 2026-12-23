@@ -45,19 +45,19 @@ public sealed class RuntimeProvenanceDocsScriptTests
             "- Version: 3.1.4.1");
         await File.WriteAllTextAsync(
             Path.Combine(root, "scripts", "New-Sbom.ps1"),
-            "Ghostscript 10.07.0 (Artifex)");
+            "Ghostscript 10.08.1 (Artifex)");
         await File.WriteAllTextAsync(
             Path.Combine(root, "docs", "integration-policy.md"),
-            "Magick.NET 14.14.0`nSharpCompress 0.48.1`nMicrosoft.Data.Sqlite 10.0.9`nSQLitePCLRaw.bundle_e_sqlite3 3.0.3`nGhostscript 10.07.0`nlibjpeg-turbo 3.1.4.1");
+            "Magick.NET 14.14.0`nSharpCompress 0.48.1`nMicrosoft.Data.Sqlite 10.0.9`nSQLitePCLRaw.bundle_e_sqlite3 3.0.3`nGhostscript 10.08.1`nlibjpeg-turbo 3.1.4.1");
         await File.WriteAllTextAsync(
             Path.Combine(root, "docs", "archive-runtime-review.md"),
             "`SharpCompress` 0.48.1 from NuGet; upgraded to 0.48.1");
         await File.WriteAllTextAsync(
             Path.Combine(root, "docs", "codec-bundling.md"),
-            "Ghostscript 10.07.0`nlibjpeg-turbo 3.1.4.1");
+            "Ghostscript 10.08.1`nlibjpeg-turbo 3.1.4.1");
         await File.WriteAllTextAsync(
             Path.Combine(root, "docs", "codec-support-policy.md"),
-            "Ghostscript 10.07.0");
+            "Ghostscript 10.08.1");
         await File.WriteAllTextAsync(
             Path.Combine(root, "docs", "lossless-jpeg-transform-policy.md"),
             "libjpeg-turbo 3.1.4.1");

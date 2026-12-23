@@ -110,7 +110,7 @@ if (Test-Path -LiteralPath $gsDir) {
     $nativeComponents += @{
         type = "library"
         name = "ghostscript"
-        version = "10.07.0"
+        version = "10.08.1"
         group = "artifex"
         description = "PDF/EPS/PS/AI preview runtime"
         licenses = @(
@@ -124,11 +124,11 @@ if (Test-Path -LiteralPath $gsDir) {
         externalReferences = @(
             @{
                 type = "distribution"
-                url = "https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs10070/gs10070w64.exe"
+                url = "https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs10081/gs10081w64.exe"
             }
         )
         scope = "optional"
-        purl = "pkg:github/ArtifexSoftware/ghostpdl-downloads@gs10070"
+        purl = "pkg:github/ArtifexSoftware/ghostpdl-downloads@gs10081"
     }
 }
 
@@ -224,7 +224,7 @@ if (Test-Path -LiteralPath $jpegTranProvPath) {
     $provenanceLines += "    SHA-256: 2000c205ed99fe2409e42a6cb87c19d88e33e516d5d40ff11bb19b7830e3ee33"
 }
 if (Test-Path -LiteralPath $gsDir) {
-    $provenanceLines += "  Ghostscript 10.07.0 (Artifex) - optional, PDF/EPS/PS/AI preview"
+    $provenanceLines += "  Ghostscript 10.08.1 (Artifex) - optional, PDF/EPS/PS/AI preview"
 }
 
 $provenanceLines += ""

@@ -1,11 +1,16 @@
 [CmdletBinding()]
 param(
     [string] $Source,
-    [string] $Destination = (Join-Path $PSScriptRoot "..\src\Images\Codecs\Ghostscript"),
+    [string] $Destination,
     [switch] $Force
 )
 
 $ErrorActionPreference = "Stop"
+
+# $PSScriptRoot is still empty while Windows PowerShell binds param() defaults.
+if ([string]::IsNullOrWhiteSpace($Destination)) {
+    $Destination = Join-Path $PSScriptRoot "..\src\Images\Codecs\Ghostscript"
+}
 
 function Resolve-GhostscriptSource {
     param([string] $RequestedSource)
@@ -68,7 +73,12 @@ $existing = Get-ChildItem -LiteralPath $destinationFull -Force -ErrorAction Sile
     Where-Object { $_.Name -ne "README.txt" }
 
 if ($existing -and -not $Force) {
-    throw "Destination '$destinationFull' already contains files. Re-run with -Force to merge/overwrite."
+    throw "Destination '$destinationFull' already contains files. Re-run with -Force to replace them."
+}
+
+# Replace, never merge: files left over from an older runtime would ship beside the new DLL.
+if ($existing) {
+    $existing | Remove-Item -Recurse -Force
 }
 
 $ignoredRootNames = @(

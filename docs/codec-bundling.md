@@ -32,20 +32,24 @@ src/Images/Codecs/JpegTran/README.ijg
 
 ## Prepare a release bundle
 
-Official releases currently bundle Ghostscript 10.07.0 from Artifex's `gs10070` release.
+Official releases currently bundle Ghostscript 10.08.1 from Artifex's `gs10081` release.
 
 Approved upstream artifacts:
 
-- Runtime: `gs10070w64.exe`
-- Runtime SHA-256: `8af854e2d62f9a3a674331321b347118a83928a3726631e458194121cf3bbeec`
-- Source: `ghostscript-10.07.0.tar.xz`
-- Source SHA-256: `ddace4e1721f967a55039baff564840225e0baa1d4f5432247ca1ccd1473b7c1`
+- Runtime: `gs10081w64.exe`
+- Runtime SHA-256: `e661bfbbbbbd3935a5b6f26dd5e5856e3b1434288178a1132be1cdd5fc28adb8`
+- Source: `ghostscript-10.08.1.tar.xz`
+- Source SHA-256: `d0fd005b1c4bdefdc7f4810c944854475579cd0d64dfdb4aca45203d8744eca8`
 
-Extract the runtime installer without installing it globally, then stage the extracted runtime:
+- Staged `bin\gsdll64.dll` SHA-256: `5e9c29df83628ed199a8fd9d69baeb89eed8cc793c6d0eababb89b8b2dfd1e52`
+
+Attach the source archive above to the GitHub release that ships this runtime. That covers the AGPL corresponding-source duty.
+
+Extract the runtime installer without installing it globally, then stage the extracted runtime. `-Force` removes the previously staged runtime first:
 
 ```powershell
-gh release download gs10070 --repo ArtifexSoftware/ghostpdl-downloads --pattern gs10070w64.exe --pattern ghostscript-10.07.0.tar.xz --dir .tmp-ghostscript-bundle
-& "C:\Program Files\7-Zip\7z.exe" x .tmp-ghostscript-bundle\gs10070w64.exe -o.tmp-ghostscript-bundle\extracted -y
+gh release download gs10081 --repo ArtifexSoftware/ghostpdl-downloads --pattern gs10081w64.exe --pattern ghostscript-10.08.1.tar.xz --dir .tmp-ghostscript-bundle
+& "C:\Program Files\7-Zip\7z.exe" x .tmp-ghostscript-bundle\gs10081w64.exe -o.tmp-ghostscript-bundle\extracted -y
 powershell -NoProfile -File scripts/Prepare-GhostscriptBundle.ps1 -Source ".tmp-ghostscript-bundle\extracted" -Force
 dotnet publish src/Images -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish
 ```
@@ -53,7 +57,7 @@ dotnet publish src/Images -c Release -r win-x64 --self-contained true -p:Publish
 From a machine with an already-approved Ghostscript runtime available:
 
 ```powershell
-powershell -NoProfile -File scripts/Prepare-GhostscriptBundle.ps1 -Source "C:\Program Files\gs\gs10.07.0" -Force
+powershell -NoProfile -File scripts/Prepare-GhostscriptBundle.ps1 -Source "C:\Program Files\gs\gs10.08.1" -Force
 dotnet publish src/Images -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish
 ```
 

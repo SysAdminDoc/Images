@@ -46,7 +46,7 @@ Images currently treats C2PA writing as an explicit handoff decision, not an imp
 
 The active source is shown in About → Runtime provenance (path, version, SHA-256 of `gsdll64.dll`). See [`codec-bundling.md`](codec-bundling.md) for the bundling layout and the SHA-256 drift check.
 
-Official release artifacts bundle the approved Ghostscript 10.07.0 runtime with AGPL license/source provenance. Development builds may still rely on a user's installed copy or `IMAGES_GHOSTSCRIPT_DIR`.
+Official release artifacts bundle the approved Ghostscript 10.08.1 runtime with AGPL license/source provenance. Development builds may still rely on a user's installed copy or `IMAGES_GHOSTSCRIPT_DIR`.
 
 ## Adding a new optional decoder
 
