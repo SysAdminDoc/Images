@@ -15,6 +15,7 @@ public partial class EditStackWindow : Window
     private readonly ObservableCollection<EditCopyRow> _copyRows = [];
     private readonly ObservableCollection<EditOperationRow> _operationRows = [];
     private string? _imagePath;
+    private int _pageIndex;
     private EditStackSnapshot? _snapshot;
     private bool _busy;
 
@@ -32,9 +33,10 @@ public partial class EditStackWindow : Window
         };
     }
 
-    public void SetCurrentImage(string? path)
+    public void SetCurrentImage(string? path, int pageIndex = 0)
     {
         _imagePath = path;
+        _pageIndex = pageIndex;
         Reload();
     }
 
@@ -142,7 +144,7 @@ public partial class EditStackWindow : Window
         SetBusy(true, Strings.ExportEditedCopyStatus);
         try
         {
-            var result = await Task.Run(() => _editStack.Export(_imagePath!, dialog.FileName, SelectedCopyId));
+            var result = await Task.Run(() => _editStack.Export(_imagePath!, dialog.FileName, SelectedCopyId, pageIndex: _pageIndex));
             SetStatus(result.Success
                 ? Strings.Format("ExportEditedCopySuccessFormat", result.Message, Path.GetFileName(result.OutputPath))
                 : Strings.Format("ExportEditedCopyFailedFormat", result.Message));

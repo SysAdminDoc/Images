@@ -228,7 +228,8 @@ public sealed class NonDestructiveEditService
         string imagePath,
         string targetPath,
         string? virtualCopyId = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int pageIndex = 0)
     {
         try
         {
@@ -241,7 +242,7 @@ public sealed class NonDestructiveEditService
                 .ToList();
 
             cancellationToken.ThrowIfCancellationRequested();
-            var exportResult = ImageExportService.SaveWithC2paHandoff(normalizedPath, targetPath, operations);
+            var exportResult = ImageExportService.SaveWithC2paHandoff(normalizedPath, targetPath, operations, pageIndex);
             var outputPath = exportResult.OutputPath;
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -322,6 +323,10 @@ public sealed class NonDestructiveEditService
                     Log.LogDebug("Skipping unsupported non-destructive edit operation {Kind}", operation.Kind);
                     break;
             }
+
+            // Crop and rotate leave the old canvas size and offset behind. GIF, PNG, WebP and TIFF
+            // store them, and other programs then show the picture shifted on a larger canvas.
+            image.ResetPage();
         }
     }
 

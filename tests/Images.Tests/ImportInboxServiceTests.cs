@@ -308,6 +308,48 @@ public sealed class ImportInboxServiceTests
         Assert.False(File.Exists(Path.Combine(destination, "photo.gif")));
     }
 
+    [Theory]
+    [InlineData("a.gif")]
+    [InlineData("a.webp")]
+    [InlineData("a.tif")]
+    public void Commit_WithGpsStrip_KeepsEveryFrame(string name)
+    {
+        using var temp = TestDirectory.Create();
+        var source = Directory.CreateDirectory(Path.Combine(temp.Path, "source")).FullName;
+        var destination = Directory.CreateDirectory(Path.Combine(temp.Path, "library")).FullName;
+        var sourcePath = MultiFrameSamples.Write(source, name);
+
+        var result = new ImportInboxService().Commit(
+            [new ImportInboxCommitRequest(sourcePath, destination, "", null, StripGps: true, MoveOriginal: false)]);
+
+        Assert.Empty(result.Failed);
+        var imported = Assert.Single(result.Imported).DestinationPath;
+        Assert.False(MultiFrameSamples.HasLocation(imported));
+        Assert.Equal(MultiFrameSamples.ReadTimeline(sourcePath), MultiFrameSamples.ReadTimeline(imported));
+    }
+
+    [Fact]
+    public void Commit_WithGpsStrip_ImportsOnlyWhatIsClean()
+    {
+        using var temp = TestDirectory.Create();
+        var source = Directory.CreateDirectory(Path.Combine(temp.Path, "source")).FullName;
+        var destination = Directory.CreateDirectory(Path.Combine(temp.Path, "library")).FullName;
+        // Neither is a real PDF. Import must look for a location without rendering the document.
+        var clean = WriteFile(source, "clean.pdf", [.. "%PDF-1.7 nothing here"u8]);
+        var located = WriteFile(source, "located.pdf", [.. "%PDF-1.7 exif:GPSLatitude"u8]);
+        var animated = MultiFrameSamples.WriteAnimatedPng(source, "moving.png");
+
+        var result = new ImportInboxService().Commit(
+            new[] { clean, located, animated }.Select(path =>
+                new ImportInboxCommitRequest(path, destination, "", null, StripGps: true, MoveOriginal: false)));
+
+        Assert.Equal(clean, Assert.Single(result.Imported).SourcePath);
+        Assert.Equal([located, animated], result.Failed.Select(failure => failure.Path));
+        Assert.All(result.Failed, failure => Assert.Contains("location metadata", failure.Error));
+        Assert.Equal([Path.Combine(destination, "clean.pdf")], Directory.GetFiles(destination));
+        Assert.True(File.Exists(located));
+    }
+
     private static string WriteFile(string folder, string name, byte[] bytes)
     {
         var path = Path.Combine(folder, name);

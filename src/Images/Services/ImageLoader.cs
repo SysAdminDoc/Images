@@ -35,7 +35,11 @@ public static class ImageLoader
         FormatMismatchInfo? FormatMismatch = null,
         MotionPhotoInfo? MotionPhoto = null,
         bool IsPreview = false,
-        bool WicJpegSecurityFallback = false);
+        bool WicJpegSecurityFallback = false)
+    {
+        /// <summary>What the file holds, for the formats that can be edited in place.</summary>
+        public FrameLayout FrameLayout { get; init; } = FrameLayout.Single;
+    }
 
     // Extensions worth probing for animated content. Pure-photo formats (JPEG, RAW, etc.) skip the
     // MagickImageCollection path so we don't pay for a second decoder on every single-frame image.
@@ -87,6 +91,19 @@ public static class ImageLoader
         bool archiveSpreadMode = false,
         bool archiveRightToLeft = false,
         string? archivePassword = null)
+    {
+        var result = LoadFile(path, pageIndex, archiveSpreadMode, archiveRightToLeft, archivePassword);
+        return SupportedImageFormats.IsCropWritableRaster(path)
+            ? result with { FrameLayout = InPlaceImageFile.Inspect(path) }
+            : result;
+    }
+
+    private static LoadResult LoadFile(
+        string path,
+        int pageIndex,
+        bool archiveSpreadMode,
+        bool archiveRightToLeft,
+        string? archivePassword)
     {
         var fi = new FileInfo(path);
         if (!fi.Exists)
@@ -733,7 +750,7 @@ public static class ImageLoader
             // Coalesce rewrites every frame to full canvas size with disposal methods resolved.
             // Without this, partial "DoNotDispose" frames paint only their changed rectangle and
             // the animation glitches into a pile of fragments.
-            collection.Coalesce();
+            MagickSafeReader.Coalesce(collection);
 
             var frames = new List<BitmapSource>(collection.Count);
             var delays = new List<TimeSpan>(collection.Count);

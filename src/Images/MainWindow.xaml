@@ -301,12 +301,14 @@
                                       Command="{Binding ToggleCropModeCommand}"
                                       InputGestureText="{Binding ShortcutTexts[crop-mode]}"
                                       IsCheckable="True"
-                                      IsChecked="{Binding IsCropMode, Mode=OneWay}" />
+                                      IsChecked="{Binding IsCropMode, Mode=OneWay}"
+                                      ToolTip="{Binding CropBlockedText}"
+                                      ToolTipService.ShowOnDisabled="True" />
                             <Separator />
                             <MenuItem Header="{loc:Loc AutomationMainWindowRotateLeft}" Command="{Binding RotateCcwCommand}" />
                             <MenuItem Header="{loc:Loc AutomationMainWindowRotateRight}" Command="{Binding RotateCwCommand}" />
                             <MenuItem Header="{loc:Loc MainUiRotate180}" Command="{Binding Rotate180Command}" />
-                            <MenuItem Header="{loc:Loc MainUiApplyRotationToFile}" Command="{Binding ApplyRotationToFileCommand}" />
+                            <MenuItem Header="{loc:Loc MainUiApplyRotationToFile}" Command="{Binding ApplyRotationToFileCommand}" ToolTip="{Binding InPlaceEditBlockedText}" ToolTipService.ShowOnDisabled="True" />
                             <Separator />
                             <MenuItem Header="{loc:Loc CommandPalette_FlipH}" Command="{Binding FlipHorizontalCommand}" />
                             <MenuItem Header="{loc:Loc CommandPalette_FlipV}" Command="{Binding FlipVerticalCommand}" />
@@ -378,13 +380,13 @@
                                 </MenuItem>
                             </MenuItem>
                             <Separator />
-                            <MenuItem Header="{loc:Loc CommandPalette_StripGps}" Command="{Binding StripLocationCommand}" />
+                            <MenuItem Header="{loc:Loc CommandPalette_StripGps}" Command="{Binding StripLocationCommand}" ToolTip="{Binding InPlaceEditBlockedText}" ToolTipService.ShowOnDisabled="True" />
                             <MenuItem Header="{loc:Loc MacroStripMetadata}">
-                                <MenuItem Header="{loc:Loc MainUiDeviceInfoMakeModelSerial}" Command="{Binding StripDeviceInfoCommand}" />
-                                <MenuItem Header="{loc:Loc MainUiTimestamps}" Command="{Binding StripTimestampsCommand}" />
-                                <MenuItem Header="{loc:Loc MainUiSoftwareAndComments}" Command="{Binding StripSoftwareCommand}" />
+                                <MenuItem Header="{loc:Loc MainUiDeviceInfoMakeModelSerial}" Command="{Binding StripDeviceInfoCommand}" ToolTip="{Binding InPlaceEditBlockedText}" ToolTipService.ShowOnDisabled="True" />
+                                <MenuItem Header="{loc:Loc MainUiTimestamps}" Command="{Binding StripTimestampsCommand}" ToolTip="{Binding InPlaceEditBlockedText}" ToolTipService.ShowOnDisabled="True" />
+                                <MenuItem Header="{loc:Loc MainUiSoftwareAndComments}" Command="{Binding StripSoftwareCommand}" ToolTip="{Binding InPlaceEditBlockedText}" ToolTipService.ShowOnDisabled="True" />
                                 <Separator />
-                                <MenuItem Header="{loc:Loc MainUiAllMetadata}" Command="{Binding StripAllMetadataCommand}" />
+                                <MenuItem Header="{loc:Loc MainUiAllMetadata}" Command="{Binding StripAllMetadataCommand}" ToolTip="{Binding InPlaceEditBlockedText}" ToolTipService.ShowOnDisabled="True" />
                             </MenuItem>
                             <MenuItem Header="{loc:Loc CommandPalette_ExtractMotionVideo}"
                                       Command="{Binding ExtractMotionVideoCommand}"
@@ -4828,6 +4830,8 @@
                                         Style="{StaticResource ChromeButton}"
                                         MinWidth="72"
                                         Margin="12,0,0,0"
+                                        ToolTip="{Binding CropBlockedText}"
+                                        ToolTipService.ShowOnDisabled="True"
                                         AutomationProperties.Name="{loc:Loc AutomationMainWindowToggleCropMode}">
                                     <TextBlock Text="{Binding CropModeText}" />
                                 </Button>

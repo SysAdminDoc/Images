@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -80,7 +81,7 @@ public static class ImageExportService
 
         PrepareForWrite(image, target.Format, Math.Clamp(quality, 1, 100));
 
-        WriteAtomically(image, target.Path);
+        WriteAtomically(target.Path, image.Write);
         return target.Path;
     }
 
@@ -127,7 +128,7 @@ public static class ImageExportService
         return ToBitmapSource(image);
     }
 
-    public static string Save(string sourcePath, string path, IReadOnlyList<EditOperation> operations)
+    public static string Save(string sourcePath, string path, IReadOnlyList<EditOperation> operations, int pageIndex = 0)
     {
         if (string.IsNullOrWhiteSpace(sourcePath))
             throw new ArgumentException("A source image path is required.", nameof(sourcePath));
@@ -138,31 +139,35 @@ public static class ImageExportService
 
         var target = ResolveWritableTarget(path);
 
-        using var image = MagickSafeReader.Read(normalizedSourcePath);
+        using var image = MagickSafeReader.Read(
+            normalizedSourcePath,
+            pageIndex > 0 ? new MagickReadSettings { FrameIndex = (uint)pageIndex, FrameCount = 1 } : null);
         NonDestructiveEditService.ApplyOperations(image, operations);
         PrepareForWrite(image, target.Format, 92);
 
-        WriteAtomically(image, target.Path);
+        WriteAtomically(target.Path, image.Write);
         return target.Path;
     }
 
     public static ImageExportResult SaveWithC2paHandoff(
         string sourcePath,
         string path,
-        IReadOnlyList<EditOperation> operations)
-        => SaveWithC2paHandoff(sourcePath, path, operations, planC2paExport: null);
+        IReadOnlyList<EditOperation> operations,
+        int pageIndex = 0)
+        => SaveWithC2paHandoff(sourcePath, path, operations, planC2paExport: null, pageIndex);
 
     internal static ImageExportResult SaveWithC2paHandoff(
         string sourcePath,
         string path,
         IReadOnlyList<EditOperation> operations,
-        Func<string?, string, C2paExportHandoff>? planC2paExport)
+        Func<string?, string, C2paExportHandoff>? planC2paExport,
+        int pageIndex = 0)
     {
         var target = ResolveWritableTarget(path);
         var c2pa = (planC2paExport ?? C2paManifestService.PlanExportHandoff)(
             sourcePath,
             Path.GetExtension(target.Path));
-        var savedPath = Save(sourcePath, target.Path, operations);
+        var savedPath = Save(sourcePath, target.Path, operations, pageIndex);
         return new ImageExportResult(savedPath, c2pa);
     }
 
@@ -171,18 +176,20 @@ public static class ImageExportService
     /// Magick.NET so embedded EXIF/IPTC/XMP/ICC metadata is preserved; the BitmapSource pixel
     /// path (<paramref name="fallbackSource"/>) discards all of it and is used only when the
     /// source is not a Magick-readable raster file (clipboard paste, vector/RAW/layered format).
+    /// <paramref name="pageIndex"/> picks the page of a multi-page file.
     /// </summary>
     public static ImageExportResult SaveCopyWithC2paHandoff(
         string? sourcePath,
         BitmapSource fallbackSource,
         string path,
-        Func<string?, string, C2paExportHandoff>? planC2paExport = null)
+        Func<string?, string, C2paExportHandoff>? planC2paExport = null,
+        int pageIndex = 0)
     {
         if (CanPreserveMetadataCopy(sourcePath))
         {
             try
             {
-                return SaveWithC2paHandoff(sourcePath!, path, Array.Empty<EditOperation>(), planC2paExport);
+                return SaveWithC2paHandoff(sourcePath!, path, Array.Empty<EditOperation>(), planC2paExport, pageIndex);
             }
             catch (Exception ex) when (ex is MagickException or IOException or InvalidOperationException)
             {
@@ -201,6 +208,32 @@ public static class ImageExportService
             return false;
         var extension = Path.GetExtension(sourcePath).ToLowerInvariant();
         return SupportedImageFormats.IsCropWritableRasterExtension(extension);
+    }
+
+    /// <summary>True when an edit can be written back into a file with this extension.</summary>
+    internal static bool CanOverwrite(string path)
+    {
+        var extension = Path.GetExtension(path).ToLowerInvariant();
+        return SupportedImageFormats.IsCropWritableRasterExtension(extension) &&
+               ResolveMagickFormat(extension) is { } format &&
+               CanWrite(format);
+    }
+
+    /// <summary>
+    /// Replaces a one-picture file with a finished picture, such as the result of an AI repair.
+    /// </summary>
+    internal static void Overwrite(string sourcePath, MagickImage replacement)
+    {
+        var path = Path.GetFullPath(sourcePath);
+        var layout = InPlaceImageFile.Inspect(path);
+        if (InPlaceImageFile.GetCropBlockReason(path, layout) is { } reason)
+            throw new InPlaceEditRefusedException(reason);
+        if (layout != FrameLayout.Single)
+            throw new InPlaceEditRefusedException(Strings.InPlaceEditFrames);
+
+        PrepareForWrite(replacement, ResolveMagickFormat(Path.GetExtension(path).ToLowerInvariant())!.Value, 92);
+        WriteAtomically(path, replacement.Write);
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
     }
 
     public static string Overwrite(string sourcePath, IReadOnlyList<EditOperation> operations)
@@ -236,6 +269,13 @@ public static class ImageExportService
         if (!SupportedImageFormats.IsCropWritableRasterExtension(extension) || format is null || !CanWrite(format.Value))
             throw new InvalidOperationException("Source overwrite supports only flat raster image files such as JPEG, PNG, WebP, TIFF, GIF, BMP, HEIC/AVIF/JXL, and similar bitmap formats.");
 
+        var layout = InPlaceImageFile.Inspect(normalizedSourcePath);
+        if (layout != FrameLayout.Single)
+        {
+            OverwriteEveryFrame(normalizedSourcePath, layout, operations);
+            return normalizedSourcePath;
+        }
+
         using var image = MagickSafeReader.Read(normalizedSourcePath);
         var losslessJpegTransform = TryOverwriteLosslessJpegTransform(
             normalizedSourcePath,
@@ -252,13 +292,58 @@ public static class ImageExportService
             throw new InvalidOperationException(losslessJpegTransform.Message);
         }
 
+        AnimationMetadata.Restore(normalizedSourcePath, [image]);
         NonDestructiveEditService.ApplyOperations(image, operations);
-        PrepareForWrite(image, format.Value, 92);
+        var isLosslessWebP = format.Value == MagickFormat.WebP && image.Quality >= 100;
+        PrepareForWrite(image, format.Value, isLosslessWebP ? 100u : 92u);
+        InPlaceImageFile.KeepCompression([image]);
 
-        WriteAtomically(image, normalizedSourcePath);
+        WriteAtomically(normalizedSourcePath, stream =>
+        {
+            image.Write(stream);
+            AnimationMetadata.Append(image, stream);
+        });
         File.SetLastWriteTimeUtc(normalizedSourcePath, DateTime.UtcNow);
         return normalizedSourcePath;
     }
+
+    /// <summary>
+    /// Applies the edit to every frame of an animation or every page of a TIFF. Frame count,
+    /// delays and loop count stay as they were. (The WebP encoder joins neighbors that look the
+    /// same into one longer frame, which plays the same.) Pages can differ in size, so only
+    /// turning whole pages is safe there.
+    /// </summary>
+    private static void OverwriteEveryFrame(string path, FrameLayout layout, IReadOnlyList<EditOperation> operations)
+    {
+        var reason = operations.Any(operation => operation.Enabled && !TurnsWholePicture(operation))
+            ? InPlaceImageFile.GetCropBlockReason(path, layout)
+            : InPlaceImageFile.GetBlockReason(path, layout);
+        if (reason is not null)
+            throw new InPlaceEditRefusedException(reason);
+
+        using var frames = InPlaceImageFile.ReadFrames(path, layout);
+        if (layout == FrameLayout.Animation)
+            MagickSafeReader.Coalesce(frames);
+
+        foreach (var frame in frames)
+            NonDestructiveEditService.ApplyOperations((MagickImage)frame, operations);
+
+        // Not OptimizePlus(): it merges frames that look the same, which changes the count.
+        if (frames[0].Format == MagickFormat.Gif)
+            frames.Optimize();
+
+        InPlaceImageFile.KeepCompression(frames);
+        WriteAtomically(path, stream => InPlaceImageFile.Write(frames, stream));
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+    }
+
+    private static bool TurnsWholePicture(EditOperation operation)
+        => NormalizeEditKind(operation.Kind) switch
+        {
+            "rotate" => TryReadLosslessRotation(operation, out _),
+            "flip-horizontal" or "flip-vertical" => true,
+            _ => false
+        };
 
     private static JpegTranWriteResult TryOverwriteLosslessJpegTransform(
         string sourcePath,
@@ -465,7 +550,11 @@ public static class ImageExportService
             : (Path.ChangeExtension(normalizedPath, ".png"), MagickFormat.Png);
     }
 
-    private static void WriteAtomically(MagickImage image, string targetPath)
+    /// <summary>
+    /// Writes to a temporary file next to the target, then swaps it in. The codec gets a stream,
+    /// never the path: it reads a percent sign in a file or folder name as a page-number pattern.
+    /// </summary>
+    internal static void WriteAtomically(string targetPath, Action<Stream> write)
     {
         var directory = Path.GetDirectoryName(targetPath);
         if (string.IsNullOrWhiteSpace(directory))
@@ -475,7 +564,8 @@ public static class ImageExportService
         var tempPath = Path.Combine(directory, $".images-export-{Guid.NewGuid():N}{Path.GetExtension(targetPath)}.tmp");
         try
         {
-            image.Write(tempPath);
+            using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.ReadWrite))
+                write(stream);
             MoveIntoPlaceWithRetry(tempPath, targetPath);
         }
         finally

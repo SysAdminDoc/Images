@@ -325,11 +325,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ToggleExposureClippingCommand = new RelayCommand(ToggleExposureClipping, () => CanUsePhotoCullingOverlays);
         PasteFromClipboardCommand = new RelayCommand(PasteFromClipboard, () => !IsOperationBusy);
         OpenInDefaultAppCommand = new RelayCommand(OpenInDefaultApp, () => HasImage);
-        StripLocationCommand = new AsyncRelayCommand(StripLocationAsync, () => CanUseImageCommands);
-        StripDeviceInfoCommand = new AsyncRelayCommand(() => StripMetadataAsync(MetadataStripCategory.DeviceInfo), () => CanUseImageCommands);
-        StripTimestampsCommand = new AsyncRelayCommand(() => StripMetadataAsync(MetadataStripCategory.Timestamps), () => CanUseImageCommands);
-        StripSoftwareCommand = new AsyncRelayCommand(() => StripMetadataAsync(MetadataStripCategory.Software), () => CanUseImageCommands);
-        StripAllMetadataCommand = new AsyncRelayCommand(() => StripMetadataAsync(MetadataStripCategory.All), () => CanUseImageCommands);
+        StripLocationCommand = new AsyncRelayCommand(StripLocationAsync, () => CanStripMetadata);
+        StripDeviceInfoCommand = new AsyncRelayCommand(() => StripMetadataAsync(MetadataStripCategory.DeviceInfo), () => CanStripMetadata);
+        StripTimestampsCommand = new AsyncRelayCommand(() => StripMetadataAsync(MetadataStripCategory.Timestamps), () => CanStripMetadata);
+        StripSoftwareCommand = new AsyncRelayCommand(() => StripMetadataAsync(MetadataStripCategory.Software), () => CanStripMetadata);
+        StripAllMetadataCommand = new AsyncRelayCommand(() => StripMetadataAsync(MetadataStripCategory.All), () => CanStripMetadata);
         ExtractMotionVideoCommand = new AsyncRelayCommand(ExtractMotionVideoAsync, () => IsMotionPhoto || CompanionVideoPath is not null);
         PlayMotionVideoCommand = new AsyncRelayCommand(PlayMotionVideoAsync, () => IsMotionPhoto || CompanionVideoPath is not null);
         StopMotionVideoCommand = new RelayCommand(StopMotionVideo, () => IsMotionVideoPlaying);
@@ -822,6 +822,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (_currentPathExists && value is not null && HasDisplayImage && !IsPeekMode)
                 _settings.SetString(Keys.LastImagePath, value);
             Raise(nameof(CurrentPath));
+            SetFrameLayout(_frameLayout); // a rename keeps the content, a new file reports its own on load
             RaiseCurrentPathState();
         }
     }
@@ -830,13 +831,36 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool HasDisplayImage => CurrentImage is not null || IsTilePyramidActive;
     public bool CanUseInspector => CurrentImage is not null && !IsTilePyramidActive && !IsOperationBusy && !IsCompareMode;
     public bool CanUseSelection => CurrentImage is not null && !IsTilePyramidActive && !IsOperationBusy && !IsCompareMode;
-    public bool CurrentFormatSupportsCrop => CurrentPath is not null && SupportedImageFormats.IsCropWritableRaster(CurrentPath);
+    public bool CurrentFormatSupportsCrop => CurrentPath is not null && CropBlockedText is null;
+
+    private FrameLayout _frameLayout;
+
+    /// <summary>
+    /// Why rotation and metadata edits can't be written into the open file, or null when they can.
+    /// </summary>
+    public string? InPlaceEditBlockedText { get; private set; }
+
+    /// <summary>Why the open file can't be cropped in place, or null when it can.</summary>
+    public string? CropBlockedText { get; private set; }
+
+    private void SetFrameLayout(FrameLayout layout)
+    {
+        _frameLayout = layout;
+        InPlaceEditBlockedText = CurrentPath is null ? null : InPlaceImageFile.GetBlockReason(CurrentPath, layout);
+        CropBlockedText = CurrentPath is null ? null : InPlaceImageFile.GetCropBlockReason(CurrentPath, layout);
+        Raise(nameof(InPlaceEditBlockedText));
+        Raise(nameof(CropBlockedText));
+        Raise(nameof(CropModeHelpText));
+        Raise(nameof(CanUseInpaint));
+        RaiseImageToolState();
+    }
+
     private bool CanUsePixelEditTools => HasImage && CurrentImage is not null && !IsTilePyramidActive && !IsOperationBusy && !IsArchiveBook && !IsPeekMode && !IsCompareMode;
     public bool CanUseCrop => CanUsePixelEditTools && CurrentFormatSupportsCrop;
     public bool CanApplyRotationToFile =>
         CanUsePixelEditTools &&
         CurrentPath is not null &&
-        SupportedImageFormats.IsCropWritableRaster(CurrentPath) &&
+        InPlaceEditBlockedText is null &&
         NormalizeRotationForWriteback(Rotation) != 0;
     private bool CanUseResize => CanUsePixelEditTools;
     private bool CanUseAdjustments => CanUsePixelEditTools;
@@ -851,6 +875,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool CanRefreshFolder => (CurrentPath is not null || _nav.Count > 0) && !IsOperationBusy;
 
     private bool CanUseImageCommands => HasImage && !IsOperationBusy;
+    private bool CanStripMetadata => CanUseImageCommands && InPlaceEditBlockedText is null;
     private bool CanUseDisplayImageCommands => CurrentImage is not null && !IsTilePyramidActive && !IsOperationBusy;
     public bool CanUsePhotoCullingOverlays => CanUseDisplayImageCommands && !IsCompareMode && !IsAnimated;
 
@@ -2170,9 +2195,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool ShowCropOverlay => IsCropMode || HasCropSelection;
     public bool IsCanvasSelectionMode => IsInspectorMode || IsSelectionMode || IsCropMode || IsExposureBrushMode || IsRedEyeCorrectionMode || IsRetouchMode;
     public string CropModeText => IsCropMode ? Strings.MainCropOn : Strings.MainCropOff;
-    public string CropModeHelpText => IsCropMode
+    public string CropModeHelpText => CropBlockedText ?? (IsCropMode
         ? Strings.MainCropActiveHelp
-        : Strings.MainCropInactiveHelp;
+        : Strings.MainCropInactiveHelp);
     public string CropSelectionText => CropSelection?.DisplayText ?? Strings.MainCropNoSelection;
     public string CropAspectText => EffectiveCropAspectPreset?.Label ?? Strings.MainCropCustomRatio;
     public string CropAspectHelpText => EffectiveCropAspectPreset?.Description ?? Strings.MainCropCustomHelp;
@@ -4967,6 +4992,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
                 if (!isIntermediatePreview)
                 {
+                    SetFrameLayout(result.FrameLayout);
                     ApplyPageSequence(result.Pages);
                     ArchiveReadPositionService.SaveLastPageIndex(_settings, path, PageIndex, PageCount);
                     if (isArchiveBookPage)
@@ -5047,7 +5073,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         if (loaded && (IsTilePyramidActive || !CurrentFormatSupportsCrop))
-            CropStatusText = CropUnavailableStatusText;
+            CropStatusText = CropBlockedText ?? CropUnavailableStatusText;
 
         if (loaded && startCropMode && !IsTilePyramidActive)
         {
@@ -5109,6 +5135,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void ApplyLoadFailure(Exception ex)
     {
+        SetFrameLayout(FrameLayout.Single);
         IsPinnedOverlayMode = false;
         ClearCompareMode(showToast: false);
         CurrentTilePyramid = null;
@@ -5587,6 +5614,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             Toast(allowLosslessJpegTrim
                 ? "Rotation applied losslessly with JPEG trim"
                 : fileUpdated ? "Rotation applied to file" : "Rotation saved to file");
+        }
+        catch (InPlaceEditRefusedException ex)
+        {
+            Toast(ex.Message);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or ImageMagick.MagickException)
         {
@@ -6502,6 +6533,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 ? "Crop applied losslessly with JPEG trim"
                 : fileUpdated ? "Crop applied to file" : "Crop saved to file");
         }
+        catch (InPlaceEditRefusedException ex)
+        {
+            CropStatusText = ex.Message;
+            Toast(ex.Message);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or ImageMagick.MagickException)
         {
             CropStatusText = Strings.MainToastCropFailed;
@@ -6927,7 +6963,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public bool HasInpaintMaskRegions => _inpaintMaskRegions.Count > 0;
 
-    public bool CanUseInpaint => HasImage && !IsArchiveBook && CurrentFormatSupportsCrop;
+    public bool CanUseInpaint => HasImage && !IsArchiveBook && CurrentFormatSupportsCrop && _frameLayout == FrameLayout.Single;
 
     public string InpaintStatusText => IsInpaintMode
         ? HasInpaintMaskRegions
@@ -7005,7 +7041,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             {
                 WritebackGuardService.EnsureBackup(path, WritebackGuardService.GetBackupMode(_settings));
                 using var repaired = result.RepairedImage;
-                repaired.Write(path);
+                ImageExportService.Overwrite(path, repaired);
                 _recoveryCenter.RecordWriteback(
                     path,
                     Strings.MainToastAiRepairApplied,
@@ -7613,6 +7649,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         if (CurrentImage is not System.Windows.Media.Imaging.BitmapSource bs || CurrentPath is null) return;
         var sourcePath = CurrentPath;
+        var pageIndex = PageIndex;
 
         var sourceExtension = ImageExportService.NormalizeExportExtension(Path.GetExtension(sourcePath));
 
@@ -7649,7 +7686,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             await YieldForOperationStatusAsync();
             if (_editStack.HasEnabledOperations(sourcePath))
             {
-                var result = await Task.Run(() => _editStack.Export(sourcePath, targetPath));
+                var result = await Task.Run(() => _editStack.Export(sourcePath, targetPath, pageIndex: pageIndex));
                 if (result.Success)
                     Toast($"Saved edited copy: {Path.GetFileName(result.OutputPath)}. {result.C2paHandoff?.Summary ?? "C2PA not written"}");
                 else
@@ -7660,10 +7697,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             }
             else
             {
-                // Save-a-copy writes a single frame; tell the user if the source had more so an
+                // Save-a-copy writes the page on screen; tell the user if the source had more so an
                 // animated GIF or multi-page TIFF is not silently flattened without notice.
-                var multiFrameNotice = IsAnimated || PageCount > 1 ? " First frame only." : string.Empty;
-                var result = await Task.Run(() => ImageExportService.SaveCopyWithC2paHandoff(sourcePath, bs, targetPath));
+                var multiFrameNotice = PageCount > 1 ? $" Page {pageIndex + 1} only."
+                    : IsAnimated ? " First frame only."
+                    : string.Empty;
+                var result = await Task.Run(() => ImageExportService.SaveCopyWithC2paHandoff(
+                    sourcePath, bs, targetPath, pageIndex: pageIndex));
                 Toast($"Saved copy: {Path.GetFileName(result.OutputPath)}.{multiFrameNotice} {result.C2paHandoff.Summary}");
             }
         }
@@ -7895,7 +7935,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             Owner = TryGetApplicationMainWindow()
         };
 
-        edits.SetCurrentImage(CurrentPath);
+        edits.SetCurrentImage(CurrentPath, PageIndex);
         edits.Show();
     }
 
@@ -8044,6 +8084,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 Toast($"GPS location removed ({removed} {(removed == 1 ? "field" : "fields")})");
             }
         }
+        catch (InPlaceEditRefusedException ex)
+        {
+            Toast(ex.Message);
+        }
         catch (Exception ex)
         {
             ReportOperationFailure(ex, "Remove GPS metadata", Strings.MainToastGpsStripFailed);
@@ -8085,6 +8129,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     Strings.MainToastMetadataStripped, label, result.RemovedCount,
                     result.RemovedCount == 1 ? "field" : "fields"));
             }
+        }
+        catch (InPlaceEditRefusedException ex)
+        {
+            Toast(ex.Message);
         }
         catch (Exception ex)
         {

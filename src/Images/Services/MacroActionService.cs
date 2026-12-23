@@ -188,7 +188,7 @@ public sealed class MacroActionService
 
     private static string StripGps(string path, bool dryRun)
     {
-        if (!SupportsGpsStrip(path))
+        if (!ImageExportService.CanOverwrite(path))
             return $"GPS strip skipped for {Path.GetFileName(path)}.";
         if (dryRun)
             return $"Would strip GPS from {Path.GetFileName(path)}.";
@@ -201,7 +201,7 @@ public sealed class MacroActionService
 
     private static string StripMetadata(string path, IReadOnlyDictionary<string, string> parameters, bool dryRun)
     {
-        if (!SupportsGpsStrip(path))
+        if (!ImageExportService.CanOverwrite(path))
             return $"Metadata strip skipped for {Path.GetFileName(path)}.";
 
         var categories = ParseCategories(GetParameter(parameters, "categories", "all"));
@@ -276,7 +276,7 @@ public sealed class MacroActionService
             image.Alpha(AlphaAction.Remove);
         }
 
-        WriteAtomically(image, targetPath);
+        ImageExportService.WriteAtomically(targetPath, image.Write);
         messages.Add($"Exported {Path.GetFileName(targetPath)}.");
         return targetPath;
     }
@@ -395,41 +395,6 @@ public sealed class MacroActionService
         return Path.Combine(folder, stem + "-" + Guid.NewGuid().ToString("N")[..8] + extension);
     }
 
-    private static void WriteAtomically(MagickImage image, string targetPath)
-    {
-        var directory = Path.GetDirectoryName(targetPath);
-        if (string.IsNullOrWhiteSpace(directory))
-            throw new IOException("Macro export destination has no directory.");
-
-        Directory.CreateDirectory(directory);
-        var tempPath = Path.Combine(directory, $".images-macro-{Guid.NewGuid():N}{Path.GetExtension(targetPath)}.tmp");
-        try
-        {
-            image.Write(tempPath);
-            if (File.Exists(targetPath))
-                File.Replace(tempPath, targetPath, null);
-            else
-                File.Move(tempPath, targetPath);
-        }
-        finally
-        {
-            TryDeleteFile(tempPath);
-        }
-    }
-
-    private static void TryDeleteFile(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-                File.Delete(path);
-        }
-        catch
-        {
-            // Best-effort cleanup.
-        }
-    }
-
     private static MacroActionDocument ToDocument(MacroActionPlan plan)
         => new()
         {
@@ -442,15 +407,6 @@ public sealed class MacroActionService
                 })
                 .ToList()
         };
-
-    private static bool SupportsGpsStrip(string path)
-    {
-        var extension = Path.GetExtension(path);
-        return extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
-               extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase) ||
-               extension.Equals(".tif", StringComparison.OrdinalIgnoreCase) ||
-               extension.Equals(".tiff", StringComparison.OrdinalIgnoreCase);
-    }
 
     private static bool RequiresOpaqueBackground(MagickFormat format) => format is
         MagickFormat.Jpeg or

@@ -27,6 +27,8 @@ public sealed record MetadataStripResult(int RemovedCount, IReadOnlyList<string>
 /// In-place metadata editing operations. Lossless formats keep their pixel
 /// data bit-identical; JPEG strips re-encode at the source's estimated
 /// quality (ImageMagick has no metadata-only JPEG rewrite).
+/// Every frame of an animation and every page of a TIFF is processed. A
+/// file that can't be written back whole is refused, never flattened.
 /// Writes are atomic: a temp file is produced alongside the source and
 /// then swapped on success, so a crash mid-write leaves the original
 /// file untouched.
@@ -95,17 +97,30 @@ public static class MetadataEditService
         if (categories == MetadataStripCategory.None)
             return new MetadataStripResult(0, []);
 
-        using var image = MagickSafeReader.Read(path);
+        var layout = InPlaceImageFile.Inspect(path);
+        if (InPlaceImageFile.GetBlockReason(path, layout) is { } reason)
+        {
+            // "Nothing to remove" is still a true answer for a file that can't be rewritten.
+            var preview = PreviewStrip(path, categories);
+            if (preview.ReadFailed)
+                throw new InvalidOperationException(preview.ErrorMessage);
+            return preview.RemovedCount == 0 ? preview : throw new InPlaceEditRefusedException(reason);
+        }
 
-        var result = StripCore(image, categories);
+        using var frames = InPlaceImageFile.ReadFrames(path, layout);
+
+        var result = StripCore(frames, categories);
         if (result.RemovedCount == 0)
             return result;
+
+        InPlaceImageFile.KeepCompression(frames);
 
         var dir = Path.GetDirectoryName(path) ?? Path.GetTempPath();
         var tmp = Path.Combine(dir, $".images-{Guid.NewGuid():N}{Path.GetExtension(path)}.tmp");
         try
         {
-            image.Write(tmp);
+            using (var stream = new FileStream(tmp, FileMode.CreateNew, FileAccess.ReadWrite))
+                InPlaceImageFile.Write(frames, stream);
             File.Replace(tmp, path, null);
         }
         catch
@@ -140,9 +155,12 @@ public static class MetadataEditService
 
         try
         {
-            // StripCore mutates only the in-memory image, which is discarded.
-            using var image = MagickSafeReader.Read(path);
-            return StripCore(image, categories);
+            if (BackgroundDecodePolicy.GetHeldType(path) is not null)
+                return PreviewDocument(path, categories);
+
+            // StripCore mutates only the in-memory frames, which are discarded.
+            using var frames = InPlaceImageFile.ReadFrames(path, InPlaceImageFile.Inspect(path));
+            return StripCore(frames, categories);
         }
         catch (Exception ex)
         {
@@ -154,7 +172,50 @@ public static class MetadataEditService
         }
     }
 
-    private static MetadataStripResult StripCore(MagickImage image, MetadataStripCategory categories)
+    /// <summary>
+    /// Documents and archives are decoded only when someone opens them, so this looks at the raw
+    /// bytes instead. A PDF or PostScript file keeps its XMP block as plain text.
+    /// </summary>
+    private static MetadataStripResult PreviewDocument(string path, MetadataStripCategory categories)
+    {
+        if (SupportedImageFormats.IsArchive(path))
+            throw new NotSupportedException("Pictures inside an archive aren't checked for metadata.");
+
+        return categories.HasFlag(MetadataStripCategory.Gps) && ContainsText(path, "GPSLatitude"u8)
+            ? new MetadataStripResult(1, ["Xmp:GPSLatitude"])
+            : new MetadataStripResult(0, []);
+    }
+
+    private static bool ContainsText(string path, ReadOnlySpan<byte> text)
+    {
+        var buffer = new byte[64 * 1024];
+        var kept = 0;
+        using var stream = MagickSafeReader.OpenSharedRead(path);
+        while (stream.Read(buffer, kept, buffer.Length - kept) is > 0 and var read)
+        {
+            var filled = buffer.AsSpan(0, kept + read);
+            if (filled.IndexOf(text) >= 0)
+                return true;
+
+            // Keep the tail, in case the text is split between two reads.
+            kept = Math.Min(text.Length - 1, filled.Length);
+            filled[^kept..].CopyTo(buffer);
+        }
+
+        return false;
+    }
+
+    private static MetadataStripResult StripCore(MagickImageCollection frames, MetadataStripCategory categories)
+    {
+        // Frames usually repeat the same tags. Each one counts once.
+        var removedNames = new List<string>();
+        foreach (var frame in frames)
+            removedNames.AddRange(StripCore(frame, categories).RemovedTagNames.Except(removedNames).ToList());
+
+        return new MetadataStripResult(removedNames.Count, removedNames);
+    }
+
+    private static MetadataStripResult StripCore(IMagickImage<float> image, MetadataStripCategory categories)
     {
         var removedNames = new List<string>();
 
@@ -188,7 +249,7 @@ public static class MetadataEditService
     /// Used by the "All metadata" category, where partial preservation
     /// would leak fields the EXIF tag lists don't cover.
     /// </summary>
-    private static List<string> RemoveSidecarProfiles(MagickImage image)
+    private static List<string> RemoveSidecarProfiles(IMagickImage<float> image)
     {
         var removed = new List<string>();
         foreach (var name in new[] { "xmp", "iptc", "8bim" })
@@ -209,7 +270,7 @@ public static class MetadataEditService
     /// City/Sublocation/Province/Country records. Non-location XMP content
     /// (ratings, labels, edit provenance) is preserved.
     /// </summary>
-    private static List<string> StripLocationData(MagickImage image)
+    private static List<string> StripLocationData(IMagickImage<float> image)
     {
         var removed = new List<string>();
 

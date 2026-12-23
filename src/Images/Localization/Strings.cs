@@ -1113,6 +1113,9 @@ public static class Strings
     public static string MainCropOn => Get(nameof(MainCropOn));
     public static string MainCropOff => Get(nameof(MainCropOff));
     public static string MainCropActiveHelp => Get(nameof(MainCropActiveHelp));
+    public static string InPlaceEditFormat => Get(nameof(InPlaceEditFormat));
+    public static string InPlaceEditFrames => Get(nameof(InPlaceEditFrames));
+    public static string InPlaceEditPages => Get(nameof(InPlaceEditPages));
     public static string MainCropInactiveHelp => Get(nameof(MainCropInactiveHelp));
     public static string MainCropReady => Get(nameof(MainCropReady));
     public static string MainCropPaused => Get(nameof(MainCropPaused));

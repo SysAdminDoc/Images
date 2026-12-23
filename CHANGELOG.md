@@ -4,6 +4,11 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Rotating, cropping or removing metadata no longer throws away the rest of an animated GIF or WebP or a multi-page TIFF. Every frame and page stays, with its timing, and TIFF pages keep their compression. When an edit can't be saved without losing something, it's turned off and the menu tells you why.
+- Removing location data works on animated WebP and GIF files, where it used to report that there was nothing to remove. Import checks every file it copies. If a file has a location that can't be removed, it's left out and you're told why.
+- Transparent GIFs whose frames are smaller than the picture show clear edges instead of a solid color.
+- Save a copy and the edit history export the page you're looking at instead of always the first one. Cropped GIF, PNG and TIFF files no longer carry their old canvas size, which made other programs show them off-center.
+- Files and folders with a percent sign in the name can be saved, exported and cleaned. Names like "100%d" used to fail or end up under a different name.
 - Closed a way for a crafted SVG to show another file from your PC by pairing an embedded picture with a second link.
 - Duplicate and File Health scans, semantic indexing and the previews in their lists no longer render PDF and PostScript files. Neither does the preload of a comic archive with a document hidden behind a picture name.
 - JPT is gone from the export types, because the codec behind it can't write that format and every attempt failed.

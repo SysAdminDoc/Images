@@ -235,7 +235,8 @@ public sealed class ThumbnailCache
 
         try
         {
-            image.Write(tempPath);
+            using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.ReadWrite))
+                image.Write(stream);
 
             try
             {

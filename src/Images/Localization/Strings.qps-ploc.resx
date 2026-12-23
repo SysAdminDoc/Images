@@ -3518,6 +3518,15 @@ Details written to:
   <data name="MainCropActiveHelp" xml:space="preserve">
     <value>[!!!!!!!!!!!! Freehand crop is active. Drag a rectangle on the image. Enter overwrites the file; Esc cancels. !!!!!!!!!!!!]</value>
   </data>
+  <data name="InPlaceEditFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!! Images can't write changes back into this file type. Use Save a copy and edit the copy instead. !!!!!!!!!!!]</value>
+  </data>
+  <data name="InPlaceEditFrames" xml:space="preserve">
+    <value>[!!!!!!!!!!!!! This file holds frames or layers that an edit would throw away. Use Save a copy and edit the copy instead. !!!!!!!!!!!!!]</value>
+  </data>
+  <data name="InPlaceEditPages" xml:space="preserve">
+    <value>[!!!!!!!!!!!!!!!! This file has several pages, and a crop would keep only this one. Use Save a copy to get this page as its own file, then crop that. !!!!!!!!!!!!!!!!]</value>
+  </data>
   <data name="MainCropInactiveHelp" xml:space="preserve">
     <value>[!!!!!!!!!!!! Crop starts automatically for normal images; toggle it off when you need canvas pan-only control. !!!!!!!!!!!!]</value>
   </data>

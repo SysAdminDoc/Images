@@ -261,41 +261,22 @@ public sealed class ImportInboxService
 
         if (request.StripGps)
         {
-            if (SupportsMetadataWrite(destinationPath))
+            try
             {
-                try
-                {
-                    MetadataEditService.StripGpsMetadata(destinationPath);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or NotSupportedException or InvalidOperationException or MagickException)
-                {
-                    Log.LogWarning(ex, "Could not strip GPS metadata from imported file {Path}", destinationPath);
-                    throw new InvalidOperationException("GPS metadata could not be stripped from the imported file.", ex);
-                }
+                MetadataEditService.StripGpsMetadata(destinationPath);
             }
-            else
+            catch (InPlaceEditRefusedException ex)
             {
-                // Formats we can't rewrite: honor the strip contract by failing
-                // the import when location data is actually present instead of
-                // silently importing it.
-                var residual = MetadataEditService.PreviewStrip(destinationPath, MetadataStripCategory.Gps);
-                if (residual.ReadFailed)
-                    throw new InvalidOperationException("GPS metadata could not be inspected, so the import was not completed.");
-                if (residual.RemovedCount > 0)
-                    throw new InvalidOperationException("This file format carries location metadata that Images cannot rewrite, so the import was not completed.");
+                // Honor the strip contract: location data that can't be removed stops the import
+                // instead of coming along unnoticed.
+                throw new InvalidOperationException("This file carries location metadata that Images cannot rewrite, so the import was not completed.", ex);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or NotSupportedException or InvalidOperationException or MagickException)
+            {
+                Log.LogWarning(ex, "Could not strip GPS metadata from imported file {Path}", destinationPath);
+                throw new InvalidOperationException("GPS metadata could not be checked and removed, so the import was not completed.", ex);
             }
         }
-    }
-
-    private static bool SupportsMetadataWrite(string path)
-    {
-        var extension = Path.GetExtension(path);
-        return extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
-               extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase) ||
-               extension.Equals(".tif", StringComparison.OrdinalIgnoreCase) ||
-               extension.Equals(".tiff", StringComparison.OrdinalIgnoreCase) ||
-               extension.Equals(".png", StringComparison.OrdinalIgnoreCase) ||
-               extension.Equals(".webp", StringComparison.OrdinalIgnoreCase);
     }
 
     private static SidecarRollbackState CaptureSidecarRollbackState(string imagePath)

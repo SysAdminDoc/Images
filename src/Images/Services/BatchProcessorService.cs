@@ -322,7 +322,7 @@ public sealed class BatchProcessorService
             ApplyPipelineOperations(image, sourcePath, preset, messages, cancellationToken);
             var format = ImageExportService.TryResolveFormat(request.Extension) ?? MagickFormat.Png;
             ImageExportService.PrepareForExport(image, format, (uint)request.Quality);
-            WriteAtomically(image, outputPath);
+            ImageExportService.WriteAtomically(outputPath, image.Write);
             messages.Add($"Wrote {Path.GetFileName(outputPath)}.");
             return new MacroRunItemResult(sourcePath, outputPath, messages, null);
         }
@@ -610,25 +610,6 @@ public sealed class BatchProcessorService
         return fallback;
     }
 
-    private static void WriteAtomically(MagickImage image, string targetPath)
-    {
-        var directory = Path.GetDirectoryName(targetPath);
-        if (string.IsNullOrWhiteSpace(directory))
-            throw new IOException("Batch export destination has no directory.");
-
-        Directory.CreateDirectory(directory);
-        var tempPath = Path.Combine(directory, $".images-batch-{Guid.NewGuid():N}{Path.GetExtension(targetPath)}.tmp");
-        try
-        {
-            image.Write(tempPath);
-            File.Move(tempPath, targetPath, overwrite: true);
-        }
-        finally
-        {
-            TryDeleteFile(tempPath);
-        }
-    }
-
     private static string BuildStatusText(BatchProcessorPreset preset, IReadOnlyList<string> messages)
     {
         if (messages.Count > 0)
@@ -697,19 +678,6 @@ public sealed class BatchProcessorService
 
         var sign = bytes > 0 ? "+" : "-";
         return sign + FormatBytes(Math.Abs(bytes));
-    }
-
-    private static void TryDeleteFile(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-                File.Delete(path);
-        }
-        catch
-        {
-            // Best-effort cleanup.
-        }
     }
 
     private static string GetParameter(

@@ -154,11 +154,8 @@ public sealed class ContactSheetService
 
             drawables.Draw(sheet);
 
-            var dir = Path.GetDirectoryName(outputPath);
-            if (!string.IsNullOrWhiteSpace(dir))
-                Directory.CreateDirectory(dir);
-
-            sheet.Write(outputPath);
+            var format = ImageExportService.TryResolveFormat(Path.GetExtension(outputPath)) ?? MagickFormat.Png;
+            ImageExportService.WriteAtomically(outputPath, stream => sheet.Write(stream, format));
 
             return new ContactSheetResult(true, outputPath, plan.Cells.Count,
                 $"Contact sheet saved: {plan.Cells.Count} images, {plan.SheetWidthPx}x{plan.SheetHeightPx} px.");

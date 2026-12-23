@@ -126,6 +126,22 @@ public static class MagickSafeReader
             : new MagickImageCollection(stream, settings);
     }
 
+    /// <summary>
+    /// Turns every animation frame into a full picture with the earlier frames underneath it.
+    /// </summary>
+    public static void Coalesce(MagickImageCollection frames)
+    {
+        // A frame without an alpha channel that doesn't fill the canvas would otherwise have its
+        // clear surroundings painted in a solid color.
+        foreach (var frame in frames)
+        {
+            if (!frame.HasAlpha)
+                frame.Alpha(AlphaAction.Set);
+        }
+
+        frames.Coalesce();
+    }
+
     public static int CountFrames(string path, MagickReadSettings? settings = null)
     {
         CodecRuntime.Configure();

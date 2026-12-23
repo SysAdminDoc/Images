@@ -120,6 +120,44 @@ public sealed class MacroActionServiceTests
         Assert.Empty(Directory.EnumerateFiles(output));
     }
 
+    [Theory]
+    [InlineData("strip-gps", "a.gif")]
+    [InlineData("strip-metadata", "a.webp")]
+    [InlineData("strip-gps", "a.tif")]
+    public void Run_StripInPlace_KeepsEveryFrame(string kind, string name)
+    {
+        using var temp = TestDirectory.Create();
+        var path = MultiFrameSamples.Write(temp.Path, name);
+        var timeline = MultiFrameSamples.ReadTimeline(path);
+
+        var result = new MacroActionService().Run(
+            new MacroActionPlan("Clean", [new MacroActionStep(kind, new Dictionary<string, string>())]),
+            [path],
+            new MacroRunOptions(temp.Path, DryRun: false));
+
+        Assert.True(Assert.Single(result.Items).Success);
+        Assert.False(MultiFrameSamples.HasLocation(path));
+        Assert.Equal(timeline, MultiFrameSamples.ReadTimeline(path));
+    }
+
+    [Fact]
+    public void Run_StripThatWouldLoseFrames_FailsAndLeavesTheFileAlone()
+    {
+        using var temp = TestDirectory.Create();
+        var path = MultiFrameSamples.WriteAnimatedPng(temp.Path, "moving.png");
+        var before = File.ReadAllBytes(path);
+
+        var result = new MacroActionService().Run(
+            new MacroActionPlan("Clean", [new MacroActionStep("strip-gps", new Dictionary<string, string>())]),
+            [path],
+            new MacroRunOptions(temp.Path, DryRun: false));
+
+        var item = Assert.Single(result.Items);
+        Assert.False(item.Success);
+        Assert.Equal(Images.Localization.Strings.InPlaceEditFrames, item.Error);
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
     private static string WriteImage(string folder, string name, uint width, uint height)
     {
         var path = Path.Combine(folder, name);

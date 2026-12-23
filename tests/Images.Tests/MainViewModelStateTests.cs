@@ -1374,6 +1374,92 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
+    public void AnimatedGif_CanBeTurnedAndCleanedWithoutLosingFrames()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var path = MultiFrameSamples.Write(temp.Path, "a.gif");
+            var timeline = MultiFrameSamples.ReadTimeline(path);
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+
+            viewModel.OpenFile(path);
+            Assert.True(viewModel.CanUseCrop);
+            Assert.False(viewModel.CanUseInpaint);
+            Assert.Null(viewModel.InPlaceEditBlockedText);
+
+            viewModel.StripLocationCommand.Execute(null);
+            PumpUntil(() => !viewModel.IsOperationBusy, timeoutSeconds: 30);
+            Assert.False(MultiFrameSamples.HasLocation(path));
+            Assert.Equal(timeline, MultiFrameSamples.ReadTimeline(path));
+
+            viewModel.RotateCwCommand.Execute(null);
+            Assert.True(viewModel.CanApplyRotationToFile);
+            viewModel.ApplyRotationToFileCommand.Execute(null);
+            PumpUntil(() => !viewModel.IsOperationBusy, timeoutSeconds: 30);
+
+            Assert.Equal(timeline, MultiFrameSamples.ReadTimeline(path));
+            Assert.Equal((40, 60), (viewModel.PixelWidth, viewModel.PixelHeight));
+        });
+    }
+
+    [Fact]
+    public void MultiPageTiff_CanBeTurnedButNotCropped()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var path = MultiFrameSamples.Write(temp.Path, "scan.tif");
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+
+            viewModel.OpenFile(path);
+
+            Assert.False(viewModel.CanUseCrop);
+            Assert.False(viewModel.IsCropMode);
+            Assert.False(viewModel.CanUseInpaint);
+            Assert.Equal(Images.Localization.Strings.InPlaceEditPages, viewModel.CropStatusText);
+            Assert.Equal(Images.Localization.Strings.InPlaceEditPages, viewModel.CropModeHelpText);
+            Assert.True(viewModel.StripLocationCommand.CanExecute(null));
+            viewModel.RotateCwCommand.Execute(null);
+            Assert.True(viewModel.CanApplyRotationToFile);
+
+            // Renaming doesn't load the file again, so the rule has to carry over.
+            viewModel.EditableStem = "renamed";
+            viewModel.FlushPendingRename();
+            Assert.EndsWith("renamed.tif", viewModel.CurrentPath);
+            Assert.False(viewModel.CanUseCrop);
+
+            viewModel.OpenFile(WritePng(temp.Path, "photo.png"));
+            Assert.True(viewModel.CanUseCrop);
+            Assert.True(viewModel.CanUseInpaint);
+            Assert.Null(viewModel.CropBlockedText);
+        });
+    }
+
+    [Fact]
+    public void FileThatAnEditWouldFlatten_OffersNoEditsInPlace()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var path = MultiFrameSamples.WriteAnimatedPng(temp.Path, "moving.png");
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+
+            viewModel.OpenFile(path);
+            viewModel.RotateCwCommand.Execute(null);
+
+            Assert.True(viewModel.HasDisplayImage);
+            Assert.Equal(Images.Localization.Strings.InPlaceEditFrames, viewModel.InPlaceEditBlockedText);
+            Assert.False(viewModel.CanUseCrop);
+            Assert.False(viewModel.CanUseInpaint);
+            Assert.False(viewModel.CanApplyRotationToFile);
+            Assert.False(viewModel.StripLocationCommand.CanExecute(null));
+            Assert.False(viewModel.StripAllMetadataCommand.CanExecute(null));
+            Assert.True(viewModel.SaveAsCopyCommand.CanExecute(null));
+        });
+    }
+
+    [Fact]
     public void CropMode_IsMutuallyExclusiveWithInspector()
     {
         RunOnSta(() =>
