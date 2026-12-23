@@ -47,6 +47,7 @@ public sealed class EditedMetadataTests
 
     [Theory]
     [InlineData(".jpg")]
+    [InlineData(".png")]
     [InlineData(".tif")]
     [InlineData(".webp")]
     public void ReencodedCrop_KeepsTagsAndNoOldPicture(string extension)
@@ -58,6 +59,8 @@ public sealed class EditedMetadataTests
         {
             path = Path.Combine(temp.Path, "photo" + extension);
             using var image = new MagickImage(photo);
+            // The PNG writer drops the XMP without it.
+            image.Settings.SetDefine(MagickFormat.Png, "preserve-iCCP", true);
             image.Write(path);
         }
 

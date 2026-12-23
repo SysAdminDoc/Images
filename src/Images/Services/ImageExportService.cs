@@ -81,7 +81,7 @@ public static class ImageExportService
 
         PrepareForWrite(image, target.Format, Math.Clamp(quality, 1, 100));
 
-        WriteAtomically(target.Path, image.Write);
+        WriteAtomically(target.Path, image);
         return target.Path;
     }
 
@@ -142,10 +142,11 @@ public static class ImageExportService
         using var image = MagickSafeReader.Read(
             normalizedSourcePath,
             pageIndex > 0 ? new MagickReadSettings { FrameIndex = (uint)pageIndex, FrameCount = 1 } : null);
+        CodecMetadata.Restore(normalizedSourcePath, [image]);
         NonDestructiveEditService.ApplyOperations(image, operations);
         PrepareForWrite(image, target.Format, 92);
 
-        WriteAtomically(target.Path, image.Write);
+        WriteAtomically(target.Path, image);
         return target.Path;
     }
 
@@ -232,7 +233,7 @@ public static class ImageExportService
             throw new InPlaceEditRefusedException(Strings.InPlaceEditFrames);
 
         PrepareForWrite(replacement, ResolveMagickFormat(Path.GetExtension(path).ToLowerInvariant())!.Value, 92);
-        WriteAtomically(path, replacement.Write);
+        WriteAtomically(path, replacement);
         File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
     }
 
@@ -292,17 +293,13 @@ public static class ImageExportService
             throw new InvalidOperationException(losslessJpegTransform.Message);
         }
 
-        AnimationMetadata.Restore(normalizedSourcePath, [image]);
+        CodecMetadata.Restore(normalizedSourcePath, [image]);
         NonDestructiveEditService.ApplyOperations(image, operations);
         var isLosslessWebP = format.Value == MagickFormat.WebP && image.Quality >= 100;
         PrepareForWrite(image, format.Value, isLosslessWebP ? 100u : 92u);
         InPlaceImageFile.KeepCompression([image]);
 
-        WriteAtomically(normalizedSourcePath, stream =>
-        {
-            image.Write(stream);
-            AnimationMetadata.Append(image, stream);
-        });
+        WriteAtomically(normalizedSourcePath, image);
         File.SetLastWriteTimeUtc(normalizedSourcePath, DateTime.UtcNow);
         return normalizedSourcePath;
     }
@@ -552,6 +549,10 @@ public static class ImageExportService
             ? (normalizedPath, format.Value)
             : (Path.ChangeExtension(normalizedPath, ".png"), MagickFormat.Png);
     }
+
+    /// <summary>Writes a finished picture with all of its metadata.</summary>
+    internal static void WriteAtomically(string targetPath, IMagickImage<float> image)
+        => WriteAtomically(targetPath, stream => CodecMetadata.Write(image, stream, image.Write));
 
     /// <summary>
     /// Writes to a temporary file next to the target, then swaps it in. The codec gets a stream,

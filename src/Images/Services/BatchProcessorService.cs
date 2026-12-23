@@ -246,6 +246,7 @@ public sealed class BatchProcessorService
             throw new IOException("Source file no longer exists.");
 
         using var image = MagickSafeReader.Read(info.FullName);
+        CodecMetadata.Restore(info.FullName, [image]);
         var originalWidth = image.Width;
         var originalHeight = image.Height;
         var messages = new List<string>();
@@ -257,7 +258,8 @@ public sealed class BatchProcessorService
         var format = ImageExportService.TryResolveFormat(extension) ?? MagickFormat.Png;
         using var encodedImage = (MagickImage)image.Clone();
         ImageExportService.PrepareForExport(encodedImage, format, (uint)request.Quality);
-        var encodedBytes = encodedImage.ToByteArray(format);
+        using var encoded = new MemoryStream();
+        CodecMetadata.Write(encodedImage, encoded, encodedImage.Write);
 
         // Reuse the run/caller's already-reserved destination when given one; otherwise resolve
         // against the shared reservation set so a preview never reports a name a sibling will take.
@@ -277,8 +279,8 @@ public sealed class BatchProcessorService
             FormatDimensions(originalWidth, originalHeight),
             FormatDimensions(encodedImage.Width, encodedImage.Height),
             FormatBytes(info.Length),
-            FormatBytes(encodedBytes.LongLength),
-            FormatDelta(encodedBytes.LongLength - info.Length),
+            FormatBytes(encoded.Length),
+            FormatDelta(encoded.Length - info.Length),
             warnings.Count == 0 ? "No format warnings." : string.Join(" ", warnings),
             status);
     }
@@ -319,10 +321,11 @@ public sealed class BatchProcessorService
             }
 
             using var image = MagickSafeReader.Read(sourcePath);
+            CodecMetadata.Restore(sourcePath, [image]);
             ApplyPipelineOperations(image, sourcePath, preset, messages, cancellationToken);
             var format = ImageExportService.TryResolveFormat(request.Extension) ?? MagickFormat.Png;
             ImageExportService.PrepareForExport(image, format, (uint)request.Quality);
-            ImageExportService.WriteAtomically(outputPath, image.Write);
+            ImageExportService.WriteAtomically(outputPath, image);
             messages.Add($"Wrote {Path.GetFileName(outputPath)}.");
             return new MacroRunItemResult(sourcePath, outputPath, messages, null);
         }

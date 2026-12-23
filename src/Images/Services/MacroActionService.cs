@@ -265,12 +265,13 @@ public sealed class MacroActionService
         }
 
         using var image = MagickSafeReader.Read(path);
+        CodecMetadata.Restore(path, [image]);
         ApplyResize(image, parameters);
         AppendExportWarnings(image, path, extension, format, messages);
 
         var quality = (uint)ParseInt(GetParameter(parameters, "quality", "92"), 1, 100, 92);
         ImageExportService.PrepareForExport(image, format, quality);
-        ImageExportService.WriteAtomically(targetPath, image.Write);
+        ImageExportService.WriteAtomically(targetPath, image);
         messages.Add($"Exported {Path.GetFileName(targetPath)}.");
         return targetPath;
     }

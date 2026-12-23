@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.IO;
+using System.IO.Compression;
 using System.Text;
 using ImageMagick;
 using ImageMagick.Formats;
@@ -62,6 +63,33 @@ internal static class MultiFrameSamples
             block.Add((byte)i);
         block.Add(0x00);
         File.WriteAllBytes(path, [.. gif[..afterColorTable], .. block, .. gif[afterColorTable..]]);
+    }
+
+    /// <summary>A PNG whose XMP is stored the way the XMP standard asks for, packed or plain.</summary>
+    public static string WritePngWithXmp(string folder, string name, bool packed, bool behindPixels)
+    {
+        using var frame = Frame(0);
+        var png = frame.ToByteArray(MagickFormat.Png);
+        var text = Encoding.UTF8.GetBytes(LocationXmp);
+        if (packed)
+        {
+            using var buffer = new MemoryStream();
+            using (var zlib = new ZLibStream(buffer, CompressionLevel.Optimal, leaveOpen: true))
+                zlib.Write(text);
+            text = buffer.ToArray();
+        }
+
+        // Keyword, packed or not, method, language, keyword in that language.
+        byte[] content = [.. "iTXtXML:com.adobe.xmp\0"u8, packed ? (byte)1 : (byte)0, 0, .. "en\0XMP\0"u8, .. text];
+        var chunk = new byte[content.Length + 8];
+        BinaryPrimitives.WriteInt32BigEndian(chunk, content.Length - 4);
+        content.CopyTo(chunk, 4);
+        BinaryPrimitives.WriteUInt32BigEndian(chunk.AsSpan(chunk.Length - 4), Crc32Checksum.Compute(content));
+
+        var at = behindPixels ? png.Length - 12 : 8 + 25;
+        var path = Path.Combine(folder, name);
+        File.WriteAllBytes(path, [.. png[..at], .. chunk, .. png[at..]]);
+        return path;
     }
 
     /// <summary>A PNG with the chunk that marks it as animated. Other readers show it as a still.</summary>

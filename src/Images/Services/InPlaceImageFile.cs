@@ -97,7 +97,7 @@ internal static class InPlaceImageFile
         MagickImageCollection frames = layout is FrameLayout.Animation or FrameLayout.Pages
             ? MagickSafeReader.ReadCollection(path)
             : [MagickSafeReader.Read(path)];
-        AnimationMetadata.Restore(path, frames);
+        CodecMetadata.Restore(path, frames);
         return frames;
     }
 
@@ -160,10 +160,7 @@ internal static class InPlaceImageFile
     /// treats a percent sign in a file or folder name as a page-number pattern.
     /// </summary>
     public static void Write(MagickImageCollection frames, Stream stream)
-    {
-        frames.Write(stream, frames[0].Format);
-        AnimationMetadata.Append(frames[0], stream);
-    }
+        => CodecMetadata.Write(frames[0], stream, target => frames.Write(target, frames[0].Format));
 
     private static bool HasAnimationChunk(Stream stream)
     {
