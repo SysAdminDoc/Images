@@ -103,6 +103,41 @@ public sealed class CatalogServiceTests
     }
 
     [Fact]
+    public void Rebuild_CorrectsSizesStoredByVersion4WithoutHashingAgain()
+    {
+        using var temp = TestDirectory.Create();
+        var source = TurnedPhotos.Write(temp.Path, "portrait.jpg", 6);
+        var dbPath = Path.Combine(temp.Path, "catalog.db");
+        new CatalogService(dbPath).Rebuild([temp.Path]);
+        ExecuteSql(
+            dbPath,
+            $"""
+            UPDATE catalog_assets SET width = {TurnedPhotos.Height}, height = {TurnedPhotos.Width}, fingerprint = 'from version 4';
+            UPDATE catalog_schema_canary SET schema_version = 4;
+            PRAGMA user_version = 4;
+            """);
+
+        var service = new CatalogService(dbPath);
+        Assert.True(service.IsAvailable);
+        Assert.Equal(5, ReadInt(dbPath, "PRAGMA user_version;"));
+
+        // A file that can't be read keeps its place in line.
+        CatalogRebuildResult locked;
+        using (File.Open(source, FileMode.Open, FileAccess.Read, FileShare.None))
+            locked = service.Rebuild([temp.Path]);
+        Assert.Equal(1, locked.ReusedCount);
+        Assert.Equal((int)TurnedPhotos.Height, service.GetByPath(source)!.Width);
+
+        var result = service.Rebuild([temp.Path]);
+
+        Assert.Equal((1, 0), (result.ReusedCount, result.UpdatedCount));
+        var asset = service.GetByPath(source)!;
+        Assert.Equal(((int)TurnedPhotos.Width, (int)TurnedPhotos.Height), (asset.Width, asset.Height));
+        Assert.Equal("from version 4", asset.Fingerprint);
+        Assert.Equal(1, ReadInt(dbPath, "SELECT perceptual_hash_state FROM catalog_assets LIMIT 1;"));
+    }
+
+    [Fact]
     public void Open_UsesPrivateCacheSoConcurrentWritesDoNotLockReaders()
     {
         using var temp = TestDirectory.Create();
@@ -296,8 +331,8 @@ public sealed class CatalogServiceTests
         var service = new CatalogService(dbPath);
 
         Assert.True(service.IsAvailable);
-        Assert.Equal(4, ReadInt(dbPath, "PRAGMA user_version;"));
-        Assert.Equal(4, ReadInt(dbPath, "SELECT schema_version FROM catalog_schema_canary WHERE id = 1;"));
+        Assert.Equal(5, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(5, ReadInt(dbPath, "SELECT schema_version FROM catalog_schema_canary WHERE id = 1;"));
         Assert.Equal(1, ReadInt(dbPath, "SELECT COUNT(*) FROM pragma_table_info('catalog_assets') WHERE name = 'perceptual_hash';"));
         var backupPath = dbPath + ".bak.v0-1";
         Assert.True(File.Exists(backupPath));

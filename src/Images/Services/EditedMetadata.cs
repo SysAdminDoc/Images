@@ -9,8 +9,9 @@ namespace Images.Services;
 
 /// <summary>
 /// Brings embedded metadata in line with a picture that was just cropped, turned or resized. The
-/// recorded pixel size is updated and every small copy of the old picture is removed, because a
-/// thumbnail left in place still shows what was cropped away. All other tags stay as they were.
+/// recorded pixel size is updated, the orientation becomes "upright" (pictures are turned when they
+/// are read), and every small copy of the old picture is removed, because a thumbnail left in place
+/// still shows what was cropped away. All other tags stay as they were.
 /// Damaged metadata is left alone rather than failing the edit.
 /// </summary>
 internal static class EditedMetadata
@@ -39,13 +40,13 @@ internal static class EditedMetadata
 
         if (image.GetProfile("exif")?.ToByteArray() is { } exif)
         {
-            RefreshExif(exif, image.Width, image.Height, turnedUpright: false);
+            RefreshExif(exif, image.Width, image.Height, turnedUpright: true);
             image.SetProfile(new ImageProfile("exif", exif));
         }
 
         if (image.GetProfile("xmp")?.ToByteArray() is { } xmp)
         {
-            var refreshed = RefreshXmp(xmp, image.Width, image.Height, turnedUpright: false);
+            var refreshed = RefreshXmp(xmp, image.Width, image.Height, turnedUpright: true);
             if (refreshed is null)
                 image.RemoveProfile("xmp");
             else if (!ReferenceEquals(refreshed, xmp))

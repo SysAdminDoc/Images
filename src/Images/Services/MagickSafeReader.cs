@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO;
 using System.IO.Compression;
 using ImageMagick;
@@ -11,6 +12,9 @@ namespace Images.Services;
 /// Every SVG goes through <see cref="SvgSanitizer"/> first, so read files here and never by name.
 /// Files are read as streams, which hides their name from ImageMagick. Formats it can't tell from
 /// their content need the extension passed along as a hint: see <see cref="Decode"/>.
+/// Cameras store a photo the way the sensor was held and add a tag that says how to turn it. Every
+/// picture read here is already turned, so its pixels are what people see. Only <see cref="Ping"/>
+/// describes the file as stored.
 /// </summary>
 public static class MagickSafeReader
 {
@@ -21,6 +25,7 @@ public static class MagickSafeReader
         try
         {
             ReadPath(image, path, settings);
+            TurnUpright(image);
             return image;
         }
         catch
@@ -46,6 +51,7 @@ public static class MagickSafeReader
         try
         {
             ReadStream(image, stream, extension, settings);
+            TurnUpright(image);
             return image;
         }
         catch
@@ -67,11 +73,19 @@ public static class MagickSafeReader
         if (IsSvg(path))
             return Read(path);
 
+        using var stream = OpenSharedRead(path);
+        return Ping(stream, Path.GetExtension(path), settings);
+    }
+
+    /// <summary>Reads the header of any format but SVG, which has none.</summary>
+    internal static MagickImage Ping(Stream stream, string extension, MagickReadSettings? settings = null)
+    {
+        CodecRuntime.Configure();
+
         var image = new MagickImage();
         try
         {
-            using var stream = OpenSharedRead(path);
-            Decode(stream, Path.GetExtension(path), settings, named =>
+            Decode(stream, extension, settings, named =>
             {
                 if (named is null)
                     image.Ping(stream);
@@ -79,6 +93,8 @@ public static class MagickSafeReader
                     image.Ping(stream, named);
                 return image;
             });
+            if (image.Format == MagickFormat.WebP)
+                AddWebPExif(image, stream);
             return image;
         }
         catch
@@ -108,9 +124,9 @@ public static class MagickSafeReader
         }
 
         using var stream = OpenSharedRead(path);
-        return Decode(stream, Path.GetExtension(path), settings, named => named is null
+        return TurnUpright(Decode(stream, Path.GetExtension(path), settings, named => named is null
             ? new MagickImageCollection(stream)
-            : new MagickImageCollection(stream, named));
+            : new MagickImageCollection(stream, named)));
     }
 
     public static MagickImageCollection ReadCollection(byte[] bytes, MagickReadSettings? settings = null)
@@ -121,9 +137,81 @@ public static class MagickSafeReader
         // of caller order. Animations are never SVG, so the MSVG special-casing does not apply.
         CodecRuntime.Configure();
         using var stream = new MemoryStream(bytes, writable: false);
-        return settings is null
+        return TurnUpright(settings is null
             ? new MagickImageCollection(stream)
-            : new MagickImageCollection(stream, settings);
+            : new MagickImageCollection(stream, settings));
+    }
+
+    // The WebP decoder skips the tags when it only reads the header.
+    private static void AddWebPExif(MagickImage image, Stream stream)
+    {
+        const int maxLength = 8 * 1024 * 1024;
+
+        Span<byte> header = stackalloc byte[8];
+        for (long position = 12; position + header.Length <= stream.Length;)
+        {
+            stream.Position = position;
+            stream.ReadExactly(header);
+            var length = BinaryPrimitives.ReadUInt32LittleEndian(header[4..]);
+            // It never reports the tags of an animation, so those stay out here too.
+            if (header.StartsWith("ANIM"u8))
+                return;
+
+            if (header.StartsWith("EXIF"u8))
+            {
+                if (length > Math.Min(maxLength, stream.Length - stream.Position))
+                    return;
+
+                // ExifProfile only reads data with this prefix, which the format leaves out.
+                var prefix = "Exif\0\0"u8;
+                var data = new byte[prefix.Length + length];
+                prefix.CopyTo(data);
+                stream.ReadExactly(data, prefix.Length, (int)length);
+                var exif = new ExifProfile(data.AsSpan(prefix.Length).StartsWith(prefix) ? data[prefix.Length..] : data);
+                image.SetProfile(exif);
+                if (exif.GetValue(ExifTag.Orientation)?.Value is { } orientation)
+                    image.Orientation = (Orientation)orientation;
+                return;
+            }
+
+            position += header.Length + length + (length & 1);
+        }
+    }
+
+    /// <summary>True when the picture is stored sideways, upside down or mirrored.</summary>
+    internal static bool IsTurned(IMagickImage<float> image)
+        => image.Orientation is not (Orientation.Undefined or Orientation.TopLeft);
+
+    /// <summary>The size people see, for a picture that came from <see cref="Ping"/>.</summary>
+    internal static (uint Width, uint Height) GetUprightSize(IMagickImage<float> header)
+        => header.Orientation is Orientation.LeftTop or Orientation.RightTop or
+            Orientation.RightBottom or Orientation.LeftBottom
+            ? (header.Height, header.Width)
+            : (header.Width, header.Height);
+
+    private static void TurnUpright(IMagickImage<float> image)
+    {
+        if (!IsTurned(image))
+            return;
+
+        image.AutoOrient();
+        // Some turns leave a canvas offset behind, and a later crop would miss the picture.
+        image.ResetPage();
+    }
+
+    private static MagickImageCollection TurnUpright(MagickImageCollection images)
+    {
+        try
+        {
+            foreach (var image in images)
+                TurnUpright(image);
+            return images;
+        }
+        catch
+        {
+            images.Dispose();
+            throw;
+        }
     }
 
     /// <summary>

@@ -571,7 +571,8 @@ public sealed class ThumbnailCache
 
     private static string ComputeKey(string sourcePath, long mtimeTicks, long sizeBytes)
     {
-        var raw = sourcePath.ToLowerInvariant() + "|" + mtimeTicks + "|" + sizeBytes;
+        // Up to 0.2.32 a turned photo was cached the way it's stored, so older entries don't count.
+        var raw = sourcePath.ToLowerInvariant() + "|" + mtimeTicks + "|" + sizeBytes + "|upright";
         var bytes = Encoding.UTF8.GetBytes(raw);
         var hash = SHA1.HashData(bytes);
         return Convert.ToHexString(hash).ToLowerInvariant();

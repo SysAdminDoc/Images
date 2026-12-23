@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using ImageMagick;
 using Images.Services;
 using Windows.Media.Ocr;
 
@@ -200,9 +201,31 @@ public sealed class OcrWorkflowController : ObservableObject, IDisposable
         OcrService ocrService,
         CancellationToken token)
     {
-        using var fileStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        var result = await ocrService.ExtractTextAsync(fileStream, token).ConfigureAwait(false);
+        using var stream = await Task.Run(() => OpenUpright(path), token).ConfigureAwait(false);
+        var result = await ocrService.ExtractTextAsync(stream, token).ConfigureAwait(false);
         return result is null ? null : ConvertResultToLines(result);
+    }
+
+    /// <summary>
+    /// Windows reads the pixels as stored, which would misread a turned photo and put the boxes in
+    /// the wrong place. Those are handed over as an upright bitmap instead of the file itself.
+    /// </summary>
+    internal static Stream OpenUpright(string path)
+    {
+        if (BackgroundDecodePolicy.GetHeldType(path) is null)
+        {
+            using var header = MagickSafeReader.Ping(path);
+            if (MagickSafeReader.IsTurned(header))
+            {
+                using var image = MagickSafeReader.Read(path);
+                var bitmap = new MemoryStream();
+                image.Write(bitmap, MagickFormat.Bmp);
+                bitmap.Position = 0;
+                return bitmap;
+            }
+        }
+
+        return MagickSafeReader.OpenSharedRead(path);
     }
 
     private static IReadOnlyList<OcrTextLine> ConvertResultToLines(OcrResult result)

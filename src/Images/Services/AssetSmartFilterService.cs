@@ -147,10 +147,11 @@ public static class AssetSmartFilterService
             };
 
             using var ping = MagickSafeReader.Ping(path, readSettings);
+            var (width, height) = MagickSafeReader.GetUprightSize(ping);
 
             return new ImageSignals(
-                (int)Math.Min(ping.Width, int.MaxValue),
-                (int)Math.Min(ping.Height, int.MaxValue),
+                (int)Math.Min(width, int.MaxValue),
+                (int)Math.Min(height, int.MaxValue),
                 TryReadPalette(path, readSettings));
         }
         catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidOperationException)

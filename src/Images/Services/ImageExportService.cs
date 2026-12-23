@@ -277,14 +277,18 @@ public static class ImageExportService
             return normalizedSourcePath;
         }
 
-        using var image = MagickSafeReader.Read(normalizedSourcePath);
-        var losslessJpegTransform = TryOverwriteLosslessJpegTransform(
-            normalizedSourcePath,
-            operations,
-            image,
-            jpegTranRuntime ?? JpegTranRuntime.Inspect(),
-            jpegTranProcessRunner,
-            allowLosslessJpegTrim);
+        JpegTranWriteResult losslessJpegTransform;
+        using (var header = MagickSafeReader.Ping(normalizedSourcePath))
+        {
+            losslessJpegTransform = TryOverwriteLosslessJpegTransform(
+                normalizedSourcePath,
+                operations,
+                header,
+                jpegTranRuntime ?? JpegTranRuntime.Inspect(),
+                jpegTranProcessRunner,
+                allowLosslessJpegTrim);
+        }
+
         if (losslessJpegTransform.Attempted)
         {
             if (losslessJpegTransform.Applied)
@@ -293,6 +297,7 @@ public static class ImageExportService
             throw new InvalidOperationException(losslessJpegTransform.Message);
         }
 
+        using var image = MagickSafeReader.Read(normalizedSourcePath);
         CodecMetadata.Restore(normalizedSourcePath, [image]);
         NonDestructiveEditService.ApplyOperations(image, operations);
         var isLosslessWebP = format.Value == MagickFormat.WebP && image.Quality >= 100;
@@ -348,7 +353,7 @@ public static class ImageExportService
     private static JpegTranWriteResult TryOverwriteLosslessJpegTransform(
         string sourcePath,
         IReadOnlyList<EditOperation> operations,
-        MagickImage image,
+        MagickImage header,
         JpegTranRuntimeStatus jpegTranRuntime,
         JpegTranProcessRunner? jpegTranProcessRunner,
         bool allowLosslessJpegTrim)
@@ -358,7 +363,7 @@ public static class ImageExportService
             return JpegTranWriteResult.NotAttempted("Lossless JPEG writeback requires exactly one enabled operation.");
 
         var operation = enabledOperations[0];
-        if (!IsDefaultJpegOrientation(image.Orientation.ToString()))
+        if (MagickSafeReader.IsTurned(header))
             return JpegTranWriteResult.NotAttempted("Lossless JPEG writeback is skipped for files with EXIF orientation metadata.");
 
         return NormalizeEditKind(operation.Kind) switch
@@ -367,8 +372,8 @@ public static class ImageExportService
                 JpegTranTransformService.TryApplyExactCrop(
                     sourcePath,
                     selection,
-                    (int)image.Width,
-                    (int)image.Height,
+                    (int)header.Width,
+                    (int)header.Height,
                     jpegTranRuntime,
                     jpegTranProcessRunner,
                     allowTrim: allowLosslessJpegTrim),
@@ -377,8 +382,8 @@ public static class ImageExportService
                 JpegTranTransformService.TryApplyExactRotation(
                     sourcePath,
                     rotation,
-                    (int)image.Width,
-                    (int)image.Height,
+                    (int)header.Width,
+                    (int)header.Height,
                     jpegTranRuntime,
                     jpegTranProcessRunner,
                     allowTrim: allowLosslessJpegTrim),
@@ -515,7 +520,7 @@ public static class ImageExportService
         orientation = "";
         try
         {
-            using var image = MagickSafeReader.Read(sourcePath);
+            using var image = MagickSafeReader.Ping(sourcePath);
             width = (int)image.Width;
             height = (int)image.Height;
             orientation = image.Orientation.ToString();

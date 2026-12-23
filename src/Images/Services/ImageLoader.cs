@@ -214,26 +214,20 @@ public static class ImageLoader
         if (!bypassWicJpeg)
             evtSrc.DecodeStarted(displayName, "WIC");
 
-        // Primary: WIC via BitmapImage. CacheOption.OnLoad fully reads the stream during EndInit,
-        // so the MemoryStream can be disposed immediately after.
+        // Primary: WIC via BitmapImage.
         if (!bypassWicJpeg)
         {
             try
             {
                 using var ms = new MemoryStream(bytes, writable: false);
-                var bmp = new BitmapImage();
-                bmp.BeginInit();
-                bmp.CacheOption = BitmapCacheOption.OnLoad;
-                bmp.CreateOptions = BitmapCreateOptions.PreservePixelFormat;
-                bmp.StreamSource = ms;
-                bmp.EndInit();
-                bmp.Freeze();
-
-                sw.Stop();
-                evtSrc.RecordWicDecode();
-                evtSrc.RecordDecodeDuration(sw.Elapsed.TotalMilliseconds);
-                evtSrc.DecodeCompleted(displayName, "WIC", (long)sw.Elapsed.TotalMilliseconds);
-                return new LoadResult(bmp, bmp.PixelWidth, bmp.PixelHeight, "WIC");
+                if (DecodeWithWic(ms, extension) is { } bmp)
+                {
+                    sw.Stop();
+                    evtSrc.RecordWicDecode();
+                    evtSrc.RecordDecodeDuration(sw.Elapsed.TotalMilliseconds);
+                    evtSrc.DecodeCompleted(displayName, "WIC", (long)sw.Elapsed.TotalMilliseconds);
+                    return new LoadResult(bmp, bmp.PixelWidth, bmp.PixelHeight, "WIC");
+                }
             }
             // Narrow: only fall through for decode/format failures. Let OOM, stack overflow,
             // and thread aborts bubble up — those aren't "try the other decoder" situations.
@@ -668,19 +662,14 @@ public static class ImageLoader
                 try
                 {
                     using var view = mmf.CreateViewStream(0, 0, MemoryMappedFileAccess.Read);
-                    var bmp = new BitmapImage();
-                    bmp.BeginInit();
-                    bmp.CacheOption = BitmapCacheOption.OnLoad;
-                    bmp.CreateOptions = BitmapCreateOptions.PreservePixelFormat;
-                    bmp.StreamSource = view;
-                    bmp.EndInit();
-                    bmp.Freeze();
-
-                    sw.Stop();
-                    evtSrc.RecordWicDecode();
-                    evtSrc.RecordDecodeDuration(sw.Elapsed.TotalMilliseconds);
-                    evtSrc.DecodeCompleted(displayName, "WIC (memory-mapped)", (long)sw.Elapsed.TotalMilliseconds);
-                    return new LoadResult(bmp, bmp.PixelWidth, bmp.PixelHeight, "WIC (memory-mapped)");
+                    if (DecodeWithWic(view, Path.GetExtension(path)) is { } bmp)
+                    {
+                        sw.Stop();
+                        evtSrc.RecordWicDecode();
+                        evtSrc.RecordDecodeDuration(sw.Elapsed.TotalMilliseconds);
+                        evtSrc.DecodeCompleted(displayName, "WIC (memory-mapped)", (long)sw.Elapsed.TotalMilliseconds);
+                        return new LoadResult(bmp, bmp.PixelWidth, bmp.PixelHeight, "WIC (memory-mapped)");
+                    }
                 }
                 catch (Exception ex) when (
                     ex is NotSupportedException or
@@ -954,6 +943,79 @@ public static class ImageLoader
         return wb;
     }
 
+    /// <summary>
+    /// Decodes with WIC and turns the picture upright, which WIC leaves to its caller. Returns null
+    /// for a turned picture that isn't a JPEG: some of those codecs turn it themselves and some
+    /// don't. The whole stream is read, so it can be closed right after.
+    /// </summary>
+    private static BitmapSource? DecodeWithWic(Stream stream, string extension, int decodeWidth = 0, int decodeHeight = 0)
+    {
+        var turn = Matrix.Identity;
+        if (ReadHeader(stream, extension) is { } header)
+        {
+            using (header)
+            {
+                if (MagickSafeReader.IsTurned(header) && header.Format != MagickFormat.Jpeg)
+                    return null;
+                turn = GetTurn(header.Orientation);
+            }
+        }
+
+        var bmp = new BitmapImage();
+        bmp.BeginInit();
+        bmp.CacheOption = BitmapCacheOption.OnLoad;
+        bmp.CreateOptions = BitmapCreateOptions.PreservePixelFormat;
+        bmp.StreamSource = stream;
+        bmp.DecodePixelWidth = decodeWidth;
+        bmp.DecodePixelHeight = decodeHeight;
+        bmp.EndInit();
+        bmp.Freeze();
+        if (turn.IsIdentity)
+            return bmp;
+
+        // Copied, because the transform would otherwise run again on every draw.
+        var turned = new CachedBitmap(
+            new TransformedBitmap(bmp, new MatrixTransform(turn)),
+            BitmapCreateOptions.PreservePixelFormat,
+            BitmapCacheOption.OnLoad);
+        turned.Freeze();
+        return turned;
+    }
+
+    /// <summary>Returns null when only WIC may be able to read the file. Leaves the stream at its start.</summary>
+    private static MagickImage? ReadHeader(Stream stream, string extension)
+    {
+        if (MagickSafeReader.IsSvg(extension))
+            return null;
+
+        try
+        {
+            return MagickSafeReader.Ping(stream, extension);
+        }
+        catch (MagickException)
+        {
+            return null;
+        }
+        finally
+        {
+            stream.Position = 0;
+        }
+    }
+
+    // How each EXIF orientation is brought upright, as listed in the EXIF specification.
+    private static Matrix GetTurn(Orientation orientation) => orientation switch
+    {
+        Orientation.TopRight => new Matrix(-1, 0, 0, 1, 0, 0),
+        Orientation.BottomRight => new Matrix(-1, 0, 0, -1, 0, 0),
+        Orientation.BottomLeft => new Matrix(1, 0, 0, -1, 0, 0),
+        Orientation.LeftTop => new Matrix(0, 1, 1, 0, 0, 0),
+        Orientation.RightTop => new Matrix(0, 1, -1, 0, 0, 0),
+        Orientation.RightBottom => new Matrix(0, -1, -1, 0, 0, 0),
+        Orientation.LeftBottom => new Matrix(0, -1, 1, 0, 0, 0),
+        _ => Matrix.Identity
+    };
+
+    /// <summary>The size a picture is shown at, or zeros when it can't be read.</summary>
     public static (int width, int height) QuickDimensions(string path)
     {
         try
@@ -961,12 +1023,24 @@ public static class ImageLoader
             if (WicJpegSecurityPolicy.ShouldBypassWic(path))
             {
                 using var image = MagickSafeReader.Ping(path);
-                return (checked((int)image.Width), checked((int)image.Height));
+                var (uprightWidth, uprightHeight) = MagickSafeReader.GetUprightSize(image);
+                return (checked((int)uprightWidth), checked((int)uprightHeight));
             }
 
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             var frame = BitmapFrame.Create(fs, BitmapCreateOptions.DelayCreation, BitmapCacheOption.OnLoad);
-            return (frame.PixelWidth, frame.PixelHeight);
+            var (width, height) = (frame.PixelWidth, frame.PixelHeight);
+
+            // Read second: a document that WIC refuses never gets as far as the renderer.
+            fs.Position = 0;
+            using var header = ReadHeader(fs, Path.GetExtension(path));
+            if (header is not null && MagickSafeReader.IsTurned(header))
+            {
+                var (uprightWidth, uprightHeight) = MagickSafeReader.GetUprightSize(header);
+                return (checked((int)uprightWidth), checked((int)uprightHeight));
+            }
+
+            return (width, height);
         }
         catch
         {
@@ -994,7 +1068,6 @@ public static class ImageLoader
 
         CodecRuntime.Configure();
         using var image = MagickSafeReader.Read(path);
-        image.AutoOrient();
         image.Resize(new MagickGeometry((uint)maxPixelDimension, (uint)maxPixelDimension) { Greater = true });
         ToneMapService.ApplyIfNeeded(image, Path.GetExtension(path), HdrToneMapOperator);
         return MagickToBitmap(image);
@@ -1020,18 +1093,9 @@ public static class ImageLoader
                 return null;
 
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var bmp = new BitmapImage();
-            bmp.BeginInit();
-            bmp.CacheOption = BitmapCacheOption.OnLoad;
-            bmp.CreateOptions = BitmapCreateOptions.PreservePixelFormat;
-            bmp.StreamSource = stream;
-            if (width >= height)
-                bmp.DecodePixelWidth = Math.Min(width, maxPixelDimension);
-            else
-                bmp.DecodePixelHeight = Math.Min(height, maxPixelDimension);
-            bmp.EndInit();
-            bmp.Freeze();
-            return bmp;
+            return width >= height
+                ? DecodeWithWic(stream, Path.GetExtension(path), decodeWidth: Math.Min(width, maxPixelDimension))
+                : DecodeWithWic(stream, Path.GetExtension(path), decodeHeight: Math.Min(height, maxPixelDimension));
         }
         catch (Exception ex) when (
             ex is IOException or
@@ -1067,6 +1131,9 @@ public static class ImageLoader
             if (thumb is null)
                 return null;
 
+            // The preview is stored the same way as the photo it belongs to.
+            thumb.Orientation = image.Orientation;
+            thumb.AutoOrient();
             var thumbBytes = thumb.ToByteArray(MagickFormat.Jpeg);
             if (thumbBytes is null || thumbBytes.Length < 100)
                 return null;

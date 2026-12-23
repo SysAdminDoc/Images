@@ -113,6 +113,8 @@ public static class MetadataEditService
         if (result.RemovedCount == 0)
             return result;
 
+        foreach (var frame in frames)
+            EditedMetadata.Refresh(frame);
         InPlaceImageFile.KeepCompression(frames);
 
         var dir = Path.GetDirectoryName(path) ?? Path.GetTempPath();

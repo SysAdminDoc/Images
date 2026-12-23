@@ -63,7 +63,7 @@ public sealed record CatalogAssetPage(
 
 public sealed class CatalogService
 {
-    private const int CurrentSchemaVersion = 4;
+    private const int CurrentSchemaVersion = 5;
     private const int SchemaCanaryId = 1;
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(CatalogService));
     private readonly string? _dbPath;
@@ -143,6 +143,7 @@ public sealed class CatalogService
         var reused = 0;
         var updated = 0;
         var assets = new List<CatalogAssetRecord>();
+        var resized = new List<(string Path, int Width, int Height)>();
         var rootStats = onlineRoots.ToDictionary(
             root => root,
             _ => new CatalogRootScanStats(),
@@ -160,6 +161,8 @@ public sealed class CatalogService
                 : CatalogFileChangeState.Changed;
             if (change is CatalogFileChangeState.Unchanged or CatalogFileChangeState.SidecarProbeDeferred)
             {
+                if (cached!.HasStoredSize && TryReadSize(path, out var width, out var height))
+                    resized.Add((path, width, height));
                 reused++;
                 stats.IndexedCount++;
                 continue;
@@ -195,6 +198,8 @@ public sealed class CatalogService
             cancellationToken.ThrowIfCancellationRequested();
             UpsertAsset(conn, tx, asset);
         }
+        foreach (var (path, width, height) in resized)
+            UpdateSize(conn, tx, path, width, height);
         foreach (var root in onlineRoots)
         {
             var stats = rootStats[root];
@@ -895,6 +900,12 @@ public sealed class CatalogService
             return;
         }
 
+        if (fromVersion == 4 && toVersion == 5)
+        {
+            Migrate_4_to_5(conn, tx);
+            return;
+        }
+
         throw new InvalidOperationException($"No catalog migration exists for v{fromVersion} to v{toVersion}.");
     }
 
@@ -935,6 +946,16 @@ public sealed class CatalogService
             ALTER TABLE catalog_assets ADD COLUMN perceptual_hash BLOB NULL;
             ALTER TABLE catalog_assets ADD COLUMN perceptual_hash_state INTEGER NOT NULL DEFAULT 0;
             """;
+        cmd.ExecuteNonQuery();
+    }
+
+    // Version 4 kept the size as stored, so a portrait phone photo was listed as landscape. The
+    // next scan reads those sizes again, without hashing the files a second time.
+    private static void Migrate_4_to_5(SqliteConnection conn, SqliteTransaction tx)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "UPDATE catalog_assets SET perceptual_hash_state = 2 WHERE perceptual_hash_state = 1;";
         cmd.ExecuteNonQuery();
     }
 
@@ -1234,12 +1255,8 @@ public sealed class CatalogService
             throw new IOException("Catalog source file does not exist or is empty.");
 
         var fingerprint = _computeSha256(info.FullName, cancellationToken);
-        // Scans run on their own at startup and on folder changes, so a document is listed by name,
-        // tags and dates and its pages stay unrendered.
-        var heldType = SupportedImageFormats.IsArchive(info.FullName)
-            ? null
-            : BackgroundDecodePolicy.GetHeldType(info.FullName);
-        using var image = heldType is null ? MagickSafeReader.Ping(info.FullName) : null;
+        using var image = ReadHeader(info.FullName, out var heldType);
+        var (width, height) = GetSize(image);
         var sidecar = ReadSidecarState(info.FullName);
 
         var palette = image is null ? null : TryExtractPalette(info.FullName);
@@ -1255,8 +1272,8 @@ public sealed class CatalogService
             info.Length,
             ToOffset(info.CreationTimeUtc),
             ToOffset(info.LastWriteTimeUtc),
-            checked((int)Math.Min(image?.Width ?? 0, int.MaxValue)),
-            checked((int)Math.Min(image?.Height ?? 0, int.MaxValue)),
+            width,
+            height,
             Path.GetExtension(info.Name).TrimStart('.').ToUpperInvariant(),
             heldType ?? image!.Format.ToString(),
             sidecar.Rating,
@@ -1267,6 +1284,39 @@ public sealed class CatalogService
             palette,
             exif,
             perceptualHash);
+    }
+
+    // Scans run on their own at startup and on folder changes, so a document is listed by name,
+    // tags and dates and its pages stay unrendered.
+    private static MagickImage? ReadHeader(string path, out string? heldType)
+    {
+        heldType = SupportedImageFormats.IsArchive(path) ? null : BackgroundDecodePolicy.GetHeldType(path);
+        return heldType is null ? MagickSafeReader.Ping(path) : null;
+    }
+
+    private static (int Width, int Height) GetSize(MagickImage? header)
+    {
+        if (header is null)
+            return (0, 0);
+
+        var (width, height) = MagickSafeReader.GetUprightSize(header);
+        return ((int)Math.Min(width, int.MaxValue), (int)Math.Min(height, int.MaxValue));
+    }
+
+    private static bool TryReadSize(string path, out int width, out int height)
+    {
+        try
+        {
+            using var header = ReadHeader(path, out _);
+            (width, height) = GetSize(header);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or MagickException)
+        {
+            Log.LogDebug(ex, "Could not read the size of catalog asset {Path}", path);
+            (width, height) = (0, 0);
+            return false;
+        }
     }
 
     private static string? TryExtractPalette(string path)
@@ -1417,6 +1467,17 @@ public sealed class CatalogService
             DELETE FROM catalog_assets;
             DELETE FROM catalog_roots;
             """;
+        cmd.ExecuteNonQuery();
+    }
+
+    private static void UpdateSize(SqliteConnection conn, SqliteTransaction tx, string path, int width, int height)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "UPDATE catalog_assets SET width = $width, height = $height, perceptual_hash_state = 1 WHERE source_path = $path;";
+        cmd.Parameters.AddWithValue("$width", width);
+        cmd.Parameters.AddWithValue("$height", height);
+        cmd.Parameters.AddWithValue("$path", path);
         cmd.ExecuteNonQuery();
     }
 
@@ -1739,7 +1800,8 @@ public sealed class CatalogService
         DateTimeOffset ModifiedUtc,
         string? SidecarPath,
         DateTimeOffset? SidecarModifiedUtc,
-        bool PerceptualHashAttempted);
+        bool PerceptualHashAttempted,
+        bool HasStoredSize);
 
     internal readonly record struct CatalogSidecarFileSummary(string? Path, DateTimeOffset? ModifiedUtc);
 
@@ -1776,7 +1838,7 @@ public sealed class CatalogService
                 var mtime = FromUnix(reader.GetInt64(2));
                 var sidecarPath = reader.IsDBNull(3) ? null : reader.GetString(3);
                 DateTimeOffset? sidecarModifiedUtc = reader.IsDBNull(4) ? null : FromUnix(reader.GetInt64(4));
-                map[path] = new CatalogFileSummary(size, mtime, sidecarPath, sidecarModifiedUtc, reader.GetInt32(5) != 0);
+                map[path] = new CatalogFileSummary(size, mtime, sidecarPath, sidecarModifiedUtc, reader.GetInt32(5) != 0, reader.GetInt32(5) == 2);
             }
         }
         catch (Exception ex) when (ex is SqliteException or IOException)

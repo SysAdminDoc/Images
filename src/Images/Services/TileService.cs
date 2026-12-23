@@ -449,7 +449,8 @@ public static class TileService
         {
             var fullPath = Path.GetFullPath(path).ToLowerInvariant();
             var info = new FileInfo(path);
-            var input = $"{fullPath}|{info.Length}|{info.LastWriteTimeUtc.Ticks}|page:{Math.Max(0, pageIndex)}";
+            // Up to 0.2.32 a turned photo was cached the way it's stored, so older entries don't count.
+            var input = $"{fullPath}|{info.Length}|{info.LastWriteTimeUtc.Ticks}|page:{Math.Max(0, pageIndex)}|upright";
             var hash = SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(input));
             return Convert.ToHexStringLower(hash)[..16];
         }

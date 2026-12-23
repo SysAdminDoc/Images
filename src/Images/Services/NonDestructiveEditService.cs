@@ -54,7 +54,8 @@ public sealed class NonDestructiveEditService
 {
     public const string MasterCopyId = "master";
 
-    private const int CurrentSchemaVersion = 1;
+    // Version 1 measured edits on the picture as stored, version 2 on the picture turned upright.
+    private const int CurrentSchemaVersion = 2;
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(NonDestructiveEditService));
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.General)
     {
@@ -490,6 +491,7 @@ public sealed class NonDestructiveEditService
                 if (loaded is null)
                     return CreateEmptyDocument(imagePath);
 
+                MoveEditsToUprightPicture(loaded, imagePath);
                 NormalizeDocument(loaded, imagePath);
                 return loaded;
             }
@@ -503,8 +505,97 @@ public sealed class NonDestructiveEditService
         return CreateEmptyDocument(imagePath);
     }
 
+    /// <summary>
+    /// Edits saved by version 0.2.32 and older belong to the picture as the camera stored it. Turns
+    /// the picture back for them, so a crop still cuts what was selected. The result is turned
+    /// upright again unless the edits already include a turn of their own.
+    /// </summary>
+    private static void MoveEditsToUprightPicture(EditStackDocument document, string imagePath)
+    {
+        if (document.SchemaVersion >= CurrentSchemaVersion)
+            return;
+
+        var stacks = document.VirtualCopies.Select(copy => copy.Operations)
+            .Prepend(document.Operations)
+            .Where(operations => operations.Count > 0)
+            .ToList();
+        if (stacks.Count > 0)
+        {
+            Orientation orientation;
+            try
+            {
+                using var header = MagickSafeReader.Ping(imagePath);
+                orientation = header.Orientation;
+            }
+            catch (MagickException)
+            {
+                orientation = Orientation.Undefined;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Stays at version 1, which Persist refuses to add to.
+                Log.LogDebug(ex, "Could not read the orientation of {Path}", imagePath);
+                return;
+            }
+
+            foreach (var operations in stacks)
+                WrapInStoredDirection(operations, orientation);
+        }
+
+        document.SchemaVersion = CurrentSchemaVersion;
+    }
+
+    private static void WrapInStoredDirection(List<EditOperationDocument> operations, Orientation orientation)
+    {
+        // From upright to stored, in the order they are applied. Degrees of 0 mean a mirror image.
+        int[] steps = orientation switch
+        {
+            Orientation.TopRight => [0],
+            Orientation.BottomRight => [180],
+            Orientation.BottomLeft => [180, 0],
+            Orientation.LeftTop => [90, 0],
+            Orientation.RightTop => [270],
+            Orientation.RightBottom => [270, 0],
+            Orientation.LeftBottom => [90],
+            _ => []
+        };
+        if (steps.Length == 0)
+            return;
+
+        var enabled = operations.Any(operation => operation.Enabled);
+        var createdUtc = operations[0].CreatedUtc;
+        var turnedByHand = operations.Any(operation => operation.Enabled && IsTurn(operation));
+        EditOperationDocument Step(string id, int degrees) => new()
+        {
+            Id = id,
+            Kind = degrees == 0 ? "flip-horizontal" : "rotate",
+            CreatedUtc = createdUtc,
+            Enabled = enabled,
+            Label = "Camera orientation",
+            Parameters = degrees == 0
+                ? new(StringComparer.OrdinalIgnoreCase)
+                : new(StringComparer.OrdinalIgnoreCase) { ["degrees"] = degrees.ToString(CultureInfo.InvariantCulture) }
+        };
+
+        if (!turnedByHand)
+            operations.AddRange(steps.Reverse().Select((degrees, index) => Step($"upright-{index + 1}", (360 - degrees) % 360)));
+        operations.InsertRange(0, steps.Select((degrees, index) => Step($"as-stored-{index + 1}", degrees)));
+    }
+
+    // Straightening by a few degrees doesn't count: the photo is as sideways as before.
+    private static bool IsTurn(EditOperationDocument operation)
+        => NormalizeKind(operation.Kind) switch
+        {
+            "flip-horizontal" or "flip-vertical" => true,
+            "rotate" => Math.Round(ParseDouble(operation.Parameters, "degrees", 0) / 90) % 4 != 0,
+            _ => false
+        };
+
     private static void Persist(string imagePath, EditStackDocument editDocument)
     {
+        if (editDocument.SchemaVersion < CurrentSchemaVersion)
+            throw new IOException("The image can't be read right now, so its earlier edits can't be updated.");
+
         NormalizeDocument(editDocument, imagePath);
         editDocument.UpdatedUtc = DateTimeOffset.UtcNow;
 
@@ -835,7 +926,7 @@ public sealed class NonDestructiveEditService
 
     private sealed class EditStackDocument
     {
-        public int SchemaVersion { get; set; } = CurrentSchemaVersion;
+        public int SchemaVersion { get; set; }
         public string SourceFileName { get; set; } = "";
         public DateTimeOffset UpdatedUtc { get; set; } = DateTimeOffset.UtcNow;
         public List<EditOperationDocument> Operations { get; set; } = [];

@@ -181,7 +181,8 @@ public sealed class ContactSheetService
             try
             {
                 using var probe = MagickSafeReader.Ping(path);
-                parts.Add($"{probe.Width}x{probe.Height}");
+                var (width, height) = MagickSafeReader.GetUprightSize(probe);
+                parts.Add($"{width}x{height}");
             }
             catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
             {

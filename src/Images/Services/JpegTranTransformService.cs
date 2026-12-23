@@ -341,7 +341,9 @@ internal static class JpegTranTransformService
 
         try
         {
-            using var image = MagickSafeReader.Read(outputPath);
+            // Read in full to prove the file decodes, then measured as stored: that's what jpegtran cuts.
+            MagickSafeReader.Read(outputPath).Dispose();
+            using var image = MagickSafeReader.Ping(outputPath);
             if (image.Width != expectedWidth || image.Height != expectedHeight)
             {
                 error = string.Create(
