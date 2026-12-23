@@ -326,7 +326,10 @@ public static class ImageExportService
             MagickSafeReader.Coalesce(frames);
 
         foreach (var frame in frames)
+        {
             NonDestructiveEditService.ApplyOperations((MagickImage)frame, operations);
+            EditedMetadata.Refresh(frame);
+        }
 
         // Not OptimizePlus(): it merges frames that look the same, which changes the count.
         if (frames[0].Format == MagickFormat.Gif)
@@ -607,6 +610,7 @@ public static class ImageExportService
 
     private static void PrepareForWrite(MagickImage image, MagickFormat format, uint quality)
     {
+        EditedMetadata.Refresh(image);
         image.Format = format;
         image.Quality = quality;
 

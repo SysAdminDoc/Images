@@ -91,7 +91,7 @@ internal static class JpegTranTransformService
                         : $"JPEG crop failed: jpegtran exited with code {result.ExitCode}: {details}");
             }
 
-            if (!ValidateJpegOutput(outputPath, crop.Width, crop.Height, out var validationError))
+            if (!FinishJpegOutput(outputPath, crop.Width, crop.Height, turnedUpright: false, out var validationError))
                 return JpegTranWriteResult.Failed($"JPEG crop failed: {validationError}");
 
             ReplaceAtomically(outputPath, normalizedSourcePath, backupPath);
@@ -118,7 +118,7 @@ internal static class JpegTranTransformService
         =>
         [
             "-copy",
-            "icc",
+            "all",
             "-crop",
             FormattableString.Invariant($"{crop.Width}x{crop.Height}+{crop.X}+{crop.Y}"),
             "-outfile",
@@ -186,7 +186,7 @@ internal static class JpegTranTransformService
                         : $"JPEG rotation failed: jpegtran exited with code {result.ExitCode}: {details}");
             }
 
-            if (!ValidateJpegOutput(outputPath, expectedSize.Width, expectedSize.Height, out var validationError))
+            if (!FinishJpegOutput(outputPath, expectedSize.Width, expectedSize.Height, turnedUpright: true, out var validationError))
                 return JpegTranWriteResult.Failed($"JPEG rotation failed: {validationError}");
 
             ReplaceAtomically(outputPath, normalizedSourcePath, backupPath);
@@ -215,7 +215,7 @@ internal static class JpegTranTransformService
         var args = new List<string>
         {
             "-copy",
-            "icc"
+            "all"
         };
 
         if (trimIncompleteEdgeBlocks)
@@ -288,7 +288,16 @@ internal static class JpegTranTransformService
         }
     }
 
-    private static bool ValidateJpegOutput(string outputPath, int expectedWidth, int expectedHeight, out string error)
+    /// <summary>
+    /// Brings the metadata up to date, then checks the file as it will replace the original.
+    /// jpegtran copies tags as they are, old thumbnail included.
+    /// </summary>
+    private static bool FinishJpegOutput(
+        string outputPath,
+        int expectedWidth,
+        int expectedHeight,
+        bool turnedUpright,
+        out string error)
     {
         error = "";
         var file = new FileInfo(outputPath);
@@ -317,6 +326,16 @@ internal static class JpegTranTransformService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             error = ex.Message;
+            return false;
+        }
+
+        try
+        {
+            JpegMetadataSegments.Refresh(outputPath, expectedWidth, expectedHeight, turnedUpright);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            error = $"the metadata could not be updated: {ex.Message}";
             return false;
         }
 

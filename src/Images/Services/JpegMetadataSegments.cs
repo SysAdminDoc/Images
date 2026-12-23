@@ -1,0 +1,257 @@
+using System.Buffers.Binary;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace Images.Services;
+
+/// <summary>
+/// Rewrites the metadata of a JPEG whose picture was cropped or turned without re-encoding. EXIF,
+/// XMP, IPTC, color profile, comments and the tags of older cameras are kept and brought up to
+/// date. Other segments hold or describe another picture (previews, multi-picture indexes, thermal
+/// data, signed manifests), so they go. The picture data is copied byte for byte.
+/// </summary>
+internal static class JpegMetadataSegments
+{
+    private const byte App0 = 0xE0;
+    private const byte App1 = 0xE1;
+    private const byte App2 = 0xE2;
+    private const byte App3 = 0xE3;
+    private const byte App12 = 0xEC;
+    private const byte App13 = 0xED;
+    private const byte App14 = 0xEE;
+    private const byte App15 = 0xEF;
+    private const byte StartOfScan = 0xDA;
+    private const int MaxPayloadBytes = ushort.MaxValue - 2;
+
+    private static ReadOnlySpan<byte> Jfif => "JFIF\0"u8;
+    private static ReadOnlySpan<byte> Exif => "Exif\0\0"u8;
+    private static ReadOnlySpan<byte> Xmp => "http://ns.adobe.com/xap/1.0/\0"u8;
+    private static ReadOnlySpan<byte> ExtendedXmp => "http://ns.adobe.com/xmp/extension/\0"u8;
+    private static ReadOnlySpan<byte> ColorProfile => "ICC_PROFILE\0"u8;
+    private static ReadOnlySpan<byte> Photoshop => "Photoshop 3.0\0"u8;
+
+    private sealed record Segment(byte Marker, byte[] Payload)
+    {
+        public bool Is(byte marker, ReadOnlySpan<byte> header) => Marker == marker && Payload.AsSpan().StartsWith(header);
+    }
+
+    /// <summary>Updates the file in place, through a temporary file next to it.</summary>
+    internal static void Refresh(string path, int width, int height, bool turnedUpright)
+    {
+        var rewrittenPath = path + ".metadata";
+        try
+        {
+            using (var source = File.OpenRead(path))
+            using (var destination = new FileStream(rewrittenPath, FileMode.CreateNew, FileAccess.Write))
+                Refresh(source, destination, (uint)width, (uint)height, turnedUpright);
+
+            File.Move(rewrittenPath, path, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(rewrittenPath);
+        }
+    }
+
+    internal static void Refresh(Stream source, Stream destination, uint width, uint height, bool turnedUpright)
+    {
+        var segments = ReadSegmentsBeforePicture(source);
+        segments.RemoveAll(segment => !IsKept(segment));
+        foreach (var segment in segments.Where(segment => segment.Marker is App0 or App3 or App12 or App13))
+            EditedMetadata.ErasePictures(segment.Payload);
+        RefreshExif(segments, width, height, turnedUpright);
+        RefreshPhotoshop(segments);
+        RefreshXmp(segments, width, height, turnedUpright);
+
+        destination.Write([0xFF, 0xD8]);
+        Span<byte> header = stackalloc byte[4];
+        foreach (var segment in segments)
+        {
+            header[0] = 0xFF;
+            header[1] = segment.Marker;
+            BinaryPrimitives.WriteUInt16BigEndian(header[2..], checked((ushort)(segment.Payload.Length + 2)));
+            destination.Write(header);
+            destination.Write(segment.Payload);
+        }
+
+        destination.Write([0xFF, StartOfScan]);
+        source.CopyTo(destination);
+    }
+
+    /// <summary>Leaves the stream right behind the marker that starts the picture data.</summary>
+    private static List<Segment> ReadSegmentsBeforePicture(Stream source)
+    {
+        var segments = new List<Segment>();
+        Span<byte> two = stackalloc byte[2];
+        source.ReadExactly(two);
+        if (two[0] != 0xFF || two[1] != 0xD8)
+            throw new InvalidDataException("The file doesn't start like a JPEG.");
+
+        while (true)
+        {
+            source.ReadExactly(two);
+            if (two[0] != 0xFF)
+                throw new InvalidDataException("The JPEG has a damaged segment.");
+            while (two[1] == 0xFF)
+                source.ReadExactly(two[1..]);
+
+            var marker = two[1];
+            if (marker == StartOfScan)
+                return segments;
+
+            source.ReadExactly(two);
+            var length = BinaryPrimitives.ReadUInt16BigEndian(two);
+            if (length < 2)
+                throw new InvalidDataException("The JPEG has a damaged segment.");
+
+            var payload = new byte[length - 2];
+            source.ReadExactly(payload);
+            segments.Add(new Segment(marker, payload));
+        }
+    }
+
+    private static bool IsKept(Segment segment) => segment.Marker switch
+    {
+        App0 => segment.Is(App0, Jfif) || IsCanonTags(segment),
+        App1 => segment.Is(App1, Exif) || segment.Is(App1, Xmp) || segment.Is(App1, ExtendedXmp),
+        App2 => segment.Is(App2, ColorProfile),
+        App3 => segment.Is(App3, "Meta\0\0"u8) || segment.Is(App3, "META\0\0"u8), // Kodak
+        App12 or App13 or App14 => true,
+        > App2 and <= App15 => false,
+        _ => true
+    };
+
+    // Early PowerShots stored their tags the way their RAW files do.
+    private static bool IsCanonTags(Segment segment)
+        => segment.Payload.Length > 14 && segment.Payload.AsSpan(6, 8).SequenceEqual("HEAPJPGM"u8);
+
+    private static void RefreshExif(List<Segment> segments, uint width, uint height, bool turnedUpright)
+    {
+        var parts = segments.Where(segment => segment.Is(App1, Exif)).ToList();
+        while (parts.Count > 0)
+        {
+            // Long EXIF data continues in the next segments, which then don't start with "II" or "MM".
+            var next = parts.FindIndex(1, part => part.Payload.AsSpan(Exif.Length) is var data && (data.StartsWith("II*\0"u8) || data.StartsWith("MM\0*"u8)));
+            var group = parts[..(next < 0 ? parts.Count : next)];
+            parts.RemoveRange(0, group.Count);
+
+            var exif = group.SelectMany(part => part.Payload.Skip(Exif.Length)).ToArray();
+            EditedMetadata.RefreshExif(exif, width, height, turnedUpright);
+
+            var position = 0;
+            foreach (var part in group)
+            {
+                var data = part.Payload.AsSpan(Exif.Length);
+                exif.AsSpan(position, data.Length).CopyTo(data);
+                position += data.Length;
+            }
+        }
+    }
+
+    private static void RefreshPhotoshop(List<Segment> segments)
+    {
+        var parts = segments.Where(segment => segment.Is(App13, Photoshop)).ToList();
+        if (parts.Count == 0)
+            return;
+
+        var resources = parts.SelectMany(part => part.Payload.Skip(Photoshop.Length)).ToArray();
+        var kept = EditedMetadata.RemovePhotoshopThumbnails(resources);
+        if (!ReferenceEquals(kept, resources))
+            Replace(segments, parts, Split(App13, kept, _ => Photoshop.ToArray(), Photoshop.Length));
+    }
+
+    private static void RefreshXmp(List<Segment> segments, uint width, uint height, bool turnedUpright)
+    {
+        var newNames = new Dictionary<string, string>();
+        foreach (var parts in segments.Where(segment => segment.Is(App1, ExtendedXmp)).GroupBy(ExtendedXmpName).ToList())
+        {
+            var packet = JoinExtendedXmp(parts);
+            var refreshed = packet is null ? null : EditedMetadata.RefreshXmp(packet, width, height, turnedUpright);
+            if (refreshed is null)
+            {
+                Replace(segments, parts, []);
+            }
+            else if (!ReferenceEquals(refreshed, packet))
+            {
+                // The long packet goes by the MD5 of its content.
+                var name = Convert.ToHexString(MD5.HashData(refreshed));
+                newNames[parts.Key] = name;
+                Replace(segments, parts, Split(App1, refreshed, offset => ExtendedXmpHeader(name, refreshed.Length, offset), ExtendedXmp.Length + 40));
+            }
+        }
+
+        foreach (var segment in segments.Where(segment => segment.Is(App1, Xmp)).ToList())
+        {
+            var packet = segment.Payload[Xmp.Length..];
+            foreach (var (oldName, newName) in newNames)
+            {
+                if (packet.AsSpan().IndexOf(Encoding.ASCII.GetBytes(oldName)) is var at and >= 0)
+                    Encoding.ASCII.GetBytes(newName).CopyTo(packet, at);
+            }
+
+            var refreshed = EditedMetadata.RefreshXmp(packet, width, height, turnedUpright);
+            if (refreshed?.Length > MaxPayloadBytes - Xmp.Length)
+                refreshed = EditedMetadata.ContainsEncodedPicture(packet) ? null : packet;
+            Replace(segments, [segment], refreshed is null ? [] : [new Segment(App1, [.. Xmp, .. refreshed])]);
+        }
+    }
+
+    private static string ExtendedXmpName(Segment segment)
+        => segment.Payload.Length < ExtendedXmp.Length + 40
+            ? ""
+            : Encoding.ASCII.GetString(segment.Payload, ExtendedXmp.Length, 32);
+
+    /// <summary>Name (32 characters), full length (4) and offset of this piece (4).</summary>
+    private static byte[] ExtendedXmpHeader(string name, int length, int offset)
+    {
+        var header = new byte[ExtendedXmp.Length + 40];
+        ExtendedXmp.CopyTo(header);
+        Encoding.ASCII.GetBytes(name).CopyTo(header, ExtendedXmp.Length);
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(ExtendedXmp.Length + 32), length);
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(ExtendedXmp.Length + 36), offset);
+        return header;
+    }
+
+    /// <summary>Returns null when pieces are missing or damaged.</summary>
+    private static byte[]? JoinExtendedXmp(IEnumerable<Segment> parts)
+    {
+        using var packet = new MemoryStream();
+        var pieces = parts
+            .Where(part => part.Payload.Length >= ExtendedXmp.Length + 40)
+            .Select(part => (
+                Length: BinaryPrimitives.ReadUInt32BigEndian(part.Payload.AsSpan(ExtendedXmp.Length + 32)),
+                Offset: BinaryPrimitives.ReadUInt32BigEndian(part.Payload.AsSpan(ExtendedXmp.Length + 36)),
+                part.Payload))
+            .OrderBy(piece => piece.Offset)
+            .ToList();
+        foreach (var piece in pieces)
+        {
+            if (piece.Offset != packet.Length)
+                return null;
+            packet.Write(piece.Payload, ExtendedXmp.Length + 40, piece.Payload.Length - ExtendedXmp.Length - 40);
+        }
+
+        return pieces.Count > 0 && pieces[0].Length == packet.Length ? packet.ToArray() : null;
+    }
+
+    private static List<Segment> Split(byte marker, byte[] data, Func<int, byte[]> createHeader, int headerLength)
+    {
+        var parts = new List<Segment>();
+        for (var offset = 0; offset < data.Length; offset += MaxPayloadBytes - headerLength)
+        {
+            var length = Math.Min(data.Length - offset, MaxPayloadBytes - headerLength);
+            parts.Add(new Segment(marker, [.. createHeader(offset), .. data.AsSpan(offset, length)]));
+        }
+
+        return parts;
+    }
+
+    private static void Replace(List<Segment> segments, IEnumerable<Segment> old, List<Segment> replacement)
+    {
+        var stale = old.ToHashSet(ReferenceEqualityComparer.Instance);
+        var at = segments.FindIndex(stale.Contains);
+        segments.RemoveAll(stale.Contains);
+        segments.InsertRange(at, replacement);
+    }
+}

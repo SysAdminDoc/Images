@@ -338,19 +338,25 @@ public static class MetadataEditService
         }
 
         if (changed)
-        {
-            var settings = new XmlWriterSettings
-            {
-                OmitXmlDeclaration = true,
-                Encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)
-            };
-            using var buffer = new MemoryStream();
-            using (var writer = XmlWriter.Create(buffer, settings))
-                doc.Save(writer);
-            image.SetProfile(new XmpProfile(buffer.ToArray()));
-        }
+            image.SetProfile(new XmpProfile(SerializeXmp(doc)));
 
         return removed;
+    }
+
+    /// <summary>Writes an XMP packet the way image files store it: UTF-8 without a declaration.</summary>
+    internal static byte[] SerializeXmp(XDocument document)
+    {
+        var settings = new XmlWriterSettings
+        {
+            OmitXmlDeclaration = true,
+            Encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+            // The default turns the line breaks inside captions into Windows ones.
+            NewLineHandling = NewLineHandling.Entitize
+        };
+        using var buffer = new MemoryStream();
+        using (var writer = XmlWriter.Create(buffer, settings))
+            document.Save(writer);
+        return buffer.ToArray();
     }
 
     private static bool IsLocationName(XName name) =>

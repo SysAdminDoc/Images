@@ -4,6 +4,8 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- A cropped photo no longer carries a small copy of the uncropped one. Thumbnails and previews of the old picture are removed from EXIF, camera maker notes, XMP and Photoshop data on every crop, rotation and export, and the recorded pixel size matches the new picture.
+- Lossless JPEG rotate and crop keep the photo's capture date, location, camera data, captions, keywords and ratings. They used to keep only the color profile.
 - The Compare and Rotate buttons have the right icons. Compare looked like Crop, Rotate right looked like a list, and Rotate left showed the clockwise arrow.
 - Rotating, cropping or removing metadata no longer throws away the rest of an animated GIF or WebP or a multi-page TIFF. Every frame and page stays, with its timing, and TIFF pages keep their compression. When an edit can't be saved without losing something, it's turned off and the menu tells you why.
 - Removing location data works on animated WebP and GIF files, where it used to report that there was nothing to remove. Import checks every file it copies. If a file has a location that can't be removed, it's left out and you're told why.

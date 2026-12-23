@@ -23,6 +23,11 @@ internal static class BoundedXmlReader
             FileMode.Open,
             FileAccess.Read,
             FileShare.ReadWrite | FileShare.Delete);
+        return Load(stream, options);
+    }
+
+    internal static XDocument Load(Stream stream, LoadOptions options = LoadOptions.None)
+    {
         if (stream.Length > MaxDocumentBytes)
             throw new InvalidDataException($"XML document exceeds the {MaxDocumentBytes} byte safety limit.");
 

@@ -7,7 +7,7 @@ namespace Images.Tests;
 public sealed class JpegTranTransformServiceTests
 {
     [Fact]
-    public void BuildCropArguments_DropsStaleEmbeddedThumbnailsAndUsesOutfile()
+    public void BuildCropArguments_CopiesAllMetadataAndUsesOutfile()
     {
         var args = JpegTranTransformService.BuildCropArguments(
             new PixelSelection(16, 32, 48, 64),
@@ -17,7 +17,7 @@ public sealed class JpegTranTransformServiceTests
         Assert.Equal(
             [
                 "-copy",
-                "icc",
+                "all",
                 "-crop",
                 "48x64+16+32",
                 "-outfile",
@@ -28,7 +28,7 @@ public sealed class JpegTranTransformServiceTests
     }
 
     [Fact]
-    public void BuildRotateArguments_DropsStaleEmbeddedThumbnailsAndUsesOutfile()
+    public void BuildRotateArguments_CopiesAllMetadataAndUsesOutfile()
     {
         var args = JpegTranTransformService.BuildRotateArguments(
             LosslessJpegRotation.Rotate90,
@@ -38,7 +38,7 @@ public sealed class JpegTranTransformServiceTests
         Assert.Equal(
             [
                 "-copy",
-                "icc",
+                "all",
                 "-rotate",
                 "90",
                 "-outfile",

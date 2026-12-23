@@ -268,14 +268,8 @@ public sealed class MacroActionService
         ApplyResize(image, parameters);
         AppendExportWarnings(image, path, extension, format, messages);
 
-        image.Format = format;
-        image.Quality = (uint)ParseInt(GetParameter(parameters, "quality", "92"), 1, 100, 92);
-        if (RequiresOpaqueBackground(format))
-        {
-            image.BackgroundColor = MagickColors.White;
-            image.Alpha(AlphaAction.Remove);
-        }
-
+        var quality = (uint)ParseInt(GetParameter(parameters, "quality", "92"), 1, 100, 92);
+        ImageExportService.PrepareForExport(image, format, quality);
         ImageExportService.WriteAtomically(targetPath, image.Write);
         messages.Add($"Exported {Path.GetFileName(targetPath)}.");
         return targetPath;
@@ -407,13 +401,6 @@ public sealed class MacroActionService
                 })
                 .ToList()
         };
-
-    private static bool RequiresOpaqueBackground(MagickFormat format) => format is
-        MagickFormat.Jpeg or
-        MagickFormat.Bmp or
-        MagickFormat.Ppm or
-        MagickFormat.Pgm or
-        MagickFormat.Pbm;
 
     private static string GetParameter(
         IReadOnlyDictionary<string, string> parameters,
