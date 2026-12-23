@@ -1180,6 +1180,9 @@ public static class Strings
     public static string MainMetadataHudHide => Get(nameof(MainMetadataHudHide));
     public static string MainMetadataHudShow => Get(nameof(MainMetadataHudShow));
     public static string MainSecondaryThumbnailFailure => Get(nameof(MainSecondaryThumbnailFailure));
+    public static string MainPreviewTileFailedName => Get(nameof(MainPreviewTileFailedName));
+    public static string MainPreviewTileHeldFormat => Get(nameof(MainPreviewTileHeldFormat));
+    public static string MainPreviewTileFailedFormat => Get(nameof(MainPreviewTileFailedFormat));
     public static string MainSecondaryFileTypeNotSupported => Get(nameof(MainSecondaryFileTypeNotSupported));
     public static string MainSecondaryFileGone => Get(nameof(MainSecondaryFileGone));
     public static string MainSecondaryFileGoneDetail => Get(nameof(MainSecondaryFileGoneDetail));

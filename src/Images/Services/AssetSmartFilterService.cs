@@ -133,11 +133,11 @@ public static class AssetSmartFilterService
 
     private static ImageSignals TryReadImageSignals(string path)
     {
-        if (SupportedImageFormats.IsArchive(path) || SupportedImageFormats.RequiresGhostscript(path))
-            return ImageSignals.Empty;
-
         try
         {
+            if (BackgroundDecodePolicy.GetHeldType(path) is not null)
+                return ImageSignals.Empty;
+
             CodecRuntime.Configure();
             var readSettings = new MagickReadSettings
             {

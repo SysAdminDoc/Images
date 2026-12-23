@@ -1,7 +1,9 @@
+using System.Collections.Concurrent;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using ImageMagick;
 using Microsoft.Extensions.Logging;
 
@@ -46,6 +48,9 @@ public sealed class ThumbnailCache
     private readonly int _thumbSize;
     private readonly long _capBytes;
     private readonly bool _isAvailable;
+    private readonly Func<string, MagickImage> _readFirstFrame;
+    // Cache keys of files that didn't decode. A changed size or modified time gives a new key.
+    private readonly ConcurrentDictionary<string, bool> _failedKeys = new(StringComparer.Ordinal);
     private readonly ILogger _log = Log.For<ThumbnailCache>();
     private readonly object _evictionSync = new();
     private DateTime _lastEvictionSweepUtc = DateTime.MinValue;
@@ -70,12 +75,23 @@ public sealed class ThumbnailCache
     {
     }
 
-    private ThumbnailCache(string root, int thumbSize, long diskCapBytes, bool isAvailable)
+    internal ThumbnailCache(string root, Func<string, MagickImage> readFirstFrame)
+        : this(root, DefaultThumbSize, DefaultDiskCapBytes, isAvailable: true, readFirstFrame)
+    {
+    }
+
+    private ThumbnailCache(
+        string root,
+        int thumbSize,
+        long diskCapBytes,
+        bool isAvailable,
+        Func<string, MagickImage>? readFirstFrame = null)
     {
         _root = root;
         _thumbSize = thumbSize;
         _capBytes = diskCapBytes;
         _isAvailable = isAvailable;
+        _readFirstFrame = readFirstFrame ?? ReadFirstFrameForThumbnail;
     }
 
     /// <summary>
@@ -119,41 +135,94 @@ public sealed class ThumbnailCache
     /// <summary>
     /// Decode <paramref name="sourcePath"/> via Magick.NET, resize to the cache thumb size with
     /// aspect ratio preserved (longest edge = <see cref="_thumbSize"/>), re-encode as WebP, write
-    /// to the cache path. Returns the cache path on success, null on any failure.
+    /// to the cache path. Returns the cache path on success, null on any failure. Documents and
+    /// archives are never decoded here; see <see cref="StoreRendered"/>.
     /// </summary>
     public string? GenerateAndCache(string sourcePath, CancellationToken ct = default)
     {
         if (!_isAvailable) return null;
 
+        string? cachePath = null;
         try
         {
             ct.ThrowIfCancellationRequested();
             var fi = new FileInfo(sourcePath);
             if (!fi.Exists) return null;
-            var cachePath = GetCachePath(sourcePath, fi.LastWriteTimeUtc.Ticks, fi.Length);
+            cachePath = GetCachePath(sourcePath, fi.LastWriteTimeUtc.Ticks, fi.Length);
             if (File.Exists(cachePath)) return cachePath;
+            if (_failedKeys.ContainsKey(cachePath)) return null;
+            if (BackgroundDecodePolicy.GetHeldType(sourcePath) is not null) return null;
 
             CodecRuntime.Configure();
             ct.ThrowIfCancellationRequested();
-            using var image = ReadFirstFrameForThumbnail(sourcePath);
+            using var image = _readFirstFrame(sourcePath);
             ct.ThrowIfCancellationRequested();
-            image.Resize(new MagickGeometry((uint)_thumbSize, (uint)_thumbSize) { Greater = true });
-            image.Strip(); // drop EXIF + XMP — thumbs don't need it, reduces bytes
-            image.Quality = 80;
-            image.Format = MagickFormat.WebP;
-            ct.ThrowIfCancellationRequested();
-            cachePath = WriteAtomically(image, cachePath);
-
-            ImageEventSource.Instance.RecordThumbnailWrite();
-            _log.LogDebug("thumb cached: {Cache} ({Bytes} bytes) from {Src}", cachePath, new FileInfo(cachePath).Length, sourcePath);
-            ScheduleEvictionSweep();
-            return cachePath;
+            return Store(image, cachePath, sourcePath, ct);
         }
         catch (Exception ex)
         {
+            // A locked file or a canceled load can work next time. A file that doesn't decode won't.
+            if (cachePath is not null && ex is not (OperationCanceledException or IOException or UnauthorizedAccessException))
+                _failedKeys[cachePath] = true;
             _log.LogDebug(ex, "GenerateAndCache failed for {Path}", sourcePath);
             return null;
         }
+    }
+
+    /// <summary>
+    /// Caches the page someone just opened as the thumbnail of <paramref name="sourcePath"/>, so a
+    /// document gets one without being rendered a second time. Returns null on any failure.
+    /// </summary>
+    public ImageSource? StoreRendered(string sourcePath, BitmapSource rendered)
+    {
+        ArgumentNullException.ThrowIfNull(rendered);
+        if (!_isAvailable) return null;
+
+        try
+        {
+            var fi = new FileInfo(sourcePath);
+            if (!fi.Exists) return null;
+            var cachePath = GetCachePath(sourcePath, fi.LastWriteTimeUtc.Ticks, fi.Length);
+            if (!File.Exists(cachePath))
+            {
+                CodecRuntime.Configure();
+                using var image = ToThumbnailImage(rendered);
+                cachePath = Store(image, cachePath, sourcePath, CancellationToken.None);
+            }
+
+            return ImageLoader.Load(cachePath).Image;
+        }
+        catch (Exception ex)
+        {
+            _log.LogDebug(ex, "StoreRendered failed for {Path}", sourcePath);
+            return null;
+        }
+    }
+
+    private MagickImage ToThumbnailImage(BitmapSource rendered)
+    {
+        var scale = Math.Min(1d, (double)_thumbSize / Math.Max(rendered.PixelWidth, rendered.PixelHeight));
+        var scaled = new TransformedBitmap(rendered, new ScaleTransform(scale, scale));
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(scaled));
+        using var png = new MemoryStream();
+        encoder.Save(png);
+        return MagickSafeReader.Read(png.ToArray(), ".png");
+    }
+
+    private string Store(MagickImage image, string cachePath, string sourcePath, CancellationToken ct)
+    {
+        image.Resize(new MagickGeometry((uint)_thumbSize, (uint)_thumbSize) { Greater = true });
+        image.Strip(); // drop EXIF + XMP — thumbs don't need it, reduces bytes
+        image.Quality = 80;
+        image.Format = MagickFormat.WebP;
+        ct.ThrowIfCancellationRequested();
+        cachePath = WriteAtomically(image, cachePath);
+
+        ImageEventSource.Instance.RecordThumbnailWrite();
+        _log.LogDebug("thumb cached: {Cache} ({Bytes} bytes) from {Src}", cachePath, new FileInfo(cachePath).Length, sourcePath);
+        ScheduleEvictionSweep();
+        return cachePath;
     }
 
     private static string WriteAtomically(MagickImage image, string cachePath)
@@ -195,22 +264,11 @@ public sealed class ThumbnailCache
             BackgroundColor = MagickColors.White
         };
 
-        if (SupportedImageFormats.RequiresGhostscript(sourcePath))
-            settings.Density = new Density(72);
-
         using var frames = MagickSafeReader.ReadCollection(sourcePath, settings);
         if (frames.Count == 0)
             throw new InvalidOperationException("No thumbnail frame was decoded.");
 
-        var image = (MagickImage)frames[0].Clone();
-
-        if (SupportedImageFormats.RequiresGhostscript(sourcePath))
-        {
-            image.BackgroundColor = MagickColors.White;
-            image.Alpha(AlphaAction.Remove);
-        }
-
-        return image;
+        return (MagickImage)frames[0].Clone();
     }
 
     private void ScheduleEvictionSweep()
@@ -337,6 +395,7 @@ public sealed class ThumbnailCache
         if (!_isAvailable)
             return new ThumbnailCacheClearResult(false, null, 0, 0, 0);
 
+        _failedKeys.Clear();
         if (!Directory.Exists(_root))
             return new ThumbnailCacheClearResult(true, _root, 0, 0, 0);
 

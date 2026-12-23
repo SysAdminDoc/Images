@@ -202,6 +202,8 @@ public sealed class PreloadService : IDisposable
             return PreloadProbeResult.Skip("file is missing");
         if (file.Length >= FileSizeSkipThreshold)
             return PreloadProbeResult.Skip($"{file.Length} bytes is at or above the preload limit");
+        if (BackgroundDecodePolicy.GetHeldType(path) is { } heldType && !SupportedImageFormats.IsArchive(path))
+            return PreloadProbeResult.Skip($"{heldType} content waits for an explicit open");
 
         var (width, height) = ImageLoader.QuickDimensions(path);
         if ((long)width * height > MegapixelSkipThreshold)

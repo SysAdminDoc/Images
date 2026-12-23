@@ -314,6 +314,55 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
+    public void OpeningADocument_RendersItAndThatPageBecomesItsThumbnail()
+    {
+        if (!CodecRuntime.Status.GhostscriptAvailable)
+            Assert.Skip("Ghostscript isn't staged in this checkout.");
+
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var photo = WritePng(temp.Path, "a.png");
+            var document = temp.WriteFile(
+                "b.eps",
+                "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 90 60\n1 0 0 setrgbcolor 0 0 90 60 rectfill showpage\n%%EOF\n");
+            var decoded = new System.Collections.Concurrent.ConcurrentQueue<string>();
+            var cache = new ThumbnailCache(Path.Combine(temp.Path, "thumbs"), path =>
+            {
+                decoded.Enqueue(path);
+                return MagickSafeReader.Read(path);
+            });
+            using var viewModel = new MainViewModel(
+                CreateSettings(temp),
+                clipboardImport: null,
+                navigator: null,
+                recycleBinDelete: null,
+                folderPreview: new FolderPreviewController(
+                    Dispatcher.CurrentDispatcher,
+                    isDisposed: () => false,
+                    cache.GetOrCreateImageSource,
+                    cache.StoreRendered),
+                photoMetadata: null,
+                ocrWorkflow: null,
+                externalEditReload: null,
+                updateCheck: null);
+
+            viewModel.OpenFile(photo);
+            PumpUntil(() => viewModel.FolderPreviewItems is [{ HasThumbnail: true }, { IsHeld: true }], timeoutSeconds: 60);
+
+            viewModel.OpenFile(document);
+            PumpUntil(
+                () => viewModel.HasDisplayImage && viewModel.CurrentPath == document && viewModel.FolderPreviewItems[1].HasThumbnail,
+                timeoutSeconds: 60);
+
+            Assert.Contains("Ghostscript", viewModel.DecoderUsed, StringComparison.Ordinal);
+            var thumbnail = Assert.IsAssignableFrom<BitmapSource>(viewModel.FolderPreviewItems[1].Thumbnail);
+            Assert.Equal(1.5, thumbnail.PixelWidth / (double)thumbnail.PixelHeight, 1);
+            Assert.Equal([photo], decoded);
+        });
+    }
+
+    [Fact]
     public void GalleryFilter_NarrowsItemsAndShowsEmptyFilterState()
     {
         RunOnSta(() =>
@@ -1986,7 +2035,7 @@ public sealed class MainViewModelStateTests
             folderPreview: new FolderPreviewController(
                 Dispatcher.CurrentDispatcher,
                 isDisposed: () => false,
-                loadThumbnail: (_, _) => null),
+                loadThumbnail: (_, _) => CreateBitmap()),
             photoMetadata: null,
             ocrWorkflow: null,
             externalEditReload: null,

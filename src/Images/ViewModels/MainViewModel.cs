@@ -5006,6 +5006,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _fileSize = diskState.FileSize;
         Raise(nameof(FileSizeText));
         RefreshFolderPreview();
+        if (loaded && PageIndex == 0 && result?.Image is BitmapSource openedPage)
+            _folderPreview.UseOpenedPage(path, openedPage);
         if (!HasDisplayImage)
         {
             ClearPhotoMetadata();

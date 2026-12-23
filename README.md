@@ -73,7 +73,7 @@ Images uses Windows Imaging Component first and falls back to a locked-down Magi
 | Scientific and specialist | DICOM, FITS, JPEG 2000, XCF, ORA, DCX, and portable bitmap families |
 | Books and archives | ZIP, CBZ, RAR, CBR, 7z, and CB7 with page, spread, or continuous reading |
 
-PDF, EPS, PS, and AI previews use the Ghostscript runtime included in official builds. Some formats are preview-only because writing them back safely needs a different toolchain.
+PDF, EPS, PS, and AI previews use the Ghostscript runtime included in official builds. These files are only rendered when you open them, so their thumbnails show the file type until then. Some formats are preview-only because writing them back safely needs a different toolchain.
 
 ## Download
 

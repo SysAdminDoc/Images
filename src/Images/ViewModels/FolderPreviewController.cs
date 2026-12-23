@@ -1,7 +1,10 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Images.Localization;
 using Images.Services;
 
 namespace Images.ViewModels;
@@ -11,6 +14,7 @@ public sealed class FolderPreviewController : IDisposable
     private readonly Dispatcher _uiDispatcher;
     private readonly Func<bool> _isDisposed;
     private readonly Func<string, CancellationToken, ImageSource?> _loadThumbnail;
+    private readonly Func<string, BitmapSource, ImageSource?> _storeThumbnail;
     private readonly SemaphoreSlim _thumbnailDecodeGate = new(2);
     private CancellationTokenSource _previewCts = new();
     private int _generation;
@@ -20,11 +24,13 @@ public sealed class FolderPreviewController : IDisposable
     public FolderPreviewController(
         Dispatcher uiDispatcher,
         Func<bool> isDisposed,
-        Func<string, CancellationToken, ImageSource?>? loadThumbnail = null)
+        Func<string, CancellationToken, ImageSource?>? loadThumbnail = null,
+        Func<string, BitmapSource, ImageSource?>? storeThumbnail = null)
     {
         _uiDispatcher = uiDispatcher;
         _isDisposed = isDisposed;
         _loadThumbnail = loadThumbnail ?? ((path, token) => ThumbnailCache.Instance.GetOrCreateImageSource(path, token));
+        _storeThumbnail = storeThumbnail ?? ((path, page) => ThumbnailCache.Instance.StoreRendered(path, page));
     }
 
     public ObservableCollection<FolderPreviewItem> Items { get; } = new();
@@ -93,6 +99,32 @@ public sealed class FolderPreviewController : IDisposable
         if (_isDisposed() || item is null || !Items.Contains(item)) return;
         QueueThumbnailLoad(item, _generation, _previewCts.Token);
     }
+
+    /// <summary>
+    /// Documents are never rendered for a tile on their own. Once someone opens one, its first page
+    /// becomes the tile picture. Archives keep their type label, since a page can come from a
+    /// password-protected book.
+    /// </summary>
+    public void UseOpenedPage(string path, BitmapSource page)
+    {
+        if (_isDisposed() || !page.IsFrozen || SupportedImageFormats.IsArchive(path)) return;
+        if (FindItem(path) is not { HasThumbnail: false }) return;
+
+        _ = BackgroundTaskTracker.Queue("folder-preview-opened-document", () =>
+        {
+            if (BackgroundDecodePolicy.GetHeldType(path) is null) return;
+            if (_storeThumbnail(path, page) is not { } thumbnail) return;
+
+            _ = _uiDispatcher.InvokeAsync(() =>
+            {
+                if (!_isDisposed() && FindItem(path) is { } item)
+                    item.Thumbnail = thumbnail;
+            });
+        });
+    }
+
+    private FolderPreviewItem? FindItem(string path)
+        => Items.FirstOrDefault(item => string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase));
 
     public static bool ShouldPreloadThumbnail(int count, int currentIndex, int index)
     {
@@ -170,14 +202,28 @@ public sealed class FolderPreviewController : IDisposable
                 token.ThrowIfCancellationRequested();
                 var thumbnail = _loadThumbnail(item.Path, token);
                 token.ThrowIfCancellationRequested();
-                if (thumbnail is null) return;
+                var heldType = thumbnail is null ? BackgroundDecodePolicy.GetHeldType(item.Path) : null;
+                if (thumbnail is null && heldType is null)
+                {
+                    RecordThumbnailFailure(item, generation, token);
+                    return;
+                }
 
                 _ = _uiDispatcher.InvokeAsync(() =>
                 {
                     if (_isDisposed() || token.IsCancellationRequested || generation != _generation) return;
                     if (!Items.Contains(item)) return;
 
-                    item.Thumbnail = thumbnail;
+                    if (item.ThumbnailFailed)
+                    {
+                        _thumbnailFailureCount--;
+                        RaiseStateChanged();
+                    }
+
+                    if (thumbnail is null)
+                        item.MarkThumbnailHeld(heldType!);
+                    else
+                        item.Thumbnail = thumbnail;
                 });
             }
             catch (OperationCanceledException)
@@ -207,7 +253,7 @@ public sealed class FolderPreviewController : IDisposable
             if (_isDisposed() || token.IsCancellationRequested || generation != _generation) return;
             if (!Items.Contains(item)) return;
 
-            item.MarkThumbnailFailed();
+            if (!item.MarkThumbnailFailed()) return;
             _thumbnailFailureCount++;
             RaiseStateChanged();
         });
@@ -260,6 +306,7 @@ public sealed class FolderPreviewItem : ObservableObject
     private ImageSource? _thumbnail;
     private bool _thumbnailRequested;
     private bool _thumbnailFailed;
+    private string? _heldType;
     private bool _isCurrent;
 
     public FolderPreviewItem(string path, string fileName, string positionText, bool isCurrent)
@@ -284,8 +331,10 @@ public sealed class FolderPreviewItem : ObservableObject
         get => _thumbnail;
         set
         {
-            if (Set(ref _thumbnail, value))
-                Raise(nameof(HasThumbnail));
+            if (!Set(ref _thumbnail, value)) return;
+            HeldType = null;
+            ThumbnailFailed = false;
+            Raise(nameof(HasThumbnail));
         }
     }
 
@@ -294,8 +343,32 @@ public sealed class FolderPreviewItem : ObservableObject
     public bool ThumbnailFailed
     {
         get => _thumbnailFailed;
-        private set => Set(ref _thumbnailFailed, value);
+        private set
+        {
+            if (Set(ref _thumbnailFailed, value))
+                Raise(nameof(StatusText));
+        }
     }
+
+    /// <summary>Type label such as "PDF" on a tile whose file isn't rendered until it's opened.</summary>
+    public string? HeldType
+    {
+        get => _heldType;
+        private set
+        {
+            if (!Set(ref _heldType, value)) return;
+            Raise(nameof(IsHeld));
+            Raise(nameof(StatusText));
+        }
+    }
+
+    public bool IsHeld => HeldType is not null;
+
+    /// <summary>What a screen reader announces after the file name.</summary>
+    public string StatusText
+        => ThumbnailFailed ? string.Format(CultureInfo.CurrentCulture, Strings.MainPreviewTileFailedFormat, PositionText)
+            : IsHeld ? string.Format(CultureInfo.CurrentCulture, Strings.MainPreviewTileHeldFormat, PositionText, HeldType)
+            : PositionText;
 
     public bool TryMarkThumbnailRequested()
     {
@@ -304,8 +377,21 @@ public sealed class FolderPreviewItem : ObservableObject
         return true;
     }
 
-    public void MarkThumbnailFailed()
+    public void MarkThumbnailHeld(string heldType)
     {
+        ThumbnailFailed = false;
+        HeldType = heldType;
+    }
+
+    /// <summary>
+    /// Returns false when the tile already showed the failure. A later request may try again: the
+    /// cache skips the decode until the file changes.
+    /// </summary>
+    public bool MarkThumbnailFailed()
+    {
+        _thumbnailRequested = false;
+        if (ThumbnailFailed) return false;
         ThumbnailFailed = true;
+        return true;
     }
 }

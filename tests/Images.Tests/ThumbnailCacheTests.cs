@@ -1,4 +1,5 @@
 using System.IO;
+using ImageMagick;
 using Images.Services;
 
 namespace Images.Tests;
@@ -18,6 +19,48 @@ public sealed class ThumbnailCacheTests
 
         Assert.False(File.Exists(path));
         Assert.True(stream.CanRead);
+    }
+
+    [Fact]
+    public void GenerateAndCache_DecodesABrokenFileAgainOnlyAfterItChanges()
+    {
+        using var temp = TestDirectory.Create();
+        var source = temp.WriteFile("broken.jpg", "not a picture");
+        var reads = 0;
+        var cache = new ThumbnailCache(Path.Combine(temp.Path, "thumbs"), path =>
+        {
+            reads++;
+            return MagickSafeReader.Read(path);
+        });
+
+        Assert.Null(cache.GenerateAndCache(source));
+        Assert.Null(cache.GenerateAndCache(source));
+        Assert.Equal(1, reads);
+
+        CodecRuntime.Configure();
+        using (var repaired = new MagickImage(MagickColors.Red, 8, 8))
+            repaired.Write(source);
+
+        Assert.NotNull(cache.GenerateAndCache(source));
+        Assert.Equal(2, reads);
+    }
+
+    [Fact]
+    public void GenerateAndCache_TriesALockedFileAgain()
+    {
+        using var temp = TestDirectory.Create();
+        var source = temp.WriteFile("locked.jpg");
+        var reads = 0;
+        var cache = new ThumbnailCache(Path.Combine(temp.Path, "thumbs"), _ =>
+        {
+            reads++;
+            throw new IOException("in use");
+        });
+
+        Assert.Null(cache.GenerateAndCache(source));
+        Assert.Null(cache.GenerateAndCache(source));
+
+        Assert.Equal(2, reads);
     }
 
     [Fact]

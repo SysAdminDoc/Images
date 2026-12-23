@@ -50,6 +50,40 @@ public sealed class CatalogServiceTests
         Assert.Equal(asset.Tags, stored.Tags);
     }
 
+    [Theory]
+    [InlineData("manual.pdf")]
+    [InlineData("photo.jpg")]
+    public void Rebuild_ListsADocumentWithoutRenderingIt(string fileName)
+    {
+        using var temp = TestDirectory.Create();
+        // A complete red page. Rendering it would give the row a size, a palette and a hash.
+        var source = temp.WriteFile(fileName, MinimalPdf);
+        var service = new CatalogService(Path.Combine(temp.Path, "catalog.db"));
+
+        var result = service.Rebuild([temp.Path]);
+
+        Assert.Equal(0, result.FailedCount);
+        var asset = Assert.Single(result.Assets);
+        Assert.Equal("PDF", asset.Codec);
+        Assert.Equal(0, asset.Width);
+        Assert.Equal(0, asset.Height);
+        Assert.Null(asset.PerceptualHash);
+        Assert.Equal(1, service.Rebuild([temp.Path]).ReusedCount);
+        Assert.NotNull(service.GetByPath(source));
+    }
+
+    private const string MinimalPdf = """
+        %PDF-1.4
+        1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+        2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+        3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 100 100]/Contents 4 0 R>>endobj
+        4 0 obj<</Length 27>>stream
+        1 0 0 rg 0 0 100 100 re f  
+        endstream endobj
+        trailer<</Root 1 0 R>>
+        %%EOF
+        """;
+
     [Fact]
     public void Rebuild_StoresPerceptualHashAndBackfillsAnUnattemptedV3Row()
     {

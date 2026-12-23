@@ -8,6 +8,7 @@ namespace Images.Services;
 /// Central entry point for file-backed ImageMagick reads. SVG is pinned to ImageMagick's
 /// in-process MSVG coder so disabling all external delegates does not silently route it through
 /// Inkscape; gzip-wrapped SVGZ is decompressed in managed code before that same coder is used.
+/// Every SVG goes through <see cref="SvgSanitizer"/> first, so read files here and never by name.
 /// </summary>
 public static class MagickSafeReader
 {
@@ -158,12 +159,14 @@ public static class MagickSafeReader
         settings = WithMsvgFormat(settings);
         if (!NormalizeExtension(extension).Equals(".svgz", StringComparison.OrdinalIgnoreCase))
         {
-            image.Read(stream, settings);
+            using var svg = SvgSanitizer.Sanitize(stream);
+            image.Read(svg, settings);
             return;
         }
 
         using var gzip = new GZipStream(stream, CompressionMode.Decompress, leaveOpen: true);
-        image.Read(gzip, settings);
+        using var unpackedSvg = SvgSanitizer.Sanitize(gzip);
+        image.Read(unpackedSvg, settings);
     }
 
     private static MagickReadSettings WithMsvgFormat(MagickReadSettings? settings)
@@ -176,7 +179,7 @@ public static class MagickSafeReader
         return settings;
     }
 
-    private static bool IsSvg(string path)
+    internal static bool IsSvg(string path)
         => IsSvgExtension(Path.GetExtension(path));
 
     private static bool IsSvgExtension(string extension)

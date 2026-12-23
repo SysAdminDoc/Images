@@ -4,6 +4,8 @@ using System.Threading;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using ImageMagick;
+using Images.Services;
 using Images.ViewModels;
 
 namespace Images.Tests;
@@ -119,6 +121,97 @@ public sealed class FolderPreviewControllerTests
     }
 
     [Fact]
+    public void Refresh_NeverDecodesDocumentsAndShowsTheirType()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            const string pdf = "%PDF-1.4 ";
+            const string postScript = "%!PS-Adobe-3.0 EPSF-3.0 ";
+            var photo = Path.Combine(temp.Path, "a.jpg");
+            CodecRuntime.Configure();
+            using (var image = new MagickImage(MagickColors.Red, 8, 8))
+                image.Write(photo);
+            string[] files =
+            [
+                photo,
+                temp.WriteFile("b.pdf", pdf),
+                temp.WriteFile("c.ps", postScript),
+                temp.WriteFile("d.eps", postScript),
+                temp.WriteFile("e.ai", pdf),
+                temp.WriteFile("f.jpg", pdf),
+                temp.WriteFile("g.png", "\u0004" + postScript),
+                temp.WriteFile("h.cbz", "PK")
+            ];
+            var decoded = new System.Collections.Concurrent.ConcurrentQueue<string>();
+            var cache = new ThumbnailCache(Path.Combine(temp.Path, "thumbs"), path =>
+            {
+                decoded.Enqueue(path);
+                return MagickSafeReader.Read(path);
+            });
+            using var controller = new FolderPreviewController(
+                Dispatcher.CurrentDispatcher,
+                isDisposed: () => false,
+                cache.GetOrCreateImageSource,
+                cache.StoreRendered);
+
+            controller.Refresh(files, currentIndex: 0);
+            PumpUntil(() => controller.Items.All(item => item.HasThumbnail || item.IsHeld || item.ThumbnailFailed), seconds: 60);
+
+            Assert.Equal([photo], decoded);
+            Assert.True(controller.Items[0].HasThumbnail);
+            Assert.Equal(
+                ["PDF", "PS", "EPS", "AI", "PDF", "PS", "CBZ"],
+                controller.Items.Skip(1).Select(item => item.HeldType));
+            Assert.Equal(0, controller.ThumbnailFailureCount);
+            Assert.Equal("2 / 8, PDF, preview appears after you open it", controller.Items[1].StatusText);
+
+            controller.UseOpenedPage(files[1], (BitmapSource)CreateThumbnail());
+            PumpUntil(() => controller.Items[1].HasThumbnail, seconds: 60);
+
+            Assert.False(controller.Items[1].IsHeld);
+            Assert.NotNull(cache.TryGet(files[1]));
+            Assert.Equal([photo], decoded);
+        });
+    }
+
+    [Fact]
+    public void Refresh_WhenAFileCannotBeDecoded_MarksTheTileOnceAndClearsItAfterARetry()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            string[] files = [temp.WriteFile("a.jpg", "broken"), temp.WriteFile("b.jpg", "broken")];
+            ImageSource? next = null;
+            var requested = 0;
+            using var controller = new FolderPreviewController(
+                Dispatcher.CurrentDispatcher,
+                isDisposed: () => false,
+                loadThumbnail: (_, _) =>
+                {
+                    Interlocked.Increment(ref requested);
+                    return Volatile.Read(ref next);
+                });
+
+            controller.Refresh(files, currentIndex: 0);
+            PumpUntil(() => controller.ThumbnailFailureCount == 2);
+            Assert.All(controller.Items, item => Assert.True(item.ThumbnailFailed));
+            Assert.Equal("1 / 2, no preview, this file could not be read", controller.Items[0].StatusText);
+
+            controller.Refresh(files, currentIndex: 1);
+            PumpUntil(() => Volatile.Read(ref requested) == 4);
+            PumpFor(TimeSpan.FromMilliseconds(50));
+            Assert.Equal(2, controller.ThumbnailFailureCount);
+
+            Volatile.Write(ref next, CreateThumbnail());
+            controller.Refresh(files, currentIndex: 0);
+            PumpUntil(() => controller.Items.All(item => item.HasThumbnail));
+            Assert.All(controller.Items, item => Assert.False(item.ThumbnailFailed));
+            Assert.False(controller.HasThumbnailFailures);
+        });
+    }
+
+    [Fact]
     public void Refresh_WithThousandsOfFiles_OnlyRequestsNearbyThumbnails()
     {
         RunOnSta(() =>
@@ -216,9 +309,10 @@ public sealed class FolderPreviewControllerTests
         return bitmap;
     }
 
-    private static void PumpUntil(Func<bool> condition)
+    // Real decodes get longer: the first WebP load alone can take seconds on a busy PC.
+    private static void PumpUntil(Func<bool> condition, int seconds = 3)
     {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(3);
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(seconds);
         while (!condition())
         {
             if (DateTime.UtcNow >= deadline)

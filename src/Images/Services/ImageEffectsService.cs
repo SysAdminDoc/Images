@@ -92,7 +92,7 @@ public static class ImageEffectsService
         if (string.IsNullOrWhiteSpace(imagePath))
             throw new ArgumentException(Strings.EffectsImagePathRequired, nameof(imagePath));
 
-        using var image = new MagickImage(imagePath);
+        using var image = MagickSafeReader.Read(imagePath);
         image.AutoOrient();
         if (maxEdge > 0)
         {

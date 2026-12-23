@@ -1234,14 +1234,20 @@ public sealed class CatalogService
             throw new IOException("Catalog source file does not exist or is empty.");
 
         var fingerprint = _computeSha256(info.FullName, cancellationToken);
-        using var image = new MagickImage();
-        image.Ping(info);
+        // Scans run on their own at startup and on folder changes, so a document is listed by name,
+        // tags and dates and its pages stay unrendered.
+        var heldType = SupportedImageFormats.IsArchive(info.FullName)
+            ? null
+            : BackgroundDecodePolicy.GetHeldType(info.FullName);
+        using var image = heldType is null ? PingHeader(info) : null;
         var sidecar = ReadSidecarState(info.FullName);
 
-        var palette = TryExtractPalette(info.FullName);
+        var palette = image is null ? null : TryExtractPalette(info.FullName);
         var exif = CatalogExifExtractor.Extract(image);
         Span<double> luminance = stackalloc double[PerceptualHashService.SampleCount];
-        var perceptualHash = PerceptualHashService.TryComputeAverageHash(info.FullName, luminance, cancellationToken);
+        var perceptualHash = image is null
+            ? null
+            : PerceptualHashService.TryComputeAverageHash(info.FullName, luminance, cancellationToken);
 
         return new CatalogAssetRecord(
             info.FullName,
@@ -1249,10 +1255,10 @@ public sealed class CatalogService
             info.Length,
             ToOffset(info.CreationTimeUtc),
             ToOffset(info.LastWriteTimeUtc),
-            checked((int)Math.Min(image.Width, int.MaxValue)),
-            checked((int)Math.Min(image.Height, int.MaxValue)),
+            checked((int)Math.Min(image?.Width ?? 0, int.MaxValue)),
+            checked((int)Math.Min(image?.Height ?? 0, int.MaxValue)),
             Path.GetExtension(info.Name).TrimStart('.').ToUpperInvariant(),
-            image.Format.ToString(),
+            heldType ?? image!.Format.ToString(),
             sidecar.Rating,
             sidecar.Tags,
             sidecar.Path,
@@ -1261,6 +1267,25 @@ public sealed class CatalogService
             palette,
             exif,
             perceptualHash);
+    }
+
+    private static MagickImage PingHeader(FileInfo info)
+    {
+        if (MagickSafeReader.IsSvg(info.FullName))
+            return MagickSafeReader.Ping(info.FullName);
+
+        CodecRuntime.Configure();
+        var image = new MagickImage();
+        try
+        {
+            image.Ping(info);
+            return image;
+        }
+        catch
+        {
+            image.Dispose();
+            throw;
+        }
     }
 
     private static string? TryExtractPalette(string path)

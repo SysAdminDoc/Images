@@ -42,6 +42,21 @@ public sealed class PreloadServiceTests
     }
 
     [Fact]
+    public async Task Enqueue_DocumentNamedLikeAPhoto_IsNotDecoded()
+    {
+        using var temp = TestDirectory.Create();
+        var path = temp.WriteFile("photo.jpg", "%PDF-1.4 ");
+        using var service = new PreloadService();
+
+        service.Enqueue(path);
+
+        var preload = service.TryGetInFlight(path);
+        Assert.NotNull(preload);
+        Assert.Null(await preload.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        Assert.Null(service.TryGet(path));
+    }
+
+    [Fact]
     public void CreateAndDispose_DoesNotThrow()
     {
         var ex = Record.Exception(() =>

@@ -322,7 +322,7 @@ internal static class JpegTranTransformService
 
         try
         {
-            using var image = new MagickImage(outputPath);
+            using var image = MagickSafeReader.Read(outputPath);
             if (image.Width != expectedWidth || image.Height != expectedHeight)
             {
                 error = string.Create(

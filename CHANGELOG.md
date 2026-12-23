@@ -4,6 +4,9 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- PDF, PS, EPS, AI and WPG files and comic archives are no longer opened just because they sit next to a photo you're viewing. Their tiles show the file type until you open them, and the page you opened becomes the thumbnail. The library catalog lists documents without rendering them.
+- SVG drawings can no longer pull in other files. Linked pictures on your PC, on a network share or on the web are skipped, and pictures stored inside the drawing still show.
+- Tiles for files that can't be read now show a warning mark instead of looking like they're still loading, and Images stops retrying them until the file changes.
 - Fixed the gallery showing the wrong picture in its first tile, dropping tiles after you scrolled away and back, and cutting off the line under each file name.
 - Updated the image codecs (Magick.NET 15.1.2). This closes three critical flaws in HEIC decoding that a crafted photo could use to run code. Animated WebP files keep their original speed.
 - Updated the bundled Ghostscript to 10.08.1. It fixes seven security flaws in PDF and PostScript handling, including one that let a crafted file run code.

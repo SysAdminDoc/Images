@@ -746,7 +746,7 @@ public sealed class DeterministicSemanticEmbeddingProvider : ISemanticEmbeddingP
         AddTextTokens(tokens, Path.GetDirectoryName(asset.SourcePath) ?? "", 1.0f);
         AddToken(tokens, asset.Format.ToLowerInvariant(), 2.5f);
         AddToken(tokens, asset.Codec.ToLowerInvariant(), 1.5f);
-        AddToken(tokens, asset.Width > asset.Height ? "landscape" : asset.Height > asset.Width ? "portrait" : "square", 2.0f);
+        AddToken(tokens, OrientationWord(asset), 2.0f);
         AddToken(tokens, $"rating-{asset.Rating}", asset.Rating is null ? 0.0f : 1.5f);
         foreach (var tag in asset.Tags)
             AddTextTokens(tokens, tag, 3.0f);
@@ -767,13 +767,20 @@ public sealed class DeterministicSemanticEmbeddingProvider : ISemanticEmbeddingP
         {
             Path.GetFileNameWithoutExtension(asset.SourcePath),
             asset.Format,
-            asset.Width > asset.Height ? "landscape" : asset.Height > asset.Width ? "portrait" : "square"
+            OrientationWord(asset)
         };
         parts.AddRange(asset.Tags);
         if (asset.Rating is not null)
             parts.Add($"rating-{asset.Rating}");
         return string.Join(" ", parts.Where(part => !string.IsNullOrWhiteSpace(part)));
     }
+
+    // Documents are cataloged without a size.
+    private static string OrientationWord(CatalogAssetRecord asset)
+        => asset.Width <= 0 || asset.Height <= 0 ? ""
+            : asset.Width > asset.Height ? "landscape"
+            : asset.Height > asset.Width ? "portrait"
+            : "square";
 
     private static void AddTextTokens(List<WeightedToken> tokens, string text, float weight)
     {

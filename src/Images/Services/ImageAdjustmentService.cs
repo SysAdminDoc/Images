@@ -128,7 +128,7 @@ public static class ImageAdjustmentService
         if (string.IsNullOrWhiteSpace(imagePath))
             throw new ArgumentException("An image path is required.", nameof(imagePath));
 
-        using var image = new MagickImage(imagePath);
+        using var image = MagickSafeReader.Read(imagePath);
         image.AutoOrient();
         if (maxEdge > 0)
         {
