@@ -1288,6 +1288,13 @@ public static class Strings
     public static string MainToastOpenDefaultFailed => Get(nameof(MainToastOpenDefaultFailed));
     public static string MainToastRenameFailed => Get(nameof(MainToastRenameFailed));
     public static string MainToastDeleteFailed => Get(nameof(MainToastDeleteFailed));
+    public static string DeleteQuarantineRecoveryTitle => Get(nameof(DeleteQuarantineRecoveryTitle));
+    public static string DeleteQuarantineRecoveryDetailFormat => Get(nameof(DeleteQuarantineRecoveryDetailFormat));
+    public static string DeleteQuarantinedCountFormat => Get(nameof(DeleteQuarantinedCountFormat));
+    public static string MainToastDeletedToQuarantineFormat => Get(nameof(MainToastDeletedToQuarantineFormat));
+    public static string MainToastDeleteQuarantineFailedFormat => Get(nameof(MainToastDeleteQuarantineFailedFormat));
+    public static string MainToastDeleteUndoneFormat => Get(nameof(MainToastDeleteUndoneFormat));
+    public static string MainToastDeleteUndoFailedFormat => Get(nameof(MainToastDeleteUndoFailedFormat));
     public static string MainToastRotationFailed => Get(nameof(MainToastRotationFailed));
     public static string MainToastExportFailed => Get(nameof(MainToastExportFailed));
     public static string MainToastFrameDragFailed => Get(nameof(MainToastFrameDragFailed));

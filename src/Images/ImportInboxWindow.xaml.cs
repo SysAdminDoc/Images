@@ -220,6 +220,7 @@ public partial class ImportInboxWindow : Window
         }
 
         var deleted = 0;
+        var quarantined = 0;
         var failed = 0;
         foreach (var row in selected)
         {
@@ -228,6 +229,10 @@ public partial class ImportInboxWindow : Window
             {
                 case RecycleBinDeleteStatus.Deleted:
                     deleted++;
+                    _rows.Remove(row);
+                    break;
+                case RecycleBinDeleteStatus.Quarantined:
+                    quarantined++;
                     _rows.Remove(row);
                     break;
                 case RecycleBinDeleteStatus.Canceled:
@@ -243,10 +248,11 @@ public partial class ImportInboxWindow : Window
         UpdateCounts();
         if (_rows.Count == 0)
             SetDetail(null);
+        var status = failed == 0
+            ? Strings.Format(nameof(Strings.ImportInboxRecycledFormat), deleted, Plural(deleted))
+            : Strings.Format(nameof(Strings.ImportInboxRecycledPartialFormat), deleted, Plural(deleted), failed);
         SetStatus(
-            failed == 0
-                ? Strings.Format(nameof(Strings.ImportInboxRecycledFormat), deleted, Plural(deleted))
-                : Strings.Format(nameof(Strings.ImportInboxRecycledPartialFormat), deleted, Plural(deleted), failed),
+            RecycleBinDeleteService.DescribeResult(status, deleted, quarantined, failed),
             failed == 0 ? ImportInboxStatus.Ready : ImportInboxStatus.Warning);
     }
 

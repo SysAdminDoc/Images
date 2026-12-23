@@ -189,7 +189,7 @@ public sealed class FileHealthScanService
                 batch,
                 System.IO.Path.GetFileNameWithoutExtension(finding.Path),
                 System.IO.Path.GetExtension(finding.Path));
-            File.Move(finding.Path, destination);
+            CompleteFileMove.Move(finding.Path, destination);
             var sidecars = SidecarCompanionFiles.TryMoveAlongside(finding.Path, destination);
             WriteManifest(batch, finding, destination);
             return FileHealthActionResult.Completed(finding.Path, destination, sidecars);

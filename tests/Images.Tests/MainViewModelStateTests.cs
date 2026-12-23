@@ -974,6 +974,72 @@ public sealed class MainViewModelStateTests
         });
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DeleteCommand_WithoutARecycleBin_NamesQuarantineAndUndoBringsTheFileBack(bool folderHasAnotherImage)
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var first = WritePng(temp.Path, "a.png");
+            var bytes = File.ReadAllBytes(first);
+            if (folderHasAnotherImage)
+                WritePng(temp.Path, "b.png");
+            var settings = CreateSettings(temp);
+            settings.SetBool(Keys.ConfirmRecycleBinDelete, false);
+            using var viewModel = new MainViewModel(
+                settings,
+                recycleBinDelete: new RecycleBinDeleteService(
+                    settings,
+                    sendToRecycleBin: path => throw new NoRecycleBinException(path)));
+
+            viewModel.OpenFile(first);
+            viewModel.DeleteCommand.Execute(null);
+            PumpUntil(() => !viewModel.IsOperationBusy, timeoutSeconds: 15);
+
+            Assert.False(File.Exists(first));
+            Assert.Equal("No Recycle Bin here, so a.png went to quarantine", viewModel.ToastMessage);
+            Assert.True(viewModel.HasToastUndo);
+
+            viewModel.ToastUndoCommand.Execute(null);
+            PumpUntil(() => viewModel.ToastMessage == "Restored a.png", timeoutSeconds: 15);
+
+            Assert.Equal(bytes, File.ReadAllBytes(first));
+            Assert.Equal(first, viewModel.CurrentPath);
+            Assert.False(viewModel.HasToastUndo);
+        });
+    }
+
+    [Fact]
+    public void DeleteCommand_WhenQuarantineFails_SaysTheFileIsStillThere()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var first = WritePng(temp.Path, "a.png");
+            WritePng(temp.Path, "b.png");
+            var settings = CreateSettings(temp);
+            settings.SetBool(Keys.ConfirmRecycleBinDelete, false);
+            using var viewModel = new MainViewModel(
+                settings,
+                recycleBinDelete: new RecycleBinDeleteService(
+                    settings,
+                    sendToRecycleBin: path => throw new NoRecycleBinException(path),
+                    quarantine: new DuplicateCleanupService(() => null)));
+
+            viewModel.OpenFile(first);
+            viewModel.DeleteCommand.Execute(null);
+
+            Assert.True(File.Exists(first));
+            Assert.Equal(first, viewModel.CurrentPath);
+            Assert.Equal(
+                "Could not delete a.png. There is no Recycle Bin here and quarantine failed, so the file is still in place.",
+                viewModel.ToastMessage);
+            Assert.False(viewModel.HasToastUndo);
+        });
+    }
+
     [Fact]
     public void DeleteCommand_WhenUserOptsOut_PersistsConfirmationPreference()
     {

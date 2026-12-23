@@ -271,6 +271,7 @@ public partial class DuplicateCleanupWindow : Window
         }
 
         var deleted = 0;
+        var quarantined = 0;
         var failed = 0;
         foreach (var path in paths)
         {
@@ -284,25 +285,30 @@ public partial class DuplicateCleanupWindow : Window
                         Strings.Format(nameof(Strings.DuplicateCleanupRecycleRecoveryDetailFormat), Path.GetFileName(path)));
                     deleted++;
                     break;
+                case RecycleBinDeleteStatus.Quarantined:
+                    quarantined++;
+                    break;
                 case RecycleBinDeleteStatus.Canceled:
-                    SetStatus(Strings.Format(nameof(Strings.DuplicateCleanupRecycleCanceledFormat), deleted, Plural(deleted)), CleanupStatus.Warning);
-                    if (deleted > 0 && finding is not null)
+                    SetStatus(Strings.Format(nameof(Strings.DuplicateCleanupRecycleCanceledFormat), deleted + quarantined, Plural(deleted + quarantined)), CleanupStatus.Warning);
+                    if (deleted + quarantined > 0 && finding is not null)
                         RemoveFinding(finding);
                     return;
                 case RecycleBinDeleteStatus.Failed:
+                case RecycleBinDeleteStatus.QuarantineFailed:
                 case RecycleBinDeleteStatus.Missing:
                     failed++;
                     break;
             }
         }
 
-        if (deleted > 0 && finding is not null)
+        if (deleted + quarantined > 0 && finding is not null)
             RemoveFinding(finding);
 
+        var status = failed > 0
+            ? Strings.Format(nameof(Strings.DuplicateCleanupRecyclePartialFormat), deleted, Plural(deleted), failed)
+            : Strings.Format(nameof(Strings.DuplicateCleanupRecycleSuccessFormat), deleted, Plural(deleted));
         SetStatus(
-            failed > 0
-                ? Strings.Format(nameof(Strings.DuplicateCleanupRecyclePartialFormat), deleted, Plural(deleted), failed)
-                : Strings.Format(nameof(Strings.DuplicateCleanupRecycleSuccessFormat), deleted, Plural(deleted)),
+            RecycleBinDeleteService.DescribeResult(status, deleted, quarantined, failed),
             failed > 0 ? CleanupStatus.Warning : CleanupStatus.Ready);
     }
 

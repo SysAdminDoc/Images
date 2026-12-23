@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -8,15 +9,21 @@ public sealed class RecycleBinDeleteService
     private readonly SettingsService _settings;
     private readonly Action<string> _sendToRecycleBin;
     private readonly Func<Window?, string, ConfirmDialog.ConfirmationResult> _confirmRecycleBinMove;
+    private readonly DuplicateCleanupService _quarantine;
+    private readonly RecoveryCenterService _recoveryCenter;
 
     public RecycleBinDeleteService(
         SettingsService settings,
         Action<string>? sendToRecycleBin = null,
-        Func<Window?, string, ConfirmDialog.ConfirmationResult>? confirmRecycleBinMove = null)
+        Func<Window?, string, ConfirmDialog.ConfirmationResult>? confirmRecycleBinMove = null,
+        DuplicateCleanupService? quarantine = null,
+        RecoveryCenterService? recoveryCenter = null)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
-        _sendToRecycleBin = sendToRecycleBin ?? SendToRecycleBin;
+        _sendToRecycleBin = sendToRecycleBin ?? (path => ShellRecycleBin.Send(path));
         _confirmRecycleBinMove = confirmRecycleBinMove ?? ConfirmDialog.ConfirmRecycleBinMove;
+        _quarantine = quarantine ?? new DuplicateCleanupService();
+        _recoveryCenter = recoveryCenter ?? new RecoveryCenterService();
     }
 
     public RecycleBinDeleteResult Delete(string path, Window? owner = null)
@@ -39,6 +46,10 @@ public sealed class RecycleBinDeleteService
             _sendToRecycleBin(path);
             return RecycleBinDeleteResult.Deleted(Path.GetFileName(path));
         }
+        catch (NoRecycleBinException)
+        {
+            return MoveToQuarantine(path);
+        }
         catch (OperationCanceledException)
         {
             return RecycleBinDeleteResult.Canceled();
@@ -49,22 +60,45 @@ public sealed class RecycleBinDeleteService
         }
     }
 
-    private static void SendToRecycleBin(string path)
+    /// <summary>Adds what went to quarantine to a window's own summary of a batch delete.</summary>
+    internal static string DescribeResult(string recycleSummary, int recycled, int quarantined, int failed)
     {
-        // ThrowException (not DoNothing): when the shell surfaces an error
-        // dialog (file locked, slow share) and the user cancels there,
-        // DeleteFile returns normally without deleting — reporting Deleted
-        // would remove a still-existing file from the navigator and log a
-        // phantom recovery record. The existence re-check covers any silent
-        // no-op path the shell doesn't signal.
-        Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(
-            path,
-            Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
-            Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin,
-            Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException);
+        if (quarantined == 0)
+            return recycleSummary;
 
-        if (File.Exists(path))
-            throw new OperationCanceledException("The file was not moved to the Recycle Bin.");
+        var quarantineSummary = Strings.Format(
+            nameof(Strings.DeleteQuarantinedCountFormat), quarantined, quarantined == 1 ? "" : "s");
+        return recycled == 0 && failed == 0 ? quarantineSummary : recycleSummary + " " + quarantineSummary;
+    }
+
+    private RecycleBinDeleteResult MoveToQuarantine(string path)
+    {
+        var fileName = Path.GetFileName(path);
+        DuplicateCleanupQuarantineResult result;
+        try
+        {
+            result = _quarantine.Quarantine([path]);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return RecycleBinDeleteResult.QuarantineFailed(fileName, ex.Message);
+        }
+
+        if (result.MovedCount == 0)
+        {
+            return RecycleBinDeleteResult.QuarantineFailed(
+                fileName,
+                result.Failed.Count > 0 ? result.Failed[0].Error : "Quarantine storage is not available.");
+        }
+
+        var moved = result.Moved[0];
+        var record = _recoveryCenter.RecordQuarantine(
+            moved.SourcePath,
+            moved.DestinationPath,
+            Strings.DeleteQuarantineRecoveryTitle,
+            Strings.Format(nameof(Strings.DeleteQuarantineRecoveryDetailFormat), fileName),
+            moved.Sidecars);
+        return RecycleBinDeleteResult.Quarantined(fileName, record.Id);
     }
 }
 
@@ -73,13 +107,20 @@ public enum RecycleBinDeleteStatus
     Deleted,
     Canceled,
     Missing,
-    Failed
+    Failed,
+
+    /// <summary>There is no Recycle Bin for the file, so it was moved to quarantine.</summary>
+    Quarantined,
+
+    /// <summary>There is no Recycle Bin and quarantine didn't work either. The file is still in place.</summary>
+    QuarantineFailed
 }
 
 public readonly record struct RecycleBinDeleteResult(
     RecycleBinDeleteStatus Status,
     string? FileName = null,
-    string? ErrorMessage = null)
+    string? ErrorMessage = null,
+    string? RecoveryRecordId = null)
 {
     public static RecycleBinDeleteResult Deleted(string fileName) =>
         new(RecycleBinDeleteStatus.Deleted, fileName);
@@ -92,4 +133,10 @@ public readonly record struct RecycleBinDeleteResult(
 
     public static RecycleBinDeleteResult Failed(string errorMessage) =>
         new(RecycleBinDeleteStatus.Failed, ErrorMessage: errorMessage);
+
+    public static RecycleBinDeleteResult Quarantined(string fileName, string recoveryRecordId) =>
+        new(RecycleBinDeleteStatus.Quarantined, fileName, RecoveryRecordId: recoveryRecordId);
+
+    public static RecycleBinDeleteResult QuarantineFailed(string fileName, string errorMessage) =>
+        new(RecycleBinDeleteStatus.QuarantineFailed, fileName, errorMessage);
 }

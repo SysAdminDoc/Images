@@ -4,6 +4,8 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Deleting a photo on a network share or any drive without a Recycle Bin no longer erases it. Images moves it to its own quarantine, shows an Undo button on the message, and lists the file in Recovery Center. Moves between drives also check that the original is gone before they report success.
+- The hint on the empty viewer wraps instead of losing its last word.
 - PDF, PS, EPS, AI and WPG files and comic archives are no longer opened just because they sit next to a photo you're viewing. Their tiles show the file type until you open them, and the page you opened becomes the thumbnail. The library catalog lists documents without rendering them.
 - SVG drawings can no longer pull in other files. Linked pictures on your PC, on a network share or on the web are skipped, and pictures stored inside the drawing still show.
 - Tiles for files that can't be read now show a warning mark instead of looking like they're still loading, and Images stops retrying them until the file changes.

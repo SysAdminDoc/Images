@@ -5829,6 +5829,27 @@ Details written to:
   <data name="MainToastDeleteFailed" xml:space="preserve">
     <value>[!!!!!!!!!!! Could not move this file to the Recycle Bin !!!!!!!!!!!]</value>
   </data>
+  <data name="DeleteQuarantineRecoveryTitle" xml:space="preserve">
+    <value>[!!!!!!!! Moved deleted image to quarantine !!!!!!!!]</value>
+  </data>
+  <data name="DeleteQuarantineRecoveryDetailFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!!!!!!!! Deleted {0} from a place without a Recycle Bin. The file is in quarantine. !!!!!!!!!!!!!!!!!!]</value>
+  </data>
+  <data name="DeleteQuarantinedCountFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!!!!!!!!!!!!!!!! Moved {0} file{1} to quarantine because there is no Recycle Bin there. Recovery Center can restore them. !!!!!!!!!!!!!!!!!!!!!!!!!!]</value>
+  </data>
+  <data name="MainToastDeletedToQuarantineFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!! No Recycle Bin here, so {0} went to quarantine !!!!!!!!!!!]</value>
+  </data>
+  <data name="MainToastDeleteQuarantineFailedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!!!!!!!!!!!!!!!! Could not delete {0}. There is no Recycle Bin here and quarantine failed, so the file is still in place. !!!!!!!!!!!!!!!!!!!!!!!!!!]</value>
+  </data>
+  <data name="MainToastDeleteUndoneFormat" xml:space="preserve">
+    <value>[!!! Restored {0} !!!]</value>
+  </data>
+  <data name="MainToastDeleteUndoFailedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!!!!!!!!!!! Could not restore {0}. It is still in quarantine, and Recovery Center can try again. !!!!!!!!!!!!!!!!!!!!!]</value>
+  </data>
   <data name="MainToastRotationFailed" xml:space="preserve">
     <value>[!!!!!!!! Rotation could not be applied !!!!!!!!]</value>
   </data>

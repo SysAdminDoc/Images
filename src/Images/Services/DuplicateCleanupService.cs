@@ -216,7 +216,7 @@ public sealed class DuplicateCleanupService
                 }
 
                 var destination = ResolveUniqueDestination(batch, System.IO.Path.GetFileName(path));
-                File.Move(path, destination);
+                CompleteFileMove.Move(path, destination);
                 var sidecars = SidecarCompanionFiles.TryMoveAlongside(path, destination);
                 moved.Add(new DuplicateCleanupMoveResult(path, destination, sidecars));
             }
@@ -498,7 +498,7 @@ public sealed class DuplicateCleanupService
         try
         {
             var manifest = new StringBuilder();
-            manifest.AppendLine("Images duplicate-cleanup quarantine");
+            manifest.AppendLine("Images quarantine");
             manifest.AppendLine("Created: " + DateTimeOffset.Now.ToString("O"));
             manifest.AppendLine();
 

@@ -159,8 +159,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _renameTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
         _renameTimer.Tick += (_, _) => { _renameTimer.Stop(); FlushPendingRename(); };
 
-        _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
-        _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); ToastMessage = null; };
+        _toastTimer = new DispatcherTimer { Interval = ToastDuration };
+        _toastTimer.Tick += (_, _) => DismissToast();
 
         _animationTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(100) };
         _animationTimer.Tick += (_, _) => AdvanceAnimationFromTimer();
@@ -277,6 +277,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         CommitRenameCommand = new RelayCommand(() => { _renameTimer.Stop(); FlushPendingRename(); }, () => !IsOperationBusy);
         CancelRenameCommand = new RelayCommand(CancelRenameEdit);
         UnlockExtensionCommand = new RelayCommand(() => IsExtensionUnlocked = !IsExtensionUnlocked);
+        ToastUndoCommand = new RelayCommand(UndoFromToast, () => HasToastUndo && !IsOperationBusy);
         UndoRenameCommand = new RelayCommand(p => UndoOne(p as RenameService.UndoEntry), p => p is RenameService.UndoEntry && !IsOperationBusy);
         AboutCommand = new RelayCommand(ShowAboutWindow);
         StartCompareCommand = new RelayCommand(StartCompareWithNext, () => CanStartCompareWithNext);
@@ -3952,12 +3953,31 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private ToastToneKind _toastTone = ToastToneKind.Info;
     public ToastToneKind ToastTone { get => _toastTone; private set => Set(ref _toastTone, value); }
 
-    private void Toast(string message)
+    private static readonly TimeSpan ToastDuration = TimeSpan.FromSeconds(2.5);
+    private static readonly TimeSpan UndoToastDuration = TimeSpan.FromSeconds(10);
+
+    private Action? _toastUndo;
+    public bool HasToastUndo => _toastUndo is not null;
+    public ICommand ToastUndoCommand { get; }
+
+    private void Toast(string message) => ToastWithUndo(message, null);
+
+    private void ToastWithUndo(string message, Action? undo)
     {
         ToastTone = InferToastTone(message);
         ToastMessage = message;
+        _toastUndo = undo;
+        Raise(nameof(HasToastUndo));
         _toastTimer.Stop();
+        _toastTimer.Interval = undo is null ? ToastDuration : UndoToastDuration;
         _toastTimer.Start();
+    }
+
+    private void UndoFromToast()
+    {
+        var undo = _toastUndo;
+        DismissToast();
+        undo?.Invoke();
     }
 
     private void ReportOperationFailure(Exception exception, string operation, string userMessage)
@@ -4006,6 +4026,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         _toastTimer.Stop();
         ToastMessage = null;
+        _toastUndo = null;
+        Raise(nameof(HasToastUndo));
     }
 
     /// <summary>View-facing toast helper so the code-behind doesn't have to reach through Set().</summary>
@@ -5420,6 +5442,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 _log.LogWarning("Recycle Bin delete failed for {Path}: {Error}", toDelete, result.ErrorMessage);
                 Toast(Strings.MainToastDeleteFailed);
                 return;
+            case RecycleBinDeleteStatus.QuarantineFailed:
+                _log.LogWarning("Quarantine failed for {Path}: {Error}", toDelete, result.ErrorMessage);
+                Toast(Strings.Format(nameof(Strings.MainToastDeleteQuarantineFailedFormat), result.FileName));
+                return;
+            case RecycleBinDeleteStatus.Quarantined:
+                _nav.RemovePath(toDelete);
+                ToastWithUndo(
+                    Strings.Format(nameof(Strings.MainToastDeletedToQuarantineFormat), result.FileName),
+                    () => RestoreDeleted(result));
+                AdvanceAfterRemovedCurrent();
+                return;
         }
 
         _nav.RemovePath(toDelete);
@@ -5429,6 +5462,20 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             $"Sent {Path.GetFileName(toDelete)} to the Windows Recycle Bin from the main viewer.");
         Toast($"Sent to Recycle Bin: {result.FileName}");
         AdvanceAfterRemovedCurrent();
+    }
+
+    private async void RestoreDeleted(RecycleBinDeleteResult deleted)
+    {
+        var restored = _recoveryCenter.Restore(deleted.RecoveryRecordId ?? "");
+        if (restored.Status != RecoveryRestoreStatus.Restored || restored.RestoredPath is null)
+        {
+            _log.LogWarning("Could not restore {File} from quarantine: {Message}", deleted.FileName, restored.Message);
+            Toast(Strings.Format(nameof(Strings.MainToastDeleteUndoFailedFormat), deleted.FileName));
+            return;
+        }
+
+        await OpenFileAsync(restored.RestoredPath);
+        Toast(Strings.Format(nameof(Strings.MainToastDeleteUndoneFormat), Path.GetFileName(restored.RestoredPath)));
     }
 
     private static Window? TryGetApplicationMainWindow()
