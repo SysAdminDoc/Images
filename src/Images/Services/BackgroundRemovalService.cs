@@ -54,11 +54,9 @@ public static class BackgroundRemovalService
         string modelPath,
         bool returnMaskOnly)
     {
-        CodecRuntime.Configure();
-        using var sourceImage = new MagickImage();
-        using var stream = new FileStream(imagePath, FileMode.Open, FileAccess.Read,
-            FileShare.ReadWrite | FileShare.Delete);
-        sourceImage.Read(stream, new MagickReadSettings { FrameIndex = 0, FrameCount = 1 });
+        using var sourceImage = MagickSafeReader.Read(
+            imagePath,
+            new MagickReadSettings { FrameIndex = 0, FrameCount = 1 });
 
         var origWidth = (int)sourceImage.Width;
         var origHeight = (int)sourceImage.Height;

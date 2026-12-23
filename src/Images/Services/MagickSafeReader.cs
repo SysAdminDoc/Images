@@ -9,6 +9,8 @@ namespace Images.Services;
 /// in-process MSVG coder so disabling all external delegates does not silently route it through
 /// Inkscape; gzip-wrapped SVGZ is decompressed in managed code before that same coder is used.
 /// Every SVG goes through <see cref="SvgSanitizer"/> first, so read files here and never by name.
+/// Files are read as streams, which hides their name from ImageMagick. Formats it can't tell from
+/// their content need the extension passed along as a hint: see <see cref="Decode"/>.
 /// </summary>
 public static class MagickSafeReader
 {
@@ -69,10 +71,14 @@ public static class MagickSafeReader
         try
         {
             using var stream = OpenSharedRead(path);
-            if (settings is null)
-                image.Ping(stream);
-            else
-                image.Ping(stream, settings);
+            Decode(stream, Path.GetExtension(path), settings, named =>
+            {
+                if (named is null)
+                    image.Ping(stream);
+                else
+                    image.Ping(stream, named);
+                return image;
+            });
             return image;
         }
         catch
@@ -102,9 +108,9 @@ public static class MagickSafeReader
         }
 
         using var stream = OpenSharedRead(path);
-        return settings is null
+        return Decode(stream, Path.GetExtension(path), settings, named => named is null
             ? new MagickImageCollection(stream)
-            : new MagickImageCollection(stream, settings);
+            : new MagickImageCollection(stream, named));
     }
 
     public static MagickImageCollection ReadCollection(byte[] bytes, MagickReadSettings? settings = null)
@@ -126,10 +132,79 @@ public static class MagickSafeReader
         if (IsSvg(path)) return 1;
 
         using var stream = OpenSharedRead(path);
-        var frames = settings is null
-            ? MagickImageInfo.ReadCollection(stream)
-            : MagickImageInfo.ReadCollection(stream, settings);
-        return Math.Max(1, frames.Count());
+        return Decode(stream, Path.GetExtension(path), settings, named =>
+        {
+            var frames = named is null
+                ? MagickImageInfo.ReadCollection(stream)
+                : MagickImageInfo.ReadCollection(stream, named);
+            return Math.Max(1, frames.Count());
+        });
+    }
+
+    /// <summary>
+    /// Runs a stream decode and supplies the format the extension stands for when the content
+    /// isn't enough. Camera RAW is tried by extension first: most RAW files are TIFF containers,
+    /// so content alone picks the TIFF decoder, which fails or returns the small preview. Every
+    /// other format trusts the content and falls back to the extension only when nothing matched
+    /// (ICO, CUR, TGA, PICT, SIXEL and similar have no signature).
+    /// </summary>
+    private static T Decode<T>(
+        Stream stream,
+        string extension,
+        MagickReadSettings? settings,
+        Func<MagickReadSettings?, T> decode)
+    {
+        var format = FormatFromExtension(extension);
+        if (format is null || !stream.CanSeek)
+            return decode(settings);
+
+        var start = stream.Position;
+        var extensionFirst = SupportedImageFormats.IsRawExtension(extension);
+        try
+        {
+            return extensionFirst ? DecodeAs(format.Value) : decode(settings);
+        }
+        catch (MagickException ex) when (extensionFirst || ex is MagickMissingDelegateErrorException)
+        {
+            stream.Position = start;
+            return extensionFirst ? decode(settings) : DecodeAs(format.Value);
+        }
+
+        T DecodeAs(MagickFormat named)
+        {
+            var hinted = settings ?? new MagickReadSettings();
+            var original = hinted.Format;
+            hinted.Format = named;
+            try
+            {
+                return decode(hinted);
+            }
+            finally
+            {
+                hinted.Format = original;
+            }
+        }
+    }
+
+    private static MagickFormat? FormatFromExtension(string extension)
+    {
+        var normalized = NormalizeExtension(extension);
+        if (!SupportedImageFormats.IsSupportedExtension(normalized) ||
+            SupportedImageFormats.RequiresGhostscriptExtension(normalized) ||
+            SupportedImageFormats.IsArchiveExtension(normalized))
+            return null;
+
+        return normalized.ToLowerInvariant() switch
+        {
+            ".targa" => MagickFormat.Tga,
+            ".six" => MagickFormat.Sixel,
+            ".pct" => MagickFormat.Pict,
+            ".g3" or ".g4" => MagickFormat.Fax,
+            var known when Enum.TryParse<MagickFormat>(known[1..], ignoreCase: true, out var format) => format,
+            // RAW extensions without a coder of their own share LibRaw, which reads the content.
+            var raw when SupportedImageFormats.IsRawExtension(raw) => MagickFormat.Dng,
+            _ => null
+        };
     }
 
     internal static FileStream OpenSharedRead(string path)
@@ -149,10 +224,14 @@ public static class MagickSafeReader
     {
         if (!IsSvgExtension(extension))
         {
-            if (settings is null)
-                image.Read(stream);
-            else
-                image.Read(stream, settings);
+            Decode(stream, extension, settings, named =>
+            {
+                if (named is null)
+                    image.Read(stream);
+                else
+                    image.Read(stream, named);
+                return image;
+            });
             return;
         }
 

@@ -84,6 +84,10 @@ public static class SupportedImageFormats
         DocumentPreviewExtensions,
         StringComparer.OrdinalIgnoreCase);
 
+    private static readonly HashSet<string> RawExtensionSet = new(
+        RawExtensions,
+        StringComparer.OrdinalIgnoreCase);
+
     private static readonly HashSet<string> CropWritableRasterExtensionSet = new(
         CropWritableRasterExtensions,
         StringComparer.OrdinalIgnoreCase);
@@ -122,6 +126,9 @@ public static class SupportedImageFormats
 
     public static bool IsArchiveExtension(string extension)
         => ArchiveExtensions.Contains(Normalize(extension), StringComparer.OrdinalIgnoreCase);
+
+    public static bool IsRawExtension(string extension)
+        => RawExtensionSet.Contains(Normalize(extension));
 
     public static bool IsCropWritableRaster(string path)
         => CropWritableRasterExtensionSet.Contains(Path.GetExtension(path));

@@ -1239,7 +1239,7 @@ public sealed class CatalogService
         var heldType = SupportedImageFormats.IsArchive(info.FullName)
             ? null
             : BackgroundDecodePolicy.GetHeldType(info.FullName);
-        using var image = heldType is null ? PingHeader(info) : null;
+        using var image = heldType is null ? MagickSafeReader.Ping(info.FullName) : null;
         var sidecar = ReadSidecarState(info.FullName);
 
         var palette = image is null ? null : TryExtractPalette(info.FullName);
@@ -1267,25 +1267,6 @@ public sealed class CatalogService
             palette,
             exif,
             perceptualHash);
-    }
-
-    private static MagickImage PingHeader(FileInfo info)
-    {
-        if (MagickSafeReader.IsSvg(info.FullName))
-            return MagickSafeReader.Ping(info.FullName);
-
-        CodecRuntime.Configure();
-        var image = new MagickImage();
-        try
-        {
-            image.Ping(info);
-            return image;
-        }
-        catch
-        {
-            image.Dispose();
-            throw;
-        }
     }
 
     private static string? TryExtractPalette(string path)

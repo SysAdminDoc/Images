@@ -24,11 +24,8 @@ public static class ImageMetadataService
 
         try
         {
-            CodecRuntime.Configure();
-
             using var stream = OpenSharedRead(path);
-            using var image = new MagickImage();
-            image.Ping(stream, new MagickReadSettings
+            using var image = MagickSafeReader.Ping(path, new MagickReadSettings
             {
                 FrameIndex = 0,
                 FrameCount = 1,

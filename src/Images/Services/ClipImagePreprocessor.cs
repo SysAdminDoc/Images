@@ -36,13 +36,9 @@ public sealed class ClipImagePreprocessor
 
     public float[] Preprocess(string imagePath)
     {
-        CodecRuntime.Configure();
-        using var image = new MagickImage();
-        var settings = new MagickReadSettings { FrameIndex = 0, FrameCount = 1 };
-
-        using var stream = new FileStream(imagePath, FileMode.Open, FileAccess.Read,
-            FileShare.ReadWrite | FileShare.Delete);
-        image.Read(stream, settings);
+        using var image = MagickSafeReader.Read(
+            imagePath,
+            new MagickReadSettings { FrameIndex = 0, FrameCount = 1 });
 
         return PreprocessImage(image);
     }
