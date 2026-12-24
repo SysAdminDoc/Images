@@ -49,13 +49,13 @@ public sealed class InPlaceImageFileTests
         var moreFramesThanTheDecoderLists = Path.Combine(temp.Path, "long.gif");
         using (var frames = new MagickImageCollection())
         {
-            for (var i = 0; i < MagickSecurityPolicy.ListLengthLimit - 2; i++)
+            for (var i = 0; i < 2; i++)
                 frames.Add(new MagickImage(i % 2 == 0 ? MagickColors.Red : MagickColors.Blue, 2, 2));
             using var stream = File.Create(moreFramesThanTheDecoderLists);
             frames.Write(stream, MagickFormat.Gif);
         }
 
-        RepeatFrames(moreFramesThanTheDecoderLists);
+        RepeatFrames(moreFramesThanTheDecoderLists, times: MagickSecurityPolicy.ListLengthLimit / 2);
 
         Assert.Equal(FrameLayout.Other, InPlaceImageFile.Inspect(MultiFrameSamples.WriteAnimatedPng(temp.Path, "moving.png")));
         Assert.Equal(FrameLayout.Other, InPlaceImageFile.Inspect(MultiFrameSamples.WriteLayeredTiff(temp.Path, "layers.tif")));
@@ -541,10 +541,11 @@ public sealed class InPlaceImageFileTests
     }
 
     // Repeats the picture data of a GIF until it holds more frames than the decoder lists.
-    private static void RepeatFrames(string path)
+    private static void RepeatFrames(string path, int times)
     {
         var gif = File.ReadAllBytes(path);
         var firstFrame = gif.AsSpan().IndexOf((ReadOnlySpan<byte>)[0x21, 0xF9, 0x04]);
-        File.WriteAllBytes(path, [.. gif[..^1], .. gif[firstFrame..^1], .. gif[^1..]]);
+        var frames = gif[firstFrame..^1];
+        File.WriteAllBytes(path, [.. gif[..^1], .. Enumerable.Repeat(frames, times).SelectMany(block => block), .. gif[^1..]]);
     }
 }

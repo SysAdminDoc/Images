@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Animated GIFs and WebPs with more than 127 frames play in full. One too large for memory shows its first frame and says how many frames it has.
 - A damaged or half-synced edit file is kept as a .bak copy before Images starts a new one, and one that another program has open isn't touched. Both used to lose the edit history.
 - A privacy reset keeps the tag aliases and parent tags you typed in, since Images can't rebuild them, and asks separately before deleting them. Email drafts no longer show the photo's folder path, which gave away your Windows user name.
 - Comic book archives (CBZ, CBR, CB7) built to hang the reader or make it ask for gigabytes of memory now stop with an error right away. SQLite, SkiaSharp, Windows ML and the archive library are on their current releases.

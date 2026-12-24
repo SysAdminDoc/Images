@@ -20,7 +20,9 @@ public static class MagickSecurityPolicy
     public const int DimensionLimitPixels = 32768;
     public const ulong AreaLimitPixels = 1_000_000_000;
     public const int RenderDimensionLimitPixels = 30000;
-    public const int ListLengthLimit = 128;
+    // A backstop against files made of countless tiny frames. What an animation may need in memory is
+    // checked against the memory limit before it's decoded.
+    public const int ListLengthLimit = 10_000;
     public const int TimeLimitSeconds = 120;
     public const int ThreadLimit = 1;
     // Keep this list explicit and reviewable. It is intentionally narrower than every coder

@@ -142,6 +142,23 @@ public static class MagickSafeReader
             : new MagickImageCollection(stream, settings));
     }
 
+    /// <summary>Reads the size of every frame without decoding the pictures.</summary>
+    internal static MagickImageCollection PingCollection(byte[] bytes)
+    {
+        CodecRuntime.Configure();
+        var frames = new MagickImageCollection();
+        try
+        {
+            frames.Ping(bytes);
+            return frames;
+        }
+        catch
+        {
+            frames.Dispose();
+            throw;
+        }
+    }
+
     // The WebP decoder skips the tags when it only reads the header.
     private static void AddWebPExif(MagickImage image, Stream stream)
     {

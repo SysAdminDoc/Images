@@ -234,4 +234,21 @@ public sealed class ImageLoaderTests
         var embedded = Assert.IsAssignableFrom<IColorProfile>(image.GetColorProfile());
         Assert.False(embedded.ToByteArray().AsSpan().SequenceEqual(sourceBytes));
     }
+
+    [Fact]
+    public void LoadRasterBytes_PlaysAnAnimationLongerThan128Frames()
+    {
+        byte[] gif;
+        using (var frames = new MagickImageCollection())
+        {
+            for (var i = 0; i < 200; i++)
+                frames.Add(new MagickImage(i % 2 == 0 ? MagickColors.Red : MagickColors.Blue, 4, 4) { AnimationDelay = 5 });
+            gif = frames.ToByteArray(MagickFormat.Gif);
+        }
+
+        var result = ImageLoader.LoadRasterBytes(gif, "long.gif", ".gif");
+
+        Assert.Equal(200, result.Animation?.Frames.Count);
+        Assert.Equal(0, result.UnplayedFrameCount);
+    }
 }

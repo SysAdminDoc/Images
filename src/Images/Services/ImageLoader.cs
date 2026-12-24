@@ -39,6 +39,9 @@ public static class ImageLoader
     {
         /// <summary>What the file holds, for the formats that can be edited in place.</summary>
         public FrameLayout FrameLayout { get; init; } = FrameLayout.Single;
+
+        /// <summary>How many frames an animation has that's too large to play, or 0.</summary>
+        public int UnplayedFrameCount { get; init; }
     }
 
     // Extensions worth probing for animated content. Pure-photo formats (JPEG, RAW, etc.) skip the
@@ -189,10 +192,21 @@ public static class ImageLoader
         // multi-frame GIF / animated WebP / APNG, return the full sequence so the canvas can play it.
         if (AnimatedExtensions.Contains(extension))
         {
-            var animated = TryLoadAnimated(bytes);
+            var animated = TryLoadAnimated(bytes, out var unplayedFrameCount);
             if (animated is not null) return animated;
+            if (unplayedFrameCount > 0)
+                return LoadStillRasterBytes(bytes, displayName, extension, wicSecurityStatus) with { UnplayedFrameCount = unplayedFrameCount };
         }
 
+        return LoadStillRasterBytes(bytes, displayName, extension, wicSecurityStatus);
+    }
+
+    private static LoadResult LoadStillRasterBytes(
+        byte[] bytes,
+        string displayName,
+        string extension,
+        WicJpegSecurityStatus? wicSecurityStatus)
+    {
         if (ToneMapService.ShouldProbe(bytes, extension))
         {
             var toneMapped = TryLoadToneMapped(bytes, displayName, extension);
@@ -728,11 +742,28 @@ public static class ImageLoader
     /// Attempts to decode a multi-frame animation from <paramref name="bytes"/> using
     /// <see cref="MagickImageCollection"/>. Returns null on any failure or when the collection
     /// has fewer than two frames (so plain single-frame GIFs/PNGs take the fast WIC path).
+    /// <paramref name="unplayedFrameCount"/> is set when the frames are there but don't fit in memory.
     /// </summary>
-    private static LoadResult? TryLoadAnimated(byte[] bytes)
+    private static LoadResult? TryLoadAnimated(byte[] bytes, out int unplayedFrameCount)
     {
+        var frameCount = 0;
+        unplayedFrameCount = 0;
         try
         {
+            using (var headers = MagickSafeReader.PingCollection(bytes))
+            {
+                if (headers.Count < 2) return null;
+
+                // Every frame is drawn on the full canvas, whatever its own size.
+                frameCount = headers.Count;
+                var canvas = headers.Max(frame => Math.Max((ulong)frame.Page.Width * frame.Page.Height, (ulong)frame.Width * frame.Height));
+                if (canvas * 4 * (ulong)frameCount > MagickSecurityPolicy.MemoryLimitBytes)
+                {
+                    unplayedFrameCount = frameCount;
+                    return null;
+                }
+            }
+
             using var collection = MagickSafeReader.ReadCollection(bytes);
             if (collection.Count < 2) return null;
 
@@ -788,6 +819,11 @@ public static class ImageLoader
                 firstHeight,
                 WithColorManagementStatus($"Magick.NET (animated, {frames.Count} frames)", colorTarget),
                 seq);
+        }
+        catch (MagickResourceLimitErrorException)
+        {
+            unplayedFrameCount = frameCount > 0 ? frameCount : MagickSecurityPolicy.ListLengthLimit;
+            return null;
         }
         // Missing codec / unknown format / corrupt header — fall back to the regular single-image path.
         catch (MagickException)
