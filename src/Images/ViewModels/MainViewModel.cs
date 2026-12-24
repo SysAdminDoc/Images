@@ -5573,9 +5573,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 StringComparison.Ordinal);
 
             RenameStatus = conflicted ? RenameStatusKind.Conflict : RenameStatusKind.Saved;
-            Toast(conflicted
-                ? $"Saved as {Path.GetFileName(newPath)} (name taken)"
-                : $"Renamed → {Path.GetFileName(newPath)}");
+            // The Recent renames list is hidden, so the toast is where a rename gets undone.
+            var undo = RecentRenames.FirstOrDefault(entry =>
+                string.Equals(entry.ToPath, newPath, StringComparison.OrdinalIgnoreCase));
+            ToastWithUndo(
+                conflicted
+                    ? $"Saved as {Path.GetFileName(newPath)} (name taken)"
+                    : $"Renamed → {Path.GetFileName(newPath)}",
+                undo is null ? null : () => UndoOne(undo));
 
             if (conflicted)
             {

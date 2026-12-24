@@ -1224,6 +1224,31 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
+    public void Rename_CanBeUndoneFromItsToast()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var source = WritePng(temp.Path, "photo.png");
+            var target = Path.Combine(temp.Path, "renamed.png");
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+
+            viewModel.OpenFile(source);
+            viewModel.EditableStem = "renamed";
+            viewModel.FlushPendingRename();
+            Assert.Equal(target, viewModel.CurrentPath);
+            Assert.True(viewModel.HasToastUndo);
+
+            viewModel.ToastUndoCommand.Execute(null);
+
+            Assert.Equal(source, viewModel.CurrentPath);
+            Assert.True(File.Exists(source));
+            Assert.False(File.Exists(target));
+            Assert.Equal("photo", viewModel.EditableStem);
+        });
+    }
+
+    [Fact]
     public void EditableStemChange_CommitsRenameAfterDebounce()
     {
         RunOnSta(() =>
