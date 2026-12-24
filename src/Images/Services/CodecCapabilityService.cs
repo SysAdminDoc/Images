@@ -85,6 +85,15 @@ public static class CodecCapabilityService
 
         /// <summary>Decoders compiled into Magick.Native and their reviewed floors.</summary>
         public IReadOnlyList<DecoderVersion> Decoders { get; init; } = [];
+
+        /// <summary>OS build with its update revision.</summary>
+        public string? OsBuild { get; init; }
+
+        /// <summary>WindowsCodecs.dll file version, or null when it could not be read.</summary>
+        public Version? WindowsCodecsVersion { get; init; }
+
+        /// <summary>Installed Microsoft Store codec extensions and their reviewed floors.</summary>
+        public IReadOnlyList<WindowsCodecPackage> WindowsCodecPackages { get; init; } = [];
     }
 
     public static string BuildOverviewText()
@@ -162,7 +171,21 @@ public static class CodecCapabilityService
         {
             GhostscriptRejection = status.GhostscriptRejection,
             Decoders = NativeRuntimeVersionService.Decoders,
+            OsBuild = WindowsCodecInventory.OsBuild(),
+            WindowsCodecsVersion = WicJpegSecurityPolicy.Current.FileVersion,
+            WindowsCodecPackages = WindowsCodecInventory.Current,
         };
+    }
+
+    internal static string WindowsCodecsVersionText(RuntimeProvenance provenance)
+    {
+        var parts = new List<string>
+        {
+            $"OS build {provenance.OsBuild ?? "unknown"}",
+            $"WindowsCodecs.dll {provenance.WindowsCodecsVersion?.ToString() ?? "unknown"}"
+        };
+        parts.AddRange(provenance.WindowsCodecPackages.Select(package => $"{package.DisplayName} {package.Summary}"));
+        return string.Join("; ", parts);
     }
 
     internal static string DecoderAdvisoryStatus(IReadOnlyList<DecoderVersion> decoders)
@@ -244,6 +267,16 @@ public static class CodecCapabilityService
                 Sha256: null,
                 AdvisoryStatus: DecoderAdvisoryStatus(provenance.Decoders),
                 Action: "Raise a floor whenever a Magick.NET update moves a library, and check its advisories at each release."),
+
+            new(
+                Name: "Windows codec extensions",
+                Kind: "OS runtime",
+                Source: "Local package catalog (PackageManager) and WindowsCodecs.dll; Microsoft Security Response Center advisories",
+                Version: WindowsCodecsVersionText(provenance),
+                Path: null,
+                Sha256: null,
+                AdvisoryStatus: WindowsCodecInventory.AdvisoryStatus(provenance.WindowsCodecPackages),
+                Action: "Keep Windows Update current and update Store codec extensions from Microsoft Store > Library > Get updates."),
 
             new(
                 Name: "SharpCompress",
@@ -485,6 +518,10 @@ public static class CodecCapabilityService
         if (provenance.C2paToolSha256 is not null)
             sb.AppendLine($"- c2patool SHA-256: {provenance.C2paToolSha256}");
         sb.AppendLine($"- JXL WIC codec: {(IsJxlWicAvailable() ? "installed (native decode preferred)" : "not installed (Magick.NET fallback)")}");
+        sb.AppendLine($"- OS build: {provenance.OsBuild ?? "unknown"}");
+        sb.AppendLine($"- WindowsCodecs.dll: {provenance.WindowsCodecsVersion?.ToString() ?? "unknown"}");
+        foreach (var package in provenance.WindowsCodecPackages)
+            sb.AppendLine($"- {package.DisplayName}: {package.Summary}");
         sb.AppendLine($"- Windows ML / ONNX Runtime: {GetOnnxRuntimeVersion()} ({OnnxRuntimeService.ProviderDetail})");
         sb.AppendLine();
 

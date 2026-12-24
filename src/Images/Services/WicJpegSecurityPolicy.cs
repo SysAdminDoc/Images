@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
+using Microsoft.Win32;
 
 namespace Images.Services;
 
@@ -89,5 +91,112 @@ internal static class WicJpegSecurityPolicy
         {
             return Evaluate(null, ex.Message);
         }
+    }
+}
+
+public sealed record WindowsCodecPackage(
+    string DisplayName,
+    Version? Installed,
+    Version? Minimum,
+    string? Error = null)
+{
+    internal bool NeedsUpdate => Installed is not null && Minimum is not null && Installed < Minimum;
+
+    internal string Summary => Error is not null
+        ? "could not be read"
+        : Installed is null
+            ? "not installed"
+            : NeedsUpdate
+                ? $"{Installed} (older than {Minimum}; update it from the Microsoft Store)"
+                : Installed.ToString();
+}
+
+/// <summary>
+/// The Microsoft Store extensions Windows decodes RAW, HEIF, HEVC, AV1, WebP and JPEG XL with.
+/// Their versions come from the local package catalog for the current user; nothing is fetched.
+/// </summary>
+internal static class WindowsCodecInventory
+{
+    private const string MicrosoftPublisherId = "8wekyb3d8bbwe";
+
+    internal static readonly IReadOnlyList<(string DisplayName, string[] PackageNames, Version? Minimum)> Known =
+    [
+        // CVE-2026-96943 and CVE-2026-96202 were fixed in Raw Image Extension 2.5.35.0.
+        ("Raw Image Extension", ["Microsoft.RawImageExtension"], new Version(2, 5, 35, 0)),
+        ("HEIF Image Extensions", ["Microsoft.HEIFImageExtension"], null),
+        ("HEVC Video Extensions", ["Microsoft.HEVCVideoExtension", "Microsoft.HEVCVideoExtensions"], null),
+        ("AV1 Video Extension", ["Microsoft.AV1VideoExtension"], null),
+        ("WebP Image Extensions", ["Microsoft.WebpImageExtension"], null),
+        ("JPEG XL Image Extension", ["Microsoft.JPEG-XLImageExtension"], null),
+    ];
+
+    private static readonly Lazy<IReadOnlyList<WindowsCodecPackage>> CurrentPackages =
+        new(() => Evaluate(FindInstalledVersion));
+
+    internal static IReadOnlyList<WindowsCodecPackage> Current => CurrentPackages.Value;
+
+    internal static IReadOnlyList<WindowsCodecPackage> Evaluate(Func<string, Version?> findVersion)
+    {
+        var packages = new List<WindowsCodecPackage>(Known.Count);
+        foreach (var (displayName, packageNames, minimum) in Known)
+        {
+            try
+            {
+                var installed = packageNames.Select(findVersion).Where(version => version is not null).Max();
+                packages.Add(new WindowsCodecPackage(displayName, installed, minimum));
+            }
+            catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or InvalidOperationException or
+                                           TypeLoadException or PlatformNotSupportedException or ArgumentException)
+            {
+                packages.Add(new WindowsCodecPackage(displayName, null, minimum, ex.Message));
+            }
+        }
+
+        return packages;
+    }
+
+    internal static string AdvisoryStatus(IReadOnlyList<WindowsCodecPackage> packages)
+    {
+        var stale = packages.Where(package => package.NeedsUpdate).ToArray();
+        if (stale.Length > 0)
+        {
+            return "Update needed: " + string.Join(", ", stale.Select(package => $"{package.DisplayName} {package.Installed} is older than {package.Minimum}")) +
+                   ". Update it from the Microsoft Store (Library > Get updates).";
+        }
+
+        return packages.Any(package => package.Error is not null)
+            ? "Needs review: some extension versions could not be read."
+            : "OK: no installed extension is below a reviewed floor. Windows Update services the built-in codecs.";
+    }
+
+    /// <summary>OS build with its update revision, such as 26100.4946.</summary>
+    internal static string OsBuild()
+    {
+        var build = Environment.OSVersion.Version.Build;
+        try
+        {
+            return Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "UBR", null) is int ubr
+                ? $"{build}.{ubr}"
+                : build.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or IOException or UnauthorizedAccessException)
+        {
+            return build.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+    }
+
+    private static Version? FindInstalledVersion(string packageName)
+    {
+        Version? best = null;
+        var manager = new Windows.Management.Deployment.PackageManager();
+        foreach (var package in manager.FindPackagesForUser(string.Empty, packageName + "_" + MicrosoftPublisherId))
+        {
+            var id = package.Id.Version;
+            var version = new Version(id.Major, id.Minor, id.Build, id.Revision);
+            if (best is null || version > best)
+                best = version;
+        }
+
+        return best;
     }
 }

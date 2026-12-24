@@ -108,6 +108,7 @@ public static class CliReport
         sb.AppendLine("Environment");
         sb.AppendLine($"- .NET runtime:      {provenance.Runtime}");
         sb.AppendLine($"- Operating system:  {provenance.OperatingSystem}");
+        sb.AppendLine($"- OS build:          {provenance.OsBuild ?? "unknown"}");
         sb.AppendLine($"- Process arch:      {provenance.ProcessArchitecture}");
         sb.AppendLine($"- OS arch:           {RuntimeInformation.OSArchitecture}");
         sb.AppendLine($"- Processor count:   {Environment.ProcessorCount}");
@@ -145,6 +146,13 @@ public static class CliReport
             sb.AppendLine($"- jpegtran ver:      {provenance.JpegTranVersion}");
         if (provenance.JpegTranSha256 is not null)
             sb.AppendLine($"- jpegtran hash:     sha256:{provenance.JpegTranSha256}");
+        sb.AppendLine();
+
+        sb.AppendLine("Windows codecs");
+        sb.AppendLine($"- WindowsCodecs.dll: {provenance.WindowsCodecsVersion?.ToString() ?? "unknown"}");
+        foreach (var package in provenance.WindowsCodecPackages)
+            sb.AppendLine($"- {package.DisplayName}: {package.Summary}");
+        sb.AppendLine($"- Advisory:          {WindowsCodecInventory.AdvisoryStatus(provenance.WindowsCodecPackages)}");
         sb.AppendLine();
 
         CodecCapabilityService.AppendDependencyProvenance(

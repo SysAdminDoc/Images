@@ -5,6 +5,41 @@ namespace Images.Tests;
 public sealed class CodecCapabilityServiceTests
 {
     [Fact]
+    public void WindowsCodecInventory_MarksARawExtensionBelowTheFixedRelease()
+    {
+        var versions = new Dictionary<string, Version>
+        {
+            ["Microsoft.RawImageExtension"] = new(2, 5, 34, 0),
+            ["Microsoft.HEVCVideoExtensions"] = new(2, 2, 9, 0),
+            ["Microsoft.WebpImageExtension"] = new(1, 2, 47, 0),
+        };
+
+        var packages = WindowsCodecInventory.Evaluate(name => versions.GetValueOrDefault(name));
+        var advisory = WindowsCodecInventory.AdvisoryStatus(packages);
+
+        var raw = Assert.Single(packages, package => package.DisplayName == "Raw Image Extension");
+        Assert.True(raw.NeedsUpdate);
+        Assert.Contains("Microsoft Store", raw.Summary, StringComparison.Ordinal);
+        Assert.StartsWith("Update needed: Raw Image Extension 2.5.34.0 is older than 2.5.35.0", advisory, StringComparison.Ordinal);
+        Assert.Equal("2.2.9.0", Assert.Single(packages, package => package.DisplayName == "HEVC Video Extensions").Summary);
+        Assert.Equal("not installed", Assert.Single(packages, package => package.DisplayName == "AV1 Video Extension").Summary);
+
+        versions["Microsoft.RawImageExtension"] = new(2, 5, 35, 0);
+        Assert.StartsWith("OK:", WindowsCodecInventory.AdvisoryStatus(WindowsCodecInventory.Evaluate(name => versions.GetValueOrDefault(name))), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SystemInfo_ListsTheOsBuildAndEveryStoreCodecExtension()
+    {
+        var info = CliReport.BuildSystemInfo();
+
+        Assert.Contains("- OS build:", info, StringComparison.Ordinal);
+        Assert.Contains("- WindowsCodecs.dll:", info, StringComparison.Ordinal);
+        foreach (var (displayName, _, _) in WindowsCodecInventory.Known)
+            Assert.Contains($"- {displayName}:", info, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void BuildDependencyProvenanceRows_IncludesRuntimeNuGetAndModelStatus()
     {
         var rows = CodecCapabilityService.BuildDependencyProvenanceRows(
