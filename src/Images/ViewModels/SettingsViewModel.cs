@@ -200,6 +200,24 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool HdrOcioView
+    {
+        get => _settings.GetBool(Keys.HdrOcioView, false);
+        set
+        {
+            _settings.SetBool(Keys.HdrOcioView, value);
+            // The main window re-decodes the open picture when settings close.
+            ToneMapService.ViewTransformEnabled = value;
+            Raise(nameof(HdrOcioView));
+            if (!value)
+                SetStatus(Strings.SettingsHdrViewOffStatus, SettingsStatusToneKind.Success);
+            else if (ToneMapService.ViewTransform is not null)
+                SetStatus(Strings.SettingsHdrViewOnStatus, SettingsStatusToneKind.Success);
+            else
+                SetStatus(Strings.SettingsHdrViewMissingStatus, SettingsStatusToneKind.Warning);
+        }
+    }
+
     // ---- File changes ----
 
     public IReadOnlyList<ThemeOption> AvailableWritebackBackupModes { get; } =
@@ -996,6 +1014,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Raise(nameof(ArchiveContinuousMode));
         WholeSlideService.Enabled = _settings.GetBool(Keys.WholeSlideImages, false);
         Raise(nameof(WholeSlideImages));
+        ToneMapService.ViewTransformEnabled = _settings.GetBool(Keys.HdrOcioView, false);
+        Raise(nameof(HdrOcioView));
         RefreshShortcutRows();
     }
 

@@ -204,6 +204,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ImageLoader.HdrToneMapOperator = ToneMapService.ParseOperator(
             _settings.GetString(Keys.HdrToneMapOperator, ToneMapOperator.Reinhard.ToString()));
         WholeSlideService.Enabled = _wholeSlidesListed = _settings.GetBool(Keys.WholeSlideImages, false);
+        ToneMapService.ViewTransformEnabled = _hdrOcioViewApplied = _settings.GetBool(Keys.HdrOcioView, false);
         _archiveRightToLeft = _settings.GetBool(Keys.ArchiveRightToLeft, false);
         _archiveOldScanFilterEnabled = _settings.GetBool(Keys.ArchiveOldScanFilter, false);
         _archiveContinuousModeEnabled = _settings.GetBool(Keys.ArchiveContinuousMode, false);
@@ -3113,6 +3114,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private bool _archiveContinuousModeEnabled;
     private bool _wholeSlidesListed;
+    private bool _hdrOcioViewApplied;
     public bool ArchiveContinuousModeEnabled
     {
         get => _archiveContinuousModeEnabled;
@@ -8905,10 +8907,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var colorManaged = _settings.GetBool(Keys.ColorManagement, false);
         var toneMapOperator = ToneMapService.ParseOperator(
             _settings.GetString(Keys.HdrToneMapOperator, ToneMapOperator.Reinhard.ToString()));
-        if (ImageLoader.ColorManagedDisplay != colorManaged || ImageLoader.HdrToneMapOperator != toneMapOperator)
+        var hdrOcioView = _settings.GetBool(Keys.HdrOcioView, false);
+        if (ImageLoader.ColorManagedDisplay != colorManaged || ImageLoader.HdrToneMapOperator != toneMapOperator ||
+            _hdrOcioViewApplied != hdrOcioView)
         {
             ImageLoader.ColorManagedDisplay = colorManaged;
             ImageLoader.HdrToneMapOperator = toneMapOperator;
+            ToneMapService.ViewTransformEnabled = _hdrOcioViewApplied = hdrOcioView;
             _preload.Reset();
             if (HasDisplayImage && !IsOperationBusy && !IsTilePyramidActive)
                 ReloadCurrentPreservingViewState(resetPreload: true);

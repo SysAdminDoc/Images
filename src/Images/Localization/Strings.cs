@@ -460,6 +460,8 @@ public static class Strings
     public static string SettingsToneMapReinhard => Get(nameof(SettingsToneMapReinhard));
     public static string SettingsToneMapHable => Get(nameof(SettingsToneMapHable));
     public static string SettingsToneMapAces => Get(nameof(SettingsToneMapAces));
+    public static string SettingsHdrViewTitle => Get(nameof(SettingsHdrViewTitle));
+    public static string SettingsHdrViewDescription => Get(nameof(SettingsHdrViewDescription));
     public static string SettingsStopAtEndsTitle => Get(nameof(SettingsStopAtEndsTitle));
     public static string SettingsStopAtEndsDescription => Get(nameof(SettingsStopAtEndsDescription));
     public static string SettingsSemanticSearchLimitTitle => Get(nameof(SettingsSemanticSearchLimitTitle));
@@ -600,6 +602,9 @@ public static class Strings
     public static string SettingsColorManagementOnStatus => Get(nameof(SettingsColorManagementOnStatus));
     public static string SettingsColorManagementOffStatus => Get(nameof(SettingsColorManagementOffStatus));
     public static string SettingsToneMapChangedStatusFormat => Get(nameof(SettingsToneMapChangedStatusFormat));
+    public static string SettingsHdrViewOnStatus => Get(nameof(SettingsHdrViewOnStatus));
+    public static string SettingsHdrViewMissingStatus => Get(nameof(SettingsHdrViewMissingStatus));
+    public static string SettingsHdrViewOffStatus => Get(nameof(SettingsHdrViewOffStatus));
     public static string SettingsStopAtEndsOnStatus => Get(nameof(SettingsStopAtEndsOnStatus));
     public static string SettingsStopAtEndsOffStatus => Get(nameof(SettingsStopAtEndsOffStatus));
     public static string SettingsRememberWindowOffStatus => Get(nameof(SettingsRememberWindowOffStatus));
@@ -1900,6 +1905,8 @@ public static class Strings
     public static string MainOpSavingCopy => Get(nameof(MainOpSavingCopy));
     public static string MainDecoderUnavailable => Get(nameof(MainDecoderUnavailable));
     public static string MainHdrDisplayTonemappedStatus => Get(nameof(MainHdrDisplayTonemappedStatus));
+    public static string MainToneMapViewManagedStatusFormat => Get(nameof(MainToneMapViewManagedStatusFormat));
+    public static string MainToneMapCurveUnmanagedStatusFormat => Get(nameof(MainToneMapCurveUnmanagedStatusFormat));
     public static string MainUnexpectedError => Get(nameof(MainUnexpectedError));
     public static string MainMovedImage => Get(nameof(MainMovedImage));
     public static string MainSentToRecycleBin => Get(nameof(MainSentToRecycleBin));

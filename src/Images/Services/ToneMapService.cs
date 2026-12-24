@@ -1,5 +1,8 @@
 using System.Globalization;
+using System.IO;
+using System.Text.Json;
 using ImageMagick;
+using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
 
@@ -20,6 +23,44 @@ public static class ToneMapService
         SupportedImageFormats.RawExtensions.Concat(
         [".exr", ".hdr", ".pfm", ".avif", ".heic", ".heif", ".hif", ".jxl", ".tif", ".tiff"]),
         StringComparer.OrdinalIgnoreCase);
+
+    private static readonly Lazy<OcioViewTransform?> BundledView = new(LoadBundledView);
+    private static volatile bool _viewTransformEnabled;
+    private static volatile bool _viewOverridden;
+    private static OcioViewTransform? _viewOverride;
+
+    /// <summary>
+    /// Settings: show EXR, HDR and PFM pictures through the staged OpenColorIO view instead of the
+    /// tone-map curve. Off by default; while off, nothing here changes what is drawn or said.
+    /// </summary>
+    public static bool ViewTransformEnabled
+    {
+        get => _viewTransformEnabled;
+        set => _viewTransformEnabled = value;
+    }
+
+    /// <summary>The view staged beside the app by scripts/Prepare-OcioLuts.ps1, or null.</summary>
+    public static OcioViewTransform? ViewTransform => _viewOverridden ? _viewOverride : BundledView.Value;
+
+    /// <summary>True when the picture is scene-linear by format: EXR, Radiance HDR or PFM.</summary>
+    public static bool IsSceneLinearExtension(string extension)
+        => NormalizeExtension(extension).ToLowerInvariant() is ".exr" or ".hdr" or ".pfm";
+
+    /// <summary>True when <see cref="ApplyIfNeeded"/> maps a picture of this type through the view.</summary>
+    public static bool UsesViewTransform(string extension)
+        => ViewTransformEnabled && IsSceneLinearExtension(extension) && ViewTransform is not null;
+
+    internal static void OverrideViewTransformForTests(OcioViewTransform? view)
+    {
+        _viewOverride = view;
+        _viewOverridden = true;
+    }
+
+    internal static void ResetViewTransformForTests()
+    {
+        _viewOverridden = false;
+        _viewOverride = null;
+    }
 
     public static bool IsCandidateExtension(string extension)
         => CandidateExtensions.Contains(NormalizeExtension(extension));
@@ -80,12 +121,90 @@ public static class ToneMapService
         if (!IsHdrClass(image, extension))
             return false;
 
+        if (ViewTransformEnabled && IsSceneLinearExtension(extension) && ViewTransform is { } view)
+        {
+            ApplyView(image, view);
+            return true;
+        }
+
         var statistics = image.Statistics(Channels.RGB).Composite();
         var whitePoint = Math.Max(1d, statistics.Maximum / Quantum.Max);
         image.Fx(BuildExpression(toneMapOperator, whitePoint), Channels.RGB);
         image.Depth = 8;
         image.ColorSpace = ColorSpace.sRGB;
         return true;
+    }
+
+    /// <summary>
+    /// Replaces the picture with its view-transformed pixels. The cube's output is already encoded
+    /// for an sRGB display, so the pixels go back in labelled sRGB rather than being converted.
+    /// A gray picture feeds its one channel to all three and comes back as RGB.
+    /// </summary>
+    private static void ApplyView(IMagickImage<float> image, OcioViewTransform view)
+    {
+        var width = checked((int)image.Width);
+        var height = checked((int)image.Height);
+        float[] source;
+        int channels, red, green, blue, alpha;
+        using (var pixels = image.GetPixelsUnsafe())
+        {
+            source = pixels.ToArray() ?? throw new InvalidOperationException("The picture has no pixels to map.");
+            channels = checked((int)pixels.Channels);
+            red = ChannelIndex(pixels, PixelChannel.Red);
+            green = ChannelIndex(pixels, PixelChannel.Green);
+            blue = ChannelIndex(pixels, PixelChannel.Blue);
+            alpha = image.HasAlpha ? ChannelIndex(pixels, PixelChannel.Alpha) : -1;
+        }
+
+        if (red < 0)
+            throw new InvalidOperationException("The picture has no colour channel to map.");
+        if (green < 0) green = red;
+        if (blue < 0) blue = red;
+
+        var outputChannels = alpha >= 0 ? 4 : 3;
+        var output = new float[(long)width * height * outputChannels];
+        var scale = 1f / Quantum.Max;
+        Parallel.For(0, height, row =>
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var from = ((long)row * width + x) * channels;
+                var to = ((long)row * width + x) * outputChannels;
+                var r = source[from + red] * scale;
+                var g = source[from + green] * scale;
+                var b = source[from + blue] * scale;
+                view.Map(ref r, ref g, ref b);
+                output[to] = r * Quantum.Max;
+                output[to + 1] = g * Quantum.Max;
+                output[to + 2] = b * Quantum.Max;
+                if (alpha >= 0)
+                    output[to + 3] = Math.Clamp(source[from + alpha], 0f, Quantum.Max);
+            }
+        });
+
+        image.ReadPixels(output, new PixelReadSettings(
+            (uint)width,
+            (uint)height,
+            StorageType.Quantum,
+            alpha >= 0 ? PixelMapping.RGBA : PixelMapping.RGB));
+        image.Depth = 8;
+    }
+
+    private static int ChannelIndex(IUnsafePixelCollection<float> pixels, PixelChannel channel)
+        => pixels.GetChannelIndex(channel) is { } index ? checked((int)index) : -1;
+
+    private static OcioViewTransform? LoadBundledView()
+    {
+        var folder = Path.Combine(AppContext.BaseDirectory, OcioViewTransform.BundleFolder);
+        try
+        {
+            return OcioViewTransform.TryLoad(folder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        {
+            Log.Get(nameof(ToneMapService)).LogWarning(ex, "The OpenColorIO view in {Folder} could not be read; the tone-map curve is used", folder);
+            return null;
+        }
     }
 
     internal static void Apply(

@@ -46,6 +46,7 @@ codec-artifacts/
 .tmp-jpegtran-bundle/
 .tmp-encoder-bundle/
 .tmp-openslide-bundle/
+.tmp-ocio-luts/
 release-diagnostics/
 
 ## Generated package manifests
@@ -71,6 +72,9 @@ src/Images/Codecs/Encoders/**
 src/Images/Codecs/OpenSlide/**
 !src/Images/Codecs/OpenSlide/
 !src/Images/Codecs/OpenSlide/README.txt
+src/Images/Codecs/Ocio/**
+!src/Images/Codecs/Ocio/
+!src/Images/Codecs/Ocio/README.txt
 
 ## OS
 Thumbs.db

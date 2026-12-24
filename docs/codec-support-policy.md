@@ -83,6 +83,50 @@ A prototype, off by default: Settings > Advanced > "Open whole-slide images (Lab
 - **Limits of the prototype:** tiles are read one at a time through the decode pool's two hosts, which thumbnails share; a gap of more than 16 times between two stored levels leaves error tiles at some zooms; the slide's ICC profile isn't applied; label, macro and thumbnail images aren't shown; gallery and filmstrip thumbnails of slide files still go to ImageMagick, which refuses an edge past 32,768 px; tiles aren't kept on disk, so a slide opened again is read again.
 - **Recommendation: keep, as an opt-in download, not in the installer.** The read path holds up: tiles arrive in milliseconds, memory stays flat and a crash costs one tile. But the pack adds 6.7% to every install for a small audience, and shipping it brings an LGPL source obligation. Before it is offered to users: real scanner files from each vendor, the slide's ICC profile, the label and macro images, and tile reads spread over more than one host.
 
+## Color Pipeline
+
+What the viewer does with colour today, the OpenColorIO view prototype for scene-linear files, and the steps still to come. Measured on XRAY-PC on 2026-12-24.
+
+### What is managed today
+
+- **SDR files, with Settings > "Color management" on** (`viewer.color-management`, off by default): ImageMagick converts the embedded ICC profile to sRGB, or to the monitor's ICC profile when the monitor has a non-sRGB profile and Windows reports Advanced Color off (`DisplayColorService`, `DisplayColorState.UseLegacyMonitorProfile`). An untagged file is read as sRGB. The status bar says `color-managed -> <target>`, and says when a wide-gamut source was clipped to sRGB (`ImageLoader.TransformForDisplayIfProfiled`). With the setting off, pixels go to the screen as sRGB without a conversion.
+- **The Advanced Color fallback:** when Windows reports Advanced Color on (HDR, or Auto Color Management), or can't say, the viewer renders to sRGB and leaves the conversion to the desktop compositor, so the monitor profile is never applied twice. HDR output itself isn't built: `HdrDisplayCapabilityProbe` only reads the DXGI output's colour space and luminance, and the status bar notes when an HDR desktop is showing a picture tone-mapped to SDR.
+- **The scene-linear path:** EXR, HDR (Radiance), PFM, camera raw and any file deeper than 8 bits are tone-mapped before the 8-bit hand-off (`ToneMapService`). The operator is a global curve, Reinhard by default, or Hable, or an ACES filmic approximation (Settings > General), with the white point taken from the image's maximum. No colour space conversion happens on this path: EXR primaries are assumed to be Rec.709 and the file's `chromaticities` attribute is ignored. The status bar ends in `<operator> tonemapped to SDR`.
+
+### The OpenColorIO view prototype (V80-26)
+
+- **Setting:** Settings > General > "OpenColorIO view for EXR, HDR and PFM" (`viewer.hdr-ocio-view`), off by default. With it off, the tone-map path, its pixels and its status text are exactly as before (`OcioViewTransformTests.SettingOff_LeavesTheToneMapPathAndItsStatusUnchanged`). With it on and no bundle staged, Settings shows a warning and files keep the curve.
+- **Nothing from OpenColorIO runs in the app.** `scripts/Prepare-OcioLuts.ps1` bakes the view at build time into `Codecs\Ocio` (gitignored; README.txt is the only tracked file): a `.cube` 3D LUT, `ocio-view.json` (config, display, view, cube size, the LUT's SHA-256 and the scene-to-input matrix) and OpenColorIO's licence. The app checks the LUT's SHA-256 against the manifest before it reads it.
+- **Pinned tools:** OpenColorIO 2.6.0, BSD-3-Clause, from `opencolorio-2.6.0-cp312-cp312-win_amd64.whl` on PyPI, SHA-256 `89fd094448a0cacc8998fcc8e3631f3721548c106c592aad90bd8cbaf1165d5d`. The wheel is opened as a zip and never installed; the script takes `ociobakelut.exe` (SHA-256 `5f14483e68056a53cf88202750cc45bd2f7bd0938a90fef204a0ea9e015a3e66`) and `OpenColorIO_2_6.dll` (SHA-256 `67efbf135b3bb8eff388a9810e685829e366ca9b666df2b271ee6e712a1c0e4d`) out of it and checks both.
+- **Config choice:** the built-in `ocio://studio-config-v4.0.0_aces-v2.0_ocio-v2.5`, the ACES studio config 4.0.0 with the ACES 2.0 output transforms. It is compiled into OpenColorIO, so there is no config file to vendor or keep in step, and the pinned DLL fixes its contents. Its scene-linear role is ACEScg.
+- **ACES 2.0 views:** the prototype bakes display "sRGB - Display" with view "ACES 2.0 - SDR 100 nits (Rec.709)", the config's default. The same config also offers, among others: "Display P3 - Display" with "ACES 2.0 - SDR 100 nits (P3 D65)"; "Gamma 2.2 Rec.709 - Display" and "Rec.1886 Rec.709 - Display" with the Rec.709 SDR view; "Rec.2100-PQ - Display" with HDR views at 500, 1000, 2000 and 4000 nits in P3 D65 or Rec.2020; "Rec.2100-HLG - Display" with "ACES 2.0 - HDR 1000 nits (P3 D65)"; and "Un-tone-mapped", "Video (colorimetric)" and "Raw" on every display (`ociocheck --iconfig`).
+- **How a pixel is mapped:** scene-linear Rec.709 ("Linear Rec.709 (sRGB)" in the config) is multiplied by a 3 x 3 matrix to ACEScg, the matrix read from the config by baking a two-point cube; then encoded as ACEScct, so the cube's 0 to 1 domain covers linear values from about -0.007 to 222; then looked up with tetrahedral interpolation in a 97-point cube baked from ACEScct to the display view. Values past the domain, NaN and infinity are clamped. The result is sRGB display code values, quantized to 8 bits, and the usual sRGB-to-monitor step follows when colour management is on.
+- **Accuracy:** `OcioViewTransformTests.AcesView_MatchesOcioconvertFromTheSameConfig_WithinOneLevelPerChannel` runs `ocioconvert` with the same config and view on two EXRs, a grey and tinted ramp from 2^-12 to 2^8 and 1,152 colours (36 hues, 8 saturations, 4 exposures), and compares 8-bit values. It runs when `IMAGES_OCIO_TOOLS` names the folder holding `ocioconvert.exe` and skips otherwise. A 65-point cube missed by up to 2/255 on bright saturated blues; the 97-point cube stays within 1/255 on every pixel of both files, so 97 is the default. That cube is 24.4 MB as text.
+- **Speed** (min of 3 runs, CPU at 100% and about 1 GB free from other sessions, 14 logical CPUs): parsing the cube, once per session on the first EXR, 374 ms; mapping a 12 MP picture, 209 ms through the view against 3,035 ms through the Reinhard curve.
+- **Status bar:** with the setting on, the text says which transform ran: `<decoder> · ACES 2.0 - SDR 100 nits (Rec.709) view (OpenColorIO) tonemapped to SDR · color managed`, or `<decoder> · <operator> tonemapped to SDR · not color managed` when the curve ran instead (no bundle, or a file that isn't EXR, HDR or PFM, such as a 16-bit TIFF or a camera raw).
+
+### Soft-proof plan
+
+Not built. A soft proof shows on screen how the picture will look in a chosen output, such as a print profile or a CMYK press profile. Settings would take one output-intent ICC profile from a local file, with a rendering intent (perceptual or relative colorimetric, with black point compensation). The view would convert the decoded picture to that profile and back to the display through ImageMagick's LittleCMS, the same engine the SDR path uses, and an optional gamut warning would paint pixels the profile can't reach in a theme colour. For scene-linear files the proof applies after the OpenColorIO view, to its display-referred result. A toolbar toggle would show proofed or unproofed, and the status bar would name the profile.
+
+### Order relative to V100-06 (HDR output)
+
+This SDR view comes first: it is useful on every desktop and needs no swap chain. V100-06 then adds HDR output. Its first step, turning HDR on for the virtual display only (DISPLAY5) and recording here whether `HdrDisplayCapabilityProbe` reports an HDR10 colour space, has not been done yet; it needs the display's mode changed and a window on it, which V80-26 did not do. Once an FP16 (scRGB) swap chain exists, the same baked-LUT design can feed it from the config's HDR views, with a cube whose output is linear rather than display-encoded. The 1/255 check then has to compare in floating point, because 8-bit values no longer describe the output.
+
+### Remaining steps
+
+Each is proposed as a roadmap item:
+
+1. **Honour EXR chromaticities:** read the file's primaries (ACES AP0, ACEScg AP1, P3, Rec.2020) and pick the matrix per file instead of assuming Rec.709.
+2. **More displays and views:** bake the Display P3 SDR view as well, pick it when the monitor profile is P3, and let Settings choose among the baked views.
+3. **A binary LUT cache:** keep the cube as packed half floats (about 5.5 MB) next to the `.cube`, to cut the 374 ms parse and most of the 24.4 MB.
+4. **A managed or unmanaged chip in the status bar,** styled from the theme, in place of the text suffix; and make `HdrDisplayStatus` stop matching the English words "tonemapped to SDR", which a translation breaks.
+5. **Tile pyramids that follow the mapping:** a cached pyramid of a very large EXR is reused after the view setting or the tone-map operator changes, so it keeps the old mapping until the cache is cleared.
+6. **The view outside the viewer:** gallery thumbnails and batch export don't tone-map scene-linear files at all, so they get neither the curve nor the view.
+7. **Soft proof,** as planned above.
+8. **HDR views on an HDR output,** after V100-06.
+9. **A shipping decision:** bundle the baked view in the installer (24.4 MB, or about 5.5 MB packed) or offer it as an opt-in download, like the OpenSlide Lab Pack.
+
 ## Adding a new optional decoder
 
 Required before any new optional decoder/runtime lands (per ROADMAP X-03):

@@ -606,6 +606,7 @@ public static class Keys
     public const string LastImagePath = "session.last-image-path";
     public const string ColorManagement = "viewer.color-management";
     public const string HdrToneMapOperator = "viewer.hdr-tonemap-operator";
+    public const string HdrOcioView = "viewer.hdr-ocio-view";
     public const string StopAtEnds = "viewer.stop-at-ends";
     /// <summary>No longer read: deletes happen at once and offer Undo. Kept so old files still import.</summary>
     public const string ConfirmRecycleBinDelete = "viewer.delete.confirm-recycle";

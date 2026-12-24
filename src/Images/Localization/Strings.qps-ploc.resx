@@ -1896,6 +1896,12 @@ Details written to:
   <data name="SettingsToneMapAces" xml:space="preserve">
     <value>[!! ACES !!]</value>
   </data>
+  <data name="SettingsHdrViewTitle" xml:space="preserve">
+    <value>[!!!!!!!!!! OpenColorIO view for EXR, HDR and PFM !!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsHdrViewDescription" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Show scene-linear pictures through the ACES 2.0 SDR view of the OpenColorIO studio config instead of the tone-map curve. Needs the OpenColorIO view LUT beside the app. !!!!!!!!!!!!]</value>
+  </data>
   <data name="SettingsSectionAppearance" xml:space="preserve">
     <value>[!!! Appearance !!!]</value>
   </data>
@@ -2237,6 +2243,15 @@ Details written to:
   </data>
   <data name="SettingsToneMapChangedStatusFormat" xml:space="preserve">
     <value>[!!!!!!!!! HDR images will use {0} tonemapping. !!!!!!!!!]</value>
+  </data>
+  <data name="SettingsHdrViewOnStatus" xml:space="preserve">
+    <value>[!!!!!!!!!!!! EXR, HDR and PFM pictures now use the OpenColorIO ACES 2.0 view. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsHdrViewMissingStatus" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The OpenColorIO view is on, but its LUT isn't installed beside the app, so the tone-map curve is still used. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsHdrViewOffStatus" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The OpenColorIO view is off. HDR pictures use the tone-map curve. !!!!!!!!!!!!]</value>
   </data>
   <data name="SettingsFilmstripOnStatus" xml:space="preserve">
     <value>[!!!!!!!!! Filmstrip will be shown at startup. !!!!!!!!!]</value>
@@ -5636,6 +5651,12 @@ Details written to:
   </data>
   <data name="MainHdrDisplayTonemappedStatus" xml:space="preserve">
     <value>[!!!!!!!!!!!! HDR display detected — this image is shown tonemapped to SDR !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MainToneMapViewManagedStatusFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} · {1} view (OpenColorIO) tonemapped to SDR · color managed !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MainToneMapCurveUnmanagedStatusFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} · {1} tonemapped to SDR · not color managed !!!!!!!!!!!!]</value>
   </data>
   <data name="MainUnexpectedError" xml:space="preserve">
     <value>[!!!! Unexpected error !!!!]</value>

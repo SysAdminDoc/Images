@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -342,7 +343,7 @@ public static class ImageLoader
             sw.Stop();
             evtSrc.RecordMagickFallbackDecode();
             evtSrc.RecordDecodeDuration(sw.Elapsed.TotalMilliseconds);
-            var decoder = WithToneMapStatus("Magick.NET", toneMapped);
+            var decoder = WithToneMapStatus("Magick.NET", toneMapped, extension);
             if (bypassWicJpeg)
                 decoder += " · WIC JPEG disabled; Windows update recommended";
             evtSrc.DecodeCompleted(displayName, decoder, (long)sw.Elapsed.TotalMilliseconds);
@@ -379,7 +380,7 @@ public static class ImageLoader
             sw.Stop();
             evtSrc.RecordMagickFallbackDecode();
             evtSrc.RecordDecodeDuration(sw.Elapsed.TotalMilliseconds);
-            var decoder = WithToneMapStatus(WithColorManagementStatus("Magick.NET", colorTarget), true);
+            var decoder = WithToneMapStatus(WithColorManagementStatus("Magick.NET", colorTarget), true, extension);
             evtSrc.DecodeCompleted(displayName, decoder, (long)sw.Elapsed.TotalMilliseconds);
             return new LoadResult(wb, wb.PixelWidth, wb.PixelHeight, decoder);
         }
@@ -389,10 +390,20 @@ public static class ImageLoader
         }
     }
 
-    private static string WithToneMapStatus(string decoder, bool toneMapped)
-        => toneMapped
-            ? $"{decoder} · {HdrToneMapOperator} tonemapped to SDR"
-            : decoder;
+    private static string WithToneMapStatus(string decoder, bool toneMapped, string extension)
+    {
+        if (!toneMapped)
+            return decoder;
+
+        // With the OpenColorIO view setting off, the text is what it has always been.
+        if (!ToneMapService.ViewTransformEnabled)
+            return $"{decoder} · {HdrToneMapOperator} tonemapped to SDR";
+
+        // With it on, the status bar also says whether the picture was colour managed.
+        return ToneMapService.UsesViewTransform(extension) && ToneMapService.ViewTransform is { } view
+            ? Strings.Format(nameof(Strings.MainToneMapViewManagedStatusFormat), decoder, view.View)
+            : Strings.Format(nameof(Strings.MainToneMapCurveUnmanagedStatusFormat), decoder, HdrToneMapOperator);
+    }
 
     private static LoadResult LoadArchivePreview(
         string path,
@@ -633,7 +644,8 @@ public static class ImageLoader
                     WithColorManagementStatus(
                         $"Magick.NET ({SupportedImageFormats.FormatFamily(path)} {label.ToLowerInvariant()} {pageIndex + 1} of {pageCount})",
                         colorTarget),
-                    toneMapped),
+                    toneMapped,
+                    Path.GetExtension(path)),
                 Pages: new PageSequence(pageIndex, pageCount, label));
         }
         catch (MagickException)
@@ -666,7 +678,7 @@ public static class ImageLoader
             TilePlaceholder,
             pyramid.SourceWidth,
             pyramid.SourceHeight,
-            WithToneMapStatus($"Magick.NET tile pyramid (DZI/WebP, {pyramid.TotalTiles} tiles{pageSuffix})", pyramid.ToneMappedToSdr),
+            WithToneMapStatus($"Magick.NET tile pyramid (DZI/WebP, {pyramid.TotalTiles} tiles{pageSuffix})", pyramid.ToneMappedToSdr, Path.GetExtension(path)),
             Pages: pageCount > 1 ? new PageSequence(pageIndex, pageCount, PageLabelFor(path)) : null,
             TilePyramid: pyramid);
     }
@@ -793,7 +805,7 @@ public static class ImageLoader
                 sw.Stop();
                 evtSrc.RecordMagickFallbackDecode();
                 evtSrc.RecordDecodeDuration(sw.Elapsed.TotalMilliseconds);
-                var decoder = WithToneMapStatus("Magick.NET (memory-mapped)", toneMapped);
+                var decoder = WithToneMapStatus("Magick.NET (memory-mapped)", toneMapped, Path.GetExtension(path));
                 if (bypassWicJpeg)
                     decoder += " · WIC JPEG disabled; Windows update recommended";
                 evtSrc.DecodeCompleted(displayName, decoder, (long)sw.Elapsed.TotalMilliseconds);
@@ -1009,7 +1021,7 @@ public static class ImageLoader
             sw.Stop();
             evtSrc.RecordMagickFallbackDecode();
             evtSrc.RecordDecodeDuration(sw.Elapsed.TotalMilliseconds);
-            var decoder = WithToneMapStatus(WithColorManagementStatus("Magick.NET", colorTarget), toneMapped);
+            var decoder = WithToneMapStatus(WithColorManagementStatus("Magick.NET", colorTarget), toneMapped, extension);
             evtSrc.DecodeCompleted(displayName, decoder, (long)sw.Elapsed.TotalMilliseconds);
             return new LoadResult(wb, wb.PixelWidth, wb.PixelHeight, decoder);
         }
