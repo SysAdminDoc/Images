@@ -164,7 +164,8 @@ public sealed class FolderPreviewControllerTests
                 ["PDF", "PS", "EPS", "AI", "PDF", "PS", "CBZ"],
                 controller.Items.Skip(1).Select(item => item.HeldType));
             Assert.Equal(0, controller.ThumbnailFailureCount);
-            Assert.Equal("2 / 8, PDF, preview appears after you open it", controller.Items[1].StatusText);
+            Assert.Equal("PDF, preview appears after you open it", controller.Items[1].StatusText);
+            Assert.Equal("", controller.Items[0].StatusText);
 
             controller.UseOpenedPage(files[1], (BitmapSource)CreateThumbnail());
             PumpUntil(() => controller.Items[1].HasThumbnail, seconds: 60);
@@ -202,7 +203,7 @@ public sealed class FolderPreviewControllerTests
             controller.Refresh(files, currentIndex: 0);
             PumpUntil(() => controller.ThumbnailFailureCount == 2);
             Assert.All(controller.Items, item => Assert.True(item.ThumbnailFailed));
-            Assert.Equal("1 / 2, no preview, this file could not be read", controller.Items[0].StatusText);
+            Assert.Equal("No preview, this file could not be read", controller.Items[0].StatusText);
 
             controller.Refresh(files, currentIndex: 1);
             PumpUntil(() => Volatile.Read(ref requested) == 4);

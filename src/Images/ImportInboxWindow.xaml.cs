@@ -442,6 +442,8 @@ public partial class ImportInboxWindow : Window
         public required string StatusText { get; init; }
         public required string SizeText { get; init; }
 
+        public override string ToString() => $"{FileName}, {StatusText}";
+
         public bool IsIncluded
         {
             get => _isIncluded;

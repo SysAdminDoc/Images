@@ -10,6 +10,8 @@ public sealed record KeywordSetDefinition(
     IReadOnlyList<string> Keywords)
 {
     public string KeywordsText => string.Join(", ", Keywords);
+
+    public override string ToString() => Name;
 }
 
 public sealed record KeywordSetCollection(

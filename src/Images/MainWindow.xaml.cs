@@ -332,6 +332,15 @@ public partial class MainWindow : Window
             Vm.EnsurePreviewThumbnailCommand.Execute(item);
     }
 
+    // The strips mark the photo that is open. A right-click or a screen reader can select another
+    // tile without opening it, so put the selection back.
+    private void PreviewStrip_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var strip = (ListBox)sender;
+        if (!ReferenceEquals(strip.SelectedItem, Vm.CurrentFolderPreviewItem))
+            strip.GetBindingExpression(ListBox.SelectedItemProperty)?.UpdateTarget();
+    }
+
     private void GalleryItems_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (Vm.IsGalleryOpen && Vm.SelectedGalleryItem is not null)

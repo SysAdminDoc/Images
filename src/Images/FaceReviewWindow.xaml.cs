@@ -443,6 +443,8 @@ public sealed class FaceReviewItemViewModel : ObservableObject
 
     public FaceReviewEntry ToReview() => new(Candidate.Key, Decision, Name);
 
+    public override string ToString() => $"{DisplayName}, {DecisionText}";
+
     private static Brush FrozenBrush(Color color)
     {
         var brush = new SolidColorBrush(color);

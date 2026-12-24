@@ -20,9 +20,15 @@ public sealed record SemanticSearchResultRow(
     string FileName,
     string Folder,
     string ScoreText,
-    string MatchedText);
+    string MatchedText)
+{
+    public override string ToString() => $"{FileName}, {ScoreText}";
+}
 
-public sealed record SemanticSearchRootRow(string RootPath, bool IsOnline, string StateText);
+public sealed record SemanticSearchRootRow(string RootPath, bool IsOnline, string StateText)
+{
+    public override string ToString() => $"{RootPath}, {StateText}";
+}
 
 public partial class SemanticSearchWindow : Window
 {

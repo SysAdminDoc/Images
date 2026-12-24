@@ -75,6 +75,8 @@ public sealed record RecoveryActionRecord(
     RecoveryFileIdentity? OriginalFile = null,
     string? BatchId = null)
 {
+    public override string ToString() => $"{Title}, {Status}";
+
     [JsonIgnore]
     public string KindText => Kind switch
     {

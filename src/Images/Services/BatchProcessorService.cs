@@ -39,6 +39,8 @@ public sealed record BatchProcessorPreset(
         new("PNG archive copy", ".png", 92, 0, 0),
         new("WebP balanced", ".webp", 82, 2400, 2400)
     ];
+
+    public override string ToString() => Name;
 }
 
 public sealed record BatchPreviewItem(
@@ -52,7 +54,10 @@ public sealed record BatchPreviewItem(
     string EstimatedOutputSizeText,
     string DeltaText,
     string WarningsText,
-    string StatusText);
+    string StatusText)
+{
+    public override string ToString() => $"{FileName}, {StatusText}";
+}
 
 public sealed record BatchPreviewResult(
     IReadOnlyList<BatchPreviewItem> Items,

@@ -571,7 +571,10 @@ public partial class BatchProcessorWindow : Window
         string? ParameterOneLabel,
         string? ParameterOneDefault,
         string? ParameterTwoLabel,
-        string? ParameterTwoDefault);
+        string? ParameterTwoDefault)
+    {
+        public override string ToString() => Name;
+    }
 
     private sealed class BatchOperationRow(BatchOperationStep step)
     {
@@ -589,6 +592,8 @@ public partial class BatchProcessorWindow : Window
         };
 
         public string Summary => BatchProcessorService.DescribeOperation(Step);
+
+        public override string ToString() => $"{Name}, {Summary}";
     }
 
     private enum BatchProcessorStatus

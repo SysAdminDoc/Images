@@ -286,7 +286,10 @@ public partial class EditStackWindow : Window
 
     private static string Plural(int count) => count == 1 ? "" : "s";
 
-    private sealed record EditCopyRow(string Id, string Name, string Detail);
+    private sealed record EditCopyRow(string Id, string Name, string Detail)
+    {
+        public override string ToString() => Name;
+    }
 
     private sealed record EditOperationRow(
         string Id,
@@ -308,5 +311,7 @@ public partial class EditStackWindow : Window
                         .OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
                         .Select(item => $"{item.Key}={item.Value}")),
                 operation.CreatedUtc.LocalDateTime.ToString("g"));
+
+        public override string ToString() => $"{Label}, {State}";
     }
 }

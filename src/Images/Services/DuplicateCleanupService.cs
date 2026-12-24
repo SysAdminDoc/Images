@@ -51,6 +51,8 @@ public sealed record DuplicateCleanupFinding(
         ? $"Exact duplicate group - {Candidates.Count} files"
         : $"Similar images - distance {Distance}/{MaxDistance}";
 
+    public override string ToString() => $"{Title}, {Summary}";
+
     public string Summary
     {
         get

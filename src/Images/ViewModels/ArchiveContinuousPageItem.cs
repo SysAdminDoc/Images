@@ -41,6 +41,8 @@ public sealed class ArchiveContinuousPageItem : ObservableObject, IDisposable
         PageNumber,
         PageCount);
 
+    public override string ToString() => PageLabel;
+
     public BitmapSource? Image
     {
         get => _image;

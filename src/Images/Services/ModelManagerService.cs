@@ -59,6 +59,8 @@ public sealed record LocalModelStatus(
     [JsonIgnore]
     public string DisplayName => Definition.DisplayName;
 
+    public override string ToString() => $"{DisplayName}, {StatusText}";
+
     [JsonIgnore]
     public string Purpose => Definition.Purpose;
 

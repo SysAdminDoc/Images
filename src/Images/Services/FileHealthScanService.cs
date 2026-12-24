@@ -42,6 +42,8 @@ public sealed record FileHealthFinding(
         FileHealthFindingKind.TemporaryFile => $"{FileName} looks like a temporary or partial file",
         _ => FileName
     };
+
+    public override string ToString() => Summary;
 }
 
 public sealed record FileHealthScanResult(

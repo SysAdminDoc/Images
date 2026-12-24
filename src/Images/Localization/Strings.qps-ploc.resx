@@ -4056,11 +4056,14 @@ Details written to:
   <data name="MainPreviewTileFailedName" xml:space="preserve">
     <value>[!!! No preview !!!]</value>
   </data>
-  <data name="MainPreviewTileHeldFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!!!! {0}, {1}, preview appears after you open it !!!!!!!!!!!!!!]</value>
+  <data name="MainPreviewTileNameFormat" xml:space="preserve">
+    <value>[!!!!!! {0}, {1} of {2} !!!!!!]</value>
   </data>
-  <data name="MainPreviewTileFailedFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!!!! {0}, no preview, this file could not be read !!!!!!!!!!!!!!]</value>
+  <data name="MainPreviewTileHeldFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!!! {0}, preview appears after you open it !!!!!!!!!!!!!]</value>
+  </data>
+  <data name="MainPreviewTileFailedStatus" xml:space="preserve">
+    <value>[!!!!!!!!!!!!! No preview, this file could not be read !!!!!!!!!!!!!]</value>
   </data>
   <data name="MainSecondaryFileTypeNotSupported" xml:space="preserve">
     <value>[!!!!!! File type not supported !!!!!!]</value>

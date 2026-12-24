@@ -4,6 +4,8 @@ using System.Threading;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Images.Controls;
@@ -172,6 +174,150 @@ public sealed class MainWindowInputTests
                 window.Close();
             }
         });
+    }
+
+    [Theory]
+    [InlineData("FilmstripItems")]
+    [InlineData("SidePreviewItems")]
+    [InlineData("GalleryItems")]
+    public void PhotoTiles_SayTheirFileNameAndPositionAndWhichOneIsOpen(string listName)
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            foreach (var name in new[] { "a.png", "b.png", "c.png" })
+            {
+                using var image = new ImageMagick.MagickImage(ImageMagick.MagickColors.Teal, 8, 8);
+                image.Write(System.IO.Path.Combine(temp.Path, name));
+            }
+
+            var window = new MainWindow();
+            try
+            {
+                var viewModel = Assert.IsType<Images.ViewModels.MainViewModel>(window.DataContext);
+                viewModel.OpenFile(System.IO.Path.Combine(temp.Path, "b.png"));
+                viewModel.IsGalleryOpen = true;
+                var list = Assert.IsType<ListBox>(window.FindName(listName));
+                AssertTiles(selected: "b.png, 2 of 3");
+
+                // What a right-click on another tile does.
+                if (listName != "GalleryItems")
+                {
+                    list.SelectedIndex = 0;
+                    AssertTiles(selected: "b.png, 2 of 3");
+                }
+
+                viewModel.IsGalleryOpen = false;
+                viewModel.OpenFile(System.IO.Path.Combine(temp.Path, "c.png"));
+                viewModel.IsGalleryOpen = true;
+                AssertTiles(selected: "c.png, 3 of 3");
+
+                void AssertTiles(string selected)
+                {
+                    list.ApplyTemplate();
+                    list.Measure(new Size(900, 320));
+                    list.Arrange(new Rect(0, 0, 900, 320));
+                    list.UpdateLayout();
+
+                    var peer = UIElementAutomationPeer.CreatePeerForElement(list);
+                    peer.ResetChildrenCache();
+                    var tiles = peer.GetChildren().OfType<ListBoxItemAutomationPeer>().ToArray();
+                    Assert.Equal(["a.png, 1 of 3", "b.png, 2 of 3", "c.png, 3 of 3"], tiles.Select(tile => tile.GetName()));
+                    Assert.Equal(
+                        [selected],
+                        tiles.Where(tile => ((ISelectionItemProvider)tile.GetPattern(PatternInterface.SelectionItem)).IsSelected)
+                            .Select(tile => tile.GetName()));
+
+                    var parts = tiles.SelectMany(Descendants).ToArray();
+                    Assert.Equal(
+                        tiles.Select(tile => tile.GetName()),
+                        parts.Where(part => part.GetAutomationControlType() == AutomationControlType.Button).Select(part => part.GetName()));
+                    Assert.All(
+                        parts.Where(part => part.GetAutomationControlType() == AutomationControlType.Image),
+                        part => Assert.EndsWith(".png", part.GetName(), StringComparison.Ordinal));
+                    Assert.DoesNotContain(parts, part => part.GetName().Contains("ViewModels", StringComparison.Ordinal));
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void ArchivePages_SayTheirPageNumber()
+    {
+        RunOnSta(() =>
+        {
+            var window = new MainWindow();
+            try
+            {
+                var list = Assert.IsType<ListBox>(window.FindName("ContinuousArchiveReader"));
+                using var page = new Images.ViewModels.ArchiveContinuousPageItem(1, 4, (_, _) => throw new InvalidOperationException());
+                list.ItemsSource = new[] { page };
+                list.ApplyTemplate();
+                list.Measure(new Size(600, 600));
+                list.Arrange(new Rect(0, 0, 600, 600));
+                list.UpdateLayout();
+
+                var tile = Assert.Single(UIElementAutomationPeer.CreatePeerForElement(list).GetChildren().OfType<ListBoxItemAutomationPeer>());
+                Assert.Equal(page.PageLabel, tile.GetName());
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // Without a name of its own, a list item is announced as whatever its row object says it is.
+    [Fact]
+    public void ListRows_AreAnnouncedByTheirText()
+    {
+        RunOnSta(() =>
+        {
+            var list = new ListBox { ItemsSource = new[] { new SemanticSearchRootRow(@"D:\Photos", IsOnline: true, "Online") } };
+            var host = new Border { Child = list };
+            host.Measure(new Size(300, 300));
+            host.Arrange(new Rect(0, 0, 300, 300));
+            host.UpdateLayout();
+
+            var row = Assert.Single(UIElementAutomationPeer.CreatePeerForElement(list).GetChildren().OfType<ListBoxItemAutomationPeer>());
+            Assert.Equal(@"D:\Photos, Online", row.GetName());
+        });
+    }
+
+    [Theory]
+    [InlineData("Images.BatchProcessorWindow+BatchOperationOption")]
+    [InlineData("Images.BatchProcessorWindow+BatchOperationRow")]
+    [InlineData("Images.EditStackWindow+EditCopyRow")]
+    [InlineData("Images.EditStackWindow+EditOperationRow")]
+    [InlineData("Images.FaceReviewItemViewModel")]
+    [InlineData("Images.ImportInboxWindow+ImportInboxRow")]
+    [InlineData("Images.PipelineStepViewModel")]
+    [InlineData("Images.SemanticSearchResultRow")]
+    [InlineData("Images.SemanticSearchRootRow")]
+    [InlineData("Images.Services.BatchPreviewItem")]
+    [InlineData("Images.Services.BatchProcessorPreset")]
+    [InlineData("Images.Services.DuplicateCleanupFinding")]
+    [InlineData("Images.Services.ExportPreviewPreset")]
+    [InlineData("Images.Services.FileHealthFinding")]
+    [InlineData("Images.Services.KeywordSetDefinition")]
+    [InlineData("Images.Services.LocalModelStatus")]
+    [InlineData("Images.Services.RecoveryActionRecord")]
+    [InlineData("Images.Services.ResizeDimensionModeOption")]
+    [InlineData("Images.Services.ResizeFilterPreset")]
+    [InlineData("Images.ViewModels.ArchiveContinuousPageItem")]
+    [InlineData("Images.ViewModels.FolderPreviewItem")]
+    [InlineData("Images.ViewModels.ShortcutSettingRow")]
+    public void ListRowTypes_HaveTheirOwnText(string typeName)
+    {
+        var type = typeof(MainWindow).Assembly.GetType(typeName, throwOnError: true)!;
+        var toString = type.GetMethod(nameof(ToString), Type.EmptyTypes)!;
+
+        Assert.Equal(type, toString.DeclaringType);
+        Assert.False(toString.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), inherit: false), "Only the record default.");
     }
 
     [Fact]
@@ -397,6 +543,9 @@ public sealed class MainWindowInputTests
         }
     }
 
+    private static IEnumerable<AutomationPeer> Descendants(AutomationPeer peer)
+        => (peer.GetChildren() ?? []).SelectMany(child => Descendants(child).Prepend(child));
+
     private static T? FindVisualDescendant<T>(DependencyObject root) where T : DependencyObject
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
@@ -437,10 +586,16 @@ public sealed class MainWindowInputTests
                     (ResourceDictionary)Application.LoadComponent(
                         new Uri("/Images;component/Themes/DarkTheme.xaml", UriKind.Relative)));
 
-                action();
-
-                if (createdApplication)
-                    application.Shutdown();
+                // Left running on this dead thread after a failure, it would hang the next window test.
+                try
+                {
+                    action();
+                }
+                finally
+                {
+                    if (createdApplication)
+                        application.Shutdown();
+                }
             }
             catch (Exception ex)
             {

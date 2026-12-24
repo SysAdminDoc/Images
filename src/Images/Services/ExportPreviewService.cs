@@ -19,6 +19,8 @@ public sealed record ExportPreviewPreset(
         new("AVIF compact", ".avif", 72, 2400, 2400),
         new("JPEG XL archive", ".jxl", 90, 0, 0)
     ];
+
+    public override string ToString() => Name;
 }
 
 public sealed record ExportPreviewRequest(

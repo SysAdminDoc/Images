@@ -5,6 +5,7 @@ All notable changes to **Images** are documented here.
 ## Unreleased
 
 - Rate a photo 0 to 5 stars, give it a color label, or mark it as a pick or a reject, from the viewer's right-click menu, the command palette or any Light Table tile. The marks go into the photo's XMP sidecar the way Lightroom, Bridge, darktable and digiKam read them, and the catalog shows the change right away. Rotating one linked Light Table tile now rotates the others too.
+- Screen readers say each thumbnail's file name, its place in the folder and which photo is open. Rows in the batch, import, search, recovery and similar lists are read by their own text.
 - Animated AVIF files play, each frame for its own time.
 - SVG icons and diagrams are redrawn at the size they are shown, so they stay sharp when you zoom in.
 - Settings lets you choose how many photos a semantic search compares, from 10,000 to 500,000. The default stays at 50,000.

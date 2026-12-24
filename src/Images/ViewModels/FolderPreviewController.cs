@@ -73,7 +73,8 @@ public sealed class FolderPreviewController : IDisposable
             var item = new FolderPreviewItem(
                 files[index],
                 Path.GetFileName(files[index]),
-                $"{index + 1} / {count}",
+                index + 1,
+                count,
                 index == currentIndex);
 
             Items.Add(item);
@@ -310,19 +311,28 @@ public sealed class FolderPreviewItem : ObservableObject
     private bool _thumbnailRequested;
     private bool _thumbnailFailed;
     private string? _heldType;
+    private readonly int _position;
+    private readonly int _count;
     private bool _isCurrent;
 
-    public FolderPreviewItem(string path, string fileName, string positionText, bool isCurrent)
+    public FolderPreviewItem(string path, string fileName, int position, int count, bool isCurrent)
     {
         Path = path;
         FileName = fileName;
-        PositionText = positionText;
+        _position = position;
+        _count = count;
         _isCurrent = isCurrent;
     }
 
     public string Path { get; }
     public string FileName { get; }
-    public string PositionText { get; }
+    public string PositionText => $"{_position} / {_count}";
+
+    /// <summary>What a screen reader calls the tile, such as "IMG_0412.jpg, 12 of 340".</summary>
+    public string AccessibleName => Strings.Format(nameof(Strings.MainPreviewTileNameFormat), FileName, _position, _count);
+
+    public override string ToString() => AccessibleName;
+
     public bool IsCurrent
     {
         get => _isCurrent;
@@ -367,11 +377,11 @@ public sealed class FolderPreviewItem : ObservableObject
 
     public bool IsHeld => HeldType is not null;
 
-    /// <summary>What a screen reader announces after the file name.</summary>
+    /// <summary>What a screen reader adds after the name when the tile has no picture.</summary>
     public string StatusText
-        => ThumbnailFailed ? string.Format(CultureInfo.CurrentCulture, Strings.MainPreviewTileFailedFormat, PositionText)
-            : IsHeld ? string.Format(CultureInfo.CurrentCulture, Strings.MainPreviewTileHeldFormat, PositionText, HeldType)
-            : PositionText;
+        => ThumbnailFailed ? Strings.MainPreviewTileFailedStatus
+            : IsHeld ? string.Format(CultureInfo.CurrentCulture, Strings.MainPreviewTileHeldFormat, HeldType)
+            : "";
 
     public bool TryMarkThumbnailRequested()
     {

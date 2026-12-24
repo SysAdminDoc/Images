@@ -3662,7 +3662,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private FolderPreviewItem? CurrentFolderPreviewItem
+    public FolderPreviewItem? CurrentFolderPreviewItem
         => FolderPreviewItems.FirstOrDefault(item => item.IsCurrent);
 
     public bool IsFilmstripVisible
@@ -3826,6 +3826,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         if (IsGalleryOpen || HasGalleryFilter)
             RefreshGalleryItems();
+        Raise(nameof(CurrentFolderPreviewItem));
         Raise(nameof(CanToggleFilmstrip));
         Raise(nameof(ShowFilmstrip));
         Raise(nameof(ShowSideFolderPreview));

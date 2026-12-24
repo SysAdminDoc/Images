@@ -1006,4 +1006,6 @@ public sealed class ShortcutSettingRow : ObservableObject
     public string StateText => IsCustomized
         ? Strings.SettingsHotkeyStateCustom
         : Strings.SettingsHotkeyStateDefault;
+
+    public override string ToString() => ActionName;
 }

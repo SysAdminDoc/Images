@@ -14,12 +14,18 @@ public enum ResizeDimensionMode
 public sealed record ResizeDimensionModeOption(
     ResizeDimensionMode Mode,
     string Label,
-    string Description);
+    string Description)
+{
+    public override string ToString() => Label;
+}
 
 public sealed record ResizeFilterPreset(
     string Id,
     string Label,
-    string Description);
+    string Description)
+{
+    public override string ToString() => Label;
+}
 
 public sealed record ResizePlanRequest(
     int SourceWidth,

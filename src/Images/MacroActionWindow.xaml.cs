@@ -508,6 +508,8 @@ public sealed class PipelineStepViewModel : INotifyPropertyChanged
 
     public string StepLabel => _stepNumber.ToString();
 
+    public override string ToString() => $"{StepLabel}, {KindLabel}";
+
     public string KindLabel => Kind switch
     {
         "strip-gps" => Strings.MacroStripGps,
