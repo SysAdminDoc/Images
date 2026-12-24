@@ -26,6 +26,7 @@ public sealed class ReproducibleBuildConfigurationTests
         AssertLockFile(Path.Combine(root, "src", "Images", "packages.lock.json"));
         AssertLockFile(Path.Combine(root, "src", "Images.DecodeHost", "packages.lock.json"));
         AssertLockFile(Path.Combine(root, "src", "Images.ScriptHost", "packages.lock.json"));
+        AssertLockFile(Path.Combine(root, "tests", "Images.Benchmarks", "packages.lock.json"));
         AssertLockFile(Path.Combine(root, "tests", "Images.CodecProbe", "packages.lock.json"));
         AssertLockFile(Path.Combine(root, "tests", "Images.Tests", "packages.lock.json"));
 
@@ -97,6 +98,30 @@ public sealed class ReproducibleBuildConfigurationTests
         Assert.Empty(host.Descendants("ProjectReference"));
         Assert.Contains("src/Images.ScriptHost/packages.lock.json text eol=lf", File.ReadAllText(Path.Combine(root, ".gitattributes")), StringComparison.Ordinal);
         Assert.Contains(@"src\Images.ScriptHost\Images.ScriptHost.csproj", File.ReadAllText(Path.Combine(root, "Images.sln")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Benchmarks_KeepNetVipsOutOfTheRelease()
+    {
+        var root = RepositoryRoot();
+        var benchmarks = XDocument.Load(Path.Combine(root, "tests", "Images.Benchmarks", "Images.Benchmarks.csproj"));
+        Assert.Equal("false", benchmarks.Descendants("IsPublishable").Single().Value, ignoreCase: true);
+        Assert.Contains(benchmarks.Descendants("PackageReference"), package => (string?)package.Attribute("Include") == "NetVips");
+
+        // The viewer and its decode and script hosts are what the release publishes; none may pull NetVips in.
+        foreach (var released in new[] { Path.Combine("src", "Images"), Path.Combine("src", "Images.DecodeHost"), Path.Combine("src", "Images.ScriptHost") })
+        {
+            var folder = Path.Combine(root, released);
+            foreach (var file in Directory.GetFiles(folder, "*.csproj").Append(Path.Combine(folder, "packages.lock.json")))
+            {
+                var text = File.ReadAllText(file);
+                Assert.DoesNotContain("NetVips", text, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("Images.Benchmarks", text, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        var attributes = File.ReadAllText(Path.Combine(root, ".gitattributes"));
+        Assert.Contains("tests/Images.Benchmarks/packages.lock.json text eol=lf", attributes, StringComparison.Ordinal);
     }
 
     private static void AssertLockFile(string path)

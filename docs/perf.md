@@ -45,3 +45,107 @@ Or pass the process name directly:
 ```
 dotnet-counters monitor --name Images --counters Images-Decode
 ```
+
+# Batch Engine Benchmark: Magick.NET and NetVips
+
+`tests/Images.Benchmarks` times the app's own Magick.NET code against NetVips
+(libvips) on four jobs. Each timed run is a fresh child process that reports
+its wall time, its CPU time and its peak private memory, so neither engine
+warms a cache or a heap for the other. Every figure is the fastest of 3 runs;
+on even runs the engines go in reverse order. The project is not part of the
+release: nothing in `src` references it, it sets `IsPublishable` to false, and
+`ReproducibleBuildConfigurationTests` fails if NetVips reaches the viewer or
+the decode host.
+
+```
+dotnet build tests/Images.Benchmarks -c Release
+$exe = "tests/Images.Benchmarks/bin/Release/net10.0-windows10.0.22621.0/Images.Benchmarks.exe"
+& $exe prepare <inputDir> 200 1000 5000   # thumbnail files, batch files, TIFF edge
+& $exe suite <inputDir> <workDir> 3 4     # runs, files processed at a time in the batch job
+& $exe formats <workDir>
+```
+
+## Scale and load (2026-12-24)
+
+The roadmap sizes (a 30,000 x 30,000 TIFF, 1,000 thumbnails, a 10,000-file
+batch) need at least 8 GB free. Free physical memory was 0.1-1.2 GB whenever
+it was checked, with other sessions building on the same PC, so this run is
+scaled: a 5,000 x 5,000 TIFF (1/36 of the pixels), 200 thumbnails (1/5) and
+1,000 batch files (1/10).
+
+- Inputs, made by `prepare`: 200 synthetic 3,000 x 2,000 JPEGs at quality 90
+  (gradients, a slow wave and grain; 350 MB), a batch set of 1,000 copies of
+  them (1,753 MB), and one 5,000 x 5,000 RGB stripped Deflate TIFF (38 MB).
+- Machine: Intel Core Ultra 5 235, 14 logical processors; inputs and outputs
+  on the D: hard disk.
+- Load in the second before each run: available memory 143-4,377 MB, commit
+  headroom 4.6-12.9 GB, processors 22-89% busy with other work.
+- Engines: Magick.NET-Q16-HDRI-AnyCPU 15.1.2 (features: Channel-masks(64-bit)
+  Cipher HDRI OpenCL; no OpenMP, so each operation runs on one thread) and
+  libvips 8.18.8 through NetVips 3.2.0 with 14 threads and untrusted loaders
+  blocked.
+
+## Results
+
+| Job | Engine and call | Wall | CPU | Peak private memory |
+|---|---|---:|---:|---:|
+| 200 JPEGs to 256 px WebP thumbnails, quality 80, one at a time | Magick.NET, `ThumbnailCache.GenerateAndCache` (in process) | 47.8 s | 18.2 s | 108 MB |
+| | Magick.NET with a `jpeg:size=512x512` read hint | 15.6 s | 7.7 s | 39 MB |
+| | NetVips, `Image.Thumbnail` + `webpsave` | 29.5 s | 5.8 s | 27 MB |
+| 5,000 px TIFF to a 2,400 px JPEG, quality 88 | Magick.NET, `BatchProcessorService` "JPEG web copy" preset | 1.97 s | 1.02 s | 512 MB |
+| | NetVips, `Image.Thumbnail` + `jpegsave` | 0.72 s | 0.31 s | 73 MB |
+| Same TIFF to a pyramid of 256 px WebP tiles, 1 px overlap (547 tiles) | Magick.NET, `TileService.BuildPyramid` | 7.78 s | 6.80 s | 556 MB |
+| | NetVips, `dzsave` | 1.08 s | 3.53 s | 65 MB |
+| 1,000 JPEGs to "JPEG web copy" (2,400 px, quality 88), 4 files at a time | Magick.NET, `BatchProcessorService.RunAsync` | 105.4 s | 304.8 s | 711 MB |
+| | NetVips, `Parallel.ForEach` over `Image.Thumbnail` + `jpegsave` | 37.3 s | 84.0 s | 175 MB |
+
+- NetVips was 2.8 times faster on the single resize and the batch and 7.2
+  times faster on the pyramid, where it uses every core and Magick.NET uses
+  one. It needed 4 to 9 times less memory. Batch output was 713 MB against
+  753 MB for Magick.NET at the same quality setting; the pixels were not
+  compared.
+- Thumbnail wall times are mostly disk reads: with so little free memory the
+  350 MB of photos did not stay in the file cache, and the wall time of the
+  same job ranged from 29.5 to 64.9 s between runs. CPU time is the fair
+  measure there. Most of NetVips' lead is its JPEG shrink-on-load: the same
+  hint in Magick.NET cut CPU time from 18.2 s to 7.7 s, within 1.3 times of
+  NetVips, without a new engine.
+- Not measured at full size. Magick.NET's peak here was about 20 bytes per
+  pixel, so a 30,000 px TIFF (900 million pixels) would need about 18 GB and
+  spill past the app's 2 GiB Magick limit into its disk pixel cache; libvips
+  reads strips as it goes and should stay far smaller.
+
+## What NetVips cannot read
+
+`formats` has Magick.NET write a small sample of each format and asks libvips
+to decode it. The NetVips.Native build decodes PNG, JPEG, TIFF, WebP, GIF and
+AVIF. SVG decodes only with untrusted loaders allowed, so an app that blocks
+them, as it should, loses SVG. It cannot decode JPEG XL, JPEG 2000, OpenEXR,
+Radiance HDR, PSD, BMP, TGA, ICO, DDS, QOI, PPM, PFM, FITS or PDF. HEIC was not
+tested (Magick.NET has no HEVC encoder to make a sample), but the build's
+libheif has only the AV1 decoder, so HEIC would fail too. There is no loader
+for camera raw files or DICOM.
+
+## Packages
+
+| Package | Licence | nupkg SHA-256 | Size |
+|---|---|---|---:|
+| NetVips 3.2.0 | MIT | `d7bd061e1d8f4bbad8bb891d7ec7631b841d3e2b5f3b2e0985aa887c1a6c7866` | 268,969 bytes |
+| NetVips.Native.win-x64 8.18.8 | LGPL-3.0-or-later (libvips); its libraries are LGPL-3.0, MIT, BSD, zlib and MPL-1.1, and aom adds the AOMedia patent licence | `850b10e8a4d7873c285046cf8c1b4cffcfe1d9c5454a58034db562fabb8eb574` | 8,146,873 bytes |
+
+The restored packages are byte-identical to these downloads. They add nothing
+to the release publish folder. Shipping them would add `libvips-42.dll`
+(19,243,008 bytes) and `NetVips.dll` (212,992 bytes), 19.5 MB or about 14% of
+the 141 MB publish, plus a second set of image decoders (mozjpeg, libtiff
+4.7.2, libpng 1.6.59, libwebp 1.6.0, libheif 1.23.7, librsvg 2.63.4) to keep
+patched.
+
+## Decision
+
+Magick.NET stays the only engine the app ships. NetVips is much faster and
+lighter on the jobs it can do, but it reads 6 of the 21 formats tested, so it
+could only ever be a second engine for some sources, with Magick.NET still
+needed for the rest and a second decoder stack to keep patched. Two changes
+take most of the gain without it: a JPEG size hint when making thumbnails,
+and, for very large TIFFs, a pyramid built a strip at a time in the decode
+host instead of from one decoded copy per level.
