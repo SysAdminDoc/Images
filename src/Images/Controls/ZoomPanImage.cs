@@ -761,6 +761,38 @@ public sealed class ZoomPanImage : ContentControl
         RaiseViewChanged();
     }
 
+    /// <summary>
+    /// V30-32: the view as zoom relative to fit and pan as a fraction of the fitted picture's
+    /// on-screen size, so another window of a different size can show the same part of a photo.
+    /// Null before a picture is laid out.
+    /// </summary>
+    public SyncedView? GetSyncedView()
+        => TryGetFittedSize(out var width, out var height)
+            ? new SyncedView(_scale.ScaleX, _translate.X / width, _translate.Y / height)
+            : null;
+
+    /// <summary>Applies a view from <see cref="GetSyncedView"/>, scaled to this control's size.</summary>
+    public void ApplySyncedView(SyncedView view)
+    {
+        if (view.IsValid && TryGetFittedSize(out var width, out var height))
+            SetViewState(new ZoomPanViewState(view.Scale, view.PanX * width, view.PanY * height, Rotation));
+    }
+
+    // The fitted picture's on-screen width and height at zoom 1; a quarter turn swaps them.
+    private bool TryGetFittedSize(out double width, out double height)
+    {
+        width = height = 0;
+        if (!TryGetRenderedPixelSize(out var pixelWidth, out var pixelHeight) ||
+            pixelWidth <= 0 || pixelHeight <= 0 || ActualWidth <= 0 || ActualHeight <= 0)
+            return false;
+        var fit = Math.Min(ActualWidth / pixelWidth, ActualHeight / pixelHeight);
+        width = pixelWidth * fit;
+        height = pixelHeight * fit;
+        if (Math.Abs(Math.IEEERemainder(Rotation, 180)) > 45)
+            (width, height) = (height, width);
+        return width > 0 && height > 0;
+    }
+
     // V20-20: four zoom modes. All compute against the source image's pixel size in the
     // control's current available size. Stretch.Uniform on the inner Image handles the baseline
     // fit; our ScaleTransform multiplies on top. Fit = 1.0x (baseline Uniform is already fit);

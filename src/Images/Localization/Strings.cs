@@ -1125,6 +1125,11 @@ public static class Strings
     public static string BatchWebGalleryFolderDialogTitle => Get(nameof(BatchWebGalleryFolderDialogTitle));
     public static string BatchAddSourcesBeforeWebGallery => Get(nameof(BatchAddSourcesBeforeWebGallery));
     public static string BatchWebGalleryDoneFormat => Get(nameof(BatchWebGalleryDoneFormat));
+    public static string MainSyncViewWithOtherWindows => Get(nameof(MainSyncViewWithOtherWindows));
+    public static string MainSyncViewWithOtherWindowsHelp => Get(nameof(MainSyncViewWithOtherWindowsHelp));
+    public static string MainSyncViewOn => Get(nameof(MainSyncViewOn));
+    public static string MainSyncViewTurnedOffElsewhere => Get(nameof(MainSyncViewTurnedOffElsewhere));
+    public static string MainSyncViewFailedFormat => Get(nameof(MainSyncViewFailedFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

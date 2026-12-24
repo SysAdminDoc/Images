@@ -44,6 +44,35 @@ public sealed class ZoomPanImageTests
         });
     }
 
+    // V30-32: a synced view has to land on the same photo point in windows of different sizes and shapes.
+    [Fact]
+    public void SyncedView_CentresTheSamePhotoPointInADifferentSizedWindow()
+    {
+        RunOnSta(() =>
+        {
+            var source = new ZoomPanImage { Source = MakeBitmap() };
+            var target = new ZoomPanImage { Source = MakeBitmap() };
+            Arrange(source, 400, 300);
+            Arrange(target, 1000, 500);
+            source.SetViewState(new ZoomPanViewState(3, 40, -25));
+
+            target.ApplySyncedView(source.GetSyncedView()!.Value);
+
+            static Point CentrePixel(ZoomPanImage control)
+            {
+                var matrix = control.GetImageToViewportMatrix();
+                matrix.Invert();
+                return matrix.Transform(new Point(control.ActualWidth / 2, control.ActualHeight / 2));
+            }
+            var expected = CentrePixel(source);
+            var actual = CentrePixel(target);
+            Assert.Equal(3, target.GetViewState().Scale, precision: 9);
+            Assert.Equal(expected.X, actual.X, precision: 9);
+            Assert.Equal(expected.Y, actual.Y, precision: 9);
+            Assert.NotEqual(1, expected.X, precision: 3);
+        });
+    }
+
     // Wheel navigation is a setting, so a test covers the step and that zoom is left alone.
     [Fact]
     public void WheelNavigation_StepsPicturesOncePerNotchAndLeavesZoomAlone()

@@ -47,6 +47,12 @@ public partial class MainWindow : Window
     private string? _dragPathVerdictKey;
     private string? _dragPathVerdict;
     private bool _isUiaBackground;
+    // V30-32: zoom and pan follow other Images windows that have sync on.
+    private readonly object _viewSyncGate = new();
+    private ViewSyncService? _viewSync;
+    private SyncedView? _incomingView;
+    private bool _incomingViewQueued;
+    private bool _applyingSyncedView;
 
     public MainWindow()
     {
@@ -69,6 +75,7 @@ public partial class MainWindow : Window
         {
             UnregisterOverlayExitHotKey();
             _hwndSource?.RemoveHook(WndProc);
+            _viewSync?.Dispose();
             Vm.Dispose();
         };
         Vm.FolderPreviewItems.CollectionChanged += (_, _) => QueueCenterCurrentPreviewItems();
@@ -532,6 +539,99 @@ public partial class MainWindow : Window
         };
         Vm.ShowToast(Localization.Strings.Format(nameof(Localization.Strings.MainToastZoomFormat), _zoomMode));
         return _zoomMode;
+    }
+
+    private async void SyncViewMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (SyncViewMenuItem.IsChecked)
+            StartViewSync();
+        else
+            await StopViewSyncAsync(tellOthers: true);
+    }
+
+    private void StartViewSync()
+    {
+        if (_viewSync is not null)
+            return;
+        try
+        {
+            _viewSync = ViewSyncService.Start(
+                OnSyncedViewReceived,
+                () => _ = Dispatcher.InvokeAsync(async () =>
+                {
+                    if (_viewSync is null)
+                        return;
+                    await StopViewSyncAsync(tellOthers: false);
+                    Vm.ShowToast(Localization.Strings.MainSyncViewTurnedOffElsewhere);
+                }));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SyncViewMenuItem.IsChecked = false;
+            Vm.ShowToast(Localization.Strings.Format(nameof(Localization.Strings.MainSyncViewFailedFormat), ex.Message));
+            return;
+        }
+
+        SyncViewMenuItem.IsChecked = true;
+        Canvas.ViewChanged += Canvas_ViewChangedForSync;
+        Vm.ShowToast(Localization.Strings.MainSyncViewOn);
+    }
+
+    private async Task StopViewSyncAsync(bool tellOthers)
+    {
+        SyncViewMenuItem.IsChecked = false;
+        var sync = _viewSync;
+        if (sync is null)
+            return;
+        _viewSync = null;
+        Canvas.ViewChanged -= Canvas_ViewChangedForSync;
+        if (tellOthers)
+            await sync.TurnOffAsync();
+        else
+            sync.Dispose();
+    }
+
+    // Called on a pipe thread; only the newest view waits for the UI thread.
+    private void OnSyncedViewReceived(SyncedView view)
+    {
+        lock (_viewSyncGate)
+        {
+            _incomingView = view;
+            if (_incomingViewQueued)
+                return;
+            _incomingViewQueued = true;
+        }
+        _ = Dispatcher.InvokeAsync(ApplyIncomingView, System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    private void ApplyIncomingView()
+    {
+        SyncedView? view;
+        lock (_viewSyncGate)
+        {
+            view = _incomingView;
+            _incomingView = null;
+            _incomingViewQueued = false;
+        }
+        if (view is null || _viewSync is null)
+            return;
+
+        // Applying a view raises ViewChanged; that change came from the other window, so it isn't sent back.
+        _applyingSyncedView = true;
+        try
+        {
+            Canvas.ApplySyncedView(view.Value);
+        }
+        finally
+        {
+            _applyingSyncedView = false;
+        }
+    }
+
+    private void Canvas_ViewChangedForSync(object? sender, EventArgs e)
+    {
+        if (!_applyingSyncedView && _viewSync is not null && Canvas.GetSyncedView() is { } view)
+            _viewSync.Publish(view);
     }
 
     private void CompareCanvas_ViewChanged(object sender, EventArgs e)

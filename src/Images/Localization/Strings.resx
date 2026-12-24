@@ -3501,6 +3501,21 @@ Details written to:
   <data name="BatchWebGalleryDoneFormat" xml:space="preserve">
     <value>Web gallery ready: {0} photos, {1} failed. Open index.html in the folder.</value>
   </data>
+  <data name="MainSyncViewWithOtherWindows" xml:space="preserve">
+    <value>Sync view with other windows</value>
+  </data>
+  <data name="MainSyncViewWithOtherWindowsHelp" xml:space="preserve">
+    <value>Zoom and pan follow the other Images windows on this PC that have sync turned on. Turning it off here turns it off in all of them.</value>
+  </data>
+  <data name="MainSyncViewOn" xml:space="preserve">
+    <value>Sync view is on. Turn it on in another Images window to move them together.</value>
+  </data>
+  <data name="MainSyncViewTurnedOffElsewhere" xml:space="preserve">
+    <value>Sync view was turned off in another window.</value>
+  </data>
+  <data name="MainSyncViewFailedFormat" xml:space="preserve">
+    <value>Could not turn on sync view: {0}</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

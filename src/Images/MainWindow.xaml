@@ -403,6 +403,14 @@
                                       Command="{Binding ToggleGainMapOverlayCommand}"
                                       IsCheckable="True"
                                       IsChecked="{Binding IsGainMapOverlayVisible, Mode=OneWay}" />
+                            <Separator />
+                            <MenuItem x:Name="SyncViewMenuItem"
+                                      Header="{loc:Loc MainSyncViewWithOtherWindows}"
+                                      ToolTip="{loc:Loc MainSyncViewWithOtherWindowsHelp}"
+                                      AutomationProperties.AutomationId="ViewportContextMenuSyncView"
+                                      AutomationProperties.HelpText="{loc:Loc MainSyncViewWithOtherWindowsHelp}"
+                                      IsCheckable="True"
+                                      Click="SyncViewMenuItem_Click" />
                         </MenuItem>
                         <Separator />
                         <MenuItem Header="{loc:Loc CommandPalette_Category_Edit}">
