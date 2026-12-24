@@ -42,9 +42,10 @@ public static class ImageMetadataService
                 if (captured.HasValue)
                     rows.Add(new MetadataFact(Strings.MetadataCaptured, captured.ToDisplay(CultureInfo.CurrentCulture)));
 
+                // ComfyUI borrows these two for its node graph.
                 var camera = FormatCamera(
-                    Clean(ReadString(exif, ExifTag.Make)),
-                    Clean(ReadString(exif, ExifTag.Model)));
+                    Clean(ReadCameraTag(exif, ExifTag.Make)),
+                    Clean(ReadCameraTag(exif, ExifTag.Model)));
                 if (camera is not null)
                     rows.Add(new MetadataFact(Strings.MetadataCamera, camera));
 
@@ -82,9 +83,14 @@ public static class ImageMetadataService
             if (extension.Equals(".jxl", StringComparison.OrdinalIgnoreCase))
                 AppendJxlRow(rows, JxlInspectionService.Inspect(path));
 
+            var generation = AiGenerationMetadataReader.Read(path, image);
+            if (generation.DigitalSourceType is not null)
+                rows.Add(new MetadataFact(Strings.MetadataDigitalSourceType, generation.DigitalSourceType));
+
             return new PhotoMetadata(rows.Count == 0 ? PhotoMetadata.Empty.Rows : rows)
             {
-                Description = PhotoDescriptionReader.Read(image)
+                Description = PhotoDescriptionReader.Read(image),
+                GenerationRows = generation.Facts
             };
         }
         catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidOperationException)
@@ -99,6 +105,9 @@ public static class ImageMetadataService
 
     private static string? ReadString(IExifProfile profile, ExifTag<string> tag)
         => profile.GetValue(tag)?.Value;
+
+    private static string? ReadCameraTag(IExifProfile profile, ExifTag<string> tag)
+        => ReadString(profile, tag) is var value && AiGenerationMetadataReader.IsGraphTag(value) ? null : value;
 
     private static Rational? ReadRational(IExifProfile profile, ExifTag<Rational> tag)
         => profile.GetValue(tag)?.Value;
@@ -413,6 +422,24 @@ public sealed record PhotoMetadata(IReadOnlyList<MetadataFact> Rows)
     public static PhotoMetadata Empty { get; } = new(Array.Empty<MetadataFact>());
 
     public PhotoDescription Description { get; init; } = PhotoDescription.Empty;
+
+    /// <summary>What an image generator wrote about how it made the picture.</summary>
+    public IReadOnlyList<GenerationFact> GenerationRows { get; init; } = Array.Empty<GenerationFact>();
 }
 
 public sealed record MetadataFact(string Label, string Value);
+
+/// <summary>One value from the generation details. <paramref name="Value"/> is what the copy button copies.</summary>
+public sealed record GenerationFact(string Label, string Value, bool IsTruncated = false)
+{
+    private const int MaxPreviewLength = 1000;
+
+    /// <summary>The start of the text. Laying out a whole 256 KB prompt would stall the panel.</summary>
+    public string Preview { get; } = Value.Length <= MaxPreviewLength
+        ? Value
+        : string.Concat(Value.AsSpan(0, char.IsHighSurrogate(Value[MaxPreviewLength - 1]) ? MaxPreviewLength - 1 : MaxPreviewLength), "…");
+
+    public string Notice => IsTruncated ? Strings.MetadataGenerationTruncated : "";
+
+    public string CopyLabel => Strings.Format(nameof(Strings.MetadataGenerationCopyFormat), Label);
+}

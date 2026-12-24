@@ -41,6 +41,8 @@ public sealed class PhotoMetadataController : IDisposable
 
     public ObservableCollection<MetadataFact> Rows { get; } = new();
 
+    public ObservableCollection<GenerationFact> GenerationRows { get; } = new();
+
     public bool IsLoading { get; private set; }
 
     public string StatusText { get; private set; } = "";
@@ -59,6 +61,7 @@ public sealed class PhotoMetadataController : IDisposable
 
         Rows.Clear();
         Description = PhotoDescription.Empty;
+        GenerationRows.Clear();
         IsLoading = true;
         StatusText = LoadingStatusText;
         RaiseStateChanged();
@@ -76,6 +79,7 @@ public sealed class PhotoMetadataController : IDisposable
 
         Rows.Clear();
         Description = PhotoDescription.Empty;
+        GenerationRows.Clear();
         IsLoading = false;
         StatusText = "";
         RaiseStateChanged();
@@ -134,6 +138,10 @@ public sealed class PhotoMetadataController : IDisposable
                     Rows.Add(row);
 
                 Description = metadata.Description;
+                GenerationRows.Clear();
+                foreach (var fact in metadata.GenerationRows)
+                    GenerationRows.Add(fact);
+
                 IsLoading = false;
                 StatusText = statusOverride ?? (Rows.Count == 0 ? EmptyStatusText : "");
                 RaiseStateChanged();

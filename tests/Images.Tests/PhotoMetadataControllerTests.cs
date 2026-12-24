@@ -20,7 +20,7 @@ public sealed class PhotoMetadataControllerTests
                 Dispatcher.CurrentDispatcher,
                 isDisposed: () => false,
                 currentPath: () => path,
-                readMetadata: _ => new PhotoMetadata([new MetadataFact("Camera", "Test Body")]),
+                readMetadata: _ => new PhotoMetadata([new MetadataFact("Camera", "Test Body")]) { GenerationRows = [new GenerationFact("Seed", "7")] },
                 timeout: SuccessPathTimeout);
 
             controller.Refresh(path);
@@ -29,7 +29,11 @@ public sealed class PhotoMetadataControllerTests
             var row = Assert.Single(controller.Rows);
             Assert.Equal("Camera", row.Label);
             Assert.Equal("Test Body", row.Value);
+            Assert.Equal("7", Assert.Single(controller.GenerationRows).Value);
             Assert.Equal("", controller.StatusText);
+
+            controller.Clear();
+            Assert.Empty(controller.GenerationRows);
         });
     }
 

@@ -3,11 +3,13 @@ using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Images.Controls;
 using Images.Localization;
 using Images.Services;
+using Images.ViewModels;
 
 namespace Images.Tests;
 
@@ -92,6 +94,44 @@ public sealed class MainWindowInputTests
 
                 var gallery = Assert.IsType<Border>(window.FindName("GalleryWorkbench"));
                 Assert.Equal(new Thickness(24, 20, 24, 20), gallery.Padding);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void GenerationDetails_GiveEveryValueItsOwnCopyButton()
+    {
+        RunOnSta(() =>
+        {
+            var window = new MainWindow();
+            try
+            {
+                GenerationFact[] facts =
+                [
+                    new("Prompt", new string('a', 5000)),
+                    new("Seed", "7"),
+                    new("Negative prompt", "rain", IsTruncated: true)
+                ];
+                var list = Assert.IsType<ItemsControl>(window.FindName("GenerationDetailsList"));
+                list.ItemsSource = facts;
+                list.ApplyTemplate();
+                list.Measure(new Size(280, 5000));
+                list.Arrange(new Rect(0, 0, 280, 5000));
+                list.UpdateLayout();
+
+                var buttons = FindVisualDescendants<Button>(list).ToList();
+                Assert.Equal(facts, buttons.Select(button => button.CommandParameter));
+                Assert.Equal(["Copy Prompt", "Copy Seed", "Copy Negative prompt"], buttons.Select(AutomationProperties.GetName));
+                var viewModel = Assert.IsType<MainViewModel>(window.DataContext);
+                Assert.All(buttons, button => Assert.Same(viewModel.CopyGenerationFactCommand, button.Command));
+
+                var shown = FindVisualDescendants<TextBlock>(list).Where(text => text.Visibility == Visibility.Visible).Select(text => text.Text).ToList();
+                Assert.Contains(facts[0].Preview, shown);
+                Assert.Single(shown, Strings.MetadataGenerationTruncated);
             }
             finally
             {
@@ -344,6 +384,16 @@ public sealed class MainWindowInputTests
             if (dependencyObject is T match) yield return match;
             foreach (var nested in FindLogicalDescendants<T>(dependencyObject))
                 yield return nested;
+        }
+    }
+
+    private static IEnumerable<T> FindVisualDescendants<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match) yield return match;
+            foreach (var nested in FindVisualDescendants<T>(child)) yield return nested;
         }
     }
 

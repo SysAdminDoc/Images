@@ -4342,6 +4342,9 @@ Details written to:
   <data name="MainToastCopiedImageAndPath" xml:space="preserve">
     <value>Copied image and path</value>
   </data>
+  <data name="MainToastCopiedValueFormat" xml:space="preserve">
+    <value>Copied {0}</value>
+  </data>
   <data name="MainToastReloaded" xml:space="preserve">
     <value>Reloaded</value>
   </data>
@@ -5960,6 +5963,9 @@ Details written to:
   <data name="MetadataDevelopmentSmallDifferences" xml:space="preserve">
     <value>Small differences</value>
   </data>
+  <data name="MetadataDigitalSourceType" xml:space="preserve">
+    <value>Digital source type</value>
+  </data>
   <data name="MetadataDistortionCorrection" xml:space="preserve">
     <value>Distortion correction</value>
   </data>
@@ -5977,6 +5983,45 @@ Details written to:
   </data>
   <data name="MetadataFocalWithEquivalentFormat" xml:space="preserve">
     <value>{0} ({1} mm equiv.)</value>
+  </data>
+  <data name="MetadataGeneration" xml:space="preserve">
+    <value>Generation details</value>
+  </data>
+  <data name="MetadataGenerationNote" xml:space="preserve">
+    <value>Copied from the file as written. Images doesn't check it.</value>
+  </data>
+  <data name="MetadataGenerationPrompt" xml:space="preserve">
+    <value>Prompt</value>
+  </data>
+  <data name="MetadataGenerationNegativePrompt" xml:space="preserve">
+    <value>Negative prompt</value>
+  </data>
+  <data name="MetadataGenerationModel" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="MetadataGenerationSeed" xml:space="preserve">
+    <value>Seed</value>
+  </data>
+  <data name="MetadataGenerationSteps" xml:space="preserve">
+    <value>Steps</value>
+  </data>
+  <data name="MetadataGenerationSampler" xml:space="preserve">
+    <value>Sampler</value>
+  </data>
+  <data name="MetadataGenerationSystem" xml:space="preserve">
+    <value>AI system used</value>
+  </data>
+  <data name="MetadataGenerationPromptInformation" xml:space="preserve">
+    <value>AI prompt information</value>
+  </data>
+  <data name="MetadataGenerationOther" xml:space="preserve">
+    <value>Other generation data</value>
+  </data>
+  <data name="MetadataGenerationTruncated" xml:space="preserve">
+    <value>This text is very long. Only the first 256 KB is kept.</value>
+  </data>
+  <data name="MetadataGenerationCopyFormat" xml:space="preserve">
+    <value>Copy {0}</value>
   </data>
   <data name="MetadataGps" xml:space="preserve">
     <value>GPS</value>

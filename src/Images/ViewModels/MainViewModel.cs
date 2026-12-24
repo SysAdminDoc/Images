@@ -262,6 +262,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         FlipVerticalCommand = new RelayCommand(() => { FlipVertical = !FlipVertical; }, () => CanUseDisplayImageCommands);
         RevealCommand = new RelayCommand(RevealInExplorer, () => HasImage);
         CopyPathCommand = new RelayCommand(CopyPath, () => HasImage);
+        CopyGenerationFactCommand = new RelayCommand(fact => CopyGenerationFact(fact as GenerationFact));
         CopyImageCommand = new RelayCommand(CopyCurrentImage, () => CanUseDisplayImageCommands);
         CopyImageAndPathCommand = new RelayCommand(CopyCurrentImageAndPath, () => CanUseDisplayImageCommands && HasImage);
         CopyToFolderCommand = new AsyncRelayCommand(p => TransferCurrentImageAsync(ImageFileTransferMode.Copy, p as string), _ => CanUseImageCommands);
@@ -3175,6 +3176,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<MetadataFact> PhotoMetadataRows => _photoMetadata.Rows;
 
+    public ObservableCollection<GenerationFact> GenerationRows => _photoMetadata.GenerationRows;
+
     public string MetadataStatusText => _photoMetadata.StatusText;
 
     public bool ShowMetadataStatus =>
@@ -4243,6 +4246,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand FlipVerticalCommand { get; }
     public ICommand RevealCommand { get; }
     public ICommand CopyPathCommand { get; }
+    public ICommand CopyGenerationFactCommand { get; }
     public ICommand CopyImageCommand { get; }
     public ICommand CopyImageAndPathCommand { get; }
     public ICommand CopyToFolderCommand { get; }
@@ -7466,6 +7470,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (path is null) return;
         try { ClipboardService.SetText(path); Toast(Strings.MainToastCopiedPath); }
         catch (Exception ex) { ReportOperationFailure(ex, "Copy path", Strings.MainSecondaryCopyFailed); }
+    }
+
+    private void CopyGenerationFact(GenerationFact? fact)
+    {
+        if (fact is null) return;
+        try { ClipboardService.SetText(fact.Value); Toast(Strings.Format(nameof(Strings.MainToastCopiedValueFormat), fact.Label)); }
+        catch (Exception ex) { ReportOperationFailure(ex, "Copy generation details", Strings.MainSecondaryCopyFailed); }
     }
 
     private void CopyCurrentImage()

@@ -5499,6 +5499,58 @@
                         </ItemsControl>
                     </StackPanel>
 
+                    <StackPanel x:Name="GenerationDetailsSection"
+                                Visibility="{Binding GenerationRows.Count, Converter={StaticResource BoolToVis}}">
+                        <Border Style="{StaticResource Divider}" />
+                        <TextBlock Text="{loc:Loc MetadataGeneration}" Style="{StaticResource SectionLabel}" />
+                        <TextBlock Text="{loc:Loc MetadataGenerationNote}"
+                                   Style="{StaticResource Text.Hint}"
+                                   TextWrapping="Wrap"
+                                   Margin="1,0,0,6" />
+                        <ItemsControl x:Name="GenerationDetailsList"
+                                      ItemsSource="{Binding GenerationRows}"
+                                      AutomationProperties.Name="{loc:Loc MetadataGeneration}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="1,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Text="{Binding Label}"
+                                                   Style="{StaticResource MetaLabel}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0" />
+                                        <Button Grid.Column="1"
+                                                Style="{StaticResource ToolbarButton}"
+                                                Content="&#xE8C8;"
+                                                Command="{Binding DataContext.CopyGenerationFactCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding}"
+                                                ToolTip="{Binding CopyLabel}"
+                                                AutomationProperties.Name="{Binding CopyLabel}" />
+                                        <TextBlock Grid.Row="1"
+                                                   Grid.ColumnSpan="2"
+                                                   Text="{Binding Preview}"
+                                                   Style="{StaticResource MetaValue}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0" />
+                                        <TextBlock Grid.Row="2"
+                                                   Grid.ColumnSpan="2"
+                                                   Text="{Binding Notice}"
+                                                   Style="{StaticResource Text.Hint}"
+                                                   TextWrapping="Wrap"
+                                                   Visibility="{Binding Notice, Converter={StaticResource BoolToVis}}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
                     <Expander x:Name="MoreDetailsExpander"
                               Style="{StaticResource InspectorExpander}"
                               Header="{loc:Loc MainUiColorHistogram}"
