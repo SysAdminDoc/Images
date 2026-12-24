@@ -5,53 +5,76 @@ using System.Windows.Threading;
 
 namespace Images.Tests;
 
-/// <summary>Runs a test on a thread that can own a window, with the app theme loaded and awaits resuming there.</summary>
+/// <summary>
+/// Runs a window test on a thread that can own a window, with the app theme loaded and awaits
+/// resuming there. Every window test goes through here, so a failed or stuck one ends the same way.
+/// </summary>
 internal static class WindowThread
 {
-    public static void Run(Func<Task> body)
+    private static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(3);
+
+    public static void Run(Action body, TimeSpan? timeout = null)
+        => Run(() =>
+        {
+            body();
+            return Task.CompletedTask;
+        }, timeout);
+
+    public static void Run(Func<Task> body, TimeSpan? timeout = null)
     {
         Exception? failure = null;
+        Dispatcher? dispatcher = null;
         var thread = new Thread(() =>
         {
+            Application? createdApplication = null;
             try
             {
-                var dispatcher = Dispatcher.CurrentDispatcher;
+                dispatcher = Dispatcher.CurrentDispatcher;
                 SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-                var createdApplication = Application.Current is null;
-                var application = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                var application = Application.Current
+                    ?? (createdApplication = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown });
                 application.Resources.MergedDictionaries.Clear();
                 application.Resources.MergedDictionaries.Add(
                     (ResourceDictionary)Application.LoadComponent(new Uri("/Images;component/Themes/DarkTheme.xaml", UriKind.Relative)));
 
-                var frame = new DispatcherFrame();
-                dispatcher.BeginInvoke(async () =>
+                var task = body();
+                if (!task.IsCompleted)
                 {
-                    try
-                    {
-                        await body();
-                    }
-                    catch (Exception ex)
-                    {
-                        failure = ex;
-                    }
-                    finally
-                    {
-                        frame.Continue = false;
-                    }
-                });
-                Dispatcher.PushFrame(frame);
+                    var frame = new DispatcherFrame();
+                    task.ContinueWith(_ => frame.Continue = false, TaskScheduler.Default);
+                    Dispatcher.PushFrame(frame);
+                }
 
-                if (createdApplication)
-                    application.Shutdown();
+                // Not complete only when the run timed out and its dispatcher was shut down.
+                if (task.IsCompleted)
+                    task.GetAwaiter().GetResult();
             }
             catch (Exception ex)
             {
-                failure ??= ex;
+                failure = ex;
             }
-        });
+            finally
+            {
+                // Whatever happened above. This thread ends next, so the shutdown is never pumped to
+                // its end and later tests go on using this Application. Pumping it would make every
+                // later window throw "The Application object is being shut down".
+                createdApplication?.Shutdown();
+            }
+        })
+        {
+            // A body stuck outside the dispatcher can't be stopped; it mustn't keep the run alive.
+            IsBackground = true,
+        };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        thread.Join();
+
+        var limit = timeout ?? DefaultTimeout;
+        if (!thread.Join(limit))
+        {
+            dispatcher?.BeginInvokeShutdown(DispatcherPriority.Send);
+            throw new TimeoutException($"The window test did not finish within {limit.TotalSeconds:0} seconds.");
+        }
+
         if (failure is not null)
             ExceptionDispatchInfo.Capture(failure).Throw();
     }

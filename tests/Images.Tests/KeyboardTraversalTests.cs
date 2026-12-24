@@ -1,5 +1,4 @@
 using System.IO;
-using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Windows;
 using System.Windows.Automation.Peers;
@@ -262,7 +261,7 @@ public sealed class KeyboardTraversalTests
 
     private static void RunWithPhotos(Action<MainWindow, MainViewModel, HwndSource> test, string[]? photos = null)
     {
-        RunOnSta(() =>
+        WindowThread.Run(() =>
         {
             using var temp = TestDirectory.Create();
             foreach (var name in photos ?? ["a.png", "b.png", "c.png"])
@@ -320,43 +319,6 @@ public sealed class KeyboardTraversalTests
             timer.Start();
             Dispatcher.PushFrame(frame);
         }
-    }
-
-    private static void RunOnSta(Action action)
-    {
-        Exception? failure = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                var createdApplication = Application.Current is null;
-                var application = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                application.Resources.MergedDictionaries.Clear();
-                application.Resources.MergedDictionaries.Add(
-                    (ResourceDictionary)Application.LoadComponent(new Uri("/Images;component/Themes/DarkTheme.xaml", UriKind.Relative)));
-
-                // Left running on this dead thread after a failure, it would hang the next window test.
-                try
-                {
-                    action();
-                }
-                finally
-                {
-                    if (createdApplication)
-                        application.Shutdown();
-                }
-            }
-            catch (Exception ex)
-            {
-                failure = ex;
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-
-        if (failure is not null)
-            ExceptionDispatchInfo.Capture(failure).Throw();
     }
 }
 

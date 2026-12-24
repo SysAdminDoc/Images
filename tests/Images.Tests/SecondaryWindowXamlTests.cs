@@ -137,56 +137,24 @@ public sealed class SecondaryWindowXamlTests
     [Fact]
     [Trait("Category", "SmokeGate")]
     public void ThemedControlStylesReplaceDefaultChrome()
-    {
-        Exception? exception = null;
-
-        var thread = new Thread(() =>
+        => WindowThread.Run(() =>
         {
-            try
-            {
-                var createdApplication = Application.Current is null;
-                var application = Application.Current ?? new Application
-                {
-                    ShutdownMode = ShutdownMode.OnExplicitShutdown
-                };
-
-                application.Resources.MergedDictionaries.Clear();
-                application.Resources.MergedDictionaries.Add(
-                    (ResourceDictionary)Application.LoadComponent(
-                        new Uri("/Images;component/Themes/DarkTheme.xaml", UriKind.Relative)));
-
-                AssertCustomButtonTemplate(
-                    "BookPageTurnButton",
-                    ["HitZone", "HoverOverlay", "FocusBorder"]);
-                AssertCustomButtonTemplate(
-                    "AnnotationColorSwatchButton",
-                    ["Swatch"],
-                    Brushes.Red);
-                AssertCustomButtonTemplate(
-                    "NavRailButton",
-                    ["Bd"]);
-                AssertCustomButtonTemplate(
-                    "ToolbarTextButton",
-                    ["Bd"]);
-                AssertVerticalGridSplitterTemplate();
-                AssertThemedPasswordBoxTemplate();
-
-                if (createdApplication)
-                    application.Shutdown();
-            }
-            catch (Exception ex)
-            {
-                exception = ex;
-            }
+            AssertCustomButtonTemplate(
+                "BookPageTurnButton",
+                ["HitZone", "HoverOverlay", "FocusBorder"]);
+            AssertCustomButtonTemplate(
+                "AnnotationColorSwatchButton",
+                ["Swatch"],
+                Brushes.Red);
+            AssertCustomButtonTemplate(
+                "NavRailButton",
+                ["Bd"]);
+            AssertCustomButtonTemplate(
+                "ToolbarTextButton",
+                ["Bd"]);
+            AssertVerticalGridSplitterTemplate();
+            AssertThemedPasswordBoxTemplate();
         });
-
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-
-        if (exception is not null)
-            throw new InvalidOperationException("Themed button style smoke failed.", exception);
-    }
 
     [Fact]
     [Trait("Category", "SmokeGate")]
@@ -266,79 +234,48 @@ public sealed class SecondaryWindowXamlTests
     [Fact]
     [Trait("Category", "SmokeGate")]
     public void CodeBehindStatusBrushTracksLiveThemeResourceChanges()
-    {
-        Exception? exception = null;
-
-        var thread = new Thread(() =>
+        => WindowThread.Run(() =>
         {
+            var application = Application.Current!;
+            var firstBrush = new SolidColorBrush(Color.FromRgb(1, 2, 3));
+            var secondBrush = new SolidColorBrush(Color.FromRgb(4, 5, 6));
+            application.Resources["AccentBrush"] = firstBrush;
+
+            var window = new ImportInboxWindow();
             try
             {
-                var createdApplication = Application.Current is null;
-                var application = Application.Current ?? new Application
-                {
-                    ShutdownMode = ShutdownMode.OnExplicitShutdown
-                };
+                var statusType = typeof(ImportInboxWindow).GetNestedType("ImportInboxStatus", BindingFlags.NonPublic);
+                Assert.NotNull(statusType);
+                var busyStatus = Enum.Parse(statusType!, "Busy");
+                var setStatus = typeof(ImportInboxWindow).GetMethod(
+                        "SetStatus",
+                        BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.NotNull(setStatus);
 
-                application.Resources.MergedDictionaries.Clear();
-                application.Resources.MergedDictionaries.Add(
-                    (ResourceDictionary)Application.LoadComponent(
-                        new Uri("/Images;component/Themes/DarkTheme.xaml", UriKind.Relative)));
+                setStatus!.Invoke(window, ["Indexing", busyStatus]);
+                var statusDot = Assert.IsAssignableFrom<Shape>(window.FindName("StatusDot"));
+                Assert.Same(firstBrush, statusDot.Fill);
 
-                var firstBrush = new SolidColorBrush(Color.FromRgb(1, 2, 3));
-                var secondBrush = new SolidColorBrush(Color.FromRgb(4, 5, 6));
-                application.Resources["AccentBrush"] = firstBrush;
+                application.Resources["AccentBrush"] = secondBrush;
+                Assert.Same(secondBrush, statusDot.Fill);
 
-                var window = new ImportInboxWindow();
-                try
-                {
-                    var statusType = typeof(ImportInboxWindow).GetNestedType("ImportInboxStatus", BindingFlags.NonPublic);
-                    Assert.NotNull(statusType);
-                    var busyStatus = Enum.Parse(statusType!, "Busy");
-                    var setStatus = typeof(ImportInboxWindow).GetMethod(
-                            "SetStatus",
-                            BindingFlags.Instance | BindingFlags.NonPublic);
-                    Assert.NotNull(setStatus);
+                // Color alone can't tell an error from the rest, least of all in High Contrast.
+                var dotSize = statusDot.Width;
+                Assert.Null(statusDot.Clip);
+                setStatus.Invoke(window, ["Failed", Enum.Parse(statusType!, "Error")]);
+                Assert.True(statusDot.Width > dotSize);
+                Assert.NotNull(statusDot.Clip);
 
-                    setStatus!.Invoke(window, ["Indexing", busyStatus]);
-                    var statusDot = Assert.IsAssignableFrom<Shape>(window.FindName("StatusDot"));
-                    Assert.Same(firstBrush, statusDot.Fill);
-
-                    application.Resources["AccentBrush"] = secondBrush;
-                    Assert.Same(secondBrush, statusDot.Fill);
-
-                    // Color alone can't tell an error from the rest, least of all in High Contrast.
-                    var dotSize = statusDot.Width;
-                    Assert.Null(statusDot.Clip);
-                    setStatus.Invoke(window, ["Failed", Enum.Parse(statusType!, "Error")]);
-                    Assert.True(statusDot.Width > dotSize);
-                    Assert.NotNull(statusDot.Clip);
-
-                    setStatus.Invoke(window, ["Indexing", busyStatus]);
-                    Assert.Equal(dotSize, statusDot.Width);
-                    Assert.Null(statusDot.Clip);
-                }
-                finally
-                {
-                    window.Close();
-                    application.Resources.Remove("AccentBrush");
-                }
-
-                if (createdApplication)
-                    application.Shutdown();
+                setStatus.Invoke(window, ["Indexing", busyStatus]);
+                Assert.Equal(dotSize, statusDot.Width);
+                Assert.Null(statusDot.Clip);
             }
-            catch (Exception ex)
+            finally
             {
-                exception = ex;
+                window.Close();
+                application.Resources.Remove("AccentBrush");
             }
         });
-
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-
-        if (exception is not null)
-            throw new InvalidOperationException("Code-behind status brush theme tracking smoke failed.", exception);
-    }
 
     [Fact]
     [Trait("Category", "SmokeGate")]
@@ -377,42 +314,18 @@ public sealed class SecondaryWindowXamlTests
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("RUN_SMOKE_TESTS")))
             Assert.Skip("Set RUN_SMOKE_TESTS=1 to run secondary WPF window smoke tests.");
 
-        Exception? exception = null;
-
-        var thread = new Thread(() =>
+        WindowThread.Run(() =>
         {
-            try
+            var application = Application.Current!;
+            foreach (var themeFile in ThemeFiles)
             {
-                var createdApplication = Application.Current is null;
-                var application = Application.Current ?? new Application
-                {
-                    ShutdownMode = ShutdownMode.OnExplicitShutdown
-                };
+                application.Resources.MergedDictionaries.Clear();
+                application.Resources.MergedDictionaries.Add(LoadThemeDictionary(themeFile));
 
-                foreach (var themeFile in ThemeFiles)
-                {
-                    application.Resources.MergedDictionaries.Clear();
-                    application.Resources.MergedDictionaries.Add(LoadThemeDictionary(themeFile));
-
-                    foreach (var testCase in CreateWindowContractCases())
-                        AssertWindowContract(testCase);
-                }
-
-                if (createdApplication)
-                    application.Shutdown();
-            }
-            catch (Exception ex)
-            {
-                exception = ex;
+                foreach (var testCase in CreateWindowContractCases())
+                    AssertWindowContract(testCase);
             }
         });
-
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-
-        if (exception is not null)
-            throw new InvalidOperationException("Secondary window XAML failed to construct.", exception);
     }
 
     [Fact]
@@ -422,9 +335,7 @@ public sealed class SecondaryWindowXamlTests
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("RUN_SMOKE_TESTS")))
             Assert.Skip("Set RUN_SMOKE_TESTS=1 to run secondary WPF window smoke tests.");
 
-        Exception? exception = null;
-
-        var thread = new Thread(() =>
+        WindowThread.Run(() =>
         {
             var previousStringsCulture = Strings.Culture;
             var previousCurrentCulture = CultureInfo.CurrentCulture;
@@ -437,12 +348,7 @@ public sealed class SecondaryWindowXamlTests
                 CultureInfo.CurrentCulture = pseudoCulture;
                 CultureInfo.CurrentUICulture = pseudoCulture;
 
-                var createdApplication = Application.Current is null;
-                var application = Application.Current ?? new Application
-                {
-                    ShutdownMode = ShutdownMode.OnExplicitShutdown
-                };
-
+                var application = Application.Current!;
                 foreach (var themeFile in ThemeFiles)
                 {
                     application.Resources.MergedDictionaries.Clear();
@@ -451,13 +357,6 @@ public sealed class SecondaryWindowXamlTests
                     foreach (var testCase in CreateWindowContractCases())
                         AssertPseudoWindowContract(testCase);
                 }
-
-                if (createdApplication)
-                    application.Shutdown();
-            }
-            catch (Exception ex)
-            {
-                exception = ex;
             }
             finally
             {
@@ -466,13 +365,6 @@ public sealed class SecondaryWindowXamlTests
                 CultureInfo.CurrentUICulture = previousCurrentUICulture;
             }
         });
-
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-
-        if (exception is not null)
-            throw new InvalidOperationException("Secondary window pseudo-locale layout smoke failed.", exception);
     }
 
     private static IReadOnlyList<WindowContractCase> CreateWindowContractCases() =>

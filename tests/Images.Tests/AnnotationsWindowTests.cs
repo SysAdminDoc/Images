@@ -16,7 +16,7 @@ public sealed class AnnotationsWindowTests
     [Fact]
     public void Constructor_PreservesMissingFileStatus()
     {
-        RunOnStaWithTheme(() =>
+        WindowThread.Run(() =>
         {
             using var temp = TestDirectory.Create();
             var missing = Path.Combine(temp.Path, "missing.png");
@@ -39,7 +39,7 @@ public sealed class AnnotationsWindowTests
     [Fact]
     public void ShouldHandleWindowKey_IgnoresTextEntryFocus()
     {
-        RunOnStaWithTheme(() =>
+        WindowThread.Run(() =>
         {
             Assert.False(AnnotationsWindow.ShouldHandleWindowKey(Key.Enter, new TextBox()));
             Assert.False(AnnotationsWindow.ShouldHandleWindowKey(Key.Escape, new RichTextBox()));
@@ -63,7 +63,7 @@ public sealed class AnnotationsWindowTests
     [Fact]
     public void LostMouseCapture_ClearsTransientDragState()
     {
-        RunOnStaWithTheme(() =>
+        WindowThread.Run(() =>
         {
             using var temp = TestDirectory.Create();
             var missing = Path.Combine(temp.Path, "missing.png");
@@ -102,42 +102,4 @@ public sealed class AnnotationsWindowTests
         => (typeof(AnnotationsWindow).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)
             ?? throw new InvalidOperationException($"Method not found: {name}"))
             .Invoke(window, args);
-
-    private static void RunOnStaWithTheme(Action action)
-    {
-        Exception? failure = null;
-        var thread = new Thread(() =>
-        {
-            var createdApplication = Application.Current is null;
-            var application = Application.Current ?? new Application
-            {
-                ShutdownMode = ShutdownMode.OnExplicitShutdown
-            };
-
-            try
-            {
-                application.Resources.MergedDictionaries.Clear();
-                application.Resources.MergedDictionaries.Add(
-                    (ResourceDictionary)Application.LoadComponent(
-                        new Uri("/Images;component/Themes/DarkTheme.xaml", UriKind.Relative)));
-
-                action();
-            }
-            catch (Exception ex)
-            {
-                failure = ex;
-            }
-            finally
-            {
-                if (createdApplication)
-                    application.Shutdown();
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-
-        if (failure is not null)
-            throw failure;
-    }
 }

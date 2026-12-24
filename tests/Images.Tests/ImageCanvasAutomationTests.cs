@@ -1,5 +1,4 @@
 using System.IO;
-using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Threading;
 using System.Windows;
@@ -26,7 +25,7 @@ public sealed class ImageCanvasAutomationTests
     [Fact]
     public void Picture_IsNamedByAltTextThenTitleThenFileName_AndFollowsNavigation()
     {
-        RunOnSta(() =>
+        WindowThread.Run(() =>
         {
             using var temp = TestDirectory.Create();
             var described = WriteJpeg(temp.Path, "a.jpg", 30, 20, LangAlt("Iptc4xmpCore:AltTextAccessibility", "A red kite over a barn")
@@ -75,7 +74,7 @@ public sealed class ImageCanvasAutomationTests
     [Fact]
     public void NextPhoto_NeverBorrowsTheDescriptionOfADeletedOne()
     {
-        RunOnSta(() =>
+        WindowThread.Run(() =>
         {
             using var temp = TestDirectory.Create();
             var first = WriteJpeg(temp.Path, "a.jpg", 30, 20, LangAlt("Iptc4xmpCore:AltTextAccessibility", "A red kite over a barn"));
@@ -104,7 +103,7 @@ public sealed class ImageCanvasAutomationTests
     [Fact]
     public void Peer_UsesTheElementsOwnNameAndHelpText()
     {
-        RunOnSta(() =>
+        WindowThread.Run(() =>
         {
             var canvas = new ZoomPanImage { Source = MakeBitmap(6, 4) };
             var peer = UIElementAutomationPeer.CreatePeerForElement(canvas);
@@ -123,7 +122,7 @@ public sealed class ImageCanvasAutomationTests
     [Fact]
     public void Peer_ReportsTheFullSizeOfAPictureShownInTiles()
     {
-        RunOnSta(() =>
+        WindowThread.Run(() =>
         {
             var canvas = new ZoomPanImage
             {
@@ -232,43 +231,5 @@ public sealed class ImageCanvasAutomationTests
             timer.Start();
             Dispatcher.PushFrame(frame);
         }
-    }
-
-    private static void RunOnSta(Action action)
-    {
-        Exception? failure = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                var createdApplication = Application.Current is null;
-                var application = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                application.Resources.MergedDictionaries.Clear();
-                application.Resources.MergedDictionaries.Add(
-                    (ResourceDictionary)Application.LoadComponent(new Uri("/Images;component/Themes/DarkTheme.xaml", UriKind.Relative)));
-                SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
-
-                try
-                {
-                    action();
-                }
-                finally
-                {
-                    // Left behind, it would keep this thread's dead dispatcher as everyone's UI thread.
-                    if (createdApplication)
-                        application.Shutdown();
-                }
-            }
-            catch (Exception ex)
-            {
-                failure = ex;
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-
-        if (failure is not null)
-            ExceptionDispatchInfo.Capture(failure).Throw();
     }
 }

@@ -10,7 +10,7 @@ public sealed class ImportInboxWindowTests
     [Fact]
     public void SetBusy_DisablesDestinationChooser()
     {
-        RunOnStaWithTheme(() =>
+        WindowThread.Run(() =>
         {
             var window = new ImportInboxWindow();
             try
@@ -28,43 +28,5 @@ public sealed class ImportInboxWindowTests
                 window.Close();
             }
         });
-    }
-
-    private static void RunOnStaWithTheme(Action action)
-    {
-        Exception? failure = null;
-        var thread = new Thread(() =>
-        {
-            var createdApplication = Application.Current is null;
-            var application = Application.Current ?? new Application
-            {
-                ShutdownMode = ShutdownMode.OnExplicitShutdown
-            };
-
-            try
-            {
-                application.Resources.MergedDictionaries.Clear();
-                application.Resources.MergedDictionaries.Add(
-                    (ResourceDictionary)Application.LoadComponent(
-                        new Uri("/Images;component/Themes/DarkTheme.xaml", UriKind.Relative)));
-
-                action();
-            }
-            catch (Exception ex)
-            {
-                failure = ex;
-            }
-            finally
-            {
-                if (createdApplication)
-                    application.Shutdown();
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-
-        if (failure is not null)
-            throw failure;
     }
 }

@@ -1,9 +1,7 @@
-using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Threading;
 using Images.Controls;
 using Images.Localization;
 using Images.Services;
@@ -16,7 +14,7 @@ public sealed class ExportPreviewWindowTests
     [Fact]
     public void BuildPreviewAsync_CancelsSupersededPreviewAndKeepsLatestResult()
     {
-        RunOnStaWithTheme(async () =>
+        WindowThread.Run(async () =>
         {
             var firstStarted = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
             var firstCanceled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -123,64 +121,5 @@ public sealed class ExportPreviewWindowTests
             width * 4);
         bitmap.Freeze();
         return bitmap;
-    }
-
-    private static void RunOnStaWithTheme(Func<Task> action)
-    {
-        Exception? failure = null;
-        Dispatcher? dispatcher = null;
-        var thread = new Thread(() =>
-        {
-            dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            var createdApplication = Application.Current is null;
-            var application = Application.Current ?? new Application
-            {
-                ShutdownMode = ShutdownMode.OnExplicitShutdown
-            };
-
-            try
-            {
-                application.Resources.MergedDictionaries.Clear();
-                application.Resources.MergedDictionaries.Add(
-                    (ResourceDictionary)Application.LoadComponent(
-                        new Uri("/Images;component/Themes/DarkTheme.xaml", UriKind.Relative)));
-
-                action().ContinueWith(
-                    task =>
-                    {
-                        if (task.IsFaulted)
-                            failure = task.Exception?.GetBaseException() ?? task.Exception;
-                        else if (task.IsCanceled)
-                            failure = new TaskCanceledException(task);
-
-                        dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
-                    },
-                    CancellationToken.None,
-                    TaskContinuationOptions.None,
-                    TaskScheduler.FromCurrentSynchronizationContext());
-                Dispatcher.Run();
-            }
-            catch (Exception ex)
-            {
-                failure = ex;
-            }
-            finally
-            {
-                if (createdApplication)
-                    application.Shutdown();
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-
-        if (!thread.Join(TimeSpan.FromSeconds(20)))
-        {
-            dispatcher?.BeginInvokeShutdown(DispatcherPriority.Send);
-            throw new TimeoutException("Timed out while running export preview window test on an STA dispatcher.");
-        }
-
-        if (failure is not null)
-            ExceptionDispatchInfo.Capture(failure).Throw();
     }
 }

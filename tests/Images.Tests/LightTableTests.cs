@@ -47,7 +47,7 @@ public sealed class LightTableTests
     [Fact]
     public void Window_LinksZoomAndPanUntilUnlinked()
     {
-        RunOnSta(() =>
+        WindowThread.Run(() =>
         {
             var files = new[] { @"C:\shoot\a.jpg", @"C:\shoot\b.jpg", @"C:\shoot\c.jpg" };
             var window = new LightTableWindow(files, 0, _ => MakeBitmap());
@@ -78,7 +78,7 @@ public sealed class LightTableTests
     {
         using var temp = TestDirectory.Create();
         var files = new[] { temp.WriteFile("a.jpg"), temp.WriteFile("b.jpg") };
-        RunOnSta(() =>
+        WindowThread.Run(() =>
         {
             var window = new LightTableWindow(files, 0, _ => MakeBitmap(), new PhotoFlagService(() => null));
             try
@@ -110,40 +110,5 @@ public sealed class LightTableTests
         var bitmap = BitmapSource.Create(4, 4, 96, 96, PixelFormats.Bgra32, null, new byte[4 * 4 * 4], 16);
         bitmap.Freeze();
         return bitmap;
-    }
-
-    private static void RunOnSta(Action action)
-    {
-        Exception? failure = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                var createdApplication = Application.Current is null;
-                var application = Application.Current ?? new Application
-                {
-                    ShutdownMode = ShutdownMode.OnExplicitShutdown
-                };
-
-                application.Resources.MergedDictionaries.Clear();
-                application.Resources.MergedDictionaries.Add(
-                    (ResourceDictionary)Application.LoadComponent(
-                        new Uri("/Images;component/Themes/DarkTheme.xaml", UriKind.Relative)));
-
-                action();
-
-                if (createdApplication)
-                    application.Shutdown();
-            }
-            catch (Exception ex)
-            {
-                failure = ex;
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        if (failure is not null)
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
     }
 }

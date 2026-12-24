@@ -14,7 +14,7 @@ public sealed class SemanticSearchWindowTests
         var sets = new KeywordSetService(System.IO.Path.Combine(temp.Path, "sets.json"));
         var graph = new TagGraphService(System.IO.Path.Combine(temp.Path, "graph.json"));
 
-        RunOnStaWithTheme(() =>
+        WindowThread.Run(() =>
         {
             var window = new TagGraphWindow(graph, sets);
             try
@@ -42,7 +42,7 @@ public sealed class SemanticSearchWindowTests
         var imagePath = temp.WriteFile("photo.jpg", "not image bytes");
         string? revealedPath = null;
 
-        RunOnStaWithTheme(() =>
+        WindowThread.Run(() =>
         {
             var window = new SemanticSearchWindow(null, path => revealedPath = path);
             try
@@ -70,7 +70,7 @@ public sealed class SemanticSearchWindowTests
         var missingPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString("N"), "missing.jpg");
         var called = false;
 
-        RunOnStaWithTheme(() =>
+        WindowThread.Run(() =>
         {
             var window = new SemanticSearchWindow(null, _ => called = true);
             try
@@ -111,7 +111,7 @@ public sealed class SemanticSearchWindowTests
             settings: new SettingsService(settingsPath));
         service.Rebuild([temp.Path]);
 
-        RunOnStaWithTheme(() =>
+        WindowThread.Run(() =>
         {
             settings.SetInt(Keys.SemanticSearchMaxCandidates, 1);
             var settingsWindow = new SettingsWindow { DataContext = new ViewModels.SettingsViewModel(settings) };
@@ -148,42 +148,4 @@ public sealed class SemanticSearchWindowTests
         => LogicalTreeHelper.GetChildren(parent)
             .OfType<DependencyObject>()
             .SelectMany(child => LogicalDescendants(child).Prepend(child));
-
-    private static void RunOnStaWithTheme(Action action)
-    {
-        Exception? failure = null;
-        var thread = new Thread(() =>
-        {
-            var createdApplication = Application.Current is null;
-            var application = Application.Current ?? new Application
-            {
-                ShutdownMode = ShutdownMode.OnExplicitShutdown
-            };
-
-            try
-            {
-                application.Resources.MergedDictionaries.Clear();
-                application.Resources.MergedDictionaries.Add(
-                    (ResourceDictionary)Application.LoadComponent(
-                        new Uri("/Images;component/Themes/DarkTheme.xaml", UriKind.Relative)));
-
-                action();
-            }
-            catch (Exception ex)
-            {
-                failure = ex;
-            }
-            finally
-            {
-                if (createdApplication)
-                    application.Shutdown();
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-
-        if (failure is not null)
-            throw failure;
-    }
 }

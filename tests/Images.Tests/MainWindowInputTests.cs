@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Globalization;
 using System.Windows;
@@ -21,7 +20,7 @@ public sealed class MainWindowInputTests
     [Fact]
     public void IsTextEntryElement_DetectsEditableControls()
     {
-        RunOnSta(() =>
+        WindowThread.Run(() =>
         {
             Assert.True(MainWindow.IsTextEntryElement(new TextBox()));
             Assert.True(MainWindow.IsTextEntryElement(new PasswordBox()));
@@ -36,7 +35,7 @@ public sealed class MainWindowInputTests
     [Fact]
     public void ResetCanvasPointerStateAfterCaptureLoss_ClearsTransientState()
     {
-        RunOnSta(() =>
+        WindowThread.Run(() =>
         {
             var window = new MainWindow();
             try
@@ -67,7 +66,7 @@ public sealed class MainWindowInputTests
     [Fact]
     public void PremiumShell_UsesCompactImageFirstHierarchy()
     {
-        RunOnSta(() =>
+        WindowThread.Run(() =>
         {
             var window = new MainWindow();
             try
@@ -107,7 +106,7 @@ public sealed class MainWindowInputTests
     [Fact]
     public void GenerationDetails_GiveEveryValueItsOwnCopyButton()
     {
-        RunOnSta(() =>
+        WindowThread.Run(() =>
         {
             var window = new MainWindow();
             try
@@ -145,7 +144,7 @@ public sealed class MainWindowInputTests
     [Fact]
     public void Gallery_RealizesOnlyViewportRows()
     {
-        RunOnSta(() =>
+        WindowThread.Run(() =>
         {
             var window = new MainWindow();
             try
@@ -182,7 +181,7 @@ public sealed class MainWindowInputTests
     [InlineData("GalleryItems")]
     public void PhotoTiles_SayTheirFileNameAndPositionAndWhichOneIsOpen(string listName)
     {
-        RunOnSta(() =>
+        WindowThread.Run(() =>
         {
             using var temp = TestDirectory.Create();
             foreach (var name in new[] { "a.png", "b.png", "c.png" })
@@ -248,7 +247,7 @@ public sealed class MainWindowInputTests
     [Fact]
     public void ArchivePages_SayTheirPageNumber()
     {
-        RunOnSta(() =>
+        WindowThread.Run(() =>
         {
             var window = new MainWindow();
             try
@@ -275,7 +274,7 @@ public sealed class MainWindowInputTests
     [Fact]
     public void ListRows_AreAnnouncedByTheirText()
     {
-        RunOnSta(() =>
+        WindowThread.Run(() =>
         {
             var list = new ListBox { ItemsSource = new[] { new SemanticSearchRootRow(@"D:\Photos", IsOnline: true, "Online") } };
             var host = new Border { Child = list };
@@ -323,7 +322,7 @@ public sealed class MainWindowInputTests
     [Fact]
     public void GalleryWheel_EightSmallStepsScrollLikeOneNotch()
     {
-        RunOnSta(() =>
+        WindowThread.Run(() =>
         {
             var window = new MainWindow();
             try
@@ -365,7 +364,7 @@ public sealed class MainWindowInputTests
     [Fact]
     public void GalleryPanel_KeepsEveryTileThroughScrollingAndListChanges()
     {
-        RunOnSta(() =>
+        WindowThread.Run(() =>
         {
             var window = new MainWindow();
             try
@@ -442,7 +441,7 @@ public sealed class MainWindowInputTests
     [Fact]
     public void GalleryTile_FitsItsRowAtEverySize()
     {
-        RunOnSta(() =>
+        WindowThread.Run(() =>
         {
             var window = new MainWindow();
             try
@@ -478,7 +477,7 @@ public sealed class MainWindowInputTests
     [Fact]
     public void PrimaryWindows_ResolveVisibleCopyFromPseudoLocale()
     {
-        RunOnSta(() =>
+        WindowThread.Run(() =>
         {
             var previousCulture = Strings.Culture;
             var previousCurrentCulture = CultureInfo.CurrentCulture;
@@ -567,46 +566,4 @@ public sealed class MainWindowInputTests
     private static FieldInfo GetFieldInfo(string name)
         => typeof(MainWindow).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)
            ?? throw new InvalidOperationException($"Field not found: {name}");
-
-    private static void RunOnSta(Action action)
-    {
-        Exception? failure = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                var createdApplication = Application.Current is null;
-                var application = Application.Current ?? new Application
-                {
-                    ShutdownMode = ShutdownMode.OnExplicitShutdown
-                };
-
-                application.Resources.MergedDictionaries.Clear();
-                application.Resources.MergedDictionaries.Add(
-                    (ResourceDictionary)Application.LoadComponent(
-                        new Uri("/Images;component/Themes/DarkTheme.xaml", UriKind.Relative)));
-
-                // Left running on this dead thread after a failure, it would hang the next window test.
-                try
-                {
-                    action();
-                }
-                finally
-                {
-                    if (createdApplication)
-                        application.Shutdown();
-                }
-            }
-            catch (Exception ex)
-            {
-                failure = ex;
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-
-        if (failure is not null)
-            ExceptionDispatchInfo.Capture(failure).Throw();
-    }
 }
