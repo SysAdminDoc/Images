@@ -2,9 +2,8 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using ImageMagick;
 using Images.Controls;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using SkiaSharp;
 
 namespace Images.Tests;
@@ -80,34 +79,32 @@ public sealed class SkiaBitmapPresenterTests
         using var snapshot = surface.Snapshot();
         using var actual = snapshot.PeekPixels();
         var goldenPath = Path.Combine(AppContext.BaseDirectory, "render", "skia-nearest-96dpi.ppm");
-        using var expected = Image.Load<Rgba32>(goldenPath);
+        using var expected = new MagickImage(goldenPath);
         AssertMatchesGolden(actual, expected, ChannelTolerance);
     }
 
     private static int DipsToPixels(double dips, double dpi)
         => checked((int)Math.Round(dips * dpi / 96.0, MidpointRounding.AwayFromZero));
 
-    private static void AssertMatchesGolden(SKPixmap actual, Image<Rgba32> expected, byte tolerance)
+    private static void AssertMatchesGolden(SKPixmap actual, MagickImage expected, byte tolerance)
     {
-        Assert.Equal(expected.Width, actual.Width);
-        Assert.Equal(expected.Height, actual.Height);
+        Assert.Equal((int)expected.Width, actual.Width);
+        Assert.Equal((int)expected.Height, actual.Height);
 
-        expected.ProcessPixelRows(accessor =>
+        using var pixels = expected.GetPixels();
+        var rgba = pixels.ToByteArray(PixelMapping.RGBA)!;
+        for (var y = 0; y < actual.Height; y++)
         {
-            for (var y = 0; y < expected.Height; y++)
+            for (var x = 0; x < actual.Width; x++)
             {
-                var expectedRow = accessor.GetRowSpan(y);
-                for (var x = 0; x < expected.Width; x++)
-                {
-                    var expectedPixel = expectedRow[x];
-                    var actualPixel = actual.GetPixelColor(x, y);
-                    AssertChannelWithinTolerance(x, y, "R", expectedPixel.R, actualPixel.Red, tolerance);
-                    AssertChannelWithinTolerance(x, y, "G", expectedPixel.G, actualPixel.Green, tolerance);
-                    AssertChannelWithinTolerance(x, y, "B", expectedPixel.B, actualPixel.Blue, tolerance);
-                    AssertChannelWithinTolerance(x, y, "A", expectedPixel.A, actualPixel.Alpha, tolerance);
-                }
+                var at = (y * actual.Width + x) * 4;
+                var actualPixel = actual.GetPixelColor(x, y);
+                AssertChannelWithinTolerance(x, y, "R", rgba[at], actualPixel.Red, tolerance);
+                AssertChannelWithinTolerance(x, y, "G", rgba[at + 1], actualPixel.Green, tolerance);
+                AssertChannelWithinTolerance(x, y, "B", rgba[at + 2], actualPixel.Blue, tolerance);
+                AssertChannelWithinTolerance(x, y, "A", rgba[at + 3], actualPixel.Alpha, tolerance);
             }
-        });
+        }
     }
 
     private static void AssertChannelWithinTolerance(

@@ -246,6 +246,32 @@ public sealed class ArchiveBookServiceTests
     }
 
     [Fact]
+    public async Task LoadPage_WhenSevenZipDataIsCutShort_FailsWithinTimeout()
+    {
+        using var temp = TestDirectory.Create();
+        var archivePath = Path.Combine(temp.Path, "cut.cb7");
+        WriteCutSevenZipArchive(archivePath);
+
+        var operation = Task.Run(() => Record.Exception(() => ArchiveBookService.LoadPage(archivePath, 0)));
+        var error = await operation.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Contains("Could not read archive", Assert.IsType<InvalidOperationException>(error).Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ListPageNames_WhenZipHeaderPointsBackToItself_FinishesWithinTimeout()
+    {
+        using var temp = TestDirectory.Create();
+        var archivePath = Path.Combine(temp.Path, "loop.cbz");
+        WriteLoopingZipArchive(archivePath);
+
+        var operation = Task.Run(() => ArchiveBookService.ListPageNames(archivePath));
+        var names = await operation.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Empty(names);
+    }
+
+    [Fact]
     public void ArchiveBudgetPolicy_EnforcesNameAndAggregatePageBudgets()
     {
         var names = new ArchiveBudgetPolicy();
@@ -410,6 +436,66 @@ public sealed class ArchiveBookServiceTests
             new SevenZipWriterOptions(CompressionType.LZMA));
         foreach (var (name, red, green, blue) in entries)
             WritePngEntry(writer, name, red, green, blue);
+    }
+
+    /// <summary>
+    /// Removes more of the packed data than the index behind it is long, so the decoder meets the
+    /// end of the file where the next block should start.
+    /// </summary>
+    private static void WriteCutSevenZipArchive(string path)
+    {
+        const int startHeaderLength = 32;
+
+        var noise = new byte[1024 * 1024];
+        new Random(1).NextBytes(noise);
+        using var output = new MemoryStream();
+        using (var writer = WriterFactory.OpenWriter(output, ArchiveType.SevenZip, new SevenZipWriterOptions(CompressionType.LZMA2) { LeaveStreamOpen = true }))
+            writer.Write("page1.png", new MemoryStream(noise), DateTime.UnixEpoch);
+
+        var bytes = output.ToArray();
+        var indexOffset = (int)BinaryPrimitives.ReadInt64LittleEndian(bytes.AsSpan(12));
+        var index = bytes.AsSpan(startHeaderLength + indexOffset);
+        var secondBlock = GetLzma2BlockLength(bytes.AsSpan(startHeaderLength));
+        var kept = secondBlock + GetLzma2BlockLength(bytes.AsSpan(startHeaderLength + secondBlock)) - index.Length;
+        var start = bytes.AsSpan(0, startHeaderLength).ToArray();
+        BinaryPrimitives.WriteInt64LittleEndian(start.AsSpan(12), kept);
+        BinaryPrimitives.WriteUInt32LittleEndian(start.AsSpan(8), Crc32Checksum.Compute(start.AsSpan(12, 20)));
+        File.WriteAllBytes(path, [.. start, .. bytes.AsSpan(startHeaderLength, kept), .. index]);
+    }
+
+    private static int GetLzma2BlockLength(ReadOnlySpan<byte> block)
+        => block[0] < 0x80
+            ? 3 + BinaryPrimitives.ReadUInt16BigEndian(block[1..]) + 1
+            : (block[0] < 0xC0 ? 5 : 6) + BinaryPrimitives.ReadUInt16BigEndian(block[3..]) + 1;
+
+    /// <summary>One entry whose 64-bit size is negative by the length of its own header.</summary>
+    private static void WriteLoopingZipArchive(string path)
+    {
+        var name = "page1.png"u8;
+        var extra = new byte[12];
+        BinaryPrimitives.WriteUInt16LittleEndian(extra, 0x0001);
+        BinaryPrimitives.WriteUInt16LittleEndian(extra.AsSpan(2), 8);
+        BinaryPrimitives.WriteInt64LittleEndian(extra.AsSpan(4), -(30 + name.Length + extra.Length));
+
+        using var writer = new BinaryWriter(File.Create(path));
+        writer.Write(0x04034B50u);
+        writer.Write((ushort)20);
+        writer.Write(new byte[6]);
+        writer.Write((ushort)0x21);
+        writer.Write(0u);
+        writer.Write(uint.MaxValue);
+        writer.Write(0u);
+        writer.Write((ushort)name.Length);
+        writer.Write((ushort)extra.Length);
+        writer.Write(name);
+        writer.Write(extra);
+
+        // The end record says the directory starts at that entry.
+        writer.Write(0x06054B50u);
+        writer.Write(new byte[4]);
+        writer.Write((ushort)1);
+        writer.Write((ushort)1);
+        writer.Write(new byte[10]);
     }
 
     private static void WritePngEntry(ZipArchive archive, string name, byte red, byte green, byte blue)

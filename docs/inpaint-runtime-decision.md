@@ -11,7 +11,7 @@ The feature remains opt-in and local-only: it is enabled only after the user imp
 
 ## Runtime choice
 
-1. Primary runtime: self-contained `Microsoft.Windows.AI.MachineLearning` 2.1.74. On Windows 11 24H2+, Images registers only certified providers already marked ready by the Windows ML catalog, selects an NPU before a GPU, and never invokes provider acquisition automatically.
+1. Primary runtime: self-contained `Microsoft.Windows.AI.MachineLearning` 2.6.93. On Windows 11 24H2+, Images registers only certified providers already marked ready by the Windows ML catalog, selects an NPU before a GPU, and never invokes provider acquisition automatically.
 2. Fallback runtime: the same Windows ML package supplies bundled DirectML and ONNX Runtime CPU paths. Session creation retries per model, so an incompatible NPU/GPU provider cannot strand CLIP, background removal, LaMa, or super-resolution.
 3. CPU fallback: allowed only as an explicit slow-path fallback with visible status and cancellation. It must not run silently on large masks.
 4. Rejected for Images v0.x: Stable Diffusion inpainting as the default repair tool. It is too large, too slow, and too generative for a fast local viewer/editor workflow.

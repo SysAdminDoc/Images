@@ -49,8 +49,8 @@ This policy applies to:
 
 ## Integration Review: SkiaSharp WPF
 
-- Version: `SkiaSharp.Views.WPF` 4.150.1, with NuGet-resolved SkiaSharp/native and OpenTK dependencies pinned in `packages.lock.json`.
-- Source: [mono/SkiaSharp](https://github.com/mono/SkiaSharp); [official NuGet package](https://www.nuget.org/packages/SkiaSharp.Views.WPF/4.150.1).
+- Version: `SkiaSharp.Views.WPF` 4.159.0, with NuGet-resolved SkiaSharp/native and OpenTK dependencies pinned in `packages.lock.json`.
+- Source: [mono/SkiaSharp](https://github.com/mono/SkiaSharp); [official NuGet package](https://www.nuget.org/packages/SkiaSharp.Views.WPF/4.159.0).
 - Release artifact: the NuGet package graph from nuget.org, including `SkiaSharp.NativeAssets.Win32`; no separately downloaded binary.
 - License: MIT for SkiaSharp; transitive licenses remain subject to the release inventory/audit gate.
 - Redistribution permission: MIT permits bundling; published builds redistribute the lockfile-resolved Windows native assets inside the app package.
@@ -67,8 +67,8 @@ This policy applies to:
 
 ## Integration Review: Windows ML
 
-- Version: `Microsoft.Windows.AI.MachineLearning` 2.1.74, including its pinned ONNX Runtime and DirectML payload.
-- Source: [official NuGet package](https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning/2.1.74); [Windows ML documentation](https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/overview).
+- Version: `Microsoft.Windows.AI.MachineLearning` 2.6.93, including its pinned ONNX Runtime and DirectML payload.
+- Source: [official NuGet package](https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning/2.6.93); [Windows ML documentation](https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/overview).
 - Release artifact: nuget.org package graph restored into the app's self-contained Windows publish output.
 - License: Microsoft Windows ML Runtime terms plus the package's third-party notices; the terms explicitly permit redistribution of NuGet-binplaced files with an application, subject to their distribution requirements.
 - Redistribution permission: accepted for unchanged app-local runtime files; license and third-party notices remain in the package/release inventory.
@@ -124,9 +124,9 @@ Copy this block into a new design or decision document before adding the integra
 | --- | --- | --- |
 | Magick.NET 15.1.2 | Accepted | Existing NuGet dependency. The vulnerable-package gate covers managed advisories only, so the bundled ImageMagick and libheif are checked by hand at each release. Upgraded from 14.15.0 for ImageMagick 7.1.2-37 and libheif 1.23.6, which fix three critical HEIC memory-corruption advisories on the untrusted-file decode path. |
 | Ghostscript 10.08.1 | Conditionally accepted | Optional app-local/system runtime; bundling requires exact approved artifact and SHA-256 continuity. See `docs/codec-bundling.md`. |
-| SharpCompress 0.50.0 | Accepted | Managed MIT NuGet dependency for read-only RAR/CBR and 7z/CB7 archive books. Upgraded from 0.49.1 for the LZMA/RAR decode allocation reductions and Zip64 non-seekable-stream / entry-metadata-corruption fixes; the 0.50.0 Tar auto-decompress and Detection API breaking changes do not affect the `ArchiveFactory.OpenArchive` + `IArchive.Entries` path Images uses. See `docs/archive-runtime-review.md`. |
-| Microsoft.Data.Sqlite 10.0.10 + SQLitePCLRaw.bundle_e_sqlite3 3.0.3 | Accepted | App-local catalog, settings, and semantic index storage use managed ADO.NET over the bundled SQLitePCLRaw e_sqlite3 runtime; release readiness keeps package and vulnerability gates local. |
-| Microsoft.Windows.AI.MachineLearning 2.1.74 | Accepted for self-contained Windows-only inference | NuGet-binplaced Windows ML, ONNX Runtime, and DirectML files are redistributable under the included Microsoft Windows ML Runtime terms. Images disables ORT telemetry, never calls provider acquisition, registers only already-ready certified catalog providers, and falls back to bundled DirectML/CPU. The pinned ONNX Add fixture validates every detected path. |
+| SharpCompress 0.50.12 | Accepted | Managed MIT NuGet dependency for read-only ZIP/CBZ, RAR/CBR and 7z/CB7 archive books. 0.50.12 (2026-12-24) fixes a ZIP header loop that hung the reader. Upgraded earlier from 0.49.1 for the LZMA/RAR decode allocation reductions and Zip64 non-seekable-stream / entry-metadata-corruption fixes; the 0.50.0 Tar auto-decompress and Detection API breaking changes do not affect the `ArchiveFactory.OpenArchive` + `IArchive.Entries` path Images uses. See `docs/archive-runtime-review.md`. |
+| Microsoft.Data.Sqlite 10.0.16 + SQLitePCLRaw.bundle_e_sqlite3 3.0.5 + SourceGear.sqlite3 3.55.0 | Accepted | App-local catalog, settings, and semantic index storage use managed ADO.NET over the bundled SQLitePCLRaw e_sqlite3 runtime; release readiness keeps package and vulnerability gates local. |
+| Microsoft.Windows.AI.MachineLearning 2.6.93 | Accepted for self-contained Windows-only inference | NuGet-binplaced Windows ML, ONNX Runtime, and DirectML files are redistributable under the included Microsoft Windows ML Runtime terms. Images disables ORT telemetry, never calls provider acquisition, registers only already-ready certified catalog providers, and falls back to bundled DirectML/CPU. The pinned ONNX Add fixture validates every detected path. |
 | Windows.Media.Ocr | Accepted | In-box Windows API; no bundled runtime. |
 | 7-Zip/UnRAR native archive readers | Not reviewed | Native sidecars remain unapproved; ZIP/CBZ use .NET built-in APIs and RAR/7z use the reviewed managed SharpCompress path. |
 | jpegtran.exe | Accepted for release staging through reviewed libjpeg-turbo 3.1.4.1 artifact | Lossless JPEG crop/rotation planning, runtime diagnostics, exact MCU-aligned writeback, right-angle rotation writeback, confirmed-trim UI, exact artifact URL, license files, `jpegtran.exe` plus `jpeg62.dll` SHA-256 provenance, staging script, and release diagnostics smoke are documented in `docs/lossless-jpeg-transform-policy.md` and `src/Images/Codecs/JpegTran/PROVENANCE.md`. Runtime binaries remain ignored by git and are staged only for build/publish output. |

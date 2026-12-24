@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Comic book archives (CBZ, CBR, CB7) built to hang the reader or make it ask for gigabytes of memory now stop with an error right away. SQLite, SkiaSharp, Windows ML and the archive library are on their current releases.
 - Updated the bundled .NET runtime from 10.0.9 to 10.0.16, which brings the fixes from seven servicing releases.
 - Face names you save on a photo the camera stored sideways land on the right spot in other programs.
 - TIFF and JPEG 2000 files keep their camera, date, location and other tags when you rotate, crop or export them. They used to lose nearly all of it. Copies exported from a camera RAW photo carry the camera's tags too.
