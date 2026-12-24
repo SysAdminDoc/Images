@@ -99,6 +99,29 @@ public sealed class SettingsTransferServiceTests
         Assert.Throws<InvalidDataException>(() => service.PreviewImport(path));
     }
 
+    [Theory]
+    [InlineData("100000", true)]
+    [InlineData("0", false)]
+    [InlineData("2147483647", false)]
+    public void SemanticSearchLimit_ImportsOnlyTheOfferedNumbers(string value, bool isAccepted)
+    {
+        using var temp = TestDirectory.Create();
+        var transfer = new SettingsTransferService(CreateSettings(temp.Path));
+        var path = WriteTransfer(temp.Path, $$"""
+            {
+              "format": "images-settings",
+              "version": 1,
+              "settings": { "semantic-search.max-candidates": "{{value}}" },
+              "hotkeys": []
+            }
+            """);
+
+        if (isAccepted)
+            Assert.Equal(value, transfer.PreviewImport(path).Settings[Keys.SemanticSearchMaxCandidates]);
+        else
+            Assert.Throws<InvalidDataException>(() => transfer.PreviewImport(path));
+    }
+
     [Fact]
     public void PreviewImport_RejectsInvalidKnownValueAndConflictingHotkey()
     {

@@ -234,6 +234,30 @@
                                               IsChecked="{Binding StopAtEnds}"
                                               AutomationProperties.Name="{x:Static loc:Strings.SettingsStopAtEndsTitle}" />
                                 </Grid>
+
+                                <Border Style="{StaticResource SettingsDivider}" />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,18,0">
+                                        <TextBlock Text="{x:Static loc:Strings.SettingsSemanticSearchLimitTitle}"
+                                                   Style="{StaticResource Text.Body}"
+                                                   FontWeight="SemiBold" />
+                                        <TextBlock Text="{x:Static loc:Strings.SettingsSemanticSearchLimitDescription}"
+                                                   Style="{StaticResource Text.Hint}"
+                                                   Margin="0,3,0,0"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <ComboBox Grid.Column="1"
+                                              VerticalAlignment="Center"
+                                              MinWidth="170"
+                                              ItemsSource="{Binding AvailableSemanticSearchLimits}"
+                                              SelectedItem="{Binding SelectedSemanticSearchLimit}"
+                                              AutomationProperties.Name="{x:Static loc:Strings.SettingsSemanticSearchLimitTitle}" />
+                                </Grid>
                             </StackPanel>
                         </Border>
 

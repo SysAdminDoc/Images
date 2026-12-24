@@ -58,9 +58,13 @@ public sealed class SemanticSearchService : IDisposable
     /// V120-05: upper bound on how many candidate vectors a single <see cref="Search"/> call
     /// scores. Search is a brute-force in-RAM cosine scan with no ANN index; for libraries below
     /// this ceiling the scan is exhaustive and top-k is exact. Above it the scan stops early and
-    /// logs a notice, so a runaway library cannot make one query unbounded. Configurable at startup.
+    /// logs a notice, so a runaway library cannot make one query unbounded. This is the default; the
+    /// user can choose another bound in Settings, and every search reads that choice.
     /// </summary>
-    public static int DefaultMaxSearchCandidates { get; set; } = 50_000;
+    public const int DefaultMaxSearchCandidates = 50_000;
+
+    public static IReadOnlyList<int> MaxSearchCandidateChoices { get; } =
+        [10_000, 25_000, DefaultMaxSearchCandidates, 100_000, 250_000, 500_000];
 
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(SemanticSearchService));
     private readonly string? _dbPath;
@@ -69,6 +73,7 @@ public sealed class SemanticSearchService : IDisposable
     private readonly ISemanticEmbeddingProvider _provider;
     private readonly bool _ownsProvider;
     private readonly Func<DateTimeOffset> _clock;
+    private readonly SettingsService _settings;
     private readonly bool _isAvailable;
 
     // In-memory vector cache. Every query previously re-read and re-scored the whole embedding
@@ -103,7 +108,8 @@ public sealed class SemanticSearchService : IDisposable
         CatalogService? catalog = null,
         ISemanticEmbeddingProvider? provider = null,
         Func<DateTimeOffset>? clock = null,
-        Func<(ISemanticEmbeddingProvider? Provider, string? FallbackReason)>? clipProviderFactory = null)
+        Func<(ISemanticEmbeddingProvider? Provider, string? FallbackReason)>? clipProviderFactory = null,
+        SettingsService? settings = null)
     {
         _dbPath = string.IsNullOrWhiteSpace(dbPath)
             ? CreateDefaultPath()
@@ -118,6 +124,7 @@ public sealed class SemanticSearchService : IDisposable
             ? (clipProvider.FallbackReason ?? "CLIP models not available; using deterministic metadata embeddings.")
             : null;
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
+        _settings = settings ?? SettingsService.Instance;
 
         if (string.IsNullOrWhiteSpace(_dbPath))
         {
@@ -143,6 +150,11 @@ public sealed class SemanticSearchService : IDisposable
     internal string ConnectionStringForTests => _connectionString;
 
     public string? ClipFallbackReason { get; }
+
+    public static int GetMaxSearchCandidates(SettingsService settings)
+        => settings.GetInt(Keys.SemanticSearchMaxCandidates, DefaultMaxSearchCandidates) is > 0 and var saved
+            ? saved
+            : DefaultMaxSearchCandidates;
 
     public SemanticSearchIndexResult Rebuild(
         IEnumerable<string> roots,
@@ -203,6 +215,7 @@ public sealed class SemanticSearchService : IDisposable
             indexedUtc);
     }
 
+    /// <param name="maxCandidates">Overrides the bound from Settings when it is above zero.</param>
     public IReadOnlyList<SemanticSearchResult> Search(
         string query,
         int limit = 50,
@@ -221,7 +234,7 @@ public sealed class SemanticSearchService : IDisposable
 
             var normalizedFilter = NormalizeFolderFilter(folderFilter);
             limit = Math.Clamp(limit, 1, 500);
-            var ceiling = maxCandidates > 0 ? maxCandidates : Math.Max(1, DefaultMaxSearchCandidates);
+            var ceiling = maxCandidates > 0 ? maxCandidates : GetMaxSearchCandidates(_settings);
             var results = new List<SemanticSearchResult>();
             var scored = 0;
             var capped = false;

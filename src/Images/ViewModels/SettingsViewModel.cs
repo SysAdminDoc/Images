@@ -277,6 +277,32 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <summary>The usual choices, plus the saved number when it is a different one.</summary>
+    public IReadOnlyList<ThemeOption> AvailableSemanticSearchLimits
+        => SemanticSearchService.MaxSearchCandidateChoices
+            .Append(SemanticSearchService.GetMaxSearchCandidates(_settings))
+            .Distinct()
+            .Order()
+            .Select(ToSemanticSearchLimitOption)
+            .ToArray();
+
+    public ThemeOption SelectedSemanticSearchLimit
+    {
+        get => ToSemanticSearchLimitOption(SemanticSearchService.GetMaxSearchCandidates(_settings));
+        set
+        {
+            if (value is null) return;
+            _settings.SetString(Keys.SemanticSearchMaxCandidates, value.Key);
+            Raise(nameof(SelectedSemanticSearchLimit));
+            SetStatus(
+                Strings.Format(nameof(Strings.SettingsSemanticSearchLimitChangedStatusFormat), value.DisplayName),
+                SettingsStatusToneKind.Success);
+        }
+    }
+
+    private static ThemeOption ToSemanticSearchLimitOption(int limit)
+        => new(limit.ToString("N0", CultureInfo.CurrentCulture), limit.ToString(CultureInfo.InvariantCulture));
+
     public bool ColorManagedDisplay
     {
         get => _settings.GetBool(Keys.ColorManagement, false);
@@ -656,6 +682,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Raise(nameof(SelectedWritebackBackupCap));
         Raise(nameof(SiblingFolderAutoSwitch));
         Raise(nameof(StopAtEnds));
+        Raise(nameof(SelectedSemanticSearchLimit));
         Raise(nameof(ReduceMotion));
         Raise(nameof(HighContrastMode));
         Raise(nameof(ArchiveRightToLeft));

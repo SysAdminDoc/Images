@@ -1896,6 +1896,15 @@ Details written to:
   <data name="SettingsStopAtEndsDescription" xml:space="preserve">
     <value>Stop at folder boundaries instead of wrapping. Overrides sibling-folder switching.</value>
   </data>
+  <data name="SettingsSemanticSearchLimitTitle" xml:space="preserve">
+    <value>Photos compared per semantic search</value>
+  </data>
+  <data name="SettingsSemanticSearchLimitDescription" xml:space="preserve">
+    <value>The most indexed photos one search looks at. A higher number finds more in a very large library, but takes longer. The default is 50,000.</value>
+  </data>
+  <data name="SettingsSemanticSearchLimitChangedStatusFormat" xml:space="preserve">
+    <value>Semantic search looks at up to {0} photos.</value>
+  </data>
   <data name="SettingsStopAtEndsOnStatus" xml:space="preserve">
     <value>Navigation will stop at the first and last image.</value>
   </data>

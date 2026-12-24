@@ -429,6 +429,9 @@ public static class Strings
     public static string SettingsToneMapAces => Get(nameof(SettingsToneMapAces));
     public static string SettingsStopAtEndsTitle => Get(nameof(SettingsStopAtEndsTitle));
     public static string SettingsStopAtEndsDescription => Get(nameof(SettingsStopAtEndsDescription));
+    public static string SettingsSemanticSearchLimitTitle => Get(nameof(SettingsSemanticSearchLimitTitle));
+    public static string SettingsSemanticSearchLimitDescription => Get(nameof(SettingsSemanticSearchLimitDescription));
+    public static string SettingsSemanticSearchLimitChangedStatusFormat => Get(nameof(SettingsSemanticSearchLimitChangedStatusFormat));
     public static string SettingsRememberWindowDescription => Get(nameof(SettingsRememberWindowDescription));
     public static string SettingsSectionAppearance => Get(nameof(SettingsSectionAppearance));
     public static string SettingsThemeTitle => Get(nameof(SettingsThemeTitle));

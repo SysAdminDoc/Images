@@ -47,7 +47,9 @@ public sealed class SettingsTransferService
                 [Keys.WritebackConfirmFirst] = IsBool,
                 [Keys.WritebackBackupCapMb] = value => IsOneOf(value, "500", "2048", "10240"),
                 [Keys.ThemeMode] = value => IsOneOf(value, "dark", "latte", "system", "high-contrast"),
-                [Keys.DuplicateKeepRules] = value => DuplicateKeepRules.Serialize(DuplicateKeepRules.Parse(value)) == value
+                [Keys.DuplicateKeepRules] = value => DuplicateKeepRules.Serialize(DuplicateKeepRules.Parse(value)) == value,
+                [Keys.SemanticSearchMaxCandidates] = value => SemanticSearchService.MaxSearchCandidateChoices
+                    .Any(choice => choice.ToString(CultureInfo.InvariantCulture) == value)
             });
 
     private readonly SettingsService _settings;

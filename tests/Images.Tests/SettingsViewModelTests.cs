@@ -92,6 +92,31 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
+    public void SemanticSearchLimit_DefaultsTo50000AndPersistsSelection()
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "settings.db");
+        var viewModel = new SettingsViewModel(new SettingsService(path));
+
+        Assert.Equal("50000", viewModel.SelectedSemanticSearchLimit.Key);
+        Assert.Contains(viewModel.SelectedSemanticSearchLimit, viewModel.AvailableSemanticSearchLimits);
+
+        viewModel.SelectedSemanticSearchLimit = Assert.Single(
+            viewModel.AvailableSemanticSearchLimits,
+            option => option.Key == "250000");
+
+        var reopened = new SettingsService(path);
+        Assert.Equal("250000", new SettingsViewModel(reopened).SelectedSemanticSearchLimit.Key);
+        Assert.Equal(250_000, SemanticSearchService.GetMaxSearchCandidates(reopened));
+        Assert.Contains(viewModel.SelectedSemanticSearchLimit.DisplayName, viewModel.SettingsStatusText, StringComparison.Ordinal);
+
+        reopened.SetInt(Keys.SemanticSearchMaxCandidates, 77);
+        Assert.Equal("77", new SettingsViewModel(reopened).AvailableSemanticSearchLimits[0].Key);
+        reopened.SetInt(Keys.SemanticSearchMaxCandidates, 0);
+        Assert.Equal("50000", new SettingsViewModel(reopened).SelectedSemanticSearchLimit.Key);
+    }
+
+    [Fact]
     public void HdrToneMapOperator_DefaultsToReinhardAndPersistsSelection()
     {
         using var temp = TestDirectory.Create();

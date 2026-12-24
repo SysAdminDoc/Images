@@ -92,6 +92,63 @@ public sealed class SemanticSearchWindowTests
         });
     }
 
+    [Fact]
+    public void SearchLimit_PickedInSettingsIsSavedAndUsedByTheNextSearch()
+    {
+        using var temp = TestDirectory.Create();
+        var settingsPath = System.IO.Path.Combine(temp.Path, "settings.db");
+        var settings = new SettingsService(settingsPath);
+        foreach (var name in new[] { "dog-one.png", "dog-two.png", "dog-three.png" })
+        {
+            using var image = new ImageMagick.MagickImage(ImageMagick.MagickColors.Teal, 16, 8);
+            image.Write(System.IO.Path.Combine(temp.Path, name));
+        }
+
+        using var service = new SemanticSearchService(
+            System.IO.Path.Combine(temp.Path, "semantic-index.db"),
+            new CatalogService(System.IO.Path.Combine(temp.Path, "catalog.db")),
+            new DeterministicSemanticEmbeddingProvider(),
+            settings: new SettingsService(settingsPath));
+        service.Rebuild([temp.Path]);
+
+        RunOnStaWithTheme(() =>
+        {
+            settings.SetInt(Keys.SemanticSearchMaxCandidates, 1);
+            var settingsWindow = new SettingsWindow { DataContext = new ViewModels.SettingsViewModel(settings) };
+            var window = new SemanticSearchWindow(service);
+            try
+            {
+                Assert.Equal(1, SearchForDogs(window));
+
+                var picker = LogicalDescendants(settingsWindow)
+                    .OfType<System.Windows.Controls.ComboBox>()
+                    .Single(box => System.Windows.Automation.AutomationProperties.GetName(box) == Localization.Strings.SettingsSemanticSearchLimitTitle);
+                Assert.Equal("1", ((ViewModels.ThemeOption)picker.SelectedItem).Key);
+                picker.SelectedItem = picker.Items.Cast<ViewModels.ThemeOption>().Single(option => option.Key == "10000");
+
+                Assert.Equal("10000", new SettingsService(settingsPath).GetString(Keys.SemanticSearchMaxCandidates));
+                Assert.Equal(3, SearchForDogs(window));
+            }
+            finally
+            {
+                window.Close();
+                settingsWindow.Close();
+            }
+        });
+    }
+
+    private static int SearchForDogs(SemanticSearchWindow window)
+    {
+        window.QueryTextBox.Text = "dog";
+        window.SearchButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        return window.ResultsList.Items.Count;
+    }
+
+    private static IEnumerable<DependencyObject> LogicalDescendants(DependencyObject parent)
+        => LogicalTreeHelper.GetChildren(parent)
+            .OfType<DependencyObject>()
+            .SelectMany(child => LogicalDescendants(child).Prepend(child));
+
     private static void RunOnStaWithTheme(Action action)
     {
         Exception? failure = null;
