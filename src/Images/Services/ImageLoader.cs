@@ -129,6 +129,17 @@ public static class ImageLoader
             };
         }
 
+        if (OiioToolRuntime.IsActive && OiioToolRuntime.Handles(path))
+        {
+            // Opened from the TIFF oiiotool writes, one page per part; the source is never edited.
+            var converted = LoadFile(OiioToolRuntime.ConvertForViewing(path), pageIndex, false, false, null);
+            return converted with
+            {
+                DecoderUsed = $"OpenImageIO (oiiotool) · {converted.DecoderUsed}",
+                FrameLayout = FrameLayout.Single,
+            };
+        }
+
         var mismatch = DetectFormatMismatch(path);
 
         if (SupportedImageFormats.IsArchive(path))

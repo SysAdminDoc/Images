@@ -61,6 +61,7 @@ All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\I
 | `crash.log` | Local diagnostics | Plain-text fatal exception details; cleared by privacy reset |
 | `thumbs/` | Rebuildable derived data | Resized thumbnails; cleared by privacy reset |
 | `tiles/` | Rebuildable derived data | Large-image tile pyramids; cleared by privacy reset |
+| `oiio/` | Rebuildable derived data | TIFF copies of DPX, Cineon and multi-part EXR files, made only when the OpenImageIO tools are staged and turned on; files older than 7 days are pruned and a privacy reset clears the rest |
 | `bioformats/` | Rebuildable derived data | OME-TIFF copies of microscopy files, made only when you've set up Bio-Formats tools; files older than 7 days are pruned and a privacy reset clears the rest |
 | `models/` | Preserved local models | Models explicitly imported through Model Manager plus `model-manifest.json`; never downloaded or cleared automatically |
 | `plugins/` | Preserved, user-managed | Plugin folders you copied in yourself; each stays off until you turn it on in Settings, and the privacy reset leaves them |

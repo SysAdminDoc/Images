@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- DPX, Cineon, and EXR files with several parts or deep samples can open through OpenImageIO once its tools are staged and the setting is on. Every EXR part becomes a page, DPX and Cineon files show OpenImageIO's full header listing, and the Compare menu can measure the pixel difference to another file.
 - OME-TIFF and ImageJ hyperstacks get Z slice and time point sliders, a switch per channel and a darkest/brightest range in the side panel. The channels you leave on blend in false color, so a 3-channel, 20-slice stack no longer reads as 60 unrelated pages. Other multi-page TIFFs keep their page list.
 - Microscopy files (Zeiss CZI, Leica LIF, Nikon ND2, Olympus OIB/OIF/VSI, Imaris and others) open once you point Settings at a Bio-Formats tools folder and Java. Each file is converted once to an OME-TIFF in a separate process with time and memory limits, then opens with all its pages. Without the tools, opening one says what's missing.
 - Model Manager now says which models only the command line uses so far (object detection, orientation, aesthetic, scene and safety) and names the switch for each, so importing one no longer looks like it should change something in the app.

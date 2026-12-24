@@ -75,6 +75,9 @@ src/Images/Codecs/OpenSlide/**
 src/Images/Codecs/Ocio/**
 !src/Images/Codecs/Ocio/
 !src/Images/Codecs/Ocio/README.txt
+src/Images/Codecs/OpenImageIO/**
+!src/Images/Codecs/OpenImageIO/
+!src/Images/Codecs/OpenImageIO/README.txt
 
 ## OS
 Thumbs.db

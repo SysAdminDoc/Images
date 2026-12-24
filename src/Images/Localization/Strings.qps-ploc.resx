@@ -3294,6 +3294,45 @@ Details written to:
   <data name="MainStackChannelFormat" xml:space="preserve">
     <value>[!!! Channel {0} !!!]</value>
   </data>
+  <data name="OiioMissingFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! '{0}' needs the OpenImageIO tools, and they aren't staged beside the app. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="OiioTimedOutFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! OpenImageIO was still working on '{0}' after {1} seconds, so it was stopped. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="OiioFailedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!! OpenImageIO couldn't convert '{0}': {1} !!!!!!!!!!]</value>
+  </data>
+  <data name="OiioCompareMatchFormat" xml:space="preserve">
+    <value>[!!!!!!!!! {0} and {1} match pixel for pixel. !!!!!!!!!]</value>
+  </data>
+  <data name="OiioCompareDifferFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} and {1} differ. The largest difference is {2} at {3}. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="OiioCompareFailedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! OpenImageIO couldn't compare {0} and {1}: {2} !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MainUiMeasureDifference" xml:space="preserve">
+    <value>[!!!!!!!! Measure pixel difference with… !!!!!!!!]</value>
+  </data>
+  <data name="MainOiioDetailsTitle" xml:space="preserve">
+    <value>[!!!!! OpenImageIO details !!!!!]</value>
+  </data>
+  <data name="SettingsOiioTitle" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Open DPX, Cineon and multi-part EXR with OpenImageIO !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsOiioDescription" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Converts DPX, Cineon, and EXR files with several parts or deep samples through oiiotool, one page per part, shows its full header listing for DPX and Cineon, and adds a pixel-difference check to the Compare menu. The tools are staged by scripts\Prepare-OiioBundle.ps1. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsOiioOnStatus" xml:space="preserve">
+    <value>[!!!!!!!!!!!! OpenImageIO is on. DPX, Cineon and multi-part EXR files open through it from the next file you open. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsOiioOffStatus" xml:space="preserve">
+    <value>[!!!!! OpenImageIO is off. !!!!!]</value>
+  </data>
+  <data name="SettingsOiioMissingStatus" xml:space="preserve">
+    <value>[!!!!!!!!!!!! OpenImageIO is on, but its tools aren't staged beside the app, so nothing changes until they are. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

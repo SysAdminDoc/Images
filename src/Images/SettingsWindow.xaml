@@ -818,6 +818,28 @@
 
                                 <Border Style="{StaticResource SettingsDivider}" />
 
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,18,0">
+                                        <TextBlock Text="{x:Static loc:Strings.SettingsOiioTitle}"
+                                                   Style="{StaticResource Text.Body}"
+                                                   FontWeight="SemiBold" />
+                                        <TextBlock Text="{x:Static loc:Strings.SettingsOiioDescription}"
+                                                   Style="{StaticResource Text.Hint}"
+                                                   Margin="0,3,0,0"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1"
+                                              VerticalAlignment="Center"
+                                              IsChecked="{Binding OpenImageIoSidecar}"
+                                              AutomationProperties.Name="{x:Static loc:Strings.SettingsOiioTitle}" />
+                                </Grid>
+
+                                <Border Style="{StaticResource SettingsDivider}" />
+
                                 <StackPanel>
                                     <TextBlock Text="{x:Static loc:Strings.SettingsBioFormatsTitle}"
                                                Style="{StaticResource Text.Body}"

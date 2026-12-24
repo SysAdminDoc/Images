@@ -184,6 +184,7 @@ Copy this block into a new design or decision document before adding the integra
 | OpenCV YOLOX-S ONNX | Accepted, opt-in model not bundled | The official OpenCV Zoo Apache-2.0 COCO detector is pinned by repository revision, byte length, and SHA-256. Object labels are local review suggestions; Images does not automatically modify source metadata. |
 | ExifTool | Not reviewed | Required before sidecar or metadata write workflows. |
 | Other ONNX models | Not reviewed | Required before additional AI tagging or classification workflows. |
+| OpenImageIO 3.2.3.0 (oiiotool, idiff) | Spike, opt-in staging only | Apache-2.0 tools from the official PyPI wheel, pinned by SHA-256 and staged by `scripts/Prepare-OiioBundle.ps1`. Each run is a job-capped child process. Not in the installer. See `docs/codec-support-policy.md`. |
 | OpenSlide | Not reviewed | Required before lab/scientific image packs. |
 | Bio-Formats (bftools) 8.0.0 | Accepted as a user-installed tool, not bundled | GPL-2.0+ Java tools the user points Settings at. Each microscopy file is converted once to an OME-TIFF in a job-capped child process. See *Integration Review: Bio-Formats (bftools)* above. |
 | Plugin host | Accepted for external export actions, off by default | Separate programs the user installs and turns on, pinned by SHA-256 and run in a job object with time and memory limits. No network restriction is enforced. See Plugin Boundary below. |

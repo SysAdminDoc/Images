@@ -42,6 +42,9 @@
     <None Include="Codecs\C2paTool\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- The optional OpenSlide Lab Pack; only Images.DecodeHost.exe loads it. -->
     <None Include="Codecs\OpenSlide\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The optional OpenImageIO sidecar (oiiotool, idiff), staged by scripts\Prepare-OiioBundle.ps1.
+         Builds pick it up; the published app and installer never carry it (docs\codec-support-policy.md). -->
+    <None Include="Codecs\OpenImageIO\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
     <!-- The optional OpenColorIO view LUT for EXR, HDR and PFM, baked by scripts\Prepare-OcioLuts.ps1. -->
     <None Include="Codecs\Ocio\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- The installer points Explorer's file type icons at {app}\FileTypes. -->

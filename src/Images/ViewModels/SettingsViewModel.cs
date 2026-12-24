@@ -772,6 +772,23 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool OpenImageIoSidecar
+    {
+        get => _settings.GetBool(Keys.OiioSidecar, false);
+        set
+        {
+            _settings.SetBool(Keys.OiioSidecar, value);
+            OiioToolRuntime.Enabled = value;
+            Raise(nameof(OpenImageIoSidecar));
+            if (!value)
+                SetStatus(Strings.SettingsOiioOffStatus, SettingsStatusToneKind.Success);
+            else if (OiioToolRuntime.IsStaged)
+                SetStatus(Strings.SettingsOiioOnStatus, SettingsStatusToneKind.Success);
+            else
+                SetStatus(Strings.SettingsOiioMissingStatus, SettingsStatusToneKind.Warning);
+        }
+    }
+
     public string BioFormatsToolsFolder
     {
         get => _settings.GetString(Keys.BioFormatsTools) ?? string.Empty;
@@ -1051,6 +1068,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         WholeSlideService.Enabled = _settings.GetBool(Keys.WholeSlideImages, false);
         Raise(nameof(WholeSlideImages));
         ApplyBioFormats();
+        OiioToolRuntime.Enabled = _settings.GetBool(Keys.OiioSidecar, false);
+        Raise(nameof(OpenImageIoSidecar));
         Raise(nameof(BioFormatsToolsFolder));
         Raise(nameof(BioFormatsJava));
         ToneMapService.ViewTransformEnabled = _settings.GetBool(Keys.HdrOcioView, false);

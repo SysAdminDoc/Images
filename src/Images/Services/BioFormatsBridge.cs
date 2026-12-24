@@ -1,7 +1,5 @@
 using System.Diagnostics;
 using System.IO;
-using System.Security.Cryptography;
-using System.Text;
 using Images.Localization;
 using Microsoft.Extensions.Logging;
 
@@ -36,6 +34,7 @@ public static class BioFormatsBridge
     ];
 
     private const string JarName = "bioformats_package.jar";
+    private const string CacheSuffix = ".ome.tif";
     private const string ConverterClass = "loci.formats.tools.ImageConverter";
     private const int HeapMegabytes = 1536;
     private const long MemoryLimitBytes = 2L * 1024 * 1024 * 1024;
@@ -121,14 +120,13 @@ public static class BioFormatsBridge
                 return target;
 
             Directory.CreateDirectory(CacheDirectory);
-            PruneCache();
-            // The writer is picked by extension, so the unfinished file ends in .ome.tif too.
-            var partial = Path.Combine(CacheDirectory, $"{Path.GetFileNameWithoutExtension(target)}-{Guid.NewGuid():N}.ome.tif");
+            ConvertedFileCache.Prune(CacheDirectory, "*" + CacheSuffix, CacheLifetime, LogSink);
+            var partial = ConvertedFileCache.PartialFor(target, CacheSuffix);
             var stopwatch = Stopwatch.StartNew();
             var result = RunConversion(BuildStart(java, jar, sourcePath, partial), ConversionLimit);
             if (result.Status != BoundedProcessStatus.Completed || result.ExitCode != 0 || !File.Exists(partial))
             {
-                TryDelete(partial);
+                ConvertedFileCache.TryDelete(partial, LogSink);
                 LogSink.LogWarning("Bio-Formats could not convert {File}: {Status} exit {Exit}: {Error}", name, result.Status, result.ExitCode, LastLine(result));
                 if (result.TimedOut)
                     throw new TimeoutException(Strings.Format(nameof(Strings.BioFormatsTimedOutFormat), name, (int)ConversionLimit.TotalSeconds));
@@ -160,7 +158,7 @@ public static class BioFormatsBridge
     }
 
     private static string CachePath(string sourcePath)
-        => Path.Combine(CacheDirectory, CacheKey(new FileInfo(sourcePath)) + ".ome.tif");
+        => ConvertedFileCache.PathFor(CacheDirectory, sourcePath, CacheSuffix);
 
     internal static ProcessStartInfo BuildStart(string java, string jar, string sourcePath, string outputPath)
     {
@@ -195,45 +193,11 @@ public static class BioFormatsBridge
             job: job);
     }
 
-    private static string CacheKey(FileInfo source)
-    {
-        var identity = $"{source.FullName.ToUpperInvariant()}|{source.Length}|{source.LastWriteTimeUtc.Ticks}";
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)))[..24].ToLowerInvariant();
-    }
-
-    private static void PruneCache()
-    {
-        try
-        {
-            foreach (var file in new DirectoryInfo(CacheDirectory).EnumerateFiles("*.ome.tif"))
-            {
-                if (DateTime.UtcNow - file.LastWriteTimeUtc > CacheLifetime)
-                    TryDelete(file.FullName);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            LogSink.LogDebug(ex, "Could not prune the Bio-Formats cache");
-        }
-    }
-
     private static string LastLine(BoundedProcessResult result)
     {
         var text = string.IsNullOrWhiteSpace(result.StandardError) ? result.StandardOutput : result.StandardError;
         return text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault()
             ?? result.Status.ToString();
-    }
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            LogSink.LogDebug(ex, "Could not delete {Path}", path);
-        }
     }
 
     private static string? Clean(string? path)

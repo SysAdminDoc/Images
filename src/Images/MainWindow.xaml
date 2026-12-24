@@ -335,6 +335,10 @@
                             </MenuItem.Icon>
                             <MenuItem Header="{Binding CompareModeText}" Command="{Binding StartCompareCommand}" InputGestureText="{Binding ShortcutTexts[compare]}" />
                             <MenuItem Header="{loc:Loc MainUiCompareWith}" Command="{Binding CompareWithCommand}" InputGestureText="{Binding ShortcutTexts[compare-with]}" AutomationProperties.AutomationId="ViewportContextMenuCompareWith" />
+                            <MenuItem Header="{loc:Loc MainUiMeasureDifference}"
+                                      Command="{Binding MeasureDifferenceCommand}"
+                                      Visibility="{Binding ShowMeasureDifference, Converter={StaticResource BoolToVis}}"
+                                      AutomationProperties.AutomationId="ViewportContextMenuMeasureDifference" />
                             <MenuItem Header="{loc:Loc MainUiExitCompare}" Command="{Binding ExitCompareCommand}" InputGestureText="Esc" />
                             <MenuItem Header="{loc:Loc MainUiOpenLightTable}" Command="{Binding OpenLightTableCommand}" />
                         </MenuItem>
@@ -6078,6 +6082,20 @@
                             </StackPanel>
                         </Border>
                         </StackPanel>
+                    </Expander>
+
+                    <Expander Header="{loc:Loc MainOiioDetailsTitle}"
+                              Visibility="{Binding HasOiioInfo, Converter={StaticResource BoolToVis}}"
+                              Margin="0,8,0,0">
+                        <TextBox Text="{Binding OiioInfoText, Mode=OneWay}"
+                                 IsReadOnly="True"
+                                 TextWrapping="Wrap"
+                                 FontFamily="Consolas"
+                                 FontSize="11.5"
+                                 MaxHeight="320"
+                                 VerticalScrollBarVisibility="Auto"
+                                 Margin="0,6,0,0"
+                                 AutomationProperties.Name="{loc:Loc MainOiioDetailsTitle}" />
                     </Expander>
 
                     <StackPanel DataContext="{Binding Stack}"

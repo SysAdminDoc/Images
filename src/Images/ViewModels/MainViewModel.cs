@@ -208,6 +208,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             _settings.GetString(Keys.HdrToneMapOperator, ToneMapOperator.Reinhard.ToString()));
         WholeSlideService.Enabled = _wholeSlidesListed = _settings.GetBool(Keys.WholeSlideImages, false);
         BioFormatsBridge.Configure(_settings.GetString(Keys.BioFormatsTools), _settings.GetString(Keys.BioFormatsJava));
+        OiioToolRuntime.Enabled = _settings.GetBool(Keys.OiioSidecar, false);
         ToneMapService.ViewTransformEnabled = _hdrOcioViewApplied = _settings.GetBool(Keys.HdrOcioView, false);
         _archiveRightToLeft = _settings.GetBool(Keys.ArchiveRightToLeft, false);
         _archiveOldScanFilterEnabled = _settings.GetBool(Keys.ArchiveOldScanFilter, false);
@@ -319,6 +320,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         AboutCommand = new RelayCommand(ShowAboutWindow);
         StartCompareCommand = new RelayCommand(StartCompareWithNext, () => CanStartCompareWithNext);
         CompareWithCommand = new RelayCommand(StartCompareWithPickedFile, () => CanUseCompareMode);
+        MeasureDifferenceCommand = new AsyncRelayCommand(MeasureDifferenceAsync, () => ShowMeasureDifference && !IsOperationBusy);
         ExitCompareCommand = new RelayCommand(() => ClearCompareMode(showToast: true), () => IsCompareMode);
         SwapCompareCommand = new RelayCommand(SwapComparePair, () => CanSwapComparePair);
         ToggleCompareOverlayCommand = new RelayCommand(() => IsCompareOverlayMode = !IsCompareOverlayMode, () => IsCompareMode);
@@ -3830,6 +3832,66 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             _stack.Refresh(path, tiffPath, PageIndex, PageCount);
     }
 
+    /// <summary>OpenImageIO is on and staged, so idiff can measure the open picture against another file.</summary>
+    public bool ShowMeasureDifference => OiioToolRuntime.IsActive && CurrentPath is not null;
+
+    private string? _oiioInfoText;
+    private int _oiioInfoGeneration;
+
+    /// <summary>oiiotool's header listing for an open DPX or Cineon file.</summary>
+    public string? OiioInfoText
+    {
+        get => _oiioInfoText;
+        private set
+        {
+            if (Set(ref _oiioInfoText, value))
+                Raise(nameof(HasOiioInfo));
+        }
+    }
+
+    public bool HasOiioInfo => !string.IsNullOrEmpty(OiioInfoText);
+
+    private void RefreshOiioInfo(string? path)
+    {
+        var generation = ++_oiioInfoGeneration;
+        OiioInfoText = null;
+        Raise(nameof(ShowMeasureDifference));
+        if (path is null || !OiioToolRuntime.IsActive || !OiioToolRuntime.IsDpxOrCineon(path))
+            return;
+
+        _ = Task.Run(() => OiioToolRuntime.ReadInfo(path)).ContinueWith(task => _uiDispatcher.BeginInvoke(() =>
+        {
+            if (generation == _oiioInfoGeneration && !_isDisposed && task.IsCompletedSuccessfully)
+                OiioInfoText = task.Result;
+        }), TaskScheduler.Default);
+    }
+
+    private async Task MeasureDifferenceAsync()
+    {
+        if (CurrentPath is not { } current || PickCompareFile() is not { } other)
+            return;
+
+        var first = Path.GetFileName(current);
+        var second = Path.GetFileName(other);
+        try
+        {
+            var result = await Task.Run(() => OiioToolRuntime.Compare(current, other));
+            if (result.Passed)
+                Toast(Strings.Format(nameof(Strings.OiioCompareMatchFormat), first, second));
+            else if (result.ExitCode is 1 or 2 && result.MaxErrorAt is { } at)
+                Toast(Strings.Format(nameof(Strings.OiioCompareDifferFormat), first, second,
+                    result.MaxError.ToString("G4", System.Globalization.CultureInfo.CurrentCulture), at));
+            else
+                Toast(Strings.Format(nameof(Strings.OiioCompareFailedFormat), first, second,
+                    result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault() ?? result.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        }
+        catch (Exception ex) when (ex is TimeoutException or InvalidOperationException or IOException or System.ComponentModel.Win32Exception)
+        {
+            _log.LogWarning(ex, "idiff could not compare {First} and {Second}", first, second);
+            Toast(Strings.Format(nameof(Strings.OiioCompareFailedFormat), first, second, ex.Message));
+        }
+    }
+
     private void OnStackCompositeReady(object? sender, StackCompositeReadyEventArgs e)
     {
         if (!string.Equals(e.Path, CurrentPath, StringComparison.OrdinalIgnoreCase) || IsTilePyramidActive || IsImageLoading)
@@ -4751,6 +4813,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand AboutCommand { get; }
     public ICommand StartCompareCommand { get; }
     public ICommand CompareWithCommand { get; }
+    public ICommand MeasureDifferenceCommand { get; }
     public ICommand ExitCompareCommand { get; }
     public ICommand SwapCompareCommand { get; }
     public ICommand ToggleCompareOverlayCommand { get; }
@@ -5841,6 +5904,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             ClearColorAnalysis();
             ClearC2paInspection();
             _stack.Clear();
+            RefreshOiioInfo(null);
         }
         else
         {
@@ -5851,6 +5915,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 RefreshColorAnalysis(path);
             RefreshC2paInspection(path);
             RefreshStack(path);
+            RefreshOiioInfo(path);
         }
 
         if (loaded && (IsTilePyramidActive || !CurrentFormatSupportsCrop))
@@ -9133,6 +9198,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         WheelNavigation = _settings.GetBool(Keys.WheelNavigation, false);
 
         BioFormatsBridge.Configure(_settings.GetString(Keys.BioFormatsTools), _settings.GetString(Keys.BioFormatsJava));
+        OiioToolRuntime.Enabled = _settings.GetBool(Keys.OiioSidecar, false);
+        Raise(nameof(ShowMeasureDifference));
 
         // The Lab Pack lists slide files, so turning it on or off rescans the folder.
         WholeSlideService.Enabled = _settings.GetBool(Keys.WholeSlideImages, false);
