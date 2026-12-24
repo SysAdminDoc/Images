@@ -288,6 +288,34 @@ if (-not $SkipTests) {
         $failureText = ($failures | Select-Object -First 20 | ForEach-Object { $_.ToString().Trim() }) -join "`n  "
         throw "dotnet test failed (exit $testExitCode). Fix local tests before release:`n  $failureText"
     }
+
+    # The plain run skips every test that opens a window. The background lane runs them off-screen
+    # and never activated, so a release still opens nothing on the active desktop.
+    Write-Host "Running WPF smoke tests in the background lane..."
+    $previousSmokeFlag = $env:RUN_BACKGROUND_SMOKE_TESTS
+    $env:RUN_BACKGROUND_SMOKE_TESTS = '1'
+    try {
+        $smokeOutput = Invoke-RepoNativeCommand { dotnet test $slnPath -c Release --no-build --filter 'Category=BackgroundSmoke' }
+        $smokeExitCode = $script:LastNativeExitCode
+    }
+    finally {
+        $env:RUN_BACKGROUND_SMOKE_TESTS = $previousSmokeFlag
+    }
+    if ($smokeExitCode -ne 0) {
+        $smokeFailures = $smokeOutput | Where-Object { $_ -match "Failed|Error Message|Failed!" }
+        $smokeFailureText = ($smokeFailures | Select-Object -First 20 | ForEach-Object { $_.ToString().Trim() }) -join "`n  "
+        throw "WPF smoke tests failed (exit $smokeExitCode):`n  $smokeFailureText"
+    }
+
+    $smokeTotals = @($smokeOutput |
+        ForEach-Object { [regex]::Match([string]$_, '(?i)\btotal(?: tests)?:\s*(\d+)') } |
+        Where-Object { $_.Success } |
+        ForEach-Object { [int]$_.Groups[1].Value })
+    $smokeCount = if ($smokeTotals.Count -gt 0) { ($smokeTotals | Measure-Object -Maximum).Maximum } else { 0 }
+    if ($smokeCount -lt 1) {
+        throw "No WPF smoke test ran. Check that RUN_BACKGROUND_SMOKE_TESTS reaches the test host."
+    }
+    Write-Host "WPF smoke tests run in the background lane: $smokeCount"
 }
 
 Write-Host "Checking for vulnerable NuGet packages..."

@@ -34,7 +34,7 @@ Before publishing a release:
 powershell -NoProfile -File scripts\Test-ReleaseReadiness.ps1 -Version X.Y.Z -PortableDir publish -ReleaseAssetsDir artifacts\release\vX.Y.Z
 ```
 
-That single local gate runs version sync, restore, Release build, tests, vulnerable-package scan, localization parity, diagnostics against the portable output, checksum generation from release assets, and WinGet/Scoop manifest validation.
+That single local gate runs version sync, restore, Release build, tests, the WPF smoke tests in the background lane (off-screen and never activated, with the count printed and zero treated as a failure), vulnerable-package scan, localization parity, diagnostics against the portable output, checksum generation from release assets, and WinGet/Scoop manifest validation.
 
 ## Runtime And Artifact Checks
 
