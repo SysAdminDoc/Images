@@ -3333,6 +3333,24 @@ Details written to:
   <data name="SettingsOiioMissingStatus" xml:space="preserve">
     <value>OpenImageIO is on, but its tools aren't staged beside the app, so nothing changes until they are.</value>
   </data>
+  <data name="WasmSandboxFailedFormat" xml:space="preserve">
+    <value>'{0}' couldn't be decoded in the WebAssembly sandbox: {1}</value>
+  </data>
+  <data name="SettingsWasmSandboxTitle" xml:space="preserve">
+    <value>Decode WebP in a WebAssembly sandbox (Paranoid Mode)</value>
+  </data>
+  <data name="SettingsWasmSandboxDescription" xml:space="preserve">
+    <value>A prototype. Still WebP pictures are decoded by libwebp compiled to WebAssembly, which can't reach files, the network or anything else on this PC, so a flaw in the decoder can't do harm outside it. Animated WebP and every other format open as before. The module is built by scripts\Build-WebpWasm.ps1.</value>
+  </data>
+  <data name="SettingsWasmSandboxOnStatus" xml:space="preserve">
+    <value>Still WebP pictures decode in the WebAssembly sandbox from the next file you open.</value>
+  </data>
+  <data name="SettingsWasmSandboxOffStatus" xml:space="preserve">
+    <value>The WebAssembly sandbox is off.</value>
+  </data>
+  <data name="SettingsWasmSandboxMissingStatus" xml:space="preserve">
+    <value>The WebAssembly sandbox is on, but webp.wasm isn't beside the app, so WebP opens as before.</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

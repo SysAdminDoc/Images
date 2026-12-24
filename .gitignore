@@ -78,6 +78,7 @@ src/Images/Codecs/Ocio/**
 src/Images/Codecs/OpenImageIO/**
 !src/Images/Codecs/OpenImageIO/
 !src/Images/Codecs/OpenImageIO/README.txt
+src/Images/Codecs/WasmDecoders/**
 
 ## OS
 Thumbs.db

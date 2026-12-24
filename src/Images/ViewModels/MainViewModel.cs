@@ -209,6 +209,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         WholeSlideService.Enabled = _wholeSlidesListed = _settings.GetBool(Keys.WholeSlideImages, false);
         BioFormatsBridge.Configure(_settings.GetString(Keys.BioFormatsTools), _settings.GetString(Keys.BioFormatsJava));
         OiioToolRuntime.Enabled = _settings.GetBool(Keys.OiioSidecar, false);
+        WasmDecodeSandbox.Enabled = _settings.GetBool(Keys.WasmWebpSandbox, false);
         ToneMapService.ViewTransformEnabled = _hdrOcioViewApplied = _settings.GetBool(Keys.HdrOcioView, false);
         _archiveRightToLeft = _settings.GetBool(Keys.ArchiveRightToLeft, false);
         _archiveOldScanFilterEnabled = _settings.GetBool(Keys.ArchiveOldScanFilter, false);
@@ -9199,6 +9200,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         BioFormatsBridge.Configure(_settings.GetString(Keys.BioFormatsTools), _settings.GetString(Keys.BioFormatsJava));
         OiioToolRuntime.Enabled = _settings.GetBool(Keys.OiioSidecar, false);
+        WasmDecodeSandbox.Enabled = _settings.GetBool(Keys.WasmWebpSandbox, false);
         Raise(nameof(ShowMeasureDifference));
 
         // The Lab Pack lists slide files, so turning it on or off rescans the folder.

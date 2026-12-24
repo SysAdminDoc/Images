@@ -140,6 +140,13 @@ public static class ImageLoader
             };
         }
 
+        if (WasmDecodeSandbox.IsActive &&
+            fi.Extension.Equals(".webp", StringComparison.OrdinalIgnoreCase) &&
+            LoadWebpInSandbox(fi) is { } sandboxed)
+        {
+            return sandboxed;
+        }
+
         var mismatch = DetectFormatMismatch(path);
 
         if (SupportedImageFormats.IsArchive(path))
@@ -682,6 +689,27 @@ public static class ImageLoader
 
     // The OpenSlide Lab Pack: null unless the setting is on, the bundle is staged and OpenSlide
     // recognizes the file, so with the setting off a large picture opens exactly as before.
+    /// <summary>A still WebP decoded by the WebAssembly libwebp; null for an animation, which takes the normal path.</summary>
+    private static LoadResult? LoadWebpInSandbox(FileInfo file)
+    {
+        WasmDecodedImage? decoded;
+        try
+        {
+            decoded = WasmDecodeSandbox.TryDecode(File.ReadAllBytes(file.FullName));
+        }
+        catch (Exception ex) when (ex is Wasmtime.WasmtimeException or InvalidDataException or OverflowException)
+        {
+            throw new InvalidOperationException(Localization.Strings.Format(nameof(Localization.Strings.WasmSandboxFailedFormat), file.Name, ex.Message), ex);
+        }
+
+        if (decoded is null)
+            return null;
+
+        var bitmap = BitmapSource.Create(decoded.Width, decoded.Height, 96, 96, PixelFormats.Bgra32, null, decoded.Bgra, decoded.Width * 4);
+        bitmap.Freeze();
+        return new LoadResult(bitmap, decoded.Width, decoded.Height, "WebP (WebAssembly sandbox, libwebp)");
+    }
+
     private static LoadResult? LoadWholeSlide(string path)
         => WholeSlideService.TryOpen(path) is { } slide
             ? new LoadResult(TilePlaceholder, slide.Pyramid.SourceWidth, slide.Pyramid.SourceHeight, slide.DecoderUsed, TilePyramid: slide.Pyramid)

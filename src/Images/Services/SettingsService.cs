@@ -624,6 +624,7 @@ public static class Keys
     public const string BioFormatsTools = "viewer.bioformats-tools";
     public const string BioFormatsJava = "viewer.bioformats-java";
     public const string OiioSidecar = "viewer.oiio-sidecar";
+    public const string WasmWebpSandbox = "viewer.wasm-webp-sandbox";
     public const string Locale = "locale";
     public const string ViewerSortMode = "viewer.sort-mode";
     public const string SiblingFolderAutoSwitch = "viewer.sibling-folder-auto-switch";

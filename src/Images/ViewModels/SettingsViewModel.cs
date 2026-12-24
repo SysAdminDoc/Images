@@ -772,6 +772,23 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool WasmWebpSandbox
+    {
+        get => _settings.GetBool(Keys.WasmWebpSandbox, false);
+        set
+        {
+            _settings.SetBool(Keys.WasmWebpSandbox, value);
+            WasmDecodeSandbox.Enabled = value;
+            Raise(nameof(WasmWebpSandbox));
+            if (!value)
+                SetStatus(Strings.SettingsWasmSandboxOffStatus, SettingsStatusToneKind.Success);
+            else if (WasmDecodeSandbox.IsAvailable)
+                SetStatus(Strings.SettingsWasmSandboxOnStatus, SettingsStatusToneKind.Success);
+            else
+                SetStatus(Strings.SettingsWasmSandboxMissingStatus, SettingsStatusToneKind.Warning);
+        }
+    }
+
     public bool OpenImageIoSidecar
     {
         get => _settings.GetBool(Keys.OiioSidecar, false);
@@ -1070,6 +1087,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         ApplyBioFormats();
         OiioToolRuntime.Enabled = _settings.GetBool(Keys.OiioSidecar, false);
         Raise(nameof(OpenImageIoSidecar));
+        WasmDecodeSandbox.Enabled = _settings.GetBool(Keys.WasmWebpSandbox, false);
+        Raise(nameof(WasmWebpSandbox));
         Raise(nameof(BioFormatsToolsFolder));
         Raise(nameof(BioFormatsJava));
         ToneMapService.ViewTransformEnabled = _settings.GetBool(Keys.HdrOcioView, false);

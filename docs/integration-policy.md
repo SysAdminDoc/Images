@@ -185,6 +185,7 @@ Copy this block into a new design or decision document before adding the integra
 | ExifTool | Not reviewed | Required before sidecar or metadata write workflows. |
 | Other ONNX models | Not reviewed | Required before additional AI tagging or classification workflows. |
 | OpenImageIO 3.2.3.0 (oiiotool, idiff) | Spike, opt-in staging only | Apache-2.0 tools from the official PyPI wheel, pinned by SHA-256 and staged by `scripts/Prepare-OiioBundle.ps1`. Each run is a job-capped child process. Not in the installer. See `docs/codec-support-policy.md`. |
+| Wasmtime 51.0.2 + locally built `webp.wasm` | Prototype, off by default, not in releases | Apache-2.0 WebAssembly runtime from NuGet; the publish step drops its native DLL and the module (libwebp 1.6.0 built with wasi-sdk 35) isn't committed or shipped. See *Paranoid Mode* in `docs/codec-support-policy.md`. |
 | OpenSlide | Not reviewed | Required before lab/scientific image packs. |
 | Bio-Formats (bftools) 8.0.0 | Accepted as a user-installed tool, not bundled | GPL-2.0+ Java tools the user points Settings at. Each microscopy file is converted once to an OME-TIFF in a job-capped child process. See *Integration Review: Bio-Formats (bftools)* above. |
 | Plugin host | Accepted for external export actions, off by default | Separate programs the user installs and turns on, pinned by SHA-256 and run in a job object with time and memory limits. No network restriction is enforced. See Plugin Boundary below. |

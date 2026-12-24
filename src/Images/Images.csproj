@@ -45,6 +45,8 @@
     <!-- The optional OpenImageIO sidecar (oiiotool, idiff), staged by scripts\Prepare-OiioBundle.ps1.
          Builds pick it up; the published app and installer never carry it (docs\codec-support-policy.md). -->
     <None Include="Codecs\OpenImageIO\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+    <!-- The Paranoid Mode prototype's locally built webp.wasm (scripts\Build-WebpWasm.ps1); not shipped until the owner decides. -->
+    <None Include="Codecs\WasmDecoders\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
     <!-- The optional OpenColorIO view LUT for EXR, HDR and PFM, baked by scripts\Prepare-OcioLuts.ps1. -->
     <None Include="Codecs\Ocio\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- The installer points Explorer's file type icons at {app}\FileTypes. -->
@@ -58,6 +60,14 @@
   <Target Name="LeaveNativeSymbolsOutOfPublish" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The Paranoid Mode prototype's 21 MB Wasmtime runtime stays out of releases until the owner
+       decides whether the WebAssembly sandbox ships (docs\codec-support-policy.md). Builds keep it. -->
+  <Target Name="LeaveWasmtimeOutOfPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'wasmtime.dll'" />
     </ItemGroup>
   </Target>
 
@@ -103,6 +113,7 @@
   <ItemGroup>
     <PackageReference Include="Magick.NET-Q16-HDRI-AnyCPU" Version="15.1.2" />
     <PackageReference Include="Magick.NET.Core" Version="15.1.2" />
+    <PackageReference Include="Wasmtime" Version="51.0.2" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.16" />
     <PackageReference Include="Microsoft.Windows.AI.MachineLearning" Version="2.6.93" />

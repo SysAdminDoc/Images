@@ -1069,6 +1069,12 @@ public static class Strings
     public static string SettingsOiioOnStatus => Get(nameof(SettingsOiioOnStatus));
     public static string SettingsOiioOffStatus => Get(nameof(SettingsOiioOffStatus));
     public static string SettingsOiioMissingStatus => Get(nameof(SettingsOiioMissingStatus));
+    public static string WasmSandboxFailedFormat => Get(nameof(WasmSandboxFailedFormat));
+    public static string SettingsWasmSandboxTitle => Get(nameof(SettingsWasmSandboxTitle));
+    public static string SettingsWasmSandboxDescription => Get(nameof(SettingsWasmSandboxDescription));
+    public static string SettingsWasmSandboxOnStatus => Get(nameof(SettingsWasmSandboxOnStatus));
+    public static string SettingsWasmSandboxOffStatus => Get(nameof(SettingsWasmSandboxOffStatus));
+    public static string SettingsWasmSandboxMissingStatus => Get(nameof(SettingsWasmSandboxMissingStatus));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

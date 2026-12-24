@@ -12,6 +12,8 @@ using Images.Benchmarks;
 //   suite   <inputDir> <workDir> <runs> <batchConcurrency>
 //   run     <engine> <workload> <inputDir> <outputDir> <batchConcurrency>
 //   formats <workDir>
+//   webp-prepare <fixtureDir>
+//   webp    <fixtureDir> <webp.wasm> <Images.DecodeHost.exe> <runs>
 
 try
 {
@@ -24,6 +26,8 @@ try
         ["run", var engine, var workload, var input, var output, var concurrency] =>
             RunOnce(engine, workload, input, output, Number(concurrency)),
         ["formats", var work] => Formats.Check(work),
+        ["webp-prepare", var fixtures] => WebpSandbox.Prepare(fixtures),
+        ["webp", var fixtures, var module, var host, var runs] => WebpSandbox.Run(fixtures, module, host, Number(runs)),
         _ => Usage(),
     };
 }
@@ -41,6 +45,8 @@ static int Usage()
     Console.Error.WriteLine("       Images.Benchmarks suite <inputDir> <workDir> <runs> <batchConcurrency>");
     Console.Error.WriteLine("       Images.Benchmarks run <engine> <workload> <inputDir> <outputDir> <batchConcurrency>");
     Console.Error.WriteLine("       Images.Benchmarks formats <workDir>");
+    Console.Error.WriteLine("       Images.Benchmarks webp-prepare <fixtureDir>");
+    Console.Error.WriteLine("       Images.Benchmarks webp <fixtureDir> <webp.wasm> <Images.DecodeHost.exe> <runs>");
     return 64;
 }
 
