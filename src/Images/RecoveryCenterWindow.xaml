@@ -59,6 +59,14 @@
                             <TextBlock Text="{x:Static loc:Strings.RecoveryCenterReveal}" />
                         </StackPanel>
                     </Button>
+                    <Button x:Name="RestoreBatchButton"
+                            Style="{StaticResource ChromeButton}"
+                            Margin="8,0,0,0"
+                            Visibility="Collapsed"
+                            Click="RestoreBatchButton_Click"
+                            AutomationProperties.Name="{x:Static loc:Strings.RecoveryCenterRestoreBatchAutomationName}">
+                        <TextBlock Text="{x:Static loc:Strings.RecoveryCenterRestoreBatch}" />
+                    </Button>
                     <Button x:Name="RestoreButton"
                             Style="{StaticResource PrimaryButton}"
                             Margin="8,0,0,0"

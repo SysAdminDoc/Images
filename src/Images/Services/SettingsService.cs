@@ -572,4 +572,5 @@ public static class Keys
     public const string WritebackConfirmFirst = "writeback.confirm-first";
     public const string WritebackBackupCapMb = "writeback.backup-cap-mb";
     public const string ThemeMode = "appearance.theme";
+    public const string DuplicateKeepRules = "duplicates.keep-rules";
 }

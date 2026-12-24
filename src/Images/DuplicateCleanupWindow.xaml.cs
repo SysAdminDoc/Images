@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Images.Localization;
 using Images.Services;
+using Images.ViewModels;
 using Microsoft.Win32;
 
 namespace Images;
@@ -13,12 +14,18 @@ public sealed record DuplicateCompareRequestedEventArgs(string PrimaryPath, stri
 
 public partial class DuplicateCleanupWindow : Window
 {
-    private readonly DuplicateCleanupService _cleanupService = new();
-    private readonly RecycleBinDeleteService _deleteService = new(SettingsService.Instance);
+    private readonly DuplicateCleanupService _cleanupService;
+    private readonly RecycleBinDeleteService _deleteService;
     private readonly RecoveryCenterService _recoveryCenter;
+    private readonly SettingsService _settings;
     private readonly ObservableCollection<string> _scanFolders = [];
     private readonly ObservableCollection<string> _referenceFolders = [];
     private readonly ObservableCollection<DuplicateCleanupFinding> _findings = [];
+    private readonly ObservableCollection<DuplicateKeepRuleRow> _ruleRows = [];
+    private DuplicateCleanupPlan _plan = new([], []);
+    private bool _isReviewing;
+    private bool _isUpdatingFindings;
+    private string? _undoBatchId;
     private CancellationTokenSource? _scanCancellation;
 
     public event EventHandler<DuplicateCompareRequestedEventArgs>? CompareRequested;
@@ -28,14 +35,22 @@ public partial class DuplicateCleanupWindow : Window
     {
     }
 
-    internal DuplicateCleanupWindow(RecoveryCenterService? recoveryCenter)
+    internal DuplicateCleanupWindow(
+        RecoveryCenterService? recoveryCenter,
+        SettingsService? settings = null,
+        DuplicateCleanupService? cleanupService = null)
     {
         _recoveryCenter = recoveryCenter ?? new RecoveryCenterService();
+        _settings = settings ?? SettingsService.Instance;
+        _cleanupService = cleanupService ?? new DuplicateCleanupService();
+        _deleteService = new RecycleBinDeleteService(_settings);
         InitializeComponent();
 
         ScanFoldersList.ItemsSource = _scanFolders;
         ReferenceFoldersList.ItemsSource = _referenceFolders;
         FindingsList.ItemsSource = _findings;
+        RulesList.ItemsSource = _ruleRows;
+        LoadRuleRows(DuplicateKeepRules.Load(_settings));
         UpdateFindingCount();
 
         SourceInitialized += (_, _) =>
@@ -96,27 +111,19 @@ public partial class DuplicateCleanupWindow : Window
         var folders = _scanFolders.ToArray();
         var references = _referenceFolders.ToArray();
         var threshold = (int)Math.Round(ThresholdSlider.Value);
+        var rules = CurrentRules;
 
         SetBusy(true);
-        _findings.Clear();
-        ResetDetail();
+        ShowFindings([]);
         SetStatus(Strings.DuplicateCleanupScanningStatus, CleanupStatus.Busy);
 
         try
         {
             var result = await Task.Run(
-                () => _cleanupService.Scan(folders, references, threshold, token),
+                () => _cleanupService.Scan(folders, references, threshold, token, rules),
                 token);
 
-            _findings.Clear();
-            foreach (var finding in result.Findings)
-                _findings.Add(finding);
-
-            UpdateFindingCount();
-            if (_findings.Count > 0)
-                FindingsList.SelectedIndex = 0;
-            else
-                ResetDetail();
+            ShowFindings(result.Findings);
 
             var failedText = result.FailedCount > 0
                 ? Strings.Format(nameof(Strings.DuplicateCleanupScanFailedSuffixFormat), result.FailedCount, Plural(result.FailedCount))
@@ -173,7 +180,53 @@ public partial class DuplicateCleanupWindow : Window
     }
 
     private void FindingsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        => RenderSelectedFinding();
+    {
+        if (_isUpdatingFindings)
+            return;
+
+        _isReviewing = false;
+        RenderSelectedFinding();
+    }
+
+    private void RulesButton_Click(object sender, RoutedEventArgs e)
+    {
+        _isReviewing = !_isReviewing;
+        RenderSelectedFinding();
+    }
+
+    private void MoveRuleUpButton_Click(object sender, RoutedEventArgs e) => MoveRule(sender, -1);
+
+    private void MoveRuleDownButton_Click(object sender, RoutedEventArgs e) => MoveRule(sender, 1);
+
+    private void MoveRule(object sender, int offset)
+    {
+        if (sender is FrameworkElement { DataContext: DuplicateKeepRuleRow row })
+            MoveRule(_ruleRows.IndexOf(row), offset);
+    }
+
+    internal void MoveRule(int index, int offset)
+    {
+        if (index < 0 || index + offset < 0 || index + offset >= _ruleRows.Count)
+            return;
+
+        _ruleRows.Move(index, index + offset);
+        OnRulesChanged();
+    }
+
+    private void ResetRulesButton_Click(object sender, RoutedEventArgs e)
+    {
+        LoadRuleRows(DuplicateKeepRules.Default);
+        OnRulesChanged();
+    }
+
+    private void IncludeSimilarCheckBox_Click(object sender, RoutedEventArgs e)
+        => UpdateReview();
+
+    private async void QuarantinePlanButton_Click(object sender, RoutedEventArgs e)
+        => await QuarantineAsync(_plan.Removals);
+
+    private async void UndoCleanupButton_Click(object sender, RoutedEventArgs e)
+        => await UndoCleanupAsync();
 
     private void MarkNotDuplicateButton_Click(object sender, RoutedEventArgs e)
     {
@@ -209,33 +262,32 @@ public partial class DuplicateCleanupWindow : Window
     }
 
     private async void QuarantineExtrasButton_Click(object sender, RoutedEventArgs e)
+        => await QuarantineAsync(SelectedRemovals());
+
+    internal async Task QuarantineAsync(IReadOnlyList<DuplicateCleanupRemoval> removals)
     {
-        var finding = SelectedFinding;
-        var paths = ExtraExistingPaths(finding);
-        if (paths.Count == 0)
+        if (removals.Count == 0)
         {
             SetStatus(Strings.DuplicateCleanupNoExtrasToQuarantine, CleanupStatus.Warning);
             return;
         }
 
         SetBusy(true);
-        SetStatus(Strings.Format(nameof(Strings.DuplicateCleanupMovingToQuarantineFormat), paths.Count, Plural(paths.Count)), CleanupStatus.Busy);
+        SetStatus(Strings.Format(nameof(Strings.DuplicateCleanupMovingToQuarantineFormat), removals.Count, Plural(removals.Count)), CleanupStatus.Busy);
 
         try
         {
-            var result = await Task.Run(() => _cleanupService.Quarantine(paths));
-            foreach (var moved in result.Moved)
+            var (result, batchId) = await Task.Run(() =>
             {
-                _recoveryCenter.RecordQuarantine(
-                    moved.SourcePath,
-                    moved.DestinationPath,
-                    Strings.DuplicateCleanupQuarantineRecoveryReason,
-                    Strings.Format(nameof(Strings.DuplicateCleanupQuarantineRecoveryDetailFormat), Path.GetFileName(moved.SourcePath), Path.GetFileName(result.BatchDirectory ?? string.Empty)),
-                    moved.Sidecars);
-            }
+                var moved = _cleanupService.Quarantine(removals);
+                return (moved, DuplicateCleanupService.Record(moved, _recoveryCenter));
+            });
 
-            if (result.MovedCount > 0 && finding is not null)
-                RemoveFinding(finding);
+            if (result.MovedCount > 0)
+            {
+                SetUndoBatch(batchId);
+                DropRemovedFiles(result.Moved.Select(moved => moved.SourcePath));
+            }
 
             if (!result.IsAvailable)
             {
@@ -243,7 +295,10 @@ public partial class DuplicateCleanupWindow : Window
             }
             else if (result.FailedCount > 0)
             {
-                SetStatus(Strings.Format(nameof(Strings.DuplicateCleanupQuarantinePartialFormat), result.MovedCount, Plural(result.MovedCount), result.FailedCount), CleanupStatus.Warning);
+                SetStatus(
+                    Strings.Format(nameof(Strings.DuplicateCleanupQuarantinePartialFormat), result.MovedCount, Plural(result.MovedCount), result.FailedCount) +
+                    " " + Path.GetFileName(result.Failed[0].Path) + ": " + result.Failed[0].Error,
+                    CleanupStatus.Warning);
             }
             else
             {
@@ -262,54 +317,164 @@ public partial class DuplicateCleanupWindow : Window
 
     private void RecycleExtrasButton_Click(object sender, RoutedEventArgs e)
     {
-        var finding = SelectedFinding;
-        var paths = ExtraExistingPaths(finding);
-        if (paths.Count == 0)
+        var removals = SelectedRemovals();
+        if (removals.Count == 0)
         {
             SetStatus(Strings.DuplicateCleanupNoExtrasToRecycle, CleanupStatus.Warning);
             return;
         }
 
-        var deleted = 0;
-        var quarantined = 0;
-        var failed = 0;
-        foreach (var path in paths)
+        var result = _cleanupService.Recycle(removals, path => _deleteService.Delete(path, this));
+        DuplicateCleanupService.RecordInherited(result.Inherited, _recoveryCenter);
+        foreach (var path in result.Recycled)
         {
-            var result = _deleteService.Delete(path, this);
-            switch (result.Status)
-            {
-                case RecycleBinDeleteStatus.Deleted:
-                    _recoveryCenter.RecordRecycleBin(
-                        path,
-                        Strings.DuplicateCleanupRecycleRecoveryReason,
-                        Strings.Format(nameof(Strings.DuplicateCleanupRecycleRecoveryDetailFormat), Path.GetFileName(path)));
-                    deleted++;
-                    break;
-                case RecycleBinDeleteStatus.Quarantined:
-                    quarantined++;
-                    break;
-                case RecycleBinDeleteStatus.Canceled:
-                    SetStatus(Strings.Format(nameof(Strings.DuplicateCleanupRecycleCanceledFormat), deleted + quarantined, Plural(deleted + quarantined)), CleanupStatus.Warning);
-                    if (deleted + quarantined > 0 && finding is not null)
-                        RemoveFinding(finding);
-                    return;
-                case RecycleBinDeleteStatus.Failed:
-                case RecycleBinDeleteStatus.QuarantineFailed:
-                case RecycleBinDeleteStatus.Missing:
-                    failed++;
-                    break;
-            }
+            _recoveryCenter.RecordRecycleBin(
+                path,
+                Strings.DuplicateCleanupRecycleRecoveryReason,
+                Strings.Format(nameof(Strings.DuplicateCleanupRecycleRecoveryDetailFormat), Path.GetFileName(path)));
         }
 
-        if (deleted + quarantined > 0 && finding is not null)
-            RemoveFinding(finding);
+        if (result.RemovedPaths.Count > 0)
+            DropRemovedFiles(result.RemovedPaths);
 
+        if (result.IsCanceled)
+        {
+            SetStatus(Strings.Format(nameof(Strings.DuplicateCleanupRecycleCanceledFormat), result.RemovedPaths.Count, Plural(result.RemovedPaths.Count)), CleanupStatus.Warning);
+            return;
+        }
+
+        var deleted = result.Recycled.Count;
+        var failed = result.FailedCount;
         var status = failed > 0
             ? Strings.Format(nameof(Strings.DuplicateCleanupRecyclePartialFormat), deleted, Plural(deleted), failed)
             : Strings.Format(nameof(Strings.DuplicateCleanupRecycleSuccessFormat), deleted, Plural(deleted));
         SetStatus(
-            RecycleBinDeleteService.DescribeResult(status, deleted, quarantined, failed),
+            RecycleBinDeleteService.DescribeResult(status, deleted, result.QuarantinedCount, failed),
             failed > 0 ? CleanupStatus.Warning : CleanupStatus.Ready);
+    }
+
+    internal async Task UndoCleanupAsync()
+    {
+        if (_undoBatchId is not { } batchId)
+            return;
+
+        SetBusy(true);
+        SetStatus(Strings.DuplicateCleanupUndoing, CleanupStatus.Busy);
+        try
+        {
+            var result = await Task.Run(() => _recoveryCenter.RestoreBatch(batchId));
+            SetUndoBatch(null);
+            SetStatus(result.Message, result.FailedCount == 0 ? CleanupStatus.Ready : CleanupStatus.Warning);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private void SetUndoBatch(string? batchId)
+    {
+        _undoBatchId = batchId;
+        UndoCleanupButton.Visibility = batchId is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private IReadOnlyList<DuplicateKeepRule> CurrentRules => _ruleRows.Select(row => row.ToRule()).ToArray();
+
+    private void LoadRuleRows(IReadOnlyList<DuplicateKeepRule> rules)
+    {
+        _ruleRows.Clear();
+        foreach (var rule in rules)
+        {
+            var row = new DuplicateKeepRuleRow(rule);
+            row.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(DuplicateKeepRuleRow.IsEnabled) or nameof(DuplicateKeepRuleRow.Choice))
+                    OnRulesChanged();
+            };
+            _ruleRows.Add(row);
+        }
+
+        UpdateRuleMoves();
+    }
+
+    private void UpdateRuleMoves()
+    {
+        for (var i = 0; i < _ruleRows.Count; i++)
+        {
+            _ruleRows[i].CanMoveUp = i > 0;
+            _ruleRows[i].CanMoveDown = i < _ruleRows.Count - 1;
+        }
+    }
+
+    private void OnRulesChanged()
+    {
+        UpdateRuleMoves();
+        DuplicateKeepRules.Save(_settings, CurrentRules);
+        ReplaceFindings(DuplicateCleanupService.ApplyKeepRules(_findings, CurrentRules));
+    }
+
+    internal void ShowFindings(IReadOnlyList<DuplicateCleanupFinding> findings)
+    {
+        FindingsList.SelectedIndex = -1;
+        ReplaceFindings(findings);
+    }
+
+    /// <summary>Takes files that are gone out of every group. A group with one file left isn't a duplicate anymore.</summary>
+    private void DropRemovedFiles(IEnumerable<string> paths)
+    {
+        var removed = paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        ReplaceFindings(_findings
+            .Select(finding => finding.Candidates.Any(candidate => removed.Contains(candidate.Path))
+                ? finding with { Candidates = finding.Candidates.Where(candidate => !removed.Contains(candidate.Path)).ToArray() }
+                : finding)
+            .Where(finding => finding.CandidateCount > 1)
+            .ToArray());
+    }
+
+    private void ReplaceFindings(IReadOnlyList<DuplicateCleanupFinding> findings)
+    {
+        var index = FindingsList.SelectedIndex;
+        _isUpdatingFindings = true;
+        try
+        {
+            _findings.Clear();
+            foreach (var finding in findings)
+                _findings.Add(finding);
+            FindingsList.SelectedIndex = Math.Min(Math.Max(index, 0), _findings.Count - 1);
+        }
+        finally
+        {
+            _isUpdatingFindings = false;
+        }
+
+        UpdateFindingCount();
+        RenderSelectedFinding();
+    }
+
+    /// <summary>Counts what a cleanup of every group would remove. Nothing moves until the button is pressed.</summary>
+    private void UpdateReview()
+    {
+        _plan = DuplicateCleanupService.BuildPlan(_findings, CurrentRules, IncludeSimilarCheckBox.IsChecked == true);
+        var lines = _ruleRows
+            .Where(row => row.IsEnabled)
+            .Select(row => (DuplicateKeepRuleKind?)row.ToRule().Kind)
+            .Append(null)
+            .Select(rule => (Name: DuplicateKeepRuleRow.DisplayName(rule), Count: _plan.CountDecidedBy(rule)))
+            .Select(line => Strings.Format(nameof(Strings.DuplicateCleanupReviewLineFormat), line.Name, line.Count, Plural(line.Count)))
+            .ToList();
+        var held = _plan.HeldBack.Count;
+        if (held > 0)
+            lines.Add(Strings.Format(nameof(Strings.DuplicateCleanupReviewHeldFormat), held, Plural(held)));
+
+        var count = _plan.Removals.Count;
+        var isEmpty = count == 0 && held == 0;
+        ReviewList.ItemsSource = lines;
+        ReviewList.Visibility = isEmpty ? Visibility.Collapsed : Visibility.Visible;
+        ReviewEmptyText.Visibility = isEmpty ? Visibility.Visible : Visibility.Collapsed;
+        ReviewHeldText.Visibility = held > 0 ? Visibility.Visible : Visibility.Collapsed;
+        QuarantinePlanText.Text = Strings.Format(nameof(Strings.DuplicateCleanupReviewQuarantineFormat), count, Plural(count));
+        System.Windows.Automation.AutomationProperties.SetName(QuarantinePlanButton, QuarantinePlanText.Text);
+        QuarantinePlanButton.IsEnabled = count > 0;
     }
 
     private DuplicateCleanupFinding? SelectedFinding => FindingsList.SelectedItem as DuplicateCleanupFinding;
@@ -323,13 +488,17 @@ public partial class DuplicateCleanupWindow : Window
             return;
         }
 
-        EmptyState.Visibility = Visibility.Collapsed;
-        DetailPanel.Visibility = Visibility.Visible;
+        ShowWorkspace(DetailPanel);
         DetailTitle.Text = finding.Title;
         DetailSummary.Text = finding.Summary;
         DetailHelpText.Text = finding.ExtraCandidates.Count == 1
             ? Strings.DuplicateCleanupHelpTextSingleExtra
             : Strings.Format(nameof(Strings.DuplicateCleanupHelpTextMultipleExtrasFormat), finding.ExtraCandidates.Count);
+
+        var rules = CurrentRules;
+        ExtrasList.ItemsSource = finding.ExtraCandidates
+            .Select(extra => new DuplicateExtraRow(finding.PrimaryCandidate, extra, rules))
+            .ToArray();
 
         RenderCandidate(finding.PrimaryCandidate, PrimaryPreview, PrimaryNameText, PrimaryFolderText, PrimarySizeText, PrimaryReferenceBadge, Strings.DuplicateCleanupKeepCandidate);
         RenderCandidate(finding.SecondaryCandidate, SecondaryPreview, SecondaryNameText, SecondaryFolderText, SecondarySizeText, SecondaryReferenceBadge, Strings.DuplicateCleanupExtraCandidate);
@@ -385,38 +554,29 @@ public partial class DuplicateCleanupWindow : Window
 
     private void ResetDetail()
     {
-        EmptyState.Visibility = Visibility.Visible;
-        DetailPanel.Visibility = Visibility.Collapsed;
+        ShowWorkspace(EmptyState);
+        ExtrasList.ItemsSource = null;
         PrimaryPreview.Source = null;
         SecondaryPreview.Source = null;
         PrimaryPreview.Tag = null;
         SecondaryPreview.Tag = null;
     }
 
-    private void RemoveFinding(DuplicateCleanupFinding finding)
+    private void ShowWorkspace(UIElement panel)
     {
-        var index = _findings.IndexOf(finding);
-        if (index < 0)
-            return;
-
-        _findings.RemoveAt(index);
-        UpdateFindingCount();
-
-        if (_findings.Count == 0)
-        {
-            ResetDetail();
-            return;
-        }
-
-        FindingsList.SelectedIndex = Math.Min(index, _findings.Count - 1);
+        var shown = _isReviewing ? RulesPanel : panel;
+        foreach (var candidate in new UIElement[] { EmptyState, DetailPanel, RulesPanel })
+            candidate.Visibility = ReferenceEquals(candidate, shown) ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private static IReadOnlyList<string> ExtraExistingPaths(DuplicateCleanupFinding? finding)
-        => finding?.ExtraCandidates
-               .Select(candidate => candidate.Path)
-               .Where(File.Exists)
-               .ToArray()
-           ?? [];
+    private void RemoveFinding(DuplicateCleanupFinding finding)
+        => ReplaceFindings(_findings.Where(other => !ReferenceEquals(other, finding)).ToArray());
+
+    internal IReadOnlyList<DuplicateCleanupRemoval> SelectedRemovals()
+        => ExtrasList.Items.OfType<DuplicateExtraRow>()
+            .Where(row => row.IsSelected)
+            .Select(row => row.ToRemoval())
+            .ToArray();
 
     private void SetBusy(bool busy)
     {
@@ -426,10 +586,15 @@ public partial class DuplicateCleanupWindow : Window
         CancelScanButton.IsEnabled = busy;
         FindingsList.IsEnabled = !busy;
         DetailPanel.IsEnabled = !busy;
+        RulesPanel.IsEnabled = !busy;
+        UndoCleanupButton.IsEnabled = !busy;
     }
 
     private void UpdateFindingCount()
-        => FindingCountText.Text = _findings.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    {
+        FindingCountText.Text = _findings.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        UpdateReview();
+    }
 
     private void SetStatus(string message, CleanupStatus status)
     {

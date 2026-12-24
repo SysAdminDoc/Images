@@ -343,7 +343,7 @@ public static class MetadataEditService
     /// The comment of the file, and in a PNG every text entry. Names with a colon are the reader's
     /// own notes, and "signature" is a checksum it adds.
     /// </summary>
-    private static List<string> FindStoredText(IMagickImage<float> image)
+    internal static List<string> FindStoredText(IMagickImage<float> image)
         => image.AttributeNames
             .Where(name => image.Format == MagickFormat.Png
                 ? !name.Contains(':') && name != "signature"

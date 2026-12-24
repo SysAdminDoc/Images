@@ -3,7 +3,9 @@ using System.Numerics;
 using System.Security.Cryptography;
 using System.Security;
 using System.Text;
+using System.Xml;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -26,6 +28,12 @@ public sealed record DuplicateCleanupCandidate(
     public bool HasPerceptualHash => PerceptualHash.HasValue;
     public string ReferenceText => IsReference ? "Reference folder" : "Scan folder";
     public string ShortHash => Sha256.Length > 12 ? Sha256[..12] : Sha256;
+
+    /// <summary>The file as the scan saw it, so a cleanup can tell when it was replaced since.</summary>
+    public RecoveryFileIdentity? Identity { get; init; }
+
+    public DuplicateFileFacts Facts { get; init; } = DuplicateFileFacts.Unknown;
+    public DuplicateMetadata Sidecar { get; init; } = DuplicateMetadata.Empty;
 }
 
 public sealed record DuplicateCleanupFinding(
@@ -88,12 +96,44 @@ public sealed record DuplicateCleanupMoveResult(
 
 public sealed record DuplicateCleanupFailure(string Path, string Error);
 
+/// <summary>
+/// One file to remove and the file it duplicates. <paramref name="LossAccepted"/> is set when someone
+/// chose the file by hand although it holds metadata the kept file doesn't have.
+/// </summary>
+public sealed record DuplicateCleanupRemoval(
+    DuplicateCleanupCandidate Keep,
+    DuplicateCleanupCandidate Remove,
+    DuplicateKeepRuleKind? DecidedBy,
+    bool LossAccepted = false);
+
+public sealed record DuplicateCleanupHeldBack(DuplicateCleanupCandidate File, string Reason);
+
+/// <summary>What a cleanup of every group would do, worked out before anything moves.</summary>
+public sealed record DuplicateCleanupPlan(
+    IReadOnlyList<DuplicateCleanupRemoval> Removals,
+    IReadOnlyList<DuplicateCleanupHeldBack> HeldBack)
+{
+    /// <summary>How many files a rule would remove. Null counts the ones only the name decided.</summary>
+    public int CountDecidedBy(DuplicateKeepRuleKind? rule) => Removals.Count(removal => removal.DecidedBy == rule);
+}
+
+public sealed record DuplicateCleanupRecycleResult(
+    IReadOnlyList<string> Recycled,
+    int QuarantinedCount,
+    int FailedCount,
+    bool IsCanceled,
+    IReadOnlyList<string> RemovedPaths,
+    IReadOnlyList<SidecarChange> Inherited);
+
 public sealed record DuplicateCleanupQuarantineResult(
     bool IsAvailable,
     string? BatchDirectory,
     IReadOnlyList<DuplicateCleanupMoveResult> Moved,
     IReadOnlyList<DuplicateCleanupFailure> Failed)
 {
+    /// <summary>The sidecars that took over ratings and keywords, in the order they changed.</summary>
+    public IReadOnlyList<SidecarChange> Inherited { get; init; } = [];
+
     public int MovedCount => Moved.Count;
     public int FailedCount => Failed.Count;
 }
@@ -112,7 +152,8 @@ public sealed class DuplicateCleanupService
         IEnumerable<string> scanRoots,
         IEnumerable<string>? referenceRoots = null,
         int similarityThreshold = 6,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IReadOnlyList<DuplicateKeepRule>? keepRules = null)
     {
         ArgumentNullException.ThrowIfNull(scanRoots);
 
@@ -153,7 +194,10 @@ public sealed class DuplicateCleanupService
                     FormatBytes(info.Length),
                     sha256,
                     perceptualHash,
-                    IsUnderReferenceRoot(info.FullName, references)));
+                    IsUnderReferenceRoot(info.FullName, references))
+                {
+                    Identity = new RecoveryFileIdentity(info.Length, new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero))
+                });
             }
             catch (OperationCanceledException)
             {
@@ -167,12 +211,14 @@ public sealed class DuplicateCleanupService
 
         var exactFindings = BuildExactFindings(candidates);
         var similarFindings = BuildSimilarFindings(candidates, threshold);
-        var findings = exactFindings
-            .Concat(similarFindings)
+        var findings = ApplyKeepRules(
+                ReadFacts([.. exactFindings, .. similarFindings], cancellationToken),
+                keepRules ?? DuplicateKeepRules.Default)
             .OrderBy(finding => finding.Kind == DuplicateCleanupFindingKind.ExactDuplicate ? 0 : 1)
             .ThenBy(finding => finding.Distance)
             .ThenByDescending(finding => finding.Candidates.Count)
-            .ThenBy(finding => finding.Candidates.FirstOrDefault()?.FileName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(finding => finding.PrimaryCandidate?.FileName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(finding => finding.SecondaryCandidate?.FileName, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
         return new DuplicateCleanupScanResult(
@@ -183,14 +229,285 @@ public sealed class DuplicateCleanupService
             similarFindings.Count);
     }
 
+    /// <summary>Puts the file to keep first in every group.</summary>
+    public static IReadOnlyList<DuplicateCleanupFinding> ApplyKeepRules(
+        IEnumerable<DuplicateCleanupFinding> findings,
+        IReadOnlyList<DuplicateKeepRule> rules)
+        => findings
+            .Select(finding => finding with { Candidates = DuplicateKeepRules.Sort(finding.Candidates, rules) })
+            .ToArray();
+
+    /// <summary>
+    /// Works out what a cleanup of all <paramref name="findings"/> would remove. A file is removed at
+    /// most once, and the file kept for one group is never removed by another.
+    /// </summary>
+    public static DuplicateCleanupPlan BuildPlan(
+        IEnumerable<DuplicateCleanupFinding> findings,
+        IReadOnlyList<DuplicateKeepRule> rules,
+        bool includeSimilar)
+    {
+        var removals = new List<DuplicateCleanupRemoval>();
+        var heldBack = new List<DuplicateCleanupHeldBack>();
+        var removed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var kept = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var finding in findings
+                     .Where(finding => includeSimilar || finding.Kind == DuplicateCleanupFindingKind.ExactDuplicate)
+                     .OrderBy(finding => finding.Distance))
+        {
+            var candidates = DuplicateKeepRules.Sort(
+                finding.Candidates.Where(candidate => !removed.Contains(candidate.Path)),
+                rules);
+            foreach (var extra in candidates.Skip(1))
+            {
+                var reason = kept.Contains(extra.Path)
+                    ? Strings.DuplicateCleanupHeldKeptElsewhere
+                    : DescribeLoss(candidates[0], extra);
+                if (reason is not null)
+                {
+                    heldBack.Add(new DuplicateCleanupHeldBack(extra, reason));
+                    continue;
+                }
+
+                removals.Add(new DuplicateCleanupRemoval(
+                    candidates[0],
+                    extra,
+                    DuplicateKeepRules.FindDecidingRule(candidates[0], extra, rules)));
+                removed.Add(extra.Path);
+                kept.Add(candidates[0].Path);
+            }
+        }
+
+        return new DuplicateCleanupPlan(
+            removals,
+            heldBack
+                .Where(held => !removed.Contains(held.File.Path))
+                .DistinctBy(held => held.File.Path, StringComparer.OrdinalIgnoreCase)
+                .ToArray());
+    }
+
+    /// <summary>
+    /// Says what would be lost with <paramref name="extra"/>, or returns null when the kept file has it
+    /// all. Rating and keywords don't count, because the kept file takes them over.
+    /// </summary>
+    public static string? DescribeLoss(DuplicateCleanupCandidate keep, DuplicateCleanupCandidate extra)
+    {
+        var isSameContent = keep.Sha256.Equals(extra.Sha256, StringComparison.OrdinalIgnoreCase);
+        if (!extra.Sidecar.IsReadable || (!isSameContent && !extra.Facts.Metadata.IsReadable))
+            return Strings.DuplicateCleanupHeldUnreadable;
+
+        if (!isSameContent && extra.Facts.ColorProfile is { } profile && profile != keep.Facts.ColorProfile)
+            return Strings.Format(nameof(Strings.DuplicateCleanupHeldColorProfileFormat), profile);
+
+        var missing = (isSameContent ? extra.Sidecar.Fields : extra.Facts.Metadata.Fields.Concat(extra.Sidecar.Fields))
+            .Except(keep.Facts.Metadata.Fields)
+            .Except(keep.Sidecar.Fields)
+            .Select(field => field[(field.LastIndexOf('}') + 1)..])
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (missing.Length == 0)
+            return null;
+
+        const int shown = 3;
+        var names = string.Join(", ", missing.Take(shown));
+        return Strings.Format(
+            nameof(Strings.DuplicateCleanupHeldMetadataFormat),
+            missing.Length > shown
+                ? Strings.Format(nameof(Strings.DuplicateCleanupHeldMoreFormat), names, missing.Length - shown)
+                : names);
+    }
+
+    /// <summary>
+    /// Moves the extra files to quarantine. The kept file first takes over the rating and keywords of
+    /// each one, and a file that changed since the scan stays where it is.
+    /// </summary>
+    public DuplicateCleanupQuarantineResult Quarantine(IReadOnlyList<DuplicateCleanupRemoval> removals)
+    {
+        ArgumentNullException.ThrowIfNull(removals);
+
+        if (CreateBatchDirectory() is not { } batch)
+            return new DuplicateCleanupQuarantineResult(IsAvailable: false, BatchDirectory: null, Moved: [], Failed: []);
+
+        var moved = new List<DuplicateCleanupMoveResult>();
+        var failed = new List<DuplicateCleanupFailure>();
+        var inherited = new List<SidecarChange>();
+        foreach (var removal in removals)
+        {
+            var error = Remove(removal, () => batch, inherited, path =>
+            {
+                moved.Add(MoveIntoBatch(path, batch));
+                return true;
+            });
+            if (error is not null)
+                failed.Add(new DuplicateCleanupFailure(removal.Remove.Path, error));
+        }
+
+        WriteManifest(batch, moved, failed);
+        return new DuplicateCleanupQuarantineResult(true, batch, moved, failed) { Inherited = inherited };
+    }
+
+    /// <summary>
+    /// The same as <see cref="Quarantine(IReadOnlyList{DuplicateCleanupRemoval})"/>, with
+    /// <paramref name="delete"/> sending each file to the Recycle Bin. Stops when it is canceled.
+    /// </summary>
+    public DuplicateCleanupRecycleResult Recycle(
+        IReadOnlyList<DuplicateCleanupRemoval> removals,
+        Func<string, RecycleBinDeleteResult> delete)
+    {
+        ArgumentNullException.ThrowIfNull(removals);
+        ArgumentNullException.ThrowIfNull(delete);
+
+        string? batch = null;
+        var recycled = new List<string>();
+        var quarantined = new List<string>();
+        var inherited = new List<SidecarChange>();
+        var failed = 0;
+        var isCanceled = false;
+        foreach (var removal in removals)
+        {
+            var error = Remove(removal, () => batch ??= CreateBatchDirectory(), inherited, path =>
+            {
+                switch (delete(path).Status)
+                {
+                    case RecycleBinDeleteStatus.Deleted:
+                        recycled.Add(path);
+                        return true;
+                    case RecycleBinDeleteStatus.Quarantined:
+                        quarantined.Add(path);
+                        return true;
+                    case RecycleBinDeleteStatus.Canceled:
+                        isCanceled = true;
+                        return false;
+                    default:
+                        failed++;
+                        return false;
+                }
+            });
+            if (error is not null)
+                failed++;
+            if (isCanceled)
+                break;
+        }
+
+        return new DuplicateCleanupRecycleResult(recycled, quarantined.Count, failed, isCanceled, [.. recycled, .. quarantined], inherited);
+    }
+
+    /// <summary>
+    /// Writes a cleanup to the recovery log as one group, so one undo brings all of it back. Returns
+    /// the id of the group.
+    /// </summary>
+    public static string Record(DuplicateCleanupQuarantineResult result, RecoveryCenterService recoveryCenter)
+    {
+        var batchId = RecordInherited(result.Inherited, recoveryCenter);
+        foreach (var moved in result.Moved)
+        {
+            recoveryCenter.RecordQuarantine(
+                moved.SourcePath,
+                moved.DestinationPath,
+                Strings.DuplicateCleanupQuarantineRecoveryReason,
+                Strings.Format(nameof(Strings.DuplicateCleanupQuarantineRecoveryDetailFormat), System.IO.Path.GetFileName(moved.SourcePath), System.IO.Path.GetFileName(result.BatchDirectory ?? string.Empty)),
+                moved.Sidecars,
+                batchId);
+        }
+
+        return batchId;
+    }
+
+    /// <summary>Writes only the changed sidecars, for a cleanup whose files went to the Recycle Bin.</summary>
+    public static string RecordInherited(IReadOnlyList<SidecarChange> inherited, RecoveryCenterService recoveryCenter)
+    {
+        var batchId = Guid.NewGuid().ToString("N");
+        foreach (var change in inherited)
+        {
+            var detail = Strings.Format(nameof(Strings.DuplicateCleanupInheritedRecoveryDetailFormat), System.IO.Path.GetFileName(change.SidecarPath));
+            if (change.BackupPath is null)
+                recoveryCenter.RecordCreatedFile(change.SidecarPath, Strings.DuplicateCleanupInheritedRecoveryReason, detail, batchId);
+            else
+                recoveryCenter.RecordWriteback(change.SidecarPath, Strings.DuplicateCleanupInheritedRecoveryReason, detail, change.BackupPath, batchId);
+        }
+
+        return batchId;
+    }
+
+    /// <summary>Returns why the file stayed, or null. <paramref name="remove"/> returns false when it chose to leave it.</summary>
+    private static string? Remove(
+        DuplicateCleanupRemoval removal,
+        Func<string?> getBatch,
+        List<SidecarChange> inherited,
+        Func<string, bool> remove)
+    {
+        SidecarChange? change = null;
+        try
+        {
+            if (!IsAsScanned(removal.Keep))
+                return Strings.DuplicateCleanupKeepFileChanged;
+            if (!IsAsScanned(removal.Remove))
+                return Strings.DuplicateCleanupExtraFileChanged;
+
+            var keep = removal.Keep with { Sidecar = DuplicateFileFactsReader.ReadSidecars(removal.Keep.Path) };
+            var extra = removal.Remove with { Sidecar = DuplicateFileFactsReader.ReadSidecars(removal.Remove.Path) };
+            if (!removal.LossAccepted && DescribeLoss(keep, extra) is { } loss)
+                return loss;
+
+            change = SidecarInheritance.Apply(
+                keep.Path,
+                DuplicateMetadata.Combine(keep.Facts.Metadata, keep.Sidecar),
+                DuplicateMetadata.Combine(extra.Facts.Metadata, extra.Sidecar),
+                getBatch);
+            if (remove(extra.Path))
+            {
+                if (change is not null)
+                    inherited.Add(change);
+                change = null;
+            }
+
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or InvalidDataException or XmlException)
+        {
+            return ex.Message;
+        }
+        finally
+        {
+            // A sidecar that couldn't be put back is recorded, so the undo can do it later.
+            if (change is not null && !SidecarInheritance.TryUndo(change))
+                inherited.Add(change);
+        }
+    }
+
+    private static bool IsAsScanned(DuplicateCleanupCandidate candidate)
+        => RecoveryFileIdentity.TryRead(candidate.Path) is { } current &&
+           (candidate.Identity is null || candidate.Identity.Matches(current));
+
+    private string? CreateBatchDirectory()
+    {
+        var root = _getQuarantineRoot();
+        if (string.IsNullOrWhiteSpace(root))
+            return null;
+
+        var batch = System.IO.Path.Combine(
+            root,
+            DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(batch);
+        return batch;
+    }
+
+    private static DuplicateCleanupMoveResult MoveIntoBatch(string path, string batch)
+    {
+        var destination = ResolveUniqueDestination(batch, System.IO.Path.GetFileName(path));
+        CompleteFileMove.Move(path, destination);
+        var sidecars = SidecarCompanionFiles.TryMoveAlongside(path, destination);
+        return new DuplicateCleanupMoveResult(path, destination, sidecars);
+    }
+
     public DuplicateCleanupQuarantineResult Quarantine(
         IEnumerable<string> paths,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(paths);
 
-        var root = _getQuarantineRoot();
-        if (string.IsNullOrWhiteSpace(root))
+        if (CreateBatchDirectory() is not { } batch)
         {
             return new DuplicateCleanupQuarantineResult(
                 IsAvailable: false,
@@ -198,11 +515,6 @@ public sealed class DuplicateCleanupService
                 Moved: [],
                 Failed: []);
         }
-
-        var batch = System.IO.Path.Combine(
-            root,
-            DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N")[..8]);
-        Directory.CreateDirectory(batch);
 
         var moved = new List<DuplicateCleanupMoveResult>();
         var failed = new List<DuplicateCleanupFailure>();
@@ -219,10 +531,7 @@ public sealed class DuplicateCleanupService
                     continue;
                 }
 
-                var destination = ResolveUniqueDestination(batch, System.IO.Path.GetFileName(path));
-                CompleteFileMove.Move(path, destination);
-                var sidecars = SidecarCompanionFiles.TryMoveAlongside(path, destination);
-                moved.Add(new DuplicateCleanupMoveResult(path, destination, sidecars));
+                moved.Add(MoveIntoBatch(path, batch));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             {
@@ -243,7 +552,7 @@ public sealed class DuplicateCleanupService
             .Where(group => group.Count() > 1)
             .Select(group => new DuplicateCleanupFinding(
                 DuplicateCleanupFindingKind.ExactDuplicate,
-                SortCandidatesForReview(group).ToArray(),
+                group.ToArray(),
                 Distance: 0,
                 MaxDistance: 0))
             .ToArray();
@@ -267,33 +576,47 @@ public sealed class DuplicateCleanupService
 
                 findings.Add(new DuplicateCleanupFinding(
                     DuplicateCleanupFindingKind.SimilarImage,
-                    SortCandidatesForReview([match.Candidate, candidate]).ToArray(),
+                    [match.Candidate, candidate],
                     match.Distance,
                     threshold));
 
                 if (findings.Count >= MaxSimilarPairFindings)
-                    return SortSimilarFindings(findings);
+                    return findings;
             }
 
             tree.Add(candidate, hash);
         }
 
-        return SortSimilarFindings(findings);
+        return findings;
     }
 
-    private static IReadOnlyList<DuplicateCleanupFinding> SortSimilarFindings(List<DuplicateCleanupFinding> findings)
-        => findings
-            .OrderBy(finding => finding.Distance)
-            .ThenBy(finding => finding.PrimaryCandidate?.FileName ?? "", StringComparer.OrdinalIgnoreCase)
-            .ThenBy(finding => finding.SecondaryCandidate?.FileName ?? "", StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+    /// <summary>Reads what the rules compare, but only for files that are in a group. Exact copies are read once.</summary>
+    private static IReadOnlyList<DuplicateCleanupFinding> ReadFacts(
+        IReadOnlyList<DuplicateCleanupFinding> findings,
+        CancellationToken cancellationToken)
+    {
+        var factsByContent = new Dictionary<string, DuplicateFileFacts>(StringComparer.OrdinalIgnoreCase);
+        var byPath = new Dictionary<string, DuplicateCleanupCandidate>(StringComparer.OrdinalIgnoreCase);
 
-    private static IEnumerable<DuplicateCleanupCandidate> SortCandidatesForReview(IEnumerable<DuplicateCleanupCandidate> candidates)
-        => candidates
-            .OrderByDescending(candidate => candidate.IsReference)
-            .ThenByDescending(candidate => candidate.SizeBytes)
-            .ThenBy(candidate => candidate.FileName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(candidate => candidate.Path, StringComparer.OrdinalIgnoreCase);
+        DuplicateCleanupCandidate Read(DuplicateCleanupCandidate candidate)
+        {
+            if (byPath.TryGetValue(candidate.Path, out var known))
+                return known;
+
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!factsByContent.TryGetValue(candidate.Sha256, out var facts))
+                factsByContent[candidate.Sha256] = facts = DuplicateFileFactsReader.Read(candidate.Path);
+            return byPath[candidate.Path] = candidate with
+            {
+                Facts = facts,
+                Sidecar = DuplicateFileFactsReader.ReadSidecars(candidate.Path)
+            };
+        }
+
+        return findings
+            .Select(finding => finding with { Candidates = finding.Candidates.Select(Read).ToArray() })
+            .ToArray();
+    }
 
     private static List<string> CollectCandidateFiles(
         IEnumerable<string> scanRoots,

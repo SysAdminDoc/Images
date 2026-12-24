@@ -92,6 +92,16 @@ public partial class RecoveryCenterWindow : Window
                     : RecoveryStatus.Warning);
     }
 
+    private void RestoreBatchButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedRecord is not { BatchId: { } batchId } record)
+            return;
+
+        var result = _recoveryCenter.RestoreBatch(batchId);
+        RefreshRecords(record.Id);
+        SetStatus(result.Message, result.FailedCount == 0 ? RecoveryStatus.Ready : RecoveryStatus.Warning);
+    }
+
     private void RefreshRecords(string? selectId = null)
     {
         selectId ??= SelectedRecord?.Id;
@@ -122,6 +132,9 @@ public partial class RecoveryCenterWindow : Window
         DetailPanel.Visibility = hasRecord ? Visibility.Visible : Visibility.Collapsed;
         RevealButton.IsEnabled = hasRecord;
         RestoreButton.IsEnabled = record?.CanRestoreNow == true;
+        RestoreBatchButton.Visibility = record?.BatchId is { } batchId && _recoveryCenter.ListRestorableBatch(batchId).Count > 1
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
         if (record is null)
             return;

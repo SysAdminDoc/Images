@@ -81,6 +81,25 @@ public sealed class SettingsTransferServiceTests
     }
 
     [Fact]
+    public void DuplicateKeepRules_AreCarriedOverAndDamagedOnesAreRejected()
+    {
+        using var temp = TestDirectory.Create();
+        var source = CreateSettings(Directory.CreateDirectory(Path.Combine(temp.Path, "source")).FullName);
+        var target = CreateSettings(Directory.CreateDirectory(Path.Combine(temp.Path, "target")).FullName);
+        var rules = DuplicateKeepRules.Parse("Format=PNG;Resolution=largest");
+        DuplicateKeepRules.Save(source, rules);
+        var path = Path.Combine(temp.Path, "images-settings.json");
+        new SettingsTransferService(source).Export(path);
+
+        var service = new SettingsTransferService(target);
+        service.ApplyImport(service.PreviewImport(path));
+
+        Assert.Equal(rules, DuplicateKeepRules.Load(target));
+        File.WriteAllText(path, File.ReadAllText(path).Replace("Format=PNG", "Format=nonsense", StringComparison.Ordinal));
+        Assert.Throws<InvalidDataException>(() => service.PreviewImport(path));
+    }
+
+    [Fact]
     public void PreviewImport_RejectsInvalidKnownValueAndConflictingHotkey()
     {
         using var temp = TestDirectory.Create();

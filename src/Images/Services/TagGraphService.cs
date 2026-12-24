@@ -845,7 +845,7 @@ public sealed class TagGraphService
         });
     }
 
-    private static XDocument CreateEmptySidecar()
+    internal static XDocument CreateEmptySidecar()
     {
         XNamespace x = "adobe:ns:meta/";
         XNamespace rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";

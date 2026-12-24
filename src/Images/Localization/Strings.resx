@@ -1152,6 +1152,24 @@ Details written to:
   <data name="RecoveryCenterRecordRetentionFormat" xml:space="preserve">
     <value>This record is kept for {0} days, or until it is restored. Files remain until restored, manually deleted, or app data is cleared.</value>
   </data>
+  <data name="RecoveryCenterCreatedFileHint" xml:space="preserve">
+    <value>Images created this file. Restoring removes it, unless it changed since.</value>
+  </data>
+  <data name="RecoveryCenterCreatedFileRemovedFormat" xml:space="preserve">
+    <value>Removed {0}, which Images had created.</value>
+  </data>
+  <data name="RecoveryCenterRestoreBatch" xml:space="preserve">
+    <value>Undo whole cleanup</value>
+  </data>
+  <data name="RecoveryCenterRestoreBatchAutomationName" xml:space="preserve">
+    <value>Undo every file of the selected record's cleanup</value>
+  </data>
+  <data name="RecoveryCenterBatchRestoredFormat" xml:space="preserve">
+    <value>Put back {0} file{1}.</value>
+  </data>
+  <data name="RecoveryCenterBatchPartialFormat" xml:space="preserve">
+    <value>Put back {0} file{1}. {2} could not be undone. Restore them one by one in Recovery Center to see why.</value>
+  </data>
   <data name="BatchTitle" xml:space="preserve">
     <value>Images - Batch processor</value>
   </data>
@@ -1501,7 +1519,7 @@ Details written to:
     <value>Reference candidate</value>
   </data>
   <data name="DuplicateCleanupHelpText" xml:space="preserve">
-    <value>Cleanup actions target every candidate after the first one shown here.</value>
+    <value>Cleanup actions remove the ticked files.</value>
   </data>
   <data name="DuplicateCleanupReadyStatus" xml:space="preserve">
     <value>Ready. Add one or more folders to scan.</value>
@@ -1552,7 +1570,7 @@ Details written to:
     <value>Opened selected pair in viewer compare mode.</value>
   </data>
   <data name="DuplicateCleanupNoExtrasToQuarantine" xml:space="preserve">
-    <value>No extra files are available to quarantine.</value>
+    <value>Tick at least one extra file to quarantine.</value>
   </data>
   <data name="DuplicateCleanupMovingToQuarantineFormat" xml:space="preserve">
     <value>Moving {0} extra file{1} to quarantine...</value>
@@ -1573,7 +1591,7 @@ Details written to:
     <value>Moved {0} file{1} to quarantine: {2}</value>
   </data>
   <data name="DuplicateCleanupNoExtrasToRecycle" xml:space="preserve">
-    <value>No extra files are available to recycle.</value>
+    <value>Tick at least one extra file to recycle.</value>
   </data>
   <data name="DuplicateCleanupRecycleRecoveryReason" xml:space="preserve">
     <value>Duplicate cleanup Recycle Bin</value>
@@ -1591,13 +1609,139 @@ Details written to:
     <value>Moved {0} file{1} to the Recycle Bin.</value>
   </data>
   <data name="DuplicateCleanupHelpTextSingleExtra" xml:space="preserve">
-    <value>Cleanup actions target the extra candidate on the right.</value>
+    <value>Cleanup actions remove the extra candidate on the right when it is ticked.</value>
   </data>
   <data name="DuplicateCleanupHelpTextMultipleExtrasFormat" xml:space="preserve">
-    <value>Cleanup actions target {0} extra candidates after the keep candidate.</value>
+    <value>Cleanup actions remove the ticked files. {0} extra candidates come after the one to keep.</value>
   </data>
   <data name="DuplicateCleanupPreviewUnavailable" xml:space="preserve">
     <value>Preview unavailable.</value>
+  </data>
+  <data name="DuplicateCleanupRulesButton" xml:space="preserve">
+    <value>Rules and review</value>
+  </data>
+  <data name="DuplicateCleanupRulesTooltip" xml:space="preserve">
+    <value>Choose which file to keep, and see what a cleanup would remove</value>
+  </data>
+  <data name="DuplicateCleanupRulesHeading" xml:space="preserve">
+    <value>Which file to keep</value>
+  </data>
+  <data name="DuplicateCleanupRulesHint" xml:space="preserve">
+    <value>The first rule that tells two files apart decides. If none does, the file name does.</value>
+  </data>
+  <data name="DuplicateCleanupRulesAutomationName" xml:space="preserve">
+    <value>Keep rules, most important first</value>
+  </data>
+  <data name="DuplicateCleanupRuleFolder" xml:space="preserve">
+    <value>In a reference folder</value>
+  </data>
+  <data name="DuplicateCleanupRuleFileSize" xml:space="preserve">
+    <value>File size</value>
+  </data>
+  <data name="DuplicateCleanupRuleResolution" xml:space="preserve">
+    <value>Resolution</value>
+  </data>
+  <data name="DuplicateCleanupRuleCaptureDate" xml:space="preserve">
+    <value>Capture date</value>
+  </data>
+  <data name="DuplicateCleanupRuleFormat" xml:space="preserve">
+    <value>Format</value>
+  </data>
+  <data name="DuplicateCleanupRuleName" xml:space="preserve">
+    <value>File name, when no rule decides</value>
+  </data>
+  <data name="DuplicateCleanupChoiceReference" xml:space="preserve">
+    <value>First</value>
+  </data>
+  <data name="DuplicateCleanupChoiceLargest" xml:space="preserve">
+    <value>Largest</value>
+  </data>
+  <data name="DuplicateCleanupChoiceSmallest" xml:space="preserve">
+    <value>Smallest</value>
+  </data>
+  <data name="DuplicateCleanupChoiceOldest" xml:space="preserve">
+    <value>Oldest</value>
+  </data>
+  <data name="DuplicateCleanupChoiceNewest" xml:space="preserve">
+    <value>Newest</value>
+  </data>
+  <data name="DuplicateCleanupRuleChoiceAutomationNameFormat" xml:space="preserve">
+    <value>{0}: which file to keep</value>
+  </data>
+  <data name="DuplicateCleanupRuleUpAutomationNameFormat" xml:space="preserve">
+    <value>Move up: {0}</value>
+  </data>
+  <data name="DuplicateCleanupRuleDownAutomationNameFormat" xml:space="preserve">
+    <value>Move down: {0}</value>
+  </data>
+  <data name="DuplicateCleanupRulesReset" xml:space="preserve">
+    <value>Use default rules</value>
+  </data>
+  <data name="DuplicateCleanupIncludeSimilar" xml:space="preserve">
+    <value>Include similar images, not only exact copies</value>
+  </data>
+  <data name="DuplicateCleanupReviewHeading" xml:space="preserve">
+    <value>What a cleanup would remove</value>
+  </data>
+  <data name="DuplicateCleanupReviewEmpty" xml:space="preserve">
+    <value>Nothing to remove. Scan folders first, or include similar images.</value>
+  </data>
+  <data name="DuplicateCleanupReviewLineFormat" xml:space="preserve">
+    <value>{0}: {1} file{2}</value>
+  </data>
+  <data name="DuplicateCleanupReviewHeldFormat" xml:space="preserve">
+    <value>Left for you to check: {0} file{1}</value>
+  </data>
+  <data name="DuplicateCleanupReviewHeldHint" xml:space="preserve">
+    <value>These hold metadata or a color profile the kept file doesn't have, or another group keeps them. Open their group to decide.</value>
+  </data>
+  <data name="DuplicateCleanupReviewQuarantineFormat" xml:space="preserve">
+    <value>Move {0} file{1} to quarantine</value>
+  </data>
+  <data name="DuplicateCleanupReviewBack" xml:space="preserve">
+    <value>Back to findings</value>
+  </data>
+  <data name="DuplicateCleanupExtrasAutomationName" xml:space="preserve">
+    <value>Extra files to remove</value>
+  </data>
+  <data name="DuplicateCleanupDecidedByFormat" xml:space="preserve">
+    <value>Would be removed. Decided by: {0}</value>
+  </data>
+  <data name="DuplicateCleanupHeldKeptElsewhere" xml:space="preserve">
+    <value>Not selected: another group keeps this file.</value>
+  </data>
+  <data name="DuplicateCleanupHeldUnreadable" xml:space="preserve">
+    <value>Not selected: its metadata couldn't be read.</value>
+  </data>
+  <data name="DuplicateCleanupHeldColorProfileFormat" xml:space="preserve">
+    <value>Not selected: it has a color profile the kept file doesn't have ({0}).</value>
+  </data>
+  <data name="DuplicateCleanupHeldMetadataFormat" xml:space="preserve">
+    <value>Not selected: it holds metadata the kept file doesn't have ({0}).</value>
+  </data>
+  <data name="DuplicateCleanupHeldMoreFormat" xml:space="preserve">
+    <value>{0} and {1} more</value>
+  </data>
+  <data name="DuplicateCleanupKeepFileChanged" xml:space="preserve">
+    <value>The file to keep is missing or changed since the scan.</value>
+  </data>
+  <data name="DuplicateCleanupExtraFileChanged" xml:space="preserve">
+    <value>This file is missing or changed since the scan.</value>
+  </data>
+  <data name="DuplicateCleanupInheritedRecoveryReason" xml:space="preserve">
+    <value>Rating and keywords taken over</value>
+  </data>
+  <data name="DuplicateCleanupInheritedRecoveryDetailFormat" xml:space="preserve">
+    <value>Added the rating and keywords of a removed duplicate to {0}.</value>
+  </data>
+  <data name="DuplicateCleanupUndo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="DuplicateCleanupUndoAutomationName" xml:space="preserve">
+    <value>Undo the last duplicate cleanup</value>
+  </data>
+  <data name="DuplicateCleanupUndoing" xml:space="preserve">
+    <value>Putting the files back...</value>
   </data>
   <data name="SettingsWindowTitle" xml:space="preserve">
     <value>Settings</value>

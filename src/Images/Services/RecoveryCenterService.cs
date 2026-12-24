@@ -72,7 +72,8 @@ public sealed record RecoveryActionRecord(
     DateTimeOffset? RestoredUtc = null,
     string? RestoredPath = null,
     RecoveryFileIdentity? CurrentFile = null,
-    RecoveryFileIdentity? OriginalFile = null)
+    RecoveryFileIdentity? OriginalFile = null,
+    string? BatchId = null)
 {
     [JsonIgnore]
     public string KindText => Kind switch
@@ -128,6 +129,9 @@ public sealed record RecoveryRestoreResult(
     RecoveryActionRecord? Record,
     string Message,
     string? RestoredPath);
+
+/// <summary>What <see cref="RecoveryCenterService.RestoreBatch"/> did. Only files that had been moved count as restored.</summary>
+public sealed record RecoveryBatchRestoreResult(int RestoredCount, int FailedCount, string Message);
 
 public sealed class RecoveryCenterService
 {
@@ -242,12 +246,14 @@ public sealed class RecoveryCenterService
             sidecars,
             status: RecoveryActionRecord.StatusPartial);
 
+    /// <summary>Records with the same <paramref name="batchId"/> can be undone together.</summary>
     public RecoveryActionRecord RecordQuarantine(
         string sourcePath,
         string destinationPath,
         string title,
         string description,
-        IEnumerable<RecoverySidecarMove>? sidecars = null)
+        IEnumerable<RecoverySidecarMove>? sidecars = null,
+        string? batchId = null)
         => AppendNew(
             RecoveryOperationKind.Quarantine,
             sourcePath,
@@ -256,14 +262,16 @@ public sealed class RecoveryCenterService
             description,
             isRestorable: true,
             restoreHint: "Quarantined files can be restored while the quarantine copy still exists.",
-            sidecars);
+            sidecars,
+            batchId: batchId);
 
     /// <summary>Records a change to a file. With <paramref name="backupPath"/>, the original can be put back.</summary>
     public RecoveryActionRecord RecordWriteback(
         string path,
         string title,
         string description,
-        string? backupPath = null)
+        string? backupPath = null,
+        string? batchId = null)
         => AppendNew(
             RecoveryOperationKind.Writeback,
             path,
@@ -274,7 +282,25 @@ public sealed class RecoveryCenterService
             restoreHint: backupPath is not null
                 ? "The copy kept before this change can be put back."
                 : "No copy was kept before this change. Restore from file history or another backup if needed.",
-            sidecars: null);
+            sidecars: null,
+            batchId: batchId);
+
+    /// <summary>Records a file Images created next to a photo. Undoing it removes the file, unless it changed since.</summary>
+    public RecoveryActionRecord RecordCreatedFile(
+        string path,
+        string title,
+        string description,
+        string? batchId = null)
+        => AppendNew(
+            RecoveryOperationKind.Writeback,
+            path,
+            path,
+            title,
+            description,
+            isRestorable: true,
+            restoreHint: Strings.RecoveryCenterCreatedFileHint,
+            sidecars: null,
+            batchId: batchId);
 
     public RecoveryActionRecord RecordRecycleBin(
         string path,
@@ -331,9 +357,49 @@ public sealed class RecoveryCenterService
     public RecoveryRestoreResult Restore(string id)
     {
         var record = FindLatestRecord(id);
-        if (record is null)
-            return new RecoveryRestoreResult(RecoveryRestoreStatus.NotFound, null, "Recovery record was not found.", null);
+        return record is null
+            ? new RecoveryRestoreResult(RecoveryRestoreStatus.NotFound, null, "Recovery record was not found.", null)
+            : Restore(record);
+    }
 
+    /// <summary>The records of one cleanup that can still be restored, newest first.</summary>
+    public IReadOnlyList<RecoveryActionRecord> ListRestorableBatch(string batchId)
+    {
+        var path = TryGetLogPath();
+        if (path is null || !File.Exists(path))
+            return [];
+
+        return LoadLatestRecords(path).Values
+            .Where(record => record.BatchId == batchId && record.CanRestoreNow)
+            .Reverse()
+            .OrderByDescending(record => record.CreatedUtc)
+            .ToArray();
+    }
+
+    /// <summary>Undoes a whole cleanup, newest change first.</summary>
+    public RecoveryBatchRestoreResult RestoreBatch(string batchId)
+    {
+        var restored = 0;
+        var failed = 0;
+        foreach (var record in ListRestorableBatch(batchId))
+        {
+            if (Restore(record).Status != RecoveryRestoreStatus.Restored)
+                failed++;
+            else if (record.Kind != RecoveryOperationKind.Writeback)
+                restored++;
+        }
+
+        var plural = restored == 1 ? "" : "s";
+        return new RecoveryBatchRestoreResult(
+            restored,
+            failed,
+            failed == 0
+                ? Strings.Format(nameof(Strings.RecoveryCenterBatchRestoredFormat), restored, plural)
+                : Strings.Format(nameof(Strings.RecoveryCenterBatchPartialFormat), restored, plural, failed));
+    }
+
+    private RecoveryRestoreResult Restore(RecoveryActionRecord record)
+    {
         if (!record.IsRestorable)
             return new RecoveryRestoreResult(RecoveryRestoreStatus.NotRestorable, record, record.RestoreHint, null);
 
@@ -367,7 +433,11 @@ public sealed class RecoveryCenterService
         }
 
         if (record.Kind == RecoveryOperationKind.Writeback)
-            return RestoreWriteback(record);
+        {
+            return record.CurrentPath.Equals(record.OriginalPath, StringComparison.OrdinalIgnoreCase)
+                ? RemoveCreatedFile(record)
+                : RestoreWriteback(record);
+        }
 
         try
         {
@@ -425,6 +495,25 @@ public sealed class RecoveryCenterService
                 later.Kind == RecoveryOperationKind.Writeback &&
                 later.CreatedUtc >= record.CreatedUtc &&
                 later.OriginalFile?.Matches(current) == true);
+    }
+
+    private RecoveryRestoreResult RemoveCreatedFile(RecoveryActionRecord record)
+    {
+        try
+        {
+            File.Delete(record.CurrentPath);
+            var removed = record with { Status = RecoveryActionRecord.StatusRestored, RestoredUtc = _clock() };
+            AppendRecord(removed);
+            return new RecoveryRestoreResult(
+                RecoveryRestoreStatus.Restored,
+                removed,
+                Strings.Format(nameof(Strings.RecoveryCenterCreatedFileRemovedFormat), Path.GetFileName(record.CurrentPath)),
+                null);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
+        {
+            return new RecoveryRestoreResult(RecoveryRestoreStatus.Failed, record, "Restore failed: " + ex.Message, null);
+        }
     }
 
     /// <summary>
@@ -492,7 +581,8 @@ public sealed class RecoveryCenterService
         string restoreHint,
         IEnumerable<RecoverySidecarMove>? sidecars,
         string status = RecoveryActionRecord.StatusOpen,
-        bool requirePersistence = false)
+        bool requirePersistence = false,
+        string? batchId = null)
     {
         var created = _clock();
         var originalPath = NormalizePathForStorage(sourcePath);
@@ -511,7 +601,8 @@ public sealed class RecoveryCenterService
             restoreHint,
             status,
             CurrentFile: RecoveryFileIdentity.TryRead(currentPath),
-            OriginalFile: kind == RecoveryOperationKind.Writeback ? RecoveryFileIdentity.TryRead(originalPath) : null);
+            OriginalFile: kind == RecoveryOperationKind.Writeback ? RecoveryFileIdentity.TryRead(originalPath) : null,
+            BatchId: batchId);
         if (!AppendRecord(record) && requirePersistence)
             throw new IOException("A durable Recovery Center record could not be written.");
         return record;

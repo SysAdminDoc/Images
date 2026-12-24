@@ -46,7 +46,8 @@ public sealed class SettingsTransferService
                 [Keys.WritebackBackupPolicy] = value => IsOneOf(value, "none", "same-folder", "app-local"),
                 [Keys.WritebackConfirmFirst] = IsBool,
                 [Keys.WritebackBackupCapMb] = value => IsOneOf(value, "500", "2048", "10240"),
-                [Keys.ThemeMode] = value => IsOneOf(value, "dark", "latte", "system", "high-contrast")
+                [Keys.ThemeMode] = value => IsOneOf(value, "dark", "latte", "system", "high-contrast"),
+                [Keys.DuplicateKeepRules] = value => DuplicateKeepRules.Serialize(DuplicateKeepRules.Parse(value)) == value
             });
 
     private readonly SettingsService _settings;
