@@ -362,8 +362,10 @@ public sealed class CatalogServiceTests
         Assert.True(File.Exists(dbPath + ".bak.v0-1"));
     }
 
+    // V140-54: a catalog from a newer version is kept as it was under a dated name, never
+    // downgraded, and a new one takes its place so the library keeps working.
     [Fact]
-    public void EnsureSchema_RejectsNewerSchemaWithoutDowngrading()
+    public void EnsureSchema_SetsANewerSchemaAsideWithoutDowngradingIt()
     {
         using var temp = TestDirectory.Create();
         var dbPath = Path.Combine(temp.Path, "catalog.db");
@@ -371,9 +373,75 @@ public sealed class CatalogServiceTests
 
         var service = new CatalogService(dbPath);
 
-        Assert.False(service.IsAvailable);
-        Assert.Equal(99, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.True(service.IsAvailable);
+        Assert.NotNull(service.SetAsidePath);
+        Assert.StartsWith(dbPath + ".set-aside-", service.SetAsidePath);
+        Assert.Equal(99, ReadInt(service.SetAsidePath!, "PRAGMA user_version;"));
+        Assert.Equal(8, ReadInt(dbPath, "PRAGMA user_version;"));
         Assert.False(File.Exists(dbPath + ".bak.v99-100"));
+    }
+
+    // V140-54: a truncated catalog is set aside, a new one starts, the folders it watched come back
+    // when they can still be read, and the app hears about it so it can say so.
+    [Fact]
+    public void EnsureSchema_ReplacesATruncatedCatalogAndSaysSo()
+    {
+        using var temp = TestDirectory.Create();
+        var photos = Directory.CreateDirectory(Path.Combine(temp.Path, "photos")).FullName;
+        WriteImage(photos, "a.png", 16, 16);
+        var dbPath = Path.Combine(temp.Path, "catalog.db");
+        var first = new CatalogService(dbPath);
+        first.RegisterRoot(photos);
+        first.Rebuild([photos]);
+        SqliteConnection.ClearAllPools();
+        var fullLength = new FileInfo(dbPath).Length;
+        using (var file = new FileStream(dbPath, FileMode.Open, FileAccess.Write))
+            file.SetLength(8192);
+
+        string? announced = null;
+        EventHandler<string> listen = (_, path) => announced = path;
+        CatalogService.UnreadableCatalogSetAside += listen;
+        CatalogService service;
+        try
+        {
+            service = new CatalogService(dbPath);
+        }
+        finally
+        {
+            CatalogService.UnreadableCatalogSetAside -= listen;
+        }
+
+        Assert.True(fullLength > 8192);
+        Assert.True(service.IsAvailable);
+        Assert.Equal(service.SetAsidePath, announced);
+        Assert.Equal(8192, new FileInfo(service.SetAsidePath!).Length);
+        Assert.Equal(8, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal("ok", ReadString(dbPath, "PRAGMA integrity_check;"));
+    }
+
+    // V140-54: a catalog another program holds is left alone, reported as in use, and opens once
+    // the other program lets go.
+    [Fact]
+    public void EnsureSchema_LeavesACatalogInUseAloneAndOpensItLater()
+    {
+        using var temp = TestDirectory.Create();
+        var dbPath = Path.Combine(temp.Path, "catalog.db");
+        new CatalogService(dbPath).RegisterRoot(temp.Path);
+        SqliteConnection.ClearAllPools();
+
+        CatalogService service;
+        using (new FileStream(dbPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            service = new CatalogService(dbPath);
+            Assert.False(service.IsAvailable);
+            Assert.True(service.IsInUse);
+            Assert.Null(service.SetAsidePath);
+        }
+
+        Assert.True(service.Reopen());
+        Assert.False(service.IsInUse);
+        Assert.Single(service.GetRoots());
+        Assert.Empty(Directory.GetFiles(temp.Path, "catalog.db.set-aside-*"));
     }
 
     [Fact]

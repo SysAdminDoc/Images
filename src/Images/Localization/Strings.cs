@@ -973,6 +973,8 @@ public static class Strings
     public static string SemanticSearchFindText => Get(nameof(SemanticSearchFindText));
     public static string SemanticSearchTextFoundFormat => Get(nameof(SemanticSearchTextFoundFormat));
     public static string SemanticSearchTextNoMatches => Get(nameof(SemanticSearchTextNoMatches));
+    public static string CatalogSetAsideToastFormat => Get(nameof(CatalogSetAsideToastFormat));
+    public static string SemanticSearchLibraryInUse => Get(nameof(SemanticSearchLibraryInUse));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldCreator => Get(nameof(MetadataFieldCreator));
     public static string MetadataFieldCopyright => Get(nameof(MetadataFieldCopyright));

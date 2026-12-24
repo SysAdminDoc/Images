@@ -3045,6 +3045,12 @@ Details written to:
   <data name="SemanticSearchTextNoMatches" xml:space="preserve">
     <value>No photos with that text. Photos are read once "Make text in photos searchable" is on in Settings.</value>
   </data>
+  <data name="CatalogSetAsideToastFormat" xml:space="preserve">
+    <value>The photo library couldn't be read, so Images set it aside as {0} and is building a new one.</value>
+  </data>
+  <data name="SemanticSearchLibraryInUse" xml:space="preserve">
+    <value>Library unavailable: in use by another program</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

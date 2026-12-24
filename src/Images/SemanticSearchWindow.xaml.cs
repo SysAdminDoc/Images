@@ -64,6 +64,7 @@ public partial class SemanticSearchWindow : Window
         var offlineCount = _roots.Count(root => !root.IsOnline);
         if (offlineCount > 0)
             SetStatus(Strings.Format(nameof(Strings.SemanticSearchOfflineRootsFormat), offlineCount), SearchStatus.Warning);
+        ShowLibraryInUse();
         UpdateResultState();
 
         SourceInitialized += (_, _) =>
@@ -96,8 +97,22 @@ public partial class SemanticSearchWindow : Window
             AddSearchRoot(folder);
     }
 
+    /// <summary>Says so in the status bar while another program holds the library. True when it does.</summary>
+    internal bool ShowLibraryInUse()
+    {
+        var catalog = _semanticSearch.Catalog;
+        if (!catalog.IsInUse || catalog.Reopen())
+            return false;
+
+        SetStatus(Strings.SemanticSearchLibraryInUse, SearchStatus.Error);
+        return true;
+    }
+
     private async void IndexButton_Click(object sender, RoutedEventArgs e)
     {
+        if (ShowLibraryInUse())
+            return;
+
         if (_roots.Count == 0)
         {
             SetStatus(Strings.SemanticSearchAddFolderBeforeIndexing, SearchStatus.Warning);

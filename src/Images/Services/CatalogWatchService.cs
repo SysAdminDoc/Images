@@ -49,7 +49,7 @@ public sealed class CatalogWatchService : IDisposable
 
     internal async Task<CatalogRebuildResult?> RefreshNowAsync(CancellationToken cancellationToken = default)
     {
-        if (!_catalog.IsAvailable)
+        if (!_catalog.IsAvailable && !(_catalog.IsInUse && _catalog.Reopen()))
             return null;
 
         await _scanGate.WaitAsync(cancellationToken).ConfigureAwait(false);

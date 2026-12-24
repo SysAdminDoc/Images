@@ -75,12 +75,19 @@ public sealed class CatalogService
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(CatalogService));
     private readonly string? _dbPath;
     private readonly string _connectionString;
-    private readonly bool _isAvailable;
+    private bool _isAvailable;
+    private IReadOnlyList<string> _rootsToRestore = [];
+    private bool _announceSetAside;
+    private const int InUseRetries = 3;
+    private static readonly TimeSpan InUseRetryDelay = TimeSpan.FromMilliseconds(200);
     private readonly Func<string, CatalogSidecarFileSummary> _readSidecarFileSummary;
     private readonly Func<string, CancellationToken, string> _computeSha256;
     private readonly Func<string, OcrTextStats?> _readTextStats;
 
     public static event EventHandler<string>? RootRegistryChanged;
+
+    /// <summary>Raised with the new name of a catalog that couldn't be read and was set aside.</summary>
+    public static event EventHandler<string>? UnreadableCatalogSetAside;
 
     public CatalogService()
         : this(CreateDefaultPath())
@@ -128,7 +135,39 @@ public sealed class CatalogService
             Cache = SqliteCacheMode.Private,
             DefaultTimeout = 5
         }.ToString();
-        _isAvailable = TryEnsureSchema(_dbPath);
+        Initialize();
+    }
+
+    /// <summary>True when another program holds catalog.db open, so the library is off until it opens.</summary>
+    public bool IsInUse { get; private set; }
+
+    /// <summary>Where a catalog that couldn't be read was moved, when that happened.</summary>
+    public string? SetAsidePath { get; private set; }
+
+    /// <summary>Tries again to open a catalog that was in use. True once it's open.</summary>
+    public bool Reopen()
+    {
+        if (_isAvailable)
+            return true;
+        if (_dbPath is null)
+            return false;
+
+        Initialize();
+        return _isAvailable;
+    }
+
+    private void Initialize()
+    {
+        _isAvailable = TryEnsureSchema(_dbPath!);
+        if (!_isAvailable || !_announceSetAside)
+            return;
+
+        // The new catalog watches the same folders, and registering them starts the scan.
+        _announceSetAside = false;
+        foreach (var root in _rootsToRestore)
+            RegisterRoot(root);
+        _rootsToRestore = [];
+        UnreadableCatalogSetAside?.Invoke(this, SetAsidePath!);
     }
 
     public string? CatalogPath => _dbPath;
@@ -1160,18 +1199,146 @@ public sealed class CatalogService
 
     private bool TryEnsureSchema(string dbPath)
     {
+        var inUseAttempts = 0;
+        while (true)
+        {
+            // Checked before SQLite opens the file, because SQLite retries a sharing violation for
+            // more than a second before it gives up.
+            if (IsFileInUse(dbPath))
+            {
+                if (++inUseAttempts <= InUseRetries)
+                {
+                    Thread.Sleep(InUseRetryDelay);
+                    continue;
+                }
+
+                return MarkInUse(null);
+            }
+
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(dbPath)!);
+                EnsureSchema(dbPath);
+                IsInUse = false;
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or InvalidOperationException or SqliteException)
+            {
+                // A damaged or unknown catalog is only derived data: keep it under a dated name and
+                // start a new one, once. A catalog another program holds is left alone and retried.
+                if (SetAsidePath is null && IsUnreadable(ex) && TrySetAside(dbPath, ex))
+                    continue;
+
+                if (IsBusy(ex))
+                {
+                    if (++inUseAttempts <= InUseRetries)
+                    {
+                        Thread.Sleep(InUseRetryDelay);
+                        continue;
+                    }
+
+                    return MarkInUse(ex);
+                }
+
+                Log.LogWarning(ex, "catalog.db unavailable; catalog cache disabled for this session");
+                return false;
+            }
+        }
+    }
+
+    private bool MarkInUse(Exception? ex)
+    {
+        IsInUse = true;
+        Log.LogWarning(ex, "catalog.db is in use by another program; the library is off until it opens");
+        return false;
+    }
+
+    private static bool IsUnreadable(Exception ex)
+        => ex is UnreadableCatalogException || ex is SqliteException { SqliteErrorCode: SqliteCorrupt or SqliteNotADatabase };
+
+    private static bool IsBusy(Exception ex)
+        => ex is SqliteException { SqliteErrorCode: SqliteBusy or SqliteLocked };
+
+    private const int SqliteBusy = 5;
+    private const int SqliteLocked = 6;
+    private const int SqliteCorrupt = 11;
+    private const int SqliteNotADatabase = 26;
+    private const int ErrorSharingViolation = 32;
+    private const int ErrorLockViolation = 33;
+
+    private static bool IsFileInUse(string dbPath)
+    {
+        if (!File.Exists(dbPath))
+            return false;
+
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(dbPath)!);
-            EnsureSchema(dbPath);
+            using var probe = new FileStream(dbPath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+            return false;
+        }
+        catch (IOException ex) when ((ex.HResult & 0xFFFF) is ErrorSharingViolation or ErrorLockViolation)
+        {
             return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or InvalidOperationException or SqliteException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.LogWarning(ex, "catalog.db unavailable; catalog cache disabled for this session");
             return false;
         }
     }
+
+    private bool TrySetAside(string dbPath, Exception reason)
+    {
+        var roots = TryReadRoots(dbPath);
+        SqliteConnection.ClearAllPools();
+        var aside = $"{dbPath}.set-aside-{DateTime.Now:yyyyMMdd-HHmmss}";
+        if (File.Exists(aside))
+            aside += "-" + Guid.NewGuid().ToString("N")[..8];
+
+        try
+        {
+            File.Move(dbPath, aside);
+            foreach (var sidecar in new[] { "-wal", "-shm" })
+            {
+                if (File.Exists(dbPath + sidecar))
+                    File.Move(dbPath + sidecar, aside + sidecar);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.LogWarning(ex, "Could not set the unreadable catalog.db aside");
+            return false;
+        }
+
+        Log.LogWarning(reason, "catalog.db couldn't be read; moved it to {Path} and started a new one", aside);
+        SetAsidePath = aside;
+        _rootsToRestore = roots;
+        _announceSetAside = true;
+        return true;
+    }
+
+    // Best effort: a damaged file often still has the list of watched folders on its first pages.
+    private static IReadOnlyList<string> TryReadRoots(string dbPath)
+    {
+        try
+        {
+            var readOnly = new SqliteConnectionStringBuilder { DataSource = dbPath, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString();
+            using var conn = new SqliteConnection(readOnly);
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT root_path FROM catalog_roots;";
+            using var reader = cmd.ExecuteReader();
+            var roots = new List<string>();
+            while (reader.Read())
+                roots.Add(reader.GetString(0));
+            return roots;
+        }
+        catch (Exception ex) when (ex is SqliteException or InvalidOperationException or IOException)
+        {
+            return [];
+        }
+    }
+
+    private sealed class UnreadableCatalogException(string message) : InvalidOperationException(message);
 
     private void EnsureSchema(string dbPath)
     {
@@ -1179,7 +1346,7 @@ public sealed class CatalogService
         var current = ReadSchemaVersion();
 
         if (current > CurrentSchemaVersion)
-            throw new InvalidOperationException($"catalog.db schema v{current} is newer than this app supports (v{CurrentSchemaVersion}).");
+            throw new UnreadableCatalogException($"catalog.db schema v{current} is newer than this app supports (v{CurrentSchemaVersion}).");
 
         for (var version = current; version < CurrentSchemaVersion; version++)
             ApplyGuardedMigration(dbPath, version, version + 1, hadExistingDatabase || version > 0);
@@ -1513,7 +1680,7 @@ public sealed class CatalogService
         cmd.CommandText = "PRAGMA integrity_check;";
         var result = Convert.ToString(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
         if (!string.Equals(result, "ok", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"catalog.db integrity check failed: {result}");
+            throw new UnreadableCatalogException($"catalog.db integrity check failed: {result}");
     }
 
     private static void CheckpointWal(SqliteConnection conn)

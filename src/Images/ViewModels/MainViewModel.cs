@@ -329,6 +329,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OpenModelManagerCommand = new RelayCommand(OpenModelManager);
         OpenFaceReviewCommand = new RelayCommand(OpenFaceReview);
         OpenSemanticSearchCommand = new RelayCommand(OpenSemanticSearch);
+        CatalogService.UnreadableCatalogSetAside += (_, asidePath) =>
+            Application.Current?.Dispatcher.BeginInvoke(() =>
+                Toast(Strings.Format(nameof(Strings.CatalogSetAsideToastFormat), Path.GetFileName(asidePath))));
         FindSimilarPhotosCommand = new RelayCommand(FindSimilarPhotos, () => HasImage && !IsArchiveBook && File.Exists(CurrentPath));
         OpenSmartCollectionsCommand = new RelayCommand(OpenSmartCollections);
         OpenTagGraphCommand = new RelayCommand(OpenTagGraph);
