@@ -80,7 +80,6 @@ public static class EmailShareService
         writer.WriteLine("Content-Transfer-Encoding: quoted-printable");
         writer.WriteLine();
         writer.WriteLine(EncodeQuotedPrintable("Attached from Images."));
-        writer.WriteLine(EncodeQuotedPrintable("Source path: " + sourcePath));
         writer.WriteLine();
         writer.WriteLine($"--{boundary}");
         writer.WriteLine($"Content-Type: application/octet-stream; {EncodeFileNameParameter("name", fileName)}");

@@ -781,14 +781,18 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
     private void ClearDerivedData()
     {
-        const string prompt = "Clear rebuildable caches, indexes, diagnostics, logs, recovery records, and temporary media? Settings, imported models, smart collections, keyword sets, wallpaper, drafts, backups, and quarantined originals will be preserved.";
+        const string prompt = "Clear rebuildable caches, indexes, diagnostics, logs, recovery records, and temporary media? Settings, imported models, smart collections, keyword sets, tag aliases and parent tags, wallpaper, drafts, backups, and quarantined originals will be preserved.";
         if (!_confirmPrivacyReset(prompt))
         {
             SetStatus("Local data reset canceled.", SettingsStatusToneKind.Info);
             return;
         }
 
-        var result = _localDataStores.ClearPrivacyResetStores();
+        var hasTagGraph = _localDataStores.GetSnapshots().Any(store =>
+            store.Definition.Id == LocalDataStoreRegistry.TagGraphId && store.Exists);
+        var clearTagGraph = hasTagGraph && _confirmPrivacyReset(
+            "Also delete the tag aliases and parent tags you entered? Images can't rebuild them. Choose No to keep them.");
+        var result = _localDataStores.ClearPrivacyResetStores(clearTagGraph ? [LocalDataStoreRegistry.TagGraphId] : []);
         RefreshStorageDetail();
         if (result.Succeeded)
         {

@@ -52,12 +52,14 @@ public sealed record LocalDataClearResult(
 /// </summary>
 public sealed class LocalDataStoreRegistry
 {
+    public const string TagGraphId = "tag-graph";
+
     public static IReadOnlyList<LocalDataStoreDefinition> Definitions { get; } =
     [
         File("settings", "Settings and history", "settings.db", LocalDataSensitivity.PreferencesAndHistory, false, LocalDataClearAction.Preserve, "Preferences, window state, recent paths, shortcuts, and archive progress."),
         File("catalog", "Catalog", "catalog.db", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Rebuildable folder catalog and extracted image metadata."),
         File("semantic-index", "Semantic index", "semantic-index.db", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Rebuildable local CLIP embeddings and source-path index."),
-        File("tag-graph", "Tag graph", "tag-graph.json", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Rebuildable relationships derived from image tags."),
+        File(TagGraphId, "Tag graph", "tag-graph.json", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, "User-authored tag aliases and parent tags."),
         File("smart-collections", "Smart collections", "smart-collections.json", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, "User-authored saved collection rules."),
         File("keyword-sets", "Keyword sets", "keyword-sets.json", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, "User-authored reusable keyword sets."),
         File("update-check", "Update-check state", "update-check.json", LocalDataSensitivity.ServiceMetadata, true, LocalDataClearAction.ClearOnPrivacyReset, "Last update check time and latest known release tag."),
@@ -113,7 +115,11 @@ public sealed class LocalDataStoreRegistry
         return sb.ToString();
     }
 
-    public LocalDataClearResult ClearPrivacyResetStores()
+    /// <summary>
+    /// Clears every store marked for the reset, plus the preserved ones named in
+    /// <paramref name="alsoClear"/> because the user asked for them.
+    /// </summary>
+    public LocalDataClearResult ClearPrivacyResetStores(params string[] alsoClear)
     {
         var snapshots = GetSnapshots();
         var failures = new List<string>();
@@ -121,7 +127,8 @@ public sealed class LocalDataStoreRegistry
         long clearedBytes = 0;
 
         foreach (var snapshot in snapshots.Where(item =>
-                     item.Definition.ClearAction == LocalDataClearAction.ClearOnPrivacyReset))
+                     item.Definition.ClearAction == LocalDataClearAction.ClearOnPrivacyReset ||
+                     alsoClear.Contains(item.Definition.Id)))
         {
             if (!snapshot.Exists || snapshot.FullPath is null)
                 continue;

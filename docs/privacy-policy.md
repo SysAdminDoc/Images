@@ -26,7 +26,7 @@ All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\I
 | `settings.db` | Preserved preferences/history | Window state, recent paths, archive progress, shortcuts, and preferences |
 | `catalog.db` | Rebuildable derived data | Folder catalog and extracted image metadata; cleared by privacy reset |
 | `semantic-index.db` | Rebuildable derived data | Local CLIP embeddings and indexed source paths; cleared by privacy reset |
-| `tag-graph.json` | Rebuildable derived data | Relationships derived from image tags; cleared by privacy reset |
+| `tag-graph.json` | Preserved user content | Tag aliases and parent tags you entered; a privacy reset asks separately before deleting them |
 | `smart-collections.json` | Preserved user content | User-authored saved collection rules |
 | `keyword-sets.json` | Preserved user content | User-authored reusable keyword sets |
 | `update-check.json` | Rebuildable service metadata | Last-check timestamp and latest known release; cleared by privacy reset |
@@ -39,7 +39,7 @@ All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\I
 | `Logs/` | Local diagnostics | Rolling `images-*.log` files and `crash-*.dmp` minidumps; cleared by privacy reset |
 | `recovery/` | Local operation history | `recovery-log.jsonl`; cleared by privacy reset after confirmation |
 | `wallpaper/` | Preserved user content | Stable image copy selected for Windows wallpaper |
-| `email-drafts/` | Preserved user content | User-requested unsent MIME drafts with image attachments and source paths |
+| `email-drafts/` | Preserved user content | User-requested unsent MIME drafts with image attachments |
 | `writeback-backups/` | Preserved safety copies | Backups made before metadata writeback |
 | `quarantine/` | Preserved originals | Files moved by duplicate cleanup or health repair |
 | `clipboard/` | Rebuildable temporary media | Images materialized from the clipboard; cleared by privacy reset |
@@ -47,7 +47,7 @@ All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\I
 | `motion-video/` | Rebuildable temporary media | Extracted embedded motion-photo video; cleared by privacy reset |
 | `c2patool/` | Rebuildable service metadata | Generated no-network settings for the optional C2PA tool; cleared by privacy reset |
 
-The confirmed privacy reset clears every registry entry marked for reset. It preserves settings, imported models, smart collections, keyword sets, wallpaper, email drafts, writeback backups, and quarantined originals. Original image files outside app data are not removed by this action.
+The confirmed privacy reset clears every registry entry marked for reset. It preserves settings, imported models, smart collections, keyword sets, tag aliases and parent tags, wallpaper, email drafts, writeback backups, and quarantined originals. Original image files outside app data are not removed by this action.
 
 ## What does **not** happen
 

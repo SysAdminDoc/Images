@@ -89,4 +89,24 @@ public sealed class EmailShareServiceTests
         Assert.True(File.Exists(currentDraft));
         Assert.True(File.Exists(otherFile));
     }
+
+    [Fact]
+    public void CreateDraftWithAttachmentCore_LeavesTheLocalFoldersOut()
+    {
+        using var temp = TestDirectory.Create();
+        var folder = Directory.CreateDirectory(Path.Combine(temp.Path, "Private Trip")).FullName;
+        var source = Path.Combine(folder, "photo.png");
+        File.WriteAllBytes(source, [1, 2, 3]);
+
+        var result = EmailShareService.CreateDraftWithAttachmentCore(
+            source,
+            () => Path.Combine(temp.Path, "drafts"),
+            DateTimeOffset.UtcNow,
+            Guid.NewGuid);
+
+        var draft = File.ReadAllText(result.DraftPath);
+        Assert.Contains("photo.png", draft);
+        Assert.DoesNotContain("Private Trip", draft);
+        Assert.DoesNotContain(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), draft, StringComparison.OrdinalIgnoreCase);
+    }
 }

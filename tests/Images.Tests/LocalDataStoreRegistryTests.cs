@@ -102,4 +102,18 @@ public sealed class LocalDataStoreRegistryTests
         Assert.Equal(LocalDataClearAction.UserManaged, models.ClearAction);
         Assert.Contains("imported", models.Purpose, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void ClearPrivacyResetStores_KeepsTheTagGraphUnlessAskedToo()
+    {
+        using var temp = TestDirectory.Create();
+        var tagGraph = temp.WriteFile("tag-graph.json", "{}");
+        var registry = new LocalDataStoreRegistry(() => temp.Path);
+
+        registry.ClearPrivacyResetStores();
+        Assert.True(File.Exists(tagGraph));
+
+        registry.ClearPrivacyResetStores(LocalDataStoreRegistry.TagGraphId);
+        Assert.False(File.Exists(tagGraph));
+    }
 }
