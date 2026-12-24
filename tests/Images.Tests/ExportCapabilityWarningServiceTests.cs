@@ -7,6 +7,22 @@ namespace Images.Tests;
 public sealed class ExportCapabilityWarningServiceTests
 {
     [Fact]
+    public void BuildWarnings_SaysAGainMapWillBeLostForEveryTarget()
+    {
+        // V140-23: Workbench, Save a copy, batch and macros all read this list before writing.
+        using var temp = TestDirectory.Create();
+        var hdr = Path.Combine(temp.Path, "hdr.jpg");
+        var plain = Path.Combine(temp.Path, "plain.jpg");
+        File.WriteAllBytes(hdr, UltraHdrFixture.Build().Bytes);
+        File.WriteAllBytes(plain, UltraHdrFixture.Jpeg(MagickColors.SteelBlue, 32, 16));
+        using var image = new MagickImage(MagickColors.SteelBlue, 32, 16);
+
+        Assert.Contains(Images.Localization.Strings.ExportWarningGainMap, ExportCapabilityWarningService.BuildWarnings(image, hdr, ".jpg"));
+        Assert.Contains(Images.Localization.Strings.ExportWarningGainMap, ExportCapabilityWarningService.BuildWarnings(image, hdr, ".png"));
+        Assert.DoesNotContain(Images.Localization.Strings.ExportWarningGainMap, ExportCapabilityWarningService.BuildWarnings(image, plain, ".jpg"));
+    }
+
+    [Fact]
     public void EstimateFile_WarnsForAlphaLoss()
     {
         using var temp = TestDirectory.Create();

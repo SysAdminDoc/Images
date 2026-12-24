@@ -288,6 +288,47 @@ public sealed class ImageExportServiceTests
     }
 
     [Fact]
+    public void SaveWithC2paHandoff_FromTheOriginal_KeepsSixteenBitsTheProfileAndExifUnlessAskedNotTo()
+    {
+        // V140-23: the Workbench used to encode the 8-bit screen picture and lose all of these.
+        using var temp = TestDirectory.Create();
+        var source = Path.Combine(temp.Path, "wide.tif");
+        var displayP3 = TestIccProfiles.DisplayP3();
+        using (var tiff = new ImageMagick.MagickImage(new ImageMagick.MagickColor(0x1234, 0x5678, 0x9ABC), 8, 4))
+        {
+            tiff.Depth = 16;
+            tiff.SetProfile(new ImageMagick.ColorProfile(displayP3));
+            var exif = new ImageMagick.ExifProfile();
+            exif.SetValue(ImageMagick.ExifTag.Make, "Test Camera");
+            tiff.SetProfile(exif);
+            tiff.Format = ImageMagick.MagickFormat.Tiff;
+            // ImageMagick alone leaves EXIF out of a TIFF; this writes it the way the app does.
+            using var stream = File.Create(source);
+            CodecMetadata.Write([tiff], stream, tiff.Write);
+        }
+
+        var screen = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[4], 4);
+        screen.Freeze();
+        var handoff = C2paExportHandoff.Omitted(C2paExportReason.SourceHasNoManifest, "C2PA not written", "None.");
+        var original = new ExportOriginal(source, 0, []);
+
+        var kept = ImageExportService.SaveWithC2paHandoff(
+            screen, source, Path.Combine(temp.Path, "kept.png"), 92, 0, 0, (_, _) => handoff, original: original);
+        var stripped = ImageExportService.SaveWithC2paHandoff(
+            screen, source, Path.Combine(temp.Path, "stripped.png"), 92, 0, 0, (_, _) => handoff, original: original, keepMetadata: false);
+
+        using var keptImage = new ImageMagick.MagickImage(kept.OutputPath);
+        Assert.Equal((8u, 4u), (keptImage.Width, keptImage.Height));
+        Assert.Equal(16u, keptImage.Depth);
+        Assert.Equal(displayP3, keptImage.GetColorProfile()?.ToByteArray());
+        Assert.Equal("Test Camera", keptImage.GetExifProfile()?.GetValue(ImageMagick.ExifTag.Make)?.Value);
+
+        using var strippedImage = new ImageMagick.MagickImage(stripped.OutputPath);
+        Assert.Null(strippedImage.GetExifProfile());
+        Assert.Equal(displayP3, strippedImage.GetColorProfile()?.ToByteArray());
+    }
+
+    [Fact]
     public void Overwrite_WhenCanceled_LeavesTheFileAlone()
     {
         // V140-21: crop and rotate save on a worker thread and can be stopped before the swap.

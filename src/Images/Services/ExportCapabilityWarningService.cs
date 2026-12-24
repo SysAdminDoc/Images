@@ -1,5 +1,6 @@
 using System.IO;
 using ImageMagick;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -44,11 +45,14 @@ public static class ExportCapabilityWarningService
         return BuildWarnings(image, sourcePath, normalizedExtension, format);
     }
 
+    /// <param name="keepsMetadata">Null when the export path doesn't say; true or false when it is
+    /// read from the original file and the person chose to keep or drop EXIF, IPTC and XMP.</param>
     internal static IReadOnlyList<string> BuildWarnings(
         MagickImage image,
         string? sourcePath,
         string extension,
-        MagickFormat format)
+        MagickFormat format,
+        bool? keepsMetadata = null)
     {
         ArgumentNullException.ThrowIfNull(image);
 
@@ -65,11 +69,12 @@ public static class ExportCapabilityWarningService
         if (source.HasPages)
             warnings.Add($"Source has {source.PageCount} pages/layers; this export writes the selected page or first layer only.");
 
-        if (source.HasMetadata)
+        if (source.HasMetadata && keepsMetadata != false)
         {
-            warnings.Add(target.SupportsMetadata
-                ? "EXIF/IPTC/XMP metadata may not be preserved by this export path."
-                : "EXIF/IPTC/XMP metadata will likely be dropped because this target format has limited metadata support.");
+            if (!target.SupportsMetadata)
+                warnings.Add("EXIF/IPTC/XMP metadata will likely be dropped because this target format has limited metadata support.");
+            else if (keepsMetadata is null)
+                warnings.Add("EXIF/IPTC/XMP metadata may not be preserved by this export path.");
         }
 
         if (source.HasColorProfile)
@@ -82,7 +87,26 @@ public static class ExportCapabilityWarningService
         if (target.IsLossy)
             warnings.Add("Quality changes are lossy; keep the original when comparing compression settings.");
 
+        // No export path writes the second picture an Ultra HDR, Apple or ISO 21496 photo carries.
+        if (SourceHasGainMap(sourcePath))
+            warnings.Add(Strings.ExportWarningGainMap);
+
         return warnings;
+    }
+
+    internal static bool SourceHasGainMap(string? sourcePath)
+    {
+        if (string.IsNullOrWhiteSpace(sourcePath))
+            return false;
+
+        try
+        {
+            return GainMapInspectionService.Inspect(Path.GetFullPath(sourcePath)).Present;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
     }
 
     public static ExportTargetFormatCapabilities InspectTarget(string extension)

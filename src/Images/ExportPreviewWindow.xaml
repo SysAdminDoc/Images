@@ -206,6 +206,17 @@
                                              TextChanged="SettingsChanged"
                                              AutomationProperties.Name="{x:Static loc:Strings.ExportPreviewMaxHeightAutomationName}" />
                                 </Grid>
+                                <CheckBox x:Name="KeepMetadataCheck"
+                                          Content="{x:Static loc:Strings.ExportPreviewKeepMetadata}"
+                                          IsChecked="True"
+                                          Margin="0,10,0,0"
+                                          Checked="SettingsChanged"
+                                          Unchecked="SettingsChanged"
+                                          AutomationProperties.Name="{x:Static loc:Strings.ExportPreviewKeepMetadata}" />
+                                <TextBlock x:Name="MetadataSourceText"
+                                           Style="{StaticResource Text.Caption}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,4,0,0" />
                             </StackPanel>
                         </Border>
 

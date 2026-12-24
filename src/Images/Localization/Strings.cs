@@ -869,6 +869,10 @@ public static class Strings
     public static string SketchColorBlack => Get(nameof(SketchColorBlack));
     public static string SketchEraser => Get(nameof(SketchEraser));
     public static string SemanticSearchEmptyTitle => Get(nameof(SemanticSearchEmptyTitle));
+    public static string ExportPreviewKeepMetadata => Get(nameof(ExportPreviewKeepMetadata));
+    public static string ExportPreviewFromOriginal => Get(nameof(ExportPreviewFromOriginal));
+    public static string ExportPreviewFromScreen => Get(nameof(ExportPreviewFromScreen));
+    public static string ExportWarningGainMap => Get(nameof(ExportWarningGainMap));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string SmartRuleKind => Get(nameof(SmartRuleKind));
     public static string SmartRuleKindScreenshots => Get(nameof(SmartRuleKindScreenshots));

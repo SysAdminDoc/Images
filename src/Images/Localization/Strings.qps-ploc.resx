@@ -2841,6 +2841,18 @@ Details written to:
   <data name="SemanticSearchEmptyTitle" xml:space="preserve">
     <value>[!!!!! Build a local index !!!!!]</value>
   </data>
+  <data name="ExportPreviewKeepMetadata" xml:space="preserve">
+    <value>[!!!!!!!! Keep EXIF, IPTC and XMP metadata !!!!!!!!]</value>
+  </data>
+  <data name="ExportPreviewFromOriginal" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Made from the original file, so its color profile and bit depth carry over. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ExportPreviewFromScreen" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Made from the picture on screen, so metadata, color profile and bit depth are not carried over. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ExportWarningGainMap" xml:space="preserve">
+    <value>[!!!!!!!!!!!! This photo has an HDR gain map that the copy will not keep. HDR screens will show the copy as a standard photo. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

@@ -4,6 +4,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using ImageMagick;
 using Images.Localization;
+using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
 
@@ -87,15 +88,19 @@ public static class ImageExportService
         int maxHeight,
         ExportEncoderSettings? encoderSettings,
         Func<ExportEncoderKind, ExportEncoderStatus>? inspectEncoder = null,
-        ExportEncoderProcessRunner? encoderRunner = null)
+        ExportEncoderProcessRunner? encoderRunner = null,
+        ExportOriginal? original = null,
+        bool keepMetadata = true)
     {
         var target = ResolveWritableTarget(path);
 
-        using var image = ToMagickImage(source);
+        using var image = TryReadOriginal(original, out var regions) ?? ToMagickImage(source);
         ApplyResize(image, Math.Max(0, maxWidth), Math.Max(0, maxHeight));
 
         var clampedQuality = Math.Clamp(quality, 1, 100);
-        PrepareForWrite(image, target.Format, clampedQuality);
+        PrepareForWrite(image, target.Format, clampedQuality, regions);
+        if (!keepMetadata)
+            StripPhotoMetadata(image);
 
         var encoder = ChooseEncoder(Path.GetExtension(target.Path), encoderSettings, inspectEncoder);
         if (encoder is null)
@@ -109,6 +114,44 @@ public static class ImageExportService
         }
 
         return target.Path;
+    }
+
+    /// <summary>
+    /// Reads the file an export comes from and replays its saved edits, so the color profile, EXIF
+    /// and bit depth carry over instead of the 8-bit picture on screen. Null when the file can't be
+    /// read this way; the caller then falls back to the screen bitmap.
+    /// </summary>
+    internal static MagickImage? TryReadOriginal(ExportOriginal? original, out RegionMap? regions)
+    {
+        regions = null;
+        if (original is null || !CanPreserveMetadataCopy(original.Path))
+            return null;
+
+        MagickImage? image = null;
+        try
+        {
+            var path = Path.GetFullPath(original.Path);
+            image = MagickSafeReader.Read(
+                path,
+                original.PageIndex > 0 ? new MagickReadSettings { FrameIndex = (uint)original.PageIndex, FrameCount = 1 } : null);
+            CodecMetadata.Restore(path, [image], original.PageIndex);
+            regions = NonDestructiveEditService.ApplyOperations(image, original.Operations);
+            return image;
+        }
+        catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        {
+            image?.Dispose();
+            regions = null;
+            Log.For<ExportOriginal>().LogInformation(ex, "Export falls back to the screen picture for {Path}", original.Path);
+            return null;
+        }
+    }
+
+    /// <summary>Drops EXIF, IPTC and XMP. The color profile stays so the colors still read right.</summary>
+    internal static void StripPhotoMetadata(IMagickImage<float> image)
+    {
+        foreach (var name in new[] { "exif", "iptc", "xmp", "8bim" })
+            image.RemoveProfile(name);
     }
 
     /// <summary>The staged encoder to use for this extension, or null to stay on Magick.NET.</summary>
@@ -169,13 +212,15 @@ public static class ImageExportService
         Func<string?, string, C2paExportHandoff>? planC2paExport,
         ExportEncoderSettings? encoderSettings = null,
         Func<ExportEncoderKind, ExportEncoderStatus>? inspectEncoder = null,
-        ExportEncoderProcessRunner? encoderRunner = null)
+        ExportEncoderProcessRunner? encoderRunner = null,
+        ExportOriginal? original = null,
+        bool keepMetadata = true)
     {
         var target = ResolveWritableTarget(path);
         var c2pa = (planC2paExport ?? C2paManifestService.PlanExportHandoff)(
             sourcePath,
             Path.GetExtension(target.Path));
-        var savedPath = Save(source, target.Path, quality, maxWidth, maxHeight, encoderSettings, inspectEncoder, encoderRunner);
+        var savedPath = Save(source, target.Path, quality, maxWidth, maxHeight, encoderSettings, inspectEncoder, encoderRunner, original, keepMetadata);
         return new ImageExportResult(savedPath, c2pa);
     }
 

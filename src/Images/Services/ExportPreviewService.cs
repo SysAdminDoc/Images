@@ -24,12 +24,17 @@ public sealed record ExportPreviewPreset(
 }
 
 /// <param name="Encoder">Per-format controls for a staged encoder; null keeps Magick.NET.</param>
+/// <param name="KeepMetadata">False drops EXIF, IPTC and XMP from an export made from the original file.</param>
 public sealed record ExportPreviewRequest(
     string Extension,
     int Quality,
     int MaxWidth = 0,
     int MaxHeight = 0,
-    ExportEncoderSettings? Encoder = null);
+    ExportEncoderSettings? Encoder = null,
+    bool KeepMetadata = true);
+
+/// <summary>The file an export is read from, with the saved edits to replay on it.</summary>
+public sealed record ExportOriginal(string Path, int PageIndex, IReadOnlyList<EditOperation> Operations);
 
 public sealed record ExportPreviewSummary(
     long SourceBytes,
@@ -44,6 +49,9 @@ public sealed record ExportPreviewSummary(
     IReadOnlyList<string> Warnings,
     C2paExportHandoff C2paHandoff)
 {
+    /// <summary>True when the export was read from the original file rather than the screen picture.</summary>
+    public bool FromOriginal { get; init; }
+
     public string DimensionsText => Width == 0 || Height == 0 ? "Unknown" : $"{Width} x {Height}";
     public string WarningText => Warnings.Count == 0 ? "No format warnings." : string.Join(" ", Warnings);
 }
@@ -78,19 +86,31 @@ public sealed class ExportPreviewService
         string? sourcePath,
         ExportPreviewRequest request,
         CancellationToken cancellationToken = default)
+        => BuildPreview(source, sourcePath, request, original: null, cancellationToken);
+
+    /// <param name="original">When given and readable, the preview and size come from this file
+    /// with its edits, the same pixels Save copy writes.</param>
+    public ExportPreviewResult BuildPreview(
+        BitmapSource source,
+        string? sourcePath,
+        ExportPreviewRequest request,
+        ExportOriginal? original,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
         request = NormalizeRequest(request);
 
-        using var image = ImageExportService.CreateMagickImage(source);
+        var originalImage = ImageExportService.TryReadOriginal(original, out _);
+        using var image = originalImage ?? ImageExportService.CreateMagickImage(source);
         cancellationToken.ThrowIfCancellationRequested();
 
         var sourceBytes = TryGetSourceBytes(sourcePath) ?? EstimateDecodedBytes(source.PixelWidth, source.PixelHeight);
         var encoded = Encode(image, request, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var summary = CreateSummary(image, encoded, sourceBytes, request, sourcePath);
+        var summary = CreateSummary(image, encoded, sourceBytes, request, sourcePath, originalImage is null ? null : request.KeepMetadata)
+            with { FromOriginal = originalImage is not null };
         cancellationToken.ThrowIfCancellationRequested();
 
         using var preview = new MagickImage(encoded.Bytes);
@@ -110,7 +130,7 @@ public sealed class ExportPreviewService
         using var image = MagickSafeReader.Read(normalizedPath);
         var sourceBytes = TryGetSourceBytes(normalizedPath) ?? 0;
         var encoded = Encode(image, request, CancellationToken.None);
-        return CreateSummary(image, encoded, sourceBytes, request, normalizedPath);
+        return CreateSummary(image, encoded, sourceBytes, request, normalizedPath, keepsMetadata: null);
     }
 
     public BitmapSource BuildDifference(BitmapSource source, BitmapSource encodedPreview)
@@ -163,7 +183,8 @@ public sealed class ExportPreviewService
         EncodedPreview encoded,
         long sourceBytes,
         ExportPreviewRequest request,
-        string? sourcePath)
+        string? sourcePath,
+        bool? keepsMetadata)
     {
         var format = ImageExportService.TryResolveFormat(request.Extension) ?? MagickFormat.Png;
         var delta = encoded.Bytes.LongLength - sourceBytes;
@@ -177,7 +198,7 @@ public sealed class ExportPreviewService
             ImageExportService.FormatBytes(sourceBytes),
             ImageExportService.FormatBytes(encoded.Bytes.LongLength),
             FormatDelta(delta),
-            ExportCapabilityWarningService.BuildWarnings(image, sourcePath, request.Extension, format),
+            ExportCapabilityWarningService.BuildWarnings(image, sourcePath, request.Extension, format, keepsMetadata),
             _planC2paExport(sourcePath, request.Extension));
     }
 
@@ -193,6 +214,8 @@ public sealed class ExportPreviewService
         cancellationToken.ThrowIfCancellationRequested();
 
         PrepareForPreview(copy, format, (uint)request.Quality);
+        if (!request.KeepMetadata)
+            ImageExportService.StripPhotoMetadata(copy);
         // The preview and the size estimate come from the encoder that Save copy will run.
         var encoder = ImageExportService.ChooseEncoder(request.Extension, request.Encoder, _inspectEncoder);
         var bytes = encoder is null

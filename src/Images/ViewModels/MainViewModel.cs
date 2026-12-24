@@ -8150,6 +8150,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             AddExtension = true,
             InitialDirectory = Path.GetDirectoryName(sourcePath),
         };
+        // Said before the file is written, since no export keeps the HDR layer.
+        var gainMapNotice = _photoMetadata.GainMap.Present ? " " + Strings.ExportWarningGainMap : string.Empty;
+        if (gainMapNotice.Length > 0)
+            Toast(Strings.ExportWarningGainMap);
         if (dlg.ShowDialog() != true) return;
 
         string targetPath;
@@ -8176,7 +8180,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             {
                 var result = await Task.Run(() => _editStack.Export(sourcePath, targetPath, pageIndex: pageIndex));
                 if (result.Success)
-                    Toast(Strings.Format(nameof(Strings.MainToastSavedEditedCopyFormat), Path.GetFileName(result.OutputPath), result.C2paHandoff?.Summary ?? Strings.MainC2paNotWritten));
+                    Toast(Strings.Format(nameof(Strings.MainToastSavedEditedCopyFormat), Path.GetFileName(result.OutputPath), result.C2paHandoff?.Summary ?? Strings.MainC2paNotWritten) + gainMapNotice);
                 else
                 {
                     _log.LogWarning("Edit-stack export failed for {Path}: {Message}", sourcePath, result.Message);
@@ -8192,7 +8196,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     : string.Empty;
                 var result = await Task.Run(() => ImageExportService.SaveCopyWithC2paHandoff(
                     sourcePath, bs, targetPath, pageIndex: pageIndex));
-                Toast(Strings.Format(nameof(Strings.MainToastSavedCopyFormat), Path.GetFileName(result.OutputPath), multiFrameNotice, result.C2paHandoff.Summary));
+                Toast(Strings.Format(nameof(Strings.MainToastSavedCopyFormat), Path.GetFileName(result.OutputPath), multiFrameNotice, result.C2paHandoff.Summary) + gainMapNotice);
             }
         }
         catch (Exception ex)
@@ -8523,7 +8527,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var extension = CurrentPath is null
             ? ".jpg"
             : ImageExportService.NormalizeExportExtension(Path.GetExtension(CurrentPath));
-        var window = new Images.ExportPreviewWindow(bitmap, CurrentPath, extension)
+        // An animation's frame on screen can be any frame, so only stills and pages read the file.
+        var original = CurrentPath is { } path && !IsAnimated && !IsArchiveBook
+            ? new ExportOriginal(path, PageIndex, GetEnabledDisplayEditOperations(path, isArchiveBookPage: false))
+            : null;
+        var window = new Images.ExportPreviewWindow(bitmap, CurrentPath, extension, original)
         {
             Owner = TryGetApplicationMainWindow()
         };

@@ -20,6 +20,7 @@ public partial class ExportPreviewWindow : Window
     private ExportEncoderStatus? _activeEncoder;
     private readonly BitmapSource _source;
     private readonly string? _sourcePath;
+    private readonly ExportOriginal? _original;
     private readonly ObservableCollection<string> _warnings = [];
     private CancellationTokenSource? _previewCts;
     private int _previewGeneration;
@@ -29,8 +30,9 @@ public partial class ExportPreviewWindow : Window
     private bool _differenceMode;
     private BitmapSource? _previewImage;
 
-    public ExportPreviewWindow(BitmapSource source, string? sourcePath, string initialExtension)
-        : this(source, sourcePath, initialExtension, null)
+    /// <param name="original">The file to export from, with its saved edits. Null exports the picture on screen.</param>
+    public ExportPreviewWindow(BitmapSource source, string? sourcePath, string initialExtension, ExportOriginal? original = null)
+        : this(source, sourcePath, initialExtension, buildPreview: null, inspectEncoder: null, original: original)
     {
     }
 
@@ -39,9 +41,11 @@ public partial class ExportPreviewWindow : Window
         string? sourcePath,
         string initialExtension,
         Func<BitmapSource, string?, ExportPreviewRequest, CancellationToken, ExportPreviewResult>? buildPreview,
-        Func<ExportEncoderKind, ExportEncoderStatus>? inspectEncoder = null)
+        Func<ExportEncoderKind, ExportEncoderStatus>? inspectEncoder = null,
+        ExportOriginal? original = null)
     {
         _loadingPreset = true;
+        _original = original;
         _inspectEncoder = inspectEncoder ?? ExportEncoderRuntime.Inspect;
         _previewService = new ExportPreviewService(planC2paExport: null, _inspectEncoder, encoderRunner: null);
         InitializeComponent();
@@ -51,6 +55,7 @@ public partial class ExportPreviewWindow : Window
         _buildPreview = buildPreview ?? BuildPreviewCore;
 
         OriginalCanvas.Source = _source;
+        ShowExportSource(fromOriginal: _original is not null);
         WarningsList.ItemsSource = _warnings;
         PresetCombo.ItemsSource = ExportPreviewPreset.Defaults;
         PresetCombo.DisplayMemberPath = nameof(ExportPreviewPreset.Name);
@@ -116,22 +121,17 @@ public partial class ExportPreviewWindow : Window
 
             SetBusy(true);
             SetStatus(Strings.Format(nameof(Strings.ExportPreviewSavingFormat), Path.GetFileName(targetPath)), ExportPreviewStatus.Busy);
-            var result = await Task.Run(() => request.Encoder is { } encoderSettings
-                ? ImageExportService.SaveWithC2paHandoff(
-                    _source,
-                    _sourcePath,
-                    targetPath,
-                    (uint)request.Quality,
-                    request.MaxWidth,
-                    request.MaxHeight,
-                    encoderSettings)
-                : ImageExportService.SaveWithC2paHandoff(
-                    _source,
-                    _sourcePath,
-                    targetPath,
-                    (uint)request.Quality,
-                    request.MaxWidth,
-                    request.MaxHeight));
+            var result = await Task.Run(() => ImageExportService.SaveWithC2paHandoff(
+                _source,
+                _sourcePath,
+                targetPath,
+                (uint)request.Quality,
+                request.MaxWidth,
+                request.MaxHeight,
+                planC2paExport: null,
+                request.Encoder,
+                original: _original,
+                keepMetadata: request.KeepMetadata));
             SetStatus(
                 Strings.Format(nameof(Strings.ExportPreviewSavedWithC2paFormat), result.OutputPath, result.C2paHandoff.Summary),
                 result.C2paHandoff.RequiresAttention ? ExportPreviewStatus.Warning : ExportPreviewStatus.Ready);
@@ -310,7 +310,14 @@ public partial class ExportPreviewWindow : Window
         string? sourcePath,
         ExportPreviewRequest request,
         CancellationToken cancellationToken)
-        => _previewService.BuildPreview(source, sourcePath, request, cancellationToken);
+        => _previewService.BuildPreview(source, sourcePath, request, _original, cancellationToken);
+
+    /// <summary>Says where the export is read from; only the original file has metadata to keep.</summary>
+    private void ShowExportSource(bool fromOriginal)
+    {
+        KeepMetadataCheck.IsEnabled = fromOriginal;
+        MetadataSourceText.Text = fromOriginal ? Strings.ExportPreviewFromOriginal : Strings.ExportPreviewFromScreen;
+    }
 
     private PreviewOperation BeginPreviewOperation()
     {
@@ -416,7 +423,8 @@ public partial class ExportPreviewWindow : Window
             ExtensionBox.Text,
             (int)Math.Round(QualitySlider.Value),
             Math.Max(0, ParseInt(MaxWidthBox.Text)),
-            Math.Max(0, ParseInt(MaxHeightBox.Text))));
+            Math.Max(0, ParseInt(MaxHeightBox.Text)),
+            KeepMetadata: KeepMetadataCheck.IsChecked != false));
 
         if (!ExtensionBox.Text.Equals(request.Extension, StringComparison.OrdinalIgnoreCase))
             ExtensionBox.Text = request.Extension;
@@ -436,6 +444,7 @@ public partial class ExportPreviewWindow : Window
         FormatText.Text = Strings.Format(nameof(Strings.ExportPreviewFormatQualityFormat), summary.FormatText, summary.QualityText);
         C2paStatusText.Text = summary.C2paHandoff.Summary;
         C2paDetailText.Text = summary.C2paHandoff.Detail;
+        ShowExportSource(summary.FromOriginal);
 
         _warnings.Clear();
         foreach (var warning in summary.Warnings)
