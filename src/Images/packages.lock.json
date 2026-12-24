@@ -48,6 +48,12 @@
           "System.Numerics.Tensors": "9.0.0"
         }
       },
+      "NTwain": {
+        "type": "Direct",
+        "requested": "[3.7.6, )",
+        "resolved": "3.7.6",
+        "contentHash": "eVE5ZNoz42ur9r0Y2YCnf4IArDH8vyt57K0CYEaDIrnL5qCjhyUjZWTrrifrkLyH1u5wFl9If0kKXRpp6z0eBA=="
+      },
       "Serilog": {
         "type": "Direct",
         "requested": "[4.4.2, )",

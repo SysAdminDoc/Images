@@ -348,6 +348,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         FindSimilarPhotosCommand = new RelayCommand(FindSimilarPhotos, () => HasImage && !IsArchiveBook && File.Exists(CurrentPath));
         OpenSmartCollectionsCommand = new RelayCommand(OpenSmartCollections);
         OpenRenamePatternCommand = new RelayCommand(OpenRenamePattern, () => !IsOperationBusy && (_nav.Files.Count > 0 || SelectedGalleryPaths?.Invoke().Count > 1));
+        OpenScanCommand = new RelayCommand(OpenScan, () => !IsOperationBusy);
         OpenGpxMatchCommand = new RelayCommand(OpenGpxMatch, () => !IsOperationBusy && (_nav.Files.Count > 0 || SelectedGalleryPaths?.Invoke().Count > 1));
         OpenTagGraphCommand = new RelayCommand(OpenTagGraph);
         OpenImportInboxCommand = new RelayCommand(OpenImportInbox);
@@ -1546,6 +1547,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             new() { Name = Strings.CommandPalette_CopyPath, Category = file, Priority = 17, SearchText = "clipboard filename", Command = CopyPathCommand },
             new() { Name = Strings.CommandPalette_CopyImage, Category = file, Priority = 18, SearchText = "clipboard bitmap", Command = CopyImageCommand },
             new() { Name = Strings.CommandPalette_Reveal, Category = file, Priority = 19, SearchText = "explorer show folder select", Command = RevealCommand },
+            new() { Name = Strings.MainScan, Category = file, Priority = 32, SearchText = "scan scanner twain page document import acquire", Command = OpenScanCommand },
             new() { Name = Strings.CommandPalette_OpenDefault, Category = file, Priority = 31, SearchText = "open with default app", Command = OpenInDefaultAppCommand },
             new() { Name = Strings.CommandPalette_StripGps, Category = file, Command = StripLocationCommand },
             new() { Name = Strings.CommandPalette_StripDeviceInfo, Category = file, Command = StripDeviceInfoCommand },
@@ -4905,6 +4907,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand OpenSmartCollectionsCommand { get; }
     public ICommand OpenRenamePatternCommand { get; }
     public ICommand OpenGpxMatchCommand { get; }
+    public ICommand OpenScanCommand { get; }
 
     /// <summary>The photos picked in the gallery, set by the window that owns the gallery.</summary>
     public Func<IReadOnlyList<string>>? SelectedGalleryPaths { get; set; }
@@ -8947,6 +8950,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     // V40-33: two or more photos picked in the gallery are matched; otherwise the whole folder is.
+    // V30-24: a scanned page is saved by the scan window and then opened here.
+    private void OpenScan()
+    {
+        var window = new Images.ScanWindow(OpenFile)
+        {
+            Owner = TryGetApplicationMainWindow()
+        };
+        window.Show();
+    }
+
     private void OpenGpxMatch()
     {
         var picked = SelectedGalleryPaths?.Invoke() ?? [];

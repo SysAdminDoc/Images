@@ -44,6 +44,7 @@ public sealed class SecondaryWindowXamlTests
             ["RecoveryCenterWindow.xaml"] = ["StatusText", "StatusValueText"],
             ["ReferenceBoardWindow.xaml"] = ["StatusText"],
             ["ResizeDialogWindow.xaml"] = ["StatusText"],
+            ["ScanWindow.xaml"] = ["StatusText"],
             ["RenamePatternWindow.xaml"] = ["StatusText"],
             ["SemanticSearchWindow.xaml"] = ["IndexStatusText", "ProviderStatusText", "StatusText"],
             ["SmartCollectionsWindow.xaml"] = ["StatusText"],
@@ -423,6 +424,15 @@ public sealed class SecondaryWindowXamlTests
                 Strings.GpxMatchOffset,
                 Strings.GpxMatchMaxGap,
                 Strings.GpxMatchApply
+            ]),
+        new(
+            Strings.ScanWindowTitle,
+            static () => new Images.ScanWindow(static _ => { }),
+            [
+                Strings.ScanSource,
+                Strings.ScanChangeFolder,
+                Strings.ScanStart,
+                Strings.ScanCancel
             ]),
         new(
             Strings.SmartCollectionsWindowTitle,
