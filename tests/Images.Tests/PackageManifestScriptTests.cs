@@ -88,6 +88,9 @@ public sealed class PackageManifestScriptTests
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
+        // A PowerShell 7 parent leaves its own PSModulePath behind, and Windows PowerShell 5.1 then
+        // can't load Microsoft.PowerShell.Utility (Get-FileHash and the rest); let it use its own.
+        start.Environment.Remove("PSModulePath");
         start.ArgumentList.Add("-NoProfile");
         start.ArgumentList.Add("-ExecutionPolicy");
         start.ArgumentList.Add("Bypass");

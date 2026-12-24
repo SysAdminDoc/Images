@@ -127,6 +127,9 @@ public sealed class GhostscriptSourceArchiveScriptTests
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
+        // A PowerShell 7 parent leaves its own PSModulePath behind, and Windows PowerShell 5.1 then
+        // can't load Microsoft.PowerShell.Utility (Get-FileHash and the rest); let it use its own.
+        start.Environment.Remove("PSModulePath");
         foreach (var argument in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(root, "scripts", "Test-GhostscriptSourceArchive.ps1"), "-RepositoryRoot", root })
             start.ArgumentList.Add(argument);
         foreach (var argument in arguments)
