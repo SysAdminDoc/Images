@@ -23,8 +23,10 @@ Codecs\Encoders\PROVENANCE.md records where every file came from.
 oxipng 10.2.1 - MIT
   Copyright (c) 2016 Joshua Holmer
   https://github.com/oxipng/oxipng
-  Statically links libdeflate (MIT) and zopfli (Apache-2.0).
-  Licence text: LICENSE.oxipng.txt
+  Statically links libdeflate 1.26 (MIT) through the libdeflate-sys and
+  libdeflater 1.26.0 crates (Apache-2.0), and zopfli 0.8.3 (Apache-2.0).
+  Needs the Microsoft Visual C++ 2015-2022 runtime (vcruntime140.dll).
+  Licence texts: LICENSE.oxipng.txt and LICENSE.oxipng.*.txt
 
 cwebp 1.6.0 (libwebp) - BSD-3-Clause
   Copyright (c) 2010, Google Inc. All rights reserved.
@@ -36,10 +38,14 @@ avifenc 1.4.2 (libavif) - BSD-2-Clause
   Copyright 2019 Joe Drago. All rights reserved.
   https://github.com/AOMediaCodec/libavif
   Statically links the aom 3.14.1 encoder (BSD-2-Clause with the AOMedia
-  Patent License 1.0), the dav1d 1.5.3 decoder (BSD-2-Clause) and libyuv
-  (BSD-3-Clause), and embeds zlib 1.3.2 (Zlib) and libxml2 (MIT).
-  Licence text: LICENSE.libavif.txt (covers libavif, the dav1d-derived OBU
-  parser and libyuv)
+  Patent License 1.0), the dav1d 1.5.3 decoder (BSD-2-Clause), libyuv
+  (BSD-3-Clause) and libsharpyuv (BSD-3-Clause), and reads PNG and JPEG
+  input through libpng 1.6.58 (libpng-2.0), libjpeg-turbo 3.1.4.1 (IJG,
+  BSD-3-Clause and Zlib) and zlib 1.3.2 (Zlib).
+  Needs the Microsoft Visual C++ 2015-2022 runtime (vcruntime140.dll).
+  Licence texts: LICENSE.libavif.txt (covers libavif, the dav1d-derived OBU
+  parser and libyuv), LICENSE.avifenc.*.txt, PATENTS.avifenc.aom.txt and
+  README.avifenc.libjpeg-turbo.ijg.txt
 
 cjxl 0.13.0 (libjxl) - BSD-3-Clause
   Copyright (c) the JPEG XL Project Authors. All rights reserved.

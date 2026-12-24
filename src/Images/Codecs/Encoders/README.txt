@@ -13,9 +13,12 @@ Expected app-local layout:
   Codecs\Encoders\cwebp.exe
   Codecs\Encoders\avifenc.exe
   Codecs\Encoders\cjxl.exe
-  Codecs\Encoders\LICENSE.*.txt
+  Codecs\Encoders\LICENSE.*.txt, PATENTS.*.txt, README.*.txt
   Codecs\Encoders\PROVENANCE.md
   Codecs\Encoders\encoders.json
+
+oxipng and avifenc need the Microsoft Visual C++ 2015-2022 runtime
+(vcruntime140.dll); without it export says so and names the runtime.
 
 Do not commit the binaries, licence copies or PROVENANCE.md; only this file and
 encoders.json are tracked. encoders.json records each pinned release, artifact

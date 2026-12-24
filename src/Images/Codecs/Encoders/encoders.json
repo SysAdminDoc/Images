@@ -15,7 +15,8 @@
       "executableSha256": "35ae3980ab831af64f4aecc98f69b81bfa146fa750a61d17ebbb12520128cbc8",
       "versionArgument": "--version",
       "purl": "pkg:github/oxipng/oxipng@v10.2.1",
-      "links": "Statically links libdeflate (MIT) and zopfli (Apache-2.0). Needs the Microsoft Visual C++ 2015-2022 runtime (vcruntime140.dll).",
+      "links": "Statically links libdeflate 1.26 (MIT) through the libdeflate-sys and libdeflater 1.26.0 crates (Apache-2.0), and zopfli 0.8.3 (Apache-2.0). The crate versions are the ones in the v10.2.1 Cargo.lock.",
+      "needs": "Microsoft Visual C++ 2015-2022 runtime (vcruntime140.dll)",
       "licenseFiles": [
         {
           "artifact": "https://github.com/oxipng/oxipng/releases/download/v10.2.1/oxipng-10.2.1-x86_64-pc-windows-msvc.zip",
@@ -23,7 +24,11 @@
           "pathInArtifact": "oxipng-10.2.1-x86_64-pc-windows-msvc/LICENSE.txt",
           "stagedAs": "LICENSE.oxipng.txt",
           "sha256": "1bc9688d785fa50345f803824ddde000bdabedda9d1803dc41a1fedd81f784fc"
-        }
+        },
+        { "artifact": "https://static.crates.io/crates/libdeflate-sys/libdeflate-sys-1.26.0.crate", "artifactSha256": "6949d73714ba8c32d2757405b89c94e427f64f078a4041debe07e1b8e9e850e9", "pathInArtifact": "libdeflate-sys-1.26.0/libdeflate/COPYING", "stagedAs": "LICENSE.oxipng.libdeflate.txt", "sha256": "4ad69099cb4374836fd27583d9991e2838cd86b6e4666ab26b2d32582c91e73a", "note": "The libdeflate C library's licence, from the copy of libdeflate 1.26 that the libdeflate-sys crate builds." },
+        { "artifact": "https://static.crates.io/crates/libdeflate-sys/libdeflate-sys-1.26.0.crate", "artifactSha256": "6949d73714ba8c32d2757405b89c94e427f64f078a4041debe07e1b8e9e850e9", "pathInArtifact": "libdeflate-sys-1.26.0/LICENSE", "stagedAs": "LICENSE.oxipng.libdeflate-sys.txt", "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2" },
+        { "artifact": "https://static.crates.io/crates/libdeflater/libdeflater-1.26.0.crate", "artifactSha256": "0b72b274104f747cb65358c918e38c6cd4a69937937a36c8ad3cfd516c9c471e", "pathInArtifact": "libdeflater-1.26.0/LICENSE", "stagedAs": "LICENSE.oxipng.libdeflater.txt", "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2" },
+        { "artifact": "https://static.crates.io/crates/zopfli/zopfli-0.8.3.crate", "artifactSha256": "f05cd8797d63865425ff89b5c4a48804f35ba0ce8d125800027ad6017d2b5249", "pathInArtifact": "zopfli-0.8.3/COPYING", "stagedAs": "LICENSE.oxipng.zopfli.txt", "sha256": "018b1cb87efdf7a04c2fcc13d57ed63f62149113fb207b27ea13430d64f13513" }
       ]
     },
     {
@@ -66,7 +71,8 @@
       "executableSha256": "42312321ed9f715987cb3623292eaedc778970b45efb9b1de62ce795f61991a0",
       "versionArgument": "--version",
       "purl": "pkg:github/AOMediaCodec/libavif@v1.4.2",
-      "links": "Statically links the aom 3.14.1 encoder (BSD-2-Clause with the AOMedia Patent License 1.0), the dav1d 1.5.3 decoder (BSD-2-Clause) and libyuv (BSD-3-Clause), and embeds zlib 1.3.2 (Zlib) and libxml2 (MIT). It reads PNG and JPEG input. Needs the Microsoft Visual C++ 2015-2022 runtime (vcruntime140.dll).",
+      "links": "Statically links the aom 3.14.1 encoder (BSD-2-Clause with the AOMedia Patent License 1.0), the dav1d 1.5.3 decoder (BSD-2-Clause), libyuv (BSD-3-Clause) and libsharpyuv (BSD-3-Clause), and reads PNG and JPEG input through libpng 1.6.58 (libpng-2.0), libjpeg-turbo 3.1.4.1 (IJG, BSD-3-Clause and Zlib) and zlib 1.3.2 (Zlib).",
+      "needs": "Microsoft Visual C++ 2015-2022 runtime (vcruntime140.dll)",
       "licenseFiles": [
         {
           "artifact": "https://github.com/AOMediaCodec/libavif/archive/refs/tags/v1.4.2.zip",
@@ -75,7 +81,15 @@
           "stagedAs": "LICENSE.libavif.txt",
           "sha256": "165abf92cc04b39e80d29cadea7a6a7e8fddf59407d4ad2616507a7ebe8216f9",
           "note": "The Windows artifact carries no licence file. This is the LICENSE of the v1.4.2 source archive; it covers libavif, the dav1d-derived OBU parser and libyuv, not aom."
-        }
+        },
+        { "artifact": "https://storage.googleapis.com/aom-releases/libaom-3.14.1.tar.gz", "artifactSha256": "44bf90dbd23e734d50e70a8c41c285193922938bd0d3bc2ee56764d181d55ef5", "pathInArtifact": "libaom-3.14.1/LICENSE", "stagedAs": "LICENSE.avifenc.aom.txt", "sha256": "4764a286d8b2faeaf42f4418e7d7a28d58fc8fd4d00a3d0a7f44b0a4099de7f2", "note": "aom publishes no checksum for this archive; both files match the v3.14.1 tag on aomedia.googlesource.com." },
+        { "artifact": "https://storage.googleapis.com/aom-releases/libaom-3.14.1.tar.gz", "artifactSha256": "44bf90dbd23e734d50e70a8c41c285193922938bd0d3bc2ee56764d181d55ef5", "pathInArtifact": "libaom-3.14.1/PATENTS", "stagedAs": "PATENTS.avifenc.aom.txt", "sha256": "661fb8e504744e95587b556b94a58343448300606a41bea8c7a9b97125696e61" },
+        { "artifact": "https://downloads.videolan.org/pub/videolan/dav1d/1.5.3/dav1d-1.5.3.tar.xz", "artifactSha256": "732010aa5ef461fa93355ed2c6c5fedb48ddc4b74e697eaabe8907eaeb943011", "pathInArtifact": "dav1d-1.5.3/COPYING", "stagedAs": "LICENSE.avifenc.dav1d.txt", "sha256": "dd92c3c2247c5651606fc23a5e2d6a1ebc5ace9a3e49cbde0e12f05ad1cb1ee5" },
+        { "artifact": "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.4.1/libjpeg-turbo-3.1.4.1.tar.gz", "artifactSha256": "ecae8008e2cc9ade2f2c1bb9d5e6d4fb73e7c433866a056bd82980741571a022", "pathInArtifact": "libjpeg-turbo-3.1.4.1/LICENSE.md", "stagedAs": "LICENSE.avifenc.libjpeg-turbo.txt", "sha256": "e10114e6e40f3d0311c401ca25245ac5ef459a43c20f976fd63f03e816f5741f" },
+        { "artifact": "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.4.1/libjpeg-turbo-3.1.4.1.tar.gz", "artifactSha256": "ecae8008e2cc9ade2f2c1bb9d5e6d4fb73e7c433866a056bd82980741571a022", "pathInArtifact": "libjpeg-turbo-3.1.4.1/README.ijg", "stagedAs": "README.avifenc.libjpeg-turbo.ijg.txt", "sha256": "75815e3bf6484201a3c3d17a1bbf10f2e8e3237f84df10a2357ea896db2a81d6", "note": "LICENSE.md defers to this file for the IJG licence text." },
+        { "artifact": "https://github.com/pnggroup/libpng/archive/refs/tags/v1.6.58.zip", "artifactSha256": "ad8fc23d75a76f352989bbec9e905bdfe8f2d2e77b32e4f2070a4bb1849802ee", "pathInArtifact": "libpng-1.6.58/LICENSE", "stagedAs": "LICENSE.avifenc.libpng.txt", "sha256": "bdb0a645ea18c60507d0368379b1ac5474b92255fcc2d115e07486a7672ba526" },
+        { "artifact": "https://github.com/madler/zlib/releases/download/v1.3.2/zlib132.zip", "artifactSha256": "e8bf55f3017aa181690990cb58a994e77885da140609fc8f94abe9b65d2cae28", "pathInArtifact": "zlib-1.3.2/LICENSE", "stagedAs": "LICENSE.avifenc.zlib.txt", "sha256": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2" },
+        { "artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.libwebp", "stagedAs": "LICENSE.avifenc.libsharpyuv.txt", "sha256": "050b5ba2c8eb0bd3b996e12ef79312a1c62237f2de1b3c609843f00bb74744f3", "note": "libsharpyuv is part of libwebp, so its licence is libwebp's COPYING and PATENTS, the same text cwebp stages." }
       ]
     },
     {

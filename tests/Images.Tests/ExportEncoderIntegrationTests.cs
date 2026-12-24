@@ -229,6 +229,22 @@ public sealed class ExportEncoderIntegrationTests
         Assert.Equal(Rgb(expected), Rgb(written));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Encode_WithTheStagedCwebp_KeepsTheSourceColourProfile(bool lossless)
+    {
+        var status = ExportEncoderRuntime.Inspect(ExportEncoderKind.Cwebp);
+        Assert.SkipUnless(status.Available, "cwebp isn't staged in this checkout.");
+        using var image = ExportEncoderServiceTests.SolidImage(16, 12);
+        image.SetProfile(ColorProfiles.AdobeRGB1998);
+
+        var bytes = ExportEncoderService.Encode(image, status, new ExportEncoderSettings(WebPLossless: lossless), 82);
+
+        using var written = new MagickImage(bytes);
+        Assert.Equal(ColorProfiles.AdobeRGB1998.ToByteArray(), written.GetColorProfile()?.ToByteArray());
+    }
+
     [Fact]
     public void SystemInfo_ForEachStagedEncoder_ShowsThePinnedVersion()
     {

@@ -4,11 +4,23 @@ param(
     [string] $InstalledDir,
     [string] $LogDir = (Join-Path (Get-Location) "release-diagnostics"),
     [string] $ExpectedJpegTranSha256 = "2000c205ed99fe2409e42a6cb87c19d88e33e516d5d40ff11bb19b7830e3ee33",
+    [string] $PinsPath = "",
     [switch] $RequireGhostscript,
-    [switch] $RequireJpegTran
+    [switch] $RequireJpegTran,
+    # Fail unless every pinned export encoder is staged and matches its pin.
+    [switch] $RequireEncoders
 )
 
 $ErrorActionPreference = "Stop"
+
+# $PSScriptRoot is still empty while Windows PowerShell binds param() defaults.
+if ([string]::IsNullOrWhiteSpace($PinsPath)) {
+    $PinsPath = Join-Path $PSScriptRoot "..\src\Images\Codecs\Encoders\encoders.json"
+}
+$encoderNames = @((Get-Content -Raw -LiteralPath $PinsPath | ConvertFrom-Json).encoders | ForEach-Object { $_.name })
+if ($encoderNames.Count -eq 0) {
+    throw "No export encoders are pinned in $PinsPath."
+}
 
 function Assert-Contains {
     param(
@@ -86,6 +98,16 @@ function Test-DiagnosticDirectory {
     Assert-Contains $codecReport "jpegtran" "$Label --codec-report"
     Assert-Contains $codecReport "Magick security policy: enforced" "$Label --codec-report"
     Assert-Contains $codecReport "Magick blocked write targets: .*\.svg" "$Label --codec-report"
+
+    foreach ($name in $encoderNames) {
+        $escaped = [regex]::Escape($name)
+        Assert-Contains $systemInfo "(?m)^- ${escaped}:\s+(available for|not staged;|hash mismatch|unreadable)" "$Label --system-info"
+        Assert-Contains $codecReport "(?m)^- ${escaped}: (available for|not staged;|hash mismatch|unreadable)" "$Label --codec-report"
+        if ($RequireEncoders) {
+            Assert-Contains $systemInfo "(?m)^- ${escaped}:\s+available for" "$Label --system-info"
+            Assert-Contains $codecReport "(?m)^- ${escaped}: available for" "$Label --codec-report"
+        }
+    }
 
     if ($RequireGhostscript) {
         Assert-Contains $systemInfo "Ghostscript:\s+available" "$Label --system-info"

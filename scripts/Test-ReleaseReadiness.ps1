@@ -449,6 +449,9 @@ if (-not $SkipReleaseDiagnostics) {
         if ($RequireJpegTran) {
             $diagnosticsArgs["RequireJpegTran"] = $true
         }
+        if ($RequireEncoders) {
+            $diagnosticsArgs["RequireEncoders"] = $true
+        }
 
         & $diagnosticsScript @diagnosticsArgs
     } else {

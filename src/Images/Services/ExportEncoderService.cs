@@ -50,6 +50,8 @@ internal static class ExportEncoderService
 {
     internal const int EncodeTimeoutMilliseconds = 120_000;
 
+    private const int StatusDllNotFound = unchecked((int)0xC0000135);
+
     internal static IReadOnlyList<string> BuildArguments(
         ExportEncoderKind kind,
         ExportEncoderSettings settings,
@@ -67,10 +69,11 @@ internal static class ExportEncoderService
         {
             ExportEncoderKind.Oxipng =>
                 ["-o", Text(settings.PngOptimizationLevel), "--quiet", "--out", outputPath, "--", inputPath],
+            // cwebp drops every profile unless asked; Magick.NET writes the source ICC profile into input.png.
             ExportEncoderKind.Cwebp when settings.WebPLossless =>
-                ["-lossless", "-q", q, "-m", Text(settings.WebPEffort), "-mt", "-quiet", "-o", outputPath, "--", inputPath],
+                ["-lossless", "-q", q, "-m", Text(settings.WebPEffort), "-mt", "-metadata", "icc", "-quiet", "-o", outputPath, "--", inputPath],
             ExportEncoderKind.Cwebp =>
-                ["-q", q, "-m", Text(settings.WebPEffort), "-mt", "-quiet", "-o", outputPath, "--", inputPath],
+                ["-q", q, "-m", Text(settings.WebPEffort), "-mt", "-metadata", "icc", "-quiet", "-o", outputPath, "--", inputPath],
             // Lossless sets 4:4:4 and quality 100 itself.
             ExportEncoderKind.Avifenc when settings.AvifLossless =>
                 ["-l", "-s", Text(settings.AvifSpeed), "-o", outputPath, "--", inputPath],
@@ -129,6 +132,13 @@ internal static class ExportEncoderService
                 throw new InvalidOperationException($"{name} printed more than the 4 MiB output limit and was stopped.");
             if (result.Status == BoundedProcessStatus.StartFailed)
                 throw new InvalidOperationException($"{name} could not start.");
+            // Windows ends a process whose DLLs it cannot find before the encoder prints anything.
+            if (result.ExitCode == StatusDllNotFound)
+            {
+                throw new InvalidOperationException(encoder.Pin.Needs is { Length: > 0 } needs
+                    ? $"{name} could not start because the {needs} is not installed."
+                    : $"{name} could not start because a library it needs is missing (exit code 0xC0000135).");
+            }
             if (result.ExitCode != 0)
             {
                 var detail = FirstLine(result.StandardError, result.StandardOutput);

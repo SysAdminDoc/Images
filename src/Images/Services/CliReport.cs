@@ -285,15 +285,7 @@ public static class CliReport
         foreach (var encoder in encoders)
         {
             var pin = encoder.Pin;
-            var fallback = $"{pin.Format} export uses Magick.NET";
-            var state = encoder.HashState switch
-            {
-                ExportEncoderHashState.Matches => $"available for {pin.Format} export",
-                ExportEncoderHashState.Mismatch => $"hash mismatch, not used; {fallback}",
-                ExportEncoderHashState.Unreadable => $"unreadable, not used; {fallback}",
-                _ => $"not staged; {fallback}",
-            };
-            AppendRuntimeLine(sb, pin.Name, state);
+            AppendRuntimeLine(sb, pin.Name, encoder.StateText);
             if (encoder.ExecutablePath is null)
                 continue;
 

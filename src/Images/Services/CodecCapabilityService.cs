@@ -532,6 +532,12 @@ public static class CodecCapabilityService
             sb.AppendLine($"- c2patool version: {provenance.C2paToolVersion}");
         if (provenance.C2paToolSha256 is not null)
             sb.AppendLine($"- c2patool SHA-256: {provenance.C2paToolSha256}");
+        foreach (var encoder in ExportEncoderRuntime.InspectAll(readVersions: false))
+        {
+            sb.AppendLine($"- {encoder.Pin.Name}: {encoder.StateText}");
+            if (encoder.Sha256 is not null)
+                sb.AppendLine($"- {encoder.Pin.Name} SHA-256: {encoder.Sha256}");
+        }
         sb.AppendLine($"- JXL WIC codec: {(IsJxlWicAvailable() ? "installed (native decode preferred)" : "not installed (Magick.NET fallback)")}");
         sb.AppendLine($"- OS build: {provenance.OsBuild ?? "unknown"}");
         sb.AppendLine($"- WindowsCodecs.dll: {provenance.WindowsCodecsVersion?.ToString() ?? "unknown"}");

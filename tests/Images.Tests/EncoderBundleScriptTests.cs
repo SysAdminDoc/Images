@@ -1,5 +1,8 @@
 using System.Diagnostics;
+using System.Formats.Tar;
 using System.IO;
+using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace Images.Tests;
@@ -100,6 +103,146 @@ public sealed class EncoderBundleScriptTests
         }
     }
 
+    [Theory]
+    [InlineData("oxipng", "LICENSE.oxipng.txt", "LICENSE.oxipng.libdeflate.txt", "LICENSE.oxipng.libdeflate-sys.txt",
+        "LICENSE.oxipng.libdeflater.txt", "LICENSE.oxipng.zopfli.txt")]
+    [InlineData("cwebp", "LICENSE.libwebp.txt")]
+    [InlineData("avifenc", "LICENSE.libavif.txt", "LICENSE.avifenc.aom.txt", "PATENTS.avifenc.aom.txt", "LICENSE.avifenc.dav1d.txt",
+        "LICENSE.avifenc.libjpeg-turbo.txt", "README.avifenc.libjpeg-turbo.ijg.txt", "LICENSE.avifenc.libpng.txt",
+        "LICENSE.avifenc.zlib.txt", "LICENSE.avifenc.libsharpyuv.txt")]
+    public void Pins_StageTheLicenceOfEveryLibraryAnEncoderLinks(string encoder, params string[] stagedAs)
+    {
+        var pin = TrackedPins().Single(item => item.GetProperty("name").GetString() == encoder);
+        var licences = pin.GetProperty("licenseFiles").EnumerateArray().ToList();
+
+        Assert.Equal(stagedAs, licences.Select(licence => licence.GetProperty("stagedAs").GetString()));
+        Assert.All(licences, licence =>
+        {
+            Assert.StartsWith("https://", licence.GetProperty("artifact").GetString(), StringComparison.Ordinal);
+            Assert.Matches("^[0-9a-f]{64}$", licence.GetProperty("artifactSha256").GetString());
+            Assert.Matches("^[0-9a-f]{64}$", licence.GetProperty("sha256").GetString());
+        });
+    }
+
+    [Fact]
+    public void Pins_StageEachLicenceUnderItsOwnName_AndAvifencDoesNotClaimLibxml2()
+    {
+        var pins = TrackedPins();
+        var names = pins.SelectMany(pin => pin.GetProperty("licenseFiles").EnumerateArray())
+            .Select(licence => licence.GetProperty("stagedAs").GetString())
+            .ToList();
+        var avifenc = pins.Single(pin => pin.GetProperty("name").GetString() == "avifenc").GetProperty("links").GetString();
+
+        Assert.Equal(names.Count, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.DoesNotContain("libxml2", avifenc, StringComparison.Ordinal);
+        foreach (var library in new[] { "aom 3.14.1", "dav1d 1.5.3", "libyuv", "libsharpyuv", "libjpeg-turbo 3.1.4.1", "libpng 1.6.58", "zlib 1.3.2" })
+            Assert.Contains(library, avifenc, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Stage_TakesTheEncoderAndALicenceOutOfTarArchives()
+    {
+        using var temp = TestDirectory.Create();
+        var source = Directory.CreateDirectory(Path.Combine(temp.Path, "source")).FullName;
+        var bundle = Path.Combine(temp.Path, "Encoders");
+        var exe = "pinned test oxipng"u8.ToArray();
+        var licence = "zopfli Apache-2.0 licence"u8.ToArray();
+        // Archives found through -Source are matched by hash, so their names say nothing about their format.
+        var release = Path.Combine(source, "release.download");
+        var crate = Path.Combine(source, "zopfli-0.8.3.crate");
+        WriteTarGz(release, "oxipng-10.2.1/oxipng.exe", exe);
+        WriteTarGz(crate, "zopfli-0.8.3/COPYING", licence);
+        var pins = Path.Combine(temp.Path, "encoders.json");
+        await File.WriteAllTextAsync(pins, JsonSerializer.Serialize(new
+        {
+            encoders = new[]
+            {
+                new
+                {
+                    name = "oxipng",
+                    format = "PNG",
+                    extension = ".png",
+                    version = "10.2.1",
+                    license = "MIT",
+                    artifact = "https://example.invalid/oxipng.tar.gz",
+                    artifactSha256 = ExportEncoderRuntimeTests.Sha256Of(release),
+                    executable = "oxipng.exe",
+                    executableInArtifact = "oxipng-10.2.1/oxipng.exe",
+                    executableSha256 = Sha256(exe),
+                    versionArgument = "--version",
+                    licenseFiles = new[]
+                    {
+                        new
+                        {
+                            artifact = "https://example.invalid/zopfli-0.8.3.crate",
+                            artifactSha256 = ExportEncoderRuntimeTests.Sha256Of(crate),
+                            pathInArtifact = "zopfli-0.8.3/COPYING",
+                            stagedAs = "LICENSE.oxipng.zopfli.txt",
+                            sha256 = Sha256(licence),
+                        },
+                    },
+                },
+            },
+        }));
+
+        var result = await RunScriptAsync("-Source", source, "-PinsPath", pins, "-Destination", bundle);
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.Equal(exe, await File.ReadAllBytesAsync(Path.Combine(bundle, "oxipng.exe")));
+        Assert.Equal(licence, await File.ReadAllBytesAsync(Path.Combine(bundle, "LICENSE.oxipng.zopfli.txt")));
+    }
+
+    [Fact]
+    public async Task ReleaseDiagnostics_ChecksEachEncoderLine_AndRequireEncodersPassesOnlyWhenAllAreStaged()
+    {
+        using var temp = TestDirectory.Create();
+        // The test output holds Images.exe, with whatever encoders the build copied beside it.
+        var app = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+        var encoders = Images.Services.ExportEncoderRuntime.InspectAll(readVersions: false);
+
+        var result = await RunPowerShellAsync(
+            Path.Combine(ExportEncoderRuntimeTests.RepositoryRoot(), "scripts", "Test-ReleaseDiagnostics.ps1"),
+            "-PortableDir", app, "-LogDir", temp.Path, "-RequireEncoders");
+
+        if (encoders.All(encoder => encoder.Available))
+        {
+            Assert.True(result.ExitCode == 0, result.Output);
+        }
+        else
+        {
+            Assert.NotEqual(0, result.ExitCode);
+            Assert.Contains("available for", result.Output, StringComparison.Ordinal);
+        }
+        var codecReport = await File.ReadAllTextAsync(Path.Combine(temp.Path, "portable-codec-report.txt"));
+        foreach (var encoder in encoders)
+            Assert.Contains($"- {encoder.Pin.Name}: {encoder.StateText}", codecReport, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ReleaseReadiness_PassesRequireEncodersToTheDiagnostics()
+    {
+        var readiness = File.ReadAllText(Path.Combine(ExportEncoderRuntimeTests.RepositoryRoot(), "scripts", "Test-ReleaseReadiness.ps1"));
+
+        Assert.Contains("$diagnosticsArgs[\"RequireEncoders\"] = $true", readiness, StringComparison.Ordinal);
+    }
+
+    private static List<JsonElement> TrackedPins()
+    {
+        var json = File.ReadAllText(Path.Combine(ExportEncoderRuntimeTests.RepositoryRoot(), "src", "Images", "Codecs", "Encoders", "encoders.json"));
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.GetProperty("encoders").EnumerateArray().Select(pin => pin.Clone()).ToList();
+    }
+
+    private static void WriteTarGz(string path, string entryName, byte[] contents)
+    {
+        using var file = File.Create(path);
+        using var gzip = new GZipStream(file, CompressionLevel.Fastest);
+        using var tar = new TarWriter(gzip, TarEntryFormat.Ustar);
+        tar.WriteEntry(new UstarTarEntry(TarEntryType.RegularFile, entryName) { DataStream = new MemoryStream(contents) });
+    }
+
+    private static string Sha256(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
     private static async Task<string> WritePinsAsync(string folder, string exeSha256, string licenseSha256)
     {
         var path = Path.Combine(folder, "encoders.json");
@@ -125,7 +268,10 @@ public sealed class EncoderBundleScriptTests
         return path;
     }
 
-    private static async Task<ProcessResult> RunScriptAsync(params string[] arguments)
+    private static Task<ProcessResult> RunScriptAsync(params string[] arguments)
+        => RunPowerShellAsync(Path.Combine(ExportEncoderRuntimeTests.RepositoryRoot(), "scripts", "Prepare-EncoderBundle.ps1"), arguments);
+
+    private static async Task<ProcessResult> RunPowerShellAsync(string script, params string[] arguments)
     {
         var start = new ProcessStartInfo
         {
@@ -138,7 +284,7 @@ public sealed class EncoderBundleScriptTests
         start.ArgumentList.Add("-ExecutionPolicy");
         start.ArgumentList.Add("Bypass");
         start.ArgumentList.Add("-File");
-        start.ArgumentList.Add(Path.Combine(ExportEncoderRuntimeTests.RepositoryRoot(), "scripts", "Prepare-EncoderBundle.ps1"));
+        start.ArgumentList.Add(script);
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
 

@@ -108,6 +108,15 @@ public sealed class CodecCapabilityServiceTests
         Assert.Contains("Magick blocked write targets", report, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void BuildClipboardReport_ListsEveryExportEncoder()
+    {
+        var report = CodecCapabilityService.BuildClipboardReport();
+
+        foreach (var pin in ExportEncoderRuntime.Pins)
+            Assert.Matches($@"(?m)^- {pin.Name}: (available for {pin.Format} export|not staged; {pin.Format} export uses Magick\.NET)\r?$", report);
+    }
+
     private static CodecCapabilityService.RuntimeProvenance ReadyProvenance()
         => new(
             AppVersion: "Images 0.2.15",

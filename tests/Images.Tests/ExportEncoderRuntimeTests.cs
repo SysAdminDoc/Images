@@ -24,6 +24,18 @@ public sealed class ExportEncoderRuntimeTests
         Assert.Equal(trackedHashes, pins.Select(pin => pin.ExecutableSha256));
     }
 
+    [Fact]
+    public void Pins_NameTheRuntimeAnEncoderNeeds()
+    {
+        const string visualCpp = "Microsoft Visual C++ 2015-2022 runtime (vcruntime140.dll)";
+        var needs = ExportEncoderRuntime.Pins.ToDictionary(pin => pin.Kind, pin => pin.Needs);
+
+        Assert.Equal(visualCpp, needs[ExportEncoderKind.Oxipng]);
+        Assert.Equal(visualCpp, needs[ExportEncoderKind.Avifenc]);
+        Assert.Null(needs[ExportEncoderKind.Cwebp]);
+        Assert.Null(needs[ExportEncoderKind.Cjxl]);
+    }
+
     [Theory]
     [InlineData(".png", ExportEncoderKind.Oxipng)]
     [InlineData(".PNG", ExportEncoderKind.Oxipng)]

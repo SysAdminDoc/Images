@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- WebP files written through the optional cwebp encoder now keep the picture's colour profile. When an optional encoder can't start because the Microsoft Visual C++ runtime is missing, export now names that runtime. The encoder bundle now carries the licence text of every library each encoder contains, and the codec report lists every encoder.
 - Whole-slide images (Aperio, Hamamatsu, Leica, MIRAX, Philips, Sakura, Ventana) can be opened as an opt-in Lab Pack: turn on Settings, Advanced, Open whole-slide images, and stage OpenSlide with scripts/Prepare-OpenSlideBundle.ps1. Slides are read tile by tile in the thumbnail decoder's separate process, so a bad slide can't take the viewer down.
 - Metadata templates: save creator, copyright, credit and contact details once in the details panel, then write them to the open photo or the whole folder in one step. JPEGs get the values in their own XMP and IPTC data with everything else copied byte for byte; other files get an XMP sidecar. Each file is backed up first, the whole apply is one Undo in the Recovery Center, and values a photo already has stay unless the template says to replace them.
 - `{date}` in macro and batch rename patterns now means the day the photo was taken (from EXIF), falling back to the file's modified date when there's none.

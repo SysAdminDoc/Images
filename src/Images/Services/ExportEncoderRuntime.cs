@@ -32,7 +32,8 @@ public sealed record ExportEncoderPin(
     string License,
     string Executable,
     string ExecutableSha256,
-    string VersionArgument);
+    string VersionArgument,
+    string? Needs = null);
 
 public sealed record ExportEncoderStatus(
     ExportEncoderPin Pin,
@@ -43,6 +44,22 @@ public sealed record ExportEncoderStatus(
 {
     /// <summary>Staged and byte-for-byte the pinned release, so export may run it.</summary>
     public bool Available => HashState == ExportEncoderHashState.Matches && ExecutablePath is not null;
+
+    /// <summary>One line for the diagnostics reports, which the release gate checks.</summary>
+    public string StateText
+    {
+        get
+        {
+            var fallback = $"{Pin.Format} export uses Magick.NET";
+            return HashState switch
+            {
+                ExportEncoderHashState.Matches => $"available for {Pin.Format} export",
+                ExportEncoderHashState.Mismatch => $"hash mismatch, not used; {fallback}",
+                ExportEncoderHashState.Unreadable => $"unreadable, not used; {fallback}",
+                _ => $"not staged; {fallback}",
+            };
+        }
+    }
 }
 
 /// <summary>
@@ -131,7 +148,8 @@ public static class ExportEncoderRuntime
                 License: encoder.GetProperty("license").GetString() ?? "",
                 Executable: encoder.GetProperty("executable").GetString() ?? "",
                 ExecutableSha256: (encoder.GetProperty("executableSha256").GetString() ?? "").ToLowerInvariant(),
-                VersionArgument: encoder.GetProperty("versionArgument").GetString() ?? "--version"));
+                VersionArgument: encoder.GetProperty("versionArgument").GetString() ?? "--version",
+                Needs: encoder.TryGetProperty("needs", out var needs) ? needs.GetString() : null));
         }
 
         return pins;

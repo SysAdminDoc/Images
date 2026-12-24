@@ -10,6 +10,7 @@ public sealed class ExportEncoderServiceTests
 {
     private const string Input = @"C:\Users\Some One\Pictures\in & out; copy.png";
     private const string Output = @"D:\Exports\New folder (2)\out file.webp";
+    private const int DllNotFound = unchecked((int)0xC0000135);
 
     [Fact]
     public void BuildArguments_Oxipng_PassesTheLevelAndEachPathAsOneArgument()
@@ -32,8 +33,8 @@ public sealed class ExportEncoderServiceTests
         var lossless = ExportEncoderService.BuildArguments(
             ExportEncoderKind.Cwebp, new ExportEncoderSettings(WebPLossless: true, WebPEffort: 1), quality: 70, Input, Output);
 
-        Assert.Equal(["-q", "82", "-m", "6", "-mt", "-quiet", "-o", Output, "--", Input], lossy);
-        Assert.Equal(["-lossless", "-q", "70", "-m", "1", "-mt", "-quiet", "-o", Output, "--", Input], lossless);
+        Assert.Equal(["-q", "82", "-m", "6", "-mt", "-metadata", "icc", "-quiet", "-o", Output, "--", Input], lossy);
+        Assert.Equal(["-lossless", "-q", "70", "-m", "1", "-mt", "-metadata", "icc", "-quiet", "-o", Output, "--", Input], lossless);
     }
 
     [Fact]
@@ -117,7 +118,7 @@ public sealed class ExportEncoderServiceTests
         var error = Assert.Throws<InvalidOperationException>(() => ExportEncoderService.Encode(
             image, encoder, ExportEncoderSettings.Default, 82, (_, arguments, _) =>
             {
-                outputSeen = arguments[7];
+                outputSeen = arguments.SkipWhile(argument => argument != "-o").ElementAt(1);
                 File.WriteAllBytes(outputSeen, "RIFF"u8.ToArray());
                 return new BoundedProcessResult(BoundedProcessStatus.TimedOut, null, "", "");
             }));
@@ -140,6 +141,36 @@ public sealed class ExportEncoderServiceTests
                 new BoundedProcessResult(BoundedProcessStatus.Completed, 1, "", "\r\nERROR: Failed to encode image\r\nmore")));
 
         Assert.Equal("avifenc exited with code 1: ERROR: Failed to encode image", error.Message);
+    }
+
+    [Fact]
+    public void Encode_WhenTheVisualCppRuntimeIsMissing_NamesIt()
+    {
+        using var temp = TestDirectory.Create();
+        var encoder = StagedEncoder(temp.Path, ExportEncoderKind.Avifenc);
+
+        using var image = SolidImage(3, 2);
+        var error = Assert.Throws<InvalidOperationException>(() => ExportEncoderService.Encode(
+            image, encoder, ExportEncoderSettings.Default, 72, (_, _, _) =>
+                new BoundedProcessResult(BoundedProcessStatus.Completed, DllNotFound, "", "")));
+
+        Assert.Equal(
+            "avifenc could not start because the Microsoft Visual C++ 2015-2022 runtime (vcruntime140.dll) is not installed.",
+            error.Message);
+    }
+
+    [Fact]
+    public void Encode_WhenAnEncoderWithNoRuntimeMissesALibrary_SaysSo()
+    {
+        using var temp = TestDirectory.Create();
+        var encoder = StagedEncoder(temp.Path, ExportEncoderKind.Cjxl);
+
+        using var image = SolidImage(3, 2);
+        var error = Assert.Throws<InvalidOperationException>(() => ExportEncoderService.Encode(
+            image, encoder, ExportEncoderSettings.Default, 90, (_, _, _) =>
+                new BoundedProcessResult(BoundedProcessStatus.Completed, DllNotFound, "", "")));
+
+        Assert.Equal("cjxl could not start because a library it needs is missing (exit code 0xC0000135).", error.Message);
     }
 
     [Fact]
