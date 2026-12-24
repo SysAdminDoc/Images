@@ -4636,6 +4636,12 @@ Details written to:
   <data name="ListenMode_StartedToast" xml:space="preserve">
     <value>Listen mode active on port {0}. Use the toolbar tooltip for the session token.</value>
   </data>
+  <data name="ListenMode_PortBusyToast" xml:space="preserve">
+    <value>Port {0} is already in use, so listen mode is off. Start Images with --listen and another port.</value>
+  </data>
+  <data name="StartupNativeLibraryMissingFormat" xml:space="preserve">
+    <value>Images can't start because {0} is missing or was blocked. Reinstall Images, or restore the file if your antivirus quarantined it. The details are in crash.log.</value>
+  </data>
 
   <!-- V30-33: slideshow -->
   <data name="Slideshow_Playing" xml:space="preserve">

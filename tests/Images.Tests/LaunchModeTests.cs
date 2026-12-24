@@ -74,6 +74,28 @@ public sealed class LaunchModeTests
     }
 
     [Fact]
+    public void AppDomainHandler_SkipsACrashTheDispatcherAlreadyReported()
+    {
+        var reported = new InvalidOperationException("boom");
+
+        Assert.False(Images.App.ShouldReportAppDomainException(reported, reported));
+        Assert.False(Images.App.ShouldReportAppDomainException(new System.Reflection.TargetInvocationException(reported), reported));
+        Assert.True(Images.App.ShouldReportAppDomainException(new InvalidOperationException("other"), reported));
+        Assert.True(Images.App.ShouldReportAppDomainException(reported, null));
+    }
+
+    [Fact]
+    public void MissingNativeFileName_FindsTheDllInTheExceptionChain()
+    {
+        var failure = new TypeInitializationException(
+            "ImageMagick.Environment",
+            new DllNotFoundException("Unable to load DLL 'Magick.Native-Q16-HDRI-x64.dll' or one of its dependencies."));
+
+        Assert.Equal("Magick.Native-Q16-HDRI-x64.dll", Images.App.MissingNativeFileName(failure));
+        Assert.Null(Images.App.MissingNativeFileName(new InvalidOperationException("no file here")));
+    }
+
+    [Fact]
     public void ReportDispatcherUnhandledException_ReturnsUnhandledAfterReportingCrash()
     {
         var exception = new InvalidOperationException("boom");

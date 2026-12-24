@@ -79,6 +79,32 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
+    public void StartListenMode_PortInUse_ToastsInsteadOfCrashing()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var blocker = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            blocker.Server.ExclusiveAddressUse = true;
+            blocker.Start();
+            try
+            {
+                var port = ((System.Net.IPEndPoint)blocker.LocalEndpoint).Port;
+                using var vm = new MainViewModel(CreateSettings(temp));
+
+                vm.StartListenMode(port);
+
+                Assert.False(vm.IsListening);
+                Assert.Contains(port.ToString(System.Globalization.CultureInfo.InvariantCulture), vm.ToastMessage);
+            }
+            finally
+            {
+                blocker.Stop();
+            }
+        });
+    }
+
+    [Fact]
     public void SetFolderSort_PersistsAndRestoresOnNewInstance()
     {
         RunOnSta(() =>

@@ -1413,6 +1413,8 @@ public static class Strings
     public static string ListenMode_PortLabel => Get(nameof(ListenMode_PortLabel));
     public static string ListenMode_Tooltip => Get(nameof(ListenMode_Tooltip));
     public static string ListenMode_StartedToast => Get(nameof(ListenMode_StartedToast));
+    public static string ListenMode_PortBusyToast => Get(nameof(ListenMode_PortBusyToast));
+    public static string StartupNativeLibraryMissingFormat => Get(nameof(StartupNativeLibraryMissingFormat));
 
     // ---- Slideshow (V30-33) ----
     public static string Slideshow_Playing => Get(nameof(Slideshow_Playing));

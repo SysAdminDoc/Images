@@ -1607,7 +1607,20 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         _listenService = new ListenService(
             path => _uiDispatcher.BeginInvoke(() => OpenFile(path)));
-        _listenService.Start(port);
+        try
+        {
+            _listenService.Start(port);
+        }
+        catch (System.Net.Sockets.SocketException ex)
+        {
+            // Another program holds the port. Say so and carry on; files passed with it still open.
+            _log.LogWarning(ex, "Listen mode could not bind port {Port}", port);
+            _listenService.Dispose();
+            _listenService = null;
+            Toast(Strings.Format(nameof(Strings.ListenMode_PortBusyToast), port));
+            return;
+        }
+
         ListenPort = _listenService.Port;
         IsListening = true;
 

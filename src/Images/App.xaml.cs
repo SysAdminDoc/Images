@@ -84,7 +84,72 @@ public partial class App : Application
         _log.LogInformation("Images {Version} starting — {Runtime} on {Os}",
             info.DisplayVersion, info.RuntimeDescription, info.OsDescription);
 
-        var codecStatus = CodecRuntime.Configure();
+        // V15-09 + V02-06 + V02-07: fatal-exception channels go through both the structured
+        // logger (for day-to-day diagnostics via Serilog rolling file) AND CrashLog (for the
+        // plain-text dump + minidump + user-facing "Copy details" dialog). CrashLog is the
+        // user-actionable surface; Log.For<App>() is the forensic surface.
+        DispatcherUnhandledException += (_, args) =>
+        {
+            // The runtime hands an unhandled dispatcher exception on to the AppDomain handler,
+            // which must not log and dump the same crash a second time.
+            _reportedCrash = args.Exception;
+            args.Handled = ReportDispatcherUnhandledException(
+                args.Exception,
+                ex => _log.LogCritical(ex, "DispatcherUnhandledException"),
+                ex => CrashLog.Append("DispatcherUnhandledException", ex),
+                CrashLog.TryWriteMiniDump,
+                CrashDialog.Show,
+                Log.Shutdown);
+        };
+
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            var ex = args.ExceptionObject as Exception;
+            if (!ShouldReportAppDomainException(ex, _reportedCrash))
+            {
+                Log.Shutdown();
+                return;
+            }
+
+            _log.LogCritical(ex, "AppDomain.UnhandledException (IsTerminating={IsTerminating})", args.IsTerminating);
+            CrashLog.Append("AppDomain.UnhandledException", ex, $"IsTerminating={args.IsTerminating}");
+            if (args.IsTerminating)
+            {
+                CrashLog.TryWriteMiniDump();
+                Log.Shutdown(); // flush Serilog buffers before the runtime tears us down
+            }
+        };
+
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            _log.LogError(args.Exception, "TaskScheduler.UnobservedTaskException");
+            CrashLog.Append("TaskScheduler.UnobservedTaskException", args.Exception);
+            args.SetObserved();
+        };
+
+        // Registered first so a failure loading the native codecs is reported. Antivirus sometimes
+        // quarantines that library; say which file instead of dying without a word.
+        CodecRuntimeStatus codecStatus;
+        try
+        {
+            codecStatus = CodecRuntime.Configure();
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or BadImageFormatException or TypeInitializationException or
+                                       FileNotFoundException or EntryPointNotFoundException)
+        {
+            var file = MissingNativeFileName(ex) ?? "Magick.Native";
+            _log.LogCritical(ex, "Codec runtime could not load {File}", file);
+            CrashLog.Append("CodecRuntime.Configure", ex, $"MissingFile={file}");
+            MessageBox.Show(
+                Strings.Format(nameof(Strings.StartupNativeLibraryMissingFormat), file),
+                "Images",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Log.Shutdown();
+            Shutdown(1);
+            return;
+        }
+
         _log.LogInformation("Codec runtime: {MagickStatus}; {DocumentStatus}; GhostscriptDirectory={GhostscriptDirectory}",
             codecStatus.MagickStatus,
             codecStatus.DocumentStatus,
@@ -110,40 +175,6 @@ public partial class App : Application
         _log.LogInformation("JPEG transform runtime: {Status}; Path={Path}",
             jpegTranStatus.StatusText,
             jpegTranStatus.ExecutablePath ?? "(none)");
-
-        // V15-09 + V02-06 + V02-07: fatal-exception channels go through both the structured
-        // logger (for day-to-day diagnostics via Serilog rolling file) AND CrashLog (for the
-        // plain-text dump + minidump + user-facing "Copy details" dialog). CrashLog is the
-        // user-actionable surface; Log.For<App>() is the forensic surface.
-        DispatcherUnhandledException += (_, args) =>
-        {
-            args.Handled = ReportDispatcherUnhandledException(
-                args.Exception,
-                ex => _log.LogCritical(ex, "DispatcherUnhandledException"),
-                ex => CrashLog.Append("DispatcherUnhandledException", ex),
-                CrashLog.TryWriteMiniDump,
-                CrashDialog.Show,
-                Log.Shutdown);
-        };
-
-        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
-        {
-            var ex = args.ExceptionObject as Exception;
-            _log.LogCritical(ex, "AppDomain.UnhandledException (IsTerminating={IsTerminating})", args.IsTerminating);
-            CrashLog.Append("AppDomain.UnhandledException", ex, $"IsTerminating={args.IsTerminating}");
-            if (args.IsTerminating)
-            {
-                CrashLog.TryWriteMiniDump();
-                Log.Shutdown(); // flush Serilog buffers before the runtime tears us down
-            }
-        };
-
-        TaskScheduler.UnobservedTaskException += (_, args) =>
-        {
-            _log.LogError(args.Exception, "TaskScheduler.UnobservedTaskException");
-            CrashLog.Append("TaskScheduler.UnobservedTaskException", args.Exception);
-            args.SetObserved();
-        };
 
         Exit += (_, _) =>
         {
@@ -298,6 +329,27 @@ public partial class App : Application
 
         resolved = full;
         return true;
+    }
+
+    private static Exception? _reportedCrash;
+
+    /// <summary>False when the dispatcher handler already reported this exception (or wraps it).</summary>
+    internal static bool ShouldReportAppDomainException(Exception? exception, Exception? alreadyReported)
+        => alreadyReported is null ||
+           exception is null ||
+           !(ReferenceEquals(exception, alreadyReported) || ReferenceEquals(exception.InnerException, alreadyReported));
+
+    /// <summary>The first "*.dll" named anywhere in the exception chain, or null.</summary>
+    internal static string? MissingNativeFileName(Exception exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(current.Message, @"[\w.\-]+\.dll", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (match.Success)
+                return match.Value;
+        }
+
+        return null;
     }
 
     internal static bool ReportDispatcherUnhandledException(
