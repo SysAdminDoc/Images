@@ -49,6 +49,29 @@ public sealed class ThumbnailCacheTests
         Assert.Equal(0, pixels[32 * stride + 56 * 4 + 3]);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void GenerateAndCache_Heic_UsesTheWindowsCodecFirst(bool windowsCodecPresent)
+    {
+        using var temp = TestDirectory.Create();
+        var source = temp.WriteFile("photo.heic", "heic bytes");
+        var magickReads = 0;
+        var cache = new ThumbnailCache(
+            Path.Combine(temp.Path, "thumbs"),
+            _ =>
+            {
+                magickReads++;
+                return new MagickImage(MagickColors.Blue, 8, 8);
+            },
+            (_, _) => windowsCodecPresent
+                ? System.Windows.Media.Imaging.BitmapSource.Create(4, 4, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, new byte[64], 16)
+                : null);
+
+        Assert.NotNull(cache.GenerateAndCache(source, TestContext.Current.CancellationToken));
+        Assert.Equal(windowsCodecPresent ? 0 : 1, magickReads);
+    }
+
     [Fact]
     public void GenerateAndCache_DecodesABrokenFileAgainOnlyAfterItChanges()
     {

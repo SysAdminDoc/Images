@@ -49,6 +49,13 @@ public sealed class ThumbnailCache
     private readonly long _capBytes;
     private readonly bool _isAvailable;
     private readonly Func<string, MagickImage> _readFirstFrame;
+    private readonly Func<string, int, BitmapSource?> _decodeWithWindows;
+    // The bundled libheif 1.23.6 has a use-after-free in grid-tile decoding, so these go to the
+    // Windows codec first, as the viewer does. Without the codec the bundled decoder still runs.
+    private static readonly HashSet<string> WindowsFirstExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".heic", ".heif", ".hif", ".avif"
+    };
     // Cache keys of files that didn't decode. A changed size or modified time gives a new key.
     private readonly ConcurrentDictionary<string, bool> _failedKeys = new(StringComparer.Ordinal);
     private readonly ILogger _log = Log.For<ThumbnailCache>();
@@ -75,8 +82,11 @@ public sealed class ThumbnailCache
     {
     }
 
-    internal ThumbnailCache(string root, Func<string, MagickImage> readFirstFrame)
-        : this(root, DefaultThumbSize, DefaultDiskCapBytes, isAvailable: true, readFirstFrame)
+    internal ThumbnailCache(
+        string root,
+        Func<string, MagickImage> readFirstFrame,
+        Func<string, int, BitmapSource?>? decodeWithWindows = null)
+        : this(root, DefaultThumbSize, DefaultDiskCapBytes, isAvailable: true, readFirstFrame, decodeWithWindows)
     {
     }
 
@@ -85,13 +95,15 @@ public sealed class ThumbnailCache
         int thumbSize,
         long diskCapBytes,
         bool isAvailable,
-        Func<string, MagickImage>? readFirstFrame = null)
+        Func<string, MagickImage>? readFirstFrame = null,
+        Func<string, int, BitmapSource?>? decodeWithWindows = null)
     {
         _root = root;
         _thumbSize = thumbSize;
         _capBytes = diskCapBytes;
         _isAvailable = isAvailable;
         _readFirstFrame = readFirstFrame ?? ReadFirstFrameForThumbnail;
+        _decodeWithWindows = decodeWithWindows ?? ImageLoader.TryLoadWicPreview;
     }
 
     /// <summary>
@@ -155,6 +167,13 @@ public sealed class ThumbnailCache
 
             CodecRuntime.Configure();
             ct.ThrowIfCancellationRequested();
+            if (WindowsFirstExtensions.Contains(Path.GetExtension(sourcePath)) &&
+                _decodeWithWindows(sourcePath, _thumbSize) is { } decoded)
+            {
+                using var fromWindows = ToThumbnailImage(decoded);
+                return Store(fromWindows, cachePath, sourcePath, ct);
+            }
+
             using var image = _readFirstFrame(sourcePath);
             ct.ThrowIfCancellationRequested();
             return Store(image, cachePath, sourcePath, ct);

@@ -41,7 +41,26 @@ public static class ToneMapService
                    bytes[24] > 8;
         }
 
+        if (HeifBitDepth.IsHeifExtension(normalized))
+        {
+            // The Windows codec draws an 8-bit HEIF or AVIF itself, so only a deeper file, or one
+            // whose depth can't be read, goes through the bundled decoder to look for HDR.
+            return HeifBitDepth.Read(bytes) is not { } depth || depth > 8;
+        }
+
         return CandidateExtensions.Contains(normalized);
+    }
+
+    /// <summary>
+    /// True when the Windows codec may decode the file first. HDR candidates skip it, because its
+    /// SDR surface can quantize extended samples, except an HEIF or AVIF that declares 8 bits.
+    /// </summary>
+    public static bool AllowsWindowsCodecFirst(ReadOnlySpan<byte> header, string extension)
+    {
+        var normalized = NormalizeExtension(extension);
+        if (!CandidateExtensions.Contains(normalized))
+            return true;
+        return HeifBitDepth.IsHeifExtension(normalized) && HeifBitDepth.Read(header) is <= 8;
     }
 
     public static bool IsHdrClass(IMagickImage<float> image, string extension)

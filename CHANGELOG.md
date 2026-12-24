@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- HEIC, HEIF and AVIF photos open and get thumbnails through the Windows codec when it's installed. The bundled decoder only steps in for 10-bit and 12-bit files or when Windows can't read one, which keeps a crafted HEIC in a folder away from a known flaw in it, and an ordinary photo is no longer decoded twice.
 - Thumbnails of PNG and WebP images with soft transparency no longer show a black background, jagged edges or white streaks in the gallery and filmstrip. Thumbnails cached by earlier versions are rebuilt once.
 - Support bundles now remove folder and file names that contain spaces, which used to leave part of the path behind. The crash dialog's Open GitHub issue button no longer puts your log path, Windows user name or error text in the web address. It copies the details to your clipboard so you can choose what to paste.
 - Renaming a photo to a name Windows keeps for a device, such as NUL, CON or COM1, is refused with a reason. On Windows 10 a rename like that made the photo vanish with nothing to undo. Macro renames and batch output names get the same check.

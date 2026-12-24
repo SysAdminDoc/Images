@@ -670,8 +670,9 @@ public static class ImageLoader
         try
         {
             // Primary: WIC via BitmapImage. HDR candidates skip WIC because its SDR surface can
-            // quantize extended samples before the HDRI tonemap sees them.
-            if (!bypassWicJpeg && !ToneMapService.IsCandidateExtension(Path.GetExtension(path)))
+            // quantize extended samples before the HDRI tonemap sees them, unless an HEIF or AVIF
+            // declares 8 bits.
+            if (!bypassWicJpeg && ToneMapService.AllowsWindowsCodecFirst(ReadMappedHeader(mmf), Path.GetExtension(path)))
             {
                 try
                 {
@@ -736,6 +737,15 @@ public static class ImageLoader
         {
             mmf.Dispose();
         }
+    }
+
+    // HEIF and AVIF keep their configuration boxes near the start of the file.
+    private static byte[] ReadMappedHeader(MemoryMappedFile mmf)
+    {
+        using var view = mmf.CreateViewStream(0, 0, MemoryMappedFileAccess.Read);
+        var header = new byte[(int)Math.Min(view.Length, 1024 * 1024)];
+        var read = view.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
+        return read == header.Length ? header : header[..read];
     }
 
     /// <summary>
@@ -1109,7 +1119,7 @@ public static class ImageLoader
         return MagickToBitmap(image);
     }
 
-    private static BitmapSource? TryLoadWicPreview(string path, int maxPixelDimension)
+    internal static BitmapSource? TryLoadWicPreview(string path, int maxPixelDimension)
     {
         if (WicJpegSecurityPolicy.ShouldBypassWic(path))
             return null;

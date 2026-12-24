@@ -5,6 +5,46 @@ namespace Images.Tests;
 
 public sealed class ToneMapServiceTests
 {
+    [Theory]
+    [InlineData(MagickFormat.Avif, 8, false)]
+    [InlineData(MagickFormat.Avif, 10, true)]
+    public void ShouldProbe_HeifFamily_OnlyDecodesDeeperFilesToLookForHdr(MagickFormat format, int depth, bool probes)
+    {
+        CodecRuntime.Configure();
+        using var image = new MagickImage(MagickColors.Orange, 16, 16) { Depth = (uint)depth };
+        var bytes = image.ToByteArray(format);
+
+        Assert.Equal(depth, HeifBitDepth.Read(bytes));
+        Assert.Equal(probes, ToneMapService.ShouldProbe(bytes, ".avif"));
+        Assert.Equal(!probes, ToneMapService.AllowsWindowsCodecFirst(bytes, ".avif"));
+    }
+
+    [Theory]
+    [InlineData(8, false)]
+    [InlineData(10, true)]
+    public void ShouldProbe_Heic_ReadsTheDepthFromTheHevcConfiguration(int depth, bool probes)
+    {
+        // Magick.NET has no HEVC encoder, so this is the 'hvcC' box an encoder writes, after some
+        // bytes that stand in for the rest of the file.
+        var box = new byte[8 + 23];
+        box[3] = (byte)box.Length;
+        "hvcC"u8.CopyTo(box.AsSpan(4));
+        box[8] = 1; // configurationVersion
+        box[8 + 17] = (byte)(0xF8 | (depth - 8));
+        box[8 + 18] = (byte)(0xF8 | (depth - 8));
+        var bytes = new byte[64].Concat(box).ToArray();
+
+        Assert.Equal(depth, HeifBitDepth.Read(bytes));
+        Assert.Equal(probes, ToneMapService.ShouldProbe(bytes, ".heic"));
+    }
+
+    [Fact]
+    public void ShouldProbe_HeifWithoutReadableDepth_StillProbes()
+    {
+        Assert.True(ToneMapService.ShouldProbe("not a heif file"u8, ".heic"));
+        Assert.False(ToneMapService.AllowsWindowsCodecFirst("not a heif file"u8, ".heic"));
+    }
+
     [Fact]
     public void NativeRuntime_IsHdriEnabled()
     {
