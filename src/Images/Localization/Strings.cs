@@ -1120,6 +1120,11 @@ public static class Strings
     public static string ExportPreviewScoresFailed => Get(nameof(ExportPreviewScoresFailed));
     public static string ExportPreviewScoresHint => Get(nameof(ExportPreviewScoresHint));
     public static string ExportPreviewScoresCroppedHintFormat => Get(nameof(ExportPreviewScoresCroppedHintFormat));
+    public static string BatchWebGallery => Get(nameof(BatchWebGallery));
+    public static string BatchWebGalleryHelp => Get(nameof(BatchWebGalleryHelp));
+    public static string BatchWebGalleryFolderDialogTitle => Get(nameof(BatchWebGalleryFolderDialogTitle));
+    public static string BatchAddSourcesBeforeWebGallery => Get(nameof(BatchAddSourcesBeforeWebGallery));
+    public static string BatchWebGalleryDoneFormat => Get(nameof(BatchWebGalleryDoneFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

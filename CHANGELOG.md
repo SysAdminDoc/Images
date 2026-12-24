@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- - Export a set of photos as a web gallery from the batch window: one `index.html` with a lightbox (click, arrow keys or swipe) plus thumbnail and large copies. It opens straight from a folder with no network access, captions come from each title or file name, GPS is stripped from the copies, and exporting to the same folder again only replaces its own files.
 - Export preview shows SSIMULACRA2 and Butteraugli scores beside the quality slider when the libjxl score tools are staged, so a quality number reads as what it actually costs. Changing the quality rescores on its own, and big photos are scored on a full-size center crop to keep it quick.
 - Match to GPX track places photos from a camera without GPS on a phone, watch or logger track. Set the camera clock offset and the max gap, check the list of times, positions and distances to the nearest track point, then write them all with one Undo. Photos outside the track, in a long gap or already located are listed and left alone.
 - The batch processor opens again. Its quality slider reported a change while the window was still loading, before the controls it updates existed, and the window failed to open.

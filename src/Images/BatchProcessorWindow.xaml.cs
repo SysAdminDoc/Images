@@ -204,6 +204,55 @@ public partial class BatchProcessorWindow : Window
         }
     }
 
+    private async void WebGalleryButton_Click(object sender, RoutedEventArgs e)
+    {
+        var sources = CollectSourceFiles();
+        if (sources.Count == 0)
+        {
+            SetStatus(Strings.BatchAddSourcesBeforeWebGallery, BatchProcessorStatus.Warning);
+            return;
+        }
+
+        var folder = PickFolder(Strings.BatchWebGalleryFolderDialogTitle);
+        if (folder is null)
+            return;
+
+        SetBusy(true);
+        _resultRows.Clear();
+        _batchCts = new CancellationTokenSource();
+        try
+        {
+            var token = _batchCts.Token;
+            var progress = new Progress<(int Done, int Total, string Name)>(update =>
+                SetStatus(Strings.Format("BatchProgressFormat", update.Done, update.Total, update.Name), BatchProcessorStatus.Busy));
+            var options = new WebGalleryOptions(new DirectoryInfo(folder).Name);
+            var result = await Task.Run(() => WebGalleryService.Export(sources, folder, options, progress, token), token);
+            _resultRows.Add(result.IndexPath);
+            foreach (var failure in result.Failed)
+                _resultRows.Add(Strings.Format("BatchResultFailedFormat", Path.GetFileName(failure.Source), failure.Message));
+
+            SetStatus(
+                Strings.Format("BatchWebGalleryDoneFormat", result.Items.Count, result.Failed.Count),
+                result.Failed.Count == 0 ? BatchProcessorStatus.Ready : BatchProcessorStatus.Warning);
+        }
+        catch (OperationCanceledException)
+        {
+            SetStatus(Strings.BatchCanceled, BatchProcessorStatus.Warning);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            var message = Strings.Format("BatchResultFailedFormat", Strings.BatchWebGallery, ex.Message);
+            _resultRows.Add(message);
+            SetStatus(message, BatchProcessorStatus.Error);
+        }
+        finally
+        {
+            _batchCts?.Dispose();
+            _batchCts = null;
+            SetBusy(false);
+        }
+    }
+
     internal static IReadOnlyList<string> BuildResultRows(IEnumerable<MacroRunItemResult?> items)
     {
         var rows = new List<string>();
@@ -529,6 +578,7 @@ public partial class BatchProcessorWindow : Window
         AddFolderButton.IsEnabled = !busy;
         PreviewButton.IsEnabled = !busy;
         RunButton.IsEnabled = !busy;
+        WebGalleryButton.IsEnabled = !busy;
         CancelButton.IsEnabled = busy;
         PresetCombo.IsEnabled = !busy;
         OperationKindCombo.IsEnabled = !busy;

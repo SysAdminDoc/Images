@@ -238,6 +238,16 @@
                                           Content="{x:Static loc:Strings.BatchDryRunOnly}"
                                           IsChecked="True"
                                           Margin="0,12,0,0" />
+                                <Button x:Name="WebGalleryButton"
+                                        Style="{StaticResource ChromeButton}"
+                                        Margin="0,12,0,0"
+                                        HorizontalAlignment="Left"
+                                        AutomationProperties.Name="{x:Static loc:Strings.BatchWebGallery}"
+                                        AutomationProperties.HelpText="{x:Static loc:Strings.BatchWebGalleryHelp}"
+                                        ToolTip="{x:Static loc:Strings.BatchWebGalleryHelp}"
+                                        Click="WebGalleryButton_Click">
+                                    <TextBlock Text="{x:Static loc:Strings.BatchWebGallery}" />
+                                </Button>
                             </StackPanel>
                         </Border>
                     </StackPanel>

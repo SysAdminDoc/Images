@@ -3486,6 +3486,21 @@ Details written to:
   <data name="ExportPreviewScoresCroppedHintFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!! Large pictures are scored on the center {0} x {0} pixels at full size. !!!!!!!!!!!!]</value>
   </data>
+  <data name="BatchWebGallery" xml:space="preserve">
+    <value>[!!!!!! Export web gallery... !!!!!!]</value>
+  </data>
+  <data name="BatchWebGalleryHelp" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Writes the sources as a web page with a lightbox that opens from any folder. GPS is removed from the copies. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="BatchWebGalleryFolderDialogTitle" xml:space="preserve">
+    <value>[!!!!!!!!! Choose a folder for the web gallery !!!!!!!!!]</value>
+  </data>
+  <data name="BatchAddSourcesBeforeWebGallery" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Add files or folders before exporting a web gallery. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="BatchWebGalleryDoneFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Web gallery ready: {0} photos, {1} failed. Open index.html in the folder. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>
