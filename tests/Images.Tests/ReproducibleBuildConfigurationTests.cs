@@ -24,6 +24,7 @@ public sealed class ReproducibleBuildConfigurationTests
             ignoreCase: true);
 
         AssertLockFile(Path.Combine(root, "src", "Images", "packages.lock.json"));
+        AssertLockFile(Path.Combine(root, "src", "Images.DecodeHost", "packages.lock.json"));
         AssertLockFile(Path.Combine(root, "tests", "Images.CodecProbe", "packages.lock.json"));
         AssertLockFile(Path.Combine(root, "tests", "Images.Tests", "packages.lock.json"));
 
@@ -48,6 +49,25 @@ public sealed class ReproducibleBuildConfigurationTests
         Assert.Contains("dotnet tool restore --tool-manifest $toolManifestPath", sbom, StringComparison.Ordinal);
         Assert.Contains("dotnet tool run dotnet-CycloneDX", sbom, StringComparison.Ordinal);
         Assert.DoesNotContain("& dotnet-CycloneDX", sbom, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PublishingTheViewer_AlsoPublishesTheDecodeHostBesideIt()
+    {
+        var root = RepositoryRoot();
+        var project = XDocument.Load(Path.Combine(root, "src", "Images", "Images.csproj"));
+        var target = project.Descendants("Target").Single(t => (string?)t.Attribute("Name") == "PublishDecodeHost");
+
+        Assert.Equal("Publish", (string?)target.Attribute("AfterTargets"));
+        var publish = target.Elements("MSBuild").Single();
+        Assert.Equal(@"..\Images.DecodeHost\Images.DecodeHost.csproj", (string?)publish.Attribute("Projects"));
+        Assert.Equal("Publish", (string?)publish.Attribute("Targets"));
+        Assert.Contains("SelfContained=$(SelfContained)", (string?)publish.Attribute("Properties"), StringComparison.Ordinal);
+        Assert.Contains("Images.DecodeHost.exe", (string?)target.Descendants("_DecodeHostFile").Single().Attribute("Include"), StringComparison.Ordinal);
+        Assert.Equal("$(PublishDir)", (string?)target.Elements("Copy").Single().Attribute("DestinationFolder"));
+
+        var solution = File.ReadAllText(Path.Combine(root, "Images.sln"));
+        Assert.Contains(@"src\Images.DecodeHost\Images.DecodeHost.csproj", solution, StringComparison.Ordinal);
     }
 
     private static void AssertLockFile(string path)

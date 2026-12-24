@@ -47,6 +47,25 @@
     </ItemGroup>
   </Target>
 
+  <!-- Thumbnails decode in Images.DecodeHost.exe, which references this project and so can't be
+       built by it. It is published on its own with the same settings, and only its own four files
+       are copied beside Images.exe: everything else it needs is already there. -->
+  <Target Name="PublishDecodeHost" AfterTargets="Publish">
+    <PropertyGroup>
+      <_DecodeHostPublishDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\$(IntermediateOutputPath)decode-host-publish\'))</_DecodeHostPublishDir>
+    </PropertyGroup>
+    <RemoveDir Directories="$(_DecodeHostPublishDir)" />
+    <MSBuild Projects="..\Images.DecodeHost\Images.DecodeHost.csproj"
+             Targets="Publish"
+             Properties="Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=$(SelfContained);PublishDir=$(_DecodeHostPublishDir)" />
+    <ItemGroup>
+      <_DecodeHostFile Include="$(_DecodeHostPublishDir)Images.DecodeHost.exe;$(_DecodeHostPublishDir)Images.DecodeHost.dll;$(_DecodeHostPublishDir)Images.DecodeHost.deps.json;$(_DecodeHostPublishDir)Images.DecodeHost.runtimeconfig.json" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(_DecodeHostPublishDir)Images.DecodeHost.exe')" Text="Images.DecodeHost was not published." />
+    <Copy SourceFiles="@(_DecodeHostFile)" DestinationFolder="$(PublishDir)" />
+    <RemoveDir Directories="$(_DecodeHostPublishDir)" />
+  </Target>
+
   <ItemGroup>
     <PackageReference Include="Magick.NET-Q16-HDRI-AnyCPU" Version="15.1.2" />
     <PackageReference Include="Magick.NET.Core" Version="15.1.2" />

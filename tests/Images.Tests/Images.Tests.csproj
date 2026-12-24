@@ -25,6 +25,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Images\Images.csproj" />
     <ProjectReference Include="..\Images.CodecProbe\Images.CodecProbe.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\src\Images.DecodeHost\Images.DecodeHost.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>

@@ -75,7 +75,7 @@ public sealed class ThumbnailCache
         var root = getRoot();
         return root is null
             ? new ThumbnailCache(string.Empty, DefaultThumbSize, DefaultDiskCapBytes, isAvailable: false)
-            : new ThumbnailCache(root, DefaultThumbSize, DefaultDiskCapBytes);
+            : new ThumbnailCache(root, DefaultThumbSize, DefaultDiskCapBytes, isAvailable: true, hostPool: DecodeHostPool.Default);
     }
 
     public ThumbnailCache(string root, int thumbSize, long diskCapBytes)
@@ -91,19 +91,29 @@ public sealed class ThumbnailCache
     {
     }
 
+    internal ThumbnailCache(string root, DecodeHostPool hostPool)
+        : this(root, DefaultThumbSize, DefaultDiskCapBytes, isAvailable: true, hostPool: hostPool)
+    {
+    }
+
     private ThumbnailCache(
         string root,
         int thumbSize,
         long diskCapBytes,
         bool isAvailable,
         Func<string, MagickImage>? readFirstFrame = null,
-        Func<string, int, BitmapSource?>? decodeWithWindows = null)
+        Func<string, int, BitmapSource?>? decodeWithWindows = null,
+        DecodeHostPool? hostPool = null)
     {
         _root = root;
         _thumbSize = thumbSize;
         _capBytes = diskCapBytes;
         _isAvailable = isAvailable;
-        _readFirstFrame = readFirstFrame ?? ReadFirstFrameForThumbnail;
+        // ImageMagick reads files it hasn't been asked to open, so it reads them in a child process
+        // that can be stopped. Without Images.DecodeHost.exe beside the app it reads them here.
+        _readFirstFrame = readFirstFrame ?? (hostPool is null
+            ? ReadFirstFrameForThumbnail
+            : path => ReadFirstFrameInHost(hostPool, path, thumbSize));
         _decodeWithWindows = decodeWithWindows ?? ImageLoader.TryLoadWicPreview;
     }
 
@@ -294,6 +304,29 @@ public sealed class ThumbnailCache
             throw new InvalidOperationException("No thumbnail frame was decoded.");
 
         return (MagickImage)frames[0].Clone();
+    }
+
+    /// <summary>
+    /// Reads the first frame in the decode host, already shrunk to the thumbnail size. A child that
+    /// crashes or runs out of time or memory throws, and the tile shows that it failed.
+    /// </summary>
+    internal static MagickImage ReadFirstFrameInHost(DecodeHostPool hostPool, string sourcePath, int thumbSize)
+    {
+        var decoded = hostPool.Decode(sourcePath, thumbSize);
+        var image = new MagickImage();
+        try
+        {
+            image.ReadPixels(decoded.Bgra, new PixelReadSettings((uint)decoded.Width, (uint)decoded.Height, StorageType.Char, PixelMapping.BGRA));
+            // An opaque picture keeps the smaller lossy thumbnail, as it would have read here.
+            if (image.IsOpaque)
+                image.Alpha(AlphaAction.Off);
+            return image;
+        }
+        catch
+        {
+            image.Dispose();
+            throw;
+        }
     }
 
     /// <summary>
