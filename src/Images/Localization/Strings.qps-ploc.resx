@@ -3219,6 +3219,15 @@ Details written to:
   <data name="MetadataFieldCaptureDateInvalid" xml:space="preserve">
     <value>[!!!!!!!!!!!! Images can't read this date. Write it like 2026-07-04 09:30. !!!!!!!!!!!!]</value>
   </data>
+  <data name="MetadataFieldLocation" xml:space="preserve">
+    <value>[!!! Coordinates !!!]</value>
+  </data>
+  <data name="MetadataFieldLocationHint" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Latitude and longitude in degrees, like 45.5, -122.6. A third number is the height in meters. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MetadataFieldLocationInvalid" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Images can't read these coordinates. Write them like 45.5, -122.6. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataCopyrightUnknown" xml:space="preserve">
     <value>[!! Unknown !!]</value>
   </data>

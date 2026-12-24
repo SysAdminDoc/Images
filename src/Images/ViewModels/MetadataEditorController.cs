@@ -415,7 +415,7 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
 
         if (!MetadataFields.IsValid(row.Field, row.Value))
         {
-            row.Error = Strings.MetadataFieldCaptureDateInvalid;
+            row.Error = MetadataFields.Problem(row.Field);
             _pending.Remove(row.Field);
             return;
         }

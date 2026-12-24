@@ -226,6 +226,41 @@ public sealed class MetadataEditorControllerTests
     }
 
     [Fact]
+    public void Coordinates_AreSavedOnlyWhenImagesCanReadThem_AndTheirUndoRemovesThem()
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "photo.jpg");
+        File.WriteAllBytes(path, JpegMetadataRewriteTests.Jpeg());
+        var before = File.ReadAllBytes(path);
+        RunOnSta(() =>
+        {
+            var toasts = new List<(string Message, Action? Undo)>();
+            var controller = DetailsController(temp.Path, () => path, toasts);
+            _ = controller.LoadDetailsAsync(path);
+            PumpUntil(() => controller.CanEditDetails);
+            var location = Detail(controller, MetadataField.Location);
+            Assert.Equal(Strings.MetadataFieldLocation, location.Label);
+            Assert.Equal(Strings.MetadataFieldLocationHint, location.Hint);
+            Assert.Equal("", location.Value);
+
+            location.Value = "95, -122.6";
+            Assert.Equal(Strings.MetadataFieldLocationInvalid, location.Error);
+            PumpFor(TimeSpan.FromMilliseconds(400));
+            Assert.Empty(toasts);
+            Assert.Equal(before, File.ReadAllBytes(path));
+
+            location.Value = "45.5, -122.6";
+            Assert.Equal("", location.Error);
+            PumpUntil(() => toasts.Count == 1);
+            Assert.Equal("45.5, -122.6", MetadataWriteService.Read(path)[MetadataField.Location]);
+
+            toasts[0].Undo!();
+            PumpUntil(() => File.ReadAllBytes(path).AsSpan().SequenceEqual(before));
+            PumpUntil(() => location.Value == "");
+        });
+    }
+
+    [Fact]
     public void OpeningAnotherPhoto_SavesTheEditsToThePhotoTheyWereMadeOn()
     {
         using var temp = TestDirectory.Create();

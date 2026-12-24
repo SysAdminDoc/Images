@@ -20,6 +20,16 @@ internal static class XmpFieldEditor
         ((XNamespace)"http://www.digikam.org/ns/1.0/" + "TagsList", '/')
     ];
 
+    // The location is these properties together; the first is the field's own name.
+    private static readonly XName[] LocationNames =
+    [
+        MetadataFields.Exif + "GPSLatitude",
+        MetadataFields.Exif + "GPSLongitude",
+        MetadataFields.Exif + "GPSAltitude",
+        MetadataFields.Exif + "GPSAltitudeRef",
+        MetadataFields.Exif + "GPSVersionID"
+    ];
+
     private static readonly Dictionary<string, string> Prefixes = new(StringComparer.Ordinal)
     {
         [MetadataFields.Dc.NamespaceName] = "dc",
@@ -78,6 +88,12 @@ internal static class XmpFieldEditor
 
             var info = MetadataFields.Info(field);
             changed = true;
+            if (info.Kind == XmpValueKind.Location)
+            {
+                SetLocation(document, value);
+                continue;
+            }
+
             if (field == MetadataField.Keywords)
                 ForgetKeywords(document, MetadataFields.SplitList(info, current.GetValueOrDefault(field, "")).Except(MetadataFields.SplitList(info, value), StringComparer.OrdinalIgnoreCase).ToList());
             if (info.Kind == XmpValueKind.LanguageAlternative && value.Length > 0 && TrySetAlternative(document, info, value))
@@ -124,6 +140,14 @@ internal static class XmpFieldEditor
 
     private static string? ReadRaw(IReadOnlyList<XElement> descriptions, MetadataFieldInfo info)
     {
+        if (info.Kind == XmpValueKind.Location)
+        {
+            string? Part(XName name) => ReadRaw(descriptions, new MetadataFieldInfo(info.Field, name, XmpValueKind.Text));
+            return GpsText.TryFromXmp(Part(LocationNames[0]), Part(LocationNames[1]), Part(LocationNames[2]), Part(LocationNames[3]), out var position)
+                ? position.ToText()
+                : null;
+        }
+
         if (info.Copy is { } copy)
         {
             var first = ReadRaw(descriptions, info with { Copy = null });
@@ -255,6 +279,28 @@ internal static class XmpFieldEditor
         if (contact.Attribute(Rdf + "parseType") is null)
             contact.Add(new XAttribute(Rdf + "parseType", "Resource"));
         return contact;
+    }
+
+    /// <summary>Replaces the position, written the way EXIF properties are kept in XMP, or removes it when <paramref name="value"/> is empty.</summary>
+    private static void SetLocation(XDocument document, string value)
+    {
+        XElement? home = null;
+        foreach (var name in LocationNames)
+            home = Remove(document, new MetadataFieldInfo(MetadataField.Location, name, XmpValueKind.Text)) ?? home;
+
+        if (!GpsText.TryParse(value, out var position))
+            return;
+
+        var description = home ?? FirstDescription(document);
+        DeclarePrefix(description, MetadataFields.Exif);
+        description.Add(new XElement(LocationNames[4], "2.3.0.0"));
+        description.Add(new XElement(LocationNames[0], position.XmpLatitude));
+        description.Add(new XElement(LocationNames[1], position.XmpLongitude));
+        if (position.XmpAltitude is { } height)
+        {
+            description.Add(new XElement(LocationNames[3], height.Reference));
+            description.Add(new XElement(LocationNames[2], height.Altitude));
+        }
     }
 
     /// <summary>

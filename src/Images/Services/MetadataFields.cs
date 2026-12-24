@@ -29,7 +29,8 @@ public enum MetadataField
     City,
     State,
     Country,
-    CaptureDate
+    CaptureDate,
+    Location
 }
 
 /// <summary>How a field is kept in XMP.</summary>
@@ -41,7 +42,8 @@ internal enum XmpValueKind
     UnorderedList,
     Boolean,
     ContactInfo,
-    Date
+    Date,
+    Location
 }
 
 /// <summary>
@@ -100,7 +102,8 @@ public static class MetadataFields
         new(MetadataField.City, Photoshop + "City", XmpValueKind.Text, IptcDataSet: 90, InTemplate: false),
         new(MetadataField.State, Photoshop + "State", XmpValueKind.Text, IptcDataSet: 95, InTemplate: false),
         new(MetadataField.Country, Photoshop + "Country", XmpValueKind.Text, IptcDataSet: 101, InTemplate: false),
-        new(MetadataField.CaptureDate, Exif + "DateTimeOriginal", XmpValueKind.Date, IptcDataSet: 55, InTemplate: false, Copy: Photoshop + "DateCreated")
+        new(MetadataField.CaptureDate, Exif + "DateTimeOriginal", XmpValueKind.Date, IptcDataSet: 55, InTemplate: false, Copy: Photoshop + "DateCreated"),
+        new(MetadataField.Location, Exif + "GPSLatitude", XmpValueKind.Location, InTemplate: false)
     ];
 
     /// <summary>The fields the details panel edits for one photo, in its order.</summary>
@@ -114,7 +117,8 @@ public static class MetadataFields
         MetadataField.City,
         MetadataField.State,
         MetadataField.Country,
-        MetadataField.CaptureDate
+        MetadataField.CaptureDate,
+        MetadataField.Location
     ];
 
     /// <summary>The copyright status values: XMP's Marked flag is True, False or absent.</summary>
@@ -147,6 +151,7 @@ public static class MetadataFields
         MetadataField.State => Strings.MetadataFieldState,
         MetadataField.Country => Strings.MetadataFieldCountry,
         MetadataField.CaptureDate => Strings.MetadataFieldCaptureDate,
+        MetadataField.Location => Strings.MetadataFieldLocation,
         _ => field.ToString()
     };
 
@@ -156,12 +161,22 @@ public static class MetadataFields
         MetadataField.Creator => Strings.MetadataFieldCreatorHint,
         MetadataField.Keywords => Strings.MetadataFieldKeywordsHint,
         MetadataField.CaptureDate => Strings.MetadataFieldCaptureDateHint,
+        MetadataField.Location => Strings.MetadataFieldLocationHint,
         _ => ""
     };
 
     /// <summary>False for text the field can't hold, such as a date that isn't one. Empty is always valid.</summary>
     public static bool IsValid(MetadataField field, string? value)
-        => Info(field).Kind != XmpValueKind.Date || string.IsNullOrWhiteSpace(value) || CaptureDateText.TryParse(value, out _);
+        => string.IsNullOrWhiteSpace(value) || Info(field).Kind switch
+        {
+            XmpValueKind.Date => CaptureDateText.TryParse(value, out _),
+            XmpValueKind.Location => GpsText.TryParse(value, out _),
+            _ => true
+        };
+
+    /// <summary>What the field says when <see cref="IsValid"/> is false.</summary>
+    public static string Problem(MetadataField field)
+        => Info(field).Kind == XmpValueKind.Location ? Strings.MetadataFieldLocationInvalid : Strings.MetadataFieldCaptureDateInvalid;
 
     /// <summary>The stored value the way the panel shows it.</summary>
     public static string Display(MetadataField field, string value)
@@ -180,6 +195,7 @@ public static class MetadataFields
             _ when info.IsList => JoinList(info, SplitList(info, text)),
             XmpValueKind.Boolean => NormalizeBoolean(text),
             XmpValueKind.Date => CaptureDateText.TryParse(text, out var date) ? date.ToXmp() : "",
+            XmpValueKind.Location => GpsText.TryParse(text, out var position) ? position.ToText() : "",
             _ => text
         };
     }
@@ -276,5 +292,159 @@ internal readonly record struct CaptureDateText(DateTime Local, TimeSpan? Offset
 
         var magnitude = offset.Duration();
         return (offset < TimeSpan.Zero ? "-" : "+") + magnitude.Hours.ToString("00", CultureInfo.InvariantCulture) + separator + magnitude.Minutes.ToString("00", CultureInfo.InvariantCulture);
+    }
+}
+
+/// <summary>
+/// A position as the panel takes it: latitude and longitude in decimal degrees (south and west
+/// below zero), and a height in meters when known, like "45.5, -122.6" or "45.5, -122.6, 30".
+/// </summary>
+internal readonly record struct GpsText(double Latitude, double Longitude, double? Altitude)
+{
+    private const long ExifSecondScale = 10_000;
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+    internal static bool TryParse(string? text, out GpsText position)
+    {
+        position = default;
+        var parts = (text ?? "").Split([',', ';', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries).ToList();
+        if (parts.Count == 4 && parts[3].Equals("m", StringComparison.OrdinalIgnoreCase))
+            parts.RemoveAt(3);
+        if (parts.Count == 3 && parts[2].EndsWith('m'))
+            parts[2] = parts[2][..^1];
+        if (parts.Count is not (2 or 3))
+            return false;
+
+        var numbers = new double[parts.Count];
+        for (var i = 0; i < parts.Count; i++)
+        {
+            if (!double.TryParse(parts[i], NumberStyles.Float, Invariant, out numbers[i]) || !double.IsFinite(numbers[i]))
+                return false;
+        }
+
+        if (Math.Abs(numbers[0]) > 90 || Math.Abs(numbers[1]) > 180)
+            return false;
+
+        position = new GpsText(numbers[0], numbers[1], parts.Count == 3 ? numbers[2] : null);
+        return true;
+    }
+
+    /// <summary>The stored form: six decimals, about ten centimeters.</summary>
+    public string ToText()
+        => Latitude.ToString("0.######", Invariant) + ", " + Longitude.ToString("0.######", Invariant) +
+           (Altitude is { } altitude ? ", " + altitude.ToString("0.##", Invariant) : "");
+
+    /// <summary>XMP's form, degrees and decimal minutes with the hemisphere: "45,30.0000000N".</summary>
+    public string XmpLatitude => XmpCoordinate(Latitude, 'N', 'S');
+
+    public string XmpLongitude => XmpCoordinate(Longitude, 'E', 'W');
+
+    /// <summary>The height as XMP writes EXIF rationals, in centimeters over 100, and whether it is below sea level.</summary>
+    public (string Altitude, string Reference)? XmpAltitude
+        => Altitude is { } altitude ? ($"{(long)Math.Round(Math.Abs(altitude) * 100)}/100", altitude < 0 ? "1" : "0") : null;
+
+    /// <summary>EXIF's degrees, minutes and seconds, the seconds to a ten-thousandth.</summary>
+    public static (uint Numerator, uint Denominator)[] ExifDegrees(double value)
+    {
+        var total = (long)Math.Round(Math.Abs(value) * 3600 * ExifSecondScale);
+        var degrees = total / (3600 * ExifSecondScale);
+        var minutes = total % (3600 * ExifSecondScale) / (60 * ExifSecondScale);
+        var seconds = total % (60 * ExifSecondScale);
+        return [((uint)degrees, 1), ((uint)minutes, 1), ((uint)seconds, (uint)ExifSecondScale)];
+    }
+
+    internal static bool TryFromXmp(string? latitude, string? longitude, string? altitude, string? altitudeReference, out GpsText position)
+    {
+        position = default;
+        if (XmpDegrees(latitude, 'S') is not { } north || XmpDegrees(longitude, 'W') is not { } east)
+            return false;
+
+        double? height = Rational(altitude) is { } meters ? (altitudeReference?.Trim() == "1" ? -meters : meters) : null;
+        return TryParse(string.Create(Invariant, $"{north:R}, {east:R}{(height is { } value ? $", {value:R}" : "")}"), out position);
+    }
+
+    internal static bool TryFromExif(
+        (uint Numerator, uint Denominator)[]? latitude,
+        string? latitudeReference,
+        (uint Numerator, uint Denominator)[]? longitude,
+        string? longitudeReference,
+        (uint Numerator, uint Denominator)[]? altitude,
+        byte? altitudeReference,
+        out GpsText position)
+    {
+        position = default;
+        if (ExifDegreesValue(latitude) is not { } north || ExifDegreesValue(longitude) is not { } east)
+            return false;
+
+        north *= string.Equals(latitudeReference?.Trim(), "S", StringComparison.OrdinalIgnoreCase) ? -1 : 1;
+        east *= string.Equals(longitudeReference?.Trim(), "W", StringComparison.OrdinalIgnoreCase) ? -1 : 1;
+        double? height = altitude is [var meters] && meters.Denominator != 0 ? meters.Numerator / (double)meters.Denominator * (altitudeReference == 1 ? -1 : 1) : null;
+        if (!double.IsFinite(north) || !double.IsFinite(east) || Math.Abs(north) > 90 || Math.Abs(east) > 180)
+            return false;
+
+        position = new GpsText(north, east, height);
+        return true;
+    }
+
+    private static string XmpCoordinate(double value, char positive, char negative)
+    {
+        var magnitude = Math.Abs(value);
+        var degrees = Math.Floor(magnitude);
+        var minutes = Math.Round((magnitude - degrees) * 60, 7);
+        if (minutes >= 60)
+        {
+            degrees++;
+            minutes = 0;
+        }
+
+        return string.Create(Invariant, $"{degrees:0},{minutes:0.0000000}{(value < 0 ? negative : positive)}");
+    }
+
+    // "DDD,MM.mmk", "DDD,MM,SSk" or plain degrees.
+    private static double? XmpDegrees(string? text, char negative)
+    {
+        var value = (text ?? "").Trim();
+        if (value.Length == 0)
+            return null;
+
+        var sign = 1;
+        var hemisphere = char.ToUpperInvariant(value[^1]);
+        if (hemisphere is 'N' or 'S' or 'E' or 'W')
+        {
+            sign = hemisphere == negative ? -1 : 1;
+            value = value[..^1];
+        }
+
+        var parts = value.Split(',', StringSplitOptions.TrimEntries);
+        if (parts.Length > 3)
+            return null;
+
+        var total = 0d;
+        for (var i = 0; i < parts.Length; i++)
+        {
+            if (!double.TryParse(parts[i], NumberStyles.Float, Invariant, out var part))
+                return null;
+            total += part / Math.Pow(60, i);
+        }
+
+        return sign * total;
+    }
+
+    private static double? Rational(string? text)
+    {
+        var parts = (text ?? "").Split('/', StringSplitOptions.TrimEntries);
+        if (parts.Length is 0 or > 2 || !double.TryParse(parts[0], NumberStyles.Float, Invariant, out var numerator))
+            return null;
+        if (parts.Length == 1)
+            return numerator;
+        return double.TryParse(parts[1], NumberStyles.Float, Invariant, out var denominator) && denominator != 0 ? numerator / denominator : null;
+    }
+
+    private static double? ExifDegreesValue((uint Numerator, uint Denominator)[]? parts)
+    {
+        if (parts is not { Length: >= 1 and <= 3 } || parts.Any(part => part.Denominator == 0))
+            return null;
+
+        return parts.Select((part, i) => part.Numerator / (double)part.Denominator / Math.Pow(60, i)).Sum();
     }
 }

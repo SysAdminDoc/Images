@@ -1031,6 +1031,9 @@ public static class Strings
     public static string MetadataFieldCaptureDate => Get(nameof(MetadataFieldCaptureDate));
     public static string MetadataFieldCaptureDateHint => Get(nameof(MetadataFieldCaptureDateHint));
     public static string MetadataFieldCaptureDateInvalid => Get(nameof(MetadataFieldCaptureDateInvalid));
+    public static string MetadataFieldLocation => Get(nameof(MetadataFieldLocation));
+    public static string MetadataFieldLocationHint => Get(nameof(MetadataFieldLocationHint));
+    public static string MetadataFieldLocationInvalid => Get(nameof(MetadataFieldLocationInvalid));
     public static string MetadataCopyrightUnknown => Get(nameof(MetadataCopyrightUnknown));
     public static string MetadataCopyrightCopyrighted => Get(nameof(MetadataCopyrightCopyrighted));
     public static string MetadataCopyrightPublicDomain => Get(nameof(MetadataCopyrightPublicDomain));

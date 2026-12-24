@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Type a photo's coordinates, like 45.5, -122.6, in the details panel. JPEGs get them in their own GPS data with the picture untouched, other files get a sidecar, the catalog's map follows, and Undo puts back the old place or none.
 - Edit a photo's title, description, keywords, creator, copyright, city, state, country and capture date right in the details panel. Changes save a moment after you stop typing, Lightroom and digiKam read them, and each save can be undone.
 - EXR, HDR and PFM images can now be shown through the ACES 2.0 film look from OpenColorIO, turned on in Settings under General. The status bar says whether a picture used that look or the simple tone curve.
 - WebP files written through the optional cwebp encoder now keep the picture's colour profile. When an optional encoder can't start because the Microsoft Visual C++ runtime is missing, export now names that runtime. The encoder bundle now carries the licence text of every library each encoder contains, and the codec report lists every encoder.

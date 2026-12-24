@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO;
 using System.Xml;
 using System.Xml.Linq;
@@ -33,6 +34,15 @@ public sealed class MetadataWriteService
     private const ushort DateTimeOriginalTag = 0x9003;
     private const ushort OffsetTimeOriginalTag = 0x9011;
 
+    // The GPS directory's version, latitude and longitude with their hemispheres, and height.
+    private const ushort GpsVersionTag = 0x0000;
+    private const ushort GpsLatitudeReferenceTag = 0x0001;
+    private const ushort GpsLatitudeTag = 0x0002;
+    private const ushort GpsLongitudeReferenceTag = 0x0003;
+    private const ushort GpsLongitudeTag = 0x0004;
+    private const ushort GpsAltitudeReferenceTag = 0x0005;
+    private const ushort GpsAltitudeTag = 0x0006;
+
     // EXIF's own copies of three fields, kept in step when the photo has them.
     private static readonly (MetadataField Field, ushort Tag)[] ExifText =
     [
@@ -43,17 +53,21 @@ public sealed class MetadataWriteService
 
     private readonly RecoveryCenterService _recoveryCenter;
     private readonly Func<string, string?> _backup;
+    private readonly Lazy<CatalogService?> _catalog;
+    private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, byte>> _locationWrites = new();
 
     public MetadataWriteService(RecoveryCenterService recoveryCenter, SettingsService settings)
-        : this(recoveryCenter, path => WritebackGuardService.EnsureBackup(path, settings))
+        : this(recoveryCenter, path => WritebackGuardService.EnsureBackup(path, settings), OpenExistingCatalog)
     {
     }
 
     /// <param name="backup">Copies a file before it changes and returns where the copy is.</param>
-    internal MetadataWriteService(RecoveryCenterService recoveryCenter, Func<string, string?> backup)
+    /// <param name="catalog">The catalog whose map positions follow location changes, or null.</param>
+    internal MetadataWriteService(RecoveryCenterService recoveryCenter, Func<string, string?> backup, Func<CatalogService?>? catalog = null)
     {
         _recoveryCenter = recoveryCenter ?? throw new ArgumentNullException(nameof(recoveryCenter));
         _backup = backup ?? throw new ArgumentNullException(nameof(backup));
+        _catalog = new Lazy<CatalogService?>(catalog ?? (() => null));
     }
 
     /// <summary>True for a JPEG, which keeps its metadata inside the file.</summary>
@@ -140,6 +154,7 @@ public sealed class MetadataWriteService
                 return new MetadataWriteResult(path, target, Changed: false);
 
             _recoveryCenter.RecordWriteback(path, title, detail, backupPath, batchId);
+            Written(path, changes, batchId);
             return new MetadataWriteResult(path, target, Changed: true);
         }
 
@@ -154,6 +169,7 @@ public sealed class MetadataWriteService
             _recoveryCenter.RecordWriteback(target, title, detail, sidecarBackup, batchId);
         else
             _recoveryCenter.RecordCreatedFile(target, title, detail, batchId);
+        Written(path, changes, batchId);
         return new MetadataWriteResult(path, target, Changed: true);
     }
 
@@ -162,7 +178,39 @@ public sealed class MetadataWriteService
     {
         var restorable = _recoveryCenter.ListRestorableBatch(batchId).Count;
         var result = _recoveryCenter.RestoreBatch(batchId);
+        if (_locationWrites.TryRemove(batchId, out var photos))
+        {
+            foreach (var photo in photos.Keys)
+                RefreshCatalogLocation(photo);
+        }
+
         return (restorable - result.FailedCount, result.FailedCount);
+    }
+
+    /// <summary>The catalog's map shows a new or removed location at once, and again after Undo.</summary>
+    private void Written(string path, IReadOnlyDictionary<MetadataField, string> changes, string batchId)
+    {
+        if (!changes.ContainsKey(MetadataField.Location))
+            return;
+
+        _locationWrites.GetOrAdd(batchId, _ => new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase))[path] = 0;
+        RefreshCatalogLocation(path);
+    }
+
+    private void RefreshCatalogLocation(string path)
+    {
+        if (_catalog.Value is not { } catalog)
+            return;
+
+        GpsText? position = GpsText.TryParse(Read(path).GetValueOrDefault(MetadataField.Location), out var read) ? read : null;
+        catalog.RefreshLocation(path, position?.Latitude, position?.Longitude);
+    }
+
+    // A location change never creates a catalog; it only updates one that's already there.
+    private static CatalogService? OpenExistingCatalog()
+    {
+        var path = CatalogService.DefaultCatalogPath;
+        return path is not null && File.Exists(path) ? new CatalogService(path) : null;
     }
 
     internal static bool IsWriteFailure(Exception ex)
@@ -217,7 +265,12 @@ public sealed class MetadataWriteService
         foreach (var (field, raw) in changes)
         {
             var value = MetadataFields.Normalize(field, raw);
-            if (field == MetadataField.CaptureDate)
+            if (field == MetadataField.Location)
+            {
+                GpsText? position = GpsText.TryParse(value, out var parsed) ? parsed : null;
+                edits.AddRange(LocationEdits(position));
+            }
+            else if (field == MetadataField.CaptureDate)
             {
                 string? dateTime = null;
                 string? offset = null;
@@ -236,8 +289,36 @@ public sealed class MetadataWriteService
         return edits.Count == 0 ? exif : ExifDirectoryEditor.Apply(exif, edits);
     }
 
+    private static IEnumerable<(ExifDirectory, ushort, ExifValue?)> LocationEdits(GpsText? position)
+    {
+        ExifValue? Ascii(string text) => position is null ? null : ExifValue.Text(text);
+        var height = position?.Altitude;
+        return
+        [
+            (ExifDirectory.Location, GpsVersionTag, position is null ? null : ExifValue.Bytes(2, 3, 0, 0)),
+            (ExifDirectory.Location, GpsLatitudeReferenceTag, Ascii(position?.Latitude < 0 ? "S" : "N")),
+            (ExifDirectory.Location, GpsLatitudeTag, position is { } north ? ExifValue.Rationals(GpsText.ExifDegrees(north.Latitude)) : null),
+            (ExifDirectory.Location, GpsLongitudeReferenceTag, Ascii(position?.Longitude < 0 ? "W" : "E")),
+            (ExifDirectory.Location, GpsLongitudeTag, position is { } east ? ExifValue.Rationals(GpsText.ExifDegrees(east.Longitude)) : null),
+            (ExifDirectory.Location, GpsAltitudeReferenceTag, height is { } below ? ExifValue.Bytes(below < 0 ? (byte)1 : (byte)0) : null),
+            (ExifDirectory.Location, GpsAltitudeTag, height is { } meters ? ExifValue.Rationals(((uint)Math.Round(Math.Abs(meters) * 100), 100)) : null)
+        ];
+    }
+
     private static void ReadExif(byte[]? exif, Dictionary<MetadataField, string> values)
     {
+        if (GpsText.TryFromExif(
+                ExifDirectoryEditor.Read(exif, ExifDirectory.Location, GpsLatitudeTag)?.AsRationals(),
+                ExifDirectoryEditor.Read(exif, ExifDirectory.Location, GpsLatitudeReferenceTag)?.AsText(),
+                ExifDirectoryEditor.Read(exif, ExifDirectory.Location, GpsLongitudeTag)?.AsRationals(),
+                ExifDirectoryEditor.Read(exif, ExifDirectory.Location, GpsLongitudeReferenceTag)?.AsText(),
+                ExifDirectoryEditor.Read(exif, ExifDirectory.Location, GpsAltitudeTag)?.AsRationals(),
+                ExifDirectoryEditor.Read(exif, ExifDirectory.Location, GpsAltitudeReferenceTag)?.Data.FirstOrDefault(),
+                out var position))
+        {
+            values[MetadataField.Location] = position.ToText();
+        }
+
         var taken = ExifDirectoryEditor.Read(exif, ExifDirectory.Details, DateTimeOriginalTag)?.AsText();
         var offset = ExifDirectoryEditor.Read(exif, ExifDirectory.Details, OffsetTimeOriginalTag)?.AsText();
         if (CaptureDateText.TryParse($"{taken} {offset}", out var date))

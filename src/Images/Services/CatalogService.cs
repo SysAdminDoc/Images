@@ -710,6 +710,33 @@ public sealed class CatalogService
         }
     }
 
+    /// <summary>
+    /// Sets one indexed photo's map position after the app wrote a new location, or clears it.
+    /// Returns false when the photo isn't indexed.
+    /// </summary>
+    public bool RefreshLocation(string sourcePath, double? latitude, double? longitude)
+    {
+        if (!_isAvailable || string.IsNullOrWhiteSpace(sourcePath))
+            return false;
+
+        try
+        {
+            using var conn = Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "UPDATE catalog_assets SET gps_lat = $lat, gps_lon = $lon WHERE source_path = $path;";
+            var known = latitude is not null && longitude is not null;
+            cmd.Parameters.AddWithValue("$lat", known ? latitude!.Value : DBNull.Value);
+            cmd.Parameters.AddWithValue("$lon", known ? longitude!.Value : DBNull.Value);
+            cmd.Parameters.AddWithValue("$path", Path.GetFullPath(sourcePath));
+            return cmd.ExecuteNonQuery() > 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or SqliteException)
+        {
+            Log.LogWarning(ex, "Could not refresh the catalog location for {Path}", sourcePath);
+            return false;
+        }
+    }
+
     public IReadOnlyList<CatalogAssetRecord> GetAllAssets(int limit = 1000)
     {
         var assets = new List<CatalogAssetRecord>();
@@ -1868,7 +1895,7 @@ public sealed class CatalogService
         var sidecar = ReadSidecarState(info.FullName);
 
         var palette = image is null ? null : TryExtractPalette(info.FullName);
-        var exif = CatalogExifExtractor.Extract(image);
+        var exif = WithSidecarLocation(CatalogExifExtractor.Extract(image), sidecar, info.FullName);
         var format = Path.GetExtension(info.Name).TrimStart('.').ToUpperInvariant();
         var contentKind = image is null
             ? null
@@ -1899,6 +1926,18 @@ public sealed class CatalogService
         {
             ContentKind = contentKind
         };
+    }
+
+    /// <summary>
+    /// A location Lightroom, digiKam or Images wrote to the sidecar is the photo's location, as it
+    /// is for those programs; a JPEG's own location comes first, since Images writes there.
+    /// </summary>
+    private static CatalogExifFacts WithSidecarLocation(CatalogExifFacts exif, SidecarState sidecar, string path)
+    {
+        if (sidecar.Location is not { } place || (exif.HasGeo && MetadataWriteService.WritesEmbedded(path)))
+            return exif;
+
+        return exif with { Latitude = place.Latitude, Longitude = place.Longitude };
     }
 
     // Scans run on their own at startup and on folder changes, so a document is listed by name,
@@ -2354,7 +2393,12 @@ public sealed class CatalogService
                     sidecarPath,
                     ToOffset(info.LastWriteTimeUtc),
                     ReadRating(document),
-                    ReadTags(document));
+                    ReadTags(document))
+                {
+                    Location = XmpFieldEditor.Read(document).TryGetValue(MetadataField.Location, out var text) && GpsText.TryParse(text, out var place)
+                        ? (place.Latitude, place.Longitude)
+                        : null
+                };
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or System.Xml.XmlException or InvalidOperationException)
             {
@@ -2551,5 +2595,8 @@ public sealed class CatalogService
         string? Path,
         DateTimeOffset? ModifiedUtc,
         int? Rating,
-        IReadOnlyList<string> Tags);
+        IReadOnlyList<string> Tags)
+    {
+        public (double Latitude, double Longitude)? Location { get; init; }
+    }
 }
