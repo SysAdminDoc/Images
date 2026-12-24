@@ -9,6 +9,7 @@ using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
 using FlaUI.UIA3;
+using Images.Localization;
 using Images.Services;
 
 namespace Images.Tests;
@@ -44,7 +45,8 @@ public sealed class WpfSmokeTests : IDisposable
 
     private (Application App, Window MainWindow) LaunchApp(
         string? imagePath = null,
-        bool background = true)
+        bool background = true,
+        string? locale = null)
     {
         if (!File.Exists(AppExePath))
             throw new FileNotFoundException(
@@ -62,6 +64,8 @@ public sealed class WpfSmokeTests : IDisposable
         if (imagePath is not null)
             startInfo.ArgumentList.Add(imagePath);
         startInfo.Environment["IMAGES_DATA_ROOT"] = _isolatedDataRoot;
+        if (locale is not null)
+            startInfo.Environment[LayoutDirection.LocaleOverrideVariable] = locale;
 
         _automation = new UIA3Automation();
         _app = Application.Launch(startInfo);
@@ -132,6 +136,11 @@ public sealed class WpfSmokeTests : IDisposable
     [DllImport("user32.dll", SetLastError = true)]
     private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
 
+    private const int WsExLayoutRtl = 0x00400000;
+
+    private static IntPtr HandleOf(AutomationElement element)
+        => new(element.Properties.NativeWindowHandle.ValueOrDefault);
+
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool SetWindowPos(
         IntPtr hWnd,
@@ -200,6 +209,51 @@ public sealed class WpfSmokeTests : IDisposable
         var imageElement = FindImageCanvas(window);
         Assert.NotNull(imageElement);
 
+        CloseApp(app, window);
+    }
+
+    [Fact]
+    [Trait("Category", "BackgroundSmoke")]
+    public void MirroredPseudoLocaleMirrorsMainWindowAndSettings()
+    {
+        SkipUnlessBackgroundSmoke();
+        if (!File.Exists(FixtureImage))
+            throw new FileNotFoundException($"Fixture image missing: {FixtureImage}");
+
+        var (app, window) = LaunchApp(FixtureImage, locale: LayoutDirection.MirroredPseudoLocale);
+        var mainHandle = HandleOf(window);
+        Assert.NotEqual(0, GetWindowLong(mainHandle, GwlExStyle) & WsExLayoutRtl);
+
+        // The nav rail sits on the left edge in LeftToRight; mirrored it moves to the right half.
+        var settingsName = new System.Resources.ResourceManager("Images.Localization.Strings", typeof(Strings).Assembly)
+            .GetString("AutomationMainWindowSettings", System.Globalization.CultureInfo.GetCultureInfo("qps-ploc"));
+        Assert.False(string.IsNullOrEmpty(settingsName));
+        var settingsButton = WaitForElement(
+            () => window.FindFirstDescendant(cf => cf.ByName(settingsName!)),
+            "pseudo-localized Settings button").AsButton();
+        Assert.NotNull(WaitForElement(() => FindImageCanvas(window), "image canvas"));
+        var bounds = window.BoundingRectangle;
+        Assert.True(settingsButton.BoundingRectangle.Left > bounds.Left + bounds.Width / 2,
+            $"Settings button at {settingsButton.BoundingRectangle} should sit in the right half of {bounds}.");
+
+        settingsButton.Invoke();
+        var settings = WaitForElement(
+            () => window.FindAllDescendants(cf => cf.ByControlType(ControlType.Window)).FirstOrDefault()
+                  ?? app.GetAllTopLevelWindows(_automation!).FirstOrDefault(w => HandleOf(w) != mainHandle),
+            "Settings window");
+        var settingsHandle = HandleOf(settings);
+        Assert.NotEqual(IntPtr.Zero, settingsHandle);
+        Assert.NotEqual(0, GetWindowLong(settingsHandle, GwlExStyle) & WsExLayoutRtl);
+
+        // Settings' tab strip runs left to right in LeftToRight; mirrored, the first tab sits right of the second.
+        AutomationElement[] tabs = [];
+        WaitForElement(
+            () => (tabs = settings.FindAllDescendants(cf => cf.ByControlType(ControlType.TabItem))).Length >= 2 ? tabs[0] : null,
+            "Settings tabs");
+        Assert.True(tabs[0].BoundingRectangle.Left > tabs[1].BoundingRectangle.Left,
+            $"First tab at {tabs[0].BoundingRectangle} should sit right of the second at {tabs[1].BoundingRectangle}.");
+
+        settings.AsWindow().Close();
         CloseApp(app, window);
     }
 

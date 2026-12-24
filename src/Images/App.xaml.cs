@@ -199,7 +199,10 @@ public partial class App : Application
 
         // I-05: apply persisted locale before any UI is created so x:Static bindings
         // resolve against the chosen culture from the first paint.
-        var persistedLocale = SettingsService.Instance.GetString(Keys.Locale, string.Empty);
+        var localeOverride = Environment.GetEnvironmentVariable(LayoutDirection.LocaleOverrideVariable);
+        var persistedLocale = string.IsNullOrWhiteSpace(localeOverride)
+            ? SettingsService.Instance.GetString(Keys.Locale, string.Empty)
+            : localeOverride.Trim();
         if (!string.IsNullOrEmpty(persistedLocale))
         {
             try
@@ -211,6 +214,13 @@ public partial class App : Application
             {
                 _log.LogWarning(ex, "Persisted locale '{Locale}' is invalid — falling back to system default", persistedLocale);
             }
+        }
+
+        // I-03: an RTL UI culture mirrors every window's chrome; picture surfaces stay LeftToRight.
+        if (LayoutDirection.IsRightToLeft(Strings.Culture ?? CultureInfo.CurrentUICulture))
+        {
+            var mirrored = LayoutDirection.MirrorChrome(Resources, typeof(App).Assembly);
+            _log.LogInformation("Right-to-left layout applied to {Count} window types", mirrored);
         }
 
         ThemeService.Initialize(this, SettingsService.Instance);

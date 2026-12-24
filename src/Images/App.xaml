@@ -7,6 +7,10 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Themes/DarkTheme.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <!-- I-03: thumbnails, previews and the logo never mirror under a right-to-left UI culture. -->
+            <Style TargetType="Image">
+                <Setter Property="FlowDirection" Value="LeftToRight" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

@@ -377,6 +377,8 @@ public sealed class ZoomPanImage : ContentControl
 
     public ZoomPanImage()
     {
+        // I-03: the photo keeps its own orientation when the chrome around it runs right-to-left.
+        FlowDirection = FlowDirection.LeftToRight;
         _redraw = new ZoomRedraw<BitmapSource>(DrawAgainAsync, ShowRedrawnImage);
         _redrawnImage.SetBinding(WidthProperty, new Binding(nameof(ActualWidth)) { Source = _image });
         _redrawnImage.SetBinding(HeightProperty, new Binding(nameof(ActualHeight)) { Source = _image });

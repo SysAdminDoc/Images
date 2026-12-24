@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Right-to-left languages now mirror every window (menus, panels, tabs and the nav rail) while the photo, its overlays and thumbnails stay the right way round. Arabic and Hebrew file names open, page and rename normally.
 - A Paranoid Mode prototype, off by default: still WebP pictures can be decoded by libwebp compiled to WebAssembly, which can't reach files, the network or anything else on the PC. It needs a locally built module and isn't part of the download yet.
 - DPX, Cineon, and EXR files with several parts or deep samples can open through OpenImageIO once its tools are staged and the setting is on. Every EXR part becomes a page, DPX and Cineon files show OpenImageIO's full header listing, and the Compare menu can measure the pixel difference to another file.
 - OME-TIFF and ImageJ hyperstacks get Z slice and time point sliders, a switch per channel and a darkest/brightest range in the side panel. The channels you leave on blend in false color, so a 3-channel, 20-slice stack no longer reads as 60 unrelated pages. Other multi-page TIFFs keep their page list.

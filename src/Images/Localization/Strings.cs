@@ -2422,8 +2422,15 @@ public static class Strings
         if (string.IsNullOrWhiteSpace(key))
             return string.Empty;
 
-        return ResourceManager.GetString(key, Culture) ?? $"!{key}!";
+        return ResourceManager.GetString(key, LookupCulture(Culture)) ?? $"!{key}!";
     }
+
+    // I-03: qps-plocm is qps-ploc text laid out right-to-left, so it reads the qps-ploc satellite.
+    private static CultureInfo? LookupCulture(CultureInfo? culture)
+        => culture is not null &&
+           string.Equals(culture.Name, LayoutDirection.MirroredPseudoLocale, StringComparison.OrdinalIgnoreCase)
+            ? CultureInfo.GetCultureInfo("qps-ploc")
+            : culture;
 
     public static string Format(string key, params object?[] args)
         => string.Format(Culture ?? CultureInfo.CurrentUICulture, Get(key), args);

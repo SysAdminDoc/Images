@@ -152,6 +152,12 @@ Automated smoke coverage (`SecondaryWindowXamlTests`) opens Settings, About/Diag
 
 `SecondaryWindowsPseudoLocaleDoesNotClipCriticalText` sets `Strings.Culture` to `qps-ploc`, opens the secondary windows above, and checks critical named controls for no-wrap text that measures wider or taller than its rendered bounds. Run it with `RUN_SMOKE_TESTS=1` when validating WPF layout changes.
 
+### Right-to-left layout
+
+A right-to-left UI culture (Arabic, Hebrew, or the mirrored pseudo-locale `qps-plocm`) mirrors every window at startup. Menus, side panels, tab strips and the nav rail flip sides. The photo doesn't, and neither do the crop, selection, OCR and brush overlays, thumbnails or the motion-photo player, so what you see on the canvas always matches the file. `qps-plocm` reads the `qps-ploc` strings.
+
+To check a layout change mirrored, start the app with `IMAGES_LOCALE=qps-plocm` in its environment (it wins over the saved language), or run `MirroredPseudoLocaleMirrorsMainWindowAndSettings` with `RUN_BACKGROUND_SMOKE_TESTS=1`. That test launches offscreen and checks the main window and Settings are mirrored. `LayoutDirectionTests` covers the picture staying unmirrored and Arabic and Hebrew file names through Next and rename.
+
 ## Keyboard focus
 
 All interactive controls use a shared `FocusVisual` style (dashed ring, ~7:1 contrast ratio on the Catppuccin base -- WCAG AA pass). Applied to `ChromeButton`, `ToolbarButton`, `NavArrowButton`, and standard controls.

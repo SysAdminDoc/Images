@@ -785,6 +785,7 @@
                       Visibility="{Binding IsMotionVideoPlaying, Converter={StaticResource BoolToVis}}"
                       Background="{DynamicResource BaseBrush}">
                     <MediaElement x:Name="MotionVideoPlayer"
+                                  FlowDirection="LeftToRight"
                                   LoadedBehavior="Play"
                                   UnloadedBehavior="Manual"
                                   Stretch="Uniform"
