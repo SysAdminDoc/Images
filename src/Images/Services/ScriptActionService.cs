@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -28,8 +29,9 @@ public sealed class ScriptRunResult(MagickImage? pixels, string? newName, IReadO
 /// C# scripts the user puts in %LOCALAPPDATA%\Images\scripts and runs as a macro step. Each one is
 /// off until the user turns it on in Settings, which pins the SHA-256 of the file; a script that
 /// changes after that turns itself off. Scripts compile and run in Images.ScriptHost.exe, started
-/// once per batch in a job object with a memory limit, and each picture has a time limit. The
-/// separate process is the boundary: a script runs with the user's rights and is not sandboxed.
+/// once per batch in a job object with a memory limit, and each picture has a time limit. The host
+/// runs in the offline AppContainer (<see cref="OfflineSandbox"/>): no network, and of the user's
+/// files only its own folder and the run folder.
 /// </summary>
 public sealed partial class ScriptActionService
 {
@@ -649,14 +651,16 @@ internal sealed class ScriptHostConnection : IDisposable
         JobProcess? child = null;
         try
         {
-            job = ChildProcessJob.Create(memoryLimitBytes);
+            OfflineSandbox.Allow(Path.GetDirectoryName(hostPath)!, FileSystemRights.ReadAndExecute);
+            OfflineSandbox.Allow(Path.GetDirectoryName(Path.GetFullPath(workFolder))!, FileSystemRights.Modify);
+            job = ChildProcessJob.Create(memoryLimitBytes, offline: true);
             child = job.Start(start);
             var host = new ScriptHostConnection(child, job);
             child.PumpErrorLines(host.RememberError);
             started?.Invoke(child.Id);
             return host;
         }
-        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or InvalidOperationException or UnauthorizedAccessException)
         {
             TryKill(child?.Process);
             child?.Dispose();

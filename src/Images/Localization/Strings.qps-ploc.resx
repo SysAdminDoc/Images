@@ -2068,7 +2068,7 @@ Details written to:
     <value>[!! Plugins !!]</value>
   </data>
   <data name="SettingsPluginsDescription" xml:space="preserve">
-    <value>[!!!!!!!!!!!! An export action is a program you copy into the plugins folder yourself, in a folder of its own with a plugin.json file. Each one stays off until you turn it on here. Turning it on records the SHA-256 of its files, and if any of them changes it turns off again. It runs in its own process with a time and memory limit and gets a copy of the picture, but it has your rights: Images can't keep it off the network. !!!!!!!!!!!!]</value>
+    <value>[!!!!!!!!!!!! An export action is a program you copy into the plugins folder yourself, in a folder of its own with a plugin.json file. Each one stays off until you turn it on here. Turning it on records the SHA-256 of its files, and if any of them changes it turns off again. It runs in its own process with a time and memory limit, gets a copy of the picture, and can't reach the network or your other files. !!!!!!!!!!!!]</value>
   </data>
   <data name="SettingsPluginsEmpty" xml:space="preserve">
     <value>[!!!!!!!!!!!! No plugins yet. Copy a plugin's folder into the plugins folder, then choose Refresh. !!!!!!!!!!!!]</value>
@@ -2110,7 +2110,7 @@ Details written to:
     <value>[!! Scripts !!]</value>
   </data>
   <data name="SettingsScriptsDescription" xml:space="preserve">
-    <value>[!!!!!!!!!!!! A script is a C# file (.csx) in the scripts folder that the C# script step of a macro runs on each picture. Each one stays off until you turn it on here. Turning it on records the SHA-256 of the file, and if the file changes it turns off again. Scripts run in their own process with a time limit for each picture and a memory limit, but they have your rights: a script can read and change your files and use the network. !!!!!!!!!!!!]</value>
+    <value>[!!!!!!!!!!!! A script is a C# file (.csx) in the scripts folder that the C# script step of a macro runs on each picture. Each one stays off until you turn it on here. Turning it on records the SHA-256 of the file, and if the file changes it turns off again. Scripts run in their own process with a time limit for each picture and a memory limit. They can't reach the network or your other files, only the picture they're given. !!!!!!!!!!!!]</value>
   </data>
   <data name="SettingsScriptsEmpty" xml:space="preserve">
     <value>[!!!!!!!!!!!! No scripts yet. Choose Add sample scripts, or copy a .csx file into the scripts folder and choose Refresh. !!!!!!!!!!!!]</value>

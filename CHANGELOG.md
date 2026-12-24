@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Plugins and C# scripts now run offline. Their programs start in a Windows AppContainer with no network access, loopback included, and can reach only their own folder and the run folder, so a plugin or script can't send your pictures anywhere or touch your other files. No administrator rights are needed.
 - Translations now reach the codec and runtime summaries in About, the main viewer's status and progress lines, Recovery Center descriptions and restore results, and the zoom toast's mode name. A translated failure toast still shows in the error color.
 - A folder where many thumbnails fail no longer refreshes the gallery once for every failed tile, so moving through it with the arrow keys keeps its place.
 - Explorer can show thumbnails for PSD files, and for RAW, JPEG XL, AVIF and HEIC photos when Windows has no codec for them. Tick "Show Images thumbnails in Explorer" in setup, or run `regsvr32 Images.ThumbnailProvider.dll` from the portable folder. Formats that Windows or another app already previews are left alone. Every picture is decoded by the low-integrity helper Images already uses, never inside Explorer. A file it can't read keeps the generic icon, and turning the option off removes every key it added.

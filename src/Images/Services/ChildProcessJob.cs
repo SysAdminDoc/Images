@@ -12,7 +12,8 @@ namespace Images.Services;
 /// <summary>
 /// A job object for one child: a memory cap, no further processes, and gone when closed. The
 /// decode host, plugin and script host processes each get one, and <see cref="Start"/> creates the
-/// child inside it, so not even its first instructions run outside the job.
+/// child inside it, so not even its first instructions run outside the job. An offline job also
+/// creates its child in <see cref="OfflineSandbox"/>'s AppContainer, which has no network access.
 /// </summary>
 internal sealed class ChildProcessJob : IDisposable
 {
@@ -23,10 +24,20 @@ internal sealed class ChildProcessJob : IDisposable
     private const int ExtendedLimitInformationClass = 9;
 
     private readonly SafeFileHandle _handle;
+    private readonly bool _offline;
 
-    private ChildProcessJob(SafeFileHandle handle) => _handle = handle;
+    private ChildProcessJob(SafeFileHandle handle, bool offline)
+    {
+        _handle = handle;
+        _offline = offline;
+    }
 
-    public static ChildProcessJob Create(long memoryLimitBytes)
+    /// <param name="memoryLimitBytes">The child's memory cap.</param>
+    /// <param name="offline">
+    /// Start the child in the offline AppContainer: no network, and only the files whose access list
+    /// lets the container in (see <see cref="OfflineSandbox.Allow"/>).
+    /// </param>
+    public static ChildProcessJob Create(long memoryLimitBytes, bool offline = false)
     {
         var handle = CreateJobObject(IntPtr.Zero, null);
         if (handle.IsInvalid)
@@ -49,7 +60,7 @@ internal sealed class ChildProcessJob : IDisposable
             throw new Win32Exception(error);
         }
 
-        return new ChildProcessJob(handle);
+        return new ChildProcessJob(handle, offline);
     }
 
     // Process.Start holds this lock while it has inheritable pipe ends open, so a child that it starts
@@ -96,9 +107,24 @@ internal sealed class ChildProcessJob : IDisposable
         var attributes = IntPtr.Zero;
         var jobList = IntPtr.Zero;
         var handleList = IntPtr.Zero;
+        var containerSid = IntPtr.Zero;
+        var capabilities = IntPtr.Zero;
         try
         {
             _handle.DangerousAddRef(ref addedRef);
+            if (_offline)
+            {
+                // No capabilities: the AppContainer gets no internetClient or privateNetwork access.
+                var sid = OfflineSandbox.ContainerSid;
+                OfflineSandbox.AllowCurrentDesktop();
+                var sidBytes = new byte[sid.BinaryLength];
+                sid.GetBinaryForm(sidBytes, 0);
+                containerSid = Marshal.AllocHGlobal(sidBytes.Length);
+                Marshal.Copy(sidBytes, 0, containerSid, sidBytes.Length);
+                capabilities = Marshal.AllocHGlobal(Marshal.SizeOf<SecurityCapabilities>());
+                Marshal.StructureToPtr(new SecurityCapabilities { AppContainerSid = containerSid }, capabilities, false);
+            }
+
             ProcessInformation info;
             lock (CreateProcessLock)
             {
@@ -118,9 +144,14 @@ internal sealed class ChildProcessJob : IDisposable
                     Marshal.WriteIntPtr(jobList, _handle.DangerousGetHandle());
                     handleList = Marshal.AllocHGlobal(IntPtr.Size * inherited.Length);
                     Marshal.Copy(inherited, 0, handleList, inherited.Length);
-                    attributes = CreateAttributeList(
+                    var entries = new List<(int, IntPtr, int)>
+                    {
                         (AttributeJobList, jobList, IntPtr.Size),
-                        (AttributeHandleList, handleList, IntPtr.Size * inherited.Length));
+                        (AttributeHandleList, handleList, IntPtr.Size * inherited.Length),
+                    };
+                    if (capabilities != IntPtr.Zero)
+                        entries.Add((AttributeSecurityCapabilities, capabilities, Marshal.SizeOf<SecurityCapabilities>()));
+                    attributes = CreateAttributeList([.. entries]);
 
                     var startup = new StartupInfoEx
                     {
@@ -187,6 +218,8 @@ internal sealed class ChildProcessJob : IDisposable
 
             Marshal.FreeHGlobal(jobList);
             Marshal.FreeHGlobal(handleList);
+            Marshal.FreeHGlobal(capabilities);
+            Marshal.FreeHGlobal(containerSid);
             Marshal.FreeHGlobal(environment);
             if (addedRef)
                 _handle.DangerousRelease();
@@ -287,6 +320,7 @@ internal sealed class ChildProcessJob : IDisposable
     private const int StartfUseStdHandles = 0x00000100;
     private const int AttributeHandleList = 0x00020002;
     private const int AttributeJobList = 0x0002000D;
+    private const int AttributeSecurityCapabilities = 0x00020009;
 
     [DllImport("kernel32.dll", EntryPoint = "CreateProcessW", CharSet = CharSet.Unicode, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -375,6 +409,15 @@ internal sealed class ChildProcessJob : IDisposable
         public nuint Affinity;
         public uint PriorityClass;
         public uint SchedulingClass;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SecurityCapabilities
+    {
+        public IntPtr AppContainerSid;
+        public IntPtr Capabilities;
+        public int CapabilityCount;
+        public int Reserved;
     }
 
     [StructLayout(LayoutKind.Sequential)]

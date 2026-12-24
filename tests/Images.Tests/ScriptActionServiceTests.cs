@@ -137,6 +137,37 @@ public sealed class ScriptActionServiceTests
     }
 
     [Fact]
+    public void AScript_CannotReachTheNetwork()
+    {
+        using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        using var lab = ScriptLab.Create();
+        var photo = lab.WritePicture("photo.png", 4, 4);
+        lab.AddScript(
+            "phone-home.csx",
+            $$"""
+            try
+            {
+                using var client = new System.Net.Sockets.TcpClient();
+                client.Connect("127.0.0.1", {{port}});
+                Image.Log("connected");
+            }
+            catch (System.Net.Sockets.SocketException)
+            {
+                Image.Log("refused");
+            }
+            """,
+            enable: true);
+
+        var item = Assert.Single(lab.Macro(lab.Service()).Run(lab.Plan("phone-home.csx"), [photo], lab.Options).Items);
+
+        Assert.True(item.Success, item.Error);
+        Assert.Contains(item.Messages, message => message.EndsWith("refused", StringComparison.Ordinal));
+        Assert.False(listener.Pending());
+    }
+
+    [Fact]
     public void AnExceptionInTheScript_FailsThatPictureWithItsLine_AndTheSameHostServesTheNext()
     {
         using var lab = ScriptLab.Create();

@@ -176,6 +176,24 @@ public sealed class PluginServiceTests
         Assert.Equal("refused", File.ReadAllText(Path.Combine(lab.Pictures, "spawn.txt")));
     }
 
+    [Fact]
+    public async Task AnAction_CannotReachTheNetwork_ButWritesInItsRunFolder()
+    {
+        using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        using var lab = PluginLab.Create(mode: "connect");
+        File.WriteAllText(Path.Combine(lab.PluginFolder, "port.txt"), ((System.Net.IPEndPoint)listener.LocalEndpoint).Port.ToString());
+        var source = lab.WritePicture("photo.png");
+        var service = lab.Service();
+        service.SetEnabled(PluginId, true);
+
+        var result = await service.RunExportActionAsync(PluginId, source);
+
+        Assert.Equal(PluginRunOutcome.Succeeded, result.Outcome);
+        Assert.Equal("refused", File.ReadAllText(Path.Combine(lab.Pictures, "connect.txt")));
+        Assert.False(listener.Pending());
+    }
+
     [Theory]
     [InlineData("..\\outside.exe", PluginProblem.Executable)]
     [InlineData("C:\\Windows\\System32\\cmd.exe", PluginProblem.Executable)]
@@ -497,6 +515,28 @@ public sealed class PluginServiceTests
                         }
 
                         File.WriteAllText(Path.Combine(output, "spawn.txt"), outcome);
+                        return 0;
+                    }
+
+                    if (mode == "connect")
+                    {
+                        var port = int.Parse(File.ReadAllText(Path.Combine(folder, "port.txt")).Trim());
+                        string outcome;
+                        try
+                        {
+                            using (var client = new System.Net.Sockets.TcpClient())
+                                client.Connect("127.0.0.1", port);
+                            outcome = "connected";
+                        }
+                        catch (Exception)
+                        {
+                            outcome = "refused";
+                        }
+
+                        // Written through the run folder's temp, then into the output folder.
+                        var scratch = Path.Combine(Environment.GetEnvironmentVariable("TEMP"), "outcome.txt");
+                        File.WriteAllText(scratch, outcome);
+                        File.WriteAllText(Path.Combine(output, "connect.txt"), File.ReadAllText(scratch));
                         return 0;
                     }
 

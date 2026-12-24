@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -262,10 +263,14 @@ public sealed partial class PluginService
             start.Environment["TMP"] = temp;
 
             BoundedProcessResult result;
-            using (var job = ChildProcessJob.Create(manifest.MemoryLimitMegabytes * 1024L * 1024L))
+            using (var job = ChildProcessJob.Create(manifest.MemoryLimitMegabytes * 1024L * 1024L, offline: true))
             {
                 try
                 {
+                    // The program runs offline in an AppContainer, which reaches only what is opened to it:
+                    // its own folder to read and run, and the run folder to write in.
+                    OfflineSandbox.Allow(folder, FileSystemRights.ReadAndExecute);
+                    OfflineSandbox.Allow(runRoot, FileSystemRights.Modify);
                     result = BoundedProcessRunner.Run(
                         start,
                         manifest.TimeoutSeconds * 1000,
@@ -274,7 +279,7 @@ public sealed partial class PluginService
                         process => ProcessStarted?.Invoke(process.Id),
                         job);
                 }
-                catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException)
+                catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
                 {
                     _log.LogWarning(ex, "Plugin {Plugin} could not start.", id);
                     return new PluginRunResult(PluginRunOutcome.CouldNotStart, [], ex.Message);
@@ -524,7 +529,10 @@ public sealed partial class PluginService
                 continue;
             try
             {
-                file.MoveTo(target, overwrite: false);
+                // A copy, not a move: a moved file would keep the run folder's access list, which lets
+                // the offline sandbox in; the copy takes its new folder's.
+                file.CopyTo(target, overwrite: false);
+                file.Delete();
                 return target;
             }
             catch (IOException) when (File.Exists(target) && attempt < 1000)
