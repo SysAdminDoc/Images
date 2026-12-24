@@ -654,10 +654,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             // actually animate.
             if (!IsAnimated) return "";
             var n = CurrentAnimation!.Frames.Count;
-            var frames = $"{n} frames";
+            var frames = Strings.Format(nameof(Strings.MainAnimFramesFormat), n);
             var loop = CurrentAnimation.LoopCount <= 0
-                ? "loops"
-                : $"plays {CurrentAnimation.LoopCount}\u00D7";
+                ? Strings.MainAnimLoops
+                : Strings.Format(nameof(Strings.MainAnimPlaysTimesFormat), CurrentAnimation.LoopCount);
             return $"{frames} \u00B7 {loop}";
         }
     }
@@ -747,7 +747,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 return Strings.MainAnimWorkbenchEmpty;
 
             var state = IsAnimationPlaying ? Strings.MainAnimPlay : Strings.MainAnimPause;
-            return $"{state} at {AnimationPlaybackSpeedText} · {SelectedAnimationFrameText} · {SelectedAnimationFrameDelayText}";
+            return Strings.Format(nameof(Strings.MainAnimWorkbenchStatusFormat), state, AnimationPlaybackSpeedText, SelectedAnimationFrameText, SelectedAnimationFrameDelayText);
         }
     }
 
@@ -865,7 +865,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         : Strings.MainArchiveContinuous;
     public string ArchiveContinuousModeHint => Strings.MainArchiveContinuousHint;
     public string CurrentArchiveProgressText => IsArchiveBook
-        ? $"Reading {Path.GetFileName(CurrentPath)} · {PagePositionText}"
+        ? Strings.Format(nameof(Strings.MainArchiveReadingFormat), Path.GetFileName(CurrentPath), PagePositionText)
         : "";
     public int PageNumber
     {
@@ -1873,7 +1873,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string OverlayClickThroughText => IsOverlayClickThrough ? Strings.MainOverlayClickThroughOn : Strings.MainOverlayClickThroughOff;
     public string OverlayOpacityText => $"{OverlayOpacity:P0}";
     public string OverlayExitText => OverlayExitHotKeyAvailable
-        ? $"{OverlayWindowService.ExitHotKeyText} exits overlay"
+        ? Strings.Format(nameof(Strings.MainOverlayExitHotkeyFormat), OverlayWindowService.ExitHotKeyText)
         : Strings.MainOverlayExitNoHotkey;
     public string OverlayStatusText
     {
@@ -1886,8 +1886,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 return Strings.MainOverlayStatusNoHotkey;
 
             return IsOverlayClickThrough
-                ? $"Click-through is active. Use {OverlayWindowService.ExitHotKeyText} or the taskbar close command to exit."
-                : $"Pinned above other windows at {OverlayOpacityText}. Use {OverlayWindowService.ExitHotKeyText}, Exit overlay, or the context menu to exit.";
+                ? Strings.Format(nameof(Strings.MainOverlayStatusClickThroughFormat), OverlayWindowService.ExitHotKeyText)
+                : Strings.Format(nameof(Strings.MainOverlayStatusPinnedFormat), OverlayOpacityText, OverlayWindowService.ExitHotKeyText);
         }
     }
 
@@ -1985,7 +1985,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     ? Strings.MainCompareStatusCanStart
                     : Strings.MainCompareStatusNeedTwo;
 
-            return $"{ComparePrimaryFileName} vs {CompareSecondaryFileName} - {CompareLayoutText} - B opacity {CompareOverlayOpacityText}";
+            return Strings.Format(nameof(Strings.MainCompareStatusFormat), ComparePrimaryFileName, CompareSecondaryFileName, CompareLayoutText, CompareOverlayOpacityText);
         }
     }
 
@@ -2336,9 +2336,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 return;
 
             if (HasCropSelection)
-                CropStatusText = $"Aspect set to {CropAspectText}. Drag again to update the crop.";
+                CropStatusText = Strings.Format(nameof(Strings.MainCropAspectSetUpdateFormat), CropAspectText);
             else if (IsCropMode)
-                CropStatusText = $"Aspect set to {CropAspectText}. Drag on the image to choose a crop.";
+                CropStatusText = Strings.Format(nameof(Strings.MainCropAspectSetChooseFormat), CropAspectText);
 
             RaiseCropAspectState();
         }
@@ -2572,7 +2572,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             }
             else if (!HasExposureBrushStrokes)
             {
-                ExposureBrushStatusText = "Turn on exposure brush, then paint dodge or burn strokes without changing the source file.";
+                ExposureBrushStatusText = Strings.MainExposureInactiveStatus;
             }
 
             RaiseExposureBrushModeState();
@@ -2753,8 +2753,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 ClearExposureBrushStrokes(showToast: false);
                 ClearRedEyeCorrectionMarks(showToast: false);
                 RetouchStatusText = HasRetouchSource
-                    ? "Paint over the target area. Alt-click picks a new source; Enter applies."
-                    : "Alt-click or click once to pick a source, then paint the target area.";
+                    ? Strings.MainRetouchActiveWithSource
+                    : Strings.MainRetouchActiveNoSource;
             }
             else if (!HasRetouchStrokes)
             {
@@ -2772,7 +2772,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private PixelCoordinate? _retouchStrokeTargetAnchor;
     public bool HasRetouchSource => _retouchSource is not null;
     public string RetouchSourceText => _retouchSource is { } source
-        ? $"Source {source.X}, {source.Y}"
+        ? Strings.Format(nameof(Strings.MainRetouchSourceFormat), source.X, source.Y)
         : Strings.MainRetouchNoSource;
 
     private double _retouchRadius = 28;
@@ -3149,8 +3149,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     public string ExtensionLockText => IsExtensionUnlocked
-        ? $"Extension editing unlocked: {Extension}"
-        : $"Extension locked: {Extension}";
+        ? Strings.Format(nameof(Strings.MainExtensionUnlockedFormat), Extension)
+        : Strings.Format(nameof(Strings.MainExtensionLockedFormat), Extension);
 
     public string ExtensionLockHelpText => IsExtensionUnlocked
         ? Strings.MainExtensionUnlockedHelp
@@ -4577,7 +4577,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void ToastWithUndo(string message, Action? undo, string? actionText = null, Action? action = null)
     {
-        ToastTone = InferToastTone(message);
+        ToastTone = InferToastTone(Strings.English(message));
         ToastMessage = message;
         _toastUndo = undo;
         _toastAction = actionText is null ? null : action;
@@ -4692,7 +4692,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     private static string FormatExtensionForMessage(string extension)
-        => string.IsNullOrWhiteSpace(extension) ? "this file" : extension;
+        => string.IsNullOrWhiteSpace(extension) ? Strings.MainThisFile : extension;
 
     private static string DisplayFolderName(string folder)
     {
@@ -5067,7 +5067,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             ShowSecondaryStatus(
                 Strings.MainSecondaryFileTypeNotSupported,
                 suggestion is null
-                    ? $"Images does not recognize {FormatExtensionForMessage(ext)} as a supported image or document preview format."
+                    ? Strings.Format(nameof(Strings.MainSecondaryUnsupportedDetailFormat), FormatExtensionForMessage(ext))
                     : suggestion,
                 SecondaryStatusToneKind.Warning,
                 "\uE783");
@@ -5083,7 +5083,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             ShowSecondaryStatus(
                 File.Exists(path) ? Strings.MainSecondaryCouldNotOpen : Strings.MainSecondaryFileGone,
                 File.Exists(path)
-                    ? $"{Path.GetFileName(path)} could not be opened from this location."
+                    ? Strings.Format(nameof(Strings.MainSecondaryCouldNotOpenDetailFormat), Path.GetFileName(path))
                     : Strings.MainSecondaryFileGoneDetail,
                 SecondaryStatusToneKind.Warning,
                 "\uE783");
@@ -5160,10 +5160,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var fileName = Path.GetFileName(path);
         return Path.GetExtension(path).ToLowerInvariant() switch
         {
-            ".pdf" or ".ps" or ".eps" or ".ai" => $"Rendering document preview for {fileName}.",
-            ".tif" or ".tiff" => $"Loading multi-page image {fileName}.",
-            ".zip" or ".cbz" => $"Opening archive book {fileName}.",
-            _ => $"Decoding {fileName}."
+            ".pdf" or ".ps" or ".eps" or ".ai" => Strings.Format(nameof(Strings.MainOpDetailRenderingDocumentFormat), fileName),
+            ".tif" or ".tiff" => Strings.Format(nameof(Strings.MainOpDetailLoadingPagesFormat), fileName),
+            ".zip" or ".cbz" => Strings.Format(nameof(Strings.MainOpDetailOpeningArchiveFormat), fileName),
+            _ => Strings.Format(nameof(Strings.MainOpDetailDecodingFormat), fileName)
         };
     }
 
@@ -5192,7 +5192,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             {
                 ShowSecondaryStatus(
                     Strings.MainSecondaryNoSupportedImages,
-                    $"Images did not find supported formats in {DisplayFolderName(folder)}. Choose another folder or paste an image.",
+                    Strings.Format(nameof(Strings.MainSecondaryNoImagesInFolderFormat), DisplayFolderName(folder)),
                     SecondaryStatusToneKind.Info,
                     "\uE8B7");
                 Toast(Strings.Format(nameof(Strings.MainToastNoImagesInFormat), Path.GetFileName(folder)));
@@ -5402,7 +5402,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             {
                 ShowSecondaryStatus(
                     Strings.MainSecondaryNoSupportedImages,
-                    $"Images did not find supported formats in {DisplayFolderName(folder)} or its subfolders.",
+                    Strings.Format(nameof(Strings.MainSecondaryNoImagesInFolderTreeFormat), DisplayFolderName(folder)),
                     SecondaryStatusToneKind.Info,
                     "");
                 Toast(Strings.Format(nameof(Strings.MainToastNoImagesInFormat), Path.GetFileName(folder)));
@@ -5624,7 +5624,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         FlushPendingRename();
         PageIndex = targetPageIndex;
-        await LoadCurrentWithOperationStatusAsync(title, $"{PageLabel} {PageIndex + 1} of {PageCount}.");
+        await LoadCurrentWithOperationStatusAsync(title, Strings.Format(nameof(Strings.MainOpDetailPageFormat), PageLabel, PageIndex + 1, PageCount));
     }
 
     private bool LoadCurrent(bool startCropMode = true)
@@ -6387,7 +6387,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             var record = _recoveryCenter.RecordRecycleBin(
                 file.OriginalPath,
                 Strings.MainSentToRecycleBin,
-                $"Sent {Path.GetFileName(file.OriginalPath)} to the Windows Recycle Bin from the main viewer.",
+                Strings.Format(nameof(Strings.MainRecycleBinDetailFormat), Path.GetFileName(file.OriginalPath)),
                 known ? file.RecycledPath : null,
                 batchId,
                 first is null ? sidecars : null);
@@ -6512,7 +6512,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 $"Rotate {degrees} degrees"))
             .ToList();
 
-        BeginOperationStatus(Strings.MainOpApplyingRotation, $"Overwriting {Path.GetFileName(path)}.");
+        BeginOperationStatus(Strings.MainOpApplyingRotation, Strings.Format(nameof(Strings.MainOpDetailOverwritingFormat), Path.GetFileName(path)));
         var cancel = BeginWriteback();
         try
         {
@@ -6523,7 +6523,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             var record = _recoveryCenter.RecordWriteback(
                 path,
                 Strings.MainRotationWriteback,
-                $"Overwrote {Path.GetFileName(path)} with a {degrees}-degree rotation.",
+                Strings.Format(nameof(Strings.MainRotationWritebackDetailFormat), Path.GetFileName(path), degrees),
                 backupPath);
             if (existingOperations.Count > 0)
             {
@@ -6654,7 +6654,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var trim = !edit.Trimmed;
         BeginOperationStatus(
             edit.IsCrop ? Strings.MainOpApplyingCrop : Strings.MainOpApplyingRotation,
-            $"Overwriting {Path.GetFileName(edit.Path)}.");
+            Strings.Format(nameof(Strings.MainOpDetailOverwritingFormat), Path.GetFileName(edit.Path)));
         try
         {
             await YieldForOperationStatusAsync();
@@ -6818,7 +6818,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         if (!SupportedImageFormats.IsSupported(normalizedPath))
         {
-            message = $"{FormatExtensionForMessage(Path.GetExtension(normalizedPath))} is not a supported compare format.";
+            message = Strings.Format(nameof(Strings.MainCompareUnsupportedFormat), FormatExtensionForMessage(Path.GetExtension(normalizedPath)));
             return false;
         }
 
@@ -6862,7 +6862,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         if (!TryLoadCompareImage(oldPrimary, out var image, out var normalizedPath, out var message))
         {
-            ShowSecondaryStatus("Compare swap failed", message, SecondaryStatusToneKind.Warning, "\uE783");
+            ShowSecondaryStatus(Strings.MainToastCompareSwapFailed, message, SecondaryStatusToneKind.Warning, "\uE783");
             ClearCompareMode(showToast: false);
             Toast(Strings.MainToastCompareSwapFailed);
             return;
@@ -7137,7 +7137,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (dialog.ShowDialog() != true)
             return;
 
-        BeginOperationStatus(Strings.MainOpExportingFrame, $"{SelectedAnimationFrameText} to {Path.GetFileName(dialog.FileName)}.");
+        BeginOperationStatus(Strings.MainOpExportingFrame, Strings.Format(nameof(Strings.MainOpDetailExportFrameFormat), SelectedAnimationFrameText, Path.GetFileName(dialog.FileName)));
         try
         {
             await YieldForOperationStatusAsync();
@@ -7205,7 +7205,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         _inspectorSample = sample;
         InspectorStatusText = sample is null
-            ? "Pointer is outside the image."
+            ? Strings.MainInspectorOutside
             : sample.Summary;
         RaiseInspectorSampleState();
     }
@@ -7227,7 +7227,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         _inspectorSelection = selection;
         if (selection.HasValue)
-            InspectorStatusText = $"Measured {selection.Value.DisplayText}.";
+            InspectorStatusText = Strings.Format(nameof(Strings.MainInspectorMeasuredFormat), selection.Value.DisplayText);
         RaiseInspectorSelectionState();
     }
 
@@ -7236,7 +7236,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _inspectorSelection = null;
         InspectorStatusText = HasInspectorSample
             ? _inspectorSample!.Summary
-            : "Move over the image to sample pixels.";
+            : Strings.MainInspectorMoveToSample;
         RaiseInspectorSelectionState();
     }
 
@@ -7247,8 +7247,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _measureFirstPoint = null;
         IsMeasuringByClicks = false;
         InspectorStatusText = IsInspectorMode
-            ? "Move over the image to sample pixels. Click to hold a sample; Ctrl+click copies it. Shift-drag measures."
-            : "Turn on Inspector to sample pixel color, coordinates, and dimensions.";
+            ? Strings.MainInspectorReady
+            : Strings.MainInspectorDefault;
         RaiseInspectorSampleState();
         RaiseInspectorSelectionState();
     }
@@ -7257,32 +7257,32 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         CanvasSelection = ImageSelectionService.Normalize(selection, PixelWidth, PixelHeight);
         SelectionStatusText = CanvasSelection is { } value
-            ? $"Selection ready: {value.DisplayText}. Copy places the selected pixels on the clipboard."
-            : "Pointer is outside the image.";
+            ? Strings.Format(nameof(Strings.MainSelectionReadyFormat), value.DisplayText)
+            : Strings.MainInspectorOutside;
     }
 
     public void UpdateCanvasSelection(PixelCoordinate anchor, PixelCoordinate current)
     {
         CanvasSelection = ImageSelectionService.CreateSelection(anchor, current, PixelWidth, PixelHeight);
         SelectionStatusText = CanvasSelection is { } value
-            ? $"Selection ready: {value.DisplayText}. Copy places the selected pixels on the clipboard."
-            : "Pointer is outside the image.";
+            ? Strings.Format(nameof(Strings.MainSelectionReadyFormat), value.DisplayText)
+            : Strings.MainInspectorOutside;
     }
 
     public void ClearCanvasSelection()
     {
         CanvasSelection = null;
         SelectionStatusText = IsSelectionMode
-            ? "Selection mode is ready. Drag on the image to choose pixels to copy."
-            : "Selection is paused. Toggle it on to drag a pixel selection.";
+            ? Strings.MainSelectionModeReady
+            : Strings.MainSelectPaused;
     }
 
     public void UpdateCropSelection(PixelSelection? selection)
     {
         CropSelection = CropSelectionService.Normalize(selection, PixelWidth, PixelHeight);
         CropStatusText = CropSelection is { } crop
-            ? $"Crop selected: {crop.DisplayText}. Aspect: {CropAspectText}. Press Enter or Apply to overwrite the file."
-            : "Pointer is outside the image.";
+            ? Strings.Format(nameof(Strings.MainCropSelectedFormat), crop.DisplayText, CropAspectText)
+            : Strings.MainInspectorOutside;
     }
 
     public void UpdateCropSelection(PixelCoordinate anchor, PixelCoordinate current)
@@ -7296,16 +7296,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         CropSelection = CropSelectionService.CreateSelection(anchor, current, aspect, PixelWidth, PixelHeight);
         CropStatusText = CropSelection is { } crop
-            ? $"Crop selected: {crop.DisplayText}. Aspect: {CropAspectText}. Press Enter or Apply to overwrite the file."
-            : "Pointer is outside the image.";
+            ? Strings.Format(nameof(Strings.MainCropSelectedFormat), crop.DisplayText, CropAspectText)
+            : Strings.MainInspectorOutside;
     }
 
     public void ClearCropSelection()
     {
         CropSelection = null;
         CropStatusText = IsCropMode
-            ? "Freehand crop is ready. Drag on the image to choose a crop. Enter or Apply overwrites the file."
-            : "Crop is paused. Toggle it on to drag a crop that overwrites the file.";
+            ? Strings.MainCropFreehandReady
+            : Strings.MainCropPaused;
     }
 
     public void AddExposureBrushStroke(PixelCoordinate coordinate)
@@ -7331,9 +7331,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         ExposureBrushStrokes.Add(stroke);
-        ExposureBrushStatusText = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{stroke.ModeLabel} stroke at {stroke.X:0}, {stroke.Y:0}. Enter applies the brush stack.");
+        ExposureBrushStatusText = Strings.Format(nameof(Strings.MainExposureStrokeAtFormat), stroke.IsDodge ? Strings.MainExposureDodgeText : Strings.MainExposureBurnText, stroke.X, stroke.Y);
         RaiseExposureBrushStrokeState();
     }
 
@@ -7361,9 +7359,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         RedEyeCorrectionMarks.Add(mark);
-        RedEyeCorrectionStatusText = string.Create(
-            CultureInfo.InvariantCulture,
-            $"Red-eye mark at {mark.X:0}, {mark.Y:0}. Enter applies {RedEyeCorrectionMarks.Count} mark{(RedEyeCorrectionMarks.Count == 1 ? "" : "s")}.");
+        RedEyeCorrectionStatusText = RedEyeCorrectionMarks.Count == 1
+            ? Strings.Format(nameof(Strings.MainRedEyeMarkOneFormat), mark.X, mark.Y)
+            : Strings.Format(nameof(Strings.MainRedEyeMarkManyFormat), mark.X, mark.Y, RedEyeCorrectionMarks.Count);
         RaiseRedEyeCorrectionMarkState();
     }
 
@@ -7377,7 +7375,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             _retouchSource = coordinate;
             _retouchStrokeSourceAnchor = null;
             _retouchStrokeTargetAnchor = null;
-            RetouchStatusText = $"Source picked at {coordinate.X}, {coordinate.Y}. Paint the target area.";
+            RetouchStatusText = Strings.Format(nameof(Strings.MainRetouchSourcePickedFormat), coordinate.X, coordinate.Y);
             RaiseRetouchSourceState();
             return;
         }
@@ -7438,7 +7436,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         RetouchStrokes.Add(stroke);
-        RetouchStatusText = $"{stroke.ModeLabel} stroke added. Alt-click picks a new source; Enter applies.";
+        RetouchStatusText = Strings.Format(nameof(Strings.MainRetouchStrokeAddedFormat), stroke.Heal ? Strings.MainUiHeal : Strings.MainUiClone);
         RaiseRetouchStrokeState();
     }
 
@@ -7460,7 +7458,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             return new CropAspectPreset(
                 CropSelectionService.CustomAspectPresetId,
                 $"{width}:{height}",
-                $"Custom {width}:{height} crop.",
+                Strings.Format(nameof(Strings.MainCropCustomAspectFormat), width, height),
                 width,
                 height);
         }
@@ -7506,7 +7504,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 $"Crop {crop.Width}x{crop.Height} at {crop.X},{crop.Y}"))
             .ToList();
 
-        BeginOperationStatus(Strings.MainOpApplyingCrop, $"Overwriting {Path.GetFileName(path)}.");
+        BeginOperationStatus(Strings.MainOpApplyingCrop, Strings.Format(nameof(Strings.MainOpDetailOverwritingFormat), Path.GetFileName(path)));
         var cancel = BeginWriteback();
         try
         {
@@ -7517,7 +7515,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             var record = _recoveryCenter.RecordWriteback(
                 path,
                 Strings.MainCropWriteback,
-                $"Overwrote {Path.GetFileName(path)} with crop {crop.Width}x{crop.Height} at {crop.X},{crop.Y}.",
+                Strings.Format(nameof(Strings.MainCropWritebackDetailFormat), Path.GetFileName(path), crop.Width, crop.Height, crop.X, crop.Y),
                 backupPath);
             if (existingOperations.Count > 0)
             {
@@ -7852,15 +7850,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             IsExposureBrushBurn = true;
             ExposureBrushStatusText = IsExposureBrushMode
-                ? "Burn mode selected. Paint to darken local areas."
-                : "Burn mode selected. Turn on exposure brush to paint.";
+                ? Strings.MainExposureBurnActive
+                : Strings.MainExposureBurnInactive;
         }
         else if (mode.Equals("dodge", StringComparison.OrdinalIgnoreCase))
         {
             IsExposureBrushBurn = false;
             ExposureBrushStatusText = IsExposureBrushMode
-                ? "Dodge mode selected. Paint to brighten local areas."
-                : "Dodge mode selected. Turn on exposure brush to paint.";
+                ? Strings.MainExposureDodgeActive
+                : Strings.MainExposureDodgeInactive;
         }
     }
 
@@ -7909,8 +7907,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             ExposureBrushStrokes.Clear();
 
         ExposureBrushStatusText = IsExposureBrushMode
-            ? "Paint on the image. Enter adds strokes to edit history; Esc cancels."
-            : "Turn on exposure brush, then paint dodge or burn strokes without changing the source file.";
+            ? Strings.MainExposureActiveStatus
+            : Strings.MainExposureInactiveStatus;
         RaiseExposureBrushStrokeState();
 
         if (showToast)
@@ -7962,8 +7960,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             RedEyeCorrectionMarks.Clear();
 
         RedEyeCorrectionStatusText = IsRedEyeCorrectionMode
-            ? "Click or drag over red pupils. Enter adds corrections to edit history; Esc cancels."
-            : "Turn on red-eye correction, then mark red pupils without changing the source file.";
+            ? Strings.MainRedEyeActiveStatus
+            : Strings.MainRedEyeInactiveStatus;
         RaiseRedEyeCorrectionMarkState();
 
         if (showToast)
@@ -7979,15 +7977,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             IsRetouchHealing = true;
             RetouchStatusText = IsRetouchMode
-                ? "Healing brush selected. Alt-click a clean source, then paint the target."
-                : "Healing brush selected. Turn on retouch to paint.";
+                ? Strings.MainRetouchHealActive
+                : Strings.MainRetouchHealInactive;
         }
         else if (mode.Equals("clone", StringComparison.OrdinalIgnoreCase))
         {
             IsRetouchHealing = false;
             RetouchStatusText = IsRetouchMode
-                ? "Clone stamp selected. Alt-click a source, then paint the target."
-                : "Clone stamp selected. Turn on retouch to paint.";
+                ? Strings.MainRetouchCloneActive
+                : Strings.MainRetouchCloneInactive;
         }
     }
 
@@ -8031,8 +8029,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             RetouchStrokes.Clear();
 
         RetouchStatusText = HasRetouchSource
-            ? "Paint over the target area. Alt-click picks a new source; Enter applies."
-            : "Alt-click or click once to pick a source, then paint the target area.";
+            ? Strings.MainRetouchActiveWithSource
+            : Strings.MainRetouchActiveNoSource;
         RaiseRetouchStrokeState();
         Toast(Strings.MainToastRetouchStrokesCleared);
     }
@@ -8056,8 +8054,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _retouchStrokeSourceAnchor = null;
         _retouchStrokeTargetAnchor = null;
         RetouchStatusText = IsRetouchMode
-            ? "Alt-click or click once to pick a source, then paint the target area."
-            : "Turn on retouch, pick a source, then paint clone or healing strokes.";
+            ? Strings.MainRetouchActiveNoSource
+            : Strings.MainRetouchInactiveStatus;
         RaiseRetouchSourceState();
         RaiseRetouchStrokeState();
 
@@ -8437,8 +8435,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (string.IsNullOrWhiteSpace(destinationFolder))
             return;
 
-        var verb = mode == ImageFileTransferMode.Copy ? "Copying" : "Moving";
-        BeginOperationStatus($"{verb} image", $"{verb} {Path.GetFileName(sourcePath)} to {DisplayFolderName(destinationFolder)}.");
+        if (mode == ImageFileTransferMode.Copy)
+            BeginOperationStatus(Strings.MainOpCopyingImage, Strings.Format(nameof(Strings.MainOpDetailCopyingFormat), Path.GetFileName(sourcePath), DisplayFolderName(destinationFolder)));
+        else
+            BeginOperationStatus(Strings.MainOpMovingImage, Strings.Format(nameof(Strings.MainOpDetailMovingFormat), Path.GetFileName(sourcePath), DisplayFolderName(destinationFolder)));
         try
         {
             await YieldForOperationStatusAsync();
@@ -8482,7 +8482,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 break;
             case ImageFileTransferStatus.UnsupportedSource:
                 ShowSecondaryStatus(
-                    "File type not supported",
+                    Strings.MainSecondaryFileTypeNotSupported,
                     Strings.MainSecondaryTransferNotSupportedDetail,
                     SecondaryStatusToneKind.Warning,
                     "\uE783");
@@ -8536,7 +8536,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     moved.SourcePath,
                     moved.DestinationPath,
                     Strings.MainMovedImage,
-                    $"Moved {Path.GetFileName(moved.SourcePath)} to {DisplayFolderName(destinationFolder)}.",
+                    Strings.Format(nameof(Strings.MainMoveDetailFormat), Path.GetFileName(moved.SourcePath), DisplayFolderName(destinationFolder)),
                     BuildRecoverySidecarMoves(moved),
                     batchId);
             }
@@ -8556,7 +8556,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 result.SourcePath,
                 result.DestinationPath,
                 Strings.MainMovedImage,
-                $"Moved {Path.GetFileName(result.SourcePath)} to {DisplayFolderName(destinationFolder)}.",
+                Strings.Format(nameof(Strings.MainMoveDetailFormat), Path.GetFileName(result.SourcePath), DisplayFolderName(destinationFolder)),
                 BuildRecoverySidecarMoves(result));
             await OpenFileAsync(result.DestinationPath);
             Toast(Strings.Format(nameof(Strings.MainToastMovedToFormat), destinationLabel));
@@ -8744,7 +8744,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        BeginOperationStatus(Strings.MainOpSavingCopy, $"Exporting {Path.GetFileName(targetPath)}.");
+        BeginOperationStatus(Strings.MainOpSavingCopy, Strings.Format(nameof(Strings.MainOpDetailExportingFormat), Path.GetFileName(targetPath)));
         try
         {
             await YieldForOperationStatusAsync();
@@ -9346,7 +9346,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (CurrentPath is null || IsOperationBusy) return;
         var path = CurrentPath;
 
-        BeginOperationStatus(Strings.MainOpRemovingLocation, $"Updating {Path.GetFileName(path)}.");
+        BeginOperationStatus(Strings.MainOpRemovingLocation, Strings.Format(nameof(Strings.MainOpDetailUpdatingFormat), Path.GetFileName(path)));
         try
         {
             string? backupPath = null;
@@ -9362,7 +9362,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 _recoveryCenter.RecordWriteback(
                     path,
                     Strings.MainGpsWriteback,
-                    $"Removed {removed} GPS metadata field{(removed == 1 ? "" : "s")} from {Path.GetFileName(path)}.",
+                    removed == 1
+                        ? Strings.Format(nameof(Strings.MainGpsWritebackDetailOneFormat), Path.GetFileName(path))
+                        : Strings.Format(nameof(Strings.MainGpsWritebackDetailManyFormat), removed, Path.GetFileName(path)),
                     backupPath);
                 _preload.Reset();
                 LoadCurrent();
@@ -9391,7 +9393,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         BeginOperationStatus(
             string.Format(System.Globalization.CultureInfo.InvariantCulture, Strings.MainOpStrippingMetadata, label),
-            $"Updating {Path.GetFileName(path)}.");
+            Strings.Format(nameof(Strings.MainOpDetailUpdatingFormat), Path.GetFileName(path)));
         try
         {
             string? backupPath = null;
@@ -9409,7 +9411,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 _recoveryCenter.RecordWriteback(
                     path,
                     string.Format(System.Globalization.CultureInfo.InvariantCulture, Strings.MainMetadataWriteback, label),
-                    $"Removed {result.RemovedCount} {label} field{(result.RemovedCount == 1 ? "" : "s")} from {Path.GetFileName(path)}.",
+                    result.RemovedCount == 1
+                        ? Strings.Format(nameof(Strings.MainMetadataWritebackDetailOneFormat), label, Path.GetFileName(path))
+                        : Strings.Format(nameof(Strings.MainMetadataWritebackDetailManyFormat), result.RemovedCount, label, Path.GetFileName(path)),
                     backupPath);
                 _preload.Reset();
                 LoadCurrent();

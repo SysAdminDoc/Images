@@ -537,9 +537,18 @@ public partial class MainWindow : Window
             Images.Controls.ZoomPanImage.ZoomMode.FitHeight => Images.Controls.ZoomPanImage.ZoomMode.Fill,
             _                                                => Images.Controls.ZoomPanImage.ZoomMode.Fit,
         };
-        Vm.ShowToast(Localization.Strings.Format(nameof(Localization.Strings.MainToastZoomFormat), _zoomMode));
+        Vm.ShowToast(Localization.Strings.Format(nameof(Localization.Strings.MainToastZoomFormat), ZoomModeName(_zoomMode)));
         return _zoomMode;
     }
+
+    private static string ZoomModeName(Images.Controls.ZoomPanImage.ZoomMode mode) => mode switch
+    {
+        Images.Controls.ZoomPanImage.ZoomMode.OneToOne  => Localization.Strings.MainZoomModeOneToOne,
+        Images.Controls.ZoomPanImage.ZoomMode.FitWidth  => Localization.Strings.MainZoomModeFitWidth,
+        Images.Controls.ZoomPanImage.ZoomMode.FitHeight => Localization.Strings.MainZoomModeFitHeight,
+        Images.Controls.ZoomPanImage.ZoomMode.Fill      => Localization.Strings.MainUiFill,
+        _                                                => Localization.Strings.MainUiFit,
+    };
 
     private async void SyncViewMenuItem_Click(object sender, RoutedEventArgs e)
     {

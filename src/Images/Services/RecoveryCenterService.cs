@@ -80,12 +80,12 @@ public sealed record RecoveryActionRecord(
     [JsonIgnore]
     public string KindText => Kind switch
     {
-        RecoveryOperationKind.Move => "Move",
-        RecoveryOperationKind.Quarantine => "Quarantine",
-        RecoveryOperationKind.Rename => "Rename",
-        RecoveryOperationKind.Writeback => "Writeback",
-        RecoveryOperationKind.RecycleBin => "Recycle Bin",
-        _ => "Operation"
+        RecoveryOperationKind.Move => Strings.ReferenceBoardMove,
+        RecoveryOperationKind.Quarantine => Strings.FileHealthScanQuarantine,
+        RecoveryOperationKind.Rename => Strings.RenamePatternRename,
+        RecoveryOperationKind.Writeback => Strings.RecoveryWriteback,
+        RecoveryOperationKind.RecycleBin => Strings.RecoveryRecycleBin,
+        _ => Strings.EditOperationHeaderOperation
     };
 
     [JsonIgnore]
@@ -103,10 +103,10 @@ public sealed record RecoveryActionRecord(
         {
             if (Status.Equals(StatusRestored, StringComparison.OrdinalIgnoreCase))
                 return string.IsNullOrWhiteSpace(RestoredPath)
-                    ? "Restored"
-                    : "Restored to " + RestoredPath;
+                    ? Strings.RecoveryRestored
+                    : Strings.Format(nameof(Strings.RecoveryRestoredToFormat), RestoredPath);
 
-            return IsRestorable ? "Restore available" : RestoreHint;
+            return IsRestorable ? Strings.RecoveryRestoreAvailable : RestoreHint;
         }
     }
 
@@ -181,7 +181,7 @@ public sealed class RecoveryCenterService
     }
 
     public string CleanupRulesText =>
-        "Recovery records are stored in app-local JSONL. Quarantined files are kept in app-local quarantine storage; Images does not auto-purge them. Changes to a file can be undone when a copy was kept first (Settings, Keep a copy before changing a file). Recycle Bin actions are restored from the Recycle Bin.";
+        Strings.RecoveryRecoveryRecordsAreStoredIn;
 
     /// <summary>Records with the same <paramref name="batchId"/> can be undone together.</summary>
     public RecoveryActionRecord RecordMove(
@@ -198,7 +198,7 @@ public sealed class RecoveryCenterService
             title,
             description,
             isRestorable: true,
-            restoreHint: "Moves can be restored while the destination file still exists.",
+            restoreHint: Strings.RecoveryMovesCanBeRestoredWhile,
             sidecars,
             batchId: batchId);
 
@@ -215,7 +215,7 @@ public sealed class RecoveryCenterService
             title,
             description,
             isRestorable: true,
-            restoreHint: "Renames can be restored while the renamed file still exists.",
+            restoreHint: Strings.RecoveryRenamesCanBeRestoredWhile,
             sidecars);
 
     internal RecoveryActionRecord RecordRenameDurable(
@@ -232,7 +232,7 @@ public sealed class RecoveryCenterService
             title,
             description,
             isRestorable: true,
-            restoreHint: "Renames can be restored while the renamed file still exists.",
+            restoreHint: Strings.RecoveryRenamesCanBeRestoredWhile,
             sidecars,
             requirePersistence: true,
             batchId: batchId);
@@ -246,10 +246,10 @@ public sealed class RecoveryCenterService
             RecoveryOperationKind.Rename,
             sourcePath,
             currentPath,
-            "Rename needs attention",
+            Strings.RecoveryRenameNeedsAttention,
             description,
             isRestorable: false,
-            restoreHint: "The rename could not be rolled back completely. Inspect the listed file and sidecars before moving them manually.",
+            restoreHint: Strings.RecoveryTheRenameCouldNotBe,
             sidecars,
             status: RecoveryActionRecord.StatusPartial);
 
@@ -268,7 +268,7 @@ public sealed class RecoveryCenterService
             title,
             description,
             isRestorable: true,
-            restoreHint: "Quarantined files can be restored while the quarantine copy still exists.",
+            restoreHint: Strings.RecoveryQuarantinedFilesCanBeRestored,
             sidecars,
             batchId: batchId);
 
@@ -287,8 +287,8 @@ public sealed class RecoveryCenterService
             description,
             isRestorable: backupPath is not null,
             restoreHint: backupPath is not null
-                ? "The copy kept before this change can be put back."
-                : "No copy was kept before this change. Restore from file history or another backup if needed.",
+                ? Strings.RecoveryTheCopyKeptBeforeThis
+                : Strings.RecoveryNoCopyWasKeptBefore,
             sidecars: null,
             batchId: batchId);
 
@@ -329,8 +329,8 @@ public sealed class RecoveryCenterService
             description,
             isRestorable: recycledPath is not null,
             restoreHint: recycledPath is not null
-                ? "Can be put back while it is still in the Recycle Bin."
-                : "Restore this item from the Windows Recycle Bin.",
+                ? Strings.RecoveryCanBePutBackWhile
+                : Strings.RecoveryRestoreThisItemFromThe,
             sidecars,
             batchId: batchId);
 
@@ -376,7 +376,7 @@ public sealed class RecoveryCenterService
     {
         var record = FindLatestRecord(id);
         return record is null
-            ? new RecoveryRestoreResult(RecoveryRestoreStatus.NotFound, null, "Recovery record was not found.", null)
+            ? new RecoveryRestoreResult(RecoveryRestoreStatus.NotFound, null, Strings.RecoveryRecoveryRecordWasNotFound, null)
             : Restore(record);
     }
 
@@ -426,7 +426,7 @@ public sealed class RecoveryCenterService
             return new RecoveryRestoreResult(
                 RecoveryRestoreStatus.AlreadyRestored,
                 record,
-                "This record was already restored.",
+                Strings.RecoveryThisRecordWasAlreadyRestored,
                 record.RestoredPath);
         }
 
@@ -437,7 +437,7 @@ public sealed class RecoveryCenterService
             return new RecoveryRestoreResult(
                 RecoveryRestoreStatus.MissingCurrentPath,
                 missing,
-                "The recovery source file no longer exists.",
+                Strings.RecoveryTheRecoverySourceFileNo,
                 null);
         }
 
@@ -480,11 +480,13 @@ public sealed class RecoveryCenterService
 
             var sidecarText = restoredSidecars == 0
                 ? string.Empty
-                : $" Restored {restoredSidecars} sidecar file{(restoredSidecars == 1 ? "" : "s")}.";
+                : " " + (restoredSidecars == 1
+                    ? Strings.RecoverySidecarRestoredOne
+                    : Strings.Format(nameof(Strings.RecoverySidecarRestoredManyFormat), restoredSidecars));
             return new RecoveryRestoreResult(
                 RecoveryRestoreStatus.Restored,
                 restored,
-                "Restored to " + targetPath + "." + sidecarText,
+                Strings.Format(nameof(Strings.RecoveryRestoredToSentenceFormat), targetPath) + sidecarText,
                 targetPath);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
@@ -492,7 +494,7 @@ public sealed class RecoveryCenterService
             return new RecoveryRestoreResult(
                 RecoveryRestoreStatus.Failed,
                 record,
-                "Restore failed: " + ex.Message,
+                Strings.Format(nameof(Strings.RecoveryRestoreFailedFormat), ex.Message),
                 null);
         }
     }
@@ -532,7 +534,7 @@ public sealed class RecoveryCenterService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
         {
-            return new RecoveryRestoreResult(RecoveryRestoreStatus.Failed, record, "Restore failed: " + ex.Message, null);
+            return new RecoveryRestoreResult(RecoveryRestoreStatus.Failed, record, Strings.Format(nameof(Strings.RecoveryRestoreFailedFormat), ex.Message), null);
         }
     }
 
@@ -573,19 +575,19 @@ public sealed class RecoveryCenterService
             if (changedCopy is not null)
                 RecordWriteback(
                     targetPath,
-                    "Original put back",
-                    $"Put back the copy of {Path.GetFileName(targetPath)} kept before \"{record.Title}\". The changed version was kept.",
+                    Strings.MainToastOriginalPutBack,
+                    Strings.Format(nameof(Strings.RecoveryPutBackTheCopyOfFormat), Path.GetFileName(targetPath), record.Title),
                     changedCopy);
 
             return new RecoveryRestoreResult(
                 RecoveryRestoreStatus.Restored,
                 restored,
-                $"Put back the copy of {Path.GetFileName(targetPath)} kept before the change.",
+                Strings.Format(nameof(Strings.RecoveryPutBackTheCopyOfFormat2), Path.GetFileName(targetPath)),
                 targetPath);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
         {
-            return new RecoveryRestoreResult(RecoveryRestoreStatus.Failed, record, "Restore failed: " + ex.Message, null);
+            return new RecoveryRestoreResult(RecoveryRestoreStatus.Failed, record, Strings.Format(nameof(Strings.RecoveryRestoreFailedFormat), ex.Message), null);
         }
         finally
         {

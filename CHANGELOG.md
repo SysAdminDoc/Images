@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Translations now reach the codec and runtime summaries in About, the main viewer's status and progress lines, Recovery Center descriptions and restore results, and the zoom toast's mode name. A translated failure toast still shows in the error color.
 - A folder where many thumbnails fail no longer refreshes the gallery once for every failed tile, so moving through it with the arrow keys keeps its place.
 - Explorer can show thumbnails for PSD files, and for RAW, JPEG XL, AVIF and HEIC photos when Windows has no codec for them. Tick "Show Images thumbnails in Explorer" in setup, or run `regsvr32 Images.ThumbnailProvider.dll` from the portable folder. Formats that Windows or another app already previews are left alone. Every picture is decoded by the low-integrity helper Images already uses, never inside Explorer. A file it can't read keeps the generic icon, and turning the option off removes every key it added.
 - Photoshop-compatible 8BF filters: point Edit > 8BF filters... at the folder that holds them, pick one and its own dialog opens over the window. Each filter runs in a separate 64-bit helper, so one that crashes or hangs never takes the viewer down, and Cancel ends it. The result goes on the edit stack, where you can turn it off again. 32-bit filters are listed as not supported. Filters are hosted through PSFilterHost by Nicholas Hayes (MS-PL).

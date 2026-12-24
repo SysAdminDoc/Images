@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Windows.Media.Imaging;
 using ImageMagick;
+using Images.Localization;
 using SharpCompress.Archives;
 
 namespace Images.Services;
@@ -97,8 +98,10 @@ public static class CodecCapabilityService
     }
 
     public static string BuildOverviewText()
-        => $"WIC + bundled Magick.NET + archive readers; {SupportedImageFormats.Extensions.Count} open extensions; " +
-           $"{ImageExportService.ExportExtensions.Length} export extensions";
+        => Strings.Format(
+            nameof(Strings.CodecOverviewFormat),
+            SupportedImageFormats.Extensions.Count,
+            ImageExportService.ExportExtensions.Length);
 
     public static CodecCapabilitySummary BuildSummary()
     {
@@ -106,17 +109,17 @@ public static class CodecCapabilityService
         var writableExports = CountWritableExportFormats();
         var documentReady = codec.GhostscriptAvailable && MagickSecurityPolicy.DocumentDelegatesEnabled;
         var ghostscriptDetail = documentReady
-            ? $"PDF, EPS, PS, and AI previews are enabled through {CodecRuntime.GetGhostscriptVersion() ?? codec.GhostscriptSource}; all other external delegates are denied."
+            ? Strings.Format(nameof(Strings.CodecPDFEPSPSAndAIFormat), CodecRuntime.GetGhostscriptVersion() ?? codec.GhostscriptSource)
             : codec.GhostscriptRejection is null
-                ? "PDF, EPS, PS, and AI previews need bundled Ghostscript, IMAGES_GHOSTSCRIPT_DIR, or an installed runtime."
-                : $"PDF, EPS, PS, and AI previews need Ghostscript {NativeRuntimeVersionService.MinimumGhostscriptVersion} or later; {codec.GhostscriptRejection}.";
+                ? Strings.DiagnosticsGhostscriptRequired
+                : Strings.Format(nameof(Strings.CodecPDFEPSPSAndAIFormat2), NativeRuntimeVersionService.MinimumGhostscriptVersion, codec.GhostscriptRejection);
 
         return new CodecCapabilitySummary(
-            "Broad open support",
-            $"{SupportedImageFormats.Extensions.Count} extensions across common images, archive books, RAW, PSD/PSB, vector, scientific, and document preview formats.",
-            "Format-aware export",
-            $"{writableExports} verified writable targets are available through Save a copy.",
-            documentReady ? "Document previews ready" : "Document previews need Ghostscript",
+            Strings.CodecBroadOpenSupport,
+            Strings.Format(nameof(Strings.CodecExtensionsAcrossCommonImagesArchiveFormat), SupportedImageFormats.Extensions.Count),
+            Strings.CodecFormatAwareExport,
+            Strings.Format(nameof(Strings.CodecVerifiedWritableTargetsAreAvailableFormat), writableExports),
+            documentReady ? Strings.CodecDocumentPreviewsReady : Strings.CodecDocumentPreviewsNeedGhostscript,
             ghostscriptDetail,
             documentReady);
     }
@@ -125,8 +128,8 @@ public static class CodecCapabilityService
     {
         var codec = CodecRuntime.Status;
         return codec.GhostscriptAvailable && MagickSecurityPolicy.DocumentDelegatesEnabled
-            ? $"Ghostscript enabled ({CodecRuntime.GetGhostscriptVersion() ?? codec.GhostscriptSource}); other delegates disabled"
-            : "Ghostscript not bundled or installed; PDF, EPS, PS, and AI previews are unavailable";
+            ? Strings.Format(nameof(Strings.CodecGhostscriptEnabledOtherDelegatesDisabledFormat), CodecRuntime.GetGhostscriptVersion() ?? codec.GhostscriptSource)
+            : Strings.CodecGhostscriptNotBundledOrInstalled;
     }
 
     public static RuntimeProvenance BuildProvenance()
@@ -180,22 +183,22 @@ public static class CodecCapabilityService
     internal static DependencyProvenanceRow PlaceNamesRow(ReverseGeocodeService places)
         => new(
             Name: "Place names (GeoNames)",
-            Kind: "Bundled data",
+            Kind: Strings.CodecBundledData,
             Source: "GeoNames cities5000, https://www.geonames.org/, CC BY 4.0; refreshed by scripts/Prepare-GeoNamesBundle.ps1 (dates and hashes in Codecs\\GeoNames\\PROVENANCE.txt)",
-            Version: places.IsAvailable ? $"{places.PlaceCount} places" : "not bundled",
+            Version: places.IsAvailable ? Strings.Format(nameof(Strings.CodecPlacesFormat), places.PlaceCount) : Strings.CodecNotBundled,
             Path: places.IsAvailable ? places.IndexPath : null,
             Sha256: TrySha256(places.IsAvailable ? places.IndexPath : null),
             AdvisoryStatus: places.IsAvailable
-                ? "OK: place names come from this file only; lookups make no network request."
-                : "Unavailable: photos show GPS coordinates without a place name.",
-            Action: "Contains data from GeoNames (https://www.geonames.org/), licensed under CC BY 4.0. Rerun the script to refresh it.");
+                ? Strings.CodecOKPlaceNamesComeFrom
+                : Strings.CodecUnavailablePhotosShowGPSCoordinates,
+            Action: Strings.CodecContainsDataFromGeoNamesHttps);
 
     internal static string WindowsCodecsVersionText(RuntimeProvenance provenance)
     {
         var parts = new List<string>
         {
-            $"OS build {provenance.OsBuild ?? "unknown"}",
-            $"WindowsCodecs.dll {provenance.WindowsCodecsVersion?.ToString() ?? "unknown"}"
+            Strings.Format(nameof(Strings.CodecOsBuildFormat), provenance.OsBuild ?? Strings.CodecUnknown),
+            $"WindowsCodecs.dll {provenance.WindowsCodecsVersion?.ToString() ?? Strings.CodecUnknown}"
         };
         parts.AddRange(provenance.WindowsCodecPackages.Select(package => $"{package.DisplayName} {package.Summary}"));
         return string.Join("; ", parts);
@@ -204,12 +207,14 @@ public static class CodecCapabilityService
     internal static string DecoderAdvisoryStatus(IReadOnlyList<DecoderVersion> decoders)
     {
         if (decoders.Count == 0)
-            return "Needs review: the decoder versions could not be read.";
+            return Strings.CodecNeedsReviewTheDecoderVersions;
 
         var below = decoders.Where(decoder => !decoder.Supported).ToArray();
         return below.Length == 0
-            ? "OK: every decoder is at or above its reviewed floor."
-            : "Needs review: " + string.Join(", ", below.Select(decoder => $"{decoder.Library} {decoder.DisplayVersion} is below {decoder.Minimum}")) + ".";
+            ? Strings.CodecOKEveryDecoderIsAt
+            : Strings.Format(
+                nameof(Strings.CodecDecodersBelowFloorFormat),
+                string.Join(", ", below.Select(decoder => Strings.Format(nameof(Strings.CodecDecoderBelowFloorFormat), decoder.Library, decoder.DisplayVersion, decoder.Minimum))));
     }
 
     public static IReadOnlyList<DependencyProvenanceRow> BuildDependencyProvenanceRows()
@@ -227,13 +232,13 @@ public static class CodecCapabilityService
         [
             new(
                 Name: ".NET Desktop Runtime",
-                Kind: "Runtime",
+                Kind: Strings.ModelManagerRuntimeSection,
                 Source: "Microsoft .NET support policy: https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core",
                 Version: provenance.Runtime,
                 Path: System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(),
                 Sha256: null,
-                AdvisoryStatus: ".NET servicing comes from Microsoft; release builds must use a current supported SDK/runtime.",
-                Action: "Update the build image/runtime when Microsoft ships .NET servicing releases."),
+                AdvisoryStatus: Strings.CodecNETServicingComesFromMicrosoft,
+                Action: Strings.CodecUpdateTheBuildImageRuntime),
 
             new(
                 Name: "Magick.NET-Q16-HDRI-AnyCPU / Magick.NET.Core",
@@ -243,9 +248,9 @@ public static class CodecCapabilityService
                 Path: provenance.MagickAssemblyPath,
                 Sha256: TrySha256(provenance.MagickAssemblyPath),
                 AdvisoryStatus: IsVersionAtLeast(provenance.MagickVersion, 14, 11, 0)
-                    ? "OK: current version is above the project-reviewed 14.11.0 security floor; the NuGet vulnerability gate still runs before release."
-                    : "Needs review: version is below the project-reviewed 14.11.0 security floor.",
-                Action: "Keep Magick.NET package versions aligned and run the release readiness/vulnerability gate before shipping."),
+                    ? Strings.CodecOKCurrentVersionIsAbove
+                    : Strings.CodecNeedsReviewVersionIsBelow,
+                Action: Strings.CodecKeepMagickNETPackageVersions),
 
             new(
                 Name: "Magick.NET security policy",
@@ -254,42 +259,42 @@ public static class CodecCapabilityService
                 Version: provenance.MagickPolicy.EnforcementText,
                 Path: null,
                 Sha256: null,
-                AdvisoryStatus: $"Resource limits: {provenance.MagickPolicy.ResourceLimitSummary}. Read policy: {provenance.MagickPolicy.ReadPolicySummary}. {provenance.MagickPolicy.DocumentDelegateStatus}",
-                Action: $"Blocked write targets: {provenance.MagickPolicy.BlockedWriteSummary}. Keep document/vector exports routed to PNG unless a separately reviewed sidecar is added."),
+                AdvisoryStatus: Strings.Format(nameof(Strings.CodecResourceLimitsReadPolicyFormat), provenance.MagickPolicy.ResourceLimitSummary, provenance.MagickPolicy.ReadPolicySummary, provenance.MagickPolicy.DocumentDelegateStatus),
+                Action: Strings.Format(nameof(Strings.CodecBlockedWriteTargetsKeepDocumentFormat), provenance.MagickPolicy.BlockedWriteSummary)),
 
             new(
                 Name: "Native ImageMagick / SQLite",
-                Kind: "Native runtime",
+                Kind: Strings.CodecNativeRuntime,
                 Source: "Loaded runtime APIs: MagickNET.ImageMagickVersion and SELECT sqlite_version()",
-                Version: $"{provenance.MagickNetRuntimeVersion}; {provenance.ImageMagickVersion}; SQLite {provenance.SqliteRuntimeVersion}",
+                Version: Strings.Format(nameof(Strings.CodecSQLiteFormat), provenance.MagickNetRuntimeVersion, provenance.ImageMagickVersion, provenance.SqliteRuntimeVersion),
                 Path: null,
                 Sha256: null,
                 AdvisoryStatus: NativeRuntimeVersionsAreSupported(provenance)
-                    ? $"OK: ImageMagick is at or above {NativeRuntimeVersionService.MinimumImageMagickVersion} and SQLite is at or above {SqliteConnectionPolicy.MinimumRuntimeVersion}."
-                    : $"Needs review: require ImageMagick {NativeRuntimeVersionService.MinimumImageMagickVersion}+ and SQLite {SqliteConnectionPolicy.MinimumRuntimeVersion}+.",
-                Action: "Keep native payloads aligned with their managed package pins and treat startup version warnings as release blockers."),
+                    ? Strings.Format(nameof(Strings.CodecOKImageMagickIsAtOrFormat), NativeRuntimeVersionService.MinimumImageMagickVersion, SqliteConnectionPolicy.MinimumRuntimeVersion)
+                    : Strings.Format(nameof(Strings.CodecNeedsReviewRequireImageMagickAndFormat), NativeRuntimeVersionService.MinimumImageMagickVersion, SqliteConnectionPolicy.MinimumRuntimeVersion),
+                Action: Strings.CodecKeepNativePayloadsAlignedWith),
 
             new(
                 Name: "Decoders inside Magick.NET",
-                Kind: "Native runtime",
+                Kind: Strings.CodecNativeRuntime,
                 Source: "Loaded runtime API: MagickFormatInfo.Version of the coder each library serves; floors in docs/codec-support-policy.md",
                 Version: provenance.Decoders.Count == 0
-                    ? "not probed"
+                    ? Strings.CodecNotProbed
                     : string.Join("; ", provenance.Decoders.Select(decoder => $"{decoder.Library} {decoder.DisplayVersion}")),
                 Path: null,
                 Sha256: null,
                 AdvisoryStatus: DecoderAdvisoryStatus(provenance.Decoders),
-                Action: "Raise a floor whenever a Magick.NET update moves a library, and check its advisories at each release."),
+                Action: Strings.CodecRaiseAFloorWheneverA),
 
             new(
                 Name: "Windows codec extensions",
-                Kind: "OS runtime",
+                Kind: Strings.CodecOSRuntime,
                 Source: "Local package catalog (PackageManager) and WindowsCodecs.dll; Microsoft Security Response Center advisories",
                 Version: WindowsCodecsVersionText(provenance),
                 Path: null,
                 Sha256: null,
                 AdvisoryStatus: WindowsCodecInventory.AdvisoryStatus(provenance.WindowsCodecPackages),
-                Action: "Keep Windows Update current and update Store codec extensions from Microsoft Store > Library > Get updates."),
+                Action: Strings.CodecKeepWindowsUpdateCurrentAnd),
 
             PlaceNamesRow(ReverseGeocodeService.Shared),
 
@@ -301,63 +306,63 @@ public static class CodecCapabilityService
                 Path: provenance.SharpCompressAssemblyPath,
                 Sha256: TrySha256(provenance.SharpCompressAssemblyPath),
                 AdvisoryStatus: IsVersionAtLeast(provenance.SharpCompressVersion, 0, 48, 1)
-                    ? "OK: 0.48.1+ clears GHSA-6c8g-7p36-r338 / CVE-2026-44788 for this package gate; Images uses read-only archive streams."
-                    : "Needs upgrade: GHSA-6c8g-7p36-r338 / CVE-2026-44788 affects older SharpCompress versions.",
-                Action: "Keep SharpCompress at 0.48.1+ and avoid WriteToDirectory() extraction helpers."),
+                    ? Strings.CodecOK0481Clears
+                    : Strings.CodecNeedsUpgradeGHSA6c8g7p36,
+                Action: Strings.CodecKeepSharpCompressAt048),
 
             new(
                 Name: "Ghostscript",
-                Kind: "Optional runtime",
+                Kind: Strings.CodecOptionalRuntime,
                 Source: $"Resolver: {provenance.GhostscriptSource}; Artifex releases: https://ghostscript.com/releases/; CVE index: https://ghostscript.com/releases/cve/index.html",
-                Version: provenance.GhostscriptVersion ?? (provenance.GhostscriptAvailable ? "version unavailable" : "not loaded"),
+                Version: provenance.GhostscriptVersion ?? (provenance.GhostscriptAvailable ? Strings.DiagnosticsVersionUnavailable : Strings.CodecNotLoaded),
                 Path: provenance.GhostscriptDllPath ?? provenance.GhostscriptDirectory,
                 Sha256: provenance.GhostscriptDllSha256,
                 AdvisoryStatus: provenance.GhostscriptAvailable
-                    ? "Runtime present; compare version and SHA-256 against the approved Ghostscript artifact review and Artifex CVE index."
-                    : "Not loaded; document/vector preview runtime is absent.",
+                    ? Strings.CodecRuntimePresentCompareVersionAnd
+                    : Strings.CodecNotLoadedDocumentVectorPreview,
                 Action: provenance.GhostscriptAvailable
-                    ? "Keep bundled license/source/checksum receipts attached to release artifacts."
-                    : "Install Ghostscript, set IMAGES_GHOSTSCRIPT_DIR, or place an approved runtime under Codecs\\Ghostscript."),
+                    ? Strings.CodecKeepBundledLicenseSourceChecksum
+                    : Strings.CodecInstallGhostscriptSetIMAGESGHOSTSCRIPT),
 
             new(
                 Name: "jpegtran",
-                Kind: "Optional runtime",
+                Kind: Strings.CodecOptionalRuntime,
                 Source: "libjpeg-turbo releases: https://github.com/libjpeg-turbo/libjpeg-turbo/releases; policy: docs/lossless-jpeg-transform-policy.md",
-                Version: provenance.JpegTranVersion ?? (provenance.JpegTranAvailable ? "version unavailable" : "not loaded"),
+                Version: provenance.JpegTranVersion ?? (provenance.JpegTranAvailable ? Strings.DiagnosticsVersionUnavailable : Strings.CodecNotLoaded),
                 Path: provenance.JpegTranExecutablePath,
                 Sha256: provenance.JpegTranSha256,
                 AdvisoryStatus: provenance.JpegTranAvailable
-                    ? "Runtime present; verify hash, license files, and release source before bundling."
-                    : "Optional child-process runtime is not bundled by current releases.",
+                    ? Strings.CodecRuntimePresentVerifyHashLicense
+                    : Strings.CodecOptionalChildProcessRuntimeIs,
                 Action: provenance.JpegTranAvailable
-                    ? "Match this binary to the approved libjpeg-turbo artifact before release."
-                    : "Stage approved libjpeg-turbo jpegtran.exe under Codecs\\JpegTran or set IMAGES_JPEGTRAN_EXE."),
+                    ? Strings.CodecMatchThisBinaryToThe
+                    : Strings.CodecStageApprovedLibjpegTurboJpegtran),
 
             new(
                 Name: "c2patool",
-                Kind: "Optional runtime",
+                Kind: Strings.CodecOptionalRuntime,
                 Source: "C2PA content credentials CLI: https://github.com/contentauth/c2patool; spec: https://c2pa.org",
-                Version: provenance.C2paToolVersion ?? (provenance.C2paToolAvailable ? "version unavailable" : "not loaded"),
+                Version: provenance.C2paToolVersion ?? (provenance.C2paToolAvailable ? Strings.DiagnosticsVersionUnavailable : Strings.CodecNotLoaded),
                 Path: provenance.C2paToolExecutablePath,
                 Sha256: provenance.C2paToolSha256,
                 AdvisoryStatus: provenance.C2paToolAvailable
-                    ? "Runtime present; C2PA content credential inspection is available for supported image formats."
-                    : "Optional child-process runtime is not installed; C2PA inspection is unavailable.",
+                    ? Strings.CodecRuntimePresentC2PAContentCredential
+                    : Strings.CodecOptionalChildProcessRuntimeIs2,
                 Action: provenance.C2paToolAvailable
-                    ? "C2PA provenance shows who created or edited a file, not whether the content is truthful."
-                    : "Place an approved c2patool binary under Codecs\\C2paTool or set IMAGES_C2PATOOL_EXE."),
+                    ? Strings.CodecC2PAProvenanceShowsWhoCreated
+                    : Strings.CodecPlaceAnApprovedC2patoolBinary),
 
             new(
                 Name: "Windows.Media.Ocr",
-                Kind: "OS runtime",
+                Kind: Strings.CodecOSRuntime,
                 Source: "Windows OCR API: https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr",
-                Version: ocrStatus.IsAvailable ? ocrStatus.LanguageSummary : "no OCR language installed",
+                Version: ocrStatus.IsAvailable ? ocrStatus.LanguageSummary : Strings.CodecNoOCRLanguageInstalled,
                 Path: null,
                 Sha256: null,
-                AdvisoryStatus: "OS-managed Windows API and language packs; Images does not bundle OCR models.",
+                AdvisoryStatus: Strings.CodecOSManagedWindowsAPIAnd,
                 Action: ocrStatus.IsAvailable
-                    ? "No action needed unless additional OCR languages are required."
-                    : "Install a Windows OCR language capability from Windows language settings."),
+                    ? Strings.CodecNoActionNeededUnlessAdditional
+                    : Strings.CodecInstallAWindowsOCRLanguage),
 
             new(
                 Name: "Windows ML / ONNX Runtime",
@@ -366,32 +371,32 @@ public static class CodecCapabilityService
                 Version: GetOnnxRuntimeVersion(),
                 Path: GetOnnxRuntimeAssemblyPath(),
                 Sha256: TrySha256(GetOnnxRuntimeAssemblyPath()),
-                AdvisoryStatus: $"Selected path: {OnnxRuntimeService.ProviderDetail}. Windows ML registers only already-ready certified providers; no provider is downloaded silently.",
-                Action: "Keep the Windows ML runtime current and run the pinned add-model smoke through every detected NPU, GPU, and CPU path."),
+                AdvisoryStatus: Strings.Format(nameof(Strings.CodecSelectedPathWindowsMLRegistersFormat), OnnxRuntimeService.ProviderDetail),
+                Action: Strings.CodecKeepTheWindowsMLRuntime),
 
             new(
                 Name: "AI inference runtime",
-                Kind: "Runtime",
+                Kind: Strings.ModelManagerRuntimeSection,
                 Source: "Windows ML: https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/overview; execution providers: https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/supported-execution-providers",
                 Version: modelSnapshot.Runtime.PreferredBackend,
                 Path: null,
                 Sha256: null,
                 AdvisoryStatus: modelSnapshot.Runtime.StatusText,
                 Action: modelSnapshot.Runtime.WindowsMlReferenced || modelSnapshot.Runtime.OnnxDirectMlReferenced
-                    ? "Keep runtime package versions visible here and run model smoke tests before enabling AI tools."
-                    : "Inference packages are still disabled; use Model Manager to prepare verified local model files first."),
+                    ? Strings.CodecKeepRuntimePackageVersionsVisible
+                    : Strings.CodecInferencePackagesAreStillDisabled),
 
             new(
                 Name: "Local model registry",
-                Kind: "Model",
+                Kind: Strings.MetadataGenerationModel,
                 Source: "Approved sources include https://huggingface.co/Qdrant/clip-ViT-B-32-vision and https://huggingface.co/opencv/face_detection_yunet; no automatic downloads.",
                 Version: modelSnapshot.RegistrySummary,
                 Path: modelSnapshot.ModelRoot ?? BuildAppDataPath("models"),
                 Sha256: null,
-                AdvisoryStatus: "Model files must be user imported, app-local, and SHA-256 matched to an approved registry entry before model-backed tools can use them.",
+                AdvisoryStatus: Strings.CodecModelFilesMustBeUser,
                 Action: modelSnapshot.ReadyCount > 0
-                    ? "Keep model hashes pinned and visible; do not run model-backed tools without matching runtime validation."
-                    : "Open Model Manager, download manually from an approved source, and import the exact ONNX file.")
+                    ? Strings.CodecKeepModelHashesPinnedAnd
+                    : Strings.CodecOpenModelManagerDownloadManually)
         ];
     }
 
@@ -407,78 +412,78 @@ public static class CodecCapabilityService
         var rows = new List<CapabilityRow>
         {
             new(
-                Family: "Common images",
+                Family: Strings.CodecCommonImages,
                 OpenCount: SupportedImageFormats.CommonExtensions.Length,
                 ExportCount: WritableCountIn(SupportedImageFormats.CommonExtensions),
                 Animation: true,
                 MultiPage: true,
                 Metadata: true,
-                Runtime: "WIC primary, Magick.NET fallback",
-                Notes: "Animated GIF/APNG/animated WebP play inline; TIFF/ICO/CUR navigate by frame."),
+                Runtime: Strings.CodecWICPrimaryMagickNETFallback,
+                Notes: Strings.CodecAnimatedGIFAPNGAnimatedWebP),
 
             new(
-                Family: "Design and production",
+                Family: Strings.CodecDesignAndProduction,
                 OpenCount: SupportedImageFormats.DesignExtensions.Length,
                 ExportCount: WritableCountIn(SupportedImageFormats.DesignExtensions),
                 Animation: false,
                 MultiPage: true,
                 Metadata: true,
                 Runtime: "Magick.NET",
-                Notes: "PSD/PSB layers flatten on display; multi-frame DPX/EXR/JPEG 2000 navigate by frame."),
+                Notes: Strings.CodecPSDPSBLayersFlattenOn),
 
             new(
-                Family: "Portable and scientific",
+                Family: Strings.CodecPortableAndScientific,
                 OpenCount: SupportedImageFormats.PortableAndScientificExtensions.Length,
                 ExportCount: WritableCountIn(SupportedImageFormats.PortableAndScientificExtensions),
                 Animation: false,
                 MultiPage: true,
                 Metadata: true,
                 Runtime: "Magick.NET",
-                Notes: "DICOM and FITS expose multi-frame stacks; channel/Z navigation is a future milestone."),
+                Notes: Strings.CodecDICOMAndFITSExposeMulti),
 
             new(
-                Family: "Vector previews",
+                Family: Strings.CodecVectorPreviews,
                 OpenCount: SupportedImageFormats.VectorExtensions.Length,
                 ExportCount: WritableCountIn(SupportedImageFormats.VectorExtensions),
                 Animation: false,
                 MultiPage: false,
                 Metadata: true,
                 Runtime: "Magick.NET",
-                Notes: "SVG/EMF/WMF rasterize at viewer DPI; round-trip vector editing is a future editor feature."),
+                Notes: Strings.CodecSVGEMFWMFRasterizeAt),
 
             new(
-                Family: "Document previews",
+                Family: Strings.MainUiDocumentPreviews,
                 OpenCount: SupportedImageFormats.DocumentPreviewExtensions.Length,
                 ExportCount: WritableCountIn(SupportedImageFormats.DocumentPreviewExtensions),
                 Animation: false,
                 MultiPage: true,
                 Metadata: false,
                 Runtime: status.GhostscriptAvailable
-                    ? $"Magick.NET + Ghostscript ({status.GhostscriptSource})"
-                    : "Magick.NET (Ghostscript unavailable)",
+                    ? Strings.Format(nameof(Strings.CodecMagickNETGhostscriptFormat), status.GhostscriptSource)
+                    : Strings.CodecMagickNETGhostscriptUnavailable,
                 Notes: status.GhostscriptAvailable
-                    ? "PDF/EPS/PS/AI rasterized at 144 DPI; multi-page documents navigate page-by-page."
-                    : "Install Ghostscript or place a redistributable runtime under Codecs\\Ghostscript to enable previews."),
+                    ? Strings.CodecPDFEPSPSAIRasterized
+                    : Strings.CodecInstallGhostscriptOrPlaceA),
 
             new(
-                Family: "Archive books",
+                Family: Strings.CodecArchiveBooks,
                 OpenCount: SupportedImageFormats.ArchiveExtensions.Length,
                 ExportCount: 0,
                 Animation: false,
                 MultiPage: true,
                 Metadata: false,
                 Runtime: "System.IO.Compression + SharpCompress",
-                Notes: "ZIP/CBZ use built-in .NET ZIP; RAR/CBR and 7z/CB7 read through SharpCompress without extracting entries to disk."),
+                Notes: Strings.CodecZIPCBZUseBuiltIn),
 
             new(
-                Family: "Camera RAW",
+                Family: Strings.CodecCameraRAW,
                 OpenCount: SupportedImageFormats.RawExtensions.Length,
                 ExportCount: 0,
                 Animation: false,
                 MultiPage: null,
                 Metadata: true,
-                Runtime: "Magick.NET (libraw embedded)",
-                Notes: "RAW files are read-only previews; export through Save a copy to JPG/PNG/TIFF."),
+                Runtime: Strings.CodecMagickNETLibrawEmbedded,
+                Notes: Strings.CodecRAWFilesAreReadOnly),
         };
 
         return rows;

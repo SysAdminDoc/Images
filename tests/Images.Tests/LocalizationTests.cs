@@ -192,6 +192,38 @@ public sealed class LocalizationTests
         }
     }
 
+    [Fact]
+    public void PseudoLocale_LocalizesCodecSummariesAndToastToneReadsEnglish()
+    {
+        var previousCulture = Strings.Culture;
+        try
+        {
+            Strings.Culture = CultureInfo.GetCultureInfo("qps-ploc");
+            var summary = CodecCapabilityService.BuildSummary();
+            AssertPseudo(CodecCapabilityService.BuildOverviewText());
+            AssertPseudo(CodecCapabilityService.BuildDocumentStatusText());
+            Assert.All(
+                new[] { summary.OpenTitle, summary.OpenDetail, summary.ExportTitle, summary.ExportDetail, summary.DocumentTitle, summary.DocumentDetail },
+                AssertPseudo);
+            Assert.All(CodecCapabilityService.BuildCapabilityMatrix(), row =>
+            {
+                AssertPseudo(row.Family);
+                AssertPseudo(row.Notes);
+            });
+            Assert.All(CodecCapabilityService.BuildDependencyProvenanceRows(), row => AssertPseudo(row.Action));
+
+            var failure = Strings.MainToastCompareSwapFailed;
+            AssertPseudo(failure);
+            Assert.Equal(GetResourceManager().GetString(nameof(Strings.MainToastCompareSwapFailed), CultureInfo.InvariantCulture), Strings.English(failure));
+            Assert.StartsWith("Zoom: ", Strings.English(Strings.Format(nameof(Strings.MainToastZoomFormat), Strings.MainUiFit)), StringComparison.Ordinal);
+            Assert.Equal("Not from the resources", Strings.English("Not from the resources"));
+        }
+        finally
+        {
+            Strings.Culture = previousCulture;
+        }
+    }
+
     private static ResourceManager GetResourceManager()
     {
         var field = typeof(Strings).GetField("ResourceManager", BindingFlags.NonPublic | BindingFlags.Static);

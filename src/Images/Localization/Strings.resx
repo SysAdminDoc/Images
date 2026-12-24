@@ -3651,6 +3651,501 @@ Details written to:
   <data name="FilterPluginsStepLabelFormat" xml:space="preserve">
     <value>8BF: {0}</value>
   </data>
+  <data name="MainAnimFramesFormat" xml:space="preserve">
+    <value>{0} frames</value>
+  </data>
+  <data name="MainAnimLoops" xml:space="preserve">
+    <value>loops</value>
+  </data>
+  <data name="MainAnimPlaysTimesFormat" xml:space="preserve">
+    <value>plays {0}×</value>
+  </data>
+  <data name="MainAnimWorkbenchStatusFormat" xml:space="preserve">
+    <value>{0} at {1} · {2} · {3}</value>
+  </data>
+  <data name="MainArchiveReadingFormat" xml:space="preserve">
+    <value>Reading {0} · {1}</value>
+  </data>
+  <data name="MainOverlayExitHotkeyFormat" xml:space="preserve">
+    <value>{0} exits overlay</value>
+  </data>
+  <data name="MainOverlayStatusClickThroughFormat" xml:space="preserve">
+    <value>Click-through is active. Use {0} or the taskbar close command to exit.</value>
+  </data>
+  <data name="MainOverlayStatusPinnedFormat" xml:space="preserve">
+    <value>Pinned above other windows at {0}. Use {1}, Exit overlay, or the context menu to exit.</value>
+  </data>
+  <data name="MainCompareStatusFormat" xml:space="preserve">
+    <value>{0} vs {1} · {2} · B opacity {3}</value>
+  </data>
+  <data name="MainCompareUnsupportedFormat" xml:space="preserve">
+    <value>{0} is not a supported compare format.</value>
+  </data>
+  <data name="MainCropAspectSetUpdateFormat" xml:space="preserve">
+    <value>Aspect set to {0}. Drag again to update the crop.</value>
+  </data>
+  <data name="MainCropAspectSetChooseFormat" xml:space="preserve">
+    <value>Aspect set to {0}. Drag on the image to choose a crop.</value>
+  </data>
+  <data name="MainInspectorMeasuredFormat" xml:space="preserve">
+    <value>Measured {0}.</value>
+  </data>
+  <data name="MainSelectionReadyFormat" xml:space="preserve">
+    <value>Selection ready: {0}. Copy places the selected pixels on the clipboard.</value>
+  </data>
+  <data name="MainSelectionModeReady" xml:space="preserve">
+    <value>Selection mode is ready. Drag on the image to choose pixels to copy.</value>
+  </data>
+  <data name="MainCropSelectedFormat" xml:space="preserve">
+    <value>Crop selected: {0}. Aspect: {1}. Press Enter or Apply to overwrite the file.</value>
+  </data>
+  <data name="MainCropFreehandReady" xml:space="preserve">
+    <value>Freehand crop is ready. Drag on the image to choose a crop. Enter or Apply overwrites the file.</value>
+  </data>
+  <data name="MainCropCustomAspectFormat" xml:space="preserve">
+    <value>Custom {0}:{1} crop.</value>
+  </data>
+  <data name="MainExposureStrokeAtFormat" xml:space="preserve">
+    <value>{0} stroke at {1:0}, {2:0}. Enter applies the brush stack.</value>
+  </data>
+  <data name="MainRedEyeMarkOneFormat" xml:space="preserve">
+    <value>Red-eye mark at {0:0}, {1:0}. Enter applies 1 mark.</value>
+  </data>
+  <data name="MainRedEyeMarkManyFormat" xml:space="preserve">
+    <value>Red-eye mark at {0:0}, {1:0}. Enter applies {2} marks.</value>
+  </data>
+  <data name="MainRetouchSourceFormat" xml:space="preserve">
+    <value>Source {0}, {1}</value>
+  </data>
+  <data name="MainRetouchSourcePickedFormat" xml:space="preserve">
+    <value>Source picked at {0}, {1}. Paint the target area.</value>
+  </data>
+  <data name="MainRetouchStrokeAddedFormat" xml:space="preserve">
+    <value>{0} stroke added. Alt-click picks a new source; Enter applies.</value>
+  </data>
+  <data name="MainExtensionUnlockedFormat" xml:space="preserve">
+    <value>Extension editing unlocked: {0}</value>
+  </data>
+  <data name="MainExtensionLockedFormat" xml:space="preserve">
+    <value>Extension locked: {0}</value>
+  </data>
+  <data name="MainThisFile" xml:space="preserve">
+    <value>this file</value>
+  </data>
+  <data name="MainSecondaryUnsupportedDetailFormat" xml:space="preserve">
+    <value>Images does not recognize {0} as a supported image or document preview format.</value>
+  </data>
+  <data name="MainSecondaryCouldNotOpenDetailFormat" xml:space="preserve">
+    <value>{0} could not be opened from this location.</value>
+  </data>
+  <data name="MainOpDetailRenderingDocumentFormat" xml:space="preserve">
+    <value>Rendering document preview for {0}.</value>
+  </data>
+  <data name="MainOpDetailLoadingPagesFormat" xml:space="preserve">
+    <value>Loading multi-page image {0}.</value>
+  </data>
+  <data name="MainOpDetailOpeningArchiveFormat" xml:space="preserve">
+    <value>Opening archive book {0}.</value>
+  </data>
+  <data name="MainOpDetailDecodingFormat" xml:space="preserve">
+    <value>Decoding {0}.</value>
+  </data>
+  <data name="MainSecondaryNoImagesInFolderFormat" xml:space="preserve">
+    <value>Images did not find supported formats in {0}. Choose another folder or paste an image.</value>
+  </data>
+  <data name="MainSecondaryNoImagesInFolderTreeFormat" xml:space="preserve">
+    <value>Images did not find supported formats in {0} or its subfolders.</value>
+  </data>
+  <data name="MainOpDetailPageFormat" xml:space="preserve">
+    <value>{0} {1} of {2}.</value>
+  </data>
+  <data name="MainRecycleBinDetailFormat" xml:space="preserve">
+    <value>Sent {0} to the Windows Recycle Bin from the main viewer.</value>
+  </data>
+  <data name="MainOpDetailOverwritingFormat" xml:space="preserve">
+    <value>Overwriting {0}.</value>
+  </data>
+  <data name="MainRotationWritebackDetailFormat" xml:space="preserve">
+    <value>Overwrote {0} with a {1}-degree rotation.</value>
+  </data>
+  <data name="MainCropWritebackDetailFormat" xml:space="preserve">
+    <value>Overwrote {0} with crop {1}x{2} at {3},{4}.</value>
+  </data>
+  <data name="MainOpDetailExportFrameFormat" xml:space="preserve">
+    <value>{0} to {1}.</value>
+  </data>
+  <data name="MainOpCopyingImage" xml:space="preserve">
+    <value>Copying image</value>
+  </data>
+  <data name="MainOpDetailCopyingFormat" xml:space="preserve">
+    <value>Copying {0} to {1}.</value>
+  </data>
+  <data name="MainOpMovingImage" xml:space="preserve">
+    <value>Moving image</value>
+  </data>
+  <data name="MainOpDetailMovingFormat" xml:space="preserve">
+    <value>Moving {0} to {1}.</value>
+  </data>
+  <data name="MainMoveDetailFormat" xml:space="preserve">
+    <value>Moved {0} to {1}.</value>
+  </data>
+  <data name="MainOpDetailExportingFormat" xml:space="preserve">
+    <value>Exporting {0}.</value>
+  </data>
+  <data name="MainOpDetailUpdatingFormat" xml:space="preserve">
+    <value>Updating {0}.</value>
+  </data>
+  <data name="MainGpsWritebackDetailOneFormat" xml:space="preserve">
+    <value>Removed 1 GPS metadata field from {0}.</value>
+  </data>
+  <data name="MainGpsWritebackDetailManyFormat" xml:space="preserve">
+    <value>Removed {0} GPS metadata fields from {1}.</value>
+  </data>
+  <data name="MainMetadataWritebackDetailOneFormat" xml:space="preserve">
+    <value>Removed 1 {0} field from {1}.</value>
+  </data>
+  <data name="MainMetadataWritebackDetailManyFormat" xml:space="preserve">
+    <value>Removed {0} {1} fields from {2}.</value>
+  </data>
+  <data name="MainZoomModeOneToOne" xml:space="preserve">
+    <value>1:1</value>
+  </data>
+  <data name="MainZoomModeFitWidth" xml:space="preserve">
+    <value>Fit width</value>
+  </data>
+  <data name="MainZoomModeFitHeight" xml:space="preserve">
+    <value>Fit height</value>
+  </data>
+  <data name="CodecOverviewFormat" xml:space="preserve">
+    <value>WIC + bundled Magick.NET + archive readers; {0} open extensions; {1} export extensions</value>
+  </data>
+  <data name="CodecUnknown" xml:space="preserve">
+    <value>unknown</value>
+  </data>
+  <data name="CodecOsBuildFormat" xml:space="preserve">
+    <value>OS build {0}</value>
+  </data>
+  <data name="CodecDecodersBelowFloorFormat" xml:space="preserve">
+    <value>Needs review: {0}.</value>
+  </data>
+  <data name="CodecDecoderBelowFloorFormat" xml:space="preserve">
+    <value>{0} {1} is below {2}</value>
+  </data>
+  <data name="CodecPDFEPSPSAndAIFormat" xml:space="preserve">
+    <value>PDF, EPS, PS, and AI previews are enabled through {0}; all other external delegates are denied.</value>
+  </data>
+  <data name="CodecPDFEPSPSAndAIFormat2" xml:space="preserve">
+    <value>PDF, EPS, PS, and AI previews need Ghostscript {0} or later; {1}.</value>
+  </data>
+  <data name="CodecBroadOpenSupport" xml:space="preserve">
+    <value>Broad open support</value>
+  </data>
+  <data name="CodecExtensionsAcrossCommonImagesArchiveFormat" xml:space="preserve">
+    <value>{0} extensions across common images, archive books, RAW, PSD/PSB, vector, scientific, and document preview formats.</value>
+  </data>
+  <data name="CodecFormatAwareExport" xml:space="preserve">
+    <value>Format-aware export</value>
+  </data>
+  <data name="CodecVerifiedWritableTargetsAreAvailableFormat" xml:space="preserve">
+    <value>{0} verified writable targets are available through Save a copy.</value>
+  </data>
+  <data name="CodecDocumentPreviewsNeedGhostscript" xml:space="preserve">
+    <value>Document previews need Ghostscript</value>
+  </data>
+  <data name="CodecDocumentPreviewsReady" xml:space="preserve">
+    <value>Document previews ready</value>
+  </data>
+  <data name="CodecGhostscriptEnabledOtherDelegatesDisabledFormat" xml:space="preserve">
+    <value>Ghostscript enabled ({0}); other delegates disabled</value>
+  </data>
+  <data name="CodecGhostscriptNotBundledOrInstalled" xml:space="preserve">
+    <value>Ghostscript not bundled or installed; PDF, EPS, PS, and AI previews are unavailable</value>
+  </data>
+  <data name="CodecBundledData" xml:space="preserve">
+    <value>Bundled data</value>
+  </data>
+  <data name="CodecNotBundled" xml:space="preserve">
+    <value>not bundled</value>
+  </data>
+  <data name="CodecPlacesFormat" xml:space="preserve">
+    <value>{0} places</value>
+  </data>
+  <data name="CodecOKPlaceNamesComeFrom" xml:space="preserve">
+    <value>OK: place names come from this file only; lookups make no network request.</value>
+  </data>
+  <data name="CodecUnavailablePhotosShowGPSCoordinates" xml:space="preserve">
+    <value>Unavailable: photos show GPS coordinates without a place name.</value>
+  </data>
+  <data name="CodecContainsDataFromGeoNamesHttps" xml:space="preserve">
+    <value>Contains data from GeoNames (https://www.geonames.org/), licensed under CC BY 4.0. Rerun the script to refresh it.</value>
+  </data>
+  <data name="CodecNeedsReviewTheDecoderVersions" xml:space="preserve">
+    <value>Needs review: the decoder versions could not be read.</value>
+  </data>
+  <data name="CodecOKEveryDecoderIsAt" xml:space="preserve">
+    <value>OK: every decoder is at or above its reviewed floor.</value>
+  </data>
+  <data name="CodecNETServicingComesFromMicrosoft" xml:space="preserve">
+    <value>.NET servicing comes from Microsoft; release builds must use a current supported SDK/runtime.</value>
+  </data>
+  <data name="CodecUpdateTheBuildImageRuntime" xml:space="preserve">
+    <value>Update the build image/runtime when Microsoft ships .NET servicing releases.</value>
+  </data>
+  <data name="CodecOKCurrentVersionIsAbove" xml:space="preserve">
+    <value>OK: current version is above the project-reviewed 14.11.0 security floor; the NuGet vulnerability gate still runs before release.</value>
+  </data>
+  <data name="CodecNeedsReviewVersionIsBelow" xml:space="preserve">
+    <value>Needs review: version is below the project-reviewed 14.11.0 security floor.</value>
+  </data>
+  <data name="CodecKeepMagickNETPackageVersions" xml:space="preserve">
+    <value>Keep Magick.NET package versions aligned and run the release readiness/vulnerability gate before shipping.</value>
+  </data>
+  <data name="CodecResourceLimitsReadPolicyFormat" xml:space="preserve">
+    <value>Resource limits: {0}. Read policy: {1}. {2}</value>
+  </data>
+  <data name="CodecBlockedWriteTargetsKeepDocumentFormat" xml:space="preserve">
+    <value>Blocked write targets: {0}. Keep document/vector exports routed to PNG unless a separately reviewed sidecar is added.</value>
+  </data>
+  <data name="CodecNativeRuntime" xml:space="preserve">
+    <value>Native runtime</value>
+  </data>
+  <data name="CodecSQLiteFormat" xml:space="preserve">
+    <value>{0}; {1}; SQLite {2}</value>
+  </data>
+  <data name="CodecOKImageMagickIsAtOrFormat" xml:space="preserve">
+    <value>OK: ImageMagick is at or above {0} and SQLite is at or above {1}.</value>
+  </data>
+  <data name="CodecNeedsReviewRequireImageMagickAndFormat" xml:space="preserve">
+    <value>Needs review: require ImageMagick {0}+ and SQLite {1}+.</value>
+  </data>
+  <data name="CodecKeepNativePayloadsAlignedWith" xml:space="preserve">
+    <value>Keep native payloads aligned with their managed package pins and treat startup version warnings as release blockers.</value>
+  </data>
+  <data name="CodecNotProbed" xml:space="preserve">
+    <value>not probed</value>
+  </data>
+  <data name="CodecRaiseAFloorWheneverA" xml:space="preserve">
+    <value>Raise a floor whenever a Magick.NET update moves a library, and check its advisories at each release.</value>
+  </data>
+  <data name="CodecOSRuntime" xml:space="preserve">
+    <value>OS runtime</value>
+  </data>
+  <data name="CodecKeepWindowsUpdateCurrentAnd" xml:space="preserve">
+    <value>Keep Windows Update current and update Store codec extensions from Microsoft Store &gt; Library &gt; Get updates.</value>
+  </data>
+  <data name="CodecOK0481Clears" xml:space="preserve">
+    <value>OK: 0.48.1+ clears GHSA-6c8g-7p36-r338 / CVE-2026-44788 for this package gate; Images uses read-only archive streams.</value>
+  </data>
+  <data name="CodecNeedsUpgradeGHSA6c8g7p36" xml:space="preserve">
+    <value>Needs upgrade: GHSA-6c8g-7p36-r338 / CVE-2026-44788 affects older SharpCompress versions.</value>
+  </data>
+  <data name="CodecKeepSharpCompressAt048" xml:space="preserve">
+    <value>Keep SharpCompress at 0.48.1+ and avoid WriteToDirectory() extraction helpers.</value>
+  </data>
+  <data name="CodecOptionalRuntime" xml:space="preserve">
+    <value>Optional runtime</value>
+  </data>
+  <data name="CodecNotLoaded" xml:space="preserve">
+    <value>not loaded</value>
+  </data>
+  <data name="CodecRuntimePresentCompareVersionAnd" xml:space="preserve">
+    <value>Runtime present; compare version and SHA-256 against the approved Ghostscript artifact review and Artifex CVE index.</value>
+  </data>
+  <data name="CodecNotLoadedDocumentVectorPreview" xml:space="preserve">
+    <value>Not loaded; document/vector preview runtime is absent.</value>
+  </data>
+  <data name="CodecKeepBundledLicenseSourceChecksum" xml:space="preserve">
+    <value>Keep bundled license/source/checksum receipts attached to release artifacts.</value>
+  </data>
+  <data name="CodecInstallGhostscriptSetIMAGESGHOSTSCRIPT" xml:space="preserve">
+    <value>Install Ghostscript, set IMAGES_GHOSTSCRIPT_DIR, or place an approved runtime under Codecs\Ghostscript.</value>
+  </data>
+  <data name="CodecRuntimePresentVerifyHashLicense" xml:space="preserve">
+    <value>Runtime present; verify hash, license files, and release source before bundling.</value>
+  </data>
+  <data name="CodecOptionalChildProcessRuntimeIs" xml:space="preserve">
+    <value>Optional child-process runtime is not bundled by current releases.</value>
+  </data>
+  <data name="CodecMatchThisBinaryToThe" xml:space="preserve">
+    <value>Match this binary to the approved libjpeg-turbo artifact before release.</value>
+  </data>
+  <data name="CodecStageApprovedLibjpegTurboJpegtran" xml:space="preserve">
+    <value>Stage approved libjpeg-turbo jpegtran.exe under Codecs\JpegTran or set IMAGES_JPEGTRAN_EXE.</value>
+  </data>
+  <data name="CodecRuntimePresentC2PAContentCredential" xml:space="preserve">
+    <value>Runtime present; C2PA content credential inspection is available for supported image formats.</value>
+  </data>
+  <data name="CodecOptionalChildProcessRuntimeIs2" xml:space="preserve">
+    <value>Optional child-process runtime is not installed; C2PA inspection is unavailable.</value>
+  </data>
+  <data name="CodecC2PAProvenanceShowsWhoCreated" xml:space="preserve">
+    <value>C2PA provenance shows who created or edited a file, not whether the content is truthful.</value>
+  </data>
+  <data name="CodecPlaceAnApprovedC2patoolBinary" xml:space="preserve">
+    <value>Place an approved c2patool binary under Codecs\C2paTool or set IMAGES_C2PATOOL_EXE.</value>
+  </data>
+  <data name="CodecNoOCRLanguageInstalled" xml:space="preserve">
+    <value>no OCR language installed</value>
+  </data>
+  <data name="CodecOSManagedWindowsAPIAnd" xml:space="preserve">
+    <value>OS-managed Windows API and language packs; Images does not bundle OCR models.</value>
+  </data>
+  <data name="CodecNoActionNeededUnlessAdditional" xml:space="preserve">
+    <value>No action needed unless additional OCR languages are required.</value>
+  </data>
+  <data name="CodecInstallAWindowsOCRLanguage" xml:space="preserve">
+    <value>Install a Windows OCR language capability from Windows language settings.</value>
+  </data>
+  <data name="CodecSelectedPathWindowsMLRegistersFormat" xml:space="preserve">
+    <value>Selected path: {0}. Windows ML registers only already-ready certified providers; no provider is downloaded silently.</value>
+  </data>
+  <data name="CodecKeepTheWindowsMLRuntime" xml:space="preserve">
+    <value>Keep the Windows ML runtime current and run the pinned add-model smoke through every detected NPU, GPU, and CPU path.</value>
+  </data>
+  <data name="CodecKeepRuntimePackageVersionsVisible" xml:space="preserve">
+    <value>Keep runtime package versions visible here and run model smoke tests before enabling AI tools.</value>
+  </data>
+  <data name="CodecInferencePackagesAreStillDisabled" xml:space="preserve">
+    <value>Inference packages are still disabled; use Model Manager to prepare verified local model files first.</value>
+  </data>
+  <data name="CodecModelFilesMustBeUser" xml:space="preserve">
+    <value>Model files must be user imported, app-local, and SHA-256 matched to an approved registry entry before model-backed tools can use them.</value>
+  </data>
+  <data name="CodecKeepModelHashesPinnedAnd" xml:space="preserve">
+    <value>Keep model hashes pinned and visible; do not run model-backed tools without matching runtime validation.</value>
+  </data>
+  <data name="CodecOpenModelManagerDownloadManually" xml:space="preserve">
+    <value>Open Model Manager, download manually from an approved source, and import the exact ONNX file.</value>
+  </data>
+  <data name="CodecCommonImages" xml:space="preserve">
+    <value>Common images</value>
+  </data>
+  <data name="CodecWICPrimaryMagickNETFallback" xml:space="preserve">
+    <value>WIC primary, Magick.NET fallback</value>
+  </data>
+  <data name="CodecAnimatedGIFAPNGAnimatedWebP" xml:space="preserve">
+    <value>Animated GIF/APNG/animated WebP play inline; TIFF/ICO/CUR navigate by frame.</value>
+  </data>
+  <data name="CodecDesignAndProduction" xml:space="preserve">
+    <value>Design and production</value>
+  </data>
+  <data name="CodecPSDPSBLayersFlattenOn" xml:space="preserve">
+    <value>PSD/PSB layers flatten on display; multi-frame DPX/EXR/JPEG 2000 navigate by frame.</value>
+  </data>
+  <data name="CodecPortableAndScientific" xml:space="preserve">
+    <value>Portable and scientific</value>
+  </data>
+  <data name="CodecDICOMAndFITSExposeMulti" xml:space="preserve">
+    <value>DICOM and FITS expose multi-frame stacks; channel/Z navigation is a future milestone.</value>
+  </data>
+  <data name="CodecVectorPreviews" xml:space="preserve">
+    <value>Vector previews</value>
+  </data>
+  <data name="CodecSVGEMFWMFRasterizeAt" xml:space="preserve">
+    <value>SVG/EMF/WMF rasterize at viewer DPI; round-trip vector editing is a future editor feature.</value>
+  </data>
+  <data name="CodecMagickNETGhostscriptFormat" xml:space="preserve">
+    <value>Magick.NET + Ghostscript ({0})</value>
+  </data>
+  <data name="CodecMagickNETGhostscriptUnavailable" xml:space="preserve">
+    <value>Magick.NET (Ghostscript unavailable)</value>
+  </data>
+  <data name="CodecPDFEPSPSAIRasterized" xml:space="preserve">
+    <value>PDF/EPS/PS/AI rasterized at 144 DPI; multi-page documents navigate page-by-page.</value>
+  </data>
+  <data name="CodecInstallGhostscriptOrPlaceA" xml:space="preserve">
+    <value>Install Ghostscript or place a redistributable runtime under Codecs\Ghostscript to enable previews.</value>
+  </data>
+  <data name="CodecArchiveBooks" xml:space="preserve">
+    <value>Archive books</value>
+  </data>
+  <data name="CodecZIPCBZUseBuiltIn" xml:space="preserve">
+    <value>ZIP/CBZ use built-in .NET ZIP; RAR/CBR and 7z/CB7 read through SharpCompress without extracting entries to disk.</value>
+  </data>
+  <data name="CodecCameraRAW" xml:space="preserve">
+    <value>Camera RAW</value>
+  </data>
+  <data name="CodecMagickNETLibrawEmbedded" xml:space="preserve">
+    <value>Magick.NET (libraw embedded)</value>
+  </data>
+  <data name="CodecRAWFilesAreReadOnly" xml:space="preserve">
+    <value>RAW files are read-only previews; export through Save a copy to JPG/PNG/TIFF.</value>
+  </data>
+  <data name="RecoveryRestoredToFormat" xml:space="preserve">
+    <value>Restored to {0}</value>
+  </data>
+  <data name="RecoverySidecarRestoredOne" xml:space="preserve">
+    <value>Restored 1 sidecar file.</value>
+  </data>
+  <data name="RecoverySidecarRestoredManyFormat" xml:space="preserve">
+    <value>Restored {0} sidecar files.</value>
+  </data>
+  <data name="RecoveryRestoredToSentenceFormat" xml:space="preserve">
+    <value>Restored to {0}.</value>
+  </data>
+  <data name="RecoveryRestoreFailedFormat" xml:space="preserve">
+    <value>Restore failed: {0}</value>
+  </data>
+  <data name="RecoveryWriteback" xml:space="preserve">
+    <value>Writeback</value>
+  </data>
+  <data name="RecoveryRecycleBin" xml:space="preserve">
+    <value>Recycle Bin</value>
+  </data>
+  <data name="RecoveryRestored" xml:space="preserve">
+    <value>Restored</value>
+  </data>
+  <data name="RecoveryRestoreAvailable" xml:space="preserve">
+    <value>Restore available</value>
+  </data>
+  <data name="RecoveryRecoveryRecordsAreStoredIn" xml:space="preserve">
+    <value>Recovery records are stored in app-local JSONL. Quarantined files are kept in app-local quarantine storage; Images does not auto-purge them. Changes to a file can be undone when a copy was kept first (Settings, Keep a copy before changing a file). Recycle Bin actions are restored from the Recycle Bin.</value>
+  </data>
+  <data name="RecoveryMovesCanBeRestoredWhile" xml:space="preserve">
+    <value>Moves can be restored while the destination file still exists.</value>
+  </data>
+  <data name="RecoveryRenamesCanBeRestoredWhile" xml:space="preserve">
+    <value>Renames can be restored while the renamed file still exists.</value>
+  </data>
+  <data name="RecoveryRenameNeedsAttention" xml:space="preserve">
+    <value>Rename needs attention</value>
+  </data>
+  <data name="RecoveryTheRenameCouldNotBe" xml:space="preserve">
+    <value>The rename could not be rolled back completely. Inspect the listed file and sidecars before moving them manually.</value>
+  </data>
+  <data name="RecoveryQuarantinedFilesCanBeRestored" xml:space="preserve">
+    <value>Quarantined files can be restored while the quarantine copy still exists.</value>
+  </data>
+  <data name="RecoveryTheCopyKeptBeforeThis" xml:space="preserve">
+    <value>The copy kept before this change can be put back.</value>
+  </data>
+  <data name="RecoveryNoCopyWasKeptBefore" xml:space="preserve">
+    <value>No copy was kept before this change. Restore from file history or another backup if needed.</value>
+  </data>
+  <data name="RecoveryCanBePutBackWhile" xml:space="preserve">
+    <value>Can be put back while it is still in the Recycle Bin.</value>
+  </data>
+  <data name="RecoveryRestoreThisItemFromThe" xml:space="preserve">
+    <value>Restore this item from the Windows Recycle Bin.</value>
+  </data>
+  <data name="RecoveryRecoveryRecordWasNotFound" xml:space="preserve">
+    <value>Recovery record was not found.</value>
+  </data>
+  <data name="RecoveryThisRecordWasAlreadyRestored" xml:space="preserve">
+    <value>This record was already restored.</value>
+  </data>
+  <data name="RecoveryTheRecoverySourceFileNo" xml:space="preserve">
+    <value>The recovery source file no longer exists.</value>
+  </data>
+  <data name="RecoveryPutBackTheCopyOfFormat" xml:space="preserve">
+    <value>Put back the copy of {0} kept before "{1}". The changed version was kept.</value>
+  </data>
+  <data name="RecoveryPutBackTheCopyOfFormat2" xml:space="preserve">
+    <value>Put back the copy of {0} kept before the change.</value>
+  </data>
+  <data name="ImportInboxLocationRemovedFormat" xml:space="preserve">
+    <value>Removed the location from {0} during import.</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

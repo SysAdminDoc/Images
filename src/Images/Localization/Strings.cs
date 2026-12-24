@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using System.Runtime.CompilerServices;
 
 namespace Images.Localization;
 
@@ -1175,6 +1176,177 @@ public static class Strings
     public static string FilterPluginsNoHostFormat => Get(nameof(FilterPluginsNoHostFormat));
     public static string FilterPluginsFailedFormat => Get(nameof(FilterPluginsFailedFormat));
     public static string FilterPluginsStepLabelFormat => Get(nameof(FilterPluginsStepLabelFormat));
+    public static string MainAnimFramesFormat => Get(nameof(MainAnimFramesFormat));
+    public static string MainAnimLoops => Get(nameof(MainAnimLoops));
+    public static string MainAnimPlaysTimesFormat => Get(nameof(MainAnimPlaysTimesFormat));
+    public static string MainAnimWorkbenchStatusFormat => Get(nameof(MainAnimWorkbenchStatusFormat));
+    public static string MainArchiveReadingFormat => Get(nameof(MainArchiveReadingFormat));
+    public static string MainOverlayExitHotkeyFormat => Get(nameof(MainOverlayExitHotkeyFormat));
+    public static string MainOverlayStatusClickThroughFormat => Get(nameof(MainOverlayStatusClickThroughFormat));
+    public static string MainOverlayStatusPinnedFormat => Get(nameof(MainOverlayStatusPinnedFormat));
+    public static string MainCompareStatusFormat => Get(nameof(MainCompareStatusFormat));
+    public static string MainCompareUnsupportedFormat => Get(nameof(MainCompareUnsupportedFormat));
+    public static string MainCropAspectSetUpdateFormat => Get(nameof(MainCropAspectSetUpdateFormat));
+    public static string MainCropAspectSetChooseFormat => Get(nameof(MainCropAspectSetChooseFormat));
+    public static string MainInspectorMeasuredFormat => Get(nameof(MainInspectorMeasuredFormat));
+    public static string MainSelectionReadyFormat => Get(nameof(MainSelectionReadyFormat));
+    public static string MainSelectionModeReady => Get(nameof(MainSelectionModeReady));
+    public static string MainCropSelectedFormat => Get(nameof(MainCropSelectedFormat));
+    public static string MainCropFreehandReady => Get(nameof(MainCropFreehandReady));
+    public static string MainCropCustomAspectFormat => Get(nameof(MainCropCustomAspectFormat));
+    public static string MainExposureStrokeAtFormat => Get(nameof(MainExposureStrokeAtFormat));
+    public static string MainRedEyeMarkOneFormat => Get(nameof(MainRedEyeMarkOneFormat));
+    public static string MainRedEyeMarkManyFormat => Get(nameof(MainRedEyeMarkManyFormat));
+    public static string MainRetouchSourceFormat => Get(nameof(MainRetouchSourceFormat));
+    public static string MainRetouchSourcePickedFormat => Get(nameof(MainRetouchSourcePickedFormat));
+    public static string MainRetouchStrokeAddedFormat => Get(nameof(MainRetouchStrokeAddedFormat));
+    public static string MainExtensionUnlockedFormat => Get(nameof(MainExtensionUnlockedFormat));
+    public static string MainExtensionLockedFormat => Get(nameof(MainExtensionLockedFormat));
+    public static string MainThisFile => Get(nameof(MainThisFile));
+    public static string MainSecondaryUnsupportedDetailFormat => Get(nameof(MainSecondaryUnsupportedDetailFormat));
+    public static string MainSecondaryCouldNotOpenDetailFormat => Get(nameof(MainSecondaryCouldNotOpenDetailFormat));
+    public static string MainOpDetailRenderingDocumentFormat => Get(nameof(MainOpDetailRenderingDocumentFormat));
+    public static string MainOpDetailLoadingPagesFormat => Get(nameof(MainOpDetailLoadingPagesFormat));
+    public static string MainOpDetailOpeningArchiveFormat => Get(nameof(MainOpDetailOpeningArchiveFormat));
+    public static string MainOpDetailDecodingFormat => Get(nameof(MainOpDetailDecodingFormat));
+    public static string MainSecondaryNoImagesInFolderFormat => Get(nameof(MainSecondaryNoImagesInFolderFormat));
+    public static string MainSecondaryNoImagesInFolderTreeFormat => Get(nameof(MainSecondaryNoImagesInFolderTreeFormat));
+    public static string MainOpDetailPageFormat => Get(nameof(MainOpDetailPageFormat));
+    public static string MainRecycleBinDetailFormat => Get(nameof(MainRecycleBinDetailFormat));
+    public static string MainOpDetailOverwritingFormat => Get(nameof(MainOpDetailOverwritingFormat));
+    public static string MainRotationWritebackDetailFormat => Get(nameof(MainRotationWritebackDetailFormat));
+    public static string MainCropWritebackDetailFormat => Get(nameof(MainCropWritebackDetailFormat));
+    public static string MainOpDetailExportFrameFormat => Get(nameof(MainOpDetailExportFrameFormat));
+    public static string MainOpCopyingImage => Get(nameof(MainOpCopyingImage));
+    public static string MainOpDetailCopyingFormat => Get(nameof(MainOpDetailCopyingFormat));
+    public static string MainOpMovingImage => Get(nameof(MainOpMovingImage));
+    public static string MainOpDetailMovingFormat => Get(nameof(MainOpDetailMovingFormat));
+    public static string MainMoveDetailFormat => Get(nameof(MainMoveDetailFormat));
+    public static string MainOpDetailExportingFormat => Get(nameof(MainOpDetailExportingFormat));
+    public static string MainOpDetailUpdatingFormat => Get(nameof(MainOpDetailUpdatingFormat));
+    public static string MainGpsWritebackDetailOneFormat => Get(nameof(MainGpsWritebackDetailOneFormat));
+    public static string MainGpsWritebackDetailManyFormat => Get(nameof(MainGpsWritebackDetailManyFormat));
+    public static string MainMetadataWritebackDetailOneFormat => Get(nameof(MainMetadataWritebackDetailOneFormat));
+    public static string MainMetadataWritebackDetailManyFormat => Get(nameof(MainMetadataWritebackDetailManyFormat));
+    public static string MainUiHeal => Get(nameof(MainUiHeal));
+    public static string MainUiClone => Get(nameof(MainUiClone));
+    public static string MainUiFit => Get(nameof(MainUiFit));
+    public static string MainUiFill => Get(nameof(MainUiFill));
+    public static string MainZoomModeOneToOne => Get(nameof(MainZoomModeOneToOne));
+    public static string MainZoomModeFitWidth => Get(nameof(MainZoomModeFitWidth));
+    public static string MainZoomModeFitHeight => Get(nameof(MainZoomModeFitHeight));
+    public static string CodecOverviewFormat => Get(nameof(CodecOverviewFormat));
+    public static string CodecUnknown => Get(nameof(CodecUnknown));
+    public static string CodecOsBuildFormat => Get(nameof(CodecOsBuildFormat));
+    public static string CodecDecodersBelowFloorFormat => Get(nameof(CodecDecodersBelowFloorFormat));
+    public static string CodecDecoderBelowFloorFormat => Get(nameof(CodecDecoderBelowFloorFormat));
+    public static string CodecPDFEPSPSAndAIFormat => Get(nameof(CodecPDFEPSPSAndAIFormat));
+    public static string CodecPDFEPSPSAndAIFormat2 => Get(nameof(CodecPDFEPSPSAndAIFormat2));
+    public static string CodecBroadOpenSupport => Get(nameof(CodecBroadOpenSupport));
+    public static string CodecExtensionsAcrossCommonImagesArchiveFormat => Get(nameof(CodecExtensionsAcrossCommonImagesArchiveFormat));
+    public static string CodecFormatAwareExport => Get(nameof(CodecFormatAwareExport));
+    public static string CodecVerifiedWritableTargetsAreAvailableFormat => Get(nameof(CodecVerifiedWritableTargetsAreAvailableFormat));
+    public static string CodecDocumentPreviewsNeedGhostscript => Get(nameof(CodecDocumentPreviewsNeedGhostscript));
+    public static string CodecDocumentPreviewsReady => Get(nameof(CodecDocumentPreviewsReady));
+    public static string CodecGhostscriptEnabledOtherDelegatesDisabledFormat => Get(nameof(CodecGhostscriptEnabledOtherDelegatesDisabledFormat));
+    public static string CodecGhostscriptNotBundledOrInstalled => Get(nameof(CodecGhostscriptNotBundledOrInstalled));
+    public static string CodecBundledData => Get(nameof(CodecBundledData));
+    public static string CodecNotBundled => Get(nameof(CodecNotBundled));
+    public static string CodecPlacesFormat => Get(nameof(CodecPlacesFormat));
+    public static string CodecOKPlaceNamesComeFrom => Get(nameof(CodecOKPlaceNamesComeFrom));
+    public static string CodecUnavailablePhotosShowGPSCoordinates => Get(nameof(CodecUnavailablePhotosShowGPSCoordinates));
+    public static string CodecContainsDataFromGeoNamesHttps => Get(nameof(CodecContainsDataFromGeoNamesHttps));
+    public static string CodecNeedsReviewTheDecoderVersions => Get(nameof(CodecNeedsReviewTheDecoderVersions));
+    public static string CodecOKEveryDecoderIsAt => Get(nameof(CodecOKEveryDecoderIsAt));
+    public static string CodecNETServicingComesFromMicrosoft => Get(nameof(CodecNETServicingComesFromMicrosoft));
+    public static string CodecUpdateTheBuildImageRuntime => Get(nameof(CodecUpdateTheBuildImageRuntime));
+    public static string CodecOKCurrentVersionIsAbove => Get(nameof(CodecOKCurrentVersionIsAbove));
+    public static string CodecNeedsReviewVersionIsBelow => Get(nameof(CodecNeedsReviewVersionIsBelow));
+    public static string CodecKeepMagickNETPackageVersions => Get(nameof(CodecKeepMagickNETPackageVersions));
+    public static string CodecResourceLimitsReadPolicyFormat => Get(nameof(CodecResourceLimitsReadPolicyFormat));
+    public static string CodecBlockedWriteTargetsKeepDocumentFormat => Get(nameof(CodecBlockedWriteTargetsKeepDocumentFormat));
+    public static string CodecNativeRuntime => Get(nameof(CodecNativeRuntime));
+    public static string CodecSQLiteFormat => Get(nameof(CodecSQLiteFormat));
+    public static string CodecOKImageMagickIsAtOrFormat => Get(nameof(CodecOKImageMagickIsAtOrFormat));
+    public static string CodecNeedsReviewRequireImageMagickAndFormat => Get(nameof(CodecNeedsReviewRequireImageMagickAndFormat));
+    public static string CodecKeepNativePayloadsAlignedWith => Get(nameof(CodecKeepNativePayloadsAlignedWith));
+    public static string CodecNotProbed => Get(nameof(CodecNotProbed));
+    public static string CodecRaiseAFloorWheneverA => Get(nameof(CodecRaiseAFloorWheneverA));
+    public static string CodecOSRuntime => Get(nameof(CodecOSRuntime));
+    public static string CodecKeepWindowsUpdateCurrentAnd => Get(nameof(CodecKeepWindowsUpdateCurrentAnd));
+    public static string CodecOK0481Clears => Get(nameof(CodecOK0481Clears));
+    public static string CodecNeedsUpgradeGHSA6c8g7p36 => Get(nameof(CodecNeedsUpgradeGHSA6c8g7p36));
+    public static string CodecKeepSharpCompressAt048 => Get(nameof(CodecKeepSharpCompressAt048));
+    public static string CodecOptionalRuntime => Get(nameof(CodecOptionalRuntime));
+    public static string CodecNotLoaded => Get(nameof(CodecNotLoaded));
+    public static string CodecRuntimePresentCompareVersionAnd => Get(nameof(CodecRuntimePresentCompareVersionAnd));
+    public static string CodecNotLoadedDocumentVectorPreview => Get(nameof(CodecNotLoadedDocumentVectorPreview));
+    public static string CodecKeepBundledLicenseSourceChecksum => Get(nameof(CodecKeepBundledLicenseSourceChecksum));
+    public static string CodecInstallGhostscriptSetIMAGESGHOSTSCRIPT => Get(nameof(CodecInstallGhostscriptSetIMAGESGHOSTSCRIPT));
+    public static string CodecRuntimePresentVerifyHashLicense => Get(nameof(CodecRuntimePresentVerifyHashLicense));
+    public static string CodecOptionalChildProcessRuntimeIs => Get(nameof(CodecOptionalChildProcessRuntimeIs));
+    public static string CodecMatchThisBinaryToThe => Get(nameof(CodecMatchThisBinaryToThe));
+    public static string CodecStageApprovedLibjpegTurboJpegtran => Get(nameof(CodecStageApprovedLibjpegTurboJpegtran));
+    public static string CodecRuntimePresentC2PAContentCredential => Get(nameof(CodecRuntimePresentC2PAContentCredential));
+    public static string CodecOptionalChildProcessRuntimeIs2 => Get(nameof(CodecOptionalChildProcessRuntimeIs2));
+    public static string CodecC2PAProvenanceShowsWhoCreated => Get(nameof(CodecC2PAProvenanceShowsWhoCreated));
+    public static string CodecPlaceAnApprovedC2patoolBinary => Get(nameof(CodecPlaceAnApprovedC2patoolBinary));
+    public static string CodecNoOCRLanguageInstalled => Get(nameof(CodecNoOCRLanguageInstalled));
+    public static string CodecOSManagedWindowsAPIAnd => Get(nameof(CodecOSManagedWindowsAPIAnd));
+    public static string CodecNoActionNeededUnlessAdditional => Get(nameof(CodecNoActionNeededUnlessAdditional));
+    public static string CodecInstallAWindowsOCRLanguage => Get(nameof(CodecInstallAWindowsOCRLanguage));
+    public static string CodecSelectedPathWindowsMLRegistersFormat => Get(nameof(CodecSelectedPathWindowsMLRegistersFormat));
+    public static string CodecKeepTheWindowsMLRuntime => Get(nameof(CodecKeepTheWindowsMLRuntime));
+    public static string CodecKeepRuntimePackageVersionsVisible => Get(nameof(CodecKeepRuntimePackageVersionsVisible));
+    public static string CodecInferencePackagesAreStillDisabled => Get(nameof(CodecInferencePackagesAreStillDisabled));
+    public static string CodecModelFilesMustBeUser => Get(nameof(CodecModelFilesMustBeUser));
+    public static string CodecKeepModelHashesPinnedAnd => Get(nameof(CodecKeepModelHashesPinnedAnd));
+    public static string CodecOpenModelManagerDownloadManually => Get(nameof(CodecOpenModelManagerDownloadManually));
+    public static string CodecCommonImages => Get(nameof(CodecCommonImages));
+    public static string CodecWICPrimaryMagickNETFallback => Get(nameof(CodecWICPrimaryMagickNETFallback));
+    public static string CodecAnimatedGIFAPNGAnimatedWebP => Get(nameof(CodecAnimatedGIFAPNGAnimatedWebP));
+    public static string CodecDesignAndProduction => Get(nameof(CodecDesignAndProduction));
+    public static string CodecPSDPSBLayersFlattenOn => Get(nameof(CodecPSDPSBLayersFlattenOn));
+    public static string CodecPortableAndScientific => Get(nameof(CodecPortableAndScientific));
+    public static string CodecDICOMAndFITSExposeMulti => Get(nameof(CodecDICOMAndFITSExposeMulti));
+    public static string CodecVectorPreviews => Get(nameof(CodecVectorPreviews));
+    public static string CodecSVGEMFWMFRasterizeAt => Get(nameof(CodecSVGEMFWMFRasterizeAt));
+    public static string MainUiDocumentPreviews => Get(nameof(MainUiDocumentPreviews));
+    public static string CodecMagickNETGhostscriptFormat => Get(nameof(CodecMagickNETGhostscriptFormat));
+    public static string CodecMagickNETGhostscriptUnavailable => Get(nameof(CodecMagickNETGhostscriptUnavailable));
+    public static string CodecPDFEPSPSAIRasterized => Get(nameof(CodecPDFEPSPSAIRasterized));
+    public static string CodecInstallGhostscriptOrPlaceA => Get(nameof(CodecInstallGhostscriptOrPlaceA));
+    public static string CodecArchiveBooks => Get(nameof(CodecArchiveBooks));
+    public static string CodecZIPCBZUseBuiltIn => Get(nameof(CodecZIPCBZUseBuiltIn));
+    public static string CodecCameraRAW => Get(nameof(CodecCameraRAW));
+    public static string CodecMagickNETLibrawEmbedded => Get(nameof(CodecMagickNETLibrawEmbedded));
+    public static string CodecRAWFilesAreReadOnly => Get(nameof(CodecRAWFilesAreReadOnly));
+    public static string RecoveryRestoredToFormat => Get(nameof(RecoveryRestoredToFormat));
+    public static string RecoverySidecarRestoredOne => Get(nameof(RecoverySidecarRestoredOne));
+    public static string RecoverySidecarRestoredManyFormat => Get(nameof(RecoverySidecarRestoredManyFormat));
+    public static string RecoveryRestoredToSentenceFormat => Get(nameof(RecoveryRestoredToSentenceFormat));
+    public static string RecoveryRestoreFailedFormat => Get(nameof(RecoveryRestoreFailedFormat));
+    public static string RecoveryWriteback => Get(nameof(RecoveryWriteback));
+    public static string RecoveryRecycleBin => Get(nameof(RecoveryRecycleBin));
+    public static string EditOperationHeaderOperation => Get(nameof(EditOperationHeaderOperation));
+    public static string RecoveryRestored => Get(nameof(RecoveryRestored));
+    public static string RecoveryRestoreAvailable => Get(nameof(RecoveryRestoreAvailable));
+    public static string RecoveryRecoveryRecordsAreStoredIn => Get(nameof(RecoveryRecoveryRecordsAreStoredIn));
+    public static string RecoveryMovesCanBeRestoredWhile => Get(nameof(RecoveryMovesCanBeRestoredWhile));
+    public static string RecoveryRenamesCanBeRestoredWhile => Get(nameof(RecoveryRenamesCanBeRestoredWhile));
+    public static string RecoveryRenameNeedsAttention => Get(nameof(RecoveryRenameNeedsAttention));
+    public static string RecoveryTheRenameCouldNotBe => Get(nameof(RecoveryTheRenameCouldNotBe));
+    public static string RecoveryQuarantinedFilesCanBeRestored => Get(nameof(RecoveryQuarantinedFilesCanBeRestored));
+    public static string RecoveryTheCopyKeptBeforeThis => Get(nameof(RecoveryTheCopyKeptBeforeThis));
+    public static string RecoveryNoCopyWasKeptBefore => Get(nameof(RecoveryNoCopyWasKeptBefore));
+    public static string RecoveryCanBePutBackWhile => Get(nameof(RecoveryCanBePutBackWhile));
+    public static string RecoveryRestoreThisItemFromThe => Get(nameof(RecoveryRestoreThisItemFromThe));
+    public static string RecoveryRecoveryRecordWasNotFound => Get(nameof(RecoveryRecoveryRecordWasNotFound));
+    public static string RecoveryThisRecordWasAlreadyRestored => Get(nameof(RecoveryThisRecordWasAlreadyRestored));
+    public static string RecoveryTheRecoverySourceFileNo => Get(nameof(RecoveryTheRecoverySourceFileNo));
+    public static string RecoveryPutBackTheCopyOfFormat => Get(nameof(RecoveryPutBackTheCopyOfFormat));
+    public static string RecoveryPutBackTheCopyOfFormat2 => Get(nameof(RecoveryPutBackTheCopyOfFormat2));
+    public static string ImportInboxLocationRemovedFormat => Get(nameof(ImportInboxLocationRemovedFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));
@@ -2522,7 +2694,9 @@ public static class Strings
         if (string.IsNullOrWhiteSpace(key))
             return string.Empty;
 
-        return ResourceManager.GetString(key, LookupCulture(Culture)) ?? $"!{key}!";
+        var text = ResourceManager.GetString(key, LookupCulture(Culture)) ?? $"!{key}!";
+        Remember(text, key, null);
+        return text;
     }
 
     // I-03: qps-plocm is qps-ploc text laid out right-to-left, so it reads the qps-ploc satellite.
@@ -2533,5 +2707,36 @@ public static class Strings
             : culture;
 
     public static string Format(string key, params object?[] args)
-        => string.Format(Culture ?? CultureInfo.CurrentUICulture, Get(key), args);
+    {
+        var text = string.Format(Culture ?? CultureInfo.CurrentUICulture, Get(key), args);
+        Remember(text, key, args);
+        return text;
+    }
+
+    /// <summary>
+    /// The English text behind a string this class produced, so code that reads a message's wording
+    /// (the toast's color) behaves the same in every language. Any other text comes back unchanged.
+    /// </summary>
+    public static string English(string text)
+    {
+        if (!Origins.TryGetValue(text, out var origin))
+            return text;
+
+        var english = ResourceManager.GetString(origin.Key, CultureInfo.InvariantCulture) ?? text;
+        return origin.Args is null ? english : string.Format(CultureInfo.InvariantCulture, english, origin.Args);
+    }
+
+    private sealed record Origin(string Key, object?[]? Args);
+
+    // Weak keys: an entry lives only as long as the text it describes.
+    private static readonly ConditionalWeakTable<string, Origin> Origins = new();
+
+    private static void Remember(string text, string key, object?[]? args)
+    {
+        var culture = LookupCulture(Culture) ?? CultureInfo.CurrentUICulture;
+        if (text.Length == 0 || culture.TwoLetterISOLanguageName == "en" || culture.Equals(CultureInfo.InvariantCulture))
+            return;
+
+        Origins.AddOrUpdate(text, new Origin(key, args));
+    }
 }

@@ -335,7 +335,7 @@ public sealed class ImportInboxService
                     _recoveryCenter.RecordWriteback(
                         destinationPath,
                         Images.Localization.Strings.MainGpsWriteback,
-                        $"Removed the location from {Path.GetFileName(destinationPath)} during import.",
+                        Images.Localization.Strings.Format(nameof(Images.Localization.Strings.ImportInboxLocationRemovedFormat), Path.GetFileName(destinationPath)),
                         backupPath);
 
                 foreach (var sidecarPath in sidecarPaths)
