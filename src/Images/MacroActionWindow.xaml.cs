@@ -454,7 +454,7 @@ public partial class MacroActionWindow : Window
     private void SetStatus(string message, MacroActionStatus status)
     {
         StatusText.Text = message;
-        StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, status switch
+        StatusDot.ShowStatus(status switch
         {
             MacroActionStatus.Busy => "AccentBrush",
             MacroActionStatus.Warning => "YellowBrush",

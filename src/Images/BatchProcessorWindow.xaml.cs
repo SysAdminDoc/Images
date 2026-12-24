@@ -539,7 +539,7 @@ public partial class BatchProcessorWindow : Window
     private void SetStatus(string message, BatchProcessorStatus status)
     {
         StatusText.Text = message;
-        StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, status switch
+        StatusDot.ShowStatus(status switch
         {
             BatchProcessorStatus.Busy => "AccentBrush",
             BatchProcessorStatus.Warning => "YellowBrush",

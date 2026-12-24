@@ -142,7 +142,7 @@ public partial class RecoveryCenterWindow : Window
     private void SetStatus(string message, RecoveryStatus status)
     {
         StatusText.Text = message;
-        StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, status switch
+        StatusDot.ShowStatus(status switch
         {
             RecoveryStatus.Warning => "YellowBrush",
             RecoveryStatus.Error => "RedBrush",

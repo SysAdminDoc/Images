@@ -1671,6 +1671,9 @@ Details written to:
   <data name="SettingsThemeLight" xml:space="preserve">
     <value>[!! Light !!]</value>
   </data>
+  <data name="SettingsThemeHighContrast" xml:space="preserve">
+    <value>[!!!! High contrast !!!!]</value>
+  </data>
   <data name="SettingsThemeSystem" xml:space="preserve">
     <value>[!!!! Follow Windows !!!!]</value>
   </data>

@@ -17,7 +17,9 @@
     <x:Static x:Key="BlueColor" Member="SystemColors.HighlightColor" />
     <x:Static x:Key="LavenderColor" Member="SystemColors.HotTrackColor" />
     <x:Static x:Key="MauveColor" Member="SystemColors.HighlightColor" />
-    <x:Static x:Key="RedColor" Member="SystemColors.HighlightColor" />
+    <!-- Windows has no error color here. The highlight color means selected, so errors are drawn in
+         the text color and told apart by an icon or a border. -->
+    <x:Static x:Key="RedColor" Member="SystemColors.ControlTextColor" />
     <x:Static x:Key="RedHoverColor" Member="SystemColors.HotTrackColor" />
     <x:Static x:Key="GreenColor" Member="SystemColors.ControlTextColor" />
     <x:Static x:Key="YellowColor" Member="SystemColors.ControlTextColor" />

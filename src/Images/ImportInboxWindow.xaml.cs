@@ -400,7 +400,7 @@ public partial class ImportInboxWindow : Window
     private void SetStatus(string message, ImportInboxStatus status)
     {
         StatusText.Text = message;
-        StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, status switch
+        StatusDot.ShowStatus(status switch
         {
             ImportInboxStatus.Busy => "AccentBrush",
             ImportInboxStatus.Warning => "YellowBrush",

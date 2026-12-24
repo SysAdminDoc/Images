@@ -1,10 +1,11 @@
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 
 namespace Images.Tests;
 
-public sealed class VisualSystemContractTests
+public sealed partial class VisualSystemContractTests
 {
     private static readonly XNamespace Presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
     private static readonly XNamespace Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
@@ -72,6 +73,61 @@ public sealed class VisualSystemContractTests
     }
 
     [Fact]
+    public void NoTextOrGlyphIsSmallerThanTwelvePixels()
+    {
+        var sourceRoot = Path.Combine(RepositoryRoot(), "src", "Images");
+        var failures = new List<string>();
+        var sizes = 0;
+
+        foreach (var path in SourceFiles(sourceRoot, "*.xaml"))
+        {
+            foreach (var element in XDocument.Load(path, LoadOptions.SetLineInfo).Descendants())
+            {
+                var value = ((string?)element.Attribute("Property"))?.EndsWith("FontSize", StringComparison.Ordinal) == true
+                    ? (string?)element.Attribute("Value")
+                    : element.Attributes().FirstOrDefault(attribute => attribute.Name.LocalName.EndsWith("FontSize", StringComparison.Ordinal))?.Value;
+                Check(value, path, ((IXmlLineInfo)element).LineNumber);
+            }
+        }
+
+        foreach (var path in SourceFiles(sourceRoot, "*.cs"))
+        {
+            var lines = File.ReadAllLines(path);
+            for (var index = 0; index < lines.Length; index++)
+                Check(FontSizeInCode().Match(lines[index]).Groups[1].Value, path, index + 1);
+        }
+
+        Assert.True(sizes > 100, $"Only {sizes} font sizes found.");
+        Assert.Empty(failures);
+
+        void Check(string? value, string path, int line)
+        {
+            if (!double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var size))
+                return;
+
+            sizes++;
+            if (size < 12)
+                failures.Add($"{Path.GetFileName(path)}:{line} uses {size:0.#} px.");
+        }
+    }
+
+    [Fact]
+    public void EveryStatusDotShowsErrorsByShapeToo()
+    {
+        var windows = SourceFiles(Path.Combine(RepositoryRoot(), "src", "Images"), "*.xaml.cs")
+            .Select(path => (Name: Path.GetFileName(path), Code: File.ReadAllText(path)))
+            .Where(window => window.Code.Contains("StatusDot.", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.True(windows.Length >= 10, $"Only {windows.Length} windows with a status dot found.");
+        Assert.All(windows, window =>
+        {
+            Assert.Contains("StatusDot.ShowStatus(", window.Code, StringComparison.Ordinal);
+            Assert.DoesNotContain("StatusDot.SetResourceReference(", window.Code, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
     public void EverySecondaryToolWindowUsesCompactSharedHeader()
     {
         var sourceRoot = Path.Combine(RepositoryRoot(), "src", "Images");
@@ -127,6 +183,14 @@ public sealed class VisualSystemContractTests
             .Single(setter => (string?)setter.Attribute("Property") == property)
             .Attribute("Value")?.Value
            ?? throw new InvalidDataException($"{property} does not have a literal value.");
+
+    private static IEnumerable<string> SourceFiles(string root, string pattern)
+        => Directory.EnumerateFiles(root, pattern, SearchOption.AllDirectories)
+            .Where(path => !Path.GetRelativePath(root, path).Split(Path.DirectorySeparatorChar)[0].Equals("obj", StringComparison.OrdinalIgnoreCase) &&
+                           !Path.GetRelativePath(root, path).Split(Path.DirectorySeparatorChar)[0].Equals("bin", StringComparison.OrdinalIgnoreCase));
+
+    [GeneratedRegex(@"\bFontSize\s*=\s*([0-9.]+)")]
+    private static partial Regex FontSizeInCode();
 
     private static string RepositoryRoot()
     {

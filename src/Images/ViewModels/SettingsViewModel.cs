@@ -81,6 +81,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     [
         new ThemeOption(Strings.SettingsThemeDark, "dark"),
         new ThemeOption(Strings.SettingsThemeLight, "latte"),
+        new ThemeOption(Strings.SettingsThemeHighContrast, "high-contrast"),
         new ThemeOption(Strings.SettingsThemeSystem, "system"),
     ];
 

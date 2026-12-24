@@ -352,7 +352,7 @@ public partial class SemanticSearchWindow : Window
     private void SetStatus(string message, SearchStatus status)
     {
         StatusText.Text = message;
-        StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, status switch
+        StatusDot.ShowStatus(status switch
         {
             SearchStatus.Busy => "AccentBrush",
             SearchStatus.Warning => "YellowBrush",

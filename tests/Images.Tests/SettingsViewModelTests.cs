@@ -1,4 +1,5 @@
 using System.IO;
+using Images.Localization;
 using Images.Services;
 using Images.ViewModels;
 
@@ -7,6 +8,24 @@ namespace Images.Tests;
 [Collection("WpfSmoke")]
 public sealed class SettingsViewModelTests
 {
+    [Fact]
+    public void ThemeList_OffersEveryThemeItsHintNames()
+    {
+        using var temp = TestDirectory.Create();
+        var settings = new SettingsService(Path.Combine(temp.Path, "settings.db"));
+        var viewModel = new SettingsViewModel(settings);
+
+        Assert.Equal(["dark", "latte", "high-contrast", "system"], viewModel.AvailableThemes.Select(theme => theme.Key));
+        Assert.Contains("high contrast", Strings.SettingsThemeDescription, StringComparison.Ordinal);
+
+        var highContrast = Assert.Single(viewModel.AvailableThemes, theme => theme.Key == "high-contrast");
+        Assert.Equal("High contrast", highContrast.DisplayName);
+        viewModel.SelectedTheme = highContrast;
+
+        Assert.Same(highContrast, viewModel.SelectedTheme);
+        Assert.Equal(AppThemeMode.HighContrast, ThemeService.ParseThemeMode(settings.GetString(Keys.ThemeMode, "dark")));
+    }
+
     [Fact]
     public void GeneralAccessibilityAndArchiveSettingsPersistImmediately()
     {

@@ -145,7 +145,7 @@
                                    VerticalAlignment="Center" />
                         <TextBlock Text="&#xE76C;"
                                    FontFamily="{StaticResource IconFontFamily}"
-                                   FontSize="10"
+                                   FontSize="12"
                                    Foreground="{DynamicResource OverlayBrush}"
                                    Margin="8,0"
                                    VerticalAlignment="Center" />
@@ -1331,7 +1331,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE895;"
                                                    FontFamily="{StaticResource IconFontFamily}"
-                                                   FontSize="11"
+                                                   FontSize="12"
                                                    Margin="0,0,6,0"
                                                    VerticalAlignment="Center" />
                                         <TextBlock Text="{loc:Loc MainUiIndexingFilters}"
@@ -1406,7 +1406,7 @@
                                         </Button.Style>
                                         <TextBlock Text="&#xE711;"
                                                    FontFamily="{StaticResource IconFontFamily}"
-                                                   FontSize="11"
+                                                   FontSize="12"
                                                    HorizontalAlignment="Center"
                                                    VerticalAlignment="Center" />
                                     </Button>
@@ -2004,7 +2004,7 @@
                                         <Style TargetType="Button" BasedOn="{StaticResource ToolbarButton}">
                                             <Setter Property="Width" Value="28" />
                                             <Setter Property="Height" Value="26" />
-                                            <Setter Property="FontSize" Value="10" />
+                                            <Setter Property="FontSize" Value="12" />
                                         </Style>
                                     </Button.Style>
                                 </Button>
@@ -2936,7 +2936,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE8A5;"
                                                    FontFamily="{StaticResource IconFontFamily}"
-                                                   FontSize="11"
+                                                   FontSize="12"
                                                    Foreground="{DynamicResource MauveBrush}"
                                                    VerticalAlignment="Center"
                                                    Margin="0,0,5,0" />
@@ -2963,7 +2963,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE768;"
                                                    FontFamily="{StaticResource IconFontFamily}"
-                                                   FontSize="11"
+                                                   FontSize="12"
                                                    Foreground="{DynamicResource GreenBrush}"
                                                    VerticalAlignment="Center"
                                                    Margin="0,0,5,0" />
@@ -3010,7 +3010,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE703;"
                                                    FontFamily="{StaticResource IconFontFamily}"
-                                                   FontSize="11"
+                                                   FontSize="12"
                                                    Foreground="{DynamicResource GreenBrush}"
                                                    VerticalAlignment="Center"
                                                    Margin="0,0,4,0" />
@@ -3042,7 +3042,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE768;"
                                                    FontFamily="{StaticResource IconFontFamily}"
-                                                   FontSize="11"
+                                                   FontSize="12"
                                                    Foreground="{DynamicResource GreenBrush}"
                                                    VerticalAlignment="Center"
                                                    Margin="0,0,4,0" />

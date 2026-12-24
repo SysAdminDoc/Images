@@ -229,7 +229,8 @@ public sealed class SecondaryWindowXamlTests
                 var red = Assert.IsType<SolidColorBrush>(highContrast["RedBrush"]);
                 Assert.Equal(SystemColors.HighlightTextColor, onAccent.Color);
                 Assert.Equal(SystemColors.HighlightColor, accent.Color);
-                Assert.Equal(SystemColors.HighlightColor, red.Color);
+                // Windows keeps the highlight color for selection, so an error can't have it.
+                Assert.Equal(SystemColors.ControlTextColor, red.Color);
             }
             catch (Exception ex)
             {
@@ -287,6 +288,17 @@ public sealed class SecondaryWindowXamlTests
 
                     application.Resources["AccentBrush"] = secondBrush;
                     Assert.Same(secondBrush, statusDot.Fill);
+
+                    // Color alone can't tell an error from the rest, least of all in High Contrast.
+                    var dotSize = statusDot.Width;
+                    Assert.Null(statusDot.Clip);
+                    setStatus.Invoke(window, ["Failed", Enum.Parse(statusType!, "Error")]);
+                    Assert.True(statusDot.Width > dotSize);
+                    Assert.NotNull(statusDot.Clip);
+
+                    setStatus.Invoke(window, ["Indexing", busyStatus]);
+                    Assert.Equal(dotSize, statusDot.Width);
+                    Assert.Null(statusDot.Clip);
                 }
                 finally
                 {

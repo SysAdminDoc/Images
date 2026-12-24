@@ -434,7 +434,7 @@ public partial class DuplicateCleanupWindow : Window
     private void SetStatus(string message, CleanupStatus status)
     {
         StatusText.Text = message;
-        StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, status switch
+        StatusDot.ShowStatus(status switch
         {
             CleanupStatus.Busy => "AccentBrush",
             CleanupStatus.Warning => "YellowBrush",

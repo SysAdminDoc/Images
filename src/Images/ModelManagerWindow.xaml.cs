@@ -252,7 +252,7 @@ public partial class ModelManagerWindow : Window
     private void SetStatus(string message, ModelStatusTone tone)
     {
         StatusText.Text = message;
-        StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, tone switch
+        StatusDot.ShowStatus(tone switch
         {
             ModelStatusTone.Warning => "YellowBrush",
             ModelStatusTone.Error => "RedBrush",

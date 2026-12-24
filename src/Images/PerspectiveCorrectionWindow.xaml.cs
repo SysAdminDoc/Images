@@ -310,7 +310,7 @@ public partial class PerspectiveCorrectionWindow : Window
         var text = new TextBlock
         {
             Text = label,
-            FontSize = 11,
+            FontSize = 12,
             FontWeight = FontWeights.SemiBold,
             Padding = new Thickness(4, 1, 4, 2),
             IsHitTestVisible = false

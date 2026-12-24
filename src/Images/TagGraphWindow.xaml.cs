@@ -277,7 +277,7 @@ public partial class TagGraphWindow : Window
     private void SetStatus(string message, TagGraphStatus status)
     {
         StatusText.Text = message;
-        StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, status switch
+        StatusDot.ShowStatus(status switch
         {
             TagGraphStatus.Warning => "YellowBrush",
             TagGraphStatus.Error => "RedBrush",

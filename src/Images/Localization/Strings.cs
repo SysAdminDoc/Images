@@ -387,6 +387,7 @@ public static class Strings
     public static string SettingsThemeDescription => Get(nameof(SettingsThemeDescription));
     public static string SettingsThemeDark => Get(nameof(SettingsThemeDark));
     public static string SettingsThemeLight => Get(nameof(SettingsThemeLight));
+    public static string SettingsThemeHighContrast => Get(nameof(SettingsThemeHighContrast));
     public static string SettingsThemeSystem => Get(nameof(SettingsThemeSystem));
     public static string SettingsThemeChangedStatusFormat => Get(nameof(SettingsThemeChangedStatusFormat));
     public static string SettingsLoupeMagnificationTitle => Get(nameof(SettingsLoupeMagnificationTitle));

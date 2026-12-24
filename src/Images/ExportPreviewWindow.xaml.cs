@@ -375,7 +375,7 @@ public partial class ExportPreviewWindow : Window
     private void SetStatus(string message, ExportPreviewStatus status)
     {
         StatusText.Text = message;
-        StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, status switch
+        StatusDot.ShowStatus(status switch
         {
             ExportPreviewStatus.Busy => "AccentBrush",
             ExportPreviewStatus.Warning => "YellowBrush",

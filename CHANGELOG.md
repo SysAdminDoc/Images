@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- High Contrast is now a choice under Settings > Theme. In High Contrast an error shows a larger dot with an exclamation mark, so it can be told apart from a selected row without relying on colour. The last 10 and 11 pixel labels and icons are now 12 pixels.
 - Screen readers announce the open photo by the alt text stored in it, or its title, or its file name, followed by its pixel size. A stored extended description is read as the help text.
 - Undo and Recovery Center now check that the file at the recorded place is still the one they recorded, by size and modified time, and refuse with a message when another program has put a different file there. Recovery records that were restored or are more than a year old are dropped from the log. The files they name are left alone.
 - `--system-info`, the codec report and About now list the Windows build and the installed versions of the Raw Image, HEIF, HEVC, AV1, WebP and JPEG XL extensions. A Raw Image Extension older than 2.5.35.0 is flagged with a note to update it from the Microsoft Store. The versions are read from Windows itself, with no network request.

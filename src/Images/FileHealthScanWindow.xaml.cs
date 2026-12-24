@@ -278,7 +278,7 @@ public partial class FileHealthScanWindow : Window
     private void SetStatus(string message, FileHealthStatus status)
     {
         StatusText.Text = message;
-        StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, status switch
+        StatusDot.ShowStatus(status switch
         {
             FileHealthStatus.Busy => "AccentBrush",
             FileHealthStatus.Warning => "YellowBrush",
