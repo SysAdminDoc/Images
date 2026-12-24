@@ -130,11 +130,19 @@ public sealed class FolderPreviewControllerTests
                 Dispatcher.CurrentDispatcher,
                 isDisposed: () => false,
                 loadThumbnail: (_, _) => throw new IOException("cache unavailable"));
+            var stateChanges = 0;
+            var failureChanges = 0;
+            controller.StateChanged += (_, _) => stateChanges++;
+            controller.ThumbnailFailuresChanged += (_, _) => failureChanges++;
 
             controller.Refresh(new[] { @"C:\photos\a.png", @"C:\photos\b.png" }, currentIndex: 0);
 
             PumpUntil(() => controller.ThumbnailFailureCount == 2);
 
+            // A failure changes only the count, so it must not look like a new set of tiles: the
+            // gallery would rebuild for each one.
+            Assert.Equal(1, stateChanges);
+            Assert.Equal(2, failureChanges);
             Assert.Equal(2, controller.ThumbnailFailureCount);
             Assert.Contains("2 folder thumbnails could not be generated", controller.ThumbnailFailureStatusText);
             Assert.All(controller.Items, item => Assert.True(item.ThumbnailFailed));

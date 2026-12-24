@@ -108,6 +108,41 @@ public sealed class KeyboardTraversalTests
         }, photos);
     }
 
+    [Fact]
+    public void ArrowDown_WalksEveryGalleryRow_WhileThumbnailsFail()
+    {
+        var photos = Enumerable.Range(1, 40).Select(number => $"photo{number:00}.png").ToArray();
+        RunWithPhotos((window, viewModel, source) =>
+        {
+            viewModel.IsGalleryOpen = true;
+            source.RootVisual.Dispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+            PumpUntil(() => viewModel.ThumbnailFailureCount > 0);
+
+            // The tiles get the app's sizes here too, so the rows break where they do in the app.
+            var gallery = Find(window, "GalleryItems");
+            var panel = Descendants(gallery).OfType<Images.Controls.VirtualizingWrapPanel>().Single();
+            Assert.Equal(viewModel.GalleryTileStrideHeight, panel.ItemHeight);
+            Assert.Equal(viewModel.GalleryTileStrideWidth, panel.ItemWidth);
+            var first = Descendants(gallery).OfType<Button>().First(tile => Photo(tile) == photos[0]);
+            Assert.Equal(viewModel.GalleryTileSize, first.ActualWidth);
+
+            Assert.True(first.Focus());
+            var visited = new List<string?>();
+            while (Photo(Keyboard.FocusedElement) is { } photo && !visited.Contains(photo))
+            {
+                visited.Add(photo);
+                Press(source, Key.Down);
+                // Failures for the tiles that just came into view land before the next key.
+                source.RootVisual.Dispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+            }
+
+            var step = Array.IndexOf(photos, visited[1]);
+            Assert.True(step > 1, $"Down went from {visited[0]} to {visited[1]}.");
+            Assert.Equal(photos.Where((_, index) => index % step == 0), visited);
+            Assert.True(viewModel.ThumbnailFailureCount >= visited.Count, $"Only {viewModel.ThumbnailFailureCount} thumbnails failed.");
+        }, photos, broken: name => name != photos[0]);
+    }
+
     [Theory]
     [InlineData("FilmstripItems")]
     [InlineData("SidePreviewItems")]
@@ -259,13 +294,20 @@ public sealed class KeyboardTraversalTests
             .Select(index => VisualTreeHelper.GetChild(element, index))
             .SelectMany(child => Descendants(child).Prepend(child));
 
-    private static void RunWithPhotos(Action<MainWindow, MainViewModel, HwndSource> test, string[]? photos = null)
+    /// <param name="broken">Names written as bytes no decoder reads, so their thumbnails fail.</param>
+    private static void RunWithPhotos(Action<MainWindow, MainViewModel, HwndSource> test, string[]? photos = null, Func<string, bool>? broken = null)
     {
         WindowThread.Run(() =>
         {
             using var temp = TestDirectory.Create();
             foreach (var name in photos ?? ["a.png", "b.png", "c.png"])
             {
+                if (broken?.Invoke(name) == true)
+                {
+                    File.WriteAllBytes(Path.Combine(temp.Path, name), Enumerable.Range(0, 512).Select(i => (byte)(i * 31 + 7)).ToArray());
+                    continue;
+                }
+
                 using var image = new MagickImage(MagickColors.Teal, 8, 8);
                 image.Write(Path.Combine(temp.Path, name));
             }

@@ -1892,8 +1892,8 @@
                             <ListBox.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <ctl:VirtualizingWrapPanel
-                                        ItemWidth="{Binding DataContext.GalleryTileStrideWidth, RelativeSource={RelativeSource AncestorType=Window}}"
-                                        ItemHeight="{Binding DataContext.GalleryTileStrideHeight, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                        ItemWidth="{Binding DataContext.GalleryTileStrideWidth, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                        ItemHeight="{Binding DataContext.GalleryTileStrideHeight, RelativeSource={RelativeSource AncestorType=ListBox}}" />
                                 </ItemsPanelTemplate>
                             </ListBox.ItemsPanel>
                             <ListBox.ItemContainerStyle>
@@ -1914,16 +1914,16 @@
                             </ListBox.ItemContainerStyle>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Command="{Binding DataContext.OpenPreviewItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    <Button Command="{Binding DataContext.OpenPreviewItemCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                             CommandParameter="{Binding}"
                                             Loaded="PreviewThumbnail_Loaded"
-                                            Width="{Binding DataContext.GalleryTileSize, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            Width="{Binding DataContext.GalleryTileSize, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                             Margin="0,0,10,10"
                                             Padding="7"
                                             HorizontalContentAlignment="Stretch"
                                             VerticalContentAlignment="Stretch"
                                             ToolTip="{Binding Path}"
-                                            Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                             AutomationProperties.Name="{Binding AccessibleName}"
                                             AutomationProperties.HelpText="{Binding StatusText}"
                                             AutomationProperties.ItemStatus="{Binding StatusText}">
@@ -1974,7 +1974,7 @@
                                             </Style>
                                         </Button.Style>
                                         <StackPanel>
-                                            <Border Height="{Binding DataContext.GalleryTileImageHeight, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            <Border Height="{Binding DataContext.GalleryTileImageHeight, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                                     CornerRadius="{StaticResource Radius.Sm.CR}"
                                                     Background="{DynamicResource ViewportBrush}"
                                                     BorderBrush="{DynamicResource HairlineBrush}"

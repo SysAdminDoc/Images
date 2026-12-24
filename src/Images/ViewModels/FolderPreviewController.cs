@@ -45,6 +45,9 @@ public sealed class FolderPreviewController : IDisposable
 
     public event EventHandler? StateChanged;
 
+    /// <summary>Only the failure count moved; the tiles themselves are the same.</summary>
+    public event EventHandler? ThumbnailFailuresChanged;
+
     /// <param name="isRawJpegPair">Says which files stand for a RAW+JPEG pair, so their tiles carry the badge.</param>
     public void Refresh(IReadOnlyList<string> files, int currentIndex, Func<string, bool>? isRawJpegPair = null)
     {
@@ -274,7 +277,7 @@ public sealed class FolderPreviewController : IDisposable
 
             if (!item.MarkThumbnailFailed()) return;
             _thumbnailFailureCount++;
-            RaiseStateChanged();
+            ThumbnailFailuresChanged?.Invoke(this, EventArgs.Empty);
         });
     }
 
@@ -282,7 +285,7 @@ public sealed class FolderPreviewController : IDisposable
     {
         if (!item.ThumbnailFailed) return;
         _thumbnailFailureCount--;
-        RaiseStateChanged();
+        ThumbnailFailuresChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void ResetThumbnailFailures()

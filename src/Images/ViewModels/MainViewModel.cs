@@ -120,6 +120,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _recycleBinDelete = recycleBinDelete ?? new RecycleBinDeleteService();
         _folderPreview = folderPreview ?? new FolderPreviewController(_uiDispatcher, () => _isDisposed);
         _folderPreview.StateChanged += (_, _) => RaiseFolderPreviewState();
+        _folderPreview.ThumbnailFailuresChanged += (_, _) => RaiseThumbnailFailureState();
         _photoMetadata = photoMetadata ?? new PhotoMetadataController(_uiDispatcher, () => _isDisposed, () => CurrentPath);
         _photoMetadata.StateChanged += (_, _) => RaisePhotoMetadataState();
         _metadataEditor = new MetadataEditorController(
@@ -4313,11 +4314,18 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Raise(nameof(FolderSortLabel));
         Raise(nameof(FolderSortTooltip));
         Raise(nameof(CanRefreshFolder));
+        RaiseThumbnailFailureState();
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    // A thumbnail failing (or coming back) changes the count and the status line, never the tiles,
+    // so the gallery isn't refreshed for it: that ran once per failed tile while the keyboard moved.
+    private void RaiseThumbnailFailureState()
+    {
         Raise(nameof(ThumbnailFailureCount));
         Raise(nameof(HasThumbnailFailures));
         Raise(nameof(ThumbnailFailureStatusText));
         SyncFolderPreviewSecondaryStatus();
-        CommandManager.InvalidateRequerySuggested();
     }
 
     private void RefreshGalleryItems()
