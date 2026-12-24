@@ -1,0 +1,109 @@
+{
+  "reviewed": "2026-12-24",
+  "encoders": [
+    {
+      "name": "oxipng",
+      "format": "PNG",
+      "extension": ".png",
+      "version": "10.2.1",
+      "license": "MIT",
+      "release": "https://github.com/oxipng/oxipng/releases/tag/v10.2.1",
+      "artifact": "https://github.com/oxipng/oxipng/releases/download/v10.2.1/oxipng-10.2.1-x86_64-pc-windows-msvc.zip",
+      "artifactSha256": "7e940f83ee46874b73f53031f96a15834cb70b220af27391fb06fe7b4dd798e1",
+      "executable": "oxipng.exe",
+      "executableInArtifact": "oxipng-10.2.1-x86_64-pc-windows-msvc/oxipng.exe",
+      "executableSha256": "35ae3980ab831af64f4aecc98f69b81bfa146fa750a61d17ebbb12520128cbc8",
+      "versionArgument": "--version",
+      "purl": "pkg:github/oxipng/oxipng@v10.2.1",
+      "links": "Statically links libdeflate (MIT) and zopfli (Apache-2.0). Needs the Microsoft Visual C++ 2015-2022 runtime (vcruntime140.dll).",
+      "licenseFiles": [
+        {
+          "artifact": "https://github.com/oxipng/oxipng/releases/download/v10.2.1/oxipng-10.2.1-x86_64-pc-windows-msvc.zip",
+          "artifactSha256": "7e940f83ee46874b73f53031f96a15834cb70b220af27391fb06fe7b4dd798e1",
+          "pathInArtifact": "oxipng-10.2.1-x86_64-pc-windows-msvc/LICENSE.txt",
+          "stagedAs": "LICENSE.oxipng.txt",
+          "sha256": "1bc9688d785fa50345f803824ddde000bdabedda9d1803dc41a1fedd81f784fc"
+        }
+      ]
+    },
+    {
+      "name": "cwebp",
+      "format": "WebP",
+      "extension": ".webp",
+      "version": "1.6.0",
+      "license": "BSD-3-Clause",
+      "release": "https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0-windows-x64.zip",
+      "artifact": "https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0-windows-x64.zip",
+      "artifactSha256": "48886f506b21f62e4661f0f4cbfca19800897c385128e8902542d29a950c93f1",
+      "executable": "cwebp.exe",
+      "executableInArtifact": "libwebp-1.6.0-windows-x64/bin/cwebp.exe",
+      "executableSha256": "6a2f5cb5dce71366353ab1d9caf9c636e039f25703acfce1c148eed346f2f72a",
+      "versionArgument": "-version",
+      "purl": "pkg:generic/libwebp@1.6.0?download_url=https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0-windows-x64.zip",
+      "links": "Includes libsharpyuv 0.4.2 and reads its input through Windows Imaging Component. No other runtime is needed.",
+      "licenseFiles": [
+        {
+          "artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip",
+          "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7",
+          "pathInArtifact": "x64-windows-static/licenses/LICENSE.libwebp",
+          "stagedAs": "LICENSE.libwebp.txt",
+          "sha256": "050b5ba2c8eb0bd3b996e12ef79312a1c62237f2de1b3c609843f00bb74744f3",
+          "note": "The libwebp Windows zip carries no licence file. This copy of libwebp's COPYING and PATENTS comes from the libjxl v0.13.0 release."
+        }
+      ]
+    },
+    {
+      "name": "avifenc",
+      "format": "AVIF",
+      "extension": ".avif",
+      "version": "1.4.2",
+      "license": "BSD-2-Clause",
+      "release": "https://github.com/AOMediaCodec/libavif/releases/tag/v1.4.2",
+      "artifact": "https://github.com/AOMediaCodec/libavif/releases/download/v1.4.2/windows-artifacts.zip",
+      "artifactSha256": "cb2d9fea43dcbab1d0707e3b37eb7b08070ad2fb60a2c188c39ec12382c0484a",
+      "executable": "avifenc.exe",
+      "executableInArtifact": "avifenc.exe",
+      "executableSha256": "42312321ed9f715987cb3623292eaedc778970b45efb9b1de62ce795f61991a0",
+      "versionArgument": "--version",
+      "purl": "pkg:github/AOMediaCodec/libavif@v1.4.2",
+      "links": "Statically links the aom 3.14.1 encoder (BSD-2-Clause with the AOMedia Patent License 1.0), the dav1d 1.5.3 decoder (BSD-2-Clause) and libyuv (BSD-3-Clause), and embeds zlib 1.3.2 (Zlib) and libxml2 (MIT). It reads PNG and JPEG input. Needs the Microsoft Visual C++ 2015-2022 runtime (vcruntime140.dll).",
+      "licenseFiles": [
+        {
+          "artifact": "https://github.com/AOMediaCodec/libavif/archive/refs/tags/v1.4.2.zip",
+          "artifactSha256": "79b6ed913a5f573e6c5c85721bb3046231df48c9743a7f4c3f5146ed0c1c06d0",
+          "pathInArtifact": "libavif-1.4.2/LICENSE",
+          "stagedAs": "LICENSE.libavif.txt",
+          "sha256": "165abf92cc04b39e80d29cadea7a6a7e8fddf59407d4ad2616507a7ebe8216f9",
+          "note": "The Windows artifact carries no licence file. This is the LICENSE of the v1.4.2 source archive; it covers libavif, the dav1d-derived OBU parser and libyuv, not aom."
+        }
+      ]
+    },
+    {
+      "name": "cjxl",
+      "format": "JPEG XL",
+      "extension": ".jxl",
+      "version": "0.13.0",
+      "license": "BSD-3-Clause",
+      "release": "https://github.com/libjxl/libjxl/releases/tag/v0.13.0",
+      "artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip",
+      "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7",
+      "executable": "cjxl.exe",
+      "executableInArtifact": "x64-windows-static/bin/cjxl.exe",
+      "executableSha256": "20b49ec4a017e0ad02f44606aed488dc5f98a996ff3cbbd23ab8032fae748d97",
+      "versionArgument": "--version",
+      "purl": "pkg:github/libjxl/libjxl@v0.13.0",
+      "links": "Static build. The licences of everything it links ship beside it: brotli, giflib, highway, libjpeg-turbo, libpng, libwebp, sjpeg, skcms and zlib.",
+      "licenseFiles": [
+        { "artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.libjxl", "stagedAs": "LICENSE.libjxl.txt", "sha256": "2c783d8d5d952bd0726292e56ad1f3f247f370667809497a8020b8c2915ba470" },
+        { "artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.brotli", "stagedAs": "LICENSE.cjxl.brotli.txt", "sha256": "60ae0f13e76cc2eaaa108677eefa4ce16b647f6bbe8cf0a1ac9429d82eca7248" },
+        { "artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.giflib", "stagedAs": "LICENSE.cjxl.giflib.txt", "sha256": "0c9b7990ecdca88b676db232c226548ac408b279f550d424d996f0d83591dd8e" },
+        { "artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.highway", "stagedAs": "LICENSE.cjxl.highway.txt", "sha256": "5ad8c213095c573921d7388edf93f6a9f54490b8ebf3b165ae8ef1947cf70846" },
+        { "artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.libjpeg-turbo", "stagedAs": "LICENSE.cjxl.libjpeg-turbo.txt", "sha256": "2189dc45a8fe96204069f8124caa53a148dfdc193f50f584c6ca7849a6072872" },
+        { "artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.libpng", "stagedAs": "LICENSE.cjxl.libpng.txt", "sha256": "16d9daaafbf63a31a5bdc91d4600972548fef5aaa1244202393288dbd079c49a" },
+        { "artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.sjpeg", "stagedAs": "LICENSE.cjxl.sjpeg.txt", "sha256": "3ddf9be5c28fe27dad143a5dc76eea25222ad1dd68934a047064e56ed2fa40c5" },
+        { "artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.skcms", "stagedAs": "LICENSE.cjxl.skcms.txt", "sha256": "5fad7f1a5143034fc76c976e9d34694663764808df7b777943048674a4c87ff1" },
+        { "artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.zlib", "stagedAs": "LICENSE.cjxl.zlib.txt", "sha256": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243" }
+      ]
+    }
+  ]
+}

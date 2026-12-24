@@ -9,6 +9,7 @@ param(
     [string]$ReleaseDiagnosticsLogDir = "",
     [switch]$RequireGhostscript,
     [switch]$RequireJpegTran,
+    [switch]$RequireEncoders,
     [switch]$SkipTests,
     [switch]$SkipLocalization,
     [switch]$SkipReleaseDiagnostics,
@@ -361,6 +362,8 @@ if (-not (Test-Path -LiteralPath $roadmapBlockedPath)) {
 
 $requiredRuntimeFiles = @(
     "scripts\Prepare-JpegTranBundle.ps1",
+    "scripts\Prepare-EncoderBundle.ps1",
+    "src\Images\Codecs\Encoders\encoders.json",
     "scripts\Test-ReleaseDiagnostics.ps1",
     "src\Images\Codecs\JpegTran\PROVENANCE.md",
     "src\Images\Codecs\JpegTran\LICENSE.md",
@@ -382,6 +385,12 @@ if ($jpegTranProvenance -notmatch "libjpeg-turbo-3\.2\.2-vc-x64\.exe" -or
     $jpegTranProvenance -notmatch "4babc77702147038a39d0538581aa1b86052a938e6c05e1308750feae3fc9b37") {
     throw "jpegtran provenance must include the approved artifact URL and SHA-256 values."
 }
+
+# A staged export encoder that is not the pinned release fails the release, here and in the outputs below.
+$encoderBundleScript = Join-Path $PSScriptRoot "Prepare-EncoderBundle.ps1"
+$encoderPinsPath = Resolve-RepoPath "src\Images\Codecs\Encoders\encoders.json"
+Write-Host "Checking staged export encoders against their pins..."
+& $encoderBundleScript -VerifyOnly -PinsPath $encoderPinsPath -Destination (Resolve-RepoPath "src\Images\Codecs\Encoders") -RequireAll:$RequireEncoders
 
 $changelog = Read-RepoText "CHANGELOG.md"
 $headingPattern = "(?m)^## v(?<version>\d+\.\d+\.\d+)\s+.+?\s+(?<date>\d{4}-\d{2}-\d{2})\s*$"
@@ -492,6 +501,13 @@ if (-not [string]::IsNullOrWhiteSpace($ReleaseAssetsDir)) {
     & (Join-Path $PSScriptRoot "Test-GhostscriptSourceArchive.ps1") @sourceArgs
     if ($LASTEXITCODE -ne 0) {
         throw "This release ships Ghostscript without its pinned source archive."
+    }
+}
+
+foreach ($outputDir in @($PortableDir, $InstalledDir)) {
+    if (-not [string]::IsNullOrWhiteSpace($outputDir)) {
+        Write-Host "Checking export encoders in $outputDir..."
+        & $encoderBundleScript -VerifyOnly -PinsPath $encoderPinsPath -Destination (Join-Path $outputDir "Codecs\Encoders") -RequireAll:$RequireEncoders
     }
 }
 

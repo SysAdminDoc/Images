@@ -83,7 +83,7 @@ public static class CliReport
     /// Builds the <c>--system-info</c> report. Includes app version, build, .NET runtime, OS
     /// + architecture, decoder/runtime provenance (Magick.NET version + assembly path,
     /// SharpCompress version + assembly path, Ghostscript path/version/source/SHA-256,
-    /// jpegtran path/version/source/SHA-256),
+    /// jpegtran path/version/source/SHA-256, each export encoder's version and pin check),
     /// and the writable storage paths Images uses at runtime so support requests can
     /// pinpoint where logs / settings / caches live.
     /// </summary>
@@ -146,6 +146,7 @@ public static class CliReport
             sb.AppendLine($"- jpegtran ver:      {provenance.JpegTranVersion}");
         if (provenance.JpegTranSha256 is not null)
             sb.AppendLine($"- jpegtran hash:     sha256:{provenance.JpegTranSha256}");
+        AppendExportEncoders(sb, ExportEncoderRuntime.InspectAll(readVersions: true));
         sb.AppendLine();
 
         sb.AppendLine("Windows codecs");
@@ -277,6 +278,39 @@ public static class CliReport
         sb.AppendLine("    Print this help and exit.");
         return sb.ToString();
     }
+
+    /// <summary>Lists each pinned export encoder with its state, version and hash check.</summary>
+    internal static void AppendExportEncoders(StringBuilder sb, IEnumerable<ExportEncoderStatus> encoders)
+    {
+        foreach (var encoder in encoders)
+        {
+            var pin = encoder.Pin;
+            var fallback = $"{pin.Format} export uses Magick.NET";
+            var state = encoder.HashState switch
+            {
+                ExportEncoderHashState.Matches => $"available for {pin.Format} export",
+                ExportEncoderHashState.Mismatch => $"hash mismatch, not used; {fallback}",
+                ExportEncoderHashState.Unreadable => $"unreadable, not used; {fallback}",
+                _ => $"not staged; {fallback}",
+            };
+            AppendRuntimeLine(sb, pin.Name, state);
+            if (encoder.ExecutablePath is null)
+                continue;
+
+            AppendRuntimeLine(sb, $"{pin.Name} src", encoder.ExecutablePath);
+            if (encoder.HashState == ExportEncoderHashState.Matches)
+                AppendRuntimeLine(sb, $"{pin.Name} ver", encoder.Version ?? "version unavailable");
+            if (encoder.Sha256 is not null)
+            {
+                AppendRuntimeLine(sb, $"{pin.Name} hash", encoder.HashState == ExportEncoderHashState.Matches
+                    ? $"sha256:{encoder.Sha256} (matches the pinned {pin.Version})"
+                    : $"sha256:{encoder.Sha256} (the pinned {pin.Version} is sha256:{pin.ExecutableSha256})");
+            }
+        }
+    }
+
+    private static void AppendRuntimeLine(StringBuilder sb, string label, string value)
+        => sb.AppendLine($"- {(label + ":").PadRight(19)}{value}");
 
     private static void AppendPath(StringBuilder sb, string label, string? path)
     {

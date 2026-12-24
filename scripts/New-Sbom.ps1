@@ -105,6 +105,47 @@ if (Test-Path -LiteralPath $jpegTranProvPath) {
     }
 }
 
+# Export encoders are listed only when staged; their pins live in one tracked file.
+$encoderDir = Join-Path $RepositoryRoot "src\Images\Codecs\Encoders"
+$encoderPinsPath = Join-Path $RepositoryRoot "src\Images\Codecs\Encoders\encoders.json"
+$stagedEncoders = @()
+if (Test-Path -LiteralPath $encoderPinsPath) {
+    $encoderPins = ConvertFrom-JsonCompat -Json (Get-Content -Raw -LiteralPath $encoderPinsPath)
+    $stagedEncoders = @($encoderPins.encoders | Where-Object {
+        Test-Path -LiteralPath (Join-Path $encoderDir $_.executable)
+    })
+}
+
+foreach ($encoder in $stagedEncoders) {
+    $nativeComponents += @{
+        type = "application"
+        name = $encoder.name
+        version = $encoder.version
+        description = "$($encoder.format) export encoder"
+        hashes = @(
+            @{
+                alg = "SHA-256"
+                content = $encoder.executableSha256
+            }
+        )
+        licenses = @(
+            @{
+                license = @{
+                    id = $encoder.license
+                }
+            }
+        )
+        externalReferences = @(
+            @{
+                type = "distribution"
+                url = $encoder.artifact
+            }
+        )
+        scope = "optional"
+        purl = $encoder.purl
+    }
+}
+
 $gsDir = Join-Path $RepositoryRoot "src\Images\Codecs\Ghostscript\bin"
 if (Test-Path -LiteralPath $gsDir) {
     $nativeComponents += @{
@@ -229,6 +270,10 @@ if (Test-Path -LiteralPath $jpegTranProvPath) {
 if (Test-Path -LiteralPath $gsDir) {
     $provenanceLines += "  Ghostscript 10.08.1 (Artifex) - optional, PDF/EPS/PS/AI preview"
     $provenanceLines += "    Source: ghostscript-10.08.1.tar.xz, attached to this release (AGPL-3.0)"
+}
+foreach ($encoder in $stagedEncoders) {
+    $provenanceLines += "  $($encoder.name) $($encoder.version) [$($encoder.license)] - optional, $($encoder.format) export encoder"
+    $provenanceLines += "    SHA-256: $($encoder.executableSha256)"
 }
 
 $provenanceLines += ""

@@ -44,6 +44,7 @@ installer/output/
 installer/*.exe
 codec-artifacts/
 .tmp-jpegtran-bundle/
+.tmp-encoder-bundle/
 release-diagnostics/
 
 ## Generated package manifests
@@ -62,6 +63,10 @@ src/Images/Codecs/JpegTran/**
 src/Images/Codecs/C2paTool/**
 !src/Images/Codecs/C2paTool/
 !src/Images/Codecs/C2paTool/PROVENANCE.txt
+src/Images/Codecs/Encoders/**
+!src/Images/Codecs/Encoders/
+!src/Images/Codecs/Encoders/README.txt
+!src/Images/Codecs/Encoders/encoders.json
 
 ## OS
 Thumbs.db
