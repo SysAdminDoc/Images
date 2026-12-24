@@ -539,4 +539,88 @@ public sealed class DirectoryNavigatorTests
         Assert.False(nav.LastMoveStoppedAtEnd);
         Assert.Equal(first, nav.CurrentPath);
     }
+
+    [Fact]
+    public void ListChanged_SeesTheCorrectIndexAfterOpenAddDeleteAndRename()
+    {
+        using var temp = TestDirectory.Create();
+        var a = temp.WriteFile("a.jpg");
+        var b = temp.WriteFile("b.jpg");
+        var c = temp.WriteFile("c.jpg");
+        using var nav = new DirectoryNavigator();
+        var seen = new List<string?>();
+        nav.ListChanged += (_, _) => seen.Add(nav.CurrentIndex >= 0 ? nav.Files[nav.CurrentIndex] : null);
+
+        Assert.True(nav.Open(b));
+        temp.WriteFile("a0.jpg");
+        nav.Refresh();
+        File.Delete(a);
+        nav.Refresh();
+        File.Move(c, Path.Combine(temp.Path, "0.jpg"));
+        nav.Refresh();
+
+        Assert.Equal([b, b, b, b], seen);
+    }
+
+    [Fact]
+    public void WatcherError_RescansAndWatchesAgain()
+    {
+        // The injected watchers look at an empty folder, so only the Error path can bring in the new file.
+        using var temp = TestDirectory.Create();
+        using var quiet = TestDirectory.Create();
+        var first = temp.WriteFile("a.jpg");
+        var watchers = new List<ErrorRaisingWatcher>();
+        Exception? failure = null;
+
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                using var nav = new DirectoryNavigator(null, _ =>
+                {
+                    var watcher = new ErrorRaisingWatcher(quiet.Path);
+                    watchers.Add(watcher);
+                    return watcher;
+                });
+                Assert.True(nav.Open(first));
+                var added = temp.WriteFile("b.jpg");
+
+                watchers[0].Fail(new InternalBufferOverflowException());
+                PumpDispatcher(TimeSpan.FromMilliseconds(800));
+
+                Assert.Equal([first, added], nav.Files);
+                Assert.Equal(first, nav.CurrentPath);
+                Assert.Equal(2, watchers.Count);
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        foreach (var watcher in watchers) watcher.Dispose();
+
+        if (failure is not null)
+            throw new Xunit.Sdk.XunitException(failure.ToString());
+    }
+
+    private static void PumpDispatcher(TimeSpan duration)
+    {
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = duration };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            frame.Continue = false;
+        };
+        timer.Start();
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
+    }
+
+    private sealed class ErrorRaisingWatcher(string path) : FileSystemWatcher(path)
+    {
+        public void Fail(Exception ex) => OnError(new ErrorEventArgs(ex));
+    }
 }

@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- The position counter no longer shows the wrong number for a moment when another program adds, deletes or renames files in the open folder. If a big copy overflows the folder watcher, or a network folder drops and comes back, the list now rescans and keeps watching instead of going stale until you reopen the folder.
 - The installer's Windows OCR download is now an unticked option, so a default install makes no network request. If Windows Update can't be reached, setup still finishes, says so on the last page and writes the reason to a log that uninstalling removes. Silent installs opt in with `/MERGETASKS="windowsocr"`.
 - Starting with `--listen` on a port another program already uses now shows a message naming the port and opens your files as usual, instead of crashing. If antivirus removes the image codec library, Images says which file is missing instead of closing without a word, and a crash is logged and dumped once instead of twice.
 - New Light Table: open the current photo and the ones after it (up to eight) side by side, from the Compare menu or the command palette. Zoom and pan move together until you unlink them, and you can add the next photo or take one off the table as you narrow down a burst.

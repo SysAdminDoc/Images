@@ -1,6 +1,7 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
+using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
 
@@ -20,8 +21,11 @@ public sealed class DirectoryNavigator : IDisposable
     private string? _folder;
     private FileSystemWatcher? _watcher;
     private DispatcherTimer? _watchDebounce;
+    private bool _reattachWatcher;
     private readonly Dispatcher _dispatcher;
     private readonly Func<string, IEnumerable<string>> _enumerateFiles;
+    private readonly Func<string, FileSystemWatcher> _createWatcher;
+    private readonly ILogger _log = Log.For<DirectoryNavigator>();
     private readonly LinkedList<string> _backStack = new();
     private readonly LinkedList<string> _forwardStack = new();
     private bool _navigatingHistory;
@@ -47,11 +51,14 @@ public sealed class DirectoryNavigator : IDisposable
     {
     }
 
-    internal DirectoryNavigator(Func<string, IEnumerable<string>>? enumerateFiles)
+    internal DirectoryNavigator(
+        Func<string, IEnumerable<string>>? enumerateFiles,
+        Func<string, FileSystemWatcher>? createWatcher = null)
     {
         // Captured so FSW event callbacks (raised on a ThreadPool thread) can marshal back.
         _dispatcher = Dispatcher.CurrentDispatcher;
         _enumerateFiles = enumerateFiles ?? DefaultEnumerateFiles;
+        _createWatcher = createWatcher ?? (folder => new FileSystemWatcher(folder));
     }
 
     public static string? FirstSupportedImageInFolder(string folder)
@@ -135,8 +142,9 @@ public sealed class DirectoryNavigator : IDisposable
         if (_folder is not null && string.Equals(_folder, folder, StringComparison.OrdinalIgnoreCase))
         {
             if (TrySetCurrentIndex(full)) return true;
-            if (!Rescan(folder)) return false;
-            return TrySetCurrentIndex(full);
+            var rescanned = Rescan(folder) && TrySetCurrentIndex(full);
+            RaiseListChanged();
+            return rescanned;
         }
 
         var previousPath = CurrentPath;
@@ -149,8 +157,11 @@ public sealed class DirectoryNavigator : IDisposable
             _folder = previousFolder;
             _files = previousFiles;
             CurrentIndex = previousIndex;
+            RaiseListChanged();
             return false;
         }
+
+        RaiseListChanged();
 
         if (previousPath is not null && !_navigatingHistory)
         {
@@ -186,17 +197,13 @@ public sealed class DirectoryNavigator : IDisposable
     {
         if (_folder is null) return;
         var keep = CurrentPath;
-        Rescan(_folder);
-        if (keep is not null)
-        {
-            var idx = _files.FindIndex(f => string.Equals(f, keep, StringComparison.OrdinalIgnoreCase));
-            CurrentIndex = idx >= 0 ? idx : ClampIndex(CurrentIndex);
-        }
-        else
-        {
-            CurrentIndex = ClampIndex(CurrentIndex);
-        }
+        if (Rescan(_folder))
+            RestoreCurrentPathOrClamp(keep);
+        RaiseListChanged();
     }
+
+    // Listeners read CurrentIndex and Files together, so every caller settles both before this.
+    private void RaiseListChanged() => ListChanged?.Invoke(this, EventArgs.Empty);
 
     public bool MoveNext()
     {
@@ -396,6 +403,10 @@ public sealed class DirectoryNavigator : IDisposable
         if (CurrentIndex >= _files.Count) CurrentIndex = _files.Count - 1;
     }
 
+    /// <summary>
+    /// Re-reads <paramref name="folder"/> without raising <see cref="ListChanged"/>; the caller
+    /// places CurrentIndex and then raises it, so a listener never sees a stale index.
+    /// </summary>
     private bool Rescan(string folder)
     {
         _folder = folder;
@@ -403,7 +414,6 @@ public sealed class DirectoryNavigator : IDisposable
         {
             _files = new List<string>();
             CurrentIndex = -1;
-            ListChanged?.Invoke(this, EventArgs.Empty);
             return true;
         }
 
@@ -415,18 +425,16 @@ public sealed class DirectoryNavigator : IDisposable
                 .ToList();
         }
         // IO/permission races: disk disconnect mid-enumeration, ACL denial, or path going away
-        // between the Exists() check and the enumerator. Leave the prior list intact and still
-        // signal ListChanged so the UI can re-evaluate (it may show "no image").
+        // between the Exists() check and the enumerator. Leave the prior list intact; the caller
+        // still signals ListChanged so the UI can re-evaluate (it may show "no image").
         catch (Exception ex) when (ex is UnauthorizedAccessException or DirectoryNotFoundException or IOException or System.Security.SecurityException)
         {
-            ListChanged?.Invoke(this, EventArgs.Empty);
             return false;
         }
 
         SortFiles(found);
         _files = found;
         CurrentIndex = ClampIndex(CurrentIndex);
-        ListChanged?.Invoke(this, EventArgs.Empty);
         return true;
     }
 
@@ -600,15 +608,16 @@ public sealed class DirectoryNavigator : IDisposable
         DetachWatcher();
         try
         {
-            _watcher = new FileSystemWatcher(folder)
-            {
-                IncludeSubdirectories = false,
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite,
-                EnableRaisingEvents = true
-            };
+            _watcher = _createWatcher(folder);
+            _watcher.IncludeSubdirectories = false;
+            _watcher.NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite;
+            // 64 KB is the documented ceiling; a large copy overflows the 8 KB default.
+            _watcher.InternalBufferSize = 64 * 1024;
             _watcher.Created += OnFsEvent;
             _watcher.Deleted += OnFsEvent;
             _watcher.Renamed += OnFsEvent;
+            _watcher.Error += OnWatcherError;
+            _watcher.EnableRaisingEvents = true;
         }
         // Network path vanished, path too long, permission denied — degrade to "no watcher,
         // user can still F5". Never let an FSW failure crash the viewer.
@@ -627,6 +636,7 @@ public sealed class DirectoryNavigator : IDisposable
             _watcher.Created -= OnFsEvent;
             _watcher.Deleted -= OnFsEvent;
             _watcher.Renamed -= OnFsEvent;
+            _watcher.Error -= OnWatcherError;
             _watcher.Dispose();
         }
         catch { /* disposal best-effort */ }
@@ -640,10 +650,24 @@ public sealed class DirectoryNavigator : IDisposable
 
         // Debounce on the UI thread: FSW often fires a burst (create + several write events)
         // for a single file copy. One Refresh per quiet period is enough.
+        ScheduleWatchRefresh(reattach: false);
+    }
+
+    // A buffer overflow during a big copy drops events, and a network folder that blinks stops
+    // the watcher for good. Either way the list can't be trusted: rescan and watch again.
+    private void OnWatcherError(object sender, ErrorEventArgs e)
+    {
+        _log.LogInformation(e.GetException(), "Folder watcher failed for {Folder}; rescanning and reattaching", _folder);
+        ScheduleWatchRefresh(reattach: true);
+    }
+
+    private void ScheduleWatchRefresh(bool reattach)
+    {
         try
         {
             _dispatcher.BeginInvoke(new Action(() =>
             {
+                _reattachWatcher |= reattach;
                 _watchDebounce ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
                 _watchDebounce.Tick -= WatchDebounce_Tick;
                 _watchDebounce.Tick += WatchDebounce_Tick;
@@ -674,6 +698,11 @@ public sealed class DirectoryNavigator : IDisposable
     private void WatchDebounce_Tick(object? sender, EventArgs e)
     {
         _watchDebounce?.Stop();
+        if (_reattachWatcher && _folder is not null)
+        {
+            _reattachWatcher = false;
+            AttachWatcher(_folder);
+        }
         Refresh();
     }
 
