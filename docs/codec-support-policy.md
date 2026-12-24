@@ -24,6 +24,7 @@ Images applies an app-level Magick.NET gate before the GUI or CLI diagnostics to
 
 - Resource limits are pinned at startup/CLI report time: 2 GiB memory cache, 4 GiB disk cache, 512 MiB max memory request, 64 MiB max profile, 32768 x 32768 decode dimensions, 30000 px render edge, 1,000,000,000 px area, 10,000 image-list entries, 120 seconds, and 1 worker thread.
 - PDF / EPS / PS / AI previews are routed only through a configured Ghostscript runtime. Without Ghostscript, these formats stay visible as supported preview formats but fail with an explicit setup message.
+- Thumbnails, preloads, duplicate scans and the indexers leave documents, archives and a few risky decoders alone until someone opens the file. The decoders are FITS, HDR, VICAR, PICT and SVG/SVGZ, because ImageMagick 7.1.2-37 (the build in Magick.NET 15.1.2) can loop forever or allocate without limit on crafted files of those kinds. The check reads the first bytes as well as the name, since ImageMagick picks its decoder from the bytes. The hold comes off once a Magick.NET release ships ImageMagick 7.1.2-38 or newer.
 - PDF, PDF/A, EPS, SVG/SVGZ, MVG/MSVG/MSL, PS/AI, and URL-style write targets are blocked for Save a copy and batch export. If a user requests one of those extensions, the writer falls back to PNG instead of invoking a high-risk Magick delegate.
 - About â†’ Runtime provenance, `Images.exe --system-info`, `Images.exe --codec-report`, and the local release diagnostics gate report the active policy and fail release readiness if the policy is not enforced.
 
