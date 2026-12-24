@@ -274,6 +274,19 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool FollowExplorerSort
+    {
+        get => _settings.GetBool(Keys.FollowExplorerSort, true);
+        set
+        {
+            _settings.SetBool(Keys.FollowExplorerSort, value);
+            Raise(nameof(FollowExplorerSort));
+            SetStatus(
+                value ? Strings.SettingsFollowExplorerSortOnStatus : Strings.SettingsFollowExplorerSortOffStatus,
+                SettingsStatusToneKind.Success);
+        }
+    }
+
     public bool RestoreLastSession
     {
         get => _settings.GetBool(Keys.RestoreLastSession, false);
@@ -854,6 +867,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Raise(nameof(SelectedToneMapOperator));
         Raise(nameof(RememberWindowPlacement));
         Raise(nameof(RestoreLastSession));
+        Raise(nameof(FollowExplorerSort));
         Raise(nameof(ColorManagedDisplay));
         Raise(nameof(FilmstripVisibleOnStartup));
         Raise(nameof(MetadataHudVisibleOnStartup));

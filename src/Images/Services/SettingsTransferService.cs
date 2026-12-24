@@ -29,6 +29,7 @@ public sealed class SettingsTransferService
                 [Keys.ExposureClipping] = IsBool,
                 [Keys.LoupeFactor] = IsLoupeFactor,
                 [Keys.RestoreLastSession] = IsBool,
+                [Keys.FollowExplorerSort] = IsBool,
                 [Keys.ColorManagement] = IsBool,
                 [Keys.HdrToneMapOperator] = value => Enum.TryParse<ToneMapOperator>(value, true, out _),
                 [Keys.StopAtEnds] = IsBool,

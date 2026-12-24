@@ -943,6 +943,10 @@ public static class Strings
     public static string ExportPreviewFromOriginal => Get(nameof(ExportPreviewFromOriginal));
     public static string ExportPreviewFromScreen => Get(nameof(ExportPreviewFromScreen));
     public static string ExportWarningGainMap => Get(nameof(ExportWarningGainMap));
+    public static string SettingsFollowExplorerSortTitle => Get(nameof(SettingsFollowExplorerSortTitle));
+    public static string SettingsFollowExplorerSortDescription => Get(nameof(SettingsFollowExplorerSortDescription));
+    public static string SettingsFollowExplorerSortOnStatus => Get(nameof(SettingsFollowExplorerSortOnStatus));
+    public static string SettingsFollowExplorerSortOffStatus => Get(nameof(SettingsFollowExplorerSortOffStatus));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string SmartRuleKind => Get(nameof(SmartRuleKind));
     public static string SmartRuleKindScreenshots => Get(nameof(SmartRuleKindScreenshots));

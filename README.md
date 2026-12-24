@@ -44,7 +44,7 @@ The rest of the app follows the same idea. The image stays central while folder 
 ## What you can do
 
 - **Rename while viewing.** Edit the stem without exposing the extension, see collision-safe names before they commit, and undo recent changes.
-- **Move through folders quickly.** Use the filmstrip or gallery, switch sorting, compare two images, and inspect animations frame by frame.
+- **Move through folders quickly.** Use the filmstrip or gallery, switch sorting, compare two images, and inspect animations frame by frame. A picture opened from File Explorer steps through the folder in the order that window shows.
 - **See more file types.** Open everyday photos, camera RAW files, layered artwork, HDR media, scientific formats, documents, and comic archives.
 - **Inspect the details that matter.** Read EXIF, ICC and HDR status, dimensions, alpha, histograms, pixel values, and available Content Credentials.
 - **Edit with a way back.** Add resize, levels, HSL, effects, annotations, dodge and burn, red-eye, or clone and heal operations to an XMP-backed history. Save a copy when you are ready.

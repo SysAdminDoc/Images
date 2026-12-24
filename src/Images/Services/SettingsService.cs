@@ -599,6 +599,7 @@ public static class Keys
     public const string ExposureClipping = "viewer.exposure-clipping";
     public const string LoupeFactor = "viewer.loupe-factor";
     public const string RestoreLastSession = "general.restore-last-session";
+    public const string FollowExplorerSort = "viewer.follow-explorer-sort";
     public const string LastImagePath = "session.last-image-path";
     public const string ColorManagement = "viewer.color-management";
     public const string HdrToneMapOperator = "viewer.hdr-tonemap-operator";

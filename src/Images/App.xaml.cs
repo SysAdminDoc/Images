@@ -244,6 +244,11 @@ public partial class App : Application
             }
         }
 
+        // Ask the Explorer window the file came from how it's sorted while the main window starts.
+        var explorerSort = resolvedPaths.Count == 1 && !uiaBackground && SettingsService.Instance.GetBool(Keys.FollowExplorerSort, true)
+            ? ExplorerViewOrderService.ReadAsync(Path.GetDirectoryName(resolvedPaths[0]) ?? resolvedPaths[0])
+            : null;
+
         window.Show();
         LaunchTiming.Log(_log, "main-window-shown");
 
@@ -268,7 +273,7 @@ public partial class App : Application
         }
         else if (resolvedPaths.Count == 1)
         {
-            window.OpenPath(resolvedPaths[0]);
+            window.OpenPath(resolvedPaths[0], ExplorerViewOrderService.TryGet(explorerSort));
             LaunchTiming.Log(_log, "argv-open-complete", Path.GetExtension(resolvedPaths[0]));
         }
         else if (listenPort is null && !uiaBackground)

@@ -2955,6 +2955,18 @@ Details written to:
   <data name="ExportWarningGainMap" xml:space="preserve">
     <value>[!!!!!!!!!!!! This photo has an HDR gain map that the copy will not keep. HDR screens will show the copy as a standard photo. !!!!!!!!!!!!]</value>
   </data>
+  <data name="SettingsFollowExplorerSortTitle" xml:space="preserve">
+    <value>[!!!!!!! Follow File Explorer's order !!!!!!!]</value>
+  </data>
+  <data name="SettingsFollowExplorerSortDescription" xml:space="preserve">
+    <value>[!!!!!!!!!!!! When you open a picture from File Explorer, next and previous go in the order that window shows. Picking a sort in Images still takes over. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsFollowExplorerSortOnStatus" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Pictures opened from File Explorer will follow its order. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsFollowExplorerSortOffStatus" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Pictures opened from File Explorer will use the sort you picked. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

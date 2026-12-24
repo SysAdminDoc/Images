@@ -3861,6 +3861,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Toast(Strings.Format(nameof(Strings.MainToastSortedByFormat), DirectorySortModeInfo.DisplayName(mode)));
     }
 
+    /// <summary>
+    /// Uses the sort of the Explorer window a file was opened from. The saved sort stays as it is,
+    /// and picking a sort here still replaces this one.
+    /// </summary>
+    public void FollowExplorerSort(DirectorySortMode mode)
+    {
+        if (_nav.SetSortMode(mode))
+            RaiseFolderPreviewState();
+    }
+
     private void RestorePersistedSortMode()
     {
         var raw = _settings.GetString(Keys.ViewerSortMode);

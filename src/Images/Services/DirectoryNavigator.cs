@@ -882,11 +882,19 @@ public sealed class DirectoryNavigator : IDisposable
             : StringComparer.OrdinalIgnoreCase.Compare(a, b);
     }
 
+    // Read once: when policy turns off Explorer's numeric name order, "img10" comes before "img2".
+    private static readonly bool ExplorerNumbersSortAsText = ExplorerViewOrderService.ReadNumbersSortAsText();
+
     private static int CompareExplorerLikeName(string a, string b)
+        => CompareExplorerLikeName(a, b, ExplorerNumbersSortAsText);
+
+    internal static int CompareExplorerLikeName(string a, string b, bool numbersAsText)
     {
-        var name = CompareLogicalText(
-            Path.GetFileNameWithoutExtension(a),
-            Path.GetFileNameWithoutExtension(b));
+        var aStem = Path.GetFileNameWithoutExtension(a);
+        var bStem = Path.GetFileNameWithoutExtension(b);
+        var name = numbersAsText
+            ? StringComparer.CurrentCultureIgnoreCase.Compare(aStem, bStem)
+            : CompareLogicalText(aStem, bStem);
         if (name != 0)
             return name;
 

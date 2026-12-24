@@ -447,7 +447,13 @@ public partial class MainWindow : Window
         _overlayExitHotKeyRegistered = false;
     }
 
-    public void OpenPath(string path) => Vm.OpenFile(path);
+    /// <param name="explorerSort">The sort of the Explorer window the file was opened from, if one answered.</param>
+    public void OpenPath(string path, DirectorySortMode? explorerSort = null)
+    {
+        if (explorerSort is { } mode)
+            Vm.FollowExplorerSort(mode);
+        Vm.OpenFile(path);
+    }
 
     public void OpenPathList(IReadOnlyList<string> paths) => Vm.OpenFileList(paths);
 
