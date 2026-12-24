@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- After Apply in Adjustments (including RAW develop), Effects, Annotations, Perspective, Resize, Auto enhance, the exposure brush, red-eye or retouch, the open picture shows the change at once instead of after it is opened again. The compare view shows a RAW developed by its develop step.
 - The thumbnail decoder, export plugins and the script host are now created inside their job object, so they are under its memory cap and can't start another program even in their first moments, and they inherit only their own three pipes.
 - A new setting makes the mouse wheel step to the next or previous picture, with Ctrl and the wheel zooming. Both new settings are off by default.
 - Settings can now open pictures in the window that's already open instead of starting a new one each time. A second launch hands its file over, brings the window forward and exits. Peek, the command-line tools and a stuck window still start normally.

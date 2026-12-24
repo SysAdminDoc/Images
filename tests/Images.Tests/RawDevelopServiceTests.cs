@@ -620,6 +620,103 @@ public sealed class RawDevelopViewerTests
         });
     }
 
+    // Apply in Adjustments used to save the step and show a toast, and the picture on screen stayed
+    // as it was until the file was opened again.
+    [Fact]
+    public void ApplyingADevelop_ShowsItWithoutOpeningTheFileAgain()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var raw = Path.Combine(temp.Path, "shot.dng");
+            File.WriteAllBytes(raw, MagickSafeReaderTests.BuildDngWithPreview(previewSize: 16, rawWidth: 160, rawHeight: 120));
+            using var viewModel = new MainViewModel(new SettingsService(Path.Combine(temp.Path, "settings.db")));
+            viewModel.OpenFile(raw);
+            Assert.DoesNotContain("RAW develop", viewModel.DecoderUsed, StringComparison.Ordinal);
+
+            viewModel.ApplyRawDevelop(raw, RawDevelopPlan.Default with { Exposure = -1 });
+
+            PumpUntil(() => viewModel.DecoderUsed?.Contains("RAW develop (exposure -1", StringComparison.Ordinal) == true, timeoutSeconds: 30);
+            Assert.Equal(raw, viewModel.CurrentPath);
+            Assert.Equal((160, 120), (viewModel.PixelWidth, viewModel.PixelHeight));
+        });
+    }
+
+    [Fact]
+    public void ApplyingAnAdjustment_ShowsItWithoutOpeningTheFileAgain()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var path = Path.Combine(temp.Path, "photo.png");
+            using (var image = new MagickImage(MagickColors.SlateGray, 64, 48))
+                image.Write(path, MagickFormat.Png);
+            using var viewModel = new MainViewModel(new SettingsService(Path.Combine(temp.Path, "settings.db")));
+            viewModel.OpenFile(path);
+            Assert.DoesNotContain("edit preview", viewModel.DecoderUsed, StringComparison.Ordinal);
+            var before = Bgra(viewModel.CurrentImage!);
+
+            viewModel.ApplyAdjustment(path, ImageAdjustmentPlan.Default with { Lightness = 140 });
+
+            PumpUntil(() => viewModel.DecoderUsed?.Contains("1 edit preview", StringComparison.Ordinal) == true, timeoutSeconds: 30);
+            Assert.NotEqual(before, Bgra(viewModel.CurrentImage!));
+        });
+    }
+
+    [Fact]
+    public void CompareView_ShowsARawDevelopedByItsStep()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var raw = Path.Combine(temp.Path, "shot.dng");
+            File.WriteAllBytes(raw, MagickSafeReaderTests.BuildDngWithPreview(previewSize: 16, rawWidth: 160, rawHeight: 120));
+            var other = Path.Combine(temp.Path, "other.png");
+            using (var image = new MagickImage(MagickColors.SlateGray, 160, 120))
+                image.Write(other, MagickFormat.Png);
+            var plan = RawDevelopPlan.Default with { Exposure = -1 };
+            var stored = new NonDestructiveEditService().SetDevelopStep(raw, plan);
+            Assert.True(stored.Success, stored.Message);
+            using var viewModel = new MainViewModel(new SettingsService(Path.Combine(temp.Path, "settings.db")));
+            viewModel.OpenFile(other);
+
+            viewModel.StartCompareWithPath(raw);
+
+            Assert.True(viewModel.IsCompareMode);
+            var developed = RawDevelopService.TryLoad(raw, plan)!;
+            Assert.Equal(Bgra(developed.Image), Bgra(viewModel.CompareImage!));
+            Assert.NotEqual(Bgra(ImageLoader.Load(raw).Image), Bgra(viewModel.CompareImage!));
+        });
+    }
+
+    private static byte[] Bgra(ImageSource source)
+    {
+        var bitmap = new FormatConvertedBitmap((BitmapSource)source, PixelFormats.Bgra32, null, 0);
+        var pixels = new byte[bitmap.PixelWidth * bitmap.PixelHeight * 4];
+        bitmap.CopyPixels(pixels, bitmap.PixelWidth * 4, 0);
+        return pixels;
+    }
+
+    private static void PumpUntil(Func<bool> condition, double timeoutSeconds)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(timeoutSeconds);
+        while (!condition())
+        {
+            if (DateTime.UtcNow >= deadline)
+                throw new TimeoutException("Timed out while waiting for dispatcher work.");
+
+            var frame = new DispatcherFrame();
+            var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(10) };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                frame.Continue = false;
+            };
+            timer.Start();
+            Dispatcher.PushFrame(frame);
+        }
+    }
+
     private static void RunOnSta(Action action)
     {
         Exception? exception = null;

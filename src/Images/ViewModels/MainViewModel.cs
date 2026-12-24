@@ -6472,10 +6472,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         try
         {
-            var result = ImageLoader.Load(normalizedPath);
             var isArchiveBookPage = SupportedImageFormats.IsArchive(normalizedPath);
-            var display = ApplyArchiveDisplayFilters(result.Image, isArchiveBookPage, ArchiveOldScanFilterEnabled);
             var editOperations = GetEnabledDisplayEditOperations(normalizedPath, isArchiveBookPage);
+            // A RAW with a develop step is developed from its sensor data, as the main view does.
+            var result = RawDevelopService.TryLoad(normalizedPath, editOperations) ?? ImageLoader.Load(normalizedPath);
+            var display = ApplyArchiveDisplayFilters(result.Image, isArchiveBookPage, ArchiveOldScanFilterEnabled);
             if (editOperations.Count > 0 && display is BitmapSource bitmap)
                 display = ImageExportService.RenderPreview(bitmap, editOperations);
 
@@ -7215,6 +7216,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (result.Success)
         {
             Toast(Strings.Format(nameof(Strings.MainToastResizeAddedFormat), plan.OutputWidth, plan.OutputHeight));
+            ShowEdits(CurrentPath);
         }
         else
         {
@@ -7231,46 +7233,63 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var imagePath = CurrentPath;
         var window = new Images.AdjustmentsWindow(
             imagePath,
-            plan =>
-            {
-                if (!File.Exists(imagePath))
-                {
-                    Toast(Strings.MainToastAdjustmentUnavailable);
-                    return;
-                }
-
-                var result = _editStack.AppendOperation(imagePath, "adjust", plan.ToEditParameters(), plan.Label);
-                if (result.Success)
-                    Toast(Strings.MainToastAdjustmentAdded);
-                else
-                {
-                    _log.LogWarning("Adjustment edit-stack update failed: {Message}", result.Message);
-                    Toast(Strings.MainToastAdjustmentFailed);
-                }
-            },
+            plan => ApplyAdjustment(imagePath, plan),
             RawDevelopService.FindPlan(GetEnabledDisplayEditOperations(imagePath, isArchiveBookPage: false)),
-            develop =>
-            {
-                if (!File.Exists(imagePath))
-                {
-                    Toast(Strings.MainToastAdjustmentUnavailable);
-                    return;
-                }
-
-                var result = _editStack.SetDevelopStep(imagePath, develop);
-                if (result.Success)
-                    Toast(Strings.MainToastDevelopSaved);
-                else
-                {
-                    _log.LogWarning("RAW develop edit-stack update failed: {Message}", result.Message);
-                    Toast(Strings.MainToastDevelopFailed);
-                }
-            })
+            develop => ApplyRawDevelop(imagePath, develop))
         {
             Owner = TryGetApplicationMainWindow()
         };
 
         window.Show();
+    }
+
+    internal void ApplyAdjustment(string imagePath, ImageAdjustmentPlan plan)
+    {
+        if (!File.Exists(imagePath))
+        {
+            Toast(Strings.MainToastAdjustmentUnavailable);
+            return;
+        }
+
+        var result = _editStack.AppendOperation(imagePath, "adjust", plan.ToEditParameters(), plan.Label);
+        if (result.Success)
+        {
+            Toast(Strings.MainToastAdjustmentAdded);
+            ShowEdits(imagePath);
+        }
+        else
+        {
+            _log.LogWarning("Adjustment edit-stack update failed: {Message}", result.Message);
+            Toast(Strings.MainToastAdjustmentFailed);
+        }
+    }
+
+    internal void ApplyRawDevelop(string imagePath, RawDevelopPlan develop)
+    {
+        if (!File.Exists(imagePath))
+        {
+            Toast(Strings.MainToastAdjustmentUnavailable);
+            return;
+        }
+
+        var result = _editStack.SetDevelopStep(imagePath, develop);
+        if (result.Success)
+        {
+            Toast(Strings.MainToastDevelopSaved);
+            ShowEdits(imagePath);
+        }
+        else
+        {
+            _log.LogWarning("RAW develop edit-stack update failed: {Message}", result.Message);
+            Toast(Strings.MainToastDevelopFailed);
+        }
+    }
+
+    // Edits are drawn when a picture loads, so the open picture loads again to show one just saved.
+    private void ShowEdits(string? imagePath)
+    {
+        if (imagePath is not null && string.Equals(imagePath, CurrentPath, StringComparison.OrdinalIgnoreCase))
+            _ = ReloadCurrentPreservingViewStateAsync(resetPreload: false);
     }
 
     private void OpenEffects()
@@ -7291,7 +7310,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
                 var result = _editStack.AppendOperation(imagePath, "effects", plan.ToEditParameters(), plan.Label);
                 if (result.Success)
+                {
                     Toast(Strings.MainToastEffectsAdded);
+                    ShowEdits(imagePath);
+                }
                 else
                 {
                     _log.LogWarning("Effects edit-stack update failed: {Message}", result.Message);
@@ -7317,7 +7339,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             ImageAutoEnhancePlan.Balanced.Label);
 
         if (result.Success)
+        {
             Toast(Strings.MainToastAutoEnhanceAdded);
+            ShowEdits(CurrentPath);
+        }
         else
         {
             _log.LogWarning("Auto-enhance edit-stack update failed: {Message}", result.Message);
@@ -7343,7 +7368,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
                 var result = _editStack.AppendOperation(imagePath, "annotation", plan.ToEditParameters(), plan.Label);
                 if (result.Success)
+                {
                     Toast(Strings.MainToastAnnotationsAdded);
+                    ShowEdits(imagePath);
+                }
                 else
                 {
                     _log.LogWarning("Annotation edit-stack update failed: {Message}", result.Message);
@@ -7375,7 +7403,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
                 var result = _editStack.AppendOperation(imagePath, "perspective", plan.ToEditParameters(), plan.Label);
                 if (result.Success)
+                {
                     Toast(Strings.MainToastPerspectiveAdded);
+                    ShowEdits(imagePath);
+                }
                 else
                 {
                     _log.LogWarning("Perspective edit-stack update failed: {Message}", result.Message);
@@ -7427,6 +7458,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsExposureBrushMode = false;
             ClearExposureBrushStrokes(showToast: false);
             Toast(Strings.MainToastExposureBrushAdded);
+            ShowEdits(CurrentPath);
         }
         else
         {
@@ -7479,6 +7511,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsRedEyeCorrectionMode = false;
             ClearRedEyeCorrectionMarks(showToast: false);
             Toast(Strings.MainToastRedEyeAdded);
+            ShowEdits(CurrentPath);
         }
         else
         {
@@ -7552,6 +7585,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsRetouchMode = false;
             ClearRetouchState(showToast: false);
             Toast(Strings.MainToastRetouchAdded);
+            ShowEdits(CurrentPath);
         }
         else
         {
