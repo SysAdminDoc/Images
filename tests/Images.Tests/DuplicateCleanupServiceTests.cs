@@ -359,7 +359,7 @@ public sealed class DuplicateCleanupServiceTests
 
         Assert.Equal(2, result.MovedCount);
         Assert.Equal(["a.png", "a.png.xmp"], Directory.GetFiles(photos).Select(Path.GetFileName).Order());
-        var kept = new XmpSidecarImportService().ImportForImage(keep);
+        var kept = XmpSidecarTestReader.Read(keep);
         Assert.Equal(5, kept.Rating);
         Assert.Equal(["Beach", "New York, 2024"], kept.FlatKeywords);
         Assert.Equal(["Places|Paris"], kept.HierarchicalKeywords);
@@ -394,7 +394,7 @@ public sealed class DuplicateCleanupServiceTests
         var batchId = DuplicateCleanupService.Record(result, recovery);
 
         Assert.Equal(1, result.MovedCount);
-        var kept = new XmpSidecarImportService().ImportForImage(Path.Combine(photos, "wide.jpg"));
+        var kept = XmpSidecarTestReader.Read(Path.Combine(photos, "wide.jpg"));
         Assert.Equal(4, kept.Rating);
         Assert.Equal(["inherited", "own"], kept.FlatKeywords);
         Assert.Equal(0, recovery.RestoreBatch(batchId).FailedCount);
@@ -445,7 +445,7 @@ public sealed class DuplicateCleanupServiceTests
 
         Assert.True(result.IsCanceled);
         Assert.Equal(["b.png"], result.Recycled.Select(Path.GetFileName));
-        Assert.Equal(3, new XmpSidecarImportService().ImportForImage(Path.Combine(temp.Path, "a.png")).Rating);
+        Assert.Equal(3, XmpSidecarTestReader.Read(Path.Combine(temp.Path, "a.png")).Rating);
         Assert.Single(result.Inherited);
     }
 
