@@ -59,6 +59,9 @@ src/Images/Codecs/JpegTran/**
 !src/Images/Codecs/JpegTran/LICENSE.md
 !src/Images/Codecs/JpegTran/README.ijg
 !src/Images/Codecs/JpegTran/PROVENANCE.md
+src/Images/Codecs/C2paTool/**
+!src/Images/Codecs/C2paTool/
+!src/Images/Codecs/C2paTool/PROVENANCE.txt
 
 ## OS
 Thumbs.db

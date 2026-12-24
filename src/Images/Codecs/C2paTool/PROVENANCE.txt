@@ -1,0 +1,12 @@
+c2patool
+
+Images reads Content Credentials (C2PA manifests) by running c2patool in its own process, with remote fetches turned off and the trust lists from Codecs\C2paTrust.
+
+- Project: https://github.com/contentauth/c2pa-rs (the cli crate)
+- Release: c2patool 0.27.23, the newest release with a published Windows build
+- Artifact: https://github.com/contentauth/c2pa-rs/releases/download/c2patool-v0.27.23/c2patool-v0.27.23-x86_64-pc-windows-msvc.zip
+- Artifact SHA-256: b3fba7bdfb6f9c0b43d47e50d1db66785404f3e4b687e7127991157852b29cb5 (matches the digest GitHub lists for the asset)
+- c2patool.exe SHA-256: f82c756cff5be13cdae696b6dbe5bda838346b3bb98c199697d56ffd1fd82ac1
+- License: MIT or Apache-2.0, at your option (https://github.com/contentauth/c2pa-rs/blob/main/LICENSE-MIT and LICENSE-APACHE)
+
+Stage it with scripts/Prepare-C2paToolBundle.ps1. The script checks both hashes and refuses anything else. The exe itself is not kept in git.

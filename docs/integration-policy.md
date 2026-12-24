@@ -104,6 +104,18 @@ This policy applies to:
 - Failure mode: a missing list is skipped, so no signer can show Trusted against it; the badge falls back to "Signed" or "Signed, signer not on a trust list".
 - Test corpus: `C2paTrustListTests` pins each list's length and SHA-256, checks that the folder holds only these three PEM files and only certificates, that they reach the build output, and that inspection names them relative to the working directory.
 
+## Integration Review: c2patool
+
+- Version: c2patool 0.27.23 for Windows x64, the newest c2patool release with a published Windows build (0.28 and 0.29 exist on crates.io only). Staged by `scripts/Prepare-C2paToolBundle.ps1` into `src/Images/Codecs/C2paTool/`, where `C2paToolRuntime` looks first.
+- Source and pins: `https://github.com/contentauth/c2pa-rs/releases/download/c2patool-v0.27.23/c2patool-v0.27.23-x86_64-pc-windows-msvc.zip`, SHA-256 `b3fba7bdfb6f9c0b43d47e50d1db66785404f3e4b687e7127991157852b29cb5` (the digest GitHub lists for the asset); `c2patool.exe` SHA-256 `f82c756cff5be13cdae696b6dbe5bda838346b3bb98c199697d56ffd1fd82ac1`. The script refuses anything else.
+- License: MIT or Apache-2.0. `Codecs\C2paTool\PROVENANCE.txt` ships beside the exe with the source, pins and license.
+- Signing: upstream doesn't Authenticode-sign the exe, so the pinned hash is the integrity check.
+- Process boundary: a child process per inspection, with a 10 second timeout, a 4 MiB output cap, the `C2PATOOL_*` variables removed and the no-network settings file. A crash or hang in the parser can't take the viewer down.
+- Network behavior: none. Remote manifest and OCSP fetches are off, and the firewall gives a new exe no network anyway.
+- Update cadence: at each release, check for a newer c2patool release with a Windows asset, then update the script's pins, `PROVENANCE.txt` and this section together.
+- Failure mode: without the staged exe or an `IMAGES_C2PATOOL_EXE` override, the Content Credentials badge reports c2patool unavailable and nothing else changes.
+- Test corpus: `C2paToolRuntimeTests` runs the staged exe, when present, on the c2patool sample `C.jpg` (an unknown signer, so untrusted) and on a copy with one changed byte (invalid).
+
 ## Process Isolation Rules
 
 | Risk level | Examples | Required boundary |

@@ -6,6 +6,29 @@ namespace Images.Tests;
 public sealed class C2paToolRuntimeTests
 {
     [Fact]
+    public void StagedTool_ReadsAnUnknownSignerAsUntrustedAndATamperedCopyAsInvalid()
+    {
+        var staged = Path.Combine(AppContext.BaseDirectory, "Codecs", "C2paTool", "c2patool.exe");
+        if (!File.Exists(staged) || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("IMAGES_C2PATOOL_EXE")))
+            Assert.Skip("c2patool isn't staged here; scripts/Prepare-C2paToolBundle.ps1 stages it.");
+
+        using var temp = TestDirectory.Create();
+        var signed = Path.Combine(temp.Path, "C.jpg");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "c2pa", "C.jpg"), signed);
+        var bytes = File.ReadAllBytes(signed);
+        bytes[^100] ^= 0xFF; // inside the picture data the signature covers
+        var tampered = Path.Combine(temp.Path, "C-tampered.jpg");
+        File.WriteAllBytes(tampered, bytes);
+
+        var untrusted = C2paManifestService.Read(signed);
+        var invalid = C2paManifestService.Read(tampered);
+
+        Assert.True(untrusted.HasCredentials, untrusted.ErrorMessage);
+        Assert.Equal(C2paTrustLevel.SignedUntrusted, untrusted.TrustLevel);
+        Assert.Equal(C2paTrustLevel.Invalid, invalid.TrustLevel);
+    }
+
+    [Fact]
     public void Inspect_WhenRuntimeMissing_ReportsNotFound()
     {
         using var temp = TestDirectory.Create();
