@@ -2,6 +2,7 @@ using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -48,6 +49,173 @@ public sealed class ZoomPanImageTests
         {
             RoutedEvent = UIElement.MouseWheelEvent
         });
+
+    // A picture twice as wide as it is tall, in a 400 by 300 view: it fills 400 by 200 in the
+    // middle, and the 50 pixel bands above and below it are letterbox.
+    private static readonly Point PictureMiddle = new(200, 150);
+    private static readonly Point AboveThePicture = new(200, 20);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StillPhoto_TakesThePointerOnThePictureAndLetsTheLetterboxThrough(bool inverted)
+    {
+        RunOnSta(() =>
+        {
+            var control = new ZoomPanImage { Source = MakeSolid(200, 100), InvertColors = inverted };
+            Hosted(control, (host, behind) =>
+            {
+                Assert.True(control.IsSkiaStaticRendererActive);
+                Assert.True(IsInside(control, HitAt(host, PictureMiddle)));
+                Assert.Same(behind, HitAt(host, AboveThePicture));
+
+                // Zoomed by 15 percent the picture reaches 35 pixels from the top.
+                control.SetViewState(new ZoomPanViewState(1.15, 0, 0));
+                control.UpdateLayout();
+                Assert.True(IsInside(control, HitAt(host, new Point(200, 40))));
+                Assert.Same(behind, HitAt(host, AboveThePicture));
+            });
+        });
+    }
+
+    [Fact]
+    public void StillPhoto_OneWheelNotchOverThePictureZoomsIt()
+    {
+        RunOnSta(() =>
+        {
+            var control = new ZoomPanImage { Source = MakeSolid(200, 100) };
+            Hosted(control, (host, _) =>
+            {
+                var hit = Assert.IsAssignableFrom<UIElement>(HitAt(host, PictureMiddle));
+
+                Wheel(hit, 120);
+
+                Assert.Equal(1.15, control.GetViewState().Scale, precision: 6);
+                Assert.True(IsInside(control, HitAt(host, PictureMiddle)));
+            });
+        });
+    }
+
+    [Fact]
+    public void StillPhoto_MiddleButtonOverThePictureShowsTheLoupe()
+    {
+        RunOnSta(() =>
+        {
+            var control = new ZoomPanImage { Source = MakeSolid(200, 100) };
+            Hosted(control, (host, _) =>
+            {
+                var hit = Assert.IsAssignableFrom<UIElement>(HitAt(host, PictureMiddle));
+
+                hit.RaiseEvent(MiddleButtonEvent(hit, Mouse.MouseDownEvent));
+
+                Assert.True(control.IsLoupeActive);
+            });
+        });
+    }
+
+    [Fact]
+    public void Animation_TakesThePointerOnThePictureAndLetsTheLetterboxThrough()
+    {
+        RunOnSta(() =>
+        {
+            var control = new ZoomPanImage { Source = MakeSolid(200, 100) };
+            control.Animation = new AnimationSequence(
+                [MakeSolid(200, 100), MakeSolid(200, 100)],
+                [TimeSpan.FromMilliseconds(40), TimeSpan.FromMilliseconds(40)],
+                loopCount: 0);
+            Hosted(control, (host, behind) =>
+            {
+                Assert.False(control.IsSkiaStaticRendererActive);
+                Assert.True(IsInside(control, HitAt(host, PictureMiddle)));
+                Assert.Same(behind, HitAt(host, AboveThePicture));
+            });
+        });
+    }
+
+    [Fact]
+    public void TilePyramid_TakesThePointerInTheMiddle()
+    {
+        RunOnSta(() =>
+        {
+            var placeholder = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[4], 4);
+            placeholder.Freeze();
+            var control = new ZoomPanImage
+            {
+                Source = placeholder,
+                TilePyramid = new TilePyramidInfo("source.png", "cache", 2048, 1024, 256, 1, 11, 64),
+            };
+            Hosted(control, (host, behind) =>
+            {
+                var hit = Assert.IsAssignableFrom<UIElement>(HitAt(host, PictureMiddle));
+                Assert.True(IsInside(control, hit));
+                Assert.Same(behind, HitAt(host, new Point(10, 10)));
+
+                Wheel(hit, 120);
+                Assert.Equal(1.15, control.GetViewState().Scale, precision: 6);
+            });
+        });
+    }
+
+    [Fact]
+    public void RedrawnDrawing_TakesThePointerOnThePictureAndLetsTheLetterboxThrough()
+    {
+        RunOnDispatcher(() =>
+        {
+            var loaded = ImageLoader.LoadRasterBytes(
+                """<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#fff"/></svg>"""u8.ToArray(),
+                "wide.svg",
+                ".svg");
+            var control = new ZoomPanImage { Source = loaded.Image, Drawing = loaded.Drawing };
+            Hosted(control, (host, behind) =>
+            {
+                WaitForRedraw(control, 400);
+                Assert.True(IsInside(control, HitAt(host, PictureMiddle)));
+                Assert.Same(behind, HitAt(host, AboveThePicture));
+            });
+        });
+    }
+
+    /// <summary>
+    /// Puts the control over a backdrop in a window handle that is never shown, as the main
+    /// window puts the canvas over its stage frame. A handle makes the Skia presenter paint.
+    /// </summary>
+    private static void Hosted(ZoomPanImage control, Action<HwndSource, Border> test, double width = 400, double height = 300)
+    {
+        var behind = new Border { Background = Brushes.Gray };
+        var root = new Grid { Width = width, Height = height };
+        root.Children.Add(behind);
+        root.Children.Add(control);
+        using var host = new HwndSource(new HwndSourceParameters("canvas") { ParentWindow = new IntPtr(-3), WindowStyle = 0 })
+        {
+            RootVisual = root,
+        };
+        root.UpdateLayout();
+        root.Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+        root.UpdateLayout();
+        test(host, behind);
+    }
+
+    private static DependencyObject? HitAt(HwndSource host, Point point)
+        => ((UIElement)host.RootVisual).InputHitTest(point) as DependencyObject;
+
+    private static bool IsInside(ZoomPanImage control, DependencyObject? element)
+        => element is not null && (ReferenceEquals(control, element) || control.IsAncestorOf(element));
+
+    private static BitmapSource MakeSolid(int width, int height)
+    {
+        var pixels = new byte[width * height * 4];
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            pixels[i] = 0x40;
+            pixels[i + 1] = 0x80;
+            pixels[i + 2] = 0xC0;
+            pixels[i + 3] = 0xFF;
+        }
+
+        var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
+        bitmap.Freeze();
+        return bitmap;
+    }
 
     [Fact]
     public void ClearingStaticBitmap_ClearsSkiaPresenter()
@@ -313,11 +481,11 @@ public sealed class ZoomPanImageTests
         });
     }
 
-    private static System.Windows.Input.MouseButtonEventArgs MiddleButtonEvent(ZoomPanImage control, RoutedEvent routed)
+    private static System.Windows.Input.MouseButtonEventArgs MiddleButtonEvent(UIElement source, RoutedEvent routed)
         => new(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, System.Windows.Input.MouseButton.Middle)
         {
             RoutedEvent = routed,
-            Source = control,
+            Source = source,
         };
 
     private static BitmapSource MakeBitmap()

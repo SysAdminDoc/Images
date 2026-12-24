@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using SkiaSharp;
@@ -40,6 +41,23 @@ internal sealed class SkiaBitmapPresenter : SKElement
     protected override void OnPaintSurface(SKPaintSurfaceEventArgs e)
         => Draw(e.Surface.Canvas, e.Info, _bitmap, _nearestNeighbor);
 
+    // The pointer belongs to the picture only. The letterbox around it stays with whatever is
+    // behind the canvas, as it did when a WPF Image with uniform stretch drew every photo.
+    protected override HitTestResult? HitTestCore(PointHitTestParameters hitTestParameters)
+        => _bitmap is { Width: > 0, Height: > 0 } bitmap &&
+           FitPicture(RenderSize.Width, RenderSize.Height, bitmap.Width, bitmap.Height).Contains(hitTestParameters.HitPoint)
+            ? new PointHitTestResult(this, hitTestParameters.HitPoint)
+            : null;
+
+    /// <summary>The centred box a picture of this many pixels fills, scaled uniformly, inside a box of this size.</summary>
+    internal static Rect FitPicture(double boxWidth, double boxHeight, int pixelWidth, int pixelHeight)
+    {
+        var scale = Math.Min(boxWidth / pixelWidth, boxHeight / pixelHeight);
+        var width = pixelWidth * scale;
+        var height = pixelHeight * scale;
+        return new Rect((boxWidth - width) / 2, (boxHeight - height) / 2, width, height);
+    }
+
     internal static void Draw(SKCanvas canvas, SKImageInfo target, SKBitmap? bitmap, bool nearestNeighbor)
     {
         canvas.Clear(SKColors.Transparent);
@@ -50,14 +68,8 @@ internal sealed class SkiaBitmapPresenter : SKElement
             return;
         }
 
-        var scale = Math.Min((float)target.Width / bitmap.Width, (float)target.Height / bitmap.Height);
-        var width = bitmap.Width * scale;
-        var height = bitmap.Height * scale;
-        var destination = SKRect.Create(
-            (target.Width - width) / 2f,
-            (target.Height - height) / 2f,
-            width,
-            height);
+        var picture = FitPicture(target.Width, target.Height, bitmap.Width, bitmap.Height);
+        var destination = SKRect.Create((float)picture.X, (float)picture.Y, (float)picture.Width, (float)picture.Height);
         var sampling = nearestNeighbor
             ? new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None)
             : new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);

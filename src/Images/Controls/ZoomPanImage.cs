@@ -24,7 +24,7 @@ public readonly record struct ZoomPanViewState(double Scale, double TranslateX, 
 public sealed class ZoomPanImage : ContentControl
 {
     private readonly Image _image = new() { Stretch = Stretch.Uniform };
-    private readonly SkiaBitmapPresenter _skiaImage = new() { IsHitTestVisible = false };
+    private readonly SkiaBitmapPresenter _skiaImage = new();
     // A drawing opened as a picture, drawn again with enough pixels for the current zoom. It covers
     // exactly the box of _image, which keeps the original and with it every size and position here.
     private readonly Image _redrawnImage = new()
