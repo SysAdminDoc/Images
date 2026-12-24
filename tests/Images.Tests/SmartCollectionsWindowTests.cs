@@ -24,12 +24,11 @@ public sealed class SmartCollectionsWindowTests
             Orientation: "portrait",
             DimensionBucket: "large",
             DateBucket: "year",
-            DuplicatesOnly: true,
-            SemanticText: "kept");
+            DuplicatesOnly: true);
         var fields = SmartCollectionRules.CreateFields();
         Assert.Equal(fields.Count, fields.Select(field => field.Id).Distinct(StringComparer.Ordinal).Count());
 
-        var copied = fields.Aggregate(new SmartCollectionCriteria(SemanticText: "kept"), (criteria, field) => field.Write(criteria, field.Read(full)));
+        var copied = fields.Aggregate(new SmartCollectionCriteria(), (criteria, field) => field.Write(criteria, field.Read(full)));
         Assert.Equivalent(full, copied, strict: true);
 
         foreach (var field in fields)
@@ -145,7 +144,9 @@ public sealed class SmartCollectionsWindowTests
             Row(viewModel, "duplicates").IsOn = true;
 
             var criteria = Assert.Single(new SmartCollectionService(store).Collections).Criteria;
-            Assert.Equal(("Unknown", "red kite", true), (criteria.Orientation, criteria.SemanticText, criteria.DuplicatesOnly));
+            Assert.Equal(("Unknown", true), (criteria.Orientation, criteria.DuplicatesOnly));
+            // Search text never narrowed the results, so an old file still loads and the next save drops it.
+            Assert.DoesNotContain("semanticText", File.ReadAllText(store), StringComparison.OrdinalIgnoreCase);
             return Task.CompletedTask;
         });
 

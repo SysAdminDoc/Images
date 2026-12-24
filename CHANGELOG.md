@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Smart collections no longer carry a hidden search-text rule. It could only be added by editing the file by hand and never narrowed the results; collection files that have one still load and match the same photos.
 - Model Manager now lists the files in its folder that no current model uses, such as the two retired LaMa repair models (up to 300 MB), with their size and a Delete button for each.
 - Setup's optional OCR download no longer starts by itself on an upgrade: a silent install runs it only when /TASKS or /MERGETASKS names windowsocr, and the box starts unticked every time. A language that is already installed is checked on the PC without asking Windows Update, setup stops waiting after 15 minutes, and the privacy policy now names the regional-format language it can ask for.
 - A new Show HDR gain map toggle (viewer menu and command palette) lays the gain map of an Ultra HDR, Apple or ISO 21496-1 JPEG over the photo in grayscale, so you can see where an HDR screen adds brightness. It's off for photos without one and turns off when you move to the next photo.

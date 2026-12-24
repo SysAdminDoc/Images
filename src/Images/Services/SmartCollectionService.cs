@@ -21,8 +21,7 @@ public sealed record SmartCollectionCriteria(
     string? Orientation = null,
     string? DimensionBucket = null,
     string? DateBucket = null,
-    bool? DuplicatesOnly = null,
-    string? SemanticText = null)
+    bool? DuplicatesOnly = null)
 {
     public bool IsEmpty =>
         (FolderRoots is null || FolderRoots.Count == 0) &&
@@ -30,7 +29,7 @@ public sealed record SmartCollectionCriteria(
         (RequiredTags is null || RequiredTags.Count == 0) &&
         (RequiredFormats is null || RequiredFormats.Count == 0) &&
         Orientation is null && DimensionBucket is null && DateBucket is null &&
-        DuplicatesOnly is null && SemanticText is null;
+        DuplicatesOnly is null;
 
     public string ToSummary()
     {
@@ -44,7 +43,6 @@ public sealed record SmartCollectionCriteria(
         if (DimensionBucket is not null) parts.Add(DimensionBucket);
         if (DateBucket is not null) parts.Add(DateBucket);
         if (DuplicatesOnly == true) parts.Add("duplicates");
-        if (!string.IsNullOrWhiteSpace(SemanticText)) parts.Add($"\"{SemanticText}\"");
         return parts.Count == 0 ? "All images" : string.Join(", ", parts);
     }
 
