@@ -44,3 +44,18 @@ That single local gate runs version sync, restore, Release build, tests, the WPF
 4. Run `scripts\Test-ReleaseReadiness.ps1` against the portable output and release-assets directory; it calls `scripts\Test-ReleaseDiagnostics.ps1` and writes diagnostics under `artifacts\release-readiness\diagnostics`.
 5. Confirm the installer, portable zip, and checksum file names match the release tag.
 6. Do not mutate assets attached to an already-published version; publish a patch release instead.
+
+## Installer Check On A Real PC
+
+The tests read the installer script; they don't run it. Before publishing, install on a PC or virtual machine that can be thrown away:
+
+1. Tick the "Open with" task on a clean PC, then make Images the default for one file of each type in Settings > Default Apps. Explorer's Type column should name each format, and each should have its own icon: JPEG, PNG, GIF, WebP, HEIC, AVIF, JPEG XL, TIFF, RAW, Photoshop, SVG, comic archives and documents.
+2. Install v0.2.32 with the same task ticked, make Images the default for `.jpg` and `.png`, then upgrade. Both files should still open in Images without Windows asking, and "Open with" should list Images once. They keep the plain "Image" type until the user picks Images as the default again, because Windows stores the choice as `Images.File` and setup can't rewrite it.
+3. Uninstall and confirm the keys are gone. These should all print nothing:
+
+```powershell
+Get-ChildItem HKLM:\Software\Classes -Name | Where-Object { $_ -like 'Images.*' }
+Test-Path HKLM:\Software\Classes\Applications\Images.exe, HKLM:\Software\Images | Where-Object { $_ }
+(Get-Item HKLM:\Software\RegisteredApplications).Property | Where-Object { $_ -eq 'Images' }
+Get-Item HKLM:\Software\Classes\.*\OpenWithProgids | Where-Object { $_.Property -like 'Images.*' }
+```

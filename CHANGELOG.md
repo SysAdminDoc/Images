@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- JPEG, PNG, GIF, WebP, HEIC, AVIF, JPEG XL, TIFF, RAW, Photoshop, SVG, comic archives and documents each get their own icon and type name in Explorer when Images is the default app. If Images was already your default it stays that way, and the new icons appear once you pick it as the default again. Uninstalling now removes every registry entry setup wrote.
 - Screen readers announce status changes in the Light Table.
 - The bundled jpegtran moves to libjpeg-turbo 3.2.2, which fixes a buffer overrun and an endless loop in its crop and trim code. Lossless rotate and crop results are unchanged: all 371 test outputs decode to the same pixels as before.
 - High Contrast is now a choice under Settings > Theme. In High Contrast an error shows a larger dot with an exclamation mark, so it can be told apart from a selected row without relying on colour. The last 10 and 11 pixel labels and icons are now 12 pixels.

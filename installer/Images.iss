@@ -25,6 +25,55 @@
 #define MyAppDescription "Windows 7-style classic image viewer, reimagined in dark mode"
 #define MyAppProgID      "Images.File"
 
+; -----------------------------------------------------------------------------
+; File types, one row each: ProgID|name in Explorer's Type column|icon|extensions
+;
+; Every extension the app opens belongs to exactly one row. ZIP, RAR and 7z are
+; left out on purpose: Images can read them as books, but it isn't their app.
+; Row 0 is the only type 0.2.32 and older had. Windows stores a default-app choice
+; as the ProgID, so that key has to stay registered for those choices to survive.
+; The icons come from scripts\New-FileTypeIcons.py.
+; -----------------------------------------------------------------------------
+#dim FileTypes[14]
+#define FileTypes[0] "Images.File|Image|{app}\Images.exe,0|" + \
+  ".bmp .dib .ico .cur .hdp .jxr .wdp .wbmp .tga .targa .pcx .dds .qoi .exr .hdr .pic .dpx " + \
+  ".cin .sgi .rgb .rgba .bw .jp2 .j2k .j2c .jpc .jpf .jpx .jpm .jpt .jps .pgx .xcf .ora " + \
+  ".dcx .rle .otb .pcd .pcds .picon .pix .pwp .sfw .vicar .viff .vips .xv .six .sixel " + \
+  ".farbfeld .ff .xpm .xbm .pbm .pgm .ppm .pnm .pam .pfm .miff .jng .dcm .dicom .fits .fit " + \
+  ".fts .pict .pct .ras .sun .xwd .fax .g3 .g4 .emf .wmf .wpg"
+#define FileTypes[1] "Images.JPEG|JPEG image|{app}\FileTypes\jpeg.ico|.jpg .jpeg .jfif .jpe .jif"
+#define FileTypes[2] "Images.PNG|PNG image|{app}\FileTypes\png.ico|.png .apng"
+#define FileTypes[3] "Images.GIF|GIF image|{app}\FileTypes\gif.ico|.gif"
+#define FileTypes[4] "Images.WebP|WebP image|{app}\FileTypes\webp.ico|.webp"
+#define FileTypes[5] "Images.HEIC|HEIC image|{app}\FileTypes\heic.ico|.heic .heif .hif"
+#define FileTypes[6] "Images.AVIF|AVIF image|{app}\FileTypes\avif.ico|.avif"
+#define FileTypes[7] "Images.JPEGXL|JPEG XL image|{app}\FileTypes\jxl.ico|.jxl"
+#define FileTypes[8] "Images.TIFF|TIFF image|{app}\FileTypes\tiff.ico|.tif .tiff"
+#define FileTypes[9] "Images.RAW|Camera RAW photo|{app}\FileTypes\raw.ico|" + \
+  ".cr2 .cr3 .crw .nef .nrw .arw .srf .sr2 .dng .raf .rw2 .orf .pef .3fr .erf .mef .mrw " + \
+  ".x3f .rwl .iiq .kdc .k25 .dcr .srw .mos .fff .gpr .bay .cap"
+#define FileTypes[10] "Images.Photoshop|Photoshop image|{app}\FileTypes\psd.ico|.psd .psb"
+#define FileTypes[11] "Images.SVG|SVG image|{app}\FileTypes\svg.ico|.svg .svgz"
+#define FileTypes[12] "Images.Comic|Comic book archive|{app}\FileTypes\comic.ico|.cbz .cbr .cb7"
+#define FileTypes[13] "Images.Document|PDF or PostScript document|{app}\FileTypes\document.ico|" + \
+  ".pdf .pdfa .epdf .ps .ps2 .ps3 .eps .epsf .epsi .epi .ept .ept2 .ept3 .ai"
+
+; Registered by 0.2.32 and older, although the decoder policy blocks them.
+#define RetiredExtensions ".mng .mvg .msvg .tim"
+
+; Helpers for walking the table.
+#define Field(str Row, int Index) \
+  Index == 0 ? Copy(Row, 1, Pos("|", Row + "|") - 1) : Field(Copy(Row, Pos("|", Row) + 1), Index - 1)
+#define FirstWord(str Words) Copy(Words, 1, Pos(" ", Words + " ") - 1)
+#define OtherWords(str Words) Copy(Words, Len(FirstWord(Words)) + 2)
+#define Row 0
+#define Rest ""
+
+; Extensions that used to belong to the generic type and no longer do.
+#define StaleExtensions RetiredExtensions
+#for {Row = 1; Row < DimOf(FileTypes); Row++} \
+  StaleExtensions = StaleExtensions + " " + Field(FileTypes[Row], 3)
+
 [Setup]
 ; A stable AppId lets future installers auto-upgrade this one rather than
 ; installing a second copy side-by-side. Generated once with [guid]::NewGuid()
@@ -64,6 +113,7 @@ WizardStyle=modern
 CloseApplications=yes
 CloseApplicationsFilter={#MyAppExeName}
 RestartApplications=no
+ChangesAssociations=yes
 
 LicenseFile=..\LICENSE
 SetupIconFile=..\src\Images\Resources\icon.ico
@@ -79,7 +129,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "fileassoc"; Description: "Add to ""Open with"" menu for supported image, design, RAW, and document formats"; GroupDescription: "File associations:"; Flags: unchecked
+Name: "fileassoc"; Description: "Add to ""Open with"" menu for supported image, design, RAW, comic, and document formats"; GroupDescription: "File associations:"; Flags: unchecked
 ; Off by default, so a default install makes no network request. Silent installs
 ; opt in with /MERGETASKS="windowsocr".
 Name: "windowsocr"; Description: "Download Windows OCR language data from Windows Update (needs internet)"; GroupDescription: "Optional downloads:"; Flags: unchecked
@@ -100,250 +150,54 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 ; -----------------------------------------------------------------------------
 ; File association strategy — non-destructive.
 ;
-; We register a ProgID ("Images.File") and add it to the "OpenWithProgids"
-; subkey for each extension. This makes Images appear in the "Open with" menu
+; Each file type gets a ProgID, and each extension lists its ProgID in the
+; "OpenWithProgids" subkey. This makes Images appear in the "Open with" menu
 ; and in Settings > Default Apps without overwriting whatever the user
 ; currently has as the default for that extension. Same pattern Photoshop,
 ; GIMP, and IrfanView use.
+;
+; Uninstall takes back every key and value written here. Keys other apps share
+; are only deleted once they are empty.
 ; -----------------------------------------------------------------------------
 
-; ProgID itself
-Root: HKA; Subkey: "Software\Classes\{#MyAppProgID}"; ValueType: string; ValueName: ""; ValueData: "Image"; Flags: uninsdeletekey; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\{#MyAppProgID}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName},0"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\{#MyAppProgID}\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#MyAppName}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\{#MyAppProgID}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExeName}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Flags: uninsdeletekey; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExeName}"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#MyAppName}"; Check: ShouldInstallFileAssociations
-
-; OpenWithProgids — one line per extension. uninsdeletevalue cleans the single
-; value we added without touching any sibling entries (so the user's default
-; survives uninstall intact).
-Root: HKA; Subkey: "Software\Classes\.jpg\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.jpeg\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.jfif\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.png\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.gif\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.webp\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.heic\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.heif\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.avif\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.jxl\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.tif\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.tiff\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.bmp\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.ico\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.psd\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.jpe\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.dib\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.rle\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.cur\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.hdp\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.jxr\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.wdp\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.hif\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.psb\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.tga\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.targa\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.pcx\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.dds\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.qoi\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.exr\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.hdr\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.pic\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.dpx\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.cin\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.sgi\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.rgb\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.rgba\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.bw\OpenWithProgids";   ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.jp2\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.j2k\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.j2c\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.jpc\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.jpf\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.jpx\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.jpm\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.xpm\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.xbm\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.pbm\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.pgm\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.ppm\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.pnm\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.pam\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.pfm\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.miff\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.mng\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.jng\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.dcm\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.dicom\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.fits\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.fit\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.fts\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.xcf\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.ora\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.pict\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.pct\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.ras\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.sun\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.xwd\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.fax\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.g3\OpenWithProgids";   ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.g4\OpenWithProgids";   ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.svg\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.svgz\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.emf\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.wmf\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.pdf\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.ps\OpenWithProgids";   ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.ps2\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.ps3\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.eps\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.epsf\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.epsi\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.epi\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.ept\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.ai\OpenWithProgids";   ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.cr2\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.cr3\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.crw\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.nef\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.nrw\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.arw\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.srf\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.sr2\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.dng\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.raf\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.rw2\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.orf\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.pef\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.3fr\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.erf\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.mef\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.mrw\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.x3f\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.rwl\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.iiq\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.kdc\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.dcr\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.srw\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.mos\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.fff\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.gpr\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.bay\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.cap\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.jif\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.apng\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.wbmp\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.jpt\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.jps\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.pgx\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.dcx\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.rle\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.otb\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.pcd\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.pcds\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.picon\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.pix\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.pwp\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.sfw\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.tim\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.vicar\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.viff\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.vips\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.xv\OpenWithProgids";   ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.six\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.sixel\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.farbfeld\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.ff\OpenWithProgids";   ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.wpg\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.mvg\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.msvg\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.pdfa\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.epdf\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.ept2\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.ept3\OpenWithProgids"; ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\Classes\.k25\OpenWithProgids";  ValueType: string; ValueName: "{#MyAppProgID}"; ValueData: ""; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
+Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExeName}"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#MyAppName}"; Flags: uninsdeletekey; Check: ShouldInstallFileAssociations
+Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExeName}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Check: ShouldInstallFileAssociations
 
 ; Registered Applications — surfaces Images in Settings > Default Apps. The
 ; user can then pick it as the default per-extension without us touching that
 ; choice ourselves.
 Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "{#MyAppName}"; ValueData: "Software\{#MyAppName}\Capabilities"; Flags: uninsdeletevalue; Check: ShouldInstallFileAssociations
+Root: HKA; Subkey: "Software\{#MyAppName}"; Flags: uninsdeletekeyifempty; Check: ShouldInstallFileAssociations
 Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{#MyAppName}"; Flags: uninsdeletekey; Check: ShouldInstallFileAssociations
 Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{#MyAppDescription}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jpg";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jpeg"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jfif"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".png";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".gif";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".webp"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".heic"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".heif"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".avif"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jxl";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".tif";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".tiff"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".bmp";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ico";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".psd";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".psb";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".tga";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".dds";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".qoi";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".exr";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".hdr";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".dpx";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jp2";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".dcm";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".fits"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xcf";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ora";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".svg";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pdf";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".eps";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ps";   ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ai";   ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".cr2";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".cr3";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".nef";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".arw";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".dng";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".raf";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".rw2";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".orf";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pef";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jif";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".apng"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".wbmp"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jpt";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jps";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pgx";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".dcx";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".rle";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".otb";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pcd";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pcds"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".picon"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pix";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pwp";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".sfw";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".tim";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".vicar"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".viff"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".vips"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xv";   ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".six";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".sixel"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
 
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".farbfeld"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ff";   ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".wpg";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mvg";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".msvg"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pdfa"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".epdf"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ept2"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ept3"; ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
-Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".k25";  ValueData: "{#MyAppProgID}"; Check: ShouldInstallFileAssociations
+#sub RegisterExtension
+  #define Ext FirstWord(Rest)
+Root: HKA; Subkey: "Software\Classes\{#Ext}"; Flags: uninsdeletekeyifempty; Check: ShouldInstallFileAssociations
+Root: HKA; Subkey: "Software\Classes\{#Ext}\OpenWithProgids"; ValueType: string; ValueName: "{#ProgID}"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty; Check: ShouldInstallFileAssociations
+Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: "{#Ext}"; ValueData: "{#ProgID}"; Check: ShouldInstallFileAssociations
+#endsub
+
+#sub RegisterFileType
+  #define public ProgID Field(FileTypes[Row], 0)
+  #define TypeName Field(FileTypes[Row], 1)
+  #define TypeIcon Field(FileTypes[Row], 2)
+Root: HKA; Subkey: "Software\Classes\{#ProgID}"; ValueType: string; ValueName: ""; ValueData: "{#TypeName}"; Flags: uninsdeletekey; Check: ShouldInstallFileAssociations
+Root: HKA; Subkey: "Software\Classes\{#ProgID}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{#TypeIcon}"; Check: ShouldInstallFileAssociations
+Root: HKA; Subkey: "Software\Classes\{#ProgID}\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#MyAppName}"; Check: ShouldInstallFileAssociations
+Root: HKA; Subkey: "Software\Classes\{#ProgID}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Check: ShouldInstallFileAssociations
+  #for {Rest = Field(FileTypes[Row], 3); Rest != ""; Rest = OtherWords(Rest)} RegisterExtension
+#endsub
+
+#for {Row = 0; Row < DimOf(FileTypes); Row++} RegisterFileType
+
+; Without this an upgraded PC would list Images twice for these extensions.
+#sub ForgetGenericType
+  #define Ext FirstWord(Rest)
+Root: HKA; Subkey: "Software\Classes\{#Ext}\OpenWithProgids"; ValueType: none; ValueName: "{#MyAppProgID}"; Flags: deletevalue; Check: ShouldInstallFileAssociations
+#endsub
+
+#for {Rest = StaleExtensions; Rest != ""; Rest = OtherWords(Rest)} ForgetGenericType
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
@@ -357,39 +211,57 @@ var
   CarryFileAssociations: Boolean;
   OcrFailureMessage: String;
 
-function IsImagesAssociatedInRoot(RootKey: Integer): Boolean;
+function IsImagesProgId(ProgId: String): Boolean;
+begin
+  Result := False;
+#sub MatchProgId
+  if CompareText(ProgId, '{#Field(FileTypes[Row], 0)}') = 0 then Result := True;
+#endsub
+#for {Row = 0; Row < DimOf(FileTypes); Row++} MatchProgId
+end;
+
+function HasImagesOpenWithEntry(RootKey: Integer; Extension: String): Boolean;
+var
+  ProgIds: TArrayOfString;
+  I: Integer;
+begin
+  Result := False;
+  if RegGetValueNames(RootKey, 'Software\Classes\' + Extension + '\OpenWithProgids', ProgIds) then
+  begin
+    for I := 0 to GetArrayLength(ProgIds) - 1 do
+    begin
+      if IsImagesProgId(ProgIds[I]) then
+      begin
+        Result := True;
+      end;
+    end;
+  end;
+end;
+
+function IsImagesDefaultFor(RootKey: Integer; Extension: String): Boolean;
 var
   ProgId: String;
 begin
   Result :=
+    RegQueryStringValue(RootKey, 'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\' + Extension + '\UserChoice', 'ProgId', ProgId) and
+    IsImagesProgId(ProgId);
+end;
+
+function IsImagesAssociatedInRoot(RootKey: Integer): Boolean;
+begin
+  Result :=
     RegValueExists(RootKey, 'Software\RegisteredApplications', '{#MyAppName}') or
     RegKeyExists(RootKey, 'Software\Classes\{#MyAppProgID}') or
-    RegValueExists(RootKey, 'Software\Classes\.jpg\OpenWithProgids', '{#MyAppProgID}') or
-    RegValueExists(RootKey, 'Software\Classes\.jpeg\OpenWithProgids', '{#MyAppProgID}') or
-    RegValueExists(RootKey, 'Software\Classes\.png\OpenWithProgids', '{#MyAppProgID}') or
-    RegValueExists(RootKey, 'Software\Classes\.gif\OpenWithProgids', '{#MyAppProgID}') or
-    RegValueExists(RootKey, 'Software\Classes\.webp\OpenWithProgids', '{#MyAppProgID}') or
-    RegValueExists(RootKey, 'Software\Classes\.tif\OpenWithProgids', '{#MyAppProgID}') or
-    RegValueExists(RootKey, 'Software\Classes\.tiff\OpenWithProgids', '{#MyAppProgID}') or
-    RegValueExists(RootKey, 'Software\Classes\.bmp\OpenWithProgids', '{#MyAppProgID}');
-
-  if not Result then
-  begin
-    if RegQueryStringValue(RootKey, 'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpg\UserChoice', 'ProgId', ProgId) and
-       (CompareText(ProgId, '{#MyAppProgID}') = 0) then
-    begin
-      Result := True;
-    end;
-  end;
-
-  if not Result then
-  begin
-    if RegQueryStringValue(RootKey, 'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.png\UserChoice', 'ProgId', ProgId) and
-       (CompareText(ProgId, '{#MyAppProgID}') = 0) then
-    begin
-      Result := True;
-    end;
-  end;
+    HasImagesOpenWithEntry(RootKey, '.jpg') or
+    HasImagesOpenWithEntry(RootKey, '.jpeg') or
+    HasImagesOpenWithEntry(RootKey, '.png') or
+    HasImagesOpenWithEntry(RootKey, '.gif') or
+    HasImagesOpenWithEntry(RootKey, '.webp') or
+    HasImagesOpenWithEntry(RootKey, '.tif') or
+    HasImagesOpenWithEntry(RootKey, '.tiff') or
+    HasImagesOpenWithEntry(RootKey, '.bmp') or
+    IsImagesDefaultFor(RootKey, '.jpg') or
+    IsImagesDefaultFor(RootKey, '.png');
 end;
 
 function ShouldInstallFileAssociations: Boolean;
@@ -500,6 +372,10 @@ begin
   RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\Applications\{#MyAppExeName}');
   RegDeleteKeyIncludingSubkeys(HKCU, 'Software\{#MyAppName}\Capabilities');
   RegDeleteValue(HKCU, 'Software\RegisteredApplications', '{#MyAppName}');
+#sub ForgetPerUserType
+  RegDeleteValue(HKCU, 'Software\Classes\{#FirstWord(Rest)}\OpenWithProgids', '{#MyAppProgID}');
+#endsub
+#for {Rest = StaleExtensions + " " + Field(FileTypes[0], 3); Rest != ""; Rest = OtherWords(Rest)} ForgetPerUserType
   DeleteFile(ExpandConstant('{userprograms}\{#MyAppName}\{#MyAppName}.lnk'));
   DeleteFile(ExpandConstant('{userprograms}\{#MyAppName}\{cm:UninstallProgram,{#MyAppName}}.lnk'));
   DelTree(ExpandConstant('{userprograms}\{#MyAppName}'), True, True, True);
