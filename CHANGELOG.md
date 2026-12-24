@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Screen readers announce status changes in the Light Table.
 - The bundled jpegtran moves to libjpeg-turbo 3.2.2, which fixes a buffer overrun and an endless loop in its crop and trim code. Lossless rotate and crop results are unchanged: all 371 test outputs decode to the same pixels as before.
 - High Contrast is now a choice under Settings > Theme. In High Contrast an error shows a larger dot with an exclamation mark, so it can be told apart from a selected row without relying on colour. The last 10 and 11 pixel labels and icons are now 12 pixels.
 - Screen readers announce the open photo by the alt text stored in it, or its title, or its file name, followed by its pixel size. A stored extended description is read as the help text.

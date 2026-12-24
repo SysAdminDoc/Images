@@ -35,6 +35,7 @@ public sealed class SecondaryWindowXamlTests
             ["FileHealthScanWindow.xaml"] = ["StatusText"],
             ["FaceReviewWindow.xaml"] = ["StatusValueText"],
             ["ImportInboxWindow.xaml"] = ["StatusText"],
+            ["LightTableWindow.xaml"] = ["StatusText"],
             ["MacroActionWindow.xaml"] = ["StatusText"],
             ["ModelManagerWindow.xaml"] = ["DetailStatus", "RuntimeStatusText", "StatusText"],
             ["PerspectiveCorrectionWindow.xaml"] = ["StatusText"],
