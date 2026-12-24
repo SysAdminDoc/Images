@@ -131,6 +131,8 @@ public static class CliReport
             sb.AppendLine($"- SharpCompress path: {provenance.SharpCompressAssemblyPath}");
         sb.AppendLine($"- Ghostscript:       {(provenance.GhostscriptAvailable ? "available" : "not available")}");
         sb.AppendLine($"- Ghostscript src:   {provenance.GhostscriptDirectory ?? provenance.GhostscriptSource}");
+        if (provenance.GhostscriptRejection is not null)
+            sb.AppendLine($"- Ghostscript skip:  {provenance.GhostscriptRejection}");
         if (provenance.GhostscriptVersion is not null)
             sb.AppendLine($"- Ghostscript ver:   {provenance.GhostscriptVersion}");
         if (provenance.GhostscriptDllPath is not null)

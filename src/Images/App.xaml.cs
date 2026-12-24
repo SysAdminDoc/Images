@@ -89,6 +89,8 @@ public partial class App : Application
             codecStatus.MagickStatus,
             codecStatus.DocumentStatus,
             codecStatus.GhostscriptDirectory ?? "(none)");
+        if (codecStatus.GhostscriptRejection is not null)
+            _log.LogWarning("Ghostscript passed over: {Reason}", codecStatus.GhostscriptRejection);
 
         var nativeVersions = NativeRuntimeVersionService.Current;
         _log.LogInformation(

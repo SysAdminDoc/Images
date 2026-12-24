@@ -36,4 +36,43 @@ public sealed class NativeRuntimeVersionServiceTests
         Assert.Contains(warnings, warning => warning.Contains("ImageMagick", StringComparison.Ordinal));
         Assert.Contains(warnings, warning => warning.Contains("SQLite", StringComparison.Ordinal));
     }
+
+    [Theory]
+    [InlineData("10.08.1", 10, 8, 1)]
+    [InlineData("gs10.08.1", 10, 8, 1)]
+    [InlineData("GS9.56.1", 9, 56, 1)]
+    [InlineData("gs9.26", 9, 26, 0)]
+    [InlineData("10.10.0", 10, 10, 0)]
+    public void TryParseGhostscriptVersion_ReadsReleaseAndFolderNames(string value, int major, int minor, int patch)
+    {
+        Assert.True(NativeRuntimeVersionService.TryParseGhostscriptVersion(value, out var version));
+        Assert.Equal(new Version(major, minor, patch), version);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("bin")]
+    [InlineData("gs")]
+    [InlineData("ghostscript-10.08.1-backup")]
+    public void TryParseGhostscriptVersion_RejectsNamesThatAreNotAVersion(string? value)
+    {
+        Assert.False(NativeRuntimeVersionService.TryParseGhostscriptVersion(value, out _));
+    }
+
+    [Fact]
+    public void GhostscriptFloor_IsTheReviewedReleaseAndComparesByNumber()
+    {
+        Assert.Equal("10.08.1", NativeRuntimeVersionService.MinimumGhostscriptVersion);
+        Assert.True(NativeRuntimeVersionService.TryParseGhostscriptVersion(
+            NativeRuntimeVersionService.MinimumGhostscriptVersion, out var floor));
+
+        Assert.True(NativeRuntimeVersionService.IsGhostscriptVersionSupported(floor));
+        Assert.True(NativeRuntimeVersionService.IsGhostscriptVersionSupported(new Version(10, 10, 0)));
+        Assert.True(NativeRuntimeVersionService.IsGhostscriptVersionSupported(new Version(11, 0, 0)));
+        Assert.False(NativeRuntimeVersionService.IsGhostscriptVersionSupported(new Version(10, 8, 0)));
+        Assert.False(NativeRuntimeVersionService.IsGhostscriptVersionSupported(new Version(9, 56, 1)));
+        Assert.False(NativeRuntimeVersionService.IsGhostscriptVersionSupported(null));
+        Assert.Equal("10.08.1", NativeRuntimeVersionService.FormatGhostscriptVersion(floor));
+    }
 }

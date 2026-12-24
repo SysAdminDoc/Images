@@ -32,18 +32,12 @@ public static class CodecRuntime
         {
             if (_configured) return _status;
 
-            string? ghostscriptDirectory = null;
-            string ghostscriptSource = "Not found";
-
-            foreach (var candidate in GhostscriptCandidates())
-            {
-                var resolved = ResolveGhostscriptDirectory(candidate.Path);
-                if (resolved is null) continue;
-
-                ghostscriptDirectory = resolved;
-                ghostscriptSource = candidate.Source;
-                break;
-            }
+            var selection = SelectGhostscript(GhostscriptCandidates());
+            var ghostscriptDirectory = selection.Directory;
+            var ghostscriptSource = selection.Source;
+            var ghostscriptRejection = selection.Rejections.Count == 0
+                ? null
+                : string.Join("; ", selection.Rejections);
 
             if (ghostscriptDirectory is not null)
             {
@@ -59,9 +53,10 @@ public static class CodecRuntime
                 GhostscriptDirectory: ghostscriptDirectory,
                 GhostscriptSource: ghostscriptSource,
                 MagickStatus: $"Magick.NET {GetMagickAssemblyVersion()} configured; security policy {policy.EnforcementText}",
-                DocumentStatus: ghostscriptDirectory is null
-                    ? "EPS/PDF/PS/AI previews need bundled or installed Ghostscript"
-                    : $"EPS/PDF/PS/AI previews enabled via {ghostscriptSource}; all other external delegates are disabled");
+                DocumentStatus: BuildDocumentStatus(ghostscriptDirectory, ghostscriptSource, ghostscriptRejection))
+            {
+                GhostscriptRejection = ghostscriptRejection,
+            };
 
             _configured = true;
             return _status;
@@ -145,6 +140,87 @@ public static class CodecRuntime
         }
     }
 
+    private static string BuildDocumentStatus(string? directory, string source, string? rejection)
+    {
+        if (directory is not null)
+        {
+            var enabled = $"EPS/PDF/PS/AI previews enabled via {source}; all other external delegates are disabled";
+            return rejection is null ? enabled : $"{enabled}; {rejection}";
+        }
+
+        return rejection is null
+            ? "EPS/PDF/PS/AI previews need bundled or installed Ghostscript"
+            : $"EPS/PDF/PS/AI previews need Ghostscript {NativeRuntimeVersionService.MinimumGhostscriptVersion} or later; {rejection}";
+    }
+
+    /// <summary>
+    /// Walks the candidates in order and takes the first copy at or above
+    /// <see cref="NativeRuntimeVersionService.MinimumGhostscriptVersion"/>. A copy that is older, or
+    /// whose version can't be read, is skipped with a reason and the search goes on, so an old
+    /// override never displaces a good bundled copy.
+    /// </summary>
+    internal static GhostscriptSelection SelectGhostscript(
+        IEnumerable<(string Path, string Source)> candidates,
+        Func<string, Version?>? readVersion = null)
+    {
+        ArgumentNullException.ThrowIfNull(candidates);
+        readVersion ??= ReadGhostscriptVersion;
+
+        var rejections = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var candidate in candidates)
+        {
+            var resolved = ResolveGhostscriptDirectory(candidate.Path);
+            if (resolved is null || !seen.Add(Path.GetFullPath(resolved))) continue;
+
+            var version = readVersion(resolved);
+            if (NativeRuntimeVersionService.IsGhostscriptVersionSupported(version))
+                return new GhostscriptSelection(resolved, candidate.Source, version, rejections);
+
+            rejections.Add(version is null
+                ? $"skipped {candidate.Source} at {resolved}: its version could not be read"
+                : $"skipped {candidate.Source} {NativeRuntimeVersionService.FormatGhostscriptVersion(version)} at {resolved}: older than {NativeRuntimeVersionService.MinimumGhostscriptVersion}");
+        }
+
+        return new GhostscriptSelection(null, "Not found", null, rejections);
+    }
+
+    /// <summary>
+    /// Reads the version from the library's own version resource. A library without one falls
+    /// back to the "gs10.08.1" folder Artifex installs into.
+    /// </summary>
+    internal static Version? ReadGhostscriptVersion(string directory)
+    {
+        foreach (var name in new[] { "gsdll64.dll", "gsdll32.dll" })
+        {
+            var library = Path.Combine(directory, name);
+            if (!File.Exists(library)) continue;
+
+            try
+            {
+                var info = FileVersionInfo.GetVersionInfo(library);
+                if (info.FileMajorPart > 0)
+                    return new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Unreadable resource: the folder name below is the only evidence left.
+            }
+        }
+
+        return TryReadVersionFromFolderName(directory, out var fromFolder) ? fromFolder : null;
+    }
+
+    private static bool TryReadVersionFromFolderName(string directory, out Version version)
+    {
+        var trimmed = Path.TrimEndingDirectorySeparator(directory);
+        if (NativeRuntimeVersionService.TryParseGhostscriptVersion(Path.GetFileName(trimmed), out version))
+            return true;
+
+        var parent = Path.GetDirectoryName(trimmed);
+        return NativeRuntimeVersionService.TryParseGhostscriptVersion(Path.GetFileName(parent), out version);
+    }
+
     private static IEnumerable<(string Path, string Source)> GhostscriptCandidates()
     {
         var baseDir = AppContext.BaseDirectory;
@@ -167,7 +243,7 @@ public static class CodecRuntime
             yield return (dir, "installed Ghostscript");
     }
 
-    private static IEnumerable<string> EnumerateGhostscriptInstalls(string root)
+    internal static IEnumerable<string> EnumerateGhostscriptInstalls(string root)
     {
         if (string.IsNullOrWhiteSpace(root)) yield break;
 
@@ -177,8 +253,13 @@ public static class CodecRuntime
         IEnumerable<string> dirs;
         try
         {
+            // Newest first by number. Sorting the names as text would put gs9.56.1 ahead of gs10.08.1.
             dirs = Directory.EnumerateDirectories(gsRoot, "gs*", SearchOption.TopDirectoryOnly)
-                .OrderByDescending(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
+                .OrderByDescending(dir =>
+                    NativeRuntimeVersionService.TryParseGhostscriptVersion(Path.GetFileName(dir), out var parsed)
+                        ? parsed
+                        : new Version(0, 0, 0))
+                .ThenByDescending(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
         }
         catch
@@ -260,6 +341,12 @@ public static class CodecRuntime
     }
 }
 
+internal sealed record GhostscriptSelection(
+    string? Directory,
+    string Source,
+    Version? Version,
+    IReadOnlyList<string> Rejections);
+
 public sealed record CodecRuntimeStatus(
     bool GhostscriptAvailable,
     string? GhostscriptDirectory,
@@ -267,6 +354,9 @@ public sealed record CodecRuntimeStatus(
     string MagickStatus,
     string DocumentStatus)
 {
+    /// <summary>Why one or more Ghostscript copies were passed over, or null when none were.</summary>
+    public string? GhostscriptRejection { get; init; }
+
     public static CodecRuntimeStatus Unconfigured { get; } = new(
         GhostscriptAvailable: false,
         GhostscriptDirectory: null,

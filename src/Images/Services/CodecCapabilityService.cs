@@ -78,7 +78,11 @@ public static class CodecCapabilityService
         string C2paToolSource,
         string? C2paToolVersion,
         string? C2paToolSha256,
-        string C2paToolStatus);
+        string C2paToolStatus)
+    {
+        /// <summary>Why one or more Ghostscript copies were passed over, or null when none were.</summary>
+        public string? GhostscriptRejection { get; init; }
+    }
 
     public static string BuildOverviewText()
         => $"WIC + bundled Magick.NET + archive readers; {SupportedImageFormats.Extensions.Count} open extensions; " +
@@ -91,7 +95,9 @@ public static class CodecCapabilityService
         var documentReady = codec.GhostscriptAvailable && MagickSecurityPolicy.DocumentDelegatesEnabled;
         var ghostscriptDetail = documentReady
             ? $"PDF, EPS, PS, and AI previews are enabled through {CodecRuntime.GetGhostscriptVersion() ?? codec.GhostscriptSource}; all other external delegates are denied."
-            : "PDF, EPS, PS, and AI previews need bundled Ghostscript, IMAGES_GHOSTSCRIPT_DIR, or an installed runtime.";
+            : codec.GhostscriptRejection is null
+                ? "PDF, EPS, PS, and AI previews need bundled Ghostscript, IMAGES_GHOSTSCRIPT_DIR, or an installed runtime."
+                : $"PDF, EPS, PS, and AI previews need Ghostscript {NativeRuntimeVersionService.MinimumGhostscriptVersion} or later; {codec.GhostscriptRejection}.";
 
         return new CodecCapabilitySummary(
             "Broad open support",
@@ -149,7 +155,10 @@ public static class CodecCapabilityService
             C2paToolSource: c2paTool.Source,
             C2paToolVersion: c2paTool.Version,
             C2paToolSha256: c2paTool.Sha256,
-            C2paToolStatus: c2paTool.StatusText);
+            C2paToolStatus: c2paTool.StatusText)
+        {
+            GhostscriptRejection = status.GhostscriptRejection,
+        };
     }
 
     public static IReadOnlyList<DependencyProvenanceRow> BuildDependencyProvenanceRows()
@@ -428,6 +437,8 @@ public static class CodecCapabilityService
             sb.AppendLine($"- SharpCompress assembly: {provenance.SharpCompressAssemblyPath}");
         sb.AppendLine($"- Ghostscript: {(status.GhostscriptAvailable ? "available" : "not available")}");
         sb.AppendLine($"- Ghostscript source: {status.GhostscriptDirectory ?? status.GhostscriptSource}");
+        if (provenance.GhostscriptRejection is not null)
+            sb.AppendLine($"- Ghostscript passed over: {provenance.GhostscriptRejection}");
         if (provenance.GhostscriptVersion is not null)
             sb.AppendLine($"- Ghostscript version: {provenance.GhostscriptVersion}");
         if (provenance.GhostscriptDllPath is not null)

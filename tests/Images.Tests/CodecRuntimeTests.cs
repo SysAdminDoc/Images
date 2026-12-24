@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using Images.Services;
 
 namespace Images.Tests;
@@ -65,5 +66,127 @@ public sealed class CodecRuntimeTests
         var version = CodecRuntime.RunVersionProbe(psi, timeoutMs: 5000);
 
         Assert.Equal("10.02.1", version);
+    }
+
+    [Fact]
+    public void EnumerateGhostscriptInstalls_PutsNewestVersionFirst()
+    {
+        using var temp = new GhostscriptInstallFixture("gs9.26", "gs9.56.1", "gs10.01.2", "gs10.08.1", "gs10.10.0");
+
+        var order = CodecRuntime.EnumerateGhostscriptInstalls(temp.Root)
+            .Select(Path.GetFileName)
+            .Where(name => !string.Equals(name, "bin", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+
+        Assert.Equal(["gs10.10.0", "gs10.08.1", "gs10.01.2", "gs9.56.1", "gs9.26"], order);
+    }
+
+    [Fact]
+    public void SelectGhostscript_TakesTheNewerInstallWhenAnOlderOneSitsBesideIt()
+    {
+        using var temp = new GhostscriptInstallFixture("gs9.56.1", "gs10.08.1");
+        var candidates = CodecRuntime.EnumerateGhostscriptInstalls(temp.Root)
+            .Select(path => (path, "installed Ghostscript"));
+
+        var selection = CodecRuntime.SelectGhostscript(candidates);
+
+        Assert.Equal(temp.BinOf("gs10.08.1"), selection.Directory);
+        Assert.Equal(new Version(10, 8, 1), selection.Version);
+        Assert.Empty(selection.Rejections);
+    }
+
+    [Fact]
+    public void SelectGhostscript_RefusesAnOldInstallAndSaysWhy()
+    {
+        using var temp = new GhostscriptInstallFixture("gs9.56.1");
+        var candidates = CodecRuntime.EnumerateGhostscriptInstalls(temp.Root)
+            .Select(path => (path, "installed Ghostscript"));
+
+        var selection = CodecRuntime.SelectGhostscript(candidates);
+
+        Assert.Null(selection.Directory);
+        var reason = Assert.Single(selection.Rejections);
+        Assert.Contains("installed Ghostscript 9.56.1", reason, StringComparison.Ordinal);
+        Assert.Contains("older than 10.08.1", reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SelectGhostscript_PassesOverAnOldOverrideAndFallsBackToTheNextCopy()
+    {
+        using var temp = new GhostscriptInstallFixture("override", "bundled");
+        var overrideDir = temp.BinOf("override");
+        var bundledDir = temp.BinOf("bundled");
+        (string Path, string Source)[] candidates =
+        [
+            (overrideDir, "IMAGES_GHOSTSCRIPT_DIR"),
+            (bundledDir, "bundled Ghostscript"),
+        ];
+
+        var selection = CodecRuntime.SelectGhostscript(
+            candidates,
+            directory => directory == overrideDir ? new Version(9, 56, 1) : new Version(10, 8, 1));
+
+        Assert.Equal(bundledDir, selection.Directory);
+        Assert.Equal("bundled Ghostscript", selection.Source);
+        var reason = Assert.Single(selection.Rejections);
+        Assert.Contains("IMAGES_GHOSTSCRIPT_DIR 9.56.1", reason, StringComparison.Ordinal);
+        Assert.Contains(overrideDir, reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SelectGhostscript_RefusesACopyWhoseVersionCannotBeRead()
+    {
+        using var temp = new GhostscriptInstallFixture("custom-build");
+        (string Path, string Source)[] candidates = [(temp.BinOf("custom-build"), "IMAGES_GHOSTSCRIPT_DIR")];
+
+        var selection = CodecRuntime.SelectGhostscript(candidates);
+
+        Assert.Null(selection.Directory);
+        Assert.Contains("version could not be read", Assert.Single(selection.Rejections), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SelectGhostscript_ReportsTheSameFolderOnce()
+    {
+        using var temp = new GhostscriptInstallFixture("gs9.56.1");
+        var versionFolder = Path.GetDirectoryName(temp.BinOf("gs9.56.1"))!;
+        (string Path, string Source)[] candidates =
+        [
+            (versionFolder, "installed Ghostscript"),
+            (temp.BinOf("gs9.56.1"), "installed Ghostscript"),
+        ];
+
+        var selection = CodecRuntime.SelectGhostscript(candidates);
+
+        Assert.Single(selection.Rejections);
+    }
+
+    /// <summary>
+    /// Lays out <c>&lt;root&gt;\gs\gsX.Y.Z\bin\gsdll64.dll</c> the way Artifex's installer does.
+    /// The library files are empty, so their version comes from the folder name.
+    /// </summary>
+    private sealed class GhostscriptInstallFixture : IDisposable
+    {
+        public GhostscriptInstallFixture(params string[] versionFolders)
+        {
+            Root = Path.Combine(Path.GetTempPath(), "images-gs-" + Guid.NewGuid().ToString("N"));
+            foreach (var folder in versionFolders)
+            {
+                var bin = Path.Combine(Root, "gs", folder, "bin");
+                Directory.CreateDirectory(bin);
+                File.WriteAllBytes(Path.Combine(bin, "gsdll64.dll"), []);
+            }
+        }
+
+        public string Root { get; }
+
+        public string BinOf(string versionFolder) => Path.Combine(Root, "gs", versionFolder, "bin");
+
+        public void Dispose()
+        {
+            try { Directory.Delete(Root, recursive: true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
     }
 }

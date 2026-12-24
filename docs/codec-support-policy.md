@@ -47,6 +47,8 @@ Images currently treats C2PA writing as an explicit handoff decision, not an imp
 2. Environment override: `IMAGES_GHOSTSCRIPT_DIR` pointing at a directory holding `gsdll64.dll`.
 3. System install: `%ProgramFiles%\gs\gs*` is auto-discovered.
 
+A copy older than 10.08.1 is never loaded, wherever it was found: the search skips it and moves to the next path, and the codec report names the copy it passed over. Installed copies are tried newest first.
+
 The active source is shown in About → Runtime provenance (path, version, SHA-256 of `gsdll64.dll`). See [`codec-bundling.md`](codec-bundling.md) for the bundling layout and the SHA-256 drift check.
 
 Official release artifacts bundle the approved Ghostscript 10.08.1 runtime with AGPL license/source provenance. Development builds may still rely on a user's installed copy or `IMAGES_GHOSTSCRIPT_DIR`.
