@@ -24,7 +24,15 @@ public sealed class SmartCollectionsWindowTests
             Orientation: "portrait",
             DimensionBucket: "large",
             DateBucket: "year",
-            DuplicatesOnly: true);
+            DuplicatesOnly: true,
+            Camera: "Canon EOS R5",
+            Lens: "85mm",
+            MinIso: 400,
+            MaxIso: 6400,
+            MapArea: new SmartCollectionMapArea(51.25, -0.625, 51.75, 0.3),
+            ColorLabel: "Purple",
+            MinFaces: 0,
+            MaxFaces: 4);
         var fields = SmartCollectionRules.CreateFields();
         Assert.Equal(fields.Count, fields.Select(field => field.Id).Distinct(StringComparer.Ordinal).Count());
 

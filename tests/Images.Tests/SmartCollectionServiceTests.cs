@@ -1,4 +1,5 @@
 using System.IO;
+using ImageMagick;
 using Images.Services;
 
 namespace Images.Tests;
@@ -151,6 +152,147 @@ public sealed class SmartCollectionServiceTests
 
         Assert.Equal("sentinel", File.ReadAllText(fixedTemp));
         Assert.Empty(Directory.EnumerateFiles(temp.Path, "c.json.*.tmp"));
+    }
+
+    [Fact]
+    public void Criteria_MatchCameraLensIsoMapAreaLabelAndFaceCount()
+    {
+        var canon = CreateItem("canon.jpg") with
+        {
+            CameraMake = "Canon", CameraModel = "EOS R5", LensModel = "RF85mm F1.2 L USM", Iso = 3200,
+            Latitude = 51.5, Longitude = -0.12, ColorLabel = "Red", FaceCount = 2
+        };
+        var fuji = CreateItem("fuji.jpg") with
+        {
+            CameraMake = "FUJIFILM", CameraModel = "X-T5", LensModel = "XF35mmF1.4 R", Iso = 200,
+            Latitude = 48.85, Longitude = 2.35, ColorLabel = "Green", FaceCount = 0
+        };
+        var bare = CreateItem("bare.jpg");
+        AssetSmartFilterItem[] items = [canon, fuji, bare];
+
+        string[] Run(SmartCollectionCriteria criteria) => items.Where(criteria.Matches).Select(item => item.FileName).ToArray();
+
+        Assert.Equal(["canon.jpg"], Run(new(Camera: "eos r5")));
+        Assert.Equal(["fuji.jpg"], Run(new(Camera: "fujifilm x-t5")));
+        Assert.Equal(["canon.jpg"], Run(new(Lens: "85mm")));
+        Assert.Equal(["canon.jpg"], Run(new(MinIso: 3200)));
+        Assert.Equal(["fuji.jpg"], Run(new(MaxIso: 400)));
+        Assert.Equal(["canon.jpg"], Run(new(MapArea: new SmartCollectionMapArea(51.2, -0.6, 51.7, 0.3))));
+        Assert.Equal(["canon.jpg"], Run(new(ColorLabel: "red")));
+        Assert.Equal(["canon.jpg"], Run(new(MinFaces: 1)));
+        Assert.Equal(["fuji.jpg", "bare.jpg"], Run(new(MaxFaces: 0)));
+        Assert.Equal(["canon.jpg"], Run(new(Lens: "85", MinIso: 1600, MapArea: new SmartCollectionMapArea(50, -1, 52, 1), MinFaces: 2, MaxFaces: 2)));
+    }
+
+    [Fact]
+    public void MapArea_CanCrossTheDateLine()
+    {
+        var area = new SmartCollectionMapArea(-20, 170, -10, -170);
+        var fiji = CreateItem("fiji.jpg") with { Latitude = -17.7, Longitude = 178.0 };
+        var samoa = CreateItem("samoa.jpg") with { Latitude = -13.8, Longitude = -171.8 };
+        var sydney = CreateItem("sydney.jpg") with { Latitude = -33.9, Longitude = 151.2 };
+        var cairns = CreateItem("cairns.jpg") with { Latitude = -16.9, Longitude = 145.8 };
+
+        Assert.Equal(
+            ["fiji.jpg", "samoa.jpg"],
+            new[] { fiji, samoa, sydney, cairns }.Where(new SmartCollectionCriteria(MapArea: area).Matches).Select(item => item.FileName));
+    }
+
+    [Fact]
+    public void Criteria_SummaryNamesEveryNewRule()
+    {
+        var summary = new SmartCollectionCriteria(
+            Camera: "X-T5", Lens: "35mm", MinIso: 100, MaxIso: 800,
+            MapArea: new SmartCollectionMapArea(1, 2, 3, 4), ColorLabel: "Blue", MinFaces: 1, MaxFaces: 3).ToSummary();
+
+        Assert.Contains("X-T5", summary, StringComparison.Ordinal);
+        Assert.Contains("35mm", summary, StringComparison.Ordinal);
+        Assert.Contains("ISO 100-800", summary, StringComparison.Ordinal);
+        Assert.Contains("map area", summary, StringComparison.Ordinal);
+        Assert.Contains("Blue", summary, StringComparison.Ordinal);
+        Assert.Contains("1-3 faces", summary, StringComparison.Ordinal);
+        Assert.False(new SmartCollectionCriteria(ColorLabel: "Blue").IsEmpty);
+        Assert.False(new SmartCollectionCriteria(MaxFaces: 0).IsEmpty);
+    }
+
+    [Fact]
+    public void ACollectionFromTheCurrentRelease_LoadsAndMatchesTheSameFiles()
+    {
+        using var temp = TestDirectory.Create();
+        var path = temp.WriteFile("collections.json", """
+            {
+              "collections": [
+                {
+                  "name": "Best landscapes",
+                  "criteria": {
+                    "folderRoots": [ "C:\\photos" ],
+                    "minRating": 3,
+                    "requiredTags": [ "trip" ],
+                    "orientation": "landscape",
+                    "duplicatesOnly": false
+                  }
+                }
+              ]
+            }
+            """);
+        var match = CreateItem("match.jpg", rating: 4, tags: ["trip"]) with { CameraMake = "Canon", Iso = 6400, FaceCount = 3 };
+        var lowRating = CreateItem("low.jpg", rating: 2, tags: ["trip"]);
+        var portrait = CreateItem("tall.jpg", rating: 5, orientation: "portrait", tags: ["trip"]);
+
+        var service = new SmartCollectionService(path);
+        var criteria = Assert.Single(service.Collections).Criteria;
+
+        Assert.Equal(["match.jpg"], service.Apply("Best landscapes", [match, lowRating, portrait]).Select(item => item.FileName));
+        Assert.Null(criteria.Camera);
+        Assert.Null(criteria.MapArea);
+        Assert.Null(criteria.MinFaces);
+    }
+
+    [Fact]
+    public void BuildIndex_ReadsCameraLensIsoAndGpsFromExifAndLabelAndFacesFromTheSidecar()
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "shot.jpg");
+        using (var image = new MagickImage(MagickColors.Gray, 16, 12) { Format = MagickFormat.Jpeg })
+        {
+            var exif = new ExifProfile();
+            exif.SetValue(ExifTag.Make, "Canon");
+            exif.SetValue(ExifTag.Model, "EOS R5");
+            exif.SetValue(ExifTag.LensModel, "RF85mm F1.2 L USM");
+            exif.SetValue(ExifTag.ISOSpeedRatings, new ushort[] { 3200 });
+            exif.SetValue(ExifTag.GPSLatitude, [new Rational(51, 1), new Rational(30, 1), new Rational(0, 1)]);
+            exif.SetValue(ExifTag.GPSLatitudeRef, "N");
+            exif.SetValue(ExifTag.GPSLongitude, [new Rational(0, 1), new Rational(6, 1), new Rational(0, 1)]);
+            exif.SetValue(ExifTag.GPSLongitudeRef, "W");
+            image.SetProfile(exif);
+            image.Write(path);
+        }
+
+        File.WriteAllText(path + ".xmp", """
+            <x:xmpmeta xmlns:x="adobe:ns:meta/">
+              <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+                <rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+                    xmlns:mwg-rs="http://www.metadataworkinggroup.com/schemas/regions/" xmp:Label="red">
+                  <mwg-rs:Regions rdf:parseType="Resource">
+                    <mwg-rs:RegionList>
+                      <rdf:Bag>
+                        <rdf:li rdf:parseType="Resource"><mwg-rs:Name>Ann</mwg-rs:Name><mwg-rs:Type>Face</mwg-rs:Type></rdf:li>
+                        <rdf:li mwg-rs:Type="Face" />
+                        <rdf:li rdf:parseType="Resource"><mwg-rs:Type>Pet</mwg-rs:Type></rdf:li>
+                      </rdf:Bag>
+                    </mwg-rs:RegionList>
+                  </mwg-rs:Regions>
+                </rdf:Description>
+              </rdf:RDF>
+            </x:xmpmeta>
+            """);
+
+        var item = Assert.Single(AssetSmartFilterService.BuildIndex([path], readPalette: false, findDuplicates: false));
+
+        Assert.Equal(("Canon", "EOS R5", "RF85mm F1.2 L USM", 3200), (item.CameraMake, item.CameraModel, item.LensModel, item.Iso));
+        Assert.Equal(51.5, item.Latitude!.Value, 6);
+        Assert.Equal(-0.1, item.Longitude!.Value, 6);
+        Assert.Equal(("Red", 2), (item.ColorLabel, item.FaceCount));
     }
 
     [Fact]

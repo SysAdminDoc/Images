@@ -3510,6 +3510,45 @@ Details written to:
   <data name="SmartRuleDuplicates" xml:space="preserve">
     <value>Only photos with an exact copy</value>
   </data>
+  <data name="SmartRuleCamera" xml:space="preserve">
+    <value>Camera</value>
+  </data>
+  <data name="SmartRuleCameraHint" xml:space="preserve">
+    <value>Part of the camera make or model, such as EOS R5</value>
+  </data>
+  <data name="SmartRuleLens" xml:space="preserve">
+    <value>Lens</value>
+  </data>
+  <data name="SmartRuleLensHint" xml:space="preserve">
+    <value>Part of the lens name, such as 85mm</value>
+  </data>
+  <data name="SmartRuleMinIso" xml:space="preserve">
+    <value>Lowest ISO</value>
+  </data>
+  <data name="SmartRuleMaxIso" xml:space="preserve">
+    <value>Highest ISO</value>
+  </data>
+  <data name="SmartRuleIsoHint" xml:space="preserve">
+    <value>A whole number, such as 3200</value>
+  </data>
+  <data name="SmartRuleMapArea" xml:space="preserve">
+    <value>Map area</value>
+  </data>
+  <data name="SmartRuleMapAreaHint" xml:space="preserve">
+    <value>South, west, north, east in decimal degrees, such as 51.2, -0.6, 51.7, 0.3</value>
+  </data>
+  <data name="SmartRuleColorLabel" xml:space="preserve">
+    <value>Color label</value>
+  </data>
+  <data name="SmartRuleMinFaces" xml:space="preserve">
+    <value>Fewest faces</value>
+  </data>
+  <data name="SmartRuleMaxFaces" xml:space="preserve">
+    <value>Most faces</value>
+  </data>
+  <data name="SmartRuleFacesHint" xml:space="preserve">
+    <value>Counts the face regions saved in the photo's XMP sidecar</value>
+  </data>
   <data name="SemanticSearchWindowTitle" xml:space="preserve">
     <value>Images - Semantic search</value>
   </data>

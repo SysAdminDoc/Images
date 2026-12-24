@@ -21,7 +21,15 @@ public sealed record SmartCollectionCriteria(
     string? Orientation = null,
     string? DimensionBucket = null,
     string? DateBucket = null,
-    bool? DuplicatesOnly = null)
+    bool? DuplicatesOnly = null,
+    string? Camera = null,
+    string? Lens = null,
+    int? MinIso = null,
+    int? MaxIso = null,
+    SmartCollectionMapArea? MapArea = null,
+    string? ColorLabel = null,
+    int? MinFaces = null,
+    int? MaxFaces = null)
 {
     public bool IsEmpty =>
         (FolderRoots is null || FolderRoots.Count == 0) &&
@@ -29,7 +37,10 @@ public sealed record SmartCollectionCriteria(
         (RequiredTags is null || RequiredTags.Count == 0) &&
         (RequiredFormats is null || RequiredFormats.Count == 0) &&
         Orientation is null && DimensionBucket is null && DateBucket is null &&
-        DuplicatesOnly is null;
+        DuplicatesOnly is null &&
+        string.IsNullOrWhiteSpace(Camera) && string.IsNullOrWhiteSpace(Lens) &&
+        MinIso is null && MaxIso is null && MapArea is null &&
+        string.IsNullOrWhiteSpace(ColorLabel) && MinFaces is null && MaxFaces is null;
 
     public string ToSummary()
     {
@@ -43,6 +54,14 @@ public sealed record SmartCollectionCriteria(
         if (DimensionBucket is not null) parts.Add(DimensionBucket);
         if (DateBucket is not null) parts.Add(DateBucket);
         if (DuplicatesOnly == true) parts.Add("duplicates");
+        if (!string.IsNullOrWhiteSpace(Camera)) parts.Add(Camera);
+        if (!string.IsNullOrWhiteSpace(Lens)) parts.Add(Lens);
+        if (MinIso is not null || MaxIso is not null)
+            parts.Add(MaxIso is null ? $"ISO {MinIso}+" : $"ISO {MinIso ?? 0}-{MaxIso}");
+        if (MapArea is not null) parts.Add("map area");
+        if (!string.IsNullOrWhiteSpace(ColorLabel)) parts.Add(ColorLabel);
+        if (MinFaces is not null || MaxFaces is not null)
+            parts.Add(MaxFaces is null ? $"{MinFaces}+ faces" : $"{MinFaces ?? 0}-{MaxFaces} faces");
         return parts.Count == 0 ? "All images" : string.Join(", ", parts);
     }
 
@@ -82,7 +101,44 @@ public sealed record SmartCollectionCriteria(
 
         if (DuplicatesOnly == true && !item.IsDuplicate) return false;
 
+        if (!string.IsNullOrWhiteSpace(Camera) &&
+            !$"{item.CameraMake} {item.CameraModel}".Contains(Camera.Trim(), StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if (!string.IsNullOrWhiteSpace(Lens) &&
+            !(item.LensModel ?? "").Contains(Lens.Trim(), StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if ((MinIso is not null || MaxIso is not null) &&
+            (item.Iso is not { } iso || iso < (MinIso ?? 0) || iso > (MaxIso ?? int.MaxValue)))
+            return false;
+
+        if (MapArea is not null &&
+            (item.Latitude is not { } latitude || item.Longitude is not { } longitude || !MapArea.Contains(latitude, longitude)))
+            return false;
+
+        if (!string.IsNullOrWhiteSpace(ColorLabel) &&
+            !ColorLabel.Trim().Equals(item.ColorLabel, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if (MinFaces is not null && item.FaceCount < MinFaces.Value) return false;
+        if (MaxFaces is not null && item.FaceCount > MaxFaces.Value) return false;
+
         return true;
+    }
+}
+
+/// <summary>A map rectangle in decimal degrees. West above East means it crosses the date line.</summary>
+public sealed record SmartCollectionMapArea(double South, double West, double North, double East)
+{
+    public bool Contains(double latitude, double longitude)
+    {
+        if (latitude < South || latitude > North)
+            return false;
+
+        return West <= East
+            ? longitude >= West && longitude <= East
+            : longitude >= West || longitude <= East;
     }
 }
 

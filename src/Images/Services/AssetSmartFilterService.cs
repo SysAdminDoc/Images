@@ -26,6 +26,24 @@ public sealed record AssetSmartFilterItem(
     string Palette)
 {
     public string DuplicateStatus => IsDuplicate ? "duplicate" : "unique";
+
+    public string? CameraMake { get; init; }
+
+    public string? CameraModel { get; init; }
+
+    public string? LensModel { get; init; }
+
+    public int? Iso { get; init; }
+
+    public double? Latitude { get; init; }
+
+    public double? Longitude { get; init; }
+
+    /// <summary>The sidecar's <c>xmp:Label</c> when it is one of the five color labels.</summary>
+    public string? ColorLabel { get; init; }
+
+    /// <summary>Face regions (MWG <c>Type</c> Face) saved in the sidecar.</summary>
+    public int FaceCount { get; init; }
 }
 
 public sealed record AssetSmartFilterResult(
@@ -144,7 +162,17 @@ public static class AssetSmartFilterService
             isDuplicate,
             sidecar.Rating,
             sidecar.Tags,
-            signals.Palette ?? "unknown");
+            signals.Palette ?? "unknown")
+        {
+            CameraMake = signals.Exif.CameraMake,
+            CameraModel = signals.Exif.CameraModel,
+            LensModel = signals.Exif.LensModel,
+            Iso = signals.Exif.Iso,
+            Latitude = signals.Exif.Latitude,
+            Longitude = signals.Exif.Longitude,
+            ColorLabel = sidecar.Label,
+            FaceCount = sidecar.FaceCount
+        };
     }
 
     private static ImageSignals TryReadImageSignals(string path, bool readPalette)
@@ -168,7 +196,8 @@ public static class AssetSmartFilterService
             return new ImageSignals(
                 (int)Math.Min(width, int.MaxValue),
                 (int)Math.Min(height, int.MaxValue),
-                readPalette ? TryReadPalette(path, readSettings) : null);
+                readPalette ? TryReadPalette(path, readSettings) : null,
+                CatalogExifExtractor.Extract(ping));
         }
         catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -308,6 +337,8 @@ public static class AssetSmartFilterService
     {
         var rating = (int?)null;
         var tags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var label = (string?)null;
+        var faceCount = (int?)null;
 
         foreach (var sidecar in SidecarPaths(path))
         {
@@ -321,7 +352,11 @@ public static class AssetSmartFilterService
                 {
                     if (attribute.Name.LocalName.Equals("Rating", StringComparison.OrdinalIgnoreCase))
                         rating ??= ParseRating(attribute.Value);
+                    else if (attribute.Name == XmpLabel)
+                        label ??= NormalizeLabel(attribute.Value);
                 }
+
+                faceCount ??= CountFaceRegions(document);
 
                 foreach (var element in document.Descendants())
                 {
@@ -336,6 +371,12 @@ public static class AssetSmartFilterService
                         continue;
                     }
 
+                    if (element.Name == XmpLabel)
+                    {
+                        label ??= NormalizeLabel(value);
+                        continue;
+                    }
+
                     if (IsKeywordElement(element))
                         AddTagValues(tags, value);
                 }
@@ -346,7 +387,30 @@ public static class AssetSmartFilterService
             }
         }
 
-        return new SidecarFacts(rating, tags.OrderBy(tag => tag, StringComparer.OrdinalIgnoreCase).ToList());
+        return new SidecarFacts(rating, tags.OrderBy(tag => tag, StringComparer.OrdinalIgnoreCase).ToList(), label, faceCount ?? 0);
+    }
+
+    private static readonly XName XmpLabel = XName.Get("Label", "http://ns.adobe.com/xap/1.0/");
+    private static readonly XNamespace MwgRegions = "http://www.metadataworkinggroup.com/schemas/regions/";
+    private static readonly XNamespace Rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+
+    private static string? NormalizeLabel(string value)
+        => PhotoFlagSidecar.TryNormalizeLabel(value, out var label) ? label : null;
+
+    /// <summary>Counts MWG regions whose type is Face. Null when the sidecar has no region list.</summary>
+    private static int? CountFaceRegions(XDocument document)
+    {
+        var lists = document.Descendants(MwgRegions + "RegionList").ToList();
+        if (lists.Count == 0)
+            return null;
+
+        return lists
+            .SelectMany(list => list.Elements().Elements(Rdf + "li"))
+            .Count(region =>
+                string.Equals(
+                    ((string?)region.Attribute(MwgRegions + "Type") ?? (string?)region.Element(MwgRegions + "Type"))?.Trim(),
+                    "Face",
+                    StringComparison.OrdinalIgnoreCase));
     }
 
     private static IEnumerable<string> SidecarPaths(string path)
@@ -460,12 +524,12 @@ public static class AssetSmartFilterService
         long Length,
         DateTimeOffset ModifiedUtc);
 
-    private sealed record ImageSignals(int? Width, int? Height, string? Palette)
+    private sealed record ImageSignals(int? Width, int? Height, string? Palette, CatalogExifFacts Exif)
     {
-        public static ImageSignals Empty { get; } = new(null, null, null);
+        public static ImageSignals Empty { get; } = new(null, null, null, CatalogExifFacts.Empty);
     }
 
-    private sealed record SidecarFacts(int? Rating, IReadOnlyList<string> Tags);
+    private sealed record SidecarFacts(int? Rating, IReadOnlyList<string> Tags, string? Label, int FaceCount);
 
     private sealed class ParsedSmartFilterQuery
     {

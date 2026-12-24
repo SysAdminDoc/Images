@@ -117,7 +117,63 @@ public static class SmartCollectionRules
             },
             new("duplicates", Strings.SmartRuleDuplicates, SmartRuleInput.Flag,
                 criteria => criteria.DuplicatesOnly == true ? FlagOn : "",
-                (criteria, value) => criteria with { DuplicatesOnly = value == FlagOn ? true : null })
+                (criteria, value) => criteria with { DuplicatesOnly = value == FlagOn ? true : null }),
+            new("camera", Strings.SmartRuleCamera, SmartRuleInput.Text,
+                criteria => criteria.Camera ?? "",
+                (criteria, value) => criteria with { Camera = NullIfEmpty(value.Trim()) })
+            {
+                Hint = Strings.SmartRuleCameraHint
+            },
+            new("lens", Strings.SmartRuleLens, SmartRuleInput.Text,
+                criteria => criteria.Lens ?? "",
+                (criteria, value) => criteria with { Lens = NullIfEmpty(value.Trim()) })
+            {
+                Hint = Strings.SmartRuleLensHint
+            },
+            new("min-iso", Strings.SmartRuleMinIso, SmartRuleInput.Text,
+                criteria => ReadNumber(criteria.MinIso),
+                (criteria, value) => criteria with { MinIso = ParseCount(value) })
+            {
+                Hint = Strings.SmartRuleIsoHint
+            },
+            new("max-iso", Strings.SmartRuleMaxIso, SmartRuleInput.Text,
+                criteria => ReadNumber(criteria.MaxIso),
+                (criteria, value) => criteria with { MaxIso = ParseCount(value) })
+            {
+                Hint = Strings.SmartRuleIsoHint
+            },
+            new("map-area", Strings.SmartRuleMapArea, SmartRuleInput.Text,
+                criteria => ReadMapArea(criteria.MapArea),
+                (criteria, value) => criteria with { MapArea = ParseMapArea(value) })
+            {
+                Hint = Strings.SmartRuleMapAreaHint
+            },
+            new("label", Strings.SmartRuleColorLabel, SmartRuleInput.Choice,
+                criteria => criteria.ColorLabel ?? "",
+                (criteria, value) => criteria with { ColorLabel = NullIfEmpty(value) })
+            {
+                Choices =
+                [
+                    Any(),
+                    new("Red", Strings.PhotoLabelRed),
+                    new("Yellow", Strings.PhotoLabelYellow),
+                    new("Green", Strings.PhotoLabelGreen),
+                    new("Blue", Strings.PhotoLabelBlue),
+                    new("Purple", Strings.PhotoLabelPurple)
+                ]
+            },
+            new("min-faces", Strings.SmartRuleMinFaces, SmartRuleInput.Text,
+                criteria => ReadNumber(criteria.MinFaces),
+                (criteria, value) => criteria with { MinFaces = ParseCount(value) })
+            {
+                Hint = Strings.SmartRuleFacesHint
+            },
+            new("max-faces", Strings.SmartRuleMaxFaces, SmartRuleInput.Text,
+                criteria => ReadNumber(criteria.MaxFaces),
+                (criteria, value) => criteria with { MaxFaces = ParseCount(value) })
+            {
+                Hint = Strings.SmartRuleFacesHint
+            }
         ];
     }
 
@@ -159,6 +215,36 @@ public static class SmartCollectionRules
         => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : null;
 
     private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
+
+    // ISO and face counts are whole numbers from zero up; anything else turns the rule off.
+    private static int? ParseCount(string value)
+        => int.TryParse(value.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null;
+
+    private static string ReadMapArea(SmartCollectionMapArea? area)
+        => area is null
+            ? ""
+            : string.Join(", ", new[] { area.South, area.West, area.North, area.East }.Select(value => value.ToString(CultureInfo.InvariantCulture)));
+
+    /// <summary>Reads "south, west, north, east". A south edge above the north edge, or a value off the globe, turns the rule off.</summary>
+    private static SmartCollectionMapArea? ParseMapArea(string value)
+    {
+        var parts = value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 4)
+            return null;
+
+        var numbers = new double[4];
+        for (var i = 0; i < 4; i++)
+        {
+            if (!double.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out numbers[i]) || !double.IsFinite(numbers[i]))
+                return null;
+        }
+
+        var (south, west, north, east) = (numbers[0], numbers[1], numbers[2], numbers[3]);
+        if (south < -90 || north > 90 || south > north || Math.Abs(west) > 180 || Math.Abs(east) > 180)
+            return null;
+
+        return new SmartCollectionMapArea(south, west, north, east);
+    }
 
     private static string[]? ParseList(string value, bool trimDots = false)
         => NullIfNone(value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)

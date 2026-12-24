@@ -1107,6 +1107,19 @@ public static class Strings
     public static string SmartRuleDateYear => Get(nameof(SmartRuleDateYear));
     public static string SmartRuleDateOlder => Get(nameof(SmartRuleDateOlder));
     public static string SmartRuleDuplicates => Get(nameof(SmartRuleDuplicates));
+    public static string SmartRuleCamera => Get(nameof(SmartRuleCamera));
+    public static string SmartRuleCameraHint => Get(nameof(SmartRuleCameraHint));
+    public static string SmartRuleLens => Get(nameof(SmartRuleLens));
+    public static string SmartRuleLensHint => Get(nameof(SmartRuleLensHint));
+    public static string SmartRuleMinIso => Get(nameof(SmartRuleMinIso));
+    public static string SmartRuleMaxIso => Get(nameof(SmartRuleMaxIso));
+    public static string SmartRuleIsoHint => Get(nameof(SmartRuleIsoHint));
+    public static string SmartRuleMapArea => Get(nameof(SmartRuleMapArea));
+    public static string SmartRuleMapAreaHint => Get(nameof(SmartRuleMapAreaHint));
+    public static string SmartRuleColorLabel => Get(nameof(SmartRuleColorLabel));
+    public static string SmartRuleMinFaces => Get(nameof(SmartRuleMinFaces));
+    public static string SmartRuleMaxFaces => Get(nameof(SmartRuleMaxFaces));
+    public static string SmartRuleFacesHint => Get(nameof(SmartRuleFacesHint));
 
     public static string SemanticSearchWindowTitle => Get(nameof(SemanticSearchWindowTitle));
     public static string SemanticSearchHeading => Get(nameof(SemanticSearchHeading));
