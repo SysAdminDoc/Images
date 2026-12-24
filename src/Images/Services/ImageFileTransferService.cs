@@ -29,6 +29,11 @@ public sealed record ImageFileTransferResult(
 {
     public bool Success => Status == ImageFileTransferStatus.Succeeded;
 
+    /// <summary>The other file of a RAW+JPEG pair, transferred along with this one, or null.</summary>
+    public string? PairedSourcePath { get; init; }
+    public string? PairedDestinationPath { get; init; }
+    public IReadOnlyList<string> PairedSidecarDestinationPaths { get; init; } = [];
+
     public static ImageFileTransferResult SourceMissing(ImageFileTransferMode mode, string sourcePath)
         => new(ImageFileTransferStatus.SourceMissing, mode, sourcePath, "", [], "Source file no longer exists.");
 
@@ -54,7 +59,15 @@ public sealed record ImageFileTransferResult(
 
 public sealed class ImageFileTransferService
 {
-    public ImageFileTransferResult Transfer(string sourcePath, string destinationFolder, ImageFileTransferMode mode)
+    /// <param name="pairedPath">
+    /// The other file of a RAW+JPEG pair. Both files and their sidecars are transferred together under
+    /// one stem, and a failure puts every file back.
+    /// </param>
+    public ImageFileTransferResult Transfer(
+        string sourcePath,
+        string destinationFolder,
+        ImageFileTransferMode mode,
+        string? pairedPath = null)
     {
         if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath))
             return ImageFileTransferResult.SourceMissing(mode, sourcePath);
@@ -85,24 +98,55 @@ public sealed class ImageFileTransferService
             return ImageFileTransferResult.AlreadyInDestination(mode, normalizedSource, normalizedDestinationFolder);
         }
 
+        string? normalizedPaired = null;
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(pairedPath) && File.Exists(pairedPath))
+                normalizedPaired = Path.GetFullPath(pairedPath);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or SecurityException)
+        {
+            return ImageFileTransferResult.Failed(mode, normalizedSource, normalizedDestinationFolder, ex.Message);
+        }
+
+        // Sidecars are read before anything moves, while both files of a pair are still in place to
+        // say which one owns the shared stem.xmp.
         var sidecars = FindExistingSidecars(normalizedSource);
-        var destinationPath = ResolveUniqueDestination(normalizedSource, normalizedDestinationFolder, sidecars);
+        var pairedSidecars = normalizedPaired is null ? [] : FindExistingSidecars(normalizedPaired);
+        var destinationPath = ResolveUniqueDestination(normalizedSource, normalizedDestinationFolder, sidecars, normalizedPaired, pairedSidecars);
         var sidecarTransfers = sidecars
             .Select(sidecar => new FileTransferPlan(sidecar.SourcePath, TargetSidecarPath(sidecar, destinationPath)))
             .ToList();
+        var pairedDestinationPath = normalizedPaired is null ? null : PairedDestination(destinationPath, normalizedPaired);
+        var pairedSidecarTransfers = pairedDestinationPath is null
+            ? []
+            : pairedSidecars
+                .Where(sidecar => sidecarTransfers.All(t => !t.SourcePath.Equals(sidecar.SourcePath, StringComparison.OrdinalIgnoreCase)))
+                .Select(sidecar => new FileTransferPlan(sidecar.SourcePath, TargetSidecarPath(sidecar, pairedDestinationPath)))
+                .ToList();
+
+        var images = new List<FileTransferPlan> { new(normalizedSource, destinationPath) };
+        if (normalizedPaired is not null && pairedDestinationPath is not null)
+            images.Add(new FileTransferPlan(normalizedPaired, pairedDestinationPath));
+        var allSidecars = sidecarTransfers.Concat(pairedSidecarTransfers).ToList();
 
         try
         {
             if (mode == ImageFileTransferMode.Copy)
-                CopyFiles(normalizedSource, destinationPath, sidecarTransfers);
+                CopyFiles(images, allSidecars);
             else
-                MoveFiles(normalizedSource, destinationPath, sidecarTransfers);
+                MoveFiles(images, allSidecars);
 
             return ImageFileTransferResult.SucceededResult(
                 mode,
                 normalizedSource,
                 destinationPath,
-                sidecarTransfers.Select(t => t.DestinationPath).ToList());
+                sidecarTransfers.Select(t => t.DestinationPath).ToList()) with
+            {
+                PairedSourcePath = normalizedPaired,
+                PairedDestinationPath = pairedDestinationPath,
+                PairedSidecarDestinationPaths = pairedSidecarTransfers.Select(t => t.DestinationPath).ToList(),
+            };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException or InvalidOperationException)
         {
@@ -110,13 +154,16 @@ public sealed class ImageFileTransferService
         }
     }
 
-    private static void CopyFiles(string sourcePath, string destinationPath, IReadOnlyList<FileTransferPlan> sidecarTransfers)
+    private static void CopyFiles(IReadOnlyList<FileTransferPlan> images, IReadOnlyList<FileTransferPlan> sidecarTransfers)
     {
         var copied = new List<string>();
         try
         {
-            CopyOne(sourcePath, destinationPath);
-            copied.Add(destinationPath);
+            foreach (var image in images)
+            {
+                CopyOne(image.SourcePath, image.DestinationPath);
+                copied.Add(image.DestinationPath);
+            }
 
             foreach (var sidecar in sidecarTransfers)
             {
@@ -132,7 +179,7 @@ public sealed class ImageFileTransferService
         }
     }
 
-    private static void MoveFiles(string sourcePath, string destinationPath, IReadOnlyList<FileTransferPlan> sidecarTransfers)
+    private static void MoveFiles(IReadOnlyList<FileTransferPlan> images, IReadOnlyList<FileTransferPlan> sidecarTransfers)
     {
         var moved = new List<FileTransferPlan>();
         try
@@ -143,9 +190,11 @@ public sealed class ImageFileTransferService
                 moved.Add(sidecar);
             }
 
-            var image = new FileTransferPlan(sourcePath, destinationPath);
-            MoveOne(image.SourcePath, image.DestinationPath);
-            moved.Add(image);
+            foreach (var image in images)
+            {
+                MoveOne(image.SourcePath, image.DestinationPath);
+                moved.Add(image);
+            }
         }
         catch
         {
@@ -175,10 +224,13 @@ public sealed class ImageFileTransferService
         Directory.CreateDirectory(folder);
     }
 
+    // A pair needs a stem that is free for both files and every sidecar.
     private static string ResolveUniqueDestination(
         string sourcePath,
         string destinationFolder,
-        IReadOnlyList<ExistingSidecar> sidecars)
+        IReadOnlyList<ExistingSidecar> sidecars,
+        string? pairedPath,
+        IReadOnlyList<ExistingSidecar> pairedSidecars)
     {
         var stem = Path.GetFileNameWithoutExtension(sourcePath);
         var extension = Path.GetExtension(sourcePath);
@@ -187,15 +239,22 @@ public sealed class ImageFileTransferService
         {
             var candidateStem = counter == 0 ? stem : $"{stem} ({counter + 1})";
             var candidate = Path.Combine(destinationFolder, candidateStem + extension);
-            if (!DestinationExists(candidate) &&
-                sidecars.All(sidecar => !DestinationExists(TargetSidecarPath(sidecar, candidate))))
+            if (Free(candidate, sidecars) &&
+                (pairedPath is null || Free(PairedDestination(candidate, pairedPath), pairedSidecars)))
             {
                 return candidate;
             }
         }
 
         throw new IOException("Could not find an available destination filename.");
+
+        static bool Free(string candidate, IReadOnlyList<ExistingSidecar> sidecars)
+            => !DestinationExists(candidate) &&
+               sidecars.All(sidecar => !DestinationExists(TargetSidecarPath(sidecar, candidate)));
     }
+
+    private static string PairedDestination(string destinationPath, string pairedPath)
+        => Path.ChangeExtension(destinationPath, Path.GetExtension(pairedPath));
 
     private static bool DestinationExists(string path)
         => File.Exists(path) || Directory.Exists(path);

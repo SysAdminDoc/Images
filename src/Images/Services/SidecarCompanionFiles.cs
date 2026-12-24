@@ -109,6 +109,22 @@ public static class SidecarCompanionFiles
     }
 
     /// <summary>
+    /// The sidecars of a RAW+JPEG pair taken as a whole: each file's "name.ext.xmp", and the
+    /// "stem.xmp" when it belongs to either of them rather than to a third picture.
+    /// </summary>
+    internal static IReadOnlyList<string> FindPairSidecars(string imagePath, string pairedPath)
+    {
+        var found = new List<string>();
+        foreach (var candidate in new[] { imagePath + ".xmp", pairedPath + ".xmp", FindStemSidecar(imagePath) ?? FindStemSidecar(pairedPath) })
+        {
+            if (candidate is not null && File.Exists(candidate) && !found.Contains(candidate, StringComparer.OrdinalIgnoreCase))
+                found.Add(candidate);
+        }
+
+        return found;
+    }
+
+    /// <summary>
     /// A sidecar named like "DSC1.xmp" can stand for any picture called DSC1. Adobe programs write
     /// down which one. Without that, it holds the edits of the RAW file next to it, so a JPEG shot
     /// along with it must not take it away.

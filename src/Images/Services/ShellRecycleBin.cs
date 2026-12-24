@@ -29,37 +29,50 @@ internal static class ShellRecycleBin
     /// <returns>Where the shell put the file inside the Recycle Bin, when it says.</returns>
     /// <exception cref="NoRecycleBinException">The file can't be recycled. It is still in place.</exception>
     /// <exception cref="IOException">The shell reported an error.</exception>
-    public static string? Send(string path)
+    public static string? Send(string path) => SendAll([path]);
+
+    /// <summary>
+    /// Sends files to the Recycle Bin in one shell operation, so Explorer's Undo Delete brings them
+    /// all back together. Pass files from one folder: they share a Recycle Bin, so when there is none
+    /// the first file stops the operation before anything is deleted.
+    /// </summary>
+    /// <returns>Where the shell put the last file inside the Recycle Bin, when it says.</returns>
+    public static string? SendAll(IReadOnlyList<string> paths)
     {
-        var fullPath = Path.GetFullPath(path);
+        var fullPaths = paths.Select(path => Path.GetFullPath(path)).ToArray();
         var operation = (IFileOperation)new FileOperation();
-        IShellItem? item = null;
+        var items = new List<IShellItem>();
         try
         {
             operation.SetOperationFlags(
                 FOF_SILENT | FOF_NOCONFIRMATION | FOF_NOERRORUI |
                 FOFX_SHOWELEVATIONPROMPT | FOFX_RECYCLEONDELETE | FOFX_ADDUNDORECORD);
 
-            SHCreateItemFromParsingName(fullPath, IntPtr.Zero, typeof(IShellItem).GUID, out item);
             var sink = new DeleteSink();
-            operation.DeleteItem(item, sink);
+            foreach (var fullPath in fullPaths)
+            {
+                SHCreateItemFromParsingName(fullPath, IntPtr.Zero, typeof(IShellItem).GUID, out var item);
+                items.Add(item);
+                operation.DeleteItem(item, sink);
+            }
+
             var result = operation.PerformOperations();
 
             if (sink.WouldDeletePermanently)
-                throw new NoRecycleBinException(fullPath);
+                throw new NoRecycleBinException(string.Join(", ", fullPaths));
             var error = sink.DeleteResult < 0 ? sink.DeleteResult : result;
             if (error is COPYENGINE_E_USER_CANCELLED)
                 throw new OperationCanceledException("The file was not moved to the Recycle Bin.");
             if (error < 0)
                 throw new IOException(Marshal.GetExceptionForHR(error)?.Message, error);
-            if (operation.GetAnyOperationsAborted() || File.Exists(fullPath))
+            if (operation.GetAnyOperationsAborted() || fullPaths.Any(File.Exists))
                 throw new OperationCanceledException("The file was not moved to the Recycle Bin.");
 
             return sink.RecycledPath;
         }
         finally
         {
-            if (item is not null) Marshal.ReleaseComObject(item);
+            foreach (var item in items) Marshal.ReleaseComObject(item);
             Marshal.ReleaseComObject(operation);
         }
     }
@@ -88,7 +101,9 @@ internal static class ShellRecycleBin
 
         public int PostDeleteItem(uint flags, IShellItem? item, int deleteResult, IShellItem? recycledItem)
         {
-            DeleteResult = deleteResult;
+            // Keep the first failure of an operation with several files.
+            if (DeleteResult >= 0)
+                DeleteResult = deleteResult;
             if (recycledItem is not null && recycledItem.GetDisplayName(SIGDN_FILESYSPATH, out var name) >= 0)
                 RecycledPath = name;
             return S_OK;

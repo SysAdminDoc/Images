@@ -197,6 +197,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             _settings.SetBool(Keys.ArchiveSpreadMode, false);
         RestorePersistedSortMode();
         _nav.SiblingFolderAutoSwitch = _settings.GetBool(Keys.SiblingFolderAutoSwitch, false);
+        _nav.SetPairRawAndJpeg(_settings.GetBool(Keys.PairRawAndJpeg, false));
         _nav.StopAtEnds = _settings.GetBool(Keys.StopAtEnds, false);
         RestorePersistedGalleryTileSize();
 
@@ -213,6 +214,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         LeftBookPageTurnCommand = new AsyncRelayCommand(TurnLeftBookPageAsync, () => CanTurnLeftBookPage);
         RightBookPageTurnCommand = new AsyncRelayCommand(TurnRightBookPageAsync, () => CanTurnRightBookPage);
         DeleteCommand = new RelayCommand(DeleteCurrent, () => CanUseImageCommands);
+        SwitchRawJpegPairCommand = new AsyncRelayCommand(
+            () => NavigateImageAsync(() => _nav.SwitchPairMember() is not null, Strings.MainOpSwitchingPairMember),
+            () => IsRawJpegPair && CanUseImageCommands);
         RotateCwCommand = new RelayCommand(() => Rotate(90), () => CanUseDisplayImageCommands);
         RotateCcwCommand = new RelayCommand(() => Rotate(-90), () => CanUseDisplayImageCommands);
         Rotate180Command = new RelayCommand(() => Rotate(180), () => CanUseDisplayImageCommands);
@@ -387,6 +391,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (_isDisposed) return;
 
         Raise(nameof(PositionText));
+        RaiseRawJpegPairState();
         var currentAvailabilityChanged = RefreshCurrentPathExists();
         var compareAvailabilityChanged = RefreshComparePathExists();
 
@@ -878,6 +883,21 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool CanUseSelection => CurrentImage is not null && !IsTilePyramidActive && !IsOperationBusy && !IsCompareMode;
     public bool CurrentFormatSupportsCrop => CurrentPath is not null && CropBlockedText is null;
 
+    /// <summary>The other file of the RAW+JPEG pair on screen, or null when the file stands alone.</summary>
+    public string? RawJpegPairCompanionPath => _nav.GetPairCompanion(CurrentPath);
+    public bool IsRawJpegPair => RawJpegPairCompanionPath is not null;
+    public string RawJpegPairSwitchText =>
+        CurrentPath is not null && SupportedImageFormats.IsRawExtension(Path.GetExtension(CurrentPath))
+            ? Strings.MainUiRawJpegPairShowJpeg
+            : Strings.MainUiRawJpegPairShowRaw;
+
+    private void RaiseRawJpegPairState()
+    {
+        Raise(nameof(RawJpegPairCompanionPath));
+        Raise(nameof(IsRawJpegPair));
+        Raise(nameof(RawJpegPairSwitchText));
+    }
+
     private FrameLayout _frameLayout;
 
     /// <summary>
@@ -956,6 +976,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Raise(nameof(CanUseExposureBrush));
         Raise(nameof(CanUseRedEyeCorrection));
         Raise(nameof(CanUseRetouch));
+        RaiseRawJpegPairState();
         RaiseCompareState();
         CommandManager.InvalidateRequerySuggested();
     }
@@ -3789,7 +3810,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void RefreshFolderPreview()
     {
-        _folderPreview.Refresh(_nav.Files, _nav.CurrentIndex);
+        _folderPreview.Refresh(_nav.Files, _nav.CurrentIndex, path => _nav.GetPairCompanion(path) is not null);
     }
 
     private void EnsurePreviewThumbnail(FolderPreviewItem? item)
@@ -4127,15 +4148,23 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             RecentRenames.Remove(entry);
 
             // If the reverted file is the currently open one, follow it.
-            // The open file sits at the entry's post-rename path (ToPath).
-            if (string.Equals(CurrentPath, entry.ToPath, StringComparison.OrdinalIgnoreCase))
+            // The open file sits at the entry's post-rename path (FromPath of the reverted entry).
+            // A RAW+JPEG pair is reverted together, and either of its files can be the open one.
+            var (shown, companion) = result.Paired is { } pairedResult &&
+                string.Equals(CurrentPath, pairedResult.FromPath, StringComparison.OrdinalIgnoreCase)
+                    ? (pairedResult, result)
+                    : (result, result.Paired);
+            if (string.Equals(CurrentPath, shown.FromPath, StringComparison.OrdinalIgnoreCase))
             {
-                CurrentPath = result.ToPath;
-                _nav.UpdateCurrentPath(entry.ToPath, result.ToPath);
-                _externalEditReload.Arm(result.ToPath);
+                _nav.UpdateCurrentPath(shown.FromPath, shown.ToPath, companion?.ToPath);
+                CurrentPath = shown.ToPath;
+                _externalEditReload.Arm(shown.ToPath);
                 SyncRenameEditorFromDisk();
             }
-            Toast($"Reverted to {Path.GetFileName(result.ToPath)}");
+            var revertedNames = result.Paired is null
+                ? Path.GetFileName(result.ToPath)
+                : Strings.Format(nameof(Strings.MainRawJpegPairNamesFormat), Path.GetFileName(result.ToPath), Path.GetFileName(result.Paired.ToPath));
+            Toast($"Reverted to {revertedNames}");
         }
         catch (RenameService.RenameUndoRefusedException ex)
         {
@@ -4293,6 +4322,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand LeftBookPageTurnCommand { get; }
     public ICommand RightBookPageTurnCommand { get; }
     public ICommand DeleteCommand { get; }
+    public ICommand SwitchRawJpegPairCommand { get; }
     public ICommand RotateCwCommand { get; }
     public ICommand RotateCcwCommand { get; }
     public ICommand Rotate180Command { get; }
@@ -5728,7 +5758,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            var commit = _rename.Commit(CurrentPath, EditableStem, Extension);
+            // A RAW+JPEG pair keeps one stem, so both files are renamed when only the name changes.
+            var pairedPath = _nav.GetPairCompanion(CurrentPath);
+            var commit = pairedPath is not null &&
+                string.Equals(Extension, Path.GetExtension(CurrentPath), StringComparison.OrdinalIgnoreCase)
+                    ? _rename.CommitPair(CurrentPath, pairedPath, EditableStem)
+                    : _rename.Commit(CurrentPath, EditableStem, Extension);
             var newPath = commit.FinalPath;
             if (string.Equals(newPath, CurrentPath, StringComparison.Ordinal))
             {
@@ -5736,7 +5771,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            _nav.UpdateCurrentPath(originalPath, newPath);
+            _nav.UpdateCurrentPath(originalPath, newPath, commit.Paired?.FinalPath);
             CurrentPath = newPath;
             _externalEditReload.Arm(newPath);
             _committedStemOnDisk = Path.GetFileNameWithoutExtension(newPath);
@@ -5748,13 +5783,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 StringComparison.Ordinal);
 
             RenameStatus = conflicted ? RenameStatusKind.Conflict : RenameStatusKind.Saved;
+            var renamedNames = commit.Paired is null
+                ? Path.GetFileName(newPath)
+                : Strings.Format(nameof(Strings.MainRawJpegPairNamesFormat), Path.GetFileName(newPath), Path.GetFileName(commit.Paired.FinalPath));
             // The Recent renames list is hidden, so the toast is where a rename gets undone.
+            // A pair's entry carries the other file, so one undo puts both back.
             var undo = RecentRenames.FirstOrDefault(entry =>
                 string.Equals(entry.ToPath, newPath, StringComparison.OrdinalIgnoreCase));
             ToastWithUndo(
                 conflicted
-                    ? $"Saved as {Path.GetFileName(newPath)} (name taken)"
-                    : $"Renamed → {Path.GetFileName(newPath)}",
+                    ? $"Saved as {renamedNames} (name taken)"
+                    : $"Renamed → {renamedNames}",
                 undo is null ? null : () => UndoOne(undo));
 
             if (conflicted)
@@ -5805,7 +5844,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _renameTimer.Stop();
 
         var toDelete = CurrentPath;
-        var result = RunWithOperationBusyGuard(() => _recycleBinDelete.Delete(toDelete, TryGetApplicationMainWindow()));
+        var pairedPath = _nav.GetPairCompanion(toDelete) is { } companion && File.Exists(companion) ? companion : null;
+        var result = RunWithOperationBusyGuard(() => _recycleBinDelete.Delete(toDelete, TryGetApplicationMainWindow(), pairedPath));
         switch (result.Status)
         {
             case RecycleBinDeleteStatus.Canceled:
@@ -5828,22 +5868,42 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 _nav.RemovePath(toDelete);
                 ToastWithUndo(
                     Strings.Format(nameof(Strings.MainToastDeletedToQuarantineFormat), result.FileName),
-                    () => RestoreDeleted(result));
+                    () => RestoreDeleted(result, toDelete));
                 AdvanceAfterRemovedCurrent();
                 return;
         }
 
         _nav.RemovePath(toDelete);
-        _recoveryCenter.RecordRecycleBin(
-            toDelete,
-            Strings.MainSentToRecycleBin,
-            $"Sent {Path.GetFileName(toDelete)} to the Windows Recycle Bin from the main viewer.");
+        string[] deletedPaths = pairedPath is null ? [toDelete] : [toDelete, pairedPath];
+        foreach (var deleted in deletedPaths)
+        {
+            _recoveryCenter.RecordRecycleBin(
+                deleted,
+                Strings.MainSentToRecycleBin,
+                $"Sent {Path.GetFileName(deleted)} to the Windows Recycle Bin from the main viewer.");
+        }
         Toast($"Sent to Recycle Bin: {result.FileName}");
         AdvanceAfterRemovedCurrent();
     }
 
-    private async void RestoreDeleted(RecycleBinDeleteResult deleted)
+    private async void RestoreDeleted(RecycleBinDeleteResult deleted, string deletedPath)
     {
+        if (deleted.BatchId is { } batchId)
+        {
+            // A RAW+JPEG pair went to quarantine together, so it comes back together.
+            var batch = _recoveryCenter.RestoreBatch(batchId);
+            if (batch.FailedCount > 0 || batch.RestoredCount == 0 || !File.Exists(deletedPath))
+            {
+                _log.LogWarning("Could not restore {File} from quarantine: {Message}", deleted.FileName, batch.Message);
+                Toast(Strings.Format(nameof(Strings.MainToastDeleteUndoFailedFormat), deleted.FileName));
+                return;
+            }
+
+            await OpenFileAsync(deletedPath);
+            Toast(Strings.Format(nameof(Strings.MainToastDeleteUndoneFormat), deleted.FileName));
+            return;
+        }
+
         var restored = _recoveryCenter.Restore(deleted.RecoveryRecordId ?? "");
         if (restored.Status != RecoveryRestoreStatus.Restored || restored.RestoredPath is null)
         {
@@ -7648,7 +7708,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         try
         {
             await YieldForOperationStatusAsync();
-            var result = await Task.Run(() => _fileTransfer.Transfer(sourcePath, destinationFolder, mode));
+            // A RAW+JPEG pair moves as one photo. A copy takes only the file on screen.
+            var pairedPath = mode == ImageFileTransferMode.Move ? _nav.GetPairCompanion(sourcePath) : null;
+            var result = await Task.Run(() => _fileTransfer.Transfer(sourcePath, destinationFolder, mode, pairedPath));
             await HandleTransferResultAsync(result, destinationFolder);
         }
         finally
@@ -7722,6 +7784,38 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         ClearSecondaryStatus();
         var destinationLabel = $"{DisplayFolderName(destinationFolder)}\\{Path.GetFileName(result.DestinationPath)}";
+        if (result.Mode == ImageFileTransferMode.Move && result.PairedSourcePath is { } pairedSource && result.PairedDestinationPath is { } pairedDestination)
+        {
+            // Both files of a RAW+JPEG pair share one batch, so one undo puts both back.
+            ShellChangeNotificationService.NotifyFileUpdated(pairedDestination);
+            ShellChangeNotificationService.NotifyFileUpdated(pairedSource);
+            var batchId = Guid.NewGuid().ToString("N");
+            var pairedResult = result with
+            {
+                SourcePath = pairedSource,
+                DestinationPath = pairedDestination,
+                SidecarDestinationPaths = result.PairedSidecarDestinationPaths,
+            };
+            foreach (var moved in new[] { result, pairedResult })
+            {
+                _recoveryCenter.RecordMove(
+                    moved.SourcePath,
+                    moved.DestinationPath,
+                    Strings.MainMovedImage,
+                    $"Moved {Path.GetFileName(moved.SourcePath)} to {DisplayFolderName(destinationFolder)}.",
+                    BuildRecoverySidecarMoves(moved),
+                    batchId);
+            }
+
+            var pairNames = Strings.Format(
+                nameof(Strings.MainRawJpegPairNamesFormat),
+                Path.GetFileName(result.DestinationPath),
+                Path.GetFileName(pairedDestination));
+            await OpenFileAsync(result.DestinationPath);
+            ToastWithUndo($"Moved to {destinationLabel}", () => UndoPairMove(batchId, result.SourcePath, pairNames));
+            return;
+        }
+
         if (result.Mode == ImageFileTransferMode.Move)
         {
             _recoveryCenter.RecordMove(
@@ -7736,6 +7830,20 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         Toast($"Copied to {destinationLabel}");
+    }
+
+    private async void UndoPairMove(string batchId, string sourcePath, string pairNames)
+    {
+        var restored = _recoveryCenter.RestoreBatch(batchId);
+        if (restored.FailedCount > 0 || restored.RestoredCount == 0 || !File.Exists(sourcePath))
+        {
+            _log.LogWarning("Could not move {Files} back: {Message}", pairNames, restored.Message);
+            Toast(Strings.Format(nameof(Strings.MainToastPairMoveUndoFailedFormat), pairNames));
+            return;
+        }
+
+        await OpenFileAsync(sourcePath);
+        Toast(Strings.Format(nameof(Strings.MainToastPairMoveUndoneFormat), pairNames));
     }
 
     private static string? PickFolder(string title)
@@ -8369,6 +8477,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         _nav.SiblingFolderAutoSwitch = _settings.GetBool(Keys.SiblingFolderAutoSwitch, false);
+        // Turning pairing on or off rescans the folder, and the list-changed handler updates the view.
+        _nav.SetPairRawAndJpeg(_settings.GetBool(Keys.PairRawAndJpeg, false));
         _nav.StopAtEnds = _settings.GetBool(Keys.StopAtEnds, false);
 
         // Color management is a decode-time transform. When it changes, drop preloaded neighbors

@@ -11,7 +11,13 @@ namespace Images.Services;
 /// </summary>
 public sealed class RenameService
 {
-    public sealed record UndoEntry(string FromPath, string ToPath, DateTime At, RecoveryActionRecord? RecoveryRecord = null);
+    /// <param name="Paired">The other file of a RAW+JPEG pair renamed in the same step, so one undo puts both back.</param>
+    public sealed record UndoEntry(
+        string FromPath,
+        string ToPath,
+        DateTime At,
+        RecoveryActionRecord? RecoveryRecord = null,
+        UndoEntry? Paired = null);
 
     public enum MoveStatus
     {
@@ -35,7 +41,11 @@ public sealed class RenameService
         bool Changed,
         MoveOutcome Primary,
         IReadOnlyList<MoveOutcome> Sidecars,
-        RecoveryActionRecord? RecoveryRecord);
+        RecoveryActionRecord? RecoveryRecord)
+    {
+        /// <summary>The other file of a RAW+JPEG pair, renamed along with this one.</summary>
+        public CommitResult? Paired { get; init; }
+    }
 
     public sealed class RenameTransactionException : IOException
     {
@@ -284,6 +294,78 @@ public sealed class RenameService
     }
 
     /// <summary>
+    /// Renames both files of a RAW+JPEG pair to <paramref name="desiredStem"/>, each keeping its own
+    /// extension, with their sidecars. Both get the same stem, so a " (2)" suffix is picked that is
+    /// free for both. When the second file can't be renamed the first is put back. One undo entry
+    /// covers the pair.
+    /// </summary>
+    public CommitResult CommitPair(string currentPath, string pairedPath, string desiredStem)
+    {
+        if (!_fileSystem.FileExists(pairedPath))
+            return Commit(currentPath, desiredStem, Path.GetExtension(currentPath));
+        if (!_fileSystem.FileExists(currentPath))
+            return NoChange(currentPath);
+
+        var clean = Sanitize(desiredStem);
+        if (string.IsNullOrEmpty(clean))
+            throw new ArgumentException("Filename must contain at least one valid character.", nameof(desiredStem));
+        ThrowIfReservedDeviceName(clean, nameof(desiredStem));
+
+        var folder = Path.GetFullPath(Path.GetDirectoryName(currentPath)!);
+        var extension = Path.GetExtension(currentPath);
+        var pairedExtension = Path.GetExtension(pairedPath);
+        for (var counter = 1; counter <= 100; counter++)
+        {
+            var stem = counter == 1 ? clean : $"{clean} ({counter})";
+            var target = Path.Combine(folder, stem + extension);
+            var pairedTarget = Path.Combine(folder, stem + pairedExtension);
+            if (IsExactSame(target, currentPath) && IsExactSame(pairedTarget, pairedPath))
+                return NoChange(currentPath);
+            if (TargetUnavailable(target, currentPath) || TargetUnavailable(pairedTarget, pairedPath))
+                continue;
+
+            var batchId = Guid.NewGuid().ToString("N");
+            var result = MoveTransaction(currentPath, target, "Renamed image", batchId);
+            CommitResult paired;
+            try
+            {
+                paired = MoveTransaction(pairedPath, pairedTarget, "Renamed image", batchId);
+            }
+            catch (Exception ex) when (IsMoveFailure(ex))
+            {
+                try
+                {
+                    MoveTransaction(target, currentPath, "Reverted rename", batchId);
+                }
+                catch (Exception rollbackEx) when (IsMoveFailure(rollbackEx))
+                {
+                    throw new RenameTransactionException(
+                        "Rename left files in a partial state. Open Recovery Center before making further changes.",
+                        result,
+                        isPartialState: true,
+                        rollbackEx);
+                }
+
+                throw;
+            }
+
+            var now = DateTime.Now;
+            var entry = new UndoEntry(
+                currentPath,
+                target,
+                now,
+                result.RecoveryRecord,
+                new UndoEntry(pairedPath, pairedTarget, now, paired.RecoveryRecord));
+            _undo.AddFirst(entry);
+            while (_undo.Count > MaxUndo) _undo.RemoveLast();
+            Renamed?.Invoke(this, entry);
+            return result with { Paired = paired };
+        }
+
+        throw new IOException("Rename could not resolve an available target after 100 attempts.");
+    }
+
+    /// <summary>
     /// Revert a specific undo entry. Tries to put the file back at FromPath; if that path is now occupied
     /// by something else, it picks a safe alternative and records the actual restored path in the returned entry.
     /// Throws <see cref="RenameUndoRefusedException"/> when another file has taken the renamed file's place.
@@ -291,10 +373,29 @@ public sealed class RenameService
     public UndoEntry? Revert(UndoEntry entry)
     {
         if (!File.Exists(entry.ToPath)) return null;
+        var paired = entry.Paired is { } other && File.Exists(other.ToPath) ? other : null;
+        ThrowIfReplaced(entry);
+        if (paired is not null)
+            ThrowIfReplaced(paired);
+
+        var reverted = RevertOne(entry);
+        if (paired is not null)
+            reverted = reverted with { Paired = RevertOne(paired) };
+
+        _undo.Remove(entry);
+        Undone?.Invoke(this, reverted);
+        return reverted;
+    }
+
+    private void ThrowIfReplaced(UndoEntry entry)
+    {
         if (entry.RecoveryRecord is { } recorded && !_recoveryCenter.IsRecordedFileInPlace(recorded))
             throw new RenameUndoRefusedException(
                 Strings.Format(nameof(Strings.MainRenameUndoFileChangedFormat), Path.GetFileName(entry.ToPath)));
+    }
 
+    private UndoEntry RevertOne(UndoEntry entry)
+    {
         var folder = Path.GetDirectoryName(entry.FromPath)!;
         var originalStem = Path.GetFileNameWithoutExtension(entry.FromPath);
         var originalExt = Path.GetExtension(entry.FromPath);
@@ -318,19 +419,17 @@ public sealed class RenameService
         if (moved is null || !File.Exists(restoreTo))
             throw new IOException("Undo did not produce the expected target file.");
 
-        _undo.Remove(entry);
-        var reverted = entry with
+        return entry with
         {
             FromPath = entry.ToPath,
             ToPath = restoreTo,
             At = DateTime.Now,
             RecoveryRecord = moved.RecoveryRecord,
+            Paired = null,
         };
-        Undone?.Invoke(this, reverted);
-        return reverted;
     }
 
-    private CommitResult MoveTransaction(string sourcePath, string targetPath, string recoveryTitle)
+    private CommitResult MoveTransaction(string sourcePath, string targetPath, string recoveryTitle, string? batchId = null)
     {
         var sidecarOutcomes = new List<MoveOutcome>();
         var movedSidecars = new List<SidecarCompanionFiles.SidecarMovePlan>();
@@ -381,7 +480,8 @@ public sealed class RenameService
                 targetPath,
                 recoveryTitle,
                 $"{recoveryTitle} from {Path.GetFileName(sourcePath)} to {Path.GetFileName(targetPath)}.",
-                recoverySidecars);
+                recoverySidecars,
+                batchId);
         }
         catch (Exception ex) when (IsMoveFailure(ex))
         {

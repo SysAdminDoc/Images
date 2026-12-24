@@ -42,6 +42,7 @@ public sealed class SettingsTransferService
                 [Keys.Locale] = value => string.IsNullOrEmpty(value) || value.Equals("en", StringComparison.OrdinalIgnoreCase),
                 [Keys.ViewerSortMode] = value => Enum.TryParse<DirectorySortMode>(value, true, out _),
                 [Keys.SiblingFolderAutoSwitch] = IsBool,
+                [Keys.PairRawAndJpeg] = IsBool,
                 [Keys.GalleryTileSize] = IsGalleryTileSize,
                 [Keys.WritebackBackupPolicy] = value => IsOneOf(value, "none", "same-folder", "app-local"),
                 [Keys.WritebackConfirmFirst] = IsBool,

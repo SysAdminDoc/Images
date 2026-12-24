@@ -372,6 +372,19 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool PairRawAndJpeg
+    {
+        get => _settings.GetBool(Keys.PairRawAndJpeg, false);
+        set
+        {
+            _settings.SetBool(Keys.PairRawAndJpeg, value);
+            Raise(nameof(PairRawAndJpeg));
+            SetStatus(
+                value ? Strings.SettingsRawJpegPairOnStatus : Strings.SettingsRawJpegPairOffStatus,
+                SettingsStatusToneKind.Success);
+        }
+    }
+
     public bool StopAtEnds
     {
         get => _settings.GetBool(Keys.StopAtEnds, false);
@@ -681,6 +694,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Raise(nameof(SelectedWritebackBackupMode));
         Raise(nameof(SelectedWritebackBackupCap));
         Raise(nameof(SiblingFolderAutoSwitch));
+        Raise(nameof(PairRawAndJpeg));
         Raise(nameof(StopAtEnds));
         Raise(nameof(SelectedSemanticSearchLimit));
         Raise(nameof(ReduceMotion));

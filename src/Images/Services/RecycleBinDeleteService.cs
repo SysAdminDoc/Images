@@ -7,7 +7,7 @@ namespace Images.Services;
 public sealed class RecycleBinDeleteService
 {
     private readonly SettingsService _settings;
-    private readonly Action<string> _sendToRecycleBin;
+    private readonly Action<IReadOnlyList<string>> _sendToRecycleBin;
     private readonly Func<Window?, string, ConfirmDialog.ConfirmationResult> _confirmRecycleBinMove;
     private readonly DuplicateCleanupService _quarantine;
     private readonly RecoveryCenterService _recoveryCenter;
@@ -17,19 +17,35 @@ public sealed class RecycleBinDeleteService
         Action<string>? sendToRecycleBin = null,
         Func<Window?, string, ConfirmDialog.ConfirmationResult>? confirmRecycleBinMove = null,
         DuplicateCleanupService? quarantine = null,
-        RecoveryCenterService? recoveryCenter = null)
+        RecoveryCenterService? recoveryCenter = null,
+        Action<IReadOnlyList<string>>? sendAllToRecycleBin = null)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
-        _sendToRecycleBin = sendToRecycleBin ?? (path => ShellRecycleBin.Send(path));
+        _sendToRecycleBin = sendAllToRecycleBin ?? (sendToRecycleBin is null
+            ? paths => ShellRecycleBin.SendAll(paths)
+            : paths =>
+            {
+                foreach (var path in paths)
+                    sendToRecycleBin(path);
+            });
         _confirmRecycleBinMove = confirmRecycleBinMove ?? ConfirmDialog.ConfirmRecycleBinMove;
         _quarantine = quarantine ?? new DuplicateCleanupService();
         _recoveryCenter = recoveryCenter ?? new RecoveryCenterService();
     }
 
-    public RecycleBinDeleteResult Delete(string path, Window? owner = null)
+    /// <param name="pairedPath">
+    /// The other file of a RAW+JPEG pair. After one confirmation both files and their sidecars go to
+    /// the Recycle Bin in one operation, or to quarantine as one batch that can be restored at once.
+    /// </param>
+    public RecycleBinDeleteResult Delete(string path, Window? owner = null, string? pairedPath = null)
     {
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
             return RecycleBinDeleteResult.Missing();
+
+        string[] images = !string.IsNullOrWhiteSpace(pairedPath) && File.Exists(pairedPath) ? [path, pairedPath] : [path];
+        var fileName = images.Length == 1
+            ? Path.GetFileName(path)
+            : Strings.Format(nameof(Strings.MainRawJpegPairNamesFormat), Path.GetFileName(path), Path.GetFileName(pairedPath));
 
         if (_settings.GetBool(Keys.ConfirmRecycleBinDelete, true))
         {
@@ -43,12 +59,12 @@ public sealed class RecycleBinDeleteService
 
         try
         {
-            _sendToRecycleBin(path);
-            return RecycleBinDeleteResult.Deleted(Path.GetFileName(path));
+            _sendToRecycleBin(images.Length == 1 ? images : [.. images, .. SidecarCompanionFiles.FindPairSidecars(path, images[1])]);
+            return RecycleBinDeleteResult.Deleted(fileName);
         }
         catch (NoRecycleBinException)
         {
-            return MoveToQuarantine(path);
+            return images.Length == 1 ? MoveToQuarantine(path) : MoveToQuarantine(images, fileName);
         }
         catch (OperationCanceledException)
         {
@@ -100,6 +116,40 @@ public sealed class RecycleBinDeleteService
             moved.Sidecars);
         return RecycleBinDeleteResult.Quarantined(fileName, record.Id);
     }
+
+    // Quarantine moves each picture's sidecars along with it. Either both files go, as one batch,
+    // or neither does.
+    private RecycleBinDeleteResult MoveToQuarantine(IReadOnlyList<string> images, string fileName)
+    {
+        DuplicateCleanupQuarantineResult result;
+        try
+        {
+            result = _quarantine.Quarantine(images);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return RecycleBinDeleteResult.QuarantineFailed(fileName, ex.Message);
+        }
+
+        var batchId = Guid.NewGuid().ToString("N");
+        var records = result.Moved
+            .Select(moved => _recoveryCenter.RecordQuarantine(
+                moved.SourcePath,
+                moved.DestinationPath,
+                Strings.DeleteQuarantineRecoveryTitle,
+                Strings.Format(nameof(Strings.DeleteQuarantineRecoveryDetailFormat), Path.GetFileName(moved.SourcePath)),
+                moved.Sidecars,
+                batchId))
+            .ToList();
+        if (records.Count == images.Count)
+            return RecycleBinDeleteResult.Quarantined(fileName, records[0].Id) with { BatchId = batchId };
+
+        if (records.Count > 0)
+            _recoveryCenter.RestoreBatch(batchId);
+        return RecycleBinDeleteResult.QuarantineFailed(
+            fileName,
+            result.Failed.Count > 0 ? result.Failed[0].Error : "Quarantine storage is not available.");
+    }
 }
 
 public enum RecycleBinDeleteStatus
@@ -122,6 +172,9 @@ public readonly record struct RecycleBinDeleteResult(
     string? ErrorMessage = null,
     string? RecoveryRecordId = null)
 {
+    /// <summary>Set when a RAW+JPEG pair went to quarantine: its records restore together.</summary>
+    public string? BatchId { get; init; }
+
     public static RecycleBinDeleteResult Deleted(string fileName) =>
         new(RecycleBinDeleteStatus.Deleted, fileName);
 

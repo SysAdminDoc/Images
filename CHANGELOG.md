@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- A new setting, off by default, shows a RAW file and a JPEG with the same name as one photo, with a RAW+JPEG badge and a button to switch between them. Deleting, moving or renaming that photo acts on both files and their sidecars, and one undo brings them all back.
 - Images now ships the C2PA trust lists, so once the Content Credentials reader is installed it can tell a known signer from an unknown one without going online.
 - A window test that fails or hangs now ends after a time limit and no longer holds up the tests after it.
 - Zooming in past the fitted view shows the photo's real pixels again, so a large photo is sharp at 100% and above instead of showing an enlarged copy of the fitted view.

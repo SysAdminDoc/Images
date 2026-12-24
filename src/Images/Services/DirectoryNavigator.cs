@@ -30,6 +30,11 @@ public sealed class DirectoryNavigator : IDisposable
     private readonly LinkedList<string> _forwardStack = new();
     private bool _navigatingHistory;
 
+    // With pairing on, a RAW file and a JPEG that share a folder and a stem are one entry. The list
+    // holds the file on screen, and this maps it to the other one.
+    private Dictionary<string, string> _pairCompanions = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly string[] PairJpegExtensions = [".jpg", ".jpeg"];
+
     public IReadOnlyList<string> Files => _files;
     public int Count => _files.Count;
     public int CurrentIndex { get; private set; } = -1;
@@ -43,6 +48,7 @@ public sealed class DirectoryNavigator : IDisposable
     public bool LastMoveStoppedAtEnd { get; private set; }
     public bool CanGoBack => _backStack.Count > 0;
     public bool CanGoForward => _forwardStack.Count > 0;
+    public bool PairRawAndJpeg { get; private set; }
 
     public event EventHandler? ListChanged;
 
@@ -105,6 +111,7 @@ public sealed class DirectoryNavigator : IDisposable
         DetachWatcher();
         _folder = null;
         _files = resolved;
+        _pairCompanions = new(StringComparer.OrdinalIgnoreCase);
         CurrentIndex = Math.Clamp(startIndex, 0, _files.Count - 1);
         _backStack.Clear();
         _forwardStack.Clear();
@@ -150,12 +157,14 @@ public sealed class DirectoryNavigator : IDisposable
         var previousPath = CurrentPath;
         var previousFolder = _folder;
         var previousFiles = _files;
+        var previousPairs = _pairCompanions;
         var previousIndex = CurrentIndex;
 
         if (!Rescan(folder) || !TrySetCurrentIndex(full))
         {
             _folder = previousFolder;
             _files = previousFiles;
+            _pairCompanions = previousPairs;
             CurrentIndex = previousIndex;
             RaiseListChanged();
             return false;
@@ -176,6 +185,8 @@ public sealed class DirectoryNavigator : IDisposable
     private bool TrySetCurrentIndex(string full, bool allowFileNameFallback = true)
     {
         var idx = _files.FindIndex(f => string.Equals(f, full, StringComparison.OrdinalIgnoreCase));
+        if (idx < 0)
+            idx = ShowPairMember(full);
         if (idx < 0 && allowFileNameFallback)
         {
             // Fallback match on filename only — handles case where normalization differs on
@@ -352,7 +363,8 @@ public sealed class DirectoryNavigator : IDisposable
         UpdateCurrentPath(currentPath, newPath);
     }
 
-    public void UpdateCurrentPath(string oldPath, string newPath)
+    /// <param name="newCompanionPath">Where the other file of a renamed or moved pair now is.</param>
+    public void UpdateCurrentPath(string oldPath, string newPath, string? newCompanionPath = null)
     {
         if (_files.Count == 0) return;
         if (CurrentIndex >= _files.Count)
@@ -371,7 +383,93 @@ public sealed class DirectoryNavigator : IDisposable
         if (index < 0)
             throw new FileNotFoundException("The renamed source is no longer in the navigator list.", oldFullPath);
 
+        if (_pairCompanions.Remove(_files[index], out var companion))
+            _pairCompanions[fullPath] = newCompanionPath is null ? companion : Path.GetFullPath(newCompanionPath);
         _files[index] = fullPath;
+    }
+
+    /// <summary>Turns RAW+JPEG pairing on or off and rescans the open folder. True when it changed.</summary>
+    public bool SetPairRawAndJpeg(bool enabled)
+    {
+        if (PairRawAndJpeg == enabled) return false;
+
+        PairRawAndJpeg = enabled;
+        Refresh();
+        return true;
+    }
+
+    /// <summary>The other file of the pair <paramref name="path"/> is shown for, or null.</summary>
+    public string? GetPairCompanion(string? path)
+        => path is not null && _pairCompanions.TryGetValue(path, out var companion) ? companion : null;
+
+    /// <summary>
+    /// Puts the other file of the current pair in its place in the list. Returns that file, or null
+    /// when the current file isn't one of a pair.
+    /// </summary>
+    public string? SwitchPairMember()
+    {
+        if (GetPairCompanion(CurrentPath) is not { } companion) return null;
+
+        SwapPairMember(CurrentIndex);
+        return companion;
+    }
+
+    /// <summary>
+    /// Pairs each RAW file with the JPEG that shares its folder and stem, ignoring case. A stem with
+    /// two RAW files or two JPEGs is left alone, since which two belong together can't be told.
+    /// Returns each JPEG with its RAW file.
+    /// </summary>
+    internal static Dictionary<string, string> FindRawJpegPairs(IEnumerable<string> files)
+    {
+        var pairs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var groups = files.GroupBy(
+            file => Path.Combine(Path.GetDirectoryName(file) ?? "", Path.GetFileNameWithoutExtension(file)),
+            StringComparer.OrdinalIgnoreCase);
+        foreach (var group in groups)
+        {
+            var raws = group.Where(file => SupportedImageFormats.IsRawExtension(Path.GetExtension(file))).Take(2).ToList();
+            var jpegs = group.Where(file => PairJpegExtensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase)).Take(2).ToList();
+            if (raws.Count == 1 && jpegs.Count == 1)
+                pairs[jpegs[0]] = raws[0];
+        }
+
+        return pairs;
+    }
+
+    // The JPEG stays in the list and the RAW file goes, so a pair is shown by its JPEG first.
+    private static Dictionary<string, string> CollapsePairs(List<string> files)
+    {
+        var pairs = FindRawJpegPairs(files);
+        if (pairs.Count > 0)
+        {
+            var raws = new HashSet<string>(pairs.Values, StringComparer.OrdinalIgnoreCase);
+            files.RemoveAll(raws.Contains);
+        }
+
+        return pairs;
+    }
+
+    // Shows path in the place of the pair it belongs to. Returns that place, or -1.
+    private int ShowPairMember(string path)
+    {
+        var shown = _pairCompanions
+            .FirstOrDefault(pair => string.Equals(pair.Value, path, StringComparison.OrdinalIgnoreCase))
+            .Key;
+        if (shown is null) return -1;
+
+        var index = _files.FindIndex(f => string.Equals(f, shown, StringComparison.OrdinalIgnoreCase));
+        if (index >= 0)
+            SwapPairMember(index);
+        return index;
+    }
+
+    private void SwapPairMember(int index)
+    {
+        var shown = _files[index];
+        var companion = _pairCompanions[shown];
+        _pairCompanions.Remove(shown);
+        _pairCompanions[companion] = shown;
+        _files[index] = companion;
     }
 
     public void RemoveCurrent()
@@ -397,6 +495,7 @@ public sealed class DirectoryNavigator : IDisposable
     private void RemoveAt(int index)
     {
         if (index < 0 || index >= _files.Count) return;
+        _pairCompanions.Remove(_files[index]);
         _files.RemoveAt(index);
         if (_files.Count == 0) { CurrentIndex = -1; return; }
         if (CurrentIndex > index) CurrentIndex--;
@@ -413,6 +512,7 @@ public sealed class DirectoryNavigator : IDisposable
         if (!Directory.Exists(folder))
         {
             _files = new List<string>();
+            _pairCompanions = new(StringComparer.OrdinalIgnoreCase);
             CurrentIndex = -1;
             return true;
         }
@@ -433,6 +533,7 @@ public sealed class DirectoryNavigator : IDisposable
         }
 
         SortFiles(found);
+        _pairCompanions = PairRawAndJpeg ? CollapsePairs(found) : new(StringComparer.OrdinalIgnoreCase);
         _files = found;
         CurrentIndex = ClampIndex(CurrentIndex);
         return true;
@@ -590,6 +691,8 @@ public sealed class DirectoryNavigator : IDisposable
         if (keep is not null)
         {
             var idx = _files.FindIndex(f => string.Equals(f, keep, StringComparison.OrdinalIgnoreCase));
+            if (idx < 0)
+                idx = ShowPairMember(keep);
             CurrentIndex = idx >= 0 ? idx : ClampIndex(CurrentIndex);
             return;
         }

@@ -223,6 +223,29 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Margin="0,0,18,0">
+                                        <TextBlock Text="{x:Static loc:Strings.SettingsRawJpegPairTitle}"
+                                                   Style="{StaticResource Text.Body}"
+                                                   FontWeight="SemiBold" />
+                                        <TextBlock Text="{x:Static loc:Strings.SettingsRawJpegPairDescription}"
+                                                   Style="{StaticResource Text.Hint}"
+                                                   Margin="0,3,0,0"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1"
+                                              VerticalAlignment="Center"
+                                              IsChecked="{Binding PairRawAndJpeg}"
+                                              AutomationProperties.Name="{x:Static loc:Strings.SettingsRawJpegPairTitle}"
+                                              AutomationProperties.HelpText="{x:Static loc:Strings.SettingsRawJpegPairDescription}" />
+                                </Grid>
+
+                                <Border Style="{StaticResource SettingsDivider}" />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,18,0">
                                         <TextBlock Text="{x:Static loc:Strings.SettingsStopAtEndsTitle}"
                                                    Style="{StaticResource Text.Body}"
                                                    FontWeight="SemiBold" />

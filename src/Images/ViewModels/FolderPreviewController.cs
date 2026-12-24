@@ -43,7 +43,8 @@ public sealed class FolderPreviewController : IDisposable
 
     public event EventHandler? StateChanged;
 
-    public void Refresh(IReadOnlyList<string> files, int currentIndex)
+    /// <param name="isRawJpegPair">Says which files stand for a RAW+JPEG pair, so their tiles carry the badge.</param>
+    public void Refresh(IReadOnlyList<string> files, int currentIndex, Func<string, bool>? isRawJpegPair = null)
     {
         if (CanUpdateCurrentItemInPlace(files))
         {
@@ -75,7 +76,8 @@ public sealed class FolderPreviewController : IDisposable
                 Path.GetFileName(files[index]),
                 index + 1,
                 count,
-                index == currentIndex);
+                index == currentIndex,
+                isRawJpegPair?.Invoke(files[index]) == true);
 
             Items.Add(item);
             if (ShouldPreloadThumbnail(count, currentIndex, index))
@@ -317,21 +319,29 @@ public sealed class FolderPreviewItem : ObservableObject
     private readonly int _count;
     private bool _isCurrent;
 
-    public FolderPreviewItem(string path, string fileName, int position, int count, bool isCurrent)
+    public FolderPreviewItem(string path, string fileName, int position, int count, bool isCurrent, bool isRawJpegPair = false)
     {
         Path = path;
         FileName = fileName;
         _position = position;
         _count = count;
         _isCurrent = isCurrent;
+        IsRawJpegPair = isRawJpegPair;
     }
 
     public string Path { get; }
     public string FileName { get; }
     public string PositionText => $"{_position} / {_count}";
 
+    /// <summary>The tile stands for a RAW file and a JPEG shown as one photo.</summary>
+    public bool IsRawJpegPair { get; }
+
     /// <summary>What a screen reader calls the tile, such as "IMG_0412.jpg, 12 of 340".</summary>
-    public string AccessibleName => Strings.Format(nameof(Strings.MainPreviewTileNameFormat), FileName, _position, _count);
+    public string AccessibleName => Strings.Format(
+        IsRawJpegPair ? nameof(Strings.MainPreviewTilePairNameFormat) : nameof(Strings.MainPreviewTileNameFormat),
+        FileName,
+        _position,
+        _count);
 
     public override string ToString() => AccessibleName;
 

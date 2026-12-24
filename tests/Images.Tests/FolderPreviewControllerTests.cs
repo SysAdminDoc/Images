@@ -55,6 +55,28 @@ public sealed class FolderPreviewControllerTests
     }
 
     [Fact]
+    public void Refresh_MarksTheTilesOfRawJpegPairs_AndNamesThePairForScreenReaders()
+    {
+        RunOnSta(() =>
+        {
+            var thumbnail = CreateThumbnail();
+            using var controller = new FolderPreviewController(
+                Dispatcher.CurrentDispatcher,
+                isDisposed: () => false,
+                loadThumbnail: (_, _) => thumbnail);
+
+            controller.Refresh(
+                new[] { @"C:\photos\IMG_1.jpg", @"C:\photos\IMG_2.jpg" },
+                currentIndex: 0,
+                isRawJpegPair: path => path.EndsWith("IMG_1.jpg", StringComparison.OrdinalIgnoreCase));
+
+            Assert.Equal([true, false], controller.Items.Select(item => item.IsRawJpegPair));
+            Assert.Equal("IMG_1.jpg, RAW+JPEG, 1 of 2", controller.Items[0].AccessibleName);
+            Assert.Equal("IMG_2.jpg, 2 of 2", controller.Items[1].AccessibleName);
+        });
+    }
+
+    [Fact]
     public void Refresh_WhenPreviousLoadFinishesLate_IgnoresSupersededThumbnail()
     {
         RunOnSta(() =>

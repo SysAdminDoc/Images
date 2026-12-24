@@ -75,6 +75,27 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
+    public void RawJpegPairing_DefaultsOffAndPersistsBothWays()
+    {
+        using var temp = TestDirectory.Create();
+        var settings = new SettingsService(Path.Combine(temp.Path, "settings.db"));
+        var viewModel = new SettingsViewModel(settings);
+
+        Assert.False(viewModel.PairRawAndJpeg);
+
+        viewModel.PairRawAndJpeg = true;
+
+        Assert.True(settings.GetBool(Keys.PairRawAndJpeg, false));
+        Assert.True(new SettingsViewModel(settings).PairRawAndJpeg);
+        Assert.Equal(Strings.SettingsRawJpegPairOnStatus, viewModel.SettingsStatusText);
+
+        viewModel.PairRawAndJpeg = false;
+
+        Assert.False(settings.GetBool(Keys.PairRawAndJpeg, true));
+        Assert.Equal(Strings.SettingsRawJpegPairOffStatus, viewModel.SettingsStatusText);
+    }
+
+    [Fact]
     public void LoupeMagnification_DefaultsTo2xAndPersistsSelection()
     {
         using var temp = TestDirectory.Create();

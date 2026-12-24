@@ -1200,6 +1200,135 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
+    public void RawJpegPair_IsOffByDefault_SoBothFilesAreListed()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var (jpeg, _) = WriteRawJpegPair(temp.Path, "IMG_1");
+            using var viewModel = new MainViewModel(CreateSettings(temp));
+
+            viewModel.OpenFile(jpeg);
+
+            Assert.False(viewModel.IsRawJpegPair);
+            Assert.False(viewModel.SwitchRawJpegPairCommand.CanExecute(null));
+            Assert.Equal("2 / 2", viewModel.PositionText);
+        });
+    }
+
+    [Fact]
+    public void RawJpegPair_ShowsTheBadge_SwitchesInPlace_AndDeletesBothFilesWithTheirSidecarInOneSend()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var (jpeg, raw) = WriteRawJpegPair(temp.Path, "IMG_1");
+            var sidecar = Path.Combine(temp.Path, "IMG_1.xmp");
+            File.WriteAllText(sidecar, "raw-sidecar");
+            var other = WritePng(temp.Path, "z.png");
+            var settings = CreateSettings(temp);
+            settings.SetBool(Keys.PairRawAndJpeg, true);
+            settings.SetBool(Keys.ConfirmRecycleBinDelete, false);
+            var sends = new List<IReadOnlyList<string>>();
+            using var viewModel = new MainViewModel(
+                settings,
+                recycleBinDelete: new RecycleBinDeleteService(settings, sendAllToRecycleBin: paths => sends.Add([.. paths])));
+
+            viewModel.OpenFile(jpeg);
+            PumpUntil(() => !viewModel.IsOperationBusy, timeoutSeconds: 15);
+
+            Assert.True(viewModel.IsRawJpegPair);
+            Assert.Equal(raw, viewModel.RawJpegPairCompanionPath);
+            Assert.Equal("Show RAW", viewModel.RawJpegPairSwitchText);
+            Assert.Equal("1 / 2", viewModel.PositionText);
+            Assert.Equal([true, false], viewModel.FolderPreviewItems.Select(item => item.IsRawJpegPair));
+
+            viewModel.SwitchRawJpegPairCommand.Execute(null);
+            PumpUntil(() => !viewModel.IsOperationBusy && viewModel.CurrentPath == raw, timeoutSeconds: 15);
+
+            Assert.Equal(jpeg, viewModel.RawJpegPairCompanionPath);
+            Assert.Equal("Show JPEG", viewModel.RawJpegPairSwitchText);
+            Assert.Equal("1 / 2", viewModel.PositionText);
+
+            viewModel.DeleteCommand.Execute(null);
+
+            Assert.Equal([raw, jpeg, sidecar], Assert.Single(sends));
+            Assert.Equal(other, viewModel.CurrentPath);
+            Assert.Equal("Sent to Recycle Bin: IMG_1.cr2 and IMG_1.jpg", viewModel.ToastMessage);
+        });
+    }
+
+    [Fact]
+    public void RawJpegPair_RenamingIt_RenamesBothFiles_AndOneUndoRevertsBoth()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var (jpeg, raw) = WriteRawJpegPair(temp.Path, "IMG_1");
+            var settings = CreateSettings(temp);
+            settings.SetBool(Keys.PairRawAndJpeg, true);
+            using var viewModel = new MainViewModel(settings);
+            viewModel.OpenFile(jpeg);
+            PumpUntil(() => !viewModel.IsOperationBusy, timeoutSeconds: 15);
+
+            viewModel.EditableStem = "Beach";
+            viewModel.FlushPendingRename();
+
+            var renamedRaw = Path.Combine(temp.Path, "Beach.cr2");
+            Assert.Equal(Path.Combine(temp.Path, "Beach.jpg"), viewModel.CurrentPath);
+            Assert.True(File.Exists(renamedRaw));
+            Assert.False(File.Exists(raw));
+            Assert.Equal(renamedRaw, viewModel.RawJpegPairCompanionPath);
+            Assert.Equal("Renamed → Beach.jpg and Beach.cr2", viewModel.ToastMessage);
+
+            viewModel.UndoRenameCommand.Execute(Assert.Single(viewModel.RecentRenames));
+
+            Assert.Equal(jpeg, viewModel.CurrentPath);
+            Assert.True(File.Exists(raw));
+            Assert.Equal(raw, viewModel.RawJpegPairCompanionPath);
+            Assert.Empty(viewModel.RecentRenames);
+            Assert.Equal("Reverted to IMG_1.jpg and IMG_1.cr2", viewModel.ToastMessage);
+        });
+    }
+
+    [Fact]
+    public void RawJpegPair_MovingIt_MovesBothFiles_AndTheToastUndoPutsBothBack()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var destination = Directory.CreateDirectory(Path.Combine(temp.Path, "destination")).FullName;
+            var (jpeg, raw) = WriteRawJpegPair(temp.Path, "IMG_1");
+            var settings = CreateSettings(temp);
+            settings.SetBool(Keys.PairRawAndJpeg, true);
+            using var viewModel = new MainViewModel(settings);
+            viewModel.OpenFile(jpeg);
+            PumpUntil(() => !viewModel.IsOperationBusy, timeoutSeconds: 15);
+
+            viewModel.MoveToFolderCommand.Execute(destination);
+            var moved = Path.Combine(destination, "IMG_1.jpg");
+            PumpUntil(
+                () => !viewModel.IsOperationBusy && string.Equals(viewModel.CurrentPath, moved, StringComparison.OrdinalIgnoreCase),
+                timeoutSeconds: 15);
+
+            Assert.False(File.Exists(jpeg));
+            Assert.False(File.Exists(raw));
+            Assert.True(File.Exists(Path.Combine(destination, "IMG_1.cr2")));
+            Assert.True(viewModel.IsRawJpegPair);
+            Assert.Equal("Moved to destination\\IMG_1.jpg", viewModel.ToastMessage);
+            Assert.True(viewModel.HasToastUndo);
+
+            viewModel.ToastUndoCommand.Execute(null);
+            PumpUntil(() => viewModel.ToastMessage == "Moved IMG_1.jpg and IMG_1.cr2 back", timeoutSeconds: 15);
+
+            Assert.True(File.Exists(jpeg));
+            Assert.True(File.Exists(raw));
+            Assert.Empty(Directory.GetFiles(destination));
+            Assert.Equal(jpeg, viewModel.CurrentPath);
+        });
+    }
+
+    [Fact]
     public void FlushPendingRename_WhenExtensionUnsupported_DoesNotMoveSource()
     {
         RunOnSta(() =>
@@ -2493,6 +2622,20 @@ public sealed class MainViewModelStateTests
         using var stream = File.Create(path);
         encoder.Save(stream);
         return path;
+    }
+
+    // The pairing goes by name, so the RAW file holds no picture.
+    private static (string Jpeg, string Raw) WriteRawJpegPair(string folder, string stem)
+    {
+        var jpeg = Path.Combine(folder, stem + ".jpg");
+        var encoder = new JpegBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(CreateBitmap()));
+        using (var stream = File.Create(jpeg))
+            encoder.Save(stream);
+
+        var raw = Path.Combine(folder, stem + ".cr2");
+        File.WriteAllText(raw, "raw");
+        return (jpeg, raw);
     }
 
     private static (int Width, int Height) ReadImageSize(string path)

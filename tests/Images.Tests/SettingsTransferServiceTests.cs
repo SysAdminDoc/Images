@@ -81,6 +81,28 @@ public sealed class SettingsTransferServiceTests
     }
 
     [Fact]
+    public void RawJpegPairing_TravelsWithExportAndImport()
+    {
+        using var temp = TestDirectory.Create();
+        var source = CreateSettings(Directory.CreateDirectory(Path.Combine(temp.Path, "source")).FullName);
+        var target = CreateSettings(Directory.CreateDirectory(Path.Combine(temp.Path, "target")).FullName);
+        source.SetBool(Keys.PairRawAndJpeg, true);
+        var path = Path.Combine(temp.Path, "images-settings.json");
+
+        new SettingsTransferService(source).Export(path);
+        var service = new SettingsTransferService(target);
+        service.ApplyImport(service.PreviewImport(path));
+
+        Assert.True(SettingsTransferService.IsPortableSetting(Keys.PairRawAndJpeg));
+        Assert.True(target.GetBool(Keys.PairRawAndJpeg, false));
+        File.WriteAllText(path, File.ReadAllText(path).Replace(
+            $"\"{Keys.PairRawAndJpeg}\": \"true\"",
+            $"\"{Keys.PairRawAndJpeg}\": \"sometimes\"",
+            StringComparison.Ordinal));
+        Assert.Throws<InvalidDataException>(() => service.PreviewImport(path));
+    }
+
+    [Fact]
     public void DuplicateKeepRules_AreCarriedOverAndDamagedOnesAreRejected()
     {
         using var temp = TestDirectory.Create();

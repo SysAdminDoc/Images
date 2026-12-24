@@ -555,6 +555,10 @@ public static class Strings
     public static string SettingsSiblingFolderDescription => Get(nameof(SettingsSiblingFolderDescription));
     public static string SettingsSiblingFolderOnStatus => Get(nameof(SettingsSiblingFolderOnStatus));
     public static string SettingsSiblingFolderOffStatus => Get(nameof(SettingsSiblingFolderOffStatus));
+    public static string SettingsRawJpegPairTitle => Get(nameof(SettingsRawJpegPairTitle));
+    public static string SettingsRawJpegPairDescription => Get(nameof(SettingsRawJpegPairDescription));
+    public static string SettingsRawJpegPairOnStatus => Get(nameof(SettingsRawJpegPairOnStatus));
+    public static string SettingsRawJpegPairOffStatus => Get(nameof(SettingsRawJpegPairOffStatus));
     public static string SettingsReduceMotionOnStatus => Get(nameof(SettingsReduceMotionOnStatus));
     public static string SettingsReduceMotionOffStatus => Get(nameof(SettingsReduceMotionOffStatus));
     public static string SettingsHighContrastOnStatus => Get(nameof(SettingsHighContrastOnStatus));
@@ -1406,6 +1410,10 @@ public static class Strings
     public static string MainRenameOpenImage => Get(nameof(MainRenameOpenImage));
     public static string MainExtensionUnlockedHelp => Get(nameof(MainExtensionUnlockedHelp));
     public static string MainExtensionLockedHelp => Get(nameof(MainExtensionLockedHelp));
+    public static string MainUiRawJpegPairBadge => Get(nameof(MainUiRawJpegPairBadge));
+    public static string MainUiRawJpegPairShowRaw => Get(nameof(MainUiRawJpegPairShowRaw));
+    public static string MainUiRawJpegPairShowJpeg => Get(nameof(MainUiRawJpegPairShowJpeg));
+    public static string MainUiRawJpegPairHelp => Get(nameof(MainUiRawJpegPairHelp));
     public static string MainRenameUnsupportedExt => Get(nameof(MainRenameUnsupportedExt));
     public static string MainRenameUndoFailed => Get(nameof(MainRenameUndoFailed));
     public static string MainRenameUndoFileChangedFormat => Get(nameof(MainRenameUndoFileChangedFormat));
@@ -1419,6 +1427,7 @@ public static class Strings
     public static string MainSecondaryThumbnailFailure => Get(nameof(MainSecondaryThumbnailFailure));
     public static string MainPreviewTileFailedName => Get(nameof(MainPreviewTileFailedName));
     public static string MainPreviewTileNameFormat => Get(nameof(MainPreviewTileNameFormat));
+    public static string MainPreviewTilePairNameFormat => Get(nameof(MainPreviewTilePairNameFormat));
     public static string MainPreviewTileHeldFormat => Get(nameof(MainPreviewTileHeldFormat));
     public static string MainPreviewTileFailedStatus => Get(nameof(MainPreviewTileFailedStatus));
     public static string MainSecondaryFileTypeNotSupported => Get(nameof(MainSecondaryFileTypeNotSupported));
@@ -1528,6 +1537,9 @@ public static class Strings
     public static string MainToastDeleteQuarantineFailedFormat => Get(nameof(MainToastDeleteQuarantineFailedFormat));
     public static string MainToastDeleteUndoneFormat => Get(nameof(MainToastDeleteUndoneFormat));
     public static string MainToastDeleteUndoFailedFormat => Get(nameof(MainToastDeleteUndoFailedFormat));
+    public static string MainRawJpegPairNamesFormat => Get(nameof(MainRawJpegPairNamesFormat));
+    public static string MainToastPairMoveUndoneFormat => Get(nameof(MainToastPairMoveUndoneFormat));
+    public static string MainToastPairMoveUndoFailedFormat => Get(nameof(MainToastPairMoveUndoFailedFormat));
     public static string MainToastRotationFailed => Get(nameof(MainToastRotationFailed));
     public static string MainToastExportFailed => Get(nameof(MainToastExportFailed));
     public static string MainToastFrameDragFailed => Get(nameof(MainToastFrameDragFailed));
@@ -1584,6 +1596,7 @@ public static class Strings
     public static string MainOpOpeningFile => Get(nameof(MainOpOpeningFile));
     public static string MainOpOpeningArchive => Get(nameof(MainOpOpeningArchive));
     public static string MainOpLoadingNext => Get(nameof(MainOpLoadingNext));
+    public static string MainOpSwitchingPairMember => Get(nameof(MainOpSwitchingPairMember));
     public static string MainOpLoadingPrev => Get(nameof(MainOpLoadingPrev));
     public static string MainOpLoadingFirst => Get(nameof(MainOpLoadingFirst));
     public static string MainOpLoadingLast => Get(nameof(MainOpLoadingLast));

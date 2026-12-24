@@ -183,12 +183,14 @@ public sealed class RecoveryCenterService
     public string CleanupRulesText =>
         "Recovery records are stored in app-local JSONL. Quarantined files are kept in app-local quarantine storage; Images does not auto-purge them. Changes to a file can be undone when a copy was kept first (Settings, Keep a copy before changing a file). Recycle Bin actions are restored from the Recycle Bin.";
 
+    /// <summary>Records with the same <paramref name="batchId"/> can be undone together.</summary>
     public RecoveryActionRecord RecordMove(
         string sourcePath,
         string destinationPath,
         string title,
         string description,
-        IEnumerable<RecoverySidecarMove>? sidecars = null)
+        IEnumerable<RecoverySidecarMove>? sidecars = null,
+        string? batchId = null)
         => AppendNew(
             RecoveryOperationKind.Move,
             sourcePath,
@@ -197,7 +199,8 @@ public sealed class RecoveryCenterService
             description,
             isRestorable: true,
             restoreHint: "Moves can be restored while the destination file still exists.",
-            sidecars);
+            sidecars,
+            batchId: batchId);
 
     public RecoveryActionRecord RecordRename(
         string sourcePath,
@@ -220,7 +223,8 @@ public sealed class RecoveryCenterService
         string destinationPath,
         string title,
         string description,
-        IEnumerable<RecoverySidecarMove>? sidecars = null)
+        IEnumerable<RecoverySidecarMove>? sidecars = null,
+        string? batchId = null)
         => AppendNew(
             RecoveryOperationKind.Rename,
             sourcePath,
@@ -230,7 +234,8 @@ public sealed class RecoveryCenterService
             isRestorable: true,
             restoreHint: "Renames can be restored while the renamed file still exists.",
             sidecars,
-            requirePersistence: true);
+            requirePersistence: true,
+            batchId: batchId);
 
     public RecoveryActionRecord RecordPartialRename(
         string sourcePath,

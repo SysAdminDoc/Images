@@ -1989,6 +1989,18 @@ Details written to:
   <data name="SettingsSiblingFolderOffStatus" xml:space="preserve">
     <value>[!!!!!!!!!!!! Sibling folder auto-switch disabled. Navigation wraps within the current folder. !!!!!!!!!!!!]</value>
   </data>
+  <data name="SettingsRawJpegPairTitle" xml:space="preserve">
+    <value>[!!!!!!! Treat RAW+JPEG as one photo !!!!!!!]</value>
+  </data>
+  <data name="SettingsRawJpegPairDescription" xml:space="preserve">
+    <value>[!!!!!!!!!!!! A RAW file and a JPEG with the same name in one folder show as one photo. Delete, move and rename act on both files and their sidecars. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsRawJpegPairOnStatus" xml:space="preserve">
+    <value>[!!!!!!!!! RAW+JPEG pairs show as one photo. !!!!!!!!!]</value>
+  </data>
+  <data name="SettingsRawJpegPairOffStatus" xml:space="preserve">
+    <value>[!!!!!!!!! RAW and JPEG files show separately. !!!!!!!!!]</value>
+  </data>
   <data name="SettingsStopAtEndsTitle" xml:space="preserve">
     <value>[!!!!!!! Stop at first and last image !!!!!!!]</value>
   </data>
@@ -4383,6 +4395,18 @@ Details written to:
   <data name="MainExtensionLockedHelp" xml:space="preserve">
     <value>[!!!!!!!!!!!! Unlock only if you need to rename the file extension. !!!!!!!!!!!!]</value>
   </data>
+  <data name="MainUiRawJpegPairBadge" xml:space="preserve">
+    <value>[!! RAW+JPEG !!]</value>
+  </data>
+  <data name="MainUiRawJpegPairShowRaw" xml:space="preserve">
+    <value>[!! Show RAW !!]</value>
+  </data>
+  <data name="MainUiRawJpegPairShowJpeg" xml:space="preserve">
+    <value>[!!! Show JPEG !!!]</value>
+  </data>
+  <data name="MainUiRawJpegPairHelp" xml:space="preserve">
+    <value>[!!!!!!!!!!!! This photo is a RAW file and a JPEG. Delete, move and rename act on both. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MainRenameUnsupportedExt" xml:space="preserve">
     <value>[!!!!!!!!! Choose a supported Images extension !!!!!!!!!]</value>
   </data>
@@ -4421,6 +4445,9 @@ Details written to:
   </data>
   <data name="MainPreviewTileNameFormat" xml:space="preserve">
     <value>[!!!!!! {0}, {1} of {2} !!!!!!]</value>
+  </data>
+  <data name="MainPreviewTilePairNameFormat" xml:space="preserve">
+    <value>[!!!!!!! {0}, RAW+JPEG, {1} of {2} !!!!!!!]</value>
   </data>
   <data name="MainPreviewTileHeldFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!!! {0}, preview appears after you open it !!!!!!!!!!!!!]</value>
@@ -4814,6 +4841,9 @@ Details written to:
   </data>
   <data name="MainOpLoadingNext" xml:space="preserve">
     <value>[!!!!! Loading next image !!!!!]</value>
+  </data>
+  <data name="MainOpSwitchingPairMember" xml:space="preserve">
+    <value>[!!!!!!!! Switching between RAW and JPEG !!!!!!!!]</value>
   </data>
   <data name="MainOpLoadingPrev" xml:space="preserve">
     <value>[!!!!!! Loading previous image !!!!!!]</value>
@@ -6552,6 +6582,15 @@ Details written to:
   </data>
   <data name="MainToastDeleteUndoFailedFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!!!!!!!!!!! Could not restore {0}. It is still in quarantine, and Recovery Center can try again. !!!!!!!!!!!!!!!!!!!!!]</value>
+  </data>
+  <data name="MainRawJpegPairNamesFormat" xml:space="preserve">
+    <value>[!!! {0} and {1} !!!]</value>
+  </data>
+  <data name="MainToastPairMoveUndoneFormat" xml:space="preserve">
+    <value>[!!!! Moved {0} back !!!!]</value>
+  </data>
+  <data name="MainToastPairMoveUndoFailedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Could not move {0} back. Recovery Center can try again. !!!!!!!!!!!!]</value>
   </data>
   <data name="MainToastRotationFailed" xml:space="preserve">
     <value>[!!!!!!!! Rotation could not be applied !!!!!!!!]</value>
