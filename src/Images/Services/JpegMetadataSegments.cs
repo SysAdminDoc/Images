@@ -105,14 +105,14 @@ internal static class JpegMetadataSegments
             .ToList();
 
     /// <summary>Updates the file in place, through a temporary file next to it.</summary>
-    internal static void Refresh(string path, int width, int height, bool turnedUpright)
+    internal static void Refresh(string path, int width, int height, bool turnedUpright, RegionMap? regions = null)
     {
         var rewrittenPath = path + ".metadata";
         try
         {
             using (var source = File.OpenRead(path))
             using (var destination = new FileStream(rewrittenPath, FileMode.CreateNew, FileAccess.Write))
-                Refresh(source, destination, (uint)width, (uint)height, turnedUpright);
+                Refresh(source, destination, (uint)width, (uint)height, turnedUpright, regions);
 
             File.Move(rewrittenPath, path, overwrite: true);
         }
@@ -154,7 +154,7 @@ internal static class JpegMetadataSegments
         return JpegMcuSize.Conservative420;
     }
 
-    internal static void Refresh(Stream source, Stream destination, uint width, uint height, bool turnedUpright)
+    internal static void Refresh(Stream source, Stream destination, uint width, uint height, bool turnedUpright, RegionMap? regions = null)
     {
         var segments = ReadSegmentsBeforePicture(source);
         segments.RemoveAll(segment => !IsKept(segment));
@@ -162,7 +162,7 @@ internal static class JpegMetadataSegments
             EditedMetadata.ErasePictures(segment.Payload);
         RefreshExif(segments, width, height, turnedUpright);
         RefreshPhotoshop(segments);
-        RefreshXmp(segments, width, height, turnedUpright);
+        RefreshXmp(segments, width, height, turnedUpright, regions);
 
         destination.Write([0xFF, 0xD8]);
         Span<byte> header = stackalloc byte[4];
@@ -264,13 +264,13 @@ internal static class JpegMetadataSegments
             Replace(segments, parts, Split(App13, kept, _ => Photoshop.ToArray(), Photoshop.Length));
     }
 
-    private static void RefreshXmp(List<Segment> segments, uint width, uint height, bool turnedUpright)
+    private static void RefreshXmp(List<Segment> segments, uint width, uint height, bool turnedUpright, RegionMap? regions)
     {
         var newNames = new Dictionary<string, string>();
         foreach (var parts in segments.Where(segment => segment.Is(App1, ExtendedXmp)).GroupBy(ExtendedXmpName).ToList())
         {
             var packet = JoinExtendedXmp(parts);
-            var refreshed = packet is null ? null : EditedMetadata.RefreshXmp(packet, width, height, turnedUpright);
+            var refreshed = packet is null ? null : EditedMetadata.RefreshXmp(packet, width, height, turnedUpright, regions);
             if (refreshed is null)
             {
                 Replace(segments, parts, []);
@@ -293,7 +293,7 @@ internal static class JpegMetadataSegments
                     Encoding.ASCII.GetBytes(newName).CopyTo(packet, at);
             }
 
-            var refreshed = EditedMetadata.RefreshXmp(packet, width, height, turnedUpright);
+            var refreshed = EditedMetadata.RefreshXmp(packet, width, height, turnedUpright, regions);
             if (refreshed?.Length > MaxPayloadBytes - Xmp.Length)
                 refreshed = EditedMetadata.ContainsEncodedPicture(packet) ? null : packet;
             Replace(segments, [segment], refreshed is null ? [] : [new Segment(App1, [.. Xmp, .. refreshed])]);

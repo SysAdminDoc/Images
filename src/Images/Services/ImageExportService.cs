@@ -204,8 +204,8 @@ public static class ImageExportService
             normalizedSourcePath,
             pageIndex > 0 ? new MagickReadSettings { FrameIndex = (uint)pageIndex, FrameCount = 1 } : null);
         CodecMetadata.Restore(normalizedSourcePath, [image], pageIndex);
-        NonDestructiveEditService.ApplyOperations(image, operations);
-        PrepareForWrite(image, target.Format, 92);
+        var regions = NonDestructiveEditService.ApplyOperations(image, operations);
+        PrepareForWrite(image, target.Format, 92, regions);
 
         WriteAtomically(target.Path, image);
         return target.Path;
@@ -322,8 +322,10 @@ public static class ImageExportService
         }
 
         JpegTranWriteResult losslessJpegTransform;
+        int sourceOrientation;
         using (var header = MagickSafeReader.Ping(normalizedSourcePath))
         {
+            sourceOrientation = (int)header.Orientation;
             losslessJpegTransform = TryOverwriteLosslessJpegTransform(
                 normalizedSourcePath,
                 operations,
@@ -336,19 +338,23 @@ public static class ImageExportService
         if (losslessJpegTransform.Attempted)
         {
             if (losslessJpegTransform.Applied)
+            {
+                XmpRegions.MoveInSidecar(normalizedSourcePath, losslessJpegTransform.Regions, sourceOrientation: 1);
                 return normalizedSourcePath;
+            }
 
             throw new InvalidOperationException(losslessJpegTransform.Message);
         }
 
         using var image = MagickSafeReader.Read(normalizedSourcePath);
         CodecMetadata.Restore(normalizedSourcePath, [image]);
-        NonDestructiveEditService.ApplyOperations(image, operations);
+        var regions = NonDestructiveEditService.ApplyOperations(image, operations);
         var isLosslessWebP = format.Value == MagickFormat.WebP && image.Quality >= 100;
-        PrepareForWrite(image, format.Value, isLosslessWebP ? 100u : 92u);
+        PrepareForWrite(image, format.Value, isLosslessWebP ? 100u : 92u, regions);
         InPlaceImageFile.KeepCompression([image]);
 
         WriteAtomically(normalizedSourcePath, image);
+        XmpRegions.MoveInSidecar(normalizedSourcePath, regions, sourceOrientation);
         File.SetLastWriteTimeUtc(normalizedSourcePath, DateTime.UtcNow);
         return normalizedSourcePath;
     }
@@ -371,10 +377,12 @@ public static class ImageExportService
         if (layout == FrameLayout.Animation)
             MagickSafeReader.Coalesce(frames);
 
+        RegionMap? firstFrame = null;
         foreach (var frame in frames)
         {
-            NonDestructiveEditService.ApplyOperations((MagickImage)frame, operations);
-            EditedMetadata.Refresh(frame);
+            var regions = NonDestructiveEditService.ApplyOperations((MagickImage)frame, operations);
+            firstFrame ??= regions;
+            EditedMetadata.Refresh(frame, regions);
         }
 
         // Not OptimizePlus(): it merges frames that look the same, which changes the count.
@@ -384,6 +392,7 @@ public static class ImageExportService
         InPlaceImageFile.KeepCompression(frames);
         WriteAtomically(path, stream => InPlaceImageFile.Write(frames, stream));
         File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+        XmpRegions.MoveInSidecar(path, firstFrame, sourceOrientation: 0);
     }
 
     private static void OptimizeGif(MagickImageCollection frames)
@@ -671,9 +680,9 @@ public static class ImageExportService
         }
     }
 
-    private static void PrepareForWrite(MagickImage image, MagickFormat format, uint quality)
+    private static void PrepareForWrite(MagickImage image, MagickFormat format, uint quality, RegionMap? regions = null)
     {
-        EditedMetadata.Refresh(image);
+        EditedMetadata.Refresh(image, regions);
         image.Format = format;
         image.Quality = quality;
 

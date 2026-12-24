@@ -546,6 +546,8 @@ public sealed class RecoveryCenterService
             temporaryPath = Path.Combine(folder, $".images-{Guid.NewGuid():N}{Path.GetExtension(targetPath)}.tmp");
             File.Copy(record.CurrentPath, temporaryPath);
             File.Move(temporaryPath, targetPath, overwrite: true);
+            if (File.Exists(record.CurrentPath + ".xmp"))
+                File.Copy(record.CurrentPath + ".xmp", targetPath + ".xmp", overwrite: true);
 
             var restored = record with
             {

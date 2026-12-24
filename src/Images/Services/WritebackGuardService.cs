@@ -94,6 +94,9 @@ public static class WritebackGuardService
             if (dir is not null) Directory.CreateDirectory(dir);
 
             File.Copy(sourcePath, backupPath, overwrite: false);
+            // The photo's own sidecar too: an edit moves the face regions saved in it.
+            if (File.Exists(sourcePath + ".xmp"))
+                File.Copy(sourcePath + ".xmp", backupPath + ".xmp", overwrite: true);
             _log.LogInformation("writeback-guard: backed up {Source} to {Backup}", sourcePath, backupPath);
             return backupPath;
         }

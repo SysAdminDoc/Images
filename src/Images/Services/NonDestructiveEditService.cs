@@ -273,8 +273,10 @@ public sealed class NonDestructiveEditService
         }
     }
 
-    internal static void ApplyOperations(MagickImage image, IEnumerable<EditOperation> operations)
+    /// <summary>Returns where the edit moved the picture's points, for saved face and object regions.</summary>
+    internal static RegionMap ApplyOperations(MagickImage image, IEnumerable<EditOperation> operations)
     {
+        var regions = RegionMap.Start((int)image.Width, (int)image.Height);
         foreach (var operation in operations)
         {
             if (!operation.Enabled)
@@ -283,10 +285,12 @@ public sealed class NonDestructiveEditService
             switch (NormalizeKind(operation.Kind))
             {
                 case "crop":
-                    ApplyCrop(image, operation.Parameters);
+                    var (cropX, cropY) = ApplyCrop(image, operation.Parameters);
+                    regions.Crop(cropX, cropY, (int)image.Width, (int)image.Height);
                     break;
                 case "resize":
                     ApplyResize(image, operation.Parameters);
+                    regions.Resize((int)image.Width, (int)image.Height);
                     break;
                 case "adjust":
                     ImageAdjustmentService.Apply(image, ImageAdjustmentService.FromParameters(operation.Parameters));
@@ -304,6 +308,7 @@ public sealed class NonDestructiveEditService
                     PerspectiveCorrectionService.Apply(
                         image,
                         PerspectiveCorrectionService.FromParameters(operation.Parameters, (int)image.Width, (int)image.Height));
+                    regions.Lose();
                     break;
                 case "local-exposure":
                     LocalExposureBrushService.Apply(image, LocalExposureBrushService.FromParameters(operation.Parameters));
@@ -315,13 +320,16 @@ public sealed class NonDestructiveEditService
                     RetouchBrushService.Apply(image, RetouchBrushService.FromParameters(operation.Parameters));
                     break;
                 case "rotate":
-                    ApplyRotate(image, operation.Parameters);
+                    if (ApplyRotate(image, operation.Parameters) is var degrees and not 0)
+                        regions.Rotate(degrees, (int)image.Width, (int)image.Height);
                     break;
                 case "flip-horizontal":
                     image.Flop();
+                    regions.FlipHorizontal();
                     break;
                 case "flip-vertical":
                     image.Flip();
+                    regions.FlipVertical();
                     break;
                 default:
                     Log.LogDebug("Skipping unsupported non-destructive edit operation {Kind}", operation.Kind);
@@ -332,6 +340,8 @@ public sealed class NonDestructiveEditService
             // store them, and other programs then show the picture shifted on a larger canvas.
             image.ResetPage();
         }
+
+        return regions;
     }
 
     public static IReadOnlyList<EditOperation> GetOperations(EditStackSnapshot snapshot, string? virtualCopyId = null)
@@ -356,7 +366,7 @@ public sealed class NonDestructiveEditService
         return $"{label} ({state}){parameters}";
     }
 
-    private static void ApplyCrop(MagickImage image, IReadOnlyDictionary<string, string> parameters)
+    private static (int X, int Y) ApplyCrop(MagickImage image, IReadOnlyDictionary<string, string> parameters)
     {
         var x = ParseUInt(parameters, "x", 0);
         var y = ParseUInt(parameters, "y", 0);
@@ -369,6 +379,7 @@ public sealed class NonDestructiveEditService
         width = Math.Min(width, image.Width - x);
         height = Math.Min(height, image.Height - y);
         image.Crop(new MagickGeometry((int)x, (int)y, width, height));
+        return ((int)x, (int)y);
     }
 
     private static void ApplyResize(MagickImage image, IReadOnlyDictionary<string, string> parameters)
@@ -413,12 +424,13 @@ public sealed class NonDestructiveEditService
         };
     }
 
-    private static void ApplyRotate(MagickImage image, IReadOnlyDictionary<string, string> parameters)
+    private static double ApplyRotate(MagickImage image, IReadOnlyDictionary<string, string> parameters)
     {
         var degrees = ParseDouble(parameters, "degrees", 0);
         if (Math.Abs(degrees) < double.Epsilon)
-            return;
+            return 0;
         image.Rotate(degrees);
+        return degrees;
     }
 
     private static string WriteExportProvenance(string outputPath, ExportProvenanceDocument provenance)

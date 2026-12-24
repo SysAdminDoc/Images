@@ -22,6 +22,9 @@ internal sealed record JpegTranWriteResult(
     bool Applied,
     string Message)
 {
+    /// <summary>Where the transform moved the picture's points, for the photo's sidecar regions.</summary>
+    public RegionMap? Regions { get; init; }
+
     public static JpegTranWriteResult NotAttempted(string message) => new(false, false, message);
     public static JpegTranWriteResult AppliedResult(string message) => new(true, true, message);
     public static JpegTranWriteResult Failed(string message) => new(true, false, message);
@@ -97,14 +100,16 @@ internal static class JpegTranTransformService
                         : $"JPEG crop failed: jpegtran exited with code {result.ExitCode}: {details}");
             }
 
-            if (!FinishJpegOutput(outputPath, crop.Width, crop.Height, turnedUpright: false, out var validationError))
+            var regions = RegionMap.Start(imageWidth, imageHeight);
+            regions.Crop(crop.X, crop.Y, crop.Width, crop.Height);
+            if (!FinishJpegOutput(outputPath, crop.Width, crop.Height, turnedUpright: false, regions, out var validationError))
                 return JpegTranWriteResult.Failed($"JPEG crop failed: {validationError}");
 
             ReplaceAtomically(outputPath, normalizedSourcePath, backupPath);
             return JpegTranWriteResult.AppliedResult(
                 plan.RequiresTrimConfirmation
                     ? "JPEG crop applied losslessly with jpegtran after confirmed MCU trim."
-                    : "JPEG crop applied losslessly with jpegtran.");
+                    : "JPEG crop applied losslessly with jpegtran.") with { Regions = regions };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or InvalidOperationException or NotSupportedException)
         {
@@ -195,14 +200,18 @@ internal static class JpegTranTransformService
                         : $"JPEG rotation failed: jpegtran exited with code {result.ExitCode}: {details}");
             }
 
-            if (!FinishJpegOutput(outputPath, expectedSize.Width, expectedSize.Height, turnedUpright: true, out var validationError))
+            // A trim drops the partial blocks at the source's right and bottom edges first.
+            var regions = RegionMap.Start(imageWidth, imageHeight);
+            regions.Crop(preservedSourceBounds.X, preservedSourceBounds.Y, preservedSourceBounds.Width, preservedSourceBounds.Height);
+            regions.Rotate((int)rotation, expectedSize.Width, expectedSize.Height);
+            if (!FinishJpegOutput(outputPath, expectedSize.Width, expectedSize.Height, turnedUpright: true, regions, out var validationError))
                 return JpegTranWriteResult.Failed($"JPEG rotation failed: {validationError}");
 
             ReplaceAtomically(outputPath, normalizedSourcePath, backupPath);
             return JpegTranWriteResult.AppliedResult(
                 plan.RequiresTrimConfirmation
                     ? "JPEG rotation applied losslessly with jpegtran after confirmed MCU trim."
-                    : "JPEG rotation applied losslessly with jpegtran.");
+                    : "JPEG rotation applied losslessly with jpegtran.") with { Regions = regions };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or InvalidOperationException or NotSupportedException)
         {
@@ -298,6 +307,7 @@ internal static class JpegTranTransformService
         int expectedWidth,
         int expectedHeight,
         bool turnedUpright,
+        RegionMap regions,
         out string error)
     {
         error = "";
@@ -332,7 +342,7 @@ internal static class JpegTranTransformService
 
         try
         {
-            JpegMetadataSegments.Refresh(outputPath, expectedWidth, expectedHeight, turnedUpright);
+            JpegMetadataSegments.Refresh(outputPath, expectedWidth, expectedHeight, turnedUpright, regions);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException)
         {

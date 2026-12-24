@@ -26,8 +26,12 @@ internal static class EditedMetadata
     private static readonly XNamespace XmpTiff = "http://ns.adobe.com/tiff/1.0/";
 
     /// <summary>Call with the finished picture, right before it is written.</summary>
-    internal static void Refresh(IMagickImage<float> image)
+    /// <param name="regions">How the edit moved the picture, so saved face and object regions follow.</param>
+    internal static void Refresh(IMagickImage<float> image, RegionMap? regions = null)
     {
+        regions ??= RegionMap.Start((int)image.Width, (int)image.Height);
+        var orientation = image.GetProfile("exif")?.ToByteArray() is { } original ? ReadOrientation(original) : 0;
+
         // First, since setting this profile also replaces the ones stored inside it.
         if (image.GetProfile("8bim")?.ToByteArray() is { } resources)
         {
@@ -46,7 +50,7 @@ internal static class EditedMetadata
 
         if (image.GetProfile("xmp")?.ToByteArray() is { } xmp)
         {
-            var refreshed = RefreshXmp(xmp, image.Width, image.Height, turnedUpright: true);
+            var refreshed = RefreshXmp(xmp, image.Width, image.Height, turnedUpright: true, regions, orientation);
             if (refreshed is null)
                 image.RemoveProfile("xmp");
             else if (!ReferenceEquals(refreshed, xmp))
@@ -55,7 +59,7 @@ internal static class EditedMetadata
 
         if (JpegMetadataSegments.GetExtendedXmp(image) is { } extended)
         {
-            var refreshed = RefreshXmp(extended, image.Width, image.Height, turnedUpright: true);
+            var refreshed = RefreshXmp(extended, image.Width, image.Height, turnedUpright: true, regions, orientation);
             if (!ReferenceEquals(refreshed, extended))
                 JpegMetadataSegments.SetExtendedXmp(image, refreshed);
         }
@@ -66,6 +70,18 @@ internal static class EditedMetadata
             if (image.GetProfile(name)?.ToByteArray() is { } segment && ErasePictures(segment))
                 image.RemoveProfile(name);
         }
+    }
+
+    /// <summary>The EXIF orientation (1 to 8), or 0 when the data doesn't say.</summary>
+    internal static int ReadOrientation(byte[] exif)
+    {
+        var data = exif.AsSpan().StartsWith("Exif\0\0"u8) ? exif.AsSpan(6) : exif.AsSpan();
+        var isLittleEndian = data.StartsWith("II*\0"u8);
+        if (data.Length < 8 || (!isLittleEndian && !data.StartsWith("MM\0*"u8)))
+            return 0;
+
+        var tiff = new TiffData(data, isLittleEndian);
+        return tiff.GetNumber(tiff.ReadUInt32(4), 0x0112) is var value and >= 1 and <= 8 ? (int)value : 0;
     }
 
     /// <summary>
@@ -128,7 +144,9 @@ internal static class EditedMetadata
     /// Returns the same array when nothing had to change, or null when the packet can't be read
     /// and holds a picture.
     /// </summary>
-    internal static byte[]? RefreshXmp(byte[] packet, uint width, uint height, bool turnedUpright)
+    /// <param name="regions">How the edit moved the picture; null leaves saved regions alone.</param>
+    /// <param name="sourceOrientation">The orientation the regions were saved under; 0 reads it from the packet.</param>
+    internal static byte[]? RefreshXmp(byte[] packet, uint width, uint height, bool turnedUpright, RegionMap? regions = null, int sourceOrientation = 0)
     {
         XDocument document;
         try
@@ -151,6 +169,9 @@ internal static class EditedMetadata
         stalePictures.ForEach(attribute => attribute.Remove());
 
         var changed = stale.Count + stalePictures.Count > 0;
+        if (regions is not null)
+            changed |= XmpRegions.Move(document, regions, sourceOrientation, turnedUpright ? 1 : 0);
+
         var widthText = width.ToString(CultureInfo.InvariantCulture);
         var heightText = height.ToString(CultureInfo.InvariantCulture);
 
