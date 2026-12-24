@@ -5748,6 +5748,91 @@
                         </ItemsControl>
                     </StackPanel>
 
+                    <!-- Saved creator, copyright and contact fields, written to one photo or a whole folder. -->
+                    <Expander x:Name="MetadataTemplatesExpander"
+                              Style="{StaticResource InspectorExpander}"
+                              Header="{loc:Loc MetadataTemplatesHeader}"
+                              IsExpanded="False"
+                              Margin="0,4,0,0"
+                              Visibility="{Binding HasImage, Converter={StaticResource BoolToVis}}">
+                        <StackPanel DataContext="{Binding MetadataEditor}" Margin="11,10,11,0">
+                            <TextBlock Text="{loc:Loc MetadataTemplatesHint}"
+                                       Style="{StaticResource Text.Hint}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,0,8" />
+                            <TextBlock Text="{loc:Loc MetadataTemplateSavedList}"
+                                       Style="{StaticResource MetaLabel}"
+                                       Margin="0,0,0,4"
+                                       Visibility="{Binding Templates.Count, Converter={StaticResource BoolToVis}}" />
+                            <ComboBox x:Name="MetadataTemplateList"
+                                      ItemsSource="{Binding Templates}"
+                                      SelectedItem="{Binding SelectedTemplate}"
+                                      DisplayMemberPath="Name"
+                                      Margin="0,0,0,8"
+                                      Visibility="{Binding Templates.Count, Converter={StaticResource BoolToVis}}"
+                                      AutomationProperties.Name="{loc:Loc MetadataTemplateSavedList}" />
+                            <TextBlock Text="{loc:Loc MetadataTemplateName}"
+                                       Style="{StaticResource MetaLabel}"
+                                       Margin="0,0,0,4" />
+                            <TextBox x:Name="MetadataTemplateName"
+                                     Text="{Binding TemplateName, UpdateSourceTrigger=PropertyChanged}"
+                                     Margin="0,0,0,8"
+                                     AutomationProperties.Name="{loc:Loc MetadataTemplateName}" />
+                            <ItemsControl x:Name="MetadataTemplateFields"
+                                          ItemsSource="{Binding TemplateRows}"
+                                          AutomationProperties.Name="{loc:Loc MetadataTemplatesHeader}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,0,0,8">
+                                            <TextBlock Text="{Binding Label}"
+                                                       Style="{StaticResource MetaLabel}"
+                                                       Margin="0,0,0,4" />
+                                            <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
+                                                     Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}"
+                                                     AutomationProperties.Name="{Binding Label}" />
+                                            <ComboBox ItemsSource="{Binding Choices}"
+                                                      DisplayMemberPath="Label"
+                                                      SelectedValuePath="Value"
+                                                      SelectedValue="{Binding Value}"
+                                                      Visibility="{Binding IsChoice, Converter={StaticResource BoolToVis}}"
+                                                      AutomationProperties.Name="{Binding Label}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <CheckBox IsChecked="{Binding TemplateReplaceExisting, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                      Content="{loc:Loc MetadataTemplateReplaceExisting}"
+                                      Margin="0,0,0,8"
+                                      AutomationProperties.Name="{loc:Loc MetadataTemplateReplaceExisting}" />
+                            <WrapPanel>
+                                <Button Command="{Binding SaveTemplateCommand}"
+                                        Style="{StaticResource ChromeButton}"
+                                        Margin="0,0,8,8"
+                                        AutomationProperties.Name="{loc:Loc MetadataTemplateSave}">
+                                    <TextBlock Text="{loc:Loc MetadataTemplateSave}" />
+                                </Button>
+                                <Button Command="{Binding DeleteTemplateCommand}"
+                                        Style="{StaticResource ChromeButton}"
+                                        Margin="0,0,8,8"
+                                        AutomationProperties.Name="{loc:Loc MetadataTemplateDelete}">
+                                    <TextBlock Text="{loc:Loc MetadataTemplateDelete}" />
+                                </Button>
+                                <Button Command="{Binding ApplyTemplateToPhotoCommand}"
+                                        Style="{StaticResource ChromeButton}"
+                                        Margin="0,0,8,8"
+                                        AutomationProperties.Name="{loc:Loc MetadataTemplateApplyToPhoto}">
+                                    <TextBlock Text="{loc:Loc MetadataTemplateApplyToPhoto}" />
+                                </Button>
+                                <Button Command="{Binding ApplyTemplateToFolderCommand}"
+                                        Style="{StaticResource ChromeButton}"
+                                        Margin="0,0,8,8"
+                                        AutomationProperties.Name="{loc:Loc MetadataTemplateApplyToFolder}">
+                                    <TextBlock Text="{loc:Loc MetadataTemplateApplyToFolder}" />
+                                </Button>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Expander>
+
                     <Expander x:Name="MoreDetailsExpander"
                               Style="{StaticResource InspectorExpander}"
                               Header="{loc:Loc MainUiColorHistogram}"

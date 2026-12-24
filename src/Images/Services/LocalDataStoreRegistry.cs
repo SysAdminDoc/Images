@@ -73,6 +73,7 @@ public sealed class LocalDataStoreRegistry
         File(TagGraphId, "Tag graph", "tag-graph.json", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, "User-authored tag aliases and parent tags."),
         File("smart-collections", "Smart collections", "smart-collections.json", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, "User-authored saved collection rules."),
         File("keyword-sets", "Keyword sets", "keyword-sets.json", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, "User-authored reusable keyword sets."),
+        File("metadata-templates", "Metadata templates", "metadata-templates.json", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, "User-authored creator, copyright and contact templates."),
         File("update-check", "Update-check state", "update-check.json", LocalDataSensitivity.ServiceMetadata, true, LocalDataClearAction.ClearOnPrivacyReset, "Last update check time and latest known release tag."),
         File("network-activity", "Network activity", "network-egress.jsonl", LocalDataSensitivity.Diagnostics, true, LocalDataClearAction.ClearOnPrivacyReset, "Local audit log of update-check requests."),
         File("crash-log", "Crash log", "crash.log", LocalDataSensitivity.Diagnostics, true, LocalDataClearAction.ClearOnPrivacyReset, "Plain-text fatal exception details."),

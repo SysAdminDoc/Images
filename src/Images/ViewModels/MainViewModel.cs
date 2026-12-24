@@ -34,6 +34,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly NonDestructiveEditService _editStack = new();
     private readonly ImageFileTransferService _fileTransfer = new();
     private readonly RecoveryCenterService _recoveryCenter = new();
+    private readonly MetadataEditorController _metadataEditor;
     private readonly JpegTranRuntimeStatus? _jpegTranRuntime;
     private readonly JpegTranProcessRunner? _jpegTranProcessRunner;
     private readonly Func<string, string?> _pickFolder;
@@ -120,6 +121,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _folderPreview.StateChanged += (_, _) => RaiseFolderPreviewState();
         _photoMetadata = photoMetadata ?? new PhotoMetadataController(_uiDispatcher, () => _isDisposed, () => CurrentPath);
         _photoMetadata.StateChanged += (_, _) => RaisePhotoMetadataState();
+        _metadataEditor = new MetadataEditorController(
+            new MetadataTemplateService(),
+            new MetadataWriteService(_recoveryCenter, _settings),
+            () => CurrentPath,
+            () => _nav.Files,
+            (message, undo) => ToastWithUndo(message, undo),
+            BeforeMetadataWrite,
+            AfterMetadataWrite);
         _colorAnalysis = new ColorAnalysisController(_uiDispatcher, () => _isDisposed, () => CurrentPath);
         _colorAnalysis.StateChanged += (_, _) => RaiseColorAnalysisState();
         _c2paInspection = new C2paInspectionController(_uiDispatcher, () => _isDisposed, () => CurrentPath);
@@ -3249,6 +3258,28 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ObservableCollection<MetadataFact> PhotoMetadataRows => _photoMetadata.Rows;
 
     public ObservableCollection<GenerationFact> GenerationRows => _photoMetadata.GenerationRows;
+
+    /// <summary>Metadata templates, written to the open photo or its folder.</summary>
+    public MetadataEditorController MetadataEditor => _metadataEditor;
+
+    // The watcher would take Images' own write for someone else's edit and reload the picture.
+    private void BeforeMetadataWrite(IReadOnlyCollection<string> paths)
+    {
+        if (CurrentPath is { } current && paths.Contains(current, StringComparer.OrdinalIgnoreCase))
+            _externalEditReload.Disarm();
+    }
+
+    private void AfterMetadataWrite(IReadOnlyCollection<string> paths)
+    {
+        foreach (var path in paths.Where(MetadataWriteService.WritesEmbedded))
+            ShellChangeNotificationService.NotifyFileUpdated(path);
+
+        if (_isDisposed || CurrentPath is not { } current || !paths.Contains(current, StringComparer.OrdinalIgnoreCase))
+            return;
+
+        _externalEditReload.Arm(current);
+        _photoMetadata.Refresh(current);
+    }
 
     public string MetadataStatusText => _photoMetadata.StatusText;
 

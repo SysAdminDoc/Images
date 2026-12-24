@@ -37,6 +37,16 @@ internal static class JpegMetadataSegments
         public bool Is(byte marker, ReadOnlySpan<byte> header) => Marker == marker && Payload.AsSpan().StartsWith(header);
     }
 
+    /// <summary>The main XMP packet and the IPTC block of the JPEG at the stream's position.</summary>
+    internal static (byte[]? Xmp, byte[]? Iptc) ReadDescriptive(Stream source)
+    {
+        var segments = ReadSegmentsBeforePicture(source);
+        var resources = segments.Where(segment => segment.Is(App13, Photoshop)).SelectMany(part => part.Payload.Skip(Photoshop.Length)).ToArray();
+        return (
+            segments.Find(segment => segment.Is(App1, Xmp))?.Payload[Xmp.Length..],
+            EditedMetadata.FindPhotoshopResource(resources, IptcResource));
+    }
+
     /// <summary>Reads the EXIF data of the JPEG at the stream's position, or null when it has none.</summary>
     internal static byte[]? ReadExif(Stream source)
         => ReadSegmentsBeforePicture(source).Find(segment => segment.Is(App1, Exif))?.Payload;
@@ -164,6 +174,76 @@ internal static class JpegMetadataSegments
         RefreshPhotoshop(segments);
         RefreshXmp(segments, width, height, turnedUpright, regions);
 
+        WriteSegments(destination, segments);
+        source.CopyTo(destination);
+    }
+
+    /// <summary>
+    /// Writes the JPEG with new descriptive metadata. <paramref name="editXmp"/> gets the main XMP
+    /// packet and <paramref name="editIptc"/> the IPTC block (null when there is none); each returns
+    /// the same array to keep it, or null to leave it out. Every other segment and the picture data
+    /// are copied byte for byte. Returns false, writing nothing, when nothing changed.
+    /// </summary>
+    internal static bool RewriteMetadata(
+        Stream source,
+        Stream destination,
+        Func<byte[]?, byte[]?>? editXmp,
+        Func<byte[]?, byte[]?>? editIptc)
+    {
+        var segments = ReadSegmentsBeforePicture(source);
+        var original = segments.ToList();
+        var multiPicture = segments.FindIndex(segment => segment.Is(App2, "MPF\0"u8));
+
+        if (editXmp is not null)
+        {
+            var current = segments.Find(segment => segment.Is(App1, Xmp));
+            var packet = current?.Payload[Xmp.Length..];
+            var edited = editXmp(packet);
+            if (!ReferenceEquals(edited, packet))
+            {
+                if (edited?.Length > MaxPayloadBytes - Xmp.Length)
+                    throw new InvalidDataException("The XMP data is too long for a JPEG segment.");
+                Put(segments, current, edited is null ? null : new Segment(App1, [.. Xmp, .. edited]), AfterExif(segments));
+            }
+        }
+
+        if (editIptc is not null)
+        {
+            var parts = segments.Where(segment => segment.Is(App13, Photoshop)).ToList();
+            var resources = parts.SelectMany(part => part.Payload.Skip(Photoshop.Length)).ToArray();
+            var block = EditedMetadata.FindPhotoshopResource(resources, IptcResource);
+            var edited = editIptc(block);
+            if (!ReferenceEquals(edited, block))
+            {
+                resources = EditedMetadata.SetPhotoshopResource(resources, IptcResource, edited);
+                // Photoshop keeps a checksum of the block to notice other programs changing it.
+                if (EditedMetadata.FindPhotoshopResource(resources, IptcDigestResource) is not null)
+                    resources = EditedMetadata.SetPhotoshopResource(resources, IptcDigestResource, edited is null ? null : MD5.HashData(edited));
+
+                var replacement = resources.Length == 0 ? [] : Split(App13, resources, _ => Photoshop.ToArray(), Photoshop.Length);
+                if (parts.Count > 0)
+                    Replace(segments, parts, replacement);
+                else
+                    segments.InsertRange(AfterLastApp1(segments), replacement);
+            }
+        }
+
+        if (segments.SequenceEqual(original))
+            return false;
+
+        if (multiPicture >= 0)
+            KeepMultiPictureOffsets(original, segments);
+
+        WriteSegments(destination, segments);
+        source.CopyTo(destination);
+        return true;
+    }
+
+    private const int IptcResource = 1028;
+    private const int IptcDigestResource = 1061;
+
+    private static void WriteSegments(Stream destination, List<Segment> segments)
+    {
         destination.Write([0xFF, 0xD8]);
         Span<byte> header = stackalloc byte[4];
         foreach (var segment in segments)
@@ -176,8 +256,47 @@ internal static class JpegMetadataSegments
         }
 
         destination.Write([0xFF, StartOfScan]);
-        source.CopyTo(destination);
     }
+
+    /// <summary>Replaces <paramref name="old"/>, or inserts the new segment at <paramref name="at"/> when there was none.</summary>
+    private static void Put(List<Segment> segments, Segment? old, Segment? replacement, int at)
+    {
+        if (old is not null)
+            Replace(segments, [old], replacement is null ? [] : [replacement]);
+        else if (replacement is not null)
+            segments.Insert(at, replacement);
+    }
+
+    // JFIF comes first and EXIF right behind it.
+    private static int AfterExif(List<Segment> segments)
+    {
+        var exif = segments.FindLastIndex(segment => segment.Is(App1, Exif) || segment.Is(App0, Jfif));
+        return exif + 1;
+    }
+
+    private static int AfterLastApp1(List<Segment> segments)
+        => Math.Max(AfterExif(segments), segments.FindLastIndex(segment => segment.Marker == App1) + 1);
+
+    /// <summary>
+    /// A multi-picture file (MPO, Ultra HDR and other gain-map photos) finds its other pictures by
+    /// their distance from its own segment. New segments go in front of it, which doesn't change
+    /// that distance; a segment behind it that changed size moves the pictures, so the distances
+    /// are corrected.
+    /// </summary>
+    private static void KeepMultiPictureOffsets(List<Segment> original, List<Segment> segments)
+    {
+        var before = original.FindIndex(segment => segment.Is(App2, "MPF\0"u8));
+        var after = segments.FindIndex(segment => segment.Is(App2, "MPF\0"u8));
+        if (before < 0 || after < 0)
+            return;
+
+        var shift = SizeBehind(segments, after) - SizeBehind(original, before);
+        if (shift != 0)
+            segments[after] = segments[after] with { Payload = MultiPictureIndex.Shift(segments[after].Payload, shift) };
+    }
+
+    private static long SizeBehind(List<Segment> segments, int index)
+        => segments.Skip(index + 1).Sum(segment => segment.Payload.Length + 4L);
 
     /// <summary>Leaves the stream right behind the marker that starts the picture data.</summary>
     private static List<Segment> ReadSegmentsBeforePicture(Stream source)
@@ -348,6 +467,60 @@ internal static class JpegMetadataSegments
         }
 
         return parts;
+    }
+
+    /// <summary>The index of a multi-picture file: "MPF\0", a TIFF header, and a directory listing each picture.</summary>
+    private static class MultiPictureIndex
+    {
+        private const ushort EntriesTag = 0xB002;
+        private const int EntrySize = 16;
+
+        /// <summary>Moves every other picture by <paramref name="shift"/> bytes. This picture stays at 0.</summary>
+        internal static byte[] Shift(byte[] payload, long shift)
+        {
+            var copy = payload.ToArray();
+            var tiff = copy.AsSpan(4);
+            var little = tiff.StartsWith("II*\0"u8);
+            if (tiff.Length < 8 || (!little && !tiff.StartsWith("MM\0*"u8)))
+                return payload;
+
+            var directory = Read32(tiff, 4, little);
+            if (directory > tiff.Length - 2)
+                return payload;
+
+            var count = Read16(tiff, (int)directory, little);
+            for (var i = 0; i < count; i++)
+            {
+                var entry = (int)directory + 2 + i * 12;
+                if (entry + 12 > tiff.Length || Read16(tiff, entry, little) != EntriesTag)
+                    continue;
+
+                var length = Read32(tiff, entry + 4, little);
+                var start = Read32(tiff, entry + 8, little);
+                for (long at = start + 8; at + 4 <= start + length && at + 4 <= tiff.Length; at += EntrySize)
+                {
+                    var offset = Read32(tiff, (int)at, little);
+                    if (offset != 0)
+                        Write32(tiff, (int)at, checked((uint)(offset + shift)), little);
+                }
+            }
+
+            return copy;
+        }
+
+        private static ushort Read16(Span<byte> data, int at, bool little)
+            => little ? BinaryPrimitives.ReadUInt16LittleEndian(data[at..]) : BinaryPrimitives.ReadUInt16BigEndian(data[at..]);
+
+        private static uint Read32(Span<byte> data, int at, bool little)
+            => little ? BinaryPrimitives.ReadUInt32LittleEndian(data[at..]) : BinaryPrimitives.ReadUInt32BigEndian(data[at..]);
+
+        private static void Write32(Span<byte> data, int at, uint value, bool little)
+        {
+            if (little)
+                BinaryPrimitives.WriteUInt32LittleEndian(data[at..], value);
+            else
+                BinaryPrimitives.WriteUInt32BigEndian(data[at..], value);
+        }
     }
 
     private static void Replace(List<Segment> segments, IEnumerable<Segment> old, List<Segment> replacement)

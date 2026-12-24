@@ -3048,6 +3048,126 @@ Details written to:
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>
+  <data name="MetadataFieldCreator" xml:space="preserve">
+    <value>[!! Creator !!]</value>
+  </data>
+  <data name="MetadataFieldCopyright" xml:space="preserve">
+    <value>[!!! Copyright !!!]</value>
+  </data>
+  <data name="MetadataFieldCopyrightStatus" xml:space="preserve">
+    <value>[!!!! Copyright status !!!!]</value>
+  </data>
+  <data name="MetadataFieldRightsUrl" xml:space="preserve">
+    <value>[!!!! Rights web page !!!!]</value>
+  </data>
+  <data name="MetadataFieldUsageTerms" xml:space="preserve">
+    <value>[!!! Usage terms !!!]</value>
+  </data>
+  <data name="MetadataFieldCredit" xml:space="preserve">
+    <value>[!!! Credit line !!!]</value>
+  </data>
+  <data name="MetadataFieldSource" xml:space="preserve">
+    <value>[!! Source !!]</value>
+  </data>
+  <data name="MetadataFieldContactEmail" xml:space="preserve">
+    <value>[!!!! Contact email !!!!]</value>
+  </data>
+  <data name="MetadataFieldContactWebsite" xml:space="preserve">
+    <value>[!!!! Contact website !!!!]</value>
+  </data>
+  <data name="MetadataFieldContactPhone" xml:space="preserve">
+    <value>[!!!! Contact phone !!!!]</value>
+  </data>
+  <data name="MetadataFieldContactAddress" xml:space="preserve">
+    <value>[!!!! Contact address !!!!]</value>
+  </data>
+  <data name="MetadataFieldContactCity" xml:space="preserve">
+    <value>[!!! Contact city !!!]</value>
+  </data>
+  <data name="MetadataFieldContactRegion" xml:space="preserve">
+    <value>[!!!!!!! Contact state or province !!!!!!!]</value>
+  </data>
+  <data name="MetadataFieldContactPostalCode" xml:space="preserve">
+    <value>[!!!!! Contact postal code !!!!!]</value>
+  </data>
+  <data name="MetadataFieldContactCountry" xml:space="preserve">
+    <value>[!!!! Contact country !!!!]</value>
+  </data>
+  <data name="MetadataCopyrightUnknown" xml:space="preserve">
+    <value>[!! Unknown !!]</value>
+  </data>
+  <data name="MetadataCopyrightCopyrighted" xml:space="preserve">
+    <value>[!!! Copyrighted !!!]</value>
+  </data>
+  <data name="MetadataCopyrightPublicDomain" xml:space="preserve">
+    <value>[!!!! Public domain !!!!]</value>
+  </data>
+  <data name="MetadataTemplatesHeader" xml:space="preserve">
+    <value>[!!!!! Metadata templates !!!!!]</value>
+  </data>
+  <data name="MetadataTemplatesHint" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Save creator, copyright and contact details once, then add them to this photo or to every photo in the folder. A JPEG keeps them inside the file; other files get a sidecar. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MetadataTemplateSavedList" xml:space="preserve">
+    <value>[!!!! Saved templates !!!!]</value>
+  </data>
+  <data name="MetadataTemplateName" xml:space="preserve">
+    <value>[!!!! Template name !!!!]</value>
+  </data>
+  <data name="MetadataTemplateReplaceExisting" xml:space="preserve">
+    <value>[!!!!!!!!! Replace values a photo already has !!!!!!!!!]</value>
+  </data>
+  <data name="MetadataTemplateSave" xml:space="preserve">
+    <value>[!!!! Save template !!!!]</value>
+  </data>
+  <data name="MetadataTemplateDelete" xml:space="preserve">
+    <value>[!!!! Delete template !!!!]</value>
+  </data>
+  <data name="MetadataTemplateApplyToPhoto" xml:space="preserve">
+    <value>[!!!!! Apply to this photo !!!!!]</value>
+  </data>
+  <data name="MetadataTemplateApplyToFolder" xml:space="preserve">
+    <value>[!!!!! Apply to this folder !!!!!]</value>
+  </data>
+  <data name="MetadataTemplateSavedFormat" xml:space="preserve">
+    <value>[!!!!!!! Saved the template "{0}". !!!!!!!]</value>
+  </data>
+  <data name="MetadataTemplateNeedsName" xml:space="preserve">
+    <value>[!!!!!!!! Give the template a name first. !!!!!!!!]</value>
+  </data>
+  <data name="MetadataTemplateNeedsValue" xml:space="preserve">
+    <value>[!!!!!!!!! Fill in at least one field first. !!!!!!!!!]</value>
+  </data>
+  <data name="MetadataTemplateDeletedFormat" xml:space="preserve">
+    <value>[!!!!!!! Deleted the template "{0}". !!!!!!!]</value>
+  </data>
+  <data name="MetadataTemplateAppliedFormat" xml:space="preserve">
+    <value>[!!!!!!!! Applied "{0}" to {1} photo{2}. !!!!!!!!]</value>
+  </data>
+  <data name="MetadataTemplateAppliedPartialFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Applied "{0}" to {1} photo{2}. {3} could not be changed: {4} !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MetadataTemplateNothingChanged" xml:space="preserve">
+    <value>[!!!!!!!!!! These photos already have those details. !!!!!!!!!!]</value>
+  </data>
+  <data name="MetadataTemplateRecoveryTitleFormat" xml:space="preserve">
+    <value>[!!!!!! Metadata template "{0}" !!!!!!]</value>
+  </data>
+  <data name="MetadataWriteRecoveryDetailFormat" xml:space="preserve">
+    <value>[!!!!!!! Changed the metadata of {0}. !!!!!!!]</value>
+  </data>
+  <data name="MetadataWriteReadOnlyFormat" xml:space="preserve">
+    <value>[!!!!! {0} is read-only. !!!!!]</value>
+  </data>
+  <data name="MetadataWriteFailedFormat" xml:space="preserve">
+    <value>[!!!!!!!!! Could not change {0} photo{1}: {2} !!!!!!!!!]</value>
+  </data>
+  <data name="MetadataWriteUndoneFormat" xml:space="preserve">
+    <value>[!!!!!!!!!! Put back the metadata of {0} photo{1}. !!!!!!!!!!]</value>
+  </data>
+  <data name="MetadataWriteUndoFailedFormat" xml:space="preserve">
+    <value>[!!!!!!!! Could not put back {0} photo{1}. !!!!!!!!]</value>
+  </data>
   <data name="MainToastGainMapOn" xml:space="preserve">
     <value>[!!!!!!!!!!!! Showing the HDR gain map. Brighter areas get more boost on an HDR screen. !!!!!!!!!!!!]</value>
   </data>

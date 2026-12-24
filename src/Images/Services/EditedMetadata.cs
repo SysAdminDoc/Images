@@ -140,6 +140,63 @@ internal static class EditedMetadata
         return kept.ToArray();
     }
 
+    /// <summary>The content of the first resource with this number, or null.</summary>
+    internal static byte[]? FindPhotoshopResource(byte[] resources, int id)
+    {
+        var position = 0;
+        while (TryReadPhotoshopResource(resources, position, out var found, out var content, out var end))
+        {
+            if (found == id)
+                return resources[content];
+            position = end;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Puts <paramref name="content"/> in place of the resource with this number, at the end when
+    /// there was none, or removes it when <paramref name="content"/> is null.
+    /// </summary>
+    internal static byte[] SetPhotoshopResource(byte[] resources, int id, byte[]? content)
+    {
+        using var result = new MemoryStream(resources.Length + (content?.Length ?? 0) + 12);
+        var position = 0;
+        var written = false;
+        while (TryReadPhotoshopResource(resources, position, out var found, out _, out var end))
+        {
+            if (found != id)
+                result.Write(resources, position, end - position);
+            else if (!written && content is not null)
+            {
+                WritePhotoshopResource(result, id, content);
+                written = true;
+            }
+
+            position = end;
+        }
+
+        if (!written && content is not null)
+            WritePhotoshopResource(result, id, content);
+        result.Write(resources, position, resources.Length - position);
+        return result.ToArray();
+    }
+
+    // Signature, number, an empty name padded to two bytes, size, then the data padded to an even size.
+    private static void WritePhotoshopResource(Stream destination, int id, byte[] content)
+    {
+        Span<byte> header = stackalloc byte[12];
+        "8BIM"u8.CopyTo(header);
+        BinaryPrimitives.WriteUInt16BigEndian(header[4..], (ushort)id);
+        header[6] = 0;
+        header[7] = 0;
+        BinaryPrimitives.WriteInt32BigEndian(header[8..], content.Length);
+        destination.Write(header);
+        destination.Write(content);
+        if ((content.Length & 1) != 0)
+            destination.WriteByte(0);
+    }
+
     /// <summary>
     /// Returns the same array when nothing had to change, or null when the packet can't be read
     /// and holds a picture.

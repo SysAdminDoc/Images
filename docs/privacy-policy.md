@@ -49,6 +49,7 @@ All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\I
 | `tag-graph.json` | Preserved user content | Tag aliases and parent tags you entered; a privacy reset asks separately before deleting them |
 | `smart-collections.json` | Preserved user content | User-authored saved collection rules |
 | `keyword-sets.json` | Preserved user content | User-authored reusable keyword sets |
+| `metadata-templates.json` | Preserved user content | Creator, copyright, credit and contact templates you saved in the details panel; the privacy reset leaves them |
 | `update-check.json` | Rebuildable service metadata | Last-check timestamp and latest known release; cleared by privacy reset |
 | `network-egress.jsonl` | Local diagnostics | Audit records for update-check requests and `--listen` connections; cleared by privacy reset |
 | `crash.log` | Local diagnostics | Plain-text fatal exception details; cleared by privacy reset |
@@ -73,7 +74,7 @@ All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\I
 
 Thumbnails are decoded by `Images.DecodeHost.exe`, a helper that runs at low integrity and can write only to `%LOCALAPPDATA%Low\Images\DecodeHost\`. That folder holds the decoders' temporary files; leftovers older than a day are deleted the next time the helper starts.
 
-The confirmed privacy reset clears every registry entry marked for reset. It preserves settings, imported models, plugins, scripts, smart collections, keyword sets, tag aliases and parent tags, wallpaper, email drafts, writeback backups, and quarantined originals. Original image files outside app data are not removed by this action.
+The confirmed privacy reset clears every registry entry marked for reset. It preserves settings, imported models, plugins, scripts, smart collections, keyword sets, metadata templates, tag aliases and parent tags, wallpaper, email drafts, writeback backups, and quarantined originals. Original image files outside app data are not removed by this action.
 
 ## Uninstalling
 

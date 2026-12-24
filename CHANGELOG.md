@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Metadata templates: save creator, copyright, credit and contact details once in the details panel, then write them to the open photo or the whole folder in one step. JPEGs get the values in their own XMP and IPTC data with everything else copied byte for byte; other files get an XMP sidecar. Each file is backed up first, the whole apply is one Undo in the Recovery Center, and values a photo already has stay unless the template says to replace them.
 - After Apply in Adjustments (including RAW develop), Effects, Annotations, Perspective, Resize, Auto enhance, the exposure brush, red-eye or retouch, the open picture shows the change at once instead of after it is opened again. The compare view shows a RAW developed by its develop step.
 - Text in photos can be searched. Turn on "Make text in photos searchable" in Settings and Images reads the words in your catalogued photos with Windows OCR in the background, with a Pause button and progress in Settings. Then "Find text in photos" in the search window finds a screenshot, receipt or sign by a phrase. Photos that haven't changed aren't read again, the text stays in the local catalog, and a privacy reset clears it.
 - "Find similar photos" in the image menu and the command palette lists the indexed photos that look like the one on screen, and "More like this" does the same from any search result. An indexed photo reuses its stored match data, and a photo outside the index is read once and kept.
