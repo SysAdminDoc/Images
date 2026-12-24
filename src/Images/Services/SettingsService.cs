@@ -570,5 +570,6 @@ public static class Keys
     public const string GalleryTileSize = "gallery.tile-size";
     public const string WritebackBackupPolicy = "writeback.backup-policy";
     public const string WritebackConfirmFirst = "writeback.confirm-first";
+    public const string WritebackBackupCapMb = "writeback.backup-cap-mb";
     public const string ThemeMode = "appearance.theme";
 }

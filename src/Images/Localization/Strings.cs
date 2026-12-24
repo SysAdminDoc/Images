@@ -394,6 +394,15 @@ public static class Strings
     public static string SettingsMetadataHudDescription => Get(nameof(SettingsMetadataHudDescription));
     public static string SettingsConfirmRecycleBinTitle => Get(nameof(SettingsConfirmRecycleBinTitle));
     public static string SettingsConfirmRecycleBinDescription => Get(nameof(SettingsConfirmRecycleBinDescription));
+    public static string SettingsWritebackBackupTitle => Get(nameof(SettingsWritebackBackupTitle));
+    public static string SettingsWritebackBackupDescription => Get(nameof(SettingsWritebackBackupDescription));
+    public static string SettingsWritebackBackupAppLocal => Get(nameof(SettingsWritebackBackupAppLocal));
+    public static string SettingsWritebackBackupSameFolder => Get(nameof(SettingsWritebackBackupSameFolder));
+    public static string SettingsWritebackBackupOff => Get(nameof(SettingsWritebackBackupOff));
+    public static string SettingsWritebackBackupCapTitle => Get(nameof(SettingsWritebackBackupCapTitle));
+    public static string SettingsWritebackBackupCapDescription => Get(nameof(SettingsWritebackBackupCapDescription));
+    public static string SettingsWritebackBackupChangedStatusFormat => Get(nameof(SettingsWritebackBackupChangedStatusFormat));
+    public static string SettingsWritebackBackupCapChangedStatusFormat => Get(nameof(SettingsWritebackBackupCapChangedStatusFormat));
     public static string SettingsSectionAccessibility => Get(nameof(SettingsSectionAccessibility));
     public static string SettingsReduceMotionTitle => Get(nameof(SettingsReduceMotionTitle));
     public static string SettingsReduceMotionDescription => Get(nameof(SettingsReduceMotionDescription));
@@ -1423,6 +1432,8 @@ public static class Strings
 
     // ---- Format mismatch ----
     public static string MainFormatMismatch => Get(nameof(MainFormatMismatch));
+    public static string MainAnimationTooLong => Get(nameof(MainAnimationTooLong));
+    public static string MainToastEditSidecarKept => Get(nameof(MainToastEditSidecarKept));
 
     // ---- Loading state ----
     public static string MainImageLoading => Get(nameof(MainImageLoading));

@@ -168,4 +168,30 @@ public sealed class MacroActionServiceTests
         image.Write(path);
         return path;
     }
+
+    [Fact]
+    public void Run_StripInPlace_KeepsACopyThatRecoveryCenterPutsBack()
+    {
+        using var temp = TestDirectory.Create();
+        var path = MultiFrameSamples.Write(temp.Path, "a.gif");
+        var before = File.ReadAllBytes(path);
+        var settings = new SettingsService(Path.Combine(temp.Path, "settings.db"));
+        var recovery = new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery"));
+
+        var result = new MacroActionService(settings, recovery).Run(
+            new MacroActionPlan("Clean", [new MacroActionStep("strip-gps", new Dictionary<string, string>())]),
+            [path],
+            new MacroRunOptions(temp.Path, DryRun: false));
+
+        Assert.True(Assert.Single(result.Items).Success);
+        Assert.NotEqual(before, File.ReadAllBytes(path));
+        var record = Assert.Single(recovery.ListRecent());
+        Assert.True(record.CanRestoreNow);
+
+        var restore = recovery.Restore(record.Id);
+
+        Assert.Equal(RecoveryRestoreStatus.Restored, restore.Status);
+        Assert.Equal(before, File.ReadAllBytes(path));
+        Assert.Contains(recovery.ListRecent(), undo => undo.Id != record.Id && undo.CanRestoreNow);
+    }
 }

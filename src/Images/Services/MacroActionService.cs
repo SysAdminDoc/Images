@@ -52,6 +52,15 @@ public sealed record MacroRunResult(
 public sealed class MacroActionService
 {
     public const int MaxImportedActions = 128;
+
+    private readonly SettingsService _settings;
+    private readonly RecoveryCenterService _recoveryCenter;
+
+    public MacroActionService(SettingsService? settings = null, RecoveryCenterService? recoveryCenter = null)
+    {
+        _settings = settings ?? SettingsService.Instance;
+        _recoveryCenter = recoveryCenter ?? new RecoveryCenterService();
+    }
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(MacroActionService));
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.General)
     {
@@ -144,6 +153,9 @@ public sealed class MacroActionService
         var messages = new List<string>();
         var currentPath = sourcePath;
 
+        // A copy this macro exported is new, so it needs no backup of its own.
+        var isOwnExport = false;
+
         try
         {
             if (!File.Exists(sourcePath))
@@ -156,13 +168,14 @@ public sealed class MacroActionService
                 switch (NormalizeKind(action.Kind))
                 {
                     case "strip-gps":
-                        messages.Add(StripGps(currentPath, options.DryRun));
+                        messages.Add(StripGps(currentPath, options.DryRun, isOwnExport));
                         break;
                     case "strip-metadata":
-                        messages.Add(StripMetadata(currentPath, action.Parameters, options.DryRun));
+                        messages.Add(StripMetadata(currentPath, action.Parameters, options.DryRun, isOwnExport));
                         break;
                     case "export-copy":
                         currentPath = ExportCopy(currentPath, action.Parameters, options, messages);
+                        isOwnExport = true;
                         break;
                     case "rename-pattern":
                         currentPath = RenamePattern(currentPath, action.Parameters, index, options.DryRun, messages);
@@ -186,20 +199,31 @@ public sealed class MacroActionService
         }
     }
 
-    private static string StripGps(string path, bool dryRun)
+    private string StripGps(string path, bool dryRun, bool isOwnExport)
     {
         if (!ImageExportService.CanOverwrite(path))
             return $"GPS strip skipped for {Path.GetFileName(path)}.";
         if (dryRun)
             return $"Would strip GPS from {Path.GetFileName(path)}.";
 
-        var removed = MetadataEditService.StripGpsMetadata(path);
+        string? backupPath = null;
+        var removed = MetadataEditService.StripGpsMetadata(path, BackupFirst(path, isOwnExport, copy => backupPath = copy));
+        if (removed > 0 && !isOwnExport)
+            _recoveryCenter.RecordWriteback(
+                path,
+                Images.Localization.Strings.MainGpsWriteback,
+                $"A macro removed {removed} GPS field{Plural(removed)} from {Path.GetFileName(path)}.",
+                backupPath);
         return removed == 0
             ? $"No GPS metadata found in {Path.GetFileName(path)}."
             : $"Removed {removed} GPS field{Plural(removed)} from {Path.GetFileName(path)}.";
     }
 
-    private static string StripMetadata(string path, IReadOnlyDictionary<string, string> parameters, bool dryRun)
+    /// <summary>What runs right before the file is rewritten: a backup, unless the macro made the file itself.</summary>
+    private Action? BackupFirst(string path, bool isOwnExport, Action<string?> kept)
+        => isOwnExport ? null : () => kept(WritebackGuardService.EnsureBackup(path, _settings));
+
+    private string StripMetadata(string path, IReadOnlyDictionary<string, string> parameters, bool dryRun, bool isOwnExport)
     {
         if (!ImageExportService.CanOverwrite(path))
             return $"Metadata strip skipped for {Path.GetFileName(path)}.";
@@ -218,7 +242,14 @@ public sealed class MacroActionService
                 : $"Would strip {preview.RemovedCount} {label} field{Plural(preview.RemovedCount)} from {Path.GetFileName(path)}.";
         }
 
-        var result = MetadataEditService.StripMetadata(path, categories);
+        string? backupPath = null;
+        var result = MetadataEditService.StripMetadata(path, categories, BackupFirst(path, isOwnExport, copy => backupPath = copy));
+        if (result.RemovedCount > 0 && !isOwnExport)
+            _recoveryCenter.RecordWriteback(
+                path,
+                string.Format(CultureInfo.InvariantCulture, Images.Localization.Strings.MainMetadataWriteback, label),
+                $"A macro removed {result.RemovedCount} {label} field{Plural(result.RemovedCount)} from {Path.GetFileName(path)}.",
+                backupPath);
         return result.RemovedCount == 0
             ? $"No {label} metadata found in {Path.GetFileName(path)}."
             : $"Removed {result.RemovedCount} {label} field{Plural(result.RemovedCount)} from {Path.GetFileName(path)}.";

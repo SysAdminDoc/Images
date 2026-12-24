@@ -122,7 +122,7 @@ public sealed class RecoveryCenterService
     }
 
     public string CleanupRulesText =>
-        "Recovery records are stored in app-local JSONL. Quarantined files are kept in app-local quarantine storage; Images does not auto-purge them. Writebacks and Recycle Bin actions are recorded for review, but only moves, renames, and quarantines can be restored automatically.";
+        "Recovery records are stored in app-local JSONL. Quarantined files are kept in app-local quarantine storage; Images does not auto-purge them. Changes to a file can be undone when a copy was kept first (Settings, Keep a copy before changing a file). Recycle Bin actions are restored from the Recycle Bin.";
 
     public RecoveryActionRecord RecordMove(
         string sourcePath,
@@ -205,18 +205,22 @@ public sealed class RecoveryCenterService
             restoreHint: "Quarantined files can be restored while the quarantine copy still exists.",
             sidecars);
 
+    /// <summary>Records a change to a file. With <paramref name="backupPath"/>, the original can be put back.</summary>
     public RecoveryActionRecord RecordWriteback(
         string path,
         string title,
-        string description)
+        string description,
+        string? backupPath = null)
         => AppendNew(
             RecoveryOperationKind.Writeback,
             path,
-            path,
+            backupPath ?? path,
             title,
             description,
-            isRestorable: false,
-            restoreHint: "No automatic restore copy was created. Restore from file history, backups, or source control if needed.",
+            isRestorable: backupPath is not null,
+            restoreHint: backupPath is not null
+                ? "The copy kept before this change can be put back."
+                : "No copy was kept before this change. Restore from file history or another backup if needed.",
             sidecars: null);
 
     public RecoveryActionRecord RecordRecycleBin(
@@ -300,6 +304,9 @@ public sealed class RecoveryCenterService
                 null);
         }
 
+        if (record.Kind == RecoveryOperationKind.Writeback)
+            return RestoreWriteback(record);
+
         try
         {
             var targetPath = ResolveRestorePath(record.OriginalPath);
@@ -335,6 +342,61 @@ public sealed class RecoveryCenterService
                 record,
                 "Restore failed: " + ex.Message,
                 null);
+        }
+    }
+
+    /// <summary>
+    /// Puts the kept copy back over the changed file. The changed file is copied first, and that
+    /// copy gets a record of its own, so this can be undone too. The kept copy stays where it is.
+    /// </summary>
+    private RecoveryRestoreResult RestoreWriteback(RecoveryActionRecord record)
+    {
+        var targetPath = NormalizePathForStorage(record.OriginalPath);
+        var temporaryPath = "";
+        try
+        {
+            var folder = Path.GetDirectoryName(targetPath);
+            if (string.IsNullOrWhiteSpace(folder) || !Path.IsPathFullyQualified(targetPath))
+                throw new IOException("The file's folder is not available.");
+
+            var changedCopy = File.Exists(targetPath)
+                ? WritebackGuardService.CreateBackup(targetPath, WritebackBackupMode.AppLocal)
+                  ?? throw new IOException("The current file couldn't be copied first, so nothing was changed.")
+                : null;
+
+            Directory.CreateDirectory(folder);
+            temporaryPath = Path.Combine(folder, $".images-{Guid.NewGuid():N}{Path.GetExtension(targetPath)}.tmp");
+            File.Copy(record.CurrentPath, temporaryPath);
+            File.Move(temporaryPath, targetPath, overwrite: true);
+
+            var restored = record with
+            {
+                Status = RecoveryActionRecord.StatusRestored,
+                RestoredUtc = _clock(),
+                RestoredPath = targetPath
+            };
+            AppendRecord(restored);
+            if (changedCopy is not null)
+                RecordWriteback(
+                    targetPath,
+                    "Original put back",
+                    $"Put back the copy of {Path.GetFileName(targetPath)} kept before \"{record.Title}\". The changed version was kept.",
+                    changedCopy);
+
+            return new RecoveryRestoreResult(
+                RecoveryRestoreStatus.Restored,
+                restored,
+                $"Put back the copy of {Path.GetFileName(targetPath)} kept before the change.",
+                targetPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
+        {
+            return new RecoveryRestoreResult(RecoveryRestoreStatus.Failed, record, "Restore failed: " + ex.Message, null);
+        }
+        finally
+        {
+            if (temporaryPath.Length > 0 && File.Exists(temporaryPath))
+                File.Delete(temporaryPath);
         }
     }
 

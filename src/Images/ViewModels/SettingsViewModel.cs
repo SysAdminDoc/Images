@@ -189,6 +189,65 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    // ---- File changes ----
+
+    public IReadOnlyList<ThemeOption> AvailableWritebackBackupModes { get; } =
+    [
+        new ThemeOption(Strings.SettingsWritebackBackupAppLocal, "app-local"),
+        new ThemeOption(Strings.SettingsWritebackBackupSameFolder, "same-folder"),
+        new ThemeOption(Strings.SettingsWritebackBackupOff, "none"),
+    ];
+
+    public ThemeOption SelectedWritebackBackupMode
+    {
+        get
+        {
+            var key = WritebackGuardService.GetBackupMode(_settings) switch
+            {
+                WritebackBackupMode.None => "none",
+                WritebackBackupMode.SameFolder => "same-folder",
+                _ => "app-local",
+            };
+            return AvailableWritebackBackupModes.First(option => option.Key == key);
+        }
+        set
+        {
+            if (value is null) return;
+            _settings.SetString(Keys.WritebackBackupPolicy, value.Key);
+            Raise(nameof(SelectedWritebackBackupMode));
+            SetStatus(
+                Strings.Format(nameof(Strings.SettingsWritebackBackupChangedStatusFormat), value.DisplayName),
+                SettingsStatusToneKind.Success);
+        }
+    }
+
+    public IReadOnlyList<ThemeOption> AvailableWritebackBackupCaps { get; } =
+    [
+        new ThemeOption("500 MB", "500"),
+        new ThemeOption("2 GB", "2048"),
+        new ThemeOption("10 GB", "10240"),
+    ];
+
+    public ThemeOption SelectedWritebackBackupCap
+    {
+        get
+        {
+            var megabytes = _settings.GetInt(Keys.WritebackBackupCapMb, WritebackGuardService.DefaultBackupCapMegabytes)
+                .ToString(CultureInfo.InvariantCulture);
+            return AvailableWritebackBackupCaps.FirstOrDefault(option => option.Key == megabytes)
+                ?? AvailableWritebackBackupCaps[1];
+        }
+        set
+        {
+            if (value is null) return;
+            _settings.SetString(Keys.WritebackBackupCapMb, value.Key);
+            Raise(nameof(SelectedWritebackBackupCap));
+            SetStatus(
+                Strings.Format(nameof(Strings.SettingsWritebackBackupCapChangedStatusFormat), value.DisplayName),
+                SettingsStatusToneKind.Success);
+        }
+    }
+
     // ---- Viewer ----
 
     public bool RememberWindowPlacement
@@ -592,6 +651,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Raise(nameof(FilmstripVisibleOnStartup));
         Raise(nameof(MetadataHudVisibleOnStartup));
         Raise(nameof(ConfirmRecycleBinDeletes));
+        Raise(nameof(SelectedWritebackBackupMode));
+        Raise(nameof(SelectedWritebackBackupCap));
         Raise(nameof(SiblingFolderAutoSwitch));
         Raise(nameof(StopAtEnds));
         Raise(nameof(ReduceMotion));

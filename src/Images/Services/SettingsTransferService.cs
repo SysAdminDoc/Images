@@ -45,6 +45,7 @@ public sealed class SettingsTransferService
                 [Keys.GalleryTileSize] = IsGalleryTileSize,
                 [Keys.WritebackBackupPolicy] = value => IsOneOf(value, "none", "same-folder", "app-local"),
                 [Keys.WritebackConfirmFirst] = IsBool,
+                [Keys.WritebackBackupCapMb] = value => IsOneOf(value, "500", "2048", "10240"),
                 [Keys.ThemeMode] = value => IsOneOf(value, "dark", "latte", "system", "high-contrast")
             });
 

@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Images keeps a copy of a file before rotating, cropping, repairing or removing metadata, macros included, and Recovery Center can put the original back. It's on unless you turned it off. Settings lets you keep the copies in app data or next to the file, and caps the space they take by deleting the oldest first.
 - Remove all metadata now removes all of it, including the author, copyright, camera maker notes, embedded thumbnail, comments and PNG text. The color profile stays, and a sideways photo is turned upright first.
 - Animated GIFs and WebPs with more than 127 frames play in full. One too large for memory shows its first frame and says how many frames it has.
 - A damaged or half-synced edit file is kept as a .bak copy before Images starts a new one, and one that another program has open isn't touched. Both used to lose the edit history.

@@ -160,6 +160,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _renameTimer.Tick += (_, _) => { _renameTimer.Stop(); FlushPendingRename(); };
 
         _toastTimer = new DispatcherTimer { Interval = ToastDuration };
+        _editStack.DamagedSidecarKept += keptName => _uiDispatcher.BeginInvoke(() =>
+            Toast(Strings.Format(nameof(Strings.MainToastEditSidecarKept), keptName)));
         _toastTimer.Tick += (_, _) => DismissToast();
 
         _animationTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(100) };
@@ -5013,6 +5015,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                         fm.FileExtension,
                         fm.SuggestedExtension));
 
+                if (!isIntermediatePreview && result.UnplayedFrameCount > 0)
+                    Toast(Strings.Format(nameof(Strings.MainAnimationTooLong), result.UnplayedFrameCount));
+
                 if (!isIntermediatePreview &&
                     result.WicJpegSecurityFallback &&
                     !_hasShownWicJpegUpdateWarning)
@@ -5589,17 +5594,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 $"Rotate {degrees} degrees"))
             .ToList();
 
-        WritebackGuardService.EnsureBackup(path, WritebackGuardService.GetBackupMode(_settings));
-
         BeginOperationStatus(Strings.MainOpApplyingRotation, $"Overwriting {Path.GetFileName(path)}.");
         try
         {
             await YieldForOperationStatusAsync();
+            var backupPath = await Task.Run(() => WritebackGuardService.EnsureBackup(path, _settings));
             ImageExportService.Overwrite(path, operations, allowLosslessJpegTrim);
             _recoveryCenter.RecordWriteback(
                 path,
                 Strings.MainRotationWriteback,
-                $"Overwrote {Path.GetFileName(path)} with a {degrees}-degree rotation.");
+                $"Overwrote {Path.GetFileName(path)} with a {degrees}-degree rotation.",
+                backupPath);
             if (existingOperations.Count > 0)
             {
                 var clearResult = _editStack.ClearMasterOperations(path);
@@ -6504,18 +6509,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 $"Crop {crop.Width}x{crop.Height} at {crop.X},{crop.Y}"))
             .ToList();
 
-        var backupMode = WritebackGuardService.GetBackupMode(_settings);
-        var backupPath = WritebackGuardService.EnsureBackup(path, backupMode);
-
         BeginOperationStatus(Strings.MainOpApplyingCrop, $"Overwriting {Path.GetFileName(path)}.");
         try
         {
             await YieldForOperationStatusAsync();
+            var backupPath = await Task.Run(() => WritebackGuardService.EnsureBackup(path, _settings));
             ImageExportService.Overwrite(path, operations, allowLosslessJpegTrim);
             _recoveryCenter.RecordWriteback(
                 path,
                 Strings.MainCropWriteback,
-                $"Overwrote {Path.GetFileName(path)} with crop {crop.Width}x{crop.Height} at {crop.X},{crop.Y}.");
+                $"Overwrote {Path.GetFileName(path)} with crop {crop.Width}x{crop.Height} at {crop.X},{crop.Y}.",
+                backupPath);
             if (existingOperations.Count > 0)
             {
                 var clearResult = _editStack.ClearMasterOperations(path);
@@ -7039,13 +7043,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
             try
             {
-                WritebackGuardService.EnsureBackup(path, WritebackGuardService.GetBackupMode(_settings));
                 using var repaired = result.RepairedImage;
+                var backupPath = await Task.Run(() => WritebackGuardService.EnsureBackup(path, _settings));
                 ImageExportService.Overwrite(path, repaired);
                 _recoveryCenter.RecordWriteback(
                     path,
                     Strings.MainToastAiRepairApplied,
-                    $"Overwrote {Path.GetFileName(path)} with an AI repair.");
+                    $"Overwrote {Path.GetFileName(path)} with an AI repair.",
+                    backupPath);
                 _preload.Reset();
                 ShellChangeNotificationService.NotifyFileUpdated(path);
                 ReloadCurrentPreservingViewState(resetPreload: false);
@@ -8063,12 +8068,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (CurrentPath is null || IsOperationBusy) return;
         var path = CurrentPath;
 
-        WritebackGuardService.EnsureBackup(path, WritebackGuardService.GetBackupMode(_settings));
-
         BeginOperationStatus(Strings.MainOpRemovingLocation, $"Updating {Path.GetFileName(path)}.");
         try
         {
-            var removed = await Task.Run(() => MetadataEditService.StripGpsMetadata(path));
+            string? backupPath = null;
+            var removed = await Task.Run(() => MetadataEditService.StripGpsMetadata(
+                path,
+                () => backupPath = WritebackGuardService.EnsureBackup(path, _settings)));
             if (removed == 0)
             {
                 Toast(Strings.MainToastNoGpsData);
@@ -8078,7 +8084,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 _recoveryCenter.RecordWriteback(
                     path,
                     Strings.MainGpsWriteback,
-                    $"Removed {removed} GPS metadata field{(removed == 1 ? "" : "s")} from {Path.GetFileName(path)}.");
+                    $"Removed {removed} GPS metadata field{(removed == 1 ? "" : "s")} from {Path.GetFileName(path)}.",
+                    backupPath);
                 _preload.Reset();
                 LoadCurrent();
                 Toast($"GPS location removed ({removed} {(removed == 1 ? "field" : "fields")})");
@@ -8104,14 +8111,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var path = CurrentPath;
         var label = MetadataEditService.CategoryLabel(categories);
 
-        WritebackGuardService.EnsureBackup(path, WritebackGuardService.GetBackupMode(_settings));
-
         BeginOperationStatus(
             string.Format(System.Globalization.CultureInfo.InvariantCulture, Strings.MainOpStrippingMetadata, label),
             $"Updating {Path.GetFileName(path)}.");
         try
         {
-            var result = await Task.Run(() => MetadataEditService.StripMetadata(path, categories));
+            string? backupPath = null;
+            var result = await Task.Run(() => MetadataEditService.StripMetadata(
+                path,
+                categories,
+                () => backupPath = WritebackGuardService.EnsureBackup(path, _settings)));
             if (result.RemovedCount == 0)
             {
                 Toast(string.Format(System.Globalization.CultureInfo.InvariantCulture,
@@ -8122,7 +8131,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 _recoveryCenter.RecordWriteback(
                     path,
                     string.Format(System.Globalization.CultureInfo.InvariantCulture, Strings.MainMetadataWriteback, label),
-                    $"Removed {result.RemovedCount} {label} field{(result.RemovedCount == 1 ? "" : "s")} from {Path.GetFileName(path)}.");
+                    $"Removed {result.RemovedCount} {label} field{(result.RemovedCount == 1 ? "" : "s")} from {Path.GetFileName(path)}.",
+                    backupPath);
                 _preload.Reset();
                 LoadCurrent();
                 Toast(string.Format(System.Globalization.CultureInfo.InvariantCulture,

@@ -1694,6 +1694,33 @@ Details written to:
   <data name="SettingsConfirmRecycleBinDescription" xml:space="preserve">
     <value>[!!!!!!!!!!!! Turn this back on if you used 'don't ask again' on the delete confirmation. !!!!!!!!!!!!]</value>
   </data>
+  <data name="SettingsWritebackBackupTitle" xml:space="preserve">
+    <value>[!!!!!!!!! Keep a copy before changing a file !!!!!!!!!]</value>
+  </data>
+  <data name="SettingsWritebackBackupDescription" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Rotating, cropping and removing metadata rewrite the file. With a copy, Recovery Center can put the original back. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsWritebackBackupAppLocal" xml:space="preserve">
+    <value>[!!! In app data !!!]</value>
+  </data>
+  <data name="SettingsWritebackBackupSameFolder" xml:space="preserve">
+    <value>[!!!! Next to the file !!!!]</value>
+  </data>
+  <data name="SettingsWritebackBackupOff" xml:space="preserve">
+    <value>[!! Off !!]</value>
+  </data>
+  <data name="SettingsWritebackBackupCapTitle" xml:space="preserve">
+    <value>[!!!!!!! Space for copies in app data !!!!!!!]</value>
+  </data>
+  <data name="SettingsWritebackBackupCapDescription" xml:space="preserve">
+    <value>[!!!!!!!!!!!! When the copies take more room than this, the oldest ones are deleted. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsWritebackBackupChangedStatusFormat" xml:space="preserve">
+    <value>[!!!!!!! Copies before changes: {0}. !!!!!!!]</value>
+  </data>
+  <data name="SettingsWritebackBackupCapChangedStatusFormat" xml:space="preserve">
+    <value>[!!!!!! Space for copies: {0}. !!!!!!]</value>
+  </data>
   <data name="SettingsSiblingFolderTitle" xml:space="preserve">
     <value>[!!!!!!! Sibling folder auto-switch !!!!!!!]</value>
   </data>
@@ -4610,6 +4637,12 @@ Details written to:
   </data>
   <data name="MainFormatMismatch" xml:space="preserve">
     <value>[!!!!!!!!!!!! File content is {0} but extension is {1} — expected {2} !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MainAnimationTooLong" xml:space="preserve">
+    <value>[!!!!!!!!!!!! This animation has {0} frames, more than fit in memory, so only the first one is shown. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MainToastEditSidecarKept" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The edit file was damaged, so it was kept as {0} and a new one was started. !!!!!!!!!!!!]</value>
   </data>
   <data name="MainImageLoading" xml:space="preserve">
     <value>[!!! Loading... !!!]</value>

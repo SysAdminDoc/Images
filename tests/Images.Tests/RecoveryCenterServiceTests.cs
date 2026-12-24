@@ -131,7 +131,7 @@ public sealed class RecoveryCenterServiceTests
         var result = service.Restore(record.Id);
 
         Assert.Equal(RecoveryRestoreStatus.NotRestorable, result.Status);
-        Assert.Contains("No automatic restore", result.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("No copy was kept", result.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

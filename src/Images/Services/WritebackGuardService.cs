@@ -14,15 +14,61 @@ public static class WritebackGuardService
 {
     private static readonly ILogger _log = Log.Get("Images.WritebackGuard");
 
+    public const int DefaultBackupCapMegabytes = 2048;
+
+    /// <summary>Off only when someone turned it off. Anything else keeps a copy.</summary>
     public static WritebackBackupMode GetBackupMode(SettingsService settings)
     {
-        var raw = settings.GetString(Keys.WritebackBackupPolicy, "none");
+        var raw = settings.GetString(Keys.WritebackBackupPolicy, "app-local");
         return raw switch
         {
+            "none" => WritebackBackupMode.None,
             "same-folder" => WritebackBackupMode.SameFolder,
-            "app-local" => WritebackBackupMode.AppLocal,
-            _ => WritebackBackupMode.None,
+            _ => WritebackBackupMode.AppLocal,
         };
+    }
+
+    public static long GetBackupCapBytes(SettingsService settings)
+        => Math.Max(1, settings.GetInt(Keys.WritebackBackupCapMb, DefaultBackupCapMegabytes)) * 1024L * 1024;
+
+    /// <summary>
+    /// Keeps a copy the way the settings say, then deletes the oldest app-data copies until they fit
+    /// the size cap. Throws when a copy was wanted but couldn't be made.
+    /// </summary>
+    public static string? EnsureBackup(string sourcePath, SettingsService settings)
+    {
+        var mode = GetBackupMode(settings);
+        var backupPath = EnsureBackup(sourcePath, mode);
+        if (mode == WritebackBackupMode.AppLocal && Path.GetDirectoryName(backupPath) is { } folder)
+            TrimBackups(folder, GetBackupCapBytes(settings), backupPath!);
+        return backupPath;
+    }
+
+    internal static void TrimBackups(string folder, long capBytes, string keepPath)
+    {
+        try
+        {
+            var files = new DirectoryInfo(folder).EnumerateFiles()
+                .OrderBy(file => file.CreationTimeUtc)
+                .ThenBy(file => file.Name, StringComparer.Ordinal)
+                .ToList();
+            var total = files.Sum(file => file.Length);
+            foreach (var file in files)
+            {
+                if (total <= capBytes)
+                    break;
+                if (string.Equals(file.FullName, keepPath, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var length = file.Length;
+                file.Delete();
+                total -= length;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            _log.LogWarning(ex, "writeback-guard: could not trim the copies in {Folder}", folder);
+        }
     }
 
     public static bool ShouldConfirmFirst(SettingsService settings)
@@ -80,9 +126,8 @@ public static class WritebackGuardService
     {
         var dir = Path.GetDirectoryName(sourcePath) ?? ".";
         var stem = Path.GetFileNameWithoutExtension(sourcePath);
-        var ext = Path.GetExtension(sourcePath);
         var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
-        return Path.Combine(dir, $"{stem}_backup_{timestamp}{ext}");
+        return UniquePath(dir, $"{stem}_backup_{timestamp}", Path.GetExtension(sourcePath));
     }
 
     private static string? BuildAppLocalBackupPath(string sourcePath)
@@ -90,10 +135,16 @@ public static class WritebackGuardService
         var backupRoot = AppStorage.TryGetAppDirectory("writeback-backups");
         if (backupRoot is null) return null;
 
-        var fileName = Path.GetFileName(sourcePath);
         var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
-        var stem = Path.GetFileNameWithoutExtension(fileName);
-        var ext = Path.GetExtension(fileName);
-        return Path.Combine(backupRoot, $"{stem}_{timestamp}{ext}");
+        return UniquePath(backupRoot, $"{Path.GetFileNameWithoutExtension(sourcePath)}_{timestamp}", Path.GetExtension(sourcePath));
+    }
+
+    /// <summary>Two changes in the same second, or two photos with one name, each get their own copy.</summary>
+    private static string UniquePath(string folder, string stem, string extension)
+    {
+        var path = Path.Combine(folder, stem + extension);
+        for (var number = 2; File.Exists(path); number++)
+            path = Path.Combine(folder, $"{stem} ({number}){extension}");
+        return path;
     }
 }
