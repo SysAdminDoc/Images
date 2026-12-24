@@ -111,7 +111,8 @@
                                            TextWrapping="Wrap"
                                            Visibility="Collapsed"
                                            AutomationProperties.Name="{x:Static loc:Strings.ExportPreviewScoresAutomationName}"
-                                           AutomationProperties.LiveSetting="Polite" />
+                                           AutomationProperties.LiveSetting="Polite"
+                                           a11y:LiveRegionBehavior.AnnounceChanges="True" />
                                 <!-- Shown only when the chosen format's bundled encoder is staged. -->
                                 <StackPanel x:Name="EncoderControls" Visibility="Collapsed">
                                     <TextBlock x:Name="EncoderText"
