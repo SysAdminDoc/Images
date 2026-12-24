@@ -61,6 +61,27 @@ public static class MagickSafeReader
         }
     }
 
+    /// <summary>
+    /// Draws an SVG with <paramref name="scale"/> times the pixels it has at its own size.
+    /// </summary>
+    internal static MagickImage ReadSvg(byte[] bytes, string extension, double scale)
+    {
+        CodecRuntime.Configure();
+
+        var image = new MagickImage();
+        try
+        {
+            using var stream = new MemoryStream(bytes, writable: false);
+            ReadSvg(image, stream, extension, WithMsvgFormat(null, scale));
+            return image;
+        }
+        catch
+        {
+            image.Dispose();
+            throw;
+        }
+    }
+
     public static MagickImage Ping(string path)
         => Ping(path, settings: null);
 
@@ -353,7 +374,11 @@ public static class MagickSafeReader
             return;
         }
 
-        settings = WithMsvgFormat(settings);
+        ReadSvg(image, stream, extension, WithMsvgFormat(settings));
+    }
+
+    private static void ReadSvg(MagickImage image, Stream stream, string extension, MagickReadSettings settings)
+    {
         if (!NormalizeExtension(extension).Equals(".svgz", StringComparison.OrdinalIgnoreCase))
         {
             using var svg = SvgSanitizer.Sanitize(stream);
@@ -366,13 +391,13 @@ public static class MagickSafeReader
         image.Read(unpackedSvg, settings);
     }
 
-    private static MagickReadSettings WithMsvgFormat(MagickReadSettings? settings)
+    private static MagickReadSettings WithMsvgFormat(MagickReadSettings? settings, double scale = 1)
     {
         settings ??= new MagickReadSettings();
         settings.Format = MagickFormat.Msvg;
         // Keep CSS pixel dimensions stable. MSVG otherwise treats caller density as a physical
         // scale factor, unlike the prior delegate-backed path, and the same SVG changes size.
-        settings.Density = new Density(96);
+        settings.Density = new Density(96 * scale);
         return settings;
     }
 

@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Images.Controls;
 using Images.Services;
 
@@ -384,6 +385,155 @@ public sealed class ZoomPanImageTests
             Assert.Equal(expected, control.GetViewState());
         });
     }
+
+    [Fact]
+    public void ZoomedDrawing_IsRedrawnSharpAndStaysInPlace()
+    {
+        RunOnDispatcher(() =>
+        {
+            var loaded = LoadEdgeDrawing();
+            var control = new ZoomPanImage { Source = loaded.Image, Drawing = loaded.Drawing };
+            Arrange(control, 400, 300);
+            control.SetViewState(new ZoomPanViewState(2, 30, -20));
+            var matrix = control.GetImageToViewportMatrix();
+            var place = PlaceOf(control, loaded.Image);
+
+            WaitForRedraw(control, 800);
+
+            Assert.Equal(new ZoomPanViewState(2, 30, -20), control.GetViewState());
+            Assert.Equal(matrix, control.GetImageToViewportMatrix());
+            var redrawnPlace = PlaceOf(control, control.RedrawnImage!);
+            Assert.Equal(place.X, redrawnPlace.X, 6);
+            Assert.Equal(place.Y, redrawnPlace.Y, 6);
+            Assert.Equal(place.Width, redrawnPlace.Width, 6);
+            Assert.Equal(place.Height, redrawnPlace.Height, 6);
+            Assert.Same(loaded.Image, control.Source);
+            Assert.False(control.IsSkiaStaticRendererActive);
+
+            // The drawing has one hard edge. The original's few pixels spread it out.
+            var stretched = new Image { Source = loaded.Image };
+            Arrange(stretched, 800, 600);
+            Assert.True(CountSoftPixels(stretched, 800, 600) > 8);
+            Assert.InRange(CountSoftPixels(control, 400, 300), 0, 2);
+        });
+    }
+
+    [Fact]
+    public void RedrawnPicture_GoesAwayWithTheDrawingAndAtItsOwnSize()
+    {
+        RunOnDispatcher(() =>
+        {
+            var loaded = LoadEdgeDrawing();
+            var control = new ZoomPanImage { Source = loaded.Image, Drawing = loaded.Drawing };
+            Arrange(control, 400, 300);
+            WaitForRedraw(control, 400);
+
+            // 40 pixels in a 400 pixel wide view.
+            control.SetViewState(new ZoomPanViewState(0.1, 0, 0));
+            Assert.Null(control.RedrawnImage);
+            Assert.True(control.IsSkiaStaticRendererActive);
+
+            control.SetViewState(new ZoomPanViewState(1, 0, 0));
+            WaitForRedraw(control, 400);
+
+            control.Source = MakeBitmap();
+            Assert.Null(control.RedrawnImage);
+            control.Drawing = null;
+            Assert.Null(control.RedrawnImage);
+            Assert.True(control.IsSkiaStaticRendererActive);
+        });
+    }
+
+    [Fact]
+    public void RedrawnPicture_FollowsInvertedColorsAndMakesRoomForTheFilesOwnPixels()
+    {
+        RunOnDispatcher(() =>
+        {
+            var loaded = LoadEdgeDrawing();
+            var control = new ZoomPanImage { Source = loaded.Image, Drawing = loaded.Drawing };
+            Arrange(control, 400, 300);
+            WaitForRedraw(control, 400);
+            Assert.Equal(0, FirstPixel(control.RedrawnImage!));
+
+            control.InvertColors = true;
+            Assert.Null(control.RedrawnImage);
+            WaitForRedraw(control, 400);
+            Assert.Equal(255, FirstPixel(control.RedrawnImage!));
+
+            control.UseNearestNeighborScaling = true;
+            Assert.Null(control.RedrawnImage);
+        });
+    }
+
+    // Black on the left, white on the right.
+    private static ImageLoader.LoadResult LoadEdgeDrawing()
+        => ImageLoader.LoadRasterBytes(
+            """<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><rect width="40" height="30" fill="#fff"/><rect width="20" height="30" fill="#000"/></svg>"""u8.ToArray(),
+            "edge.svg",
+            ".svg");
+
+    private static void WaitForRedraw(ZoomPanImage control, int width)
+    {
+        var expected = (int)Math.Round(width * VisualTreeHelper.GetDpi(control).DpiScaleX);
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(60);
+        while (control.RedrawnImage?.PixelWidth != expected)
+        {
+            Assert.True(DateTime.UtcNow < deadline, $"Not redrawn. It has {control.RedrawnImage?.PixelWidth} pixels instead of {expected}.");
+            var frame = new DispatcherFrame();
+            var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(20) };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                frame.Continue = false;
+            };
+            timer.Start();
+            Dispatcher.PushFrame(frame);
+        }
+
+        control.UpdateLayout();
+    }
+
+    private static Rect PlaceOf(ZoomPanImage control, ImageSource source)
+    {
+        var image = Assert.Single(FindImages(control), image => ReferenceEquals(image.Source, source));
+        return image.TransformToAncestor(control).TransformBounds(new Rect(image.RenderSize));
+    }
+
+    private static IEnumerable<Image> FindImages(DependencyObject root)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is Image image)
+                yield return image;
+            foreach (var nested in FindImages(child))
+                yield return nested;
+        }
+    }
+
+    // How many pixels of the middle row are neither black nor white.
+    private static int CountSoftPixels(Visual visual, int width, int height)
+    {
+        var target = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        target.Render(visual);
+        var row = new byte[width * 4];
+        target.CopyPixels(new Int32Rect(0, height / 2, width, 1), row, row.Length, 0);
+        return Enumerable.Range(0, width).Count(x => row[x * 4 + 3] == 255 && row[x * 4] is > 25 and < 230);
+    }
+
+    private static byte FirstPixel(BitmapSource bitmap)
+    {
+        var pixel = new byte[4];
+        bitmap.CopyPixels(new Int32Rect(0, 0, 1, 1), pixel, 4, 0);
+        return pixel[0];
+    }
+
+    private static void RunOnDispatcher(Action action)
+        => RunOnSta(() =>
+        {
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+            action();
+        });
 
     private static void Arrange(FrameworkElement element, double width, double height)
     {

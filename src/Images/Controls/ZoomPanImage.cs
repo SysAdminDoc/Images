@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -24,6 +25,16 @@ public sealed class ZoomPanImage : ContentControl
 {
     private readonly Image _image = new() { Stretch = Stretch.Uniform };
     private readonly SkiaBitmapPresenter _skiaImage = new() { IsHitTestVisible = false };
+    // A drawing opened as a picture, drawn again with enough pixels for the current zoom. It covers
+    // exactly the box of _image, which keeps the original and with it every size and position here.
+    private readonly Image _redrawnImage = new()
+    {
+        Stretch = Stretch.Fill,
+        Visibility = Visibility.Collapsed,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+    private readonly ZoomRedraw<BitmapSource> _redraw;
     private readonly Image _analysisOverlay = new()
     {
         Stretch = Stretch.Uniform,
@@ -102,6 +113,20 @@ public sealed class ZoomPanImage : ContentControl
     {
         get => (ImageSource?)GetValue(SourceProperty);
         set => SetValue(SourceProperty, value);
+    }
+
+    public static readonly DependencyProperty DrawingProperty = DependencyProperty.Register(
+        nameof(Drawing), typeof(ScalableDrawing), typeof(ZoomPanImage),
+        new PropertyMetadata(null, (d, _) => ((ZoomPanImage)d).RestartRedraw()));
+
+    /// <summary>
+    /// The drawing <see cref="Source"/> was made from, to draw it again when it's zoomed in. Null
+    /// for a photo, whose pixels are all there is.
+    /// </summary>
+    public ScalableDrawing? Drawing
+    {
+        get => (ScalableDrawing?)GetValue(DrawingProperty);
+        set => SetValue(DrawingProperty, value);
     }
 
     public static readonly DependencyProperty AnalysisOverlaySourceProperty = DependencyProperty.Register(
@@ -233,7 +258,7 @@ public sealed class ZoomPanImage : ContentControl
     // copy. Animated frames and tile-backed huge images keep their normal rendering.
     public static readonly DependencyProperty InvertColorsProperty = DependencyProperty.Register(
         nameof(InvertColors), typeof(bool), typeof(ZoomPanImage),
-        new PropertyMetadata(false, (d, e) => ((ZoomPanImage)d).RefreshStaticDisplaySource()));
+        new PropertyMetadata(false, (d, e) => ((ZoomPanImage)d).OnInvertColorsChanged()));
 
     public bool InvertColors
     {
@@ -303,6 +328,10 @@ public sealed class ZoomPanImage : ContentControl
 
     public ZoomPanImage()
     {
+        _redraw = new ZoomRedraw<BitmapSource>(DrawAgainAsync, ShowRedrawnImage);
+        _redrawnImage.SetBinding(WidthProperty, new Binding(nameof(ActualWidth)) { Source = _image });
+        _redrawnImage.SetBinding(HeightProperty, new Binding(nameof(ActualHeight)) { Source = _image });
+
         var group = new TransformGroup();
         group.Children.Add(_flip);
         group.Children.Add(_rotate);
@@ -321,6 +350,7 @@ public sealed class ZoomPanImage : ContentControl
         _visual.Children.Add(_transparencyGrid);
         _visual.Children.Add(_skiaImage);
         _visual.Children.Add(_image);
+        _visual.Children.Add(_redrawnImage);
         _visual.Children.Add(_tileViewbox);
         _visual.Children.Add(_analysisOverlay);
         _root.Children.Add(_visual);
@@ -329,7 +359,11 @@ public sealed class ZoomPanImage : ContentControl
         _root.Children.Add(_loupe);
         Content = _root;
 
-        _image.SizeChanged += (_, _) => UpdateTransparencyGrid();
+        _image.SizeChanged += (_, _) =>
+        {
+            UpdateTransparencyGrid();
+            RequestRedraw();
+        };
         _skiaImage.SizeChanged += (_, _) => UpdateTransparencyGrid();
 
         MouseWheel += OnWheel;
@@ -369,6 +403,7 @@ public sealed class ZoomPanImage : ContentControl
         // to raise CurrentImage *before* CurrentAnimation so the final state is "new image,
         // new animation" rather than "new image, stale frames".
         _image.BeginAnimation(Image.SourceProperty, null);
+        _redraw.Reset();
         SetStaticDisplaySource(src);
         if (PreserveViewOnSourceChange && src is not null)
             RecenterPreservingZoom();
@@ -421,11 +456,47 @@ public sealed class ZoomPanImage : ContentControl
 
     private void SetStillPresenter(bool useSkia)
     {
-        var canUseSkia = useSkia && TilePyramid is null && Animation is not { Frames.Count: >= 2 };
+        var redrawn = _redrawnImage.Source is not null;
+        var canUseSkia = useSkia && !redrawn && TilePyramid is null && Animation is not { Frames.Count: >= 2 };
         _skiaImage.Visibility = canUseSkia ? Visibility.Visible : Visibility.Hidden;
         // Hidden preserves the Image's arranged box for the loupe/checkerboard/overlay contract.
-        _image.Visibility = canUseSkia ? Visibility.Hidden : Visibility.Visible;
+        _image.Visibility = canUseSkia || redrawn ? Visibility.Hidden : Visibility.Visible;
+        _redrawnImage.Visibility = redrawn ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    private void OnInvertColorsChanged()
+    {
+        RefreshStaticDisplaySource();
+        RestartRedraw();
+    }
+
+    private void RestartRedraw()
+    {
+        _redraw.Reset();
+        RequestRedraw();
+    }
+
+    // Nearest-neighbor scaling is there to show the file's own pixels, so those stay.
+    private void RequestRedraw()
+        => _redraw.Request(
+            Drawing is not null && !UseNearestNeighborScaling && Source is BitmapSource source
+                ? ZoomRedraw.GetSize(
+                    source.PixelWidth,
+                    source.PixelHeight,
+                    _image.ActualWidth * _scale.ScaleX * VisualTreeHelper.GetDpi(this).DpiScaleX)
+                : null);
+
+    private Task<BitmapSource> DrawAgainAsync(RedrawSize size, CancellationToken cancellation)
+        => Drawing!.DrawAsync(size.Width, InvertColors, cancellation);
+
+    private void ShowRedrawnImage(BitmapSource? image)
+    {
+        _redrawnImage.Source = image;
+        SetStillPresenter(_skiaImage.HasBitmap);
+        RefreshKeyboardLoupe();
+    }
+
+    internal BitmapSource? RedrawnImage => _redrawnImage.Source as BitmapSource;
 
     internal bool IsSkiaStaticRendererActive =>
         _skiaImage.HasBitmap && _skiaImage.Visibility == Visibility.Visible;
@@ -855,7 +926,7 @@ public sealed class ZoomPanImage : ContentControl
 
         // At the loupe factor, LoupeSize screen pixels show (LoupeSize / factor) source pixels.
         var region = LoupeSize / Math.Max(0.1, LoupeFactor);
-        _loupeBrush.ImageSource = _image.Source;
+        _loupeBrush.ImageSource = _redrawnImage.Source ?? _image.Source;
         _loupeBrush.Viewbox = ComputeLoupeViewbox(src.X, src.Y, pixelWidth, pixelHeight, region, region);
         _loupe.Margin = new Thickness(cursor.X - LoupeSize / 2, cursor.Y - LoupeSize / 2, 0, 0);
     }
@@ -1052,6 +1123,7 @@ public sealed class ZoomPanImage : ContentControl
     private void RaiseViewChanged()
     {
         QueueTileRefresh();
+        RequestRedraw();
         RefreshKeyboardLoupe();
         ViewChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -1070,6 +1142,7 @@ public sealed class ZoomPanImage : ContentControl
         RenderOptions.SetBitmapScalingMode(
             _image,
             nearestNeighbor ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
+        RequestRedraw();
         RenderOptions.SetBitmapScalingMode(
             _tileViewbox,
             nearestNeighbor ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);

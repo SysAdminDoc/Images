@@ -42,6 +42,9 @@ public static class ImageLoader
 
         /// <summary>How many frames an animation has that's too large to play, or 0.</summary>
         public int UnplayedFrameCount { get; init; }
+
+        /// <summary>The drawing the picture was made from, or null when it's made of pixels.</summary>
+        public ScalableDrawing? Drawing { get; init; }
     }
 
     // Extensions worth probing for animated content. Pure-photo formats (JPEG, RAW, etc.) skip the
@@ -198,7 +201,8 @@ public static class ImageLoader
                 return LoadStillRasterBytes(bytes, displayName, extension, wicSecurityStatus) with { UnplayedFrameCount = unplayedFrameCount };
         }
 
-        return LoadStillRasterBytes(bytes, displayName, extension, wicSecurityStatus);
+        var still = LoadStillRasterBytes(bytes, displayName, extension, wicSecurityStatus);
+        return still with { Drawing = ScalableDrawing.From(bytes, extension, still.PixelWidth) };
     }
 
     private static LoadResult LoadStillRasterBytes(
@@ -950,7 +954,7 @@ public static class ImageLoader
     private static string WithColorManagementStatus(string decoder, string? target)
         => target is null ? decoder : $"{decoder} · color-managed → {target}";
 
-    private static WriteableBitmap MagickToBitmap(IMagickImage<float> image)
+    internal static WriteableBitmap MagickToBitmap(IMagickImage<float> image)
     {
         image.Format = MagickFormat.Bgra;
         image.Alpha(AlphaAction.Set);

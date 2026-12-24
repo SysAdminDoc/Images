@@ -409,6 +409,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             if (Set(ref _currentImage, value))
             {
+                Raise(nameof(CurrentDrawing));
                 Raise(nameof(HasDisplayImage));
                 Raise(nameof(CanUseInspector));
                 Raise(nameof(CanUseSelection));
@@ -429,6 +430,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             }
         }
     }
+
+    // Filters and edits replace the loaded picture with pixels its drawing knows nothing about.
+    private (ImageSource? Image, ScalableDrawing? Drawing) _loadedDrawing;
+
+    /// <summary>The drawing <see cref="CurrentImage"/> shows as it is, or null for anything else.</summary>
+    public ScalableDrawing? CurrentDrawing
+        => ReferenceEquals(CurrentImage, _loadedDrawing.Image) ? _loadedDrawing.Drawing : null;
 
     // -------------------- Channel isolation (V20-28) --------------------
     // Stores the unfiltered image so channel mode changes can reapply without reloading.
@@ -5059,6 +5067,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 // any animation from the previous file; then CurrentAnimation, which either applies
                 // new keyframes or stays null for a static image.
                 CurrentTilePyramid = tilePyramid;
+                _loadedDrawing = (result.Image, result.Drawing);
                 SetCurrentImageWithChannel(image);
                 CurrentAnimation = animation;
                 PixelWidth = tilePyramid?.SourceWidth ?? (image is BitmapSource displayedBitmap ? displayedBitmap.PixelWidth : result.PixelWidth);

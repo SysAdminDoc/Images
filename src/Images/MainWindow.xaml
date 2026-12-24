@@ -481,6 +481,7 @@
 
                 <ctl:ZoomPanImage x:Name="Canvas"
                                    Source="{Binding CurrentImage}"
+                                   Drawing="{Binding CurrentDrawing}"
                                    AnalysisOverlaySource="{Binding PhotoCullingOverlay}"
                                    AutomationProperties.AutomationId="ImageCanvas"
                                    AutomationProperties.Name="{Binding ImageAccessibleName}"

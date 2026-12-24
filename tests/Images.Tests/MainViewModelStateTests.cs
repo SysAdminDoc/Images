@@ -340,6 +340,36 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
+    public void CurrentDrawing_IsOnlyThereWhileThePictureShowsItAsItIs()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var photo = WritePng(temp.Path, "a.png");
+            var drawing = temp.WriteFile(
+                "b.svg",
+                """<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><rect width="40" height="30" fill="#f00"/></svg>""");
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+            var changed = new List<string>();
+            viewModel.PropertyChanged += RecordChangedProperty(changed);
+
+            Assert.Null(viewModel.CurrentDrawing);
+            viewModel.OpenFile(drawing);
+            var current = viewModel.CurrentDrawing;
+            Assert.NotNull(current);
+            Assert.Contains(nameof(viewModel.CurrentDrawing), changed);
+
+            viewModel.ChannelMode = ChannelMode.Red;
+            Assert.Null(viewModel.CurrentDrawing);
+            viewModel.ChannelMode = ChannelMode.Normal;
+            Assert.Same(current, viewModel.CurrentDrawing);
+
+            viewModel.OpenFile(photo);
+            Assert.Null(viewModel.CurrentDrawing);
+        });
+    }
+
+    [Fact]
     public void OpeningADocument_RendersItAndThatPageBecomesItsThumbnail()
     {
         if (!CodecRuntime.Status.GhostscriptAvailable)

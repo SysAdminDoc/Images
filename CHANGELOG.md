@@ -5,6 +5,7 @@ All notable changes to **Images** are documented here.
 ## Unreleased
 
 - Rate a photo 0 to 5 stars, give it a color label, or mark it as a pick or a reject, from the viewer's right-click menu, the command palette or any Light Table tile. The marks go into the photo's XMP sidecar the way Lightroom, Bridge, darktable and digiKam read them, and the catalog shows the change right away. Rotating one linked Light Table tile now rotates the others too.
+- SVG icons and diagrams are redrawn at the size they are shown, so they stay sharp when you zoom in.
 - Settings lets you choose how many photos a semantic search compares, from 10,000 to 500,000. The default stays at 50,000.
 - The details panel shows the prompt, negative prompt, model, seed, steps and sampler that Stable Diffusion WebUI and ComfyUI store in an image, each with a copy button, along with the IPTC fields that declare generated media. Text over 256 KB is cut with a notice. The panel shows what the file declares and gives no verdict on how the image was made.
 - Duplicate cleanup has keep rules. An ordered list that is saved with your settings decides which copy stays: reference folder, file size, resolution, capture date or format. A review shows how many files each rule would remove before anything moves. The kept file takes over the highest rating and every keyword of the copies it replaces, a copy holding metadata or a colour profile the kept file lacks is never selected on its own, and one Undo puts a whole quarantined cleanup back. The default rules keep the same file as before.
