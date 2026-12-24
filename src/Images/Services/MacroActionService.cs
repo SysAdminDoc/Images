@@ -59,14 +59,23 @@ public sealed class MacroActionService
 {
     public const int MaxImportedActions = 128;
 
+    public const string ScriptKind = "script";
+
     private readonly SettingsService _settings;
     private readonly RecoveryCenterService _recoveryCenter;
 
-    public MacroActionService(SettingsService? settings = null, RecoveryCenterService? recoveryCenter = null)
+    public MacroActionService(
+        SettingsService? settings = null,
+        RecoveryCenterService? recoveryCenter = null,
+        ScriptActionService? scripts = null)
     {
         _settings = settings ?? SettingsService.Instance;
         _recoveryCenter = recoveryCenter ?? new RecoveryCenterService();
+        Scripts = scripts ?? new ScriptActionService(_settings);
     }
+
+    /// <summary>The C# scripts a "script" step can run.</summary>
+    public ScriptActionService Scripts { get; }
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(MacroActionService));
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.General)
     {
@@ -145,11 +154,14 @@ public sealed class MacroActionService
         var renamed = new List<RenameService.UndoEntry>();
         renames.Renamed += (_, entry) => renamed.Add(entry);
 
+        // Each script the plan uses compiles once and runs in one host for the whole batch.
+        using var scripts = plan.Actions.Any(action => NormalizeKind(action.Kind) == ScriptKind) ? Scripts.OpenBatch() : null;
+
         var results = new List<MacroRunItemResult>(paths.Count);
         for (var index = 0; index < paths.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            results.Add(RunOne(plan, paths[index], index + 1, options, renames, cancellationToken));
+            results.Add(RunOne(plan, paths[index], index + 1, options, renames, scripts, cancellationToken));
         }
 
         return new MacroRunResult(results) { Renames = renamed };
@@ -191,6 +203,7 @@ public sealed class MacroActionService
         int index,
         MacroRunOptions options,
         RenameService renames,
+        ScriptBatch? scripts,
         CancellationToken cancellationToken)
     {
         var messages = new List<string>();
@@ -222,6 +235,9 @@ public sealed class MacroActionService
                         break;
                     case "rename-pattern":
                         currentPath = RenamePattern(currentPath, action.Parameters, index, options.DryRun, renames, messages);
+                        break;
+                    case ScriptKind:
+                        (currentPath, isOwnExport) = RunScript(currentPath, isOwnExport, action.Parameters, options, scripts!, renames, messages, cancellationToken);
                         break;
                     default:
                         messages.Add(Strings.Format(nameof(Strings.MacroSkippedUnknownActionFormat), action.Kind));
@@ -414,6 +430,78 @@ public sealed class MacroActionService
 
         messages.Add(Strings.Format(nameof(Strings.MacroRenamedToFormat), Path.GetFileName(result.FinalPath)));
         return result.FinalPath;
+    }
+
+    /// <summary>
+    /// Runs a C# script on the picture. Changed pixels are saved as a copy in the output folder,
+    /// never over the original; a copy this macro made is updated in place. A new name goes through
+    /// the same undoable rename as a rename step.
+    /// </summary>
+    private static (string Path, bool IsOwnExport) RunScript(
+        string path,
+        bool isOwnExport,
+        IReadOnlyDictionary<string, string> parameters,
+        MacroRunOptions options,
+        ScriptBatch scripts,
+        RenameService renames,
+        List<string> messages,
+        CancellationToken cancellationToken)
+    {
+        var name = GetParameter(parameters, "script", "");
+        if (options.DryRun)
+        {
+            scripts.Prepare(name, cancellationToken);
+            messages.Add(Strings.Format(nameof(Strings.MacroScriptWouldRunFormat), name, Path.GetFileName(path)));
+            return (path, isOwnExport);
+        }
+
+        using var run = scripts.Run(name, path, cancellationToken);
+        foreach (var line in run.Log)
+            messages.Add(Strings.Format(nameof(Strings.MacroScriptLogFormat), name, line));
+
+        var changed = false;
+        if (run.Pixels is { } pixels)
+        {
+            var target = isOwnExport ? path : ScriptCopyPath(path, parameters, options);
+            var format = ImageExportService.TryResolveFormat(Path.GetExtension(target)) ?? MagickFormat.Png;
+            ImageExportService.PrepareForExport(pixels, format, (uint)ParseInt(GetParameter(parameters, "quality", "92"), 1, 100, 92));
+            ImageExportService.WriteAtomically(target, pixels);
+            messages.Add(Strings.Format(
+                isOwnExport ? nameof(Strings.MacroScriptUpdatedFormat) : nameof(Strings.MacroScriptSavedFormat),
+                name,
+                Path.GetFileName(target)));
+            path = target;
+            isOwnExport = true;
+            changed = true;
+        }
+
+        if (run.NewName is { } newName)
+        {
+            var extension = Path.GetExtension(path);
+            var stem = newName.EndsWith(extension, StringComparison.OrdinalIgnoreCase) && newName.Length > extension.Length
+                ? newName[..^extension.Length]
+                : newName;
+            var result = renames.Commit(path, stem.Length <= 200 ? stem : stem[..200], extension);
+            messages.Add(Strings.Format(
+                result.Changed ? nameof(Strings.MacroScriptRenamedFormat) : nameof(Strings.MacroScriptRenameSkippedFormat),
+                name,
+                Path.GetFileName(result.FinalPath)));
+            path = result.FinalPath;
+            changed = true;
+        }
+
+        if (!changed && run.Log.Count == 0)
+            messages.Add(Strings.Format(nameof(Strings.MacroScriptNoChangeFormat), name, Path.GetFileName(path)));
+        return (path, isOwnExport);
+    }
+
+    private static string ScriptCopyPath(string path, IReadOnlyDictionary<string, string> parameters, MacroRunOptions options)
+    {
+        var extension = RenameService.NormalizeExtension(GetParameter(parameters, "extension", Path.GetExtension(path)));
+        if (string.IsNullOrWhiteSpace(extension) || ImageExportService.TryResolveFormat(extension) is null)
+            extension = ".png";
+        extension = ImageExportService.NormalizeExportExtension(extension);
+        return ResolveUniqueDestination(ResolveOutputFolder(path, options.OutputFolder), Path.GetFileNameWithoutExtension(path) + extension);
     }
 
     private static void ApplyResize(MagickImage image, IReadOnlyDictionary<string, string> parameters)

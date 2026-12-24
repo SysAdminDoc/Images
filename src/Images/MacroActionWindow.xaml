@@ -247,9 +247,16 @@
                                 <TextBlock Text="{x:Static loc:Strings.MacroExportCopy}" />
                             </Button>
                             <Button Style="{StaticResource ChromeButton}"
+                                    Margin="0,0,6,0"
                                     Click="AddRenamePatternStep_Click"
                                     AutomationProperties.Name="{x:Static loc:Strings.MacroRenamePattern}">
                                 <TextBlock Text="{x:Static loc:Strings.MacroRenamePattern}" />
+                            </Button>
+                            <Button x:Name="AddScriptStepButton"
+                                    Style="{StaticResource ChromeButton}"
+                                    Click="AddScriptStep_Click"
+                                    AutomationProperties.Name="{x:Static loc:Strings.MacroScript}">
+                                <TextBlock Text="{x:Static loc:Strings.MacroScript}" />
                             </Button>
                         </WrapPanel>
                     </Grid>

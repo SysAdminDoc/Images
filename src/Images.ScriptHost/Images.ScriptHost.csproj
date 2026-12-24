@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Compiles and runs the user's C# script actions in a separate process that the viewer can
+       stop. It ships beside Images.exe: publishing Images copies this host's own files into the
+       same folder. It does not reference Images, so it parses no picture files: the viewer hands
+       it raw pixels and reads raw pixels back. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Images.Scripting</RootNamespace>
+    <!-- Roslyn's translated messages would add a folder per language beside Images.exe. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- One version for both executables, read from Images.csproj. -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\Images\Images.csproj')), '&lt;Version&gt;([^&lt;]+)&lt;/Version&gt;').Groups[1].Value)</Version>
+    <FileVersion>$(Version).0</FileVersion>
+    <AssemblyVersion>$(Version).0</AssemblyVersion>
+    <DebugType>embedded</DebugType>
+    <Deterministic>true</Deterministic>
+    <Product>Images</Product>
+    <Company>SysAdminDoc</Company>
+    <Copyright>Copyright (c) 2026 SysAdminDoc</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Scripting" Version="5.13.0" />
+  </ItemGroup>
+
+</Project>

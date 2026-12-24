@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
 using System.Windows.Media;
 using Images.Localization;
 using Images.Services;
@@ -146,6 +148,33 @@ public partial class MacroActionWindow : Window
             {
                 ["pattern"] = "{date}-{index}-{name}"
             }));
+
+    // Lists the scripts that are on; turning one on happens in Settings.
+    private void AddScriptStep_Click(object sender, RoutedEventArgs e)
+    {
+        var scripts = _macro.Scripts.EnabledScripts();
+        if (scripts.Count == 0)
+        {
+            SetStatus(Strings.MacroNoScriptsEnabled, MacroActionStatus.Warning);
+            return;
+        }
+
+        var menu = new ContextMenu { PlacementTarget = AddScriptStepButton };
+        foreach (var name in scripts)
+        {
+            var item = new MenuItem { Header = name };
+            AutomationProperties.SetName(item, name);
+            item.Click += (_, _) => AddStep(new MacroActionStep(
+                MacroActionService.ScriptKind,
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["script"] = name
+                }));
+            menu.Items.Add(item);
+        }
+
+        menu.IsOpen = true;
+    }
 
     private void AddStep(MacroActionStep action)
     {
@@ -516,6 +545,7 @@ public sealed class PipelineStepViewModel : INotifyPropertyChanged
         "strip-metadata" => Strings.MacroStripMetadata,
         "export-copy" => Strings.MacroExportCopy,
         "rename-pattern" => Strings.MacroRenamePattern,
+        MacroActionService.ScriptKind => Strings.MacroScript,
         _ => Kind
     };
 
@@ -535,6 +565,7 @@ public sealed class PipelineStepViewModel : INotifyPropertyChanged
                         FormatParam(Strings.MacroExportQuality, "quality", ""),
                         FormatMaxDimensions())),
                 "rename-pattern" => FormatParam(Strings.MacroRenamePatternLabel, "pattern", ""),
+                MacroActionService.ScriptKind => FormatParam(Strings.MacroScriptLabel, "script", ""),
                 _ => string.Join(", ", Parameters.Select(p => $"{p.Key}: {p.Value}"))
             };
         }

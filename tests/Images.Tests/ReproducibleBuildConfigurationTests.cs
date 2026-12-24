@@ -25,6 +25,7 @@ public sealed class ReproducibleBuildConfigurationTests
 
         AssertLockFile(Path.Combine(root, "src", "Images", "packages.lock.json"));
         AssertLockFile(Path.Combine(root, "src", "Images.DecodeHost", "packages.lock.json"));
+        AssertLockFile(Path.Combine(root, "src", "Images.ScriptHost", "packages.lock.json"));
         AssertLockFile(Path.Combine(root, "tests", "Images.CodecProbe", "packages.lock.json"));
         AssertLockFile(Path.Combine(root, "tests", "Images.Tests", "packages.lock.json"));
 
@@ -68,6 +69,34 @@ public sealed class ReproducibleBuildConfigurationTests
 
         var solution = File.ReadAllText(Path.Combine(root, "Images.sln"));
         Assert.Contains(@"src\Images.DecodeHost\Images.DecodeHost.csproj", solution, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PublishingTheViewer_AlsoPublishesTheScriptHostBesideIt_AndOnlyTheHostCarriesRoslyn()
+    {
+        var root = RepositoryRoot();
+        var project = XDocument.Load(Path.Combine(root, "src", "Images", "Images.csproj"));
+        var target = project.Descendants("Target").Single(t => (string?)t.Attribute("Name") == "PublishScriptHost");
+
+        Assert.Equal("Publish", (string?)target.Attribute("AfterTargets"));
+        var publish = target.Elements("MSBuild").Single();
+        Assert.Equal(@"..\Images.ScriptHost\Images.ScriptHost.csproj", (string?)publish.Attribute("Projects"));
+        Assert.Contains("SelfContained=$(SelfContained)", (string?)publish.Attribute("Properties"), StringComparison.Ordinal);
+        var copied = target.Descendants("_ScriptHostFile").Select(item => (string?)item.Attribute("Include")).ToList();
+        Assert.Contains(copied, include => include!.Contains("Images.ScriptHost.exe", StringComparison.Ordinal));
+        Assert.Contains(copied, include => include!.EndsWith("Microsoft.CodeAnalysis*.dll", StringComparison.Ordinal));
+        // Only named files are copied: the host's whole publish folder would overwrite the viewer's.
+        Assert.DoesNotContain(copied, include => include!.Contains("**", StringComparison.Ordinal) || include!.EndsWith(")*", StringComparison.Ordinal));
+        Assert.Equal("$(PublishDir)", (string?)target.Elements("Copy").Single().Attribute("DestinationFolder"));
+
+        Assert.DoesNotContain("Microsoft.CodeAnalysis", File.ReadAllText(Path.Combine(root, "src", "Images", "Images.csproj")).Replace(
+            "Microsoft.CodeAnalysis*.dll", "", StringComparison.Ordinal), StringComparison.Ordinal);
+        var host = XDocument.Load(Path.Combine(root, "src", "Images.ScriptHost", "Images.ScriptHost.csproj"));
+        Assert.Equal("5.13.0", (string?)host.Descendants("PackageReference")
+            .Single(reference => (string?)reference.Attribute("Include") == "Microsoft.CodeAnalysis.CSharp.Scripting").Attribute("Version"));
+        Assert.Empty(host.Descendants("ProjectReference"));
+        Assert.Contains("src/Images.ScriptHost/packages.lock.json text eol=lf", File.ReadAllText(Path.Combine(root, ".gitattributes")), StringComparison.Ordinal);
+        Assert.Contains(@"src\Images.ScriptHost\Images.ScriptHost.csproj", File.ReadAllText(Path.Combine(root, "Images.sln")), StringComparison.Ordinal);
     }
 
     private static void AssertLockFile(string path)

@@ -27,6 +27,8 @@ public enum PluginProblem
     Links,
     TooLarge,
     Unreadable,
+    ScriptLink,
+    ScriptTooLarge,
 }
 
 public sealed record PluginManifest(
@@ -344,6 +346,8 @@ public sealed partial class PluginService
         PluginProblem.Links => Strings.PluginProblemLinks,
         PluginProblem.TooLarge => Strings.Format(nameof(Strings.PluginProblemTooLargeFormat), MaxFiles, MaxTotalBytes / (1024 * 1024)),
         PluginProblem.Unreadable => Strings.PluginProblemUnreadable,
+        PluginProblem.ScriptLink => Strings.PluginProblemScriptLink,
+        PluginProblem.ScriptTooLarge => Strings.Format(nameof(Strings.PluginProblemScriptTooLargeFormat), ScriptActionService.MaxScriptBytes / 1024),
         _ => Strings.PluginProblemManifest,
     };
 

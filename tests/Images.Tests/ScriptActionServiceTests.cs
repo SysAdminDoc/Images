@@ -1,0 +1,335 @@
+using System.Diagnostics;
+using System.IO;
+using ImageMagick;
+using Images.Services;
+using Images.ViewModels;
+
+namespace Images.Tests;
+
+// Each test starts real Images.ScriptHost.exe children, built beside this project by its reference.
+[Collection("TimingSensitive")]
+public sealed class ScriptActionServiceTests
+{
+    [Fact]
+    public void InvertSample_RunsOnASelectionInOneHost_AndSavesInvertedCopies()
+    {
+        using var lab = ScriptLab.Create();
+        var first = lab.WritePicture("first.png", 4, 3);
+        var second = lab.WritePicture("second.png", 3, 5);
+        var originalBytes = File.ReadAllBytes(first);
+        lab.AddSample("invert.csx", enable: true);
+        var hosts = new List<int>();
+        var service = lab.Service();
+        service.HostStarted += hosts.Add;
+
+        var run = lab.Macro(service).Run(lab.Plan("invert.csx"), [first, second], lab.Options);
+
+        Assert.All(run.Items, item => Assert.True(item.Success, item.Error));
+        Assert.Single(hosts);
+        Assert.Equal(originalBytes, File.ReadAllBytes(first));
+        var copy = run.Items[0].FinalPath;
+        Assert.Equal(Path.Combine(lab.Output, "first.png"), copy);
+        Assert.Equal(Inverted(PixelsOf(first)), PixelsOf(copy));
+        Assert.Equal(Inverted(PixelsOf(second)), PixelsOf(run.Items[1].FinalPath));
+    }
+
+    [Fact]
+    public void BorderSample_SavesACopyWithAWhiteBorderAroundThePicture()
+    {
+        using var lab = ScriptLab.Create();
+        var photo = lab.WritePicture("photo.png", 10, 8);
+        lab.AddSample("add-border.csx", enable: true);
+
+        var item = Assert.Single(lab.Macro(lab.Service()).Run(lab.Plan("add-border.csx"), [photo], lab.Options).Items);
+
+        Assert.True(item.Success, item.Error);
+        using var bordered = new MagickImage(item.FinalPath);
+        Assert.Equal((58u, 56u), (bordered.Width, bordered.Height));
+        var pixels = PixelsOf(item.FinalPath);
+        var original = PixelsOf(photo);
+        Assert.Equal(new byte[] { 255, 255, 255 }, pixels[..3]);
+        // The picture's first pixel now sits 24 rows down and 24 columns in.
+        var inside = (24 * 58 + 24) * 3;
+        Assert.Equal(original[..3], pixels[inside..(inside + 3)]);
+    }
+
+    [Fact]
+    public void RenameByDateSample_RenamesFromTheDateTaken_KeepsAPictureWithoutOne_AndUndoes()
+    {
+        using var lab = ScriptLab.Create();
+        var dated = lab.WriteJpeg("IMG_0001.jpg", "2024:07:14 18:30:05");
+        var undated = lab.WriteJpeg("IMG_0002.jpg", null);
+        lab.AddSample("rename-by-exif-date.csx", enable: true);
+        var macro = lab.Macro(lab.Service());
+
+        var run = macro.Run(lab.Plan("rename-by-exif-date.csx"), [dated, undated], lab.Options);
+
+        Assert.All(run.Items, item => Assert.True(item.Success, item.Error));
+        Assert.Equal(Path.Combine(lab.Pictures, "2024-07-14 18.30.05.jpg"), run.Items[0].FinalPath);
+        Assert.False(File.Exists(dated));
+        Assert.Equal(undated, run.Items[1].FinalPath);
+        Assert.Contains(run.Items[1].Messages, message => message.Contains("has no date taken", StringComparison.Ordinal));
+        Assert.Single(run.Renames);
+
+        Assert.Equal(new MacroUndoResult(1, 0), macro.UndoRenames(run));
+        Assert.True(File.Exists(dated));
+    }
+
+    [Fact]
+    public void AScriptThatLoopsForever_IsStoppedAtTheTimeLimit_AndTheRestOfTheBatchIsSkipped()
+    {
+        using var lab = ScriptLab.Create();
+        var first = lab.WritePicture("first.png", 4, 4);
+        var second = lab.WritePicture("second.png", 4, 4);
+        lab.AddScript("spin.csx", "while (true) { }\n", enable: true);
+        lab.AddSample("invert.csx", enable: true);
+        var hosts = new List<int>();
+        var service = lab.Service(itemDeadline: TimeSpan.FromSeconds(2));
+        service.HostStarted += hosts.Add;
+        var clock = Stopwatch.StartNew();
+
+        var run = lab.Macro(service).Run(lab.Plan("spin.csx"), [first, second], lab.Options);
+
+        Assert.InRange(clock.Elapsed, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(60));
+        Assert.Contains("took longer than 2 s", run.Items[0].Error, StringComparison.Ordinal);
+        Assert.StartsWith("Skipped", run.Items[1].Error, StringComparison.Ordinal);
+        AssertEnded(Assert.Single(hosts));
+
+        // The viewer carries on: the next run starts a fresh host and works.
+        var next = lab.Macro(service).Run(lab.Plan("invert.csx"), [first], lab.Options);
+        Assert.True(Assert.Single(next.Items).Success, next.Items[0].Error);
+    }
+
+    [Fact]
+    public void AScriptThatAllocatesWithoutBound_IsStoppedAtTheMemoryLimit()
+    {
+        using var lab = ScriptLab.Create();
+        var photo = lab.WritePicture("photo.png", 4, 4);
+        lab.AddScript(
+            "hog.csx",
+            "var hoard = new List<byte[]>();\nwhile (true) hoard.Add(new byte[16 * 1024 * 1024]);\n",
+            enable: true);
+        var hosts = new List<int>();
+        var service = lab.Service(memoryLimitBytes: 640L * 1024 * 1024);
+        service.HostStarted += hosts.Add;
+
+        var item = Assert.Single(lab.Macro(service).Run(lab.Plan("hog.csx"), [photo], lab.Options).Items);
+
+        Assert.False(item.Success);
+        Assert.Contains("640 MB of memory", item.Error, StringComparison.Ordinal);
+        AssertEnded(Assert.Single(hosts));
+    }
+
+    [Fact]
+    public void ACompileError_ShowsItsLine_InThePreviewAndTheRun()
+    {
+        using var lab = ScriptLab.Create();
+        var photo = lab.WritePicture("photo.png", 4, 4);
+        lab.AddScript("broken.csx", "var width = Image.Width;\nvar height = Image.Height;\nImage.Log(widht.ToString());\n", enable: true);
+        var macro = lab.Macro(lab.Service());
+
+        var preview = Assert.Single(macro.Run(lab.Plan("broken.csx"), [photo], lab.Options with { DryRun = true }).Items);
+        var run = Assert.Single(macro.Run(lab.Plan("broken.csx"), [photo], lab.Options).Items);
+
+        Assert.Contains("Line 3, column 11", preview.Error, StringComparison.Ordinal);
+        Assert.Contains("CS0103", run.Error, StringComparison.Ordinal);
+        Assert.Contains("Line 3", run.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnExceptionInTheScript_FailsThatPictureWithItsLine_AndTheSameHostServesTheNext()
+    {
+        using var lab = ScriptLab.Create();
+        var bad = lab.WritePicture("bad.png", 4, 4);
+        var good = lab.WritePicture("good.png", 4, 4);
+        lab.AddScript(
+            "picky.csx",
+            "// Refuses one file.\nif (Image.FileName == \"bad.png\")\n    throw new InvalidOperationException(\"not this one\");\nImage.Log(\"looked at \" + Image.FileName);\n",
+            enable: true);
+        var hosts = new List<int>();
+        var service = lab.Service();
+        service.HostStarted += hosts.Add;
+
+        var run = lab.Macro(service).Run(lab.Plan("picky.csx"), [bad, good], lab.Options);
+
+        Assert.Contains("failed on line 3", run.Items[0].Error, StringComparison.Ordinal);
+        Assert.Contains("not this one", run.Items[0].Error, StringComparison.Ordinal);
+        Assert.True(run.Items[1].Success, run.Items[1].Error);
+        Assert.Contains(run.Items[1].Messages, message => message.EndsWith("looked at good.png", StringComparison.Ordinal));
+        Assert.Single(hosts);
+    }
+
+    [Fact]
+    public void AScript_StaysOffUntilTurnedOn_AndTurnsItselfOffWhenItChanges()
+    {
+        using var lab = ScriptLab.Create();
+        var photo = lab.WritePicture("photo.png", 4, 4);
+        var path = lab.AddSample("invert.csx", enable: false);
+        var service = lab.Service();
+        var hosts = 0;
+        service.HostStarted += _ => hosts++;
+
+        Assert.Equal(PluginState.Off, Assert.Single(service.Discover()).State);
+        Assert.Empty(service.EnabledScripts());
+        var off = Assert.Single(lab.Macro(service).Run(lab.Plan("invert.csx"), [photo], lab.Options).Items);
+        Assert.Contains("is off", off.Error, StringComparison.Ordinal);
+        Assert.Equal(0, hosts);
+
+        Assert.Equal(PluginState.On, service.SetEnabled("invert.csx", true).State);
+        Assert.Equal(new[] { "invert.csx" }, service.EnabledScripts());
+        Assert.True(Assert.Single(lab.Macro(service).Run(lab.Plan("invert.csx"), [photo], lab.Options).Items).Success);
+
+        File.AppendAllText(path, "Image.Log(\"one more line\");\n");
+        var changed = Assert.Single(lab.Macro(service).Run(lab.Plan("invert.csx"), [photo], lab.Options).Items);
+
+        Assert.Contains("was turned off because it changed", changed.Error, StringComparison.Ordinal);
+        Assert.Equal(PluginState.ChangedSinceEnabled, Assert.Single(service.Discover()).State);
+        Assert.Empty(service.EnabledScripts());
+    }
+
+    [Fact]
+    public async Task Settings_AddsTheSamplesOff_AndACheckBoxTurnsOneOn()
+    {
+        using var lab = ScriptLab.Create();
+        var service = lab.Service();
+        var viewModel = new SettingsViewModel(lab.Settings, plugins: new PluginService(lab.Settings, Path.Combine(lab.Root, "plugins")), scripts: service);
+        await viewModel.ScriptsLoaded;
+        Assert.False(viewModel.HasScripts);
+
+        await viewModel.AddSampleScriptsAsync();
+
+        Assert.Equal(new[] { "add-border.csx", "invert.csx", "rename-by-exif-date.csx" }, viewModel.Scripts.Select(row => row.Id));
+        Assert.All(viewModel.Scripts, row => Assert.False(row.IsEnabled));
+        Assert.Empty(service.EnabledScripts());
+        var invert = viewModel.Scripts.Single(row => row.Id == "invert.csx");
+        Assert.Equal("Inverts the colours of the picture and keeps its transparency.", invert.Description);
+
+        invert.IsEnabled = true;
+        await invert.PendingChange!;
+
+        Assert.Contains("SHA-256", invert.StatusText, StringComparison.Ordinal);
+        Assert.Equal(new[] { "invert.csx" }, service.EnabledScripts());
+        Assert.Equal(0, service.AddSamples());
+    }
+
+    private static void AssertEnded(int processId)
+    {
+        try
+        {
+            using var host = Process.GetProcessById(processId);
+            Assert.True(host.WaitForExit(10_000), "The script host was not ended.");
+        }
+        catch (ArgumentException)
+        {
+            // Already gone.
+        }
+    }
+
+    private static byte[] PixelsOf(string path)
+    {
+        using var image = new MagickImage(path);
+        using var pixels = image.GetPixels();
+        return pixels.ToByteArray(PixelMapping.RGB)!;
+    }
+
+    private static byte[] Inverted(byte[] rgb) => rgb.Select(value => (byte)(255 - value)).ToArray();
+
+    private sealed class ScriptLab : IDisposable
+    {
+        private readonly TestDirectory _temp;
+
+        private ScriptLab(TestDirectory temp)
+        {
+            _temp = temp;
+            Directory.CreateDirectory(Scripts);
+            Directory.CreateDirectory(Pictures);
+            Settings = new SettingsService(Path.Combine(Root, "settings.db"));
+        }
+
+        public string Root => _temp.Path;
+        public string Scripts => Path.Combine(Root, "scripts");
+        public string Pictures => Path.Combine(Root, "pictures");
+        public string Output => Path.Combine(Root, "output");
+        public SettingsService Settings { get; }
+        public MacroRunOptions Options => new(Output, DryRun: false);
+
+        public static ScriptLab Create() => new(TestDirectory.Create());
+
+        public ScriptActionService Service(TimeSpan? itemDeadline = null, long? memoryLimitBytes = null)
+            => new(Settings, Scripts, HostPath(), Path.Combine(Root, "runs"), SampleRoot())
+            {
+                ItemDeadline = itemDeadline ?? ScriptActionService.DefaultItemDeadline,
+                MemoryLimitBytes = memoryLimitBytes ?? ScriptActionService.DefaultMemoryLimitBytes,
+            };
+
+        public MacroActionService Macro(ScriptActionService scripts)
+            => new(Settings, new RecoveryCenterService(() => Path.Combine(Root, "recovery")), scripts);
+
+        public MacroActionPlan Plan(string script)
+            => new("Script test", [new MacroActionStep(MacroActionService.ScriptKind, new Dictionary<string, string> { ["script"] = script })]);
+
+        public string AddSample(string name, bool enable)
+        {
+            var path = Path.Combine(Scripts, name);
+            File.Copy(Path.Combine(SampleRoot(), name), path);
+            if (enable)
+                Service().SetEnabled(name, true);
+            return path;
+        }
+
+        public string AddScript(string name, string source, bool enable)
+        {
+            var path = Path.Combine(Scripts, name);
+            File.WriteAllText(path, source);
+            if (enable)
+                Service().SetEnabled(name, true);
+            return path;
+        }
+
+        // A different value in every channel, built directly so no coder is involved.
+        public string WritePicture(string name, int width, int height)
+        {
+            var pixels = new byte[width * height * 3];
+            for (var i = 0; i < pixels.Length; i++)
+                pixels[i] = (byte)(i * 37 % 251);
+            using var image = new MagickImage(pixels, new PixelReadSettings((uint)width, (uint)height, StorageType.Char, PixelMapping.RGB));
+            var path = Path.Combine(Pictures, name);
+            image.Write(path, MagickFormat.Png);
+            return path;
+        }
+
+        public string WriteJpeg(string name, string? dateTaken)
+        {
+            using var image = new MagickImage(MagickColors.SteelBlue, 16, 12);
+            if (dateTaken is not null)
+            {
+                var exif = new ExifProfile();
+                exif.SetValue(ExifTag.DateTimeOriginal, dateTaken);
+                image.SetProfile(exif);
+            }
+
+            var path = Path.Combine(Pictures, name);
+            image.Write(path, MagickFormat.Jpeg);
+            return path;
+        }
+
+        public void Dispose() => _temp.Dispose();
+
+        private static string RepositoryRoot()
+        {
+            var directory = new DirectoryInfo(AppContext.BaseDirectory);
+            while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Images.sln")))
+                directory = directory.Parent;
+            return directory?.FullName ?? throw new DirectoryNotFoundException("Could not locate the Images repository root.");
+        }
+
+        private static string SampleRoot() => Path.Combine(RepositoryRoot(), "src", "Images", "ScriptSamples");
+
+        private static string HostPath()
+        {
+            var configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent?.Name ?? "Release";
+            var path = Path.Combine(RepositoryRoot(), "src", "Images.ScriptHost", "bin", configuration, "net10.0", ScriptActionService.HostFileName);
+            return File.Exists(path) ? path : throw new FileNotFoundException("The script host was not built.", path);
+        }
+    }
+}

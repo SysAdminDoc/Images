@@ -81,6 +81,8 @@ public sealed class LocalDataStoreRegistry
         Directory("models", "Local models", "models", LocalDataSensitivity.LocalModel, false, LocalDataClearAction.UserManaged, "Models explicitly imported by the user and their manifest."),
         Directory("plugins", "Plugins", "plugins", LocalDataSensitivity.UserContent, false, LocalDataClearAction.UserManaged, "Plugin folders the user copied in; each stays off until turned on in Settings."),
         Directory("plugin-runs", "Plugin run copies", "plugin-runs", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Temporary picture copies handed to export actions while they run."),
+        Directory("scripts", "Scripts", "scripts", LocalDataSensitivity.UserContent, false, LocalDataClearAction.UserManaged, "C# scripts the user wrote or copied in; each stays off until turned on in Settings."),
+        Directory("script-runs", "Script run copies", "script-runs", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Temporary picture copies and pixels handed to scripts while they run."),
         Directory("diagnostics", "Support bundles", "diagnostics", LocalDataSensitivity.Diagnostics, false, LocalDataClearAction.ClearOnPrivacyReset, "User-requested support bundle ZIP files."),
         Directory("logs", "Logs and crash dumps", "Logs", LocalDataSensitivity.Diagnostics, true, LocalDataClearAction.ClearOnPrivacyReset, "Rolling structured logs and local crash dumps."),
         Directory("recovery", "Recovery records", "recovery", LocalDataSensitivity.PreferencesAndHistory, false, LocalDataClearAction.ClearOnPrivacyReset, "Recovery Center operation history."),

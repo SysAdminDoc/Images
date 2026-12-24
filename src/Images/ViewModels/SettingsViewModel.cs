@@ -23,6 +23,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private readonly SettingsTransferService _settingsTransfer;
     private readonly LocalDataStoreRegistry _localDataStores;
     private readonly PluginService _plugins;
+    private readonly ScriptActionService _scripts;
     private OcrCapabilityService.OcrCapabilityStatus _ocrStatus = OcrCapabilityService.GetStatus();
     private string? _settingsStatusText;
     private SettingsStatusToneKind _settingsStatusTone = SettingsStatusToneKind.Info;
@@ -36,13 +37,15 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         SettingsService settings,
         LocalDataStoreRegistry? localDataStores = null,
         SettingsTransferService? settingsTransfer = null,
-        PluginService? plugins = null)
+        PluginService? plugins = null,
+        ScriptActionService? scripts = null)
     {
         _settings = settings;
         _shortcutService = new CommandShortcutService(settings);
         _settingsTransfer = settingsTransfer ?? new SettingsTransferService(settings);
         _localDataStores = localDataStores ?? new LocalDataStoreRegistry();
         _plugins = plugins ?? new PluginService(settings);
+        _scripts = scripts ?? new ScriptActionService(settings);
         RefreshOcrStatusCommand = new RelayCommand(RefreshOcrStatus);
         OpenOcrLanguageSettingsCommand = new RelayCommand(OpenOcrLanguageSettings);
         OpenAppDataCommand = new RelayCommand(OpenAppData);
@@ -57,9 +60,13 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         ResetShortcutCommand = new RelayCommand(ResetShortcut, p => p is ShortcutSettingRow);
         RefreshPluginsCommand = new RelayCommand(() => _ = RefreshPluginsAsync(showStatus: true));
         OpenPluginsFolderCommand = new RelayCommand(() => OpenStoragePath(_plugins.PluginRoot, Strings.SettingsPluginsFolderOpenedStatus));
+        RefreshScriptsCommand = new RelayCommand(() => _ = RefreshScriptsAsync(showStatus: true));
+        OpenScriptsFolderCommand = new RelayCommand(OpenScriptsFolder);
+        AddSampleScriptsCommand = new RelayCommand(() => _ = AddSampleScriptsAsync());
         RefreshShortcutRows();
         RefreshStorageDetail();
         PluginsLoaded = RefreshPluginsAsync();
+        ScriptsLoaded = RefreshScriptsAsync();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -534,6 +541,96 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
                 enabled ? nameof(Strings.SettingsPluginEnabledStatusFormat) : nameof(Strings.SettingsPluginDisabledStatusFormat),
                 plugin.DisplayName),
             SettingsStatusToneKind.Success);
+    }
+
+    // ---- Scripts ----
+
+    public ObservableCollection<PluginSettingRow> Scripts { get; } = new();
+
+    public bool HasScripts => Scripts.Count > 0;
+
+    public ICommand RefreshScriptsCommand { get; }
+
+    public ICommand OpenScriptsFolderCommand { get; }
+
+    public ICommand AddSampleScriptsCommand { get; }
+
+    /// <summary>The first look at the scripts folder, which runs off the UI thread.</summary>
+    internal Task ScriptsLoaded { get; }
+
+    internal async Task RefreshScriptsAsync(bool showStatus = false)
+    {
+        var found = await Task.Run(_scripts.Discover);
+        Scripts.Clear();
+        foreach (var script in found)
+            Scripts.Add(new PluginSettingRow(script, SetScriptEnabledAsync));
+        Raise(nameof(HasScripts));
+        if (showStatus)
+            SetStatus(Strings.Format(nameof(Strings.SettingsScriptsRefreshedStatusFormat), found.Count), SettingsStatusToneKind.Info);
+    }
+
+    internal async Task AddSampleScriptsAsync()
+    {
+        try
+        {
+            var added = await Task.Run(_scripts.AddSamples);
+            await RefreshScriptsAsync();
+            SetStatus(Strings.Format(nameof(Strings.SettingsScriptsSamplesAddedStatusFormat), added), SettingsStatusToneKind.Success);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SetStatus(Strings.Format(nameof(Strings.SettingsScriptsSamplesFailedFormat), ex.Message), SettingsStatusToneKind.Warning);
+        }
+    }
+
+    internal async Task SetScriptEnabledAsync(PluginSettingRow row, bool enabled)
+    {
+        PluginInfo script;
+        try
+        {
+            script = await Task.Run(() => _scripts.SetEnabled(row.Id, enabled));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SetStatus(
+                Strings.Format(nameof(Strings.SettingsPluginEnableFailedFormat), row.DisplayName, ex.Message),
+                SettingsStatusToneKind.Warning);
+            await RefreshScriptsAsync();
+            return;
+        }
+
+        row.Update(script);
+        if (enabled && script.State != PluginState.On)
+        {
+            SetStatus(
+                Strings.Format(
+                    nameof(Strings.SettingsPluginEnableFailedFormat),
+                    script.DisplayName,
+                    PluginService.DescribeProblem(script.Problem, script.ProblemDetail)),
+                SettingsStatusToneKind.Warning);
+            return;
+        }
+
+        SetStatus(
+            Strings.Format(
+                enabled ? nameof(Strings.SettingsScriptEnabledStatusFormat) : nameof(Strings.SettingsPluginDisabledStatusFormat),
+                script.DisplayName),
+            SettingsStatusToneKind.Success);
+    }
+
+    private void OpenScriptsFolder()
+    {
+        try
+        {
+            if (_scripts.ScriptRoot is { } root)
+                Directory.CreateDirectory(root);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // OpenStoragePath reports the folder it could not open.
+        }
+
+        OpenStoragePath(_scripts.ScriptRoot, Strings.SettingsScriptsFolderOpenedStatus);
     }
 
     // ---- Privacy ----

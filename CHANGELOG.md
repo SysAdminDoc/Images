@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- You can write small C# scripts and run them on many pictures as a step in Macro actions, with samples that invert colours, add a border or rename photos by the date they were taken. Each script stays off until you turn it on in Settings, runs in its own process with time and memory limits, and shows the line of any mistake.
 - You can add your own export programs in a plugins folder and turn each one on in Settings. Each one runs on a copy of the picture with a time limit, and turns itself off if its files change.
 - Pop-up messages, the gallery item count, filmstrip positions, Settings clean-up messages, macro results and the status lines in several windows can now be translated, and counts read correctly for one item or many.
 - Deleting, clearing caches or the reference board, resetting local data and importing settings now happen right away, with an Undo button in place of a question first. Deleting a RAW+JPEG pair works the same way, and one Undo brings back both files and their sidecars. Rotating or cropping a JPEG that needs edge trimming re-encodes it at once and offers Undo or "Trim instead", and the app remembers your choice.

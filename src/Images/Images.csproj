@@ -42,6 +42,8 @@
     <None Include="Codecs\C2paTool\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- The installer points Explorer's file type icons at {app}\FileTypes. -->
     <None Include="Resources\FileTypes\*.ico" Link="FileTypes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Settings copies these into the scripts folder when asked; each stays off until turned on. -->
+    <None Include="ScriptSamples\*.csx" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- Images embeds its own symbols, so every .pdb left in the publish list is a third-party
@@ -69,6 +71,26 @@
     <Error Condition="!Exists('$(_DecodeHostPublishDir)Images.DecodeHost.exe')" Text="Images.DecodeHost was not published." />
     <Copy SourceFiles="@(_DecodeHostFile)" DestinationFolder="$(PublishDir)" />
     <RemoveDir Directories="$(_DecodeHostPublishDir)" />
+  </Target>
+
+  <!-- C# script actions compile and run in Images.ScriptHost.exe, which carries the Roslyn
+       compiler. It is published the same way, and only its own files and the compiler's are copied
+       beside Images.exe. -->
+  <Target Name="PublishScriptHost" AfterTargets="Publish">
+    <PropertyGroup>
+      <_ScriptHostPublishDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\$(IntermediateOutputPath)script-host-publish\'))</_ScriptHostPublishDir>
+    </PropertyGroup>
+    <RemoveDir Directories="$(_ScriptHostPublishDir)" />
+    <MSBuild Projects="..\Images.ScriptHost\Images.ScriptHost.csproj"
+             Targets="Publish"
+             Properties="Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=$(SelfContained);PublishDir=$(_ScriptHostPublishDir)" />
+    <ItemGroup>
+      <_ScriptHostFile Include="$(_ScriptHostPublishDir)Images.ScriptHost.exe;$(_ScriptHostPublishDir)Images.ScriptHost.dll;$(_ScriptHostPublishDir)Images.ScriptHost.deps.json;$(_ScriptHostPublishDir)Images.ScriptHost.runtimeconfig.json" />
+      <_ScriptHostFile Include="$(_ScriptHostPublishDir)Microsoft.CodeAnalysis*.dll" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(_ScriptHostPublishDir)Images.ScriptHost.exe')" Text="Images.ScriptHost was not published." />
+    <Copy SourceFiles="@(_ScriptHostFile)" DestinationFolder="$(PublishDir)" />
+    <RemoveDir Directories="$(_ScriptHostPublishDir)" />
   </Target>
 
   <ItemGroup>
