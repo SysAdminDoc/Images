@@ -12,7 +12,6 @@ public sealed record ContactSheetOptions(
     int MarginPx = 20,
     int CaptionHeightPx = 24,
     bool ShowFilename = true,
-    bool ShowRating = false,
     bool ShowDimensions = false,
     string? WatermarkText = null,
     MagickColor? BackgroundColor = null,
@@ -46,7 +45,8 @@ public sealed record ContactSheetResult(
     bool Success,
     string? OutputPath,
     int CellCount,
-    string Message);
+    string Message,
+    int MissingCount = 0);
 
 public sealed class ContactSheetService
 {
@@ -89,7 +89,8 @@ public sealed class ContactSheetService
         ContactSheetPlan plan,
         string outputPath,
         ContactSheetOptions? options = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IProgress<int>? progress = null)
     {
         options ??= new ContactSheetOptions();
 
@@ -108,15 +109,22 @@ public sealed class ContactSheetService
             drawables.Font("Segoe UI");
             drawables.FontPointSize(11);
 
-            foreach (var cell in plan.Cells)
+            var missing = 0;
+            for (var index = 0; index < plan.Cells.Count; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                progress?.Report(index + 1);
+                var cell = plan.Cells[index];
 
                 var x = options.MarginPx + cell.Column * (options.ThumbnailWidth + options.MarginPx);
                 var y = options.MarginPx + cell.Row * (options.ThumbnailHeight + options.CaptionHeightPx + options.MarginPx);
 
                 try
                 {
+                    // A whole folder lands here, so a PDF or another held type keeps its empty box.
+                    if (BackgroundDecodePolicy.GetHeldType(cell.SourcePath) is { } heldType)
+                        throw new NotSupportedException($"{heldType} files wait until someone opens them.");
+
                     using var thumb = MagickSafeReader.Read(cell.SourcePath);
                     thumb.Resize(new MagickGeometry((uint)options.ThumbnailWidth, (uint)options.ThumbnailHeight)
                     {
@@ -131,6 +139,7 @@ public sealed class ContactSheetService
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     _log.LogWarning(ex, "Could not load thumbnail for contact sheet cell: {Path}", cell.SourcePath);
+                    missing++;
                     drawables.FillColor(options.EffectivePlaceholder);
                     drawables.Rectangle(x, y, x + options.ThumbnailWidth, y + options.ThumbnailHeight);
                     drawables.FillColor(options.EffectiveText);
@@ -158,7 +167,8 @@ public sealed class ContactSheetService
             ImageExportService.WriteAtomically(outputPath, stream => sheet.Write(stream, format));
 
             return new ContactSheetResult(true, outputPath, plan.Cells.Count,
-                $"Contact sheet saved: {plan.Cells.Count} images, {plan.SheetWidthPx}x{plan.SheetHeightPx} px.");
+                $"Contact sheet saved: {plan.Cells.Count} images, {plan.SheetWidthPx}x{plan.SheetHeightPx} px.",
+                missing);
         }
         catch (OperationCanceledException)
         {
@@ -180,9 +190,12 @@ public sealed class ContactSheetService
         {
             try
             {
-                using var probe = MagickSafeReader.Ping(path);
-                var (width, height) = MagickSafeReader.GetUprightSize(probe);
-                parts.Add($"{width}x{height}");
+                if (BackgroundDecodePolicy.GetHeldType(path) is null)
+                {
+                    using var probe = MagickSafeReader.Ping(path);
+                    var (width, height) = MagickSafeReader.GetUprightSize(probe);
+                    parts.Add($"{width}x{height}");
+                }
             }
             catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
             {

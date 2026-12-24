@@ -42,6 +42,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly Action<string> _openShellTarget;
     private readonly Action<BitmapSource, string> _printDefault;
     private readonly Func<string?> _pickCompareFile;
+    private readonly Action<IReadOnlyList<string>> _showContactSheet;
+    private readonly Action<string?, Func<string, IReadOnlyList<string>, Task>> _showSmartCollections;
     private readonly DispatcherTimer _renameTimer;
     private readonly DispatcherTimer _toastTimer;
     private readonly DispatcherTimer _animationTimer;
@@ -100,7 +102,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Func<string, string>? createEmailDraft = null,
         Action<string>? openShellTarget = null,
         Action<BitmapSource, string>? printDefault = null,
-        Func<string?>? pickCompareFile = null)
+        Func<string?>? pickCompareFile = null,
+        Action<IReadOnlyList<string>>? showContactSheet = null,
+        Action<string?, Func<string, IReadOnlyList<string>, Task>>? showSmartCollections = null)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _rename = new RenameService(_recoveryCenter);
@@ -144,6 +148,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _openShellTarget = openShellTarget ?? ShellIntegration.OpenShellTarget;
         _printDefault = printDefault ?? PrintService.PrintDefault;
         _pickCompareFile = pickCompareFile ?? PickCompareFile;
+        _showContactSheet = showContactSheet ?? ShowContactSheetWindow;
+        _showSmartCollections = showSmartCollections ?? ShowSmartCollectionsWindow;
         _updateCheck.PropertyChanged += (_, e) =>
         {
             if (!string.IsNullOrEmpty(e.PropertyName))
@@ -300,10 +306,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OpenModelManagerCommand = new RelayCommand(OpenModelManager);
         OpenFaceReviewCommand = new RelayCommand(OpenFaceReview);
         OpenSemanticSearchCommand = new RelayCommand(OpenSemanticSearch);
+        OpenSmartCollectionsCommand = new RelayCommand(OpenSmartCollections);
         OpenTagGraphCommand = new RelayCommand(OpenTagGraph);
         OpenImportInboxCommand = new RelayCommand(OpenImportInbox);
         OpenMacroActionsCommand = new RelayCommand(OpenMacroActions);
         OpenBatchProcessorCommand = new RelayCommand(OpenBatchProcessor);
+        OpenContactSheetCommand = new RelayCommand(OpenContactSheet, () => CanOpenContactSheet);
         OpenEditStackCommand = new RelayCommand(OpenEditStack, () => HasImage);
         OpenRecentFolderCommand = new RelayCommand(p => OpenRecentFolder(p as string), p => p is string);
         OpenRecentArchiveCommand = new AsyncRelayCommand(
@@ -1465,10 +1473,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             new() { Name = Strings.CommandPalette_ModelManager, Category = advancedTools, Priority = 80, SearchText = "local model onnx inference ai", Command = OpenModelManagerCommand },
             new() { Name = Strings.Get("FaceReviewHeading"), Category = advancedTools, Priority = 80, SearchText = "faces people regions clusters review MWG XMP", Command = OpenFaceReviewCommand },
             new() { Name = Strings.CommandPalette_SemanticSearch, Category = advancedTools, Priority = 80, SearchText = "search ai clip text embedding find", Command = OpenSemanticSearchCommand },
+            new() { Name = Strings.CommandPalette_SmartCollections, Category = advancedTools, Priority = 80, SearchText = "saved search rules rating tag folder filter", Command = OpenSmartCollectionsCommand },
             PaletteCommand(CommandIds.TagGraph, OpenTagGraphCommand, priority: 80, category: advancedTools, searchText: "advanced tool tags relationships taxonomy sidecar"),
             PaletteCommand(CommandIds.ImportInbox, OpenImportInboxCommand, priority: 80, category: advancedTools, searchText: "advanced tool import ingest stage sidecar"),
             PaletteCommand(CommandIds.MacroActions, OpenMacroActionsCommand, priority: 80, category: advancedTools, searchText: "advanced tool automation json actions"),
             PaletteCommand(CommandIds.BatchProcessor, OpenBatchProcessorCommand, priority: 80, category: advancedTools, searchText: "advanced tool bulk export convert resize pipeline multiple files"),
+            new() { Name = Strings.CommandPalette_ContactSheet, Category = advancedTools, Priority = 80, SearchText = "thumbnail grid index print proof overview", Command = OpenContactSheetCommand },
             PaletteCommand(CommandIds.EditStack, OpenEditStackCommand, priority: 80, category: advancedTools, searchText: "advanced tool history non destructive xmp"),
 
             // Compare
@@ -4295,10 +4305,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand OpenModelManagerCommand { get; }
     public ICommand OpenFaceReviewCommand { get; }
     public ICommand OpenSemanticSearchCommand { get; }
+    public ICommand OpenSmartCollectionsCommand { get; }
     public ICommand OpenTagGraphCommand { get; }
     public ICommand OpenImportInboxCommand { get; }
     public ICommand OpenMacroActionsCommand { get; }
     public ICommand OpenBatchProcessorCommand { get; }
+    public ICommand OpenContactSheetCommand { get; }
+
+    public bool CanOpenContactSheet => HasImage && !IsPeekMode;
     public ICommand OpenEditStackCommand { get; }
     public ICommand OpenRecentFolderCommand { get; }
     public ICommand OpenRecentArchiveCommand { get; }
@@ -7890,6 +7904,32 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         semanticSearch.Show();
     }
 
+    private void OpenSmartCollections()
+        => _showSmartCollections(Directory.Exists(CurrentFolder) ? CurrentFolder : null, ShowCollectionPhotosAsync);
+
+    private void ShowSmartCollectionsWindow(string? folder, Func<string, IReadOnlyList<string>, Task> showPhotos)
+    {
+        // Two windows would each save their own copy of the list, and the last one would win.
+        foreach (var open in Application.Current.Windows.OfType<Images.SmartCollectionsWindow>().ToArray())
+            open.Close();
+
+        new Images.SmartCollectionsWindow(folder, showPhotos)
+        {
+            Owner = TryGetApplicationMainWindow()
+        }.Show();
+    }
+
+    /// <summary>Opens a collection's photos the way a browsed folder opens: as a list, in the gallery.</summary>
+    private async Task ShowCollectionPhotosAsync(string name, IReadOnlyList<string> paths)
+    {
+        if (_isDisposed) return;
+
+        GalleryFilterText = "";
+        await OpenFileListAsync(paths);
+        IsGalleryOpen = true;
+        Toast(Strings.Format(nameof(Strings.MainToastSmartCollectionFormat), name, paths.Count));
+    }
+
     private void OpenTagGraph()
     {
         var tagGraph = new Images.TagGraphWindow
@@ -7941,6 +7981,26 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         batch.Show();
     }
+
+    private void OpenContactSheet()
+    {
+        // The gallery may show only some of the open photos. What people see is what goes on the sheet.
+        var shown = IsGalleryOpen && HasGalleryFilter ? GalleryItems.Select(item => item.Path) : _nav.Files;
+        var photos = shown.Where(path => !SupportedImageFormats.IsArchive(path)).ToArray();
+        if (photos.Length == 0)
+        {
+            Toast(Strings.MainToastContactSheetNoPhotos);
+            return;
+        }
+
+        _showContactSheet(photos);
+    }
+
+    private void ShowContactSheetWindow(IReadOnlyList<string> photos)
+        => new Images.ContactSheetWindow(photos)
+        {
+            Owner = TryGetApplicationMainWindow()
+        }.Show();
 
     private void OpenExportWorkbench()
     {

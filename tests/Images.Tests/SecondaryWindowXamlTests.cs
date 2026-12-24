@@ -28,6 +28,7 @@ public sealed class SecondaryWindowXamlTests
             ["AdjustmentsWindow.xaml"] = ["StatusText"],
             ["AnnotationsWindow.xaml"] = ["StatusText", "ToolStatusText"],
             ["BatchProcessorWindow.xaml"] = ["StatusText"],
+            ["ContactSheetWindow.xaml"] = ["StatusText"],
             ["DuplicateCleanupWindow.xaml"] = ["StatusText"],
             ["EditStackWindow.xaml"] = ["StatusText"],
             ["EffectsWindow.xaml"] = ["StatusText"],
@@ -43,6 +44,7 @@ public sealed class SecondaryWindowXamlTests
             ["ReferenceBoardWindow.xaml"] = ["StatusText"],
             ["ResizeDialogWindow.xaml"] = ["StatusText"],
             ["SemanticSearchWindow.xaml"] = ["IndexStatusText", "ProviderStatusText", "StatusText"],
+            ["SmartCollectionsWindow.xaml"] = ["StatusText"],
             ["TagGraphWindow.xaml"] = ["StatusText"],
         };
 
@@ -116,6 +118,20 @@ public sealed class SecondaryWindowXamlTests
                 Assert.Equal("True", announcesChanges);
             }
         }
+    }
+
+    [Theory]
+    [InlineData("ContactSheetHeading", "OpenContactSheetCommand")]
+    [InlineData("SmartCollectionsHeading", "OpenSmartCollectionsCommand")]
+    public void MainMenuOpensTheWindow(string header, string command)
+    {
+        var menu = XDocument.Load(IOPath.Combine(RepositoryRoot(), "src", "Images", "MainWindow.xaml"));
+
+        var item = Assert.Single(menu.Descendants(), element =>
+            element.Name.LocalName == nameof(MenuItem) && element.Attribute("Command")?.Value == $"{{Binding {command}}}");
+        Assert.Equal($"{{loc:Loc {header}}}", item.Attribute("Header")?.Value);
+        // A shortcut would have to be registered and documented; these two are menu only.
+        Assert.Null(item.Attribute("InputGestureText"));
     }
 
     [Fact]
@@ -496,6 +512,23 @@ public sealed class SecondaryWindowXamlTests
                 Strings.SemanticSearchIndex,
                 Strings.SemanticSearchIndexedFolders,
                 Strings.SemanticSearchSearch
+            ]),
+        new(
+            Strings.ContactSheetWindowTitle,
+            static () => new Images.ContactSheetWindow([]),
+            [
+                Strings.ContactSheetColumns,
+                Strings.ContactSheetSize,
+                Strings.ContactSheetShowNames,
+                Strings.ContactSheetSave
+            ]),
+        new(
+            Strings.SmartCollectionsWindowTitle,
+            static () => new Images.SmartCollectionsWindow(null, static (_, _) => Task.CompletedTask),
+            [
+                Strings.SmartCollectionsListHeading,
+                Strings.SmartCollectionsNew,
+                Strings.SmartCollectionsShowPhotos
             ]),
         new(
             Strings.ModelManagerWindowTitle,

@@ -1170,6 +1170,90 @@ Details written to:
   <data name="RecoveryCenterBatchPartialFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!!!!!!!!! Put back {0} file{1}. {2} could not be undone. Restore them one by one in Recovery Center to see why. !!!!!!!!!!!!!!!!!!!]</value>
   </data>
+  <data name="ContactSheetWindowTitle" xml:space="preserve">
+    <value>[!!!!!! Images - Contact sheet !!!!!!]</value>
+  </data>
+  <data name="ContactSheetHeading" xml:space="preserve">
+    <value>[!!!! Contact sheet !!!!]</value>
+  </data>
+  <data name="ContactSheetSubtitle" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Put the photos you are looking at together on one picture. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ContactSheetColumns" xml:space="preserve">
+    <value>[!! Columns !!]</value>
+  </data>
+  <data name="ContactSheetSize" xml:space="preserve">
+    <value>[!!! Photo size !!!]</value>
+  </data>
+  <data name="ContactSheetSizeSmall" xml:space="preserve">
+    <value>[!! Small !!]</value>
+  </data>
+  <data name="ContactSheetSizeMedium" xml:space="preserve">
+    <value>[!! Medium !!]</value>
+  </data>
+  <data name="ContactSheetSizeLarge" xml:space="preserve">
+    <value>[!! Large !!]</value>
+  </data>
+  <data name="ContactSheetLabels" xml:space="preserve">
+    <value>[!!!! Under each photo !!!!]</value>
+  </data>
+  <data name="ContactSheetShowNames" xml:space="preserve">
+    <value>[!!! File name !!!]</value>
+  </data>
+  <data name="ContactSheetShowDimensions" xml:space="preserve">
+    <value>[!!!! Width and height !!!!]</value>
+  </data>
+  <data name="ContactSheetCornerText" xml:space="preserve">
+    <value>[!!!!! Text in the corner !!!!!]</value>
+  </data>
+  <data name="ContactSheetLayoutFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} photos in {1} columns and {2} rows, {3} by {4} pixels. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ContactSheetTooLarge" xml:space="preserve">
+    <value>[!!!!!!!!!!!! This many photos need a sheet that is larger than a picture can be. Choose more columns, a smaller photo size, or fewer photos. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ContactSheetSave" xml:space="preserve">
+    <value>[!!! Save sheet !!!]</value>
+  </data>
+  <data name="ContactSheetOpen" xml:space="preserve">
+    <value>[!!! Open sheet !!!]</value>
+  </data>
+  <data name="ContactSheetDefaultFileName" xml:space="preserve">
+    <value>[!!!! Contact sheet !!!!]</value>
+  </data>
+  <data name="ContactSheetSaveDialogTitle" xml:space="preserve">
+    <value>[!!!!!! Save the contact sheet !!!!!!]</value>
+  </data>
+  <data name="ContactSheetSaveDialogFilter" xml:space="preserve">
+    <value>[!!!!!!!!!!!! PNG picture (*.png)|*.png|JPEG picture (*.jpg)|*.jpg|TIFF picture (*.tif)|*.tif !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ContactSheetReady" xml:space="preserve">
+    <value>[!!!!!!!!!! Choose a layout, then save the sheet. !!!!!!!!!!]</value>
+  </data>
+  <data name="ContactSheetProgressFormat" xml:space="preserve">
+    <value>[!!!!!!! Adding photo {0} of {1}... !!!!!!!]</value>
+  </data>
+  <data name="ContactSheetSavedFormat" xml:space="preserve">
+    <value>[!!!!!!! Saved {0} with {1} photos. !!!!!!!]</value>
+  </data>
+  <data name="ContactSheetSavedWithGapsFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Saved {0}. {1} of {2} photos could not be shown and have an empty box. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ContactSheetCanceled" xml:space="preserve">
+    <value>[!!!!!!!! Canceled. No sheet was saved. !!!!!!!!]</value>
+  </data>
+  <data name="ContactSheetFailedFormat" xml:space="preserve">
+    <value>[!!!!!!!!! The sheet could not be saved: {0} !!!!!!!!!]</value>
+  </data>
+  <data name="ContactSheetOpenFailedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The sheet is saved, but it could not be opened: {0} !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ContactSheetUnsupportedType" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Save the sheet as a PNG, JPEG or TIFF picture. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ContactSheetWouldReplacePhoto" xml:space="preserve">
+    <value>[!!!!!!!!!!!! That file is one of the photos on the sheet. Choose another name. !!!!!!!!!!!!]</value>
+  </data>
   <data name="BatchTitle" xml:space="preserve">
     <value>[!!!!!! Images - Batch processor !!!!!!]</value>
   </data>
@@ -2643,6 +2727,12 @@ Details written to:
   <data name="MainUiOpenLightTable" xml:space="preserve">
     <value>[!!!!! Open in Light Table !!!!!]</value>
   </data>
+  <data name="MainToastContactSheetNoPhotos" xml:space="preserve">
+    <value>[!!!!!!!!!!! There are no photos here to put on a sheet. !!!!!!!!!!!]</value>
+  </data>
+  <data name="MainToastSmartCollectionFormat" xml:space="preserve">
+    <value>[!!!! {0}: {1} photos !!!!]</value>
+  </data>
   <data name="MainToastLightTableNeedsTwo" xml:space="preserve">
     <value>[!!!!!!!!!!!! The Light Table needs at least two photos in this folder. !!!!!!!!!!!!]</value>
   </data>
@@ -3200,6 +3290,195 @@ Details written to:
   </data>
   <data name="FileHealthScanPreviewUnavailable" xml:space="preserve">
     <value>[!!!!! Preview unavailable. !!!!!]</value>
+  </data>
+  <data name="SmartCollectionsWindowTitle" xml:space="preserve">
+    <value>[!!!!!!! Images - Smart collections !!!!!!!]</value>
+  </data>
+  <data name="SmartCollectionsHeading" xml:space="preserve">
+    <value>[!!!!! Smart collections !!!!!]</value>
+  </data>
+  <data name="SmartCollectionsSubtitle" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Saved searches that find photos by folder, rating, tag, file type and more. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SmartCollectionsListHeading" xml:space="preserve">
+    <value>[!!!! Your collections !!!!]</value>
+  </data>
+  <data name="SmartCollectionsNew" xml:space="preserve">
+    <value>[!!!! New collection !!!!]</value>
+  </data>
+  <data name="SmartCollectionsDelete" xml:space="preserve">
+    <value>[!!!!! Delete collection !!!!!]</value>
+  </data>
+  <data name="SmartCollectionsUndoDelete" xml:space="preserve">
+    <value>[!!! Undo delete !!!]</value>
+  </data>
+  <data name="SmartCollectionsName" xml:space="preserve">
+    <value>[! Name !]</value>
+  </data>
+  <data name="SmartCollectionsRulesHeading" xml:space="preserve">
+    <value>[!! Rules !!]</value>
+  </data>
+  <data name="SmartCollectionsRulesHint" xml:space="preserve">
+    <value>[!!!!!!!!!!!! A photo has to meet every rule. Ratings and tags come from the XMP files next to your photos. Changes are saved as you make them. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SmartCollectionsShowPhotos" xml:space="preserve">
+    <value>[!!! Show photos !!!]</value>
+  </data>
+  <data name="SmartCollectionsAddFolder" xml:space="preserve">
+    <value>[!!! Add folder !!!]</value>
+  </data>
+  <data name="SmartCollectionsClearFolders" xml:space="preserve">
+    <value>[!!!! Clear folders !!!!]</value>
+  </data>
+  <data name="SmartCollectionsPickFolderTitle" xml:space="preserve">
+    <value>[!!!!!!! Choose a folder to search !!!!!!!]</value>
+  </data>
+  <data name="SmartCollectionsEmptyTitle" xml:space="preserve">
+    <value>[!!!!!! No smart collections yet !!!!!!]</value>
+  </data>
+  <data name="SmartCollectionsEmptyText" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Create one, choose its rules, then open the matching photos in the gallery. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SmartCollectionsNoRules" xml:space="preserve">
+    <value>[!!!!!!!! Every photo in the open folder !!!!!!!!]</value>
+  </data>
+  <data name="SmartCollectionsReady" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Choose a collection to show its photos, or create a new one. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SmartCollectionsCreatedFormat" xml:space="preserve">
+    <value>[!!! Created {0}. !!!]</value>
+  </data>
+  <data name="SmartCollectionsRenamedFormat" xml:space="preserve">
+    <value>[!!!! Renamed to {0}. !!!!]</value>
+  </data>
+  <data name="SmartCollectionsRuleSavedFormat" xml:space="preserve">
+    <value>[!!!!!! Saved the rules for {0}. !!!!!!]</value>
+  </data>
+  <data name="SmartCollectionsDeletedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!! Deleted {0}. Your photos were not touched. !!!!!!!!!!!]</value>
+  </data>
+  <data name="SmartCollectionsRestoredFormat" xml:space="preserve">
+    <value>[!!!!! Brought back {0}. !!!!!]</value>
+  </data>
+  <data name="SmartCollectionsNameNeeded" xml:space="preserve">
+    <value>[!!!!!!! A collection needs a name. !!!!!!!]</value>
+  </data>
+  <data name="SmartCollectionsNameTakenFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!! There is already a collection called {0}. !!!!!!!!!!!]</value>
+  </data>
+  <data name="SmartCollectionsNotSaved" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The change could not be saved. It is lost when you close this window. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SmartCollectionsFolderNeeded" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Add a folder to this collection, or open a photo first. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SmartCollectionsLooking" xml:space="preserve">
+    <value>[!!!!!! Looking for photos... !!!!!!]</value>
+  </data>
+  <data name="SmartCollectionsLookingFormat" xml:space="preserve">
+    <value>[!!!!!!!! Looked at {0} photos so far... !!!!!!!!]</value>
+  </data>
+  <data name="SmartCollectionsCanceled" xml:space="preserve">
+    <value>[!!!! Search canceled. !!!!]</value>
+  </data>
+  <data name="SmartCollectionsFailedFormat" xml:space="preserve">
+    <value>[!!!!!! The search failed: {0} !!!!!!]</value>
+  </data>
+  <data name="SmartCollectionsNoMatchFormat" xml:space="preserve">
+    <value>[!!!!!!!!! None of the {0} photos match {1}. !!!!!!!!!]</value>
+  </data>
+  <data name="SmartCollectionsFoundFormat" xml:space="preserve">
+    <value>[!!!!!! {0} of {1} photos match. !!!!!!]</value>
+  </data>
+  <data name="SmartCollectionsUnreadFoldersFormat" xml:space="preserve">
+    <value>[!!!!! Could not read {0}. !!!!!]</value>
+  </data>
+  <data name="SmartRuleSummaryFormat" xml:space="preserve">
+    <value>[!! {0}: {1} !!]</value>
+  </data>
+  <data name="SmartRuleAny" xml:space="preserve">
+    <value>[! Any !]</value>
+  </data>
+  <data name="SmartRuleFolders" xml:space="preserve">
+    <value>[!! Folders !!]</value>
+  </data>
+  <data name="SmartRuleFoldersHint" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Folders inside these are searched too. With no folder here, the one open in the viewer is searched. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SmartRuleMinRating" xml:space="preserve">
+    <value>[!!!! Lowest rating !!!!]</value>
+  </data>
+  <data name="SmartRuleMaxRating" xml:space="preserve">
+    <value>[!!!! Highest rating !!!!]</value>
+  </data>
+  <data name="SmartRuleNoRating" xml:space="preserve">
+    <value>[!! No stars !!]</value>
+  </data>
+  <data name="SmartRuleOneStar" xml:space="preserve">
+    <value>[!! 1 star !!]</value>
+  </data>
+  <data name="SmartRuleStarsFormat" xml:space="preserve">
+    <value>[!!! {0} stars !!!]</value>
+  </data>
+  <data name="SmartRuleTags" xml:space="preserve">
+    <value>[! Tags !]</value>
+  </data>
+  <data name="SmartRuleTagsHint" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Separate tags with commas. A photo needs all of them. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SmartRuleFormats" xml:space="preserve">
+    <value>[!!! File types !!!]</value>
+  </data>
+  <data name="SmartRuleFormatsHint" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Separate types with commas, such as jpg, heic, nef. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SmartRuleOrientation" xml:space="preserve">
+    <value>[!! Shape !!]</value>
+  </data>
+  <data name="SmartRuleLandscape" xml:space="preserve">
+    <value>[!!! Landscape !!!]</value>
+  </data>
+  <data name="SmartRulePortrait" xml:space="preserve">
+    <value>[!! Portrait !!]</value>
+  </data>
+  <data name="SmartRuleSquare" xml:space="preserve">
+    <value>[!! Square !!]</value>
+  </data>
+  <data name="SmartRuleSize" xml:space="preserve">
+    <value>[!!! Picture size !!!]</value>
+  </data>
+  <data name="SmartRuleSizeTiny" xml:space="preserve">
+    <value>[!!!!! Under 1 megapixel !!!!!]</value>
+  </data>
+  <data name="SmartRuleSizeSmall" xml:space="preserve">
+    <value>[!!!!! 1 to 4 megapixels !!!!!]</value>
+  </data>
+  <data name="SmartRuleSizeMedium" xml:space="preserve">
+    <value>[!!!!! 4 to 12 megapixels !!!!!]</value>
+  </data>
+  <data name="SmartRuleSizeLarge" xml:space="preserve">
+    <value>[!!!!!! 12 megapixels or more !!!!!!]</value>
+  </data>
+  <data name="SmartRuleDate" xml:space="preserve">
+    <value>[!!! Last changed !!!]</value>
+  </data>
+  <data name="SmartRuleDateToday" xml:space="preserve">
+    <value>[!!!!! In the last 24 hours !!!!!]</value>
+  </data>
+  <data name="SmartRuleDateWeek" xml:space="preserve">
+    <value>[!!!! 1 to 7 days ago !!!!]</value>
+  </data>
+  <data name="SmartRuleDateMonth" xml:space="preserve">
+    <value>[!!!! 8 to 31 days ago !!!!]</value>
+  </data>
+  <data name="SmartRuleDateYear" xml:space="preserve">
+    <value>[!!!!! Earlier this year !!!!!]</value>
+  </data>
+  <data name="SmartRuleDateOlder" xml:space="preserve">
+    <value>[!!!! Before this year !!!!]</value>
+  </data>
+  <data name="SmartRuleDuplicates" xml:space="preserve">
+    <value>[!!!!!!!! Only photos with an exact copy !!!!!!!!]</value>
   </data>
   <data name="SemanticSearchWindowTitle" xml:space="preserve">
     <value>[!!!!!! Images - Semantic search !!!!!!]</value>
@@ -4759,6 +5038,12 @@ Details written to:
   </data>
   <data name="CommandPalette_ModelManager" xml:space="preserve">
     <value>[!!!! Model manager !!!!]</value>
+  </data>
+  <data name="CommandPalette_ContactSheet" xml:space="preserve">
+    <value>[!!!! Contact sheet !!!!]</value>
+  </data>
+  <data name="CommandPalette_SmartCollections" xml:space="preserve">
+    <value>[!!!!! Smart collections !!!!!]</value>
   </data>
   <data name="CommandPalette_SemanticSearch" xml:space="preserve">
     <value>[!!!! Semantic search !!!!]</value>

@@ -91,6 +91,13 @@ public sealed record SmartCollectionCriteria(
 public sealed record SmartCollectionStore(
     IReadOnlyList<SmartCollectionDefinition> Collections);
 
+/// <param name="SearchedCount">How many photos the rules were tried on.</param>
+/// <param name="UnreadFolders">Folders from the rules that are gone or could not be read.</param>
+public sealed record SmartCollectionMatches(
+    IReadOnlyList<string> Paths,
+    int SearchedCount,
+    IReadOnlyList<string> UnreadFolders);
+
 public sealed class SmartCollectionService
 {
     private static readonly ILogger _log = Log.Get(nameof(SmartCollectionService));
@@ -103,6 +110,7 @@ public sealed class SmartCollectionService
 
     private readonly string? _storagePath;
     private List<SmartCollectionDefinition> _collections = [];
+    private bool _storeIsUnread;
 
     public SmartCollectionService(string? storagePath = null)
     {
@@ -111,6 +119,9 @@ public sealed class SmartCollectionService
     }
 
     public IReadOnlyList<SmartCollectionDefinition> Collections => _collections;
+
+    /// <summary>True when the last change could not be written, so only this instance knows about it.</summary>
+    public bool SaveFailed { get; private set; }
 
     public bool Add(string name, SmartCollectionCriteria criteria)
     {
@@ -145,6 +156,19 @@ public sealed class SmartCollectionService
         return true;
     }
 
+    /// <summary>Renames a collection and replaces its rules in one write.</summary>
+    public bool Update(string name, string newName, SmartCollectionCriteria criteria)
+    {
+        var trimmed = newName?.Trim() ?? "";
+        var index = _collections.FindIndex(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        var taken = _collections.FindIndex(c => c.Name.Equals(trimmed, StringComparison.OrdinalIgnoreCase));
+        if (trimmed.Length == 0 || index < 0 || (taken >= 0 && taken != index)) return false;
+
+        _collections[index] = new SmartCollectionDefinition(trimmed, criteria);
+        Save();
+        return true;
+    }
+
     public void MoveUp(int index)
     {
         if (index <= 0 || index >= _collections.Count) return;
@@ -170,6 +194,32 @@ public sealed class SmartCollectionService
         return items.Where(item => definition.Criteria.Matches(item)).ToList();
     }
 
+    /// <summary>
+    /// Searches the folders and everything below them for photos that match the collection's rules.
+    /// Reads every photo it finds, so call it off the UI thread.
+    /// </summary>
+    public SmartCollectionMatches Find(
+        string name,
+        IReadOnlyList<string> folders,
+        IProgress<int>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        var definition = _collections.FirstOrDefault(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (definition is null) return new SmartCollectionMatches([], 0, []);
+
+        var sources = WorkflowSourceCollector.Collect(folders);
+        var index = AssetSmartFilterService.BuildIndex(
+            sources.Files,
+            readPalette: false,
+            findDuplicates: definition.Criteria.DuplicatesOnly == true,
+            progress: progress,
+            cancellationToken: cancellationToken);
+        return new SmartCollectionMatches(
+            index.Where(definition.Criteria.Matches).Select(item => item.Path).ToList(),
+            sources.Files.Count,
+            sources.SkippedSources);
+    }
+
     private void Load()
     {
         if (_storagePath is null || !File.Exists(_storagePath))
@@ -185,14 +235,15 @@ public sealed class SmartCollectionService
                 BoundedTextFileReader.MaxServiceStateBytes,
                 "Smart-collection store");
             var store = JsonSerializer.Deserialize<SmartCollectionStore>(json, JsonOptions);
-            _collections = store?.Collections is not null
-                ? new List<SmartCollectionDefinition>(store.Collections)
-                : [];
+            _collections = store?.Collections?
+                .Where(collection => collection is { Name: not null, Criteria: not null })
+                .ToList() ?? [];
         }
         catch (Exception ex)
         {
             _log.LogWarning(ex, "Could not load smart collections from {Path}", _storagePath);
             _collections = [];
+            _storeIsUnread = true;
         }
     }
 
@@ -205,6 +256,11 @@ public sealed class SmartCollectionService
             var dir = Path.GetDirectoryName(_storagePath);
             if (!string.IsNullOrWhiteSpace(dir))
                 Directory.CreateDirectory(dir);
+
+            // The file holds collections that could not be read. Put it aside before writing new ones.
+            if (_storeIsUnread && File.Exists(_storagePath))
+                File.Move(_storagePath, $"{_storagePath}.corrupt-{DateTime.Now:yyyyMMdd-HHmmssfff}");
+            _storeIsUnread = false;
 
             var store = new SmartCollectionStore(_collections);
             var json = JsonSerializer.Serialize(store, JsonOptions);
@@ -226,9 +282,12 @@ public sealed class SmartCollectionService
                     // Stale temp files are harmless; the next save uses a fresh GUID name.
                 }
             }
+
+            SaveFailed = false;
         }
         catch (Exception ex)
         {
+            SaveFailed = true;
             _log.LogWarning(ex, "Could not save smart collections to {Path}", _storagePath);
         }
     }

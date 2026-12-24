@@ -2220,6 +2220,97 @@ public sealed class MainViewModelStateTests
     private static MainViewModel CreateViewModel(TestDirectory temp, ClipboardImportService? clipboardImport = null)
         => new(CreateSettings(temp), clipboardImport);
 
+    [Fact]
+    public void ContactSheetCommand_TakesTheOpenPhotosAndLeavesArchivesOut()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var a = WritePng(temp.Path, "a.png");
+            var b = WritePng(temp.Path, "b.png");
+            temp.WriteFile("comic.cbz", "not a real archive");
+            IReadOnlyList<string>? sent = null;
+            using var viewModel = CreateViewModelWithFastPreview(temp, showContactSheet: photos => sent = photos);
+            Assert.False(viewModel.OpenContactSheetCommand.CanExecute(null));
+
+            viewModel.OpenFile(a);
+            Assert.True(viewModel.OpenContactSheetCommand.CanExecute(null));
+            viewModel.OpenContactSheetCommand.Execute(null);
+
+            Assert.Equal([a, b], sent);
+        });
+    }
+
+    [Fact]
+    public void ContactSheetCommand_FollowsTheGalleryFilter()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var beach = WritePng(temp.Path, "beach.png");
+            WritePng(temp.Path, "forest.png");
+            IReadOnlyList<string>? sent = null;
+            using var viewModel = CreateViewModelWithFastPreview(temp, showContactSheet: photos => sent = photos);
+            viewModel.OpenFile(beach);
+            viewModel.IsGalleryOpen = true;
+            viewModel.GalleryFilterText = "beach";
+            PumpUntil(() => viewModel.GalleryItems.Count == 1);
+
+            viewModel.OpenContactSheetCommand.Execute(null);
+
+            Assert.Equal([beach], sent);
+        });
+    }
+
+    [Fact]
+    public void SmartCollectionsCommand_PassesTheFolderAndOpensMatchesInTheGallery()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var first = WritePng(temp.Path, "first.png");
+            WritePng(temp.Path, "second.png");
+            var elsewhere = WritePng(Directory.CreateDirectory(Path.Combine(temp.Path, "trip")).FullName, "third.png");
+            string? folder = null;
+            Func<string, IReadOnlyList<string>, Task>? showPhotos = null;
+            using var viewModel = CreateViewModelWithFastPreview(temp, showSmartCollections: (open, show) => (folder, showPhotos) = (open, show));
+
+            Assert.True(viewModel.OpenSmartCollectionsCommand.CanExecute(null));
+            viewModel.OpenSmartCollectionsCommand.Execute(null);
+            Assert.Null(folder);
+
+            viewModel.OpenFile(first);
+            viewModel.GalleryFilterText = "second";
+            viewModel.OpenSmartCollectionsCommand.Execute(null);
+            Assert.Equal(temp.Path, folder);
+
+            var shown = showPhotos!("Best of", [first, elsewhere]);
+            PumpUntil(() => shown.IsCompleted, timeoutSeconds: 10);
+
+            Assert.Null(shown.Exception);
+            Assert.True(viewModel.IsGalleryOpen);
+            Assert.Equal("", viewModel.GalleryFilterText);
+            Assert.Equal([first, elsewhere], viewModel.GalleryItems.Select(item => item.Path));
+            Assert.Equal("Best of: 2 photos", viewModel.ToastMessage);
+        });
+    }
+
+    [Fact]
+    public void ContactSheetAndSmartCollections_AreInTheCommandPalette()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+            viewModel.OpenFile(WritePng(temp.Path, "a.png"));
+
+            viewModel.CommandPaletteFilterText = Images.Localization.Strings.CommandPalette_ContactSheet;
+            Assert.Contains(viewModel.FilteredCommandPaletteItems, item => item.Command == viewModel.OpenContactSheetCommand);
+            viewModel.CommandPaletteFilterText = Images.Localization.Strings.CommandPalette_SmartCollections;
+            Assert.Contains(viewModel.FilteredCommandPaletteItems, item => item.Command == viewModel.OpenSmartCollectionsCommand);
+        });
+    }
+
     private static MainViewModel CreateViewModelWithFastPreview(
         TestDirectory temp,
         ClipboardImportService? clipboardImport = null,
@@ -2230,7 +2321,9 @@ public sealed class MainViewModelStateTests
         Action<BitmapSource, string>? copyImageAndPathToClipboard = null,
         Func<string, string>? createEmailDraft = null,
         Action<string>? openShellTarget = null,
-        Action<BitmapSource, string>? printDefault = null)
+        Action<BitmapSource, string>? printDefault = null,
+        Action<IReadOnlyList<string>>? showContactSheet = null,
+        Action<string?, Func<string, IReadOnlyList<string>, Task>>? showSmartCollections = null)
         => new(
             CreateSettings(temp),
             clipboardImport,
@@ -2250,7 +2343,9 @@ public sealed class MainViewModelStateTests
             copyImageAndPathToClipboard: copyImageAndPathToClipboard,
             createEmailDraft: createEmailDraft,
             openShellTarget: openShellTarget,
-            printDefault: printDefault);
+            printDefault: printDefault,
+            showContactSheet: showContactSheet,
+            showSmartCollections: showSmartCollections);
 
     private static SettingsService CreateSettings(TestDirectory temp)
         => new(Path.Combine(temp.Path, "settings.db"));

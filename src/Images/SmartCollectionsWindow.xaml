@@ -1,0 +1,306 @@
+<Window x:Class="Images.SmartCollectionsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Images"
+        xmlns:loc="clr-namespace:Images.Localization"
+        xmlns:a11y="clr-namespace:Images.Services"
+        Title="{x:Static loc:Strings.SmartCollectionsWindowTitle}"
+        Width="1000"
+        Height="740"
+        MinWidth="820"
+        MinHeight="560"
+        WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <local:SmartRuleTemplateSelector x:Key="RuleInputSelector" />
+
+        <!-- One template per SmartRuleInput value, found by name. -->
+        <DataTemplate x:Key="SmartRuleText">
+            <TextBox Text="{Binding Value}"
+                     MaxLength="400"
+                     AutomationProperties.Name="{Binding Label}"
+                     AutomationProperties.HelpText="{Binding Hint}" />
+        </DataTemplate>
+        <DataTemplate x:Key="SmartRuleChoice">
+            <ComboBox ItemsSource="{Binding Choices}"
+                      SelectedValuePath="Value"
+                      SelectedValue="{Binding Value}"
+                      DisplayMemberPath="Label"
+                      AutomationProperties.Name="{Binding Label}" />
+        </DataTemplate>
+        <DataTemplate x:Key="SmartRuleFlag">
+            <CheckBox IsChecked="{Binding IsOn}"
+                      Content="{Binding Label}"
+                      Margin="0,6,0,0"
+                      AutomationProperties.Name="{Binding Label}" />
+        </DataTemplate>
+        <DataTemplate x:Key="SmartRuleFolders">
+            <StackPanel>
+                <TextBox Text="{Binding Value, Mode=OneWay}"
+                         IsReadOnly="True"
+                         TextWrapping="NoWrap"
+                         HorizontalScrollBarVisibility="Auto"
+                         VerticalScrollBarVisibility="Auto"
+                         MaxHeight="110"
+                         Visibility="{Binding HasValue, Converter={StaticResource BoolToVis}}"
+                         AutomationProperties.Name="{Binding Label}"
+                         AutomationProperties.HelpText="{Binding Hint}" />
+                <WrapPanel Margin="0,6,0,0">
+                    <Button Style="{StaticResource ChromeButton}"
+                            Command="{Binding DataContext.AddFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                            CommandParameter="{Binding}"
+                            AutomationProperties.Name="{x:Static loc:Strings.SmartCollectionsAddFolder}">
+                        <TextBlock Text="{x:Static loc:Strings.SmartCollectionsAddFolder}" />
+                    </Button>
+                    <Button Style="{StaticResource ChromeButton}"
+                            Margin="8,0,0,0"
+                            Command="{Binding DataContext.ClearRuleCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                            CommandParameter="{Binding}"
+                            Visibility="{Binding HasValue, Converter={StaticResource BoolToVis}}"
+                            AutomationProperties.Name="{x:Static loc:Strings.SmartCollectionsClearFolders}">
+                        <TextBlock Text="{x:Static loc:Strings.SmartCollectionsClearFolders}" />
+                    </Button>
+                </WrapPanel>
+            </StackPanel>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid Background="{DynamicResource BaseBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0"
+                Style="{StaticResource ToolWindowHeader}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="{x:Static loc:Strings.SmartCollectionsHeading}" Style="{StaticResource Text.Title}" />
+                    <TextBlock Text="{x:Static loc:Strings.SmartCollectionsSubtitle}"
+                               Style="{StaticResource Text.Caption}"
+                               TextWrapping="Wrap"
+                               Margin="0,3,0,0" />
+                </StackPanel>
+                <WrapPanel Grid.Column="1"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Center">
+                    <Button x:Name="CancelButton"
+                            Style="{StaticResource ChromeButton}"
+                            Margin="8,0,0,0"
+                            Command="{Binding CancelCommand}"
+                            Visibility="{Binding IsIdle, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}"
+                            AutomationProperties.Name="{x:Static loc:Strings.Cancel}">
+                        <TextBlock Text="{x:Static loc:Strings.Cancel}" />
+                    </Button>
+                    <Button x:Name="ShowPhotosButton"
+                            Style="{StaticResource PrimaryButton}"
+                            Margin="8,0,0,0"
+                            Command="{Binding ShowPhotosCommand}"
+                            AutomationProperties.Name="{x:Static loc:Strings.SmartCollectionsShowPhotos}">
+                        <TextBlock Text="{x:Static loc:Strings.SmartCollectionsShowPhotos}" />
+                    </Button>
+                </WrapPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1"
+              IsEnabled="{Binding IsIdle}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0"
+                    Style="{StaticResource ToolWindowSidebar}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="{x:Static loc:Strings.SmartCollectionsListHeading}" Style="{StaticResource SectionLabel}" />
+                    <ListBox x:Name="CollectionsList"
+                             Grid.Row="1"
+                             Margin="0,8,0,0"
+                             ItemsSource="{Binding Collections}"
+                             SelectedItem="{Binding Selected}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             AutomationProperties.Name="{x:Static loc:Strings.SmartCollectionsListHeading}">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="8,6">
+                                    <TextBlock Text="{Binding Name}"
+                                               FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Summary}"
+                                               Style="{StaticResource Text.Caption}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,2,0,0" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel Grid.Row="2" Margin="0,12,0,0">
+                        <Button x:Name="NewButton"
+                                Style="{StaticResource ChromeButton}"
+                                Click="NewButton_Click"
+                                AutomationProperties.Name="{x:Static loc:Strings.SmartCollectionsNew}">
+                            <TextBlock Text="{x:Static loc:Strings.SmartCollectionsNew}" />
+                        </Button>
+                        <Button x:Name="DeleteButton"
+                                Style="{StaticResource DangerButton}"
+                                Margin="0,8,0,0"
+                                Command="{Binding DeleteCommand}"
+                                AutomationProperties.Name="{x:Static loc:Strings.SmartCollectionsDelete}">
+                            <TextBlock Text="{x:Static loc:Strings.SmartCollectionsDelete}" />
+                        </Button>
+                        <Button x:Name="UndoDeleteButton"
+                                Style="{StaticResource ChromeButton}"
+                                Margin="0,8,0,0"
+                                Command="{Binding UndoDeleteCommand}"
+                                Visibility="{Binding CanUndoDelete, Converter={StaticResource BoolToVis}}"
+                                AutomationProperties.Name="{x:Static loc:Strings.SmartCollectionsUndoDelete}">
+                            <TextBlock Text="{x:Static loc:Strings.SmartCollectionsUndoDelete}" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <GridSplitter Grid.Column="1"
+                          Style="{StaticResource VerticalGridSplitter}" />
+
+            <Border Grid.Column="2"
+                    Style="{StaticResource ToolWindowWorkspace}">
+                <Grid>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Margin="0,0,12,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="170" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{x:Static loc:Strings.SmartCollectionsName}"
+                                           Style="{StaticResource MetaLabel}"
+                                           VerticalAlignment="Center" />
+                                <TextBox x:Name="NameTextBox"
+                                         Grid.Column="1"
+                                         MaxLength="80"
+                                         Text="{Binding Name}"
+                                         AutomationProperties.Name="{x:Static loc:Strings.SmartCollectionsName}" />
+                            </Grid>
+
+                            <TextBlock Text="{x:Static loc:Strings.SmartCollectionsRulesHeading}"
+                                       Style="{StaticResource SectionLabel}"
+                                       Margin="0,20,0,0" />
+                            <TextBlock Text="{x:Static loc:Strings.SmartCollectionsRulesHint}"
+                                       Style="{StaticResource Text.Caption}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,5,0,14" />
+
+                            <ItemsControl x:Name="RulesList"
+                                          Focusable="False"
+                                          ItemsSource="{Binding Rules}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,0,0,14">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="170" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Label}"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,8,12,0">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource MetaLabel}">
+                                                        <Style.Triggers>
+                                                            <!-- A check box carries its own label. -->
+                                                            <DataTrigger Binding="{Binding Input}" Value="Flag">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <StackPanel Grid.Column="1">
+                                                <ContentControl Focusable="False"
+                                                                Content="{Binding}"
+                                                                ContentTemplateSelector="{StaticResource RuleInputSelector}" />
+                                                <TextBlock Text="{Binding Hint}"
+                                                           Style="{StaticResource Text.Caption}"
+                                                           TextWrapping="Wrap"
+                                                           Margin="0,4,0,0"
+                                                           Visibility="{Binding HasHint, Converter={StaticResource BoolToVis}}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <Border x:Name="EmptyState"
+                            Style="{StaticResource EmptyStateCard}"
+                            Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}">
+                        <StackPanel>
+                            <TextBlock Text="{x:Static loc:Strings.SmartCollectionsEmptyTitle}"
+                                       Style="{StaticResource Text.Display}"
+                                       TextAlignment="Center"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Text="{x:Static loc:Strings.SmartCollectionsEmptyText}"
+                                       Style="{StaticResource Text.Subtitle}"
+                                       TextAlignment="Center"
+                                       TextWrapping="Wrap"
+                                       Margin="0,10,0,0" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="2"
+                Style="{StaticResource WindowStatusBar}">
+            <DockPanel>
+                <Ellipse x:Name="StatusDot"
+                         Width="8"
+                         Height="8"
+                         Margin="0,0,9,0"
+                         VerticalAlignment="Center">
+                    <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                            <Setter Property="Fill" Value="{DynamicResource GreenBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding StatusTone}" Value="Busy">
+                                    <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding StatusTone}" Value="Warning">
+                                    <Setter Property="Fill" Value="{DynamicResource YellowBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding StatusTone}" Value="Error">
+                                    <Setter Property="Fill" Value="{DynamicResource RedBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Ellipse.Style>
+                </Ellipse>
+                <TextBlock x:Name="StatusText"
+                           Text="{Binding StatusText}"
+                           Style="{StaticResource Text.Caption}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center"
+                           AutomationProperties.LiveSetting="Polite"
+                           a11y:LiveRegionBehavior.AnnounceChanges="True" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

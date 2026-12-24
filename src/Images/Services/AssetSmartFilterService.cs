@@ -38,25 +38,40 @@ public static class AssetSmartFilterService
 {
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(AssetSmartFilterService));
 
+    /// <param name="readPalette">Reading the main color decodes every picture. Skip it when no rule asks for it.</param>
+    /// <param name="findDuplicates">Finding copies reads every file that shares its size with another one.</param>
     public static IReadOnlyList<AssetSmartFilterItem> BuildIndex(
         IEnumerable<string> paths,
-        DateTimeOffset? now = null)
+        DateTimeOffset? now = null,
+        bool readPalette = true,
+        bool findDuplicates = true,
+        IProgress<int>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(paths);
 
         var snapshots = paths
             .Where(path => !string.IsNullOrWhiteSpace(path))
-            .Select(TryCreateSnapshot)
+            .Select(path =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return TryCreateSnapshot(path);
+            })
             .Where(snapshot => snapshot is not null)
             .Select(snapshot => snapshot!)
             .DistinctBy(snapshot => snapshot.Path, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        var duplicatePaths = FindDuplicatePaths(snapshots);
+        var duplicatePaths = findDuplicates ? FindDuplicatePaths(snapshots, cancellationToken) : [];
         var timestamp = now ?? DateTimeOffset.Now;
 
         return snapshots
-            .Select(snapshot => BuildItem(snapshot, duplicatePaths.Contains(snapshot.Path), timestamp))
+            .Select((snapshot, index) =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                progress?.Report(index + 1);
+                return BuildItem(snapshot, duplicatePaths.Contains(snapshot.Path), timestamp, readPalette);
+            })
             .ToList();
     }
 
@@ -107,9 +122,10 @@ public static class AssetSmartFilterService
     private static AssetSmartFilterItem BuildItem(
         FileSnapshot snapshot,
         bool isDuplicate,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        bool readPalette)
     {
-        var signals = TryReadImageSignals(snapshot.Path);
+        var signals = TryReadImageSignals(snapshot.Path, readPalette);
         var sidecar = ReadSidecarFacts(snapshot.Path);
 
         return new AssetSmartFilterItem(
@@ -131,7 +147,7 @@ public static class AssetSmartFilterService
             signals.Palette ?? "unknown");
     }
 
-    private static ImageSignals TryReadImageSignals(string path)
+    private static ImageSignals TryReadImageSignals(string path, bool readPalette)
     {
         try
         {
@@ -152,7 +168,7 @@ public static class AssetSmartFilterService
             return new ImageSignals(
                 (int)Math.Min(width, int.MaxValue),
                 (int)Math.Min(height, int.MaxValue),
-                TryReadPalette(path, readSettings));
+                readPalette ? TryReadPalette(path, readSettings) : null);
         }
         catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -382,7 +398,7 @@ public static class AssetSmartFilterService
         }
     }
 
-    private static HashSet<string> FindDuplicatePaths(IReadOnlyList<FileSnapshot> snapshots)
+    private static HashSet<string> FindDuplicatePaths(IReadOnlyList<FileSnapshot> snapshots, CancellationToken cancellationToken)
     {
         var duplicatePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -395,6 +411,7 @@ public static class AssetSmartFilterService
             var byHash = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             foreach (var snapshot in group)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var hash = TryHash(snapshot.Path);
                 if (hash is null)
                     continue;

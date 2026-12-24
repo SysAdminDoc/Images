@@ -192,4 +192,109 @@ public sealed class SmartCollectionServiceTests
             Tags: tags ?? [],
             Palette: "warm");
     }
+
+    [Fact]
+    public void Update_RenamesAndReplacesTheRulesButNeverTakesAnotherName()
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "c.json");
+        var service = new SmartCollectionService(path);
+        service.Add("Birds", new SmartCollectionCriteria());
+        service.Add("Trips", new SmartCollectionCriteria());
+
+        Assert.True(service.Update("Birds", " birds ", new SmartCollectionCriteria(MinRating: 4)));
+        Assert.False(service.Update("birds", "TRIPS", new SmartCollectionCriteria()));
+        Assert.False(service.Update("birds", "  ", new SmartCollectionCriteria()));
+        Assert.False(service.Update("missing", "New", new SmartCollectionCriteria()));
+
+        var reloaded = new SmartCollectionService(path).Collections;
+        Assert.Equal(["birds", "Trips"], reloaded.Select(collection => collection.Name));
+        Assert.Equal(4, reloaded[0].Criteria.MinRating);
+    }
+
+    [Fact]
+    public void Find_SearchesTheFoldersAndEverythingBelowThem()
+    {
+        using var temp = TestDirectory.Create();
+        var nested = Directory.CreateDirectory(Path.Combine(temp.Path, "2026", "July")).FullName;
+        var wide = WriteImage(temp.Path, "wide.png", 40, 20);
+        WriteImage(temp.Path, "tall.png", 20, 40);
+        var nestedWide = WriteImage(nested, "wide too.png", 60, 20);
+        File.WriteAllText(Path.Combine(temp.Path, "notes.txt"), "not a photo");
+        var service = new SmartCollectionService(Path.Combine(temp.Path, "c.json"));
+        service.Add("Wide", new SmartCollectionCriteria(Orientation: "landscape"));
+
+        var matches = service.Find("Wide", [temp.Path, Path.Combine(temp.Path, "gone")]);
+
+        Assert.Equal([nestedWide, wide], matches.Paths);
+        Assert.Equal(3, matches.SearchedCount);
+        Assert.Equal([Path.Combine(temp.Path, "gone")], matches.UnreadFolders);
+        Assert.Empty(service.Find("No such collection", [temp.Path]).Paths);
+    }
+
+    [Fact]
+    public void Find_ComparesFilesOnlyWhenTheRuleAsksForCopies()
+    {
+        using var temp = TestDirectory.Create();
+        var original = WriteImage(temp.Path, "a.png", 40, 20);
+        var copy = Path.Combine(temp.Path, "b.png");
+        File.Copy(original, copy);
+        WriteImage(temp.Path, "c.png", 20, 40);
+        var service = new SmartCollectionService(Path.Combine(temp.Path, "c.json"));
+        service.Add("Copies", new SmartCollectionCriteria(DuplicatesOnly: true));
+
+        Assert.Equal([original, copy], service.Find("Copies", [temp.Path]).Paths);
+    }
+
+    [Fact]
+    public void Find_StopsWhenCanceled()
+    {
+        using var temp = TestDirectory.Create();
+        WriteImage(temp.Path, "a.png", 40, 20);
+        var service = new SmartCollectionService(Path.Combine(temp.Path, "c.json"));
+        service.Add("All", new SmartCollectionCriteria());
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() => service.Find("All", [temp.Path], cancellationToken: canceled.Token));
+    }
+
+    [Fact]
+    public void Save_KeepsAFileItCouldNotReadInsteadOfReplacingIt()
+    {
+        using var temp = TestDirectory.Create();
+        var path = temp.WriteFile("c.json", "{ \"collections\": [ { \"name\": \"Years of work\", ");
+        var service = new SmartCollectionService(path);
+        Assert.Empty(service.Collections);
+
+        Assert.True(service.Add("New", new SmartCollectionCriteria()));
+        Assert.True(service.Add("Newer", new SmartCollectionCriteria()));
+
+        var kept = Assert.Single(Directory.GetFiles(temp.Path, "c.json.corrupt-*"));
+        Assert.Contains("Years of work", File.ReadAllText(kept), StringComparison.Ordinal);
+        Assert.Equal(2, new SmartCollectionService(path).Collections.Count);
+        Assert.False(service.SaveFailed);
+    }
+
+    [Fact]
+    public void Save_SaysWhenTheFileCannotBeWritten()
+    {
+        using var temp = TestDirectory.Create();
+        // A folder with the store's name can't be replaced by a file.
+        var path = Directory.CreateDirectory(Path.Combine(temp.Path, "c.json")).FullName;
+        var service = new SmartCollectionService(path);
+
+        Assert.True(service.Add("New", new SmartCollectionCriteria()));
+
+        Assert.True(service.SaveFailed);
+        Assert.Single(service.Collections);
+    }
+
+    private static string WriteImage(string folder, string name, uint width, uint height)
+    {
+        var path = Path.Combine(folder, name);
+        using var image = new ImageMagick.MagickImage(ImageMagick.MagickColors.Teal, width, height) { Format = ImageMagick.MagickFormat.Png };
+        image.Write(path);
+        return path;
+    }
 }
