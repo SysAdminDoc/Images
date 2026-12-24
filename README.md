@@ -81,6 +81,8 @@ PDF, EPS, PS, and AI previews use the Ghostscript runtime included in official b
 
 [Download `Images-v0.2.32-setup-win-x64.exe`](https://github.com/SysAdminDoc/Images/releases/latest/download/Images-v0.2.32-setup-win-x64.exe), run it, then choose whether to add a desktop icon or an **Open with** entry. It installs under Program Files and removes older Images installations during an upgrade.
 
+A third box, unticked by default, downloads Windows OCR language data from Windows Update. Leave it off and setup makes no network request. For a silent install that includes it, run the setup with `/VERYSILENT /MERGETASKS="windowsocr"`. If Windows Update can't be reached, setup still finishes and Images works without OCR.
+
 Uninstalling keeps your data in `%LOCALAPPDATA%\Images`, since it can hold quarantined originals, unsent email drafts and writeback backups. The [privacy policy](docs/privacy-policy.md#uninstalling) says what's in there and when it's safe to delete.
 
 ### Portable

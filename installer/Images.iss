@@ -3,7 +3,8 @@
 ;
 ; Builds a single-file .exe installer that sits alongside the portable zip in
 ; every GitHub Release. Installs per-machine (Program Files) with admin elevation
-; so upgrades can remove stale per-user installs and provision Windows OCR.
+; so upgrades can remove stale per-user installs and, when the user ticks the
+; task, provision Windows OCR.
 ;
 ; Compile:
 ;   "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DMyAppVersion=0.2.32 installer\Images.iss
@@ -79,6 +80,9 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 Name: "fileassoc"; Description: "Add to ""Open with"" menu for supported image, design, RAW, and document formats"; GroupDescription: "File associations:"; Flags: unchecked
+; Off by default, so a default install makes no network request. Silent installs
+; opt in with /MERGETASKS="windowsocr".
+Name: "windowsocr"; Description: "Download Windows OCR language data from Windows Update (needs internet)"; GroupDescription: "Optional downloads:"; Flags: unchecked
 
 [Files]
 ; ..\publish is the self-contained dotnet publish output the workflow generates
@@ -344,9 +348,14 @@ Root: HKA; Subkey: "Software\{#MyAppName}\Capabilities\FileAssociations"; ValueT
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 
+[UninstallDelete]
+Type: files; Name: "{app}\Images-OCR-capability.log"
+Type: dirifempty; Name: "{app}"
+
 [Code]
 var
   CarryFileAssociations: Boolean;
+  OcrFailureMessage: String;
 
 function IsImagesAssociatedInRoot(RootKey: Integer): Boolean;
 var
@@ -522,6 +531,12 @@ var
   LogPath: String;
   Parameters: String;
 begin
+  if not WizardIsTaskSelected('windowsocr') then
+  begin
+    Log('Skipping Windows OCR optional capability install because the windowsocr task was not selected.');
+    Exit;
+  end;
+
   if Pos('/SKIPOCR', Uppercase(GetCmdTail)) > 0 then
   begin
     Log('Skipping Windows OCR optional capability install because /SKIPOCR was supplied.');
@@ -539,16 +554,24 @@ begin
   LogPath := ExpandConstant('{app}\Images-OCR-capability.log');
   Parameters := '-NoProfile -ExecutionPolicy RemoteSigned -File "' + ScriptPath + '" -LogPath "' + LogPath + '"';
 
+  // OCR is an extra. Its failure is logged and shown on the last page, and
+  // setup still finishes with the app installed.
   Log('Installing Windows OCR optional capability.');
   if not Exec(PowerShellPath, Parameters, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
   begin
-    RaiseException('Could not start Windows OCR optional capability installer.');
+    Log('Windows OCR optional capability installer could not start: ' + SysErrorMessage(ResultCode));
+    OcrFailureMessage := 'Windows OCR language data was not installed, because PowerShell could not start. Images works without it. You can add an OCR language later in Windows Settings > Time & language > Language & region.';
+    Exit;
   end;
 
   if ResultCode <> 0 then
   begin
-    RaiseException('Windows OCR optional capability installation failed. See ' + LogPath + ' for details.');
+    Log('Windows OCR optional capability installation failed with exit code ' + IntToStr(ResultCode) + '. See ' + LogPath + ' for details.');
+    OcrFailureMessage := 'Windows OCR language data could not be downloaded from Windows Update. Images works without it. The reason is in ' + LogPath + ', and you can add an OCR language later in Windows Settings > Time & language > Language & region.';
+    Exit;
   end;
+
+  Log('Windows OCR optional capability is installed.');
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -556,5 +579,13 @@ begin
   if CurStep = ssPostInstall then
   begin
     InstallOcrCapability;
+  end;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpFinished) and (OcrFailureMessage <> '') then
+  begin
+    WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 + OcrFailureMessage;
   end;
 end;

@@ -25,6 +25,10 @@ Images makes one kind of outbound network call, the update check. The only other
 
 That's the whole network surface. Opening images, decoding RAW files, finding codecs and renaming files never contact the network.
 
+### Installer OCR task
+
+The installer has one optional task that uses the internet: **Download Windows OCR language data from Windows Update**. It's unticked, so a default install makes no network request. When you tick it, setup asks Windows (`Add-WindowsCapability`) for the OCR language matching your display language, plus US English, and Windows downloads it from Windows Update. A silent install runs it only when you pass `/MERGETASKS="windowsocr"`. If the download fails, setup still finishes, and the reason goes in `Images-OCR-capability.log` in the install folder. Uninstalling removes that log.
+
 ## Files written to disk
 
 All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\Images\` when LocalAppData is unwritable). Settings uses the same `LocalDataStoreRegistry` as `--system-info`, support bundles, and the confirmed privacy reset. “Rebuildable” stores can be deleted safely; preserved stores contain preferences, user-authored data, imported models, originals, drafts, or safety copies.
