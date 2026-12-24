@@ -1955,6 +1955,51 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
+    public void ArchiveBoundary_RollsIntoTheNeighbouringBookInEveryReadingMode()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var first = WriteCbz(temp.Path, "vol1.cbz", "page1.png", "page2.png", "page3.png");
+            WritePng(temp.Path, "vol1-extra.png");
+            var second = WriteCbz(temp.Path, "vol2.cbz", "page1.png", "page2.png");
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+
+            viewModel.OpenFile(first);
+            Assert.False(viewModel.PrevPageCommand.CanExecute(null));
+            viewModel.LastPageCommand.Execute(null);
+            PumpUntil(() => viewModel.PageIndex == 2 && !viewModel.IsOperationBusy);
+
+            viewModel.NextPageCommand.Execute(null);
+            PumpUntil(() => viewModel.CurrentPath == second && !viewModel.IsOperationBusy);
+            Assert.Equal(0, viewModel.PageIndex);
+            Assert.Equal(2, viewModel.PageCount);
+
+            viewModel.PrevPageCommand.Execute(null);
+            PumpUntil(() => viewModel.CurrentPath == first && !viewModel.IsOperationBusy);
+            Assert.Equal(2, viewModel.PageIndex);
+            Assert.Equal(3, viewModel.PageCount);
+
+            // Right to left, the left page turn reads forward.
+            viewModel.ArchiveRightToLeft = true;
+            viewModel.LeftBookPageTurnCommand.Execute(null);
+            PumpUntil(() => viewModel.CurrentPath == second && !viewModel.IsOperationBusy);
+            Assert.Equal(0, viewModel.PageIndex);
+            viewModel.ArchiveRightToLeft = false;
+
+            viewModel.ArchiveContinuousModeEnabled = true;
+            PumpUntil(() => !viewModel.IsOperationBusy);
+            viewModel.UpdateContinuousArchivePosition(1);
+            Assert.False(viewModel.NextPageCommand.CanExecute(null));
+            viewModel.UpdateContinuousArchivePosition(0);
+            viewModel.PrevPageCommand.Execute(null);
+            PumpUntil(() => viewModel.CurrentPath == first && !viewModel.IsOperationBusy);
+            Assert.Equal(2, viewModel.PageIndex);
+            Assert.Equal(3, viewModel.ContinuousArchivePages.Count);
+        });
+    }
+
+    [Fact]
     public void FirstRunGuidance_ExposesCapabilityAndPrivacySummaries()
     {
         RunOnSta(() =>

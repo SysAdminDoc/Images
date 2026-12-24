@@ -71,7 +71,7 @@ Images uses Windows Imaging Component first and falls back to a locked-down Magi
 | Camera and production | DNG, NEF, CR2, CR3, ARW, RW2, RAF, ORF, PEF, PSD, PSB, TGA, DDS, QOI, EXR, HDR, and DPX |
 | Vector and documents | SVG, WMF, EMF, PDF, EPS, PS, and AI |
 | Scientific and specialist | DICOM, FITS, JPEG 2000, XCF, ORA, DCX, and portable bitmap families |
-| Books and archives | ZIP, CBZ, RAR, CBR, 7z, and CB7 with page, spread, or continuous reading |
+| Books and archives | ZIP, CBZ, RAR, CBR, 7z, and CB7 with page, spread, or continuous reading, rolling on into the next volume in the folder |
 
 PDF, EPS, PS, and AI previews use the Ghostscript runtime included in official builds. These files are only rendered when you open them, so their thumbnails show the file type until then. Some formats are preview-only because writing them back safely needs a different toolchain.
 

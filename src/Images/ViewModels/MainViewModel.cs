@@ -206,8 +206,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         PrevCommand = new AsyncRelayCommand(PrevAsync, () => CanUseImageCommands);
         FirstCommand = new AsyncRelayCommand(FirstAsync, () => CanUseImageCommands);
         LastCommand = new AsyncRelayCommand(LastAsync, () => CanUseImageCommands);
-        NextPageCommand = new AsyncRelayCommand(NextPageAsync, () => HasNextPage && !IsOperationBusy);
-        PrevPageCommand = new AsyncRelayCommand(PrevPageAsync, () => HasPreviousPage && !IsOperationBusy);
+        NextPageCommand = new AsyncRelayCommand(NextPageAsync, () => (HasNextPage || CanRollToNextArchive) && !IsOperationBusy);
+        PrevPageCommand = new AsyncRelayCommand(PrevPageAsync, () => (HasPreviousPage || CanRollToPreviousArchive) && !IsOperationBusy);
         FirstPageCommand = new AsyncRelayCommand(FirstPageAsync, () => HasPreviousPage && !IsOperationBusy);
         LastPageCommand = new AsyncRelayCommand(LastPageAsync, () => HasNextPage && !IsOperationBusy);
         LeftBookPageTurnCommand = new AsyncRelayCommand(TurnLeftBookPageAsync, () => CanTurnLeftBookPage);
@@ -768,8 +768,31 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool ShowArchiveContinuousReader => ArchiveContinuousModeEnabled && IsArchiveBook && HasDisplayImage && !ShowCompareMode;
     public bool ShowArchivePagedControls => IsArchiveBook && !ArchiveContinuousModeEnabled;
     public bool ShowPrimaryImageCanvas => !ShowCompareMode && !ShowArchiveContinuousReader;
-    public bool CanTurnLeftBookPage => IsArchiveBook && !IsOperationBusy && (ArchiveRightToLeft ? HasNextPage : HasPreviousPage);
-    public bool CanTurnRightBookPage => IsArchiveBook && !IsOperationBusy && (ArchiveRightToLeft ? HasPreviousPage : HasNextPage);
+    public bool CanTurnLeftBookPage => IsArchiveBook && !IsOperationBusy &&
+        (ArchiveRightToLeft ? HasNextPage || CanRollToNextArchive : HasPreviousPage || CanRollToPreviousArchive);
+    public bool CanTurnRightBookPage => IsArchiveBook && !IsOperationBusy &&
+        (ArchiveRightToLeft ? HasPreviousPage || CanRollToPreviousArchive : HasNextPage || CanRollToNextArchive);
+
+    // V110-12: past either end of a comic book, Next and Previous open the neighbouring
+    // archive in folder order (loose pictures skipped, no wrap), so a numbered series reads
+    // straight through. Right-to-left and continuous reading turn pages through the same pair.
+    private bool CanRollToNextArchive => !HasNextPage && FindAdjacentArchiveIndex(1) >= 0;
+    private bool CanRollToPreviousArchive => !HasPreviousPage && FindAdjacentArchiveIndex(-1) >= 0;
+
+    private int FindAdjacentArchiveIndex(int direction)
+    {
+        if (!IsArchiveBook)
+            return -1;
+
+        var files = _nav.Files;
+        for (var index = _nav.CurrentIndex + direction; index >= 0 && index < files.Count; index += direction)
+        {
+            if (SupportedImageFormats.IsArchive(files[index]))
+                return index;
+        }
+
+        return -1;
+    }
     public string LeftBookPageTurnTooltip => ArchiveRightToLeft ? Strings.MainArchiveNextPage : Strings.MainArchivePrevPage;
     public string RightBookPageTurnTooltip => ArchiveRightToLeft ? Strings.MainArchivePrevPage : Strings.MainArchiveNextPage;
     public string ArchivePageTurnModeText => ArchiveRightToLeft ? Strings.MainArchiveRtlTurns : Strings.MainArchiveLtrTurns;
@@ -4897,12 +4920,39 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private async Task NextPageAsync()
     {
-        await GoToPageAsync(PageIndex + PageStep, Strings.MainOpLoadingNextPage);
+        if (CanRollToNextArchive)
+            await RollToAdjacentArchiveAsync(1);
+        else
+            await GoToPageAsync(PageIndex + PageStep, Strings.MainOpLoadingNextPage);
     }
 
     private async Task PrevPageAsync()
     {
-        await GoToPageAsync(PageIndex - PageStep, Strings.MainOpLoadingPrevPage);
+        if (CanRollToPreviousArchive)
+            await RollToAdjacentArchiveAsync(-1);
+        else
+            await GoToPageAsync(PageIndex - PageStep, Strings.MainOpLoadingPrevPage);
+    }
+
+    private async Task RollToAdjacentArchiveAsync(int direction)
+    {
+        if (IsOperationBusy)
+            return;
+
+        var index = FindAdjacentArchiveIndex(direction);
+        if (index < 0)
+            return;
+
+        FlushPendingRename();
+        if (!_nav.MoveToIndex(index))
+            return;
+
+        ResetPageState();
+        // The loader clamps the page to the book, so going back lands on its last page
+        // without a second decode. Half of int.MaxValue keeps PageIndex + PageSpan from overflowing.
+        if (direction < 0)
+            PageIndex = int.MaxValue / 2;
+        await LoadCurrentWithOperationStatusAsync(Strings.MainOpOpeningArchive, BuildDecodeOperationDetail(_nav.CurrentPath ?? ""));
     }
 
     private async Task FirstPageAsync()
