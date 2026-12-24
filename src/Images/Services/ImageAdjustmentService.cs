@@ -71,6 +71,9 @@ public enum RawWhiteBalance
 /// How a camera RAW is developed: white balance, exposure and tone, worked out from the sensor
 /// data. Stored as the "develop" step of the edit stack. <see cref="StoredVersion"/> is written
 /// with it, so a later version can add fields and still read the steps saved by this one.
+/// Version 2 added the tone curve: <see cref="CurveDarks"/>, <see cref="CurveMidtones"/> and
+/// <see cref="CurveLights"/> raise or lower the quarter, half and three-quarter tones (-100 to 100,
+/// a quarter of the scale at the ends), stored as the curve's points.
 /// </summary>
 public sealed record RawDevelopPlan(
     RawWhiteBalance WhiteBalance,
@@ -78,9 +81,20 @@ public sealed record RawDevelopPlan(
     double Tint,
     double Exposure,
     double Highlights,
-    double Shadows)
+    double Shadows,
+    double CurveDarks = 0,
+    double CurveMidtones = 0,
+    double CurveLights = 0)
 {
-    public const int StoredVersion = 1;
+    public const int StoredVersion = 2;
+
+    /// <summary>Where the curve's three points sit, as tones from black (0) to white (1).</summary>
+    public static readonly double[] CurveInputs = [0.25, 0.5, 0.75];
+
+    // A curve point moves by at most a quarter of the scale.
+    internal const double CurveReach = 400;
+
+    public bool HasCurve => !Near(CurveDarks, 0) || !Near(CurveMidtones, 0) || !Near(CurveLights, 0);
 
     public static RawDevelopPlan Default { get; } = new(RawWhiteBalance.AsShot, 0, 0, 0, 0, 0);
 
@@ -90,7 +104,8 @@ public sealed record RawDevelopPlan(
         Near(Tint, 0) &&
         Near(Exposure, 0) &&
         Near(Highlights, 0) &&
-        Near(Shadows, 0);
+        Near(Shadows, 0) &&
+        !HasCurve;
 
     public string Label => $"RAW develop ({Summary})";
 
@@ -98,19 +113,23 @@ public sealed record RawDevelopPlan(
     {
         get
         {
-            var parts = new List<string>(6);
+            var parts = new List<string>(9);
             if (WhiteBalance == RawWhiteBalance.Auto) parts.Add("auto white balance");
             if (!Near(Temperature, 0)) parts.Add($"temperature {Temperature:+0;-0;0}");
             if (!Near(Tint, 0)) parts.Add($"tint {Tint:+0;-0;0}");
             if (!Near(Exposure, 0)) parts.Add($"exposure {Exposure:+0.0#;-0.0#;0} EV");
             if (!Near(Highlights, 0)) parts.Add($"highlights {Highlights:+0;-0;0}");
             if (!Near(Shadows, 0)) parts.Add($"shadows {Shadows:+0;-0;0}");
+            if (!Near(CurveDarks, 0)) parts.Add($"curve darks {CurveDarks:+0;-0;0}");
+            if (!Near(CurveMidtones, 0)) parts.Add($"curve midtones {CurveMidtones:+0;-0;0}");
+            if (!Near(CurveLights, 0)) parts.Add($"curve lights {CurveLights:+0;-0;0}");
             return parts.Count == 0 ? "as shot" : string.Join(", ", parts);
         }
     }
 
     public IReadOnlyDictionary<string, string> ToEditParameters()
-        => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        var parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["version"] = StoredVersion.ToString(CultureInfo.InvariantCulture),
             ["whiteBalance"] = WhiteBalance == RawWhiteBalance.Auto ? "auto" : "as-shot",
@@ -120,6 +139,17 @@ public sealed record RawDevelopPlan(
             ["highlights"] = Highlights.ToString("0.###", CultureInfo.InvariantCulture),
             ["shadows"] = Shadows.ToString("0.###", CultureInfo.InvariantCulture)
         };
+        // "input:output" per point, tones from 0 to 1, so a later version can store other points.
+        if (HasCurve)
+        {
+            double[] offsets = [CurveDarks, CurveMidtones, CurveLights];
+            parameters["curve"] = string.Join(";", CurveInputs.Select((input, i) => string.Create(
+                CultureInfo.InvariantCulture,
+                $"{input:0.###}:{input + offsets[i] / CurveReach:0.######}")));
+        }
+
+        return parameters;
+    }
 
     private static bool Near(double left, double right)
         => Math.Abs(left - right) < 0.001;
@@ -139,8 +169,12 @@ public readonly struct RawDevelopTone
     private const double ShadowCenter = -3.5, ShadowWidth = 0.7;
     private const double HighlightCenter = -1.0, HighlightWidth = 0.6;
 
+    // The tone curve as linear output brightness at evenly spaced linear input brightness up to white.
+    private const int CurveSize = 4096;
+
     private readonly float _red, _green, _blue;
     private readonly double _highlights, _shadows;
+    private readonly float[]? _curve;
 
     public RawDevelopTone(RawDevelopPlan plan, double baselineGain)
     {
@@ -152,9 +186,10 @@ public readonly struct RawDevelopTone
         _blue = (float)(blue * gain);
         _highlights = normalized.Highlights / 100 * ToneStops;
         _shadows = normalized.Shadows / 100 * ToneStops;
+        _curve = normalized.HasCurve ? BuildCurve(normalized) : null;
     }
 
-    public bool ChangesTone => _highlights != 0 || _shadows != 0;
+    public bool ChangesTone => _highlights != 0 || _shadows != 0 || _curve is not null;
 
     public void Apply(ref float red, ref float green, ref float blue)
     {
@@ -168,13 +203,96 @@ public readonly struct RawDevelopTone
         if (luminance <= 1e-7)
             return;
 
-        var stops = Math.Log2(luminance);
-        var shadowWeight = 1 / (1 + Math.Exp((stops - ShadowCenter) / ShadowWidth));
-        var highlightWeight = 1 / (1 + Math.Exp(-(stops - HighlightCenter) / HighlightWidth));
-        var scale = (float)Math.Pow(2, _shadows * shadowWeight + _highlights * highlightWeight);
-        red *= scale;
-        green *= scale;
-        blue *= scale;
+        var scale = 1.0;
+        if (_highlights != 0 || _shadows != 0)
+        {
+            var stops = Math.Log2(luminance);
+            var shadowWeight = 1 / (1 + Math.Exp((stops - ShadowCenter) / ShadowWidth));
+            var highlightWeight = 1 / (1 + Math.Exp(-(stops - HighlightCenter) / HighlightWidth));
+            scale = Math.Pow(2, _shadows * shadowWeight + _highlights * highlightWeight);
+        }
+
+        // The curve shapes brightness up to white and keeps the colour; above white is left as it
+        // is, where the curve ends at white, so detail there can still be brought back.
+        if (_curve is not null)
+        {
+            var shaped = luminance * scale;
+            if (shaped < 1)
+            {
+                var position = shaped * CurveSize;
+                var index = (int)position;
+                var curved = _curve[index] + (_curve[index + 1] - _curve[index]) * (position - index);
+                scale *= curved / shaped;
+            }
+        }
+
+        var factor = (float)scale;
+        red *= factor;
+        green *= factor;
+        blue *= factor;
+    }
+
+    // Each point stays at least this far above the one before, so the curve keeps rising.
+    private const double MinRise = 0.01;
+
+    // The points sit on the encoded tones the develop step writes, where a quarter tone looks like a
+    // quarter of the way to white; a monotone cubic (Fritsch and Carlson) joins them, so brighter in
+    // stays brighter out.
+    private static float[] BuildCurve(RawDevelopPlan plan)
+    {
+        double[] xs = [0, .. RawDevelopPlan.CurveInputs, 1];
+        double[] offsets = [0, plan.CurveDarks, plan.CurveMidtones, plan.CurveLights, 0];
+        var ys = new double[xs.Length];
+        ys[^1] = 1;
+        for (var i = 1; i < xs.Length - 1; i++)
+            ys[i] = Math.Clamp(xs[i] + offsets[i] / RawDevelopPlan.CurveReach, ys[i - 1] + MinRise, 1 - MinRise * (xs.Length - 1 - i));
+
+        var slopes = MonotoneSlopes(xs, ys);
+        var table = new float[CurveSize + 1];
+        for (var i = 0; i <= CurveSize; i++)
+            table[i] = (float)LibRawCurve.Decode(Hermite(xs, ys, slopes, LibRawCurve.Encode((double)i / CurveSize)));
+        return table;
+    }
+
+    private static double[] MonotoneSlopes(double[] xs, double[] ys)
+    {
+        var n = xs.Length;
+        var secants = new double[n - 1];
+        for (var i = 0; i < n - 1; i++)
+            secants[i] = (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]);
+
+        var slopes = new double[n];
+        slopes[0] = secants[0];
+        slopes[n - 1] = secants[n - 2];
+        for (var i = 1; i < n - 1; i++)
+            slopes[i] = (secants[i - 1] + secants[i]) / 2;
+        for (var i = 0; i < n - 1; i++)
+        {
+            var a = slopes[i] / secants[i];
+            var b = slopes[i + 1] / secants[i];
+            var length = a * a + b * b;
+            if (length > 9)
+            {
+                var t = 3 / Math.Sqrt(length);
+                slopes[i] = t * a * secants[i];
+                slopes[i + 1] = t * b * secants[i];
+            }
+        }
+
+        return slopes;
+    }
+
+    private static double Hermite(double[] xs, double[] ys, double[] slopes, double x)
+    {
+        var i = 0;
+        while (i < xs.Length - 2 && x > xs[i + 1])
+            i++;
+        var h = xs[i + 1] - xs[i];
+        var t = (x - xs[i]) / h;
+        var t2 = t * t;
+        var t3 = t2 * t;
+        return (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * h * slopes[i] +
+               (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * h * slopes[i + 1];
     }
 }
 
@@ -190,10 +308,15 @@ public static class ImageAdjustmentService
             Math.Clamp(plan.Tint, -100, 100),
             Math.Clamp(plan.Exposure, -3, 3),
             Math.Clamp(plan.Highlights, -100, 100),
-            Math.Clamp(plan.Shadows, -100, 100));
+            Math.Clamp(plan.Shadows, -100, 100),
+            Math.Clamp(plan.CurveDarks, -100, 100),
+            Math.Clamp(plan.CurveMidtones, -100, 100),
+            Math.Clamp(plan.CurveLights, -100, 100));
 
     public static RawDevelopPlan DevelopFromParameters(IReadOnlyDictionary<string, string> parameters)
-        => Normalize(new RawDevelopPlan(
+    {
+        var curve = CurveOffsets(parameters.TryGetValue("curve", out var points) ? points : null);
+        return Normalize(new RawDevelopPlan(
             parameters.TryGetValue("whiteBalance", out var whiteBalance) &&
             string.Equals(whiteBalance?.Trim(), "auto", StringComparison.OrdinalIgnoreCase)
                 ? RawWhiteBalance.Auto
@@ -202,7 +325,30 @@ public static class ImageAdjustmentService
             ParseDouble(parameters, "tint", 0),
             ParseDouble(parameters, "exposure", 0),
             ParseDouble(parameters, "highlights", 0),
-            ParseDouble(parameters, "shadows", 0)));
+            ParseDouble(parameters, "shadows", 0),
+            curve[0],
+            curve[1],
+            curve[2]));
+    }
+
+    // Version 1 steps have no curve. Points at other inputs, from a later version, are skipped.
+    private static double[] CurveOffsets(string? points)
+    {
+        var offsets = new double[RawDevelopPlan.CurveInputs.Length];
+        foreach (var point in (points ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var halves = point.Split(':');
+            if (halves.Length != 2 ||
+                !double.TryParse(halves[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var input) ||
+                !double.TryParse(halves[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var output))
+                continue;
+            var slot = Array.FindIndex(RawDevelopPlan.CurveInputs, x => Math.Abs(x - input) < 0.001);
+            if (slot >= 0 && double.IsFinite(output))
+                offsets[slot] = Math.Round((output - input) * RawDevelopPlan.CurveReach, 3);
+        }
+
+        return offsets;
+    }
 
     /// <summary>
     /// Channel gains for a warmer or cooler, greener or more magenta picture, relative to the

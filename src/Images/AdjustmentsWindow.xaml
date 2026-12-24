@@ -170,6 +170,75 @@
                                         LargeChange="10"
                                         ValueChanged="AdjustmentSlider_ValueChanged"
                                         AutomationProperties.Name="{x:Static loc:Strings.AdjustmentsShadows}" />
+
+                                <TextBlock Text="{x:Static loc:Strings.AdjustmentsToneCurve}"
+                                           Style="{StaticResource Text.Caption}"
+                                           Margin="0,16,0,0" />
+                                <Grid Margin="0,12,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Static loc:Strings.AdjustmentsCurveDarks}"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock x:Name="CurveDarksText"
+                                               Grid.Column="1"
+                                               Style="{StaticResource Text.Caption}"
+                                               Margin="12,0,0,0" />
+                                </Grid>
+                                <Slider x:Name="CurveDarksSlider"
+                                        Minimum="-100"
+                                        Maximum="100"
+                                        TickFrequency="1"
+                                        SmallChange="1"
+                                        LargeChange="10"
+                                        ValueChanged="AdjustmentSlider_ValueChanged"
+                                        AutomationProperties.Name="{x:Static loc:Strings.AdjustmentsCurveDarks}" />
+
+                                <Grid Margin="0,12,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Static loc:Strings.AdjustmentsCurveMidtones}"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock x:Name="CurveMidtonesText"
+                                               Grid.Column="1"
+                                               Style="{StaticResource Text.Caption}"
+                                               Margin="12,0,0,0" />
+                                </Grid>
+                                <Slider x:Name="CurveMidtonesSlider"
+                                        Minimum="-100"
+                                        Maximum="100"
+                                        TickFrequency="1"
+                                        SmallChange="1"
+                                        LargeChange="10"
+                                        ValueChanged="AdjustmentSlider_ValueChanged"
+                                        AutomationProperties.Name="{x:Static loc:Strings.AdjustmentsCurveMidtones}" />
+
+                                <Grid Margin="0,12,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Static loc:Strings.AdjustmentsCurveLights}"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock x:Name="CurveLightsText"
+                                               Grid.Column="1"
+                                               Style="{StaticResource Text.Caption}"
+                                               Margin="12,0,0,0" />
+                                </Grid>
+                                <Slider x:Name="CurveLightsSlider"
+                                        Minimum="-100"
+                                        Maximum="100"
+                                        TickFrequency="1"
+                                        SmallChange="1"
+                                        LargeChange="10"
+                                        ValueChanged="AdjustmentSlider_ValueChanged"
+                                        AutomationProperties.Name="{x:Static loc:Strings.AdjustmentsCurveLights}" />
                                 <TextBlock Text="{x:Static loc:Strings.AdjustmentsDevelopHint}"
                                            Style="{StaticResource Text.Hint}"
                                            TextWrapping="Wrap"

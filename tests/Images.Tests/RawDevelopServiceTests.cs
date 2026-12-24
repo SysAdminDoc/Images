@@ -19,16 +19,22 @@ public sealed class RawDevelopServiceTests
     [Fact]
     public void Plan_RoundTripsThroughTheEditStackWithItsVersion()
     {
-        var plan = new RawDevelopPlan(RawWhiteBalance.Auto, 35, -12, -1.25, -60, 40);
+        var plan = new RawDevelopPlan(RawWhiteBalance.Auto, 35, -12, -1.25, -60, 40, 30, -20, 15);
 
         var parameters = plan.ToEditParameters();
         var parsed = ImageAdjustmentService.DevelopFromParameters(parameters);
 
-        Assert.Equal("1", parameters["version"]);
+        Assert.Equal("2", parameters["version"]);
         Assert.Equal("auto", parameters["whiteBalance"]);
+        Assert.Equal("0.25:0.325;0.5:0.45;0.75:0.7875", parameters["curve"]);
         Assert.Equal(plan, parsed);
         Assert.False(parsed.IsIdentity);
         Assert.True(RawDevelopPlan.Default.IsIdentity);
+
+        // A version 1 step has no curve and reads as before.
+        var versionOne = new Dictionary<string, string>(parameters, StringComparer.OrdinalIgnoreCase) { ["version"] = "1" };
+        versionOne.Remove("curve");
+        Assert.Equal(plan with { CurveDarks = 0, CurveMidtones = 0, CurveLights = 0 }, ImageAdjustmentService.DevelopFromParameters(versionOne));
     }
 
     [Fact]
@@ -169,7 +175,7 @@ public sealed class RawDevelopServiceTests
         Assert.True(result.Success, result.Message);
         var operations = service.LoadSnapshot(raw).Operations;
         Assert.Equal(["develop", "crop"], operations.Select(operation => operation.Kind));
-        Assert.Equal("1", operations[0].Parameters["version"]);
+        Assert.Equal("2", operations[0].Parameters["version"]);
         Assert.Equal("auto", operations[0].Parameters["whiteBalance"]);
         Assert.Equal("-0.5", operations[0].Parameters["exposure"]);
         Assert.Equal(new RawDevelopPlan(RawWhiteBalance.Auto, 20, 0, -0.5, 0, 0), RawDevelopService.FindPlan(operations));
@@ -331,6 +337,41 @@ public sealed class RawDevelopServiceTests
         var export = Means(ImageLoader.MagickToBitmap(developed));
 
         Assert.True(Distance(preview, export) < 1, $"preview {preview} export {export}");
+    }
+
+    [Fact]
+    public void Curve_ChangesThePreviewAndTheExportTheSameWay()
+    {
+        using var temp = TestDirectory.Create();
+        var raw = WriteSyntheticRaw(temp.Path, width: 256, height: 192);
+        var flat = RawDevelopPlan.Default with { Exposure = 0.3 };
+        var curved = flat with { CurveDarks = 60, CurveMidtones = 40, CurveLights = 20 };
+
+        var before = Means(RawDevelopService.RenderPreview(raw, flat, 128));
+        var preview = Means(RawDevelopService.RenderPreview(raw, curved, 128));
+        using var developed = RawDevelopService.ReadDeveloped(raw, curved)!;
+        developed.Resize(128, 96);
+        var export = Means(ImageLoader.MagickToBitmap(developed));
+
+        Assert.True(preview.Green > before.Green + 5, $"curved {preview} flat {before}");
+        Assert.True(Distance(preview, export) < 1, $"preview {preview} export {export}");
+    }
+
+    [Fact]
+    public void Curve_KeepsTheOrderOfBrightnessAndLeavesDetailAboveWhite()
+    {
+        var tone = new RawDevelopTone(RawDevelopPlan.Default with { CurveDarks = 100, CurveMidtones = -100, CurveLights = 100 }, 1);
+        var last = 0f;
+        for (var input = 0.001f; input < 1.5f; input += 0.001f)
+        {
+            float red = input, green = input, blue = input;
+            tone.Apply(ref red, ref green, ref blue);
+            Assert.True(red >= last, $"{input}: {red} after {last}");
+            Assert.Equal(red, blue);
+            if (input >= 1)
+                Assert.Equal(input, red, 5);
+            last = red;
+        }
     }
 
     [Fact]

@@ -1347,6 +1347,10 @@ public static class Strings
     public static string RecoveryPutBackTheCopyOfFormat => Get(nameof(RecoveryPutBackTheCopyOfFormat));
     public static string RecoveryPutBackTheCopyOfFormat2 => Get(nameof(RecoveryPutBackTheCopyOfFormat2));
     public static string ImportInboxLocationRemovedFormat => Get(nameof(ImportInboxLocationRemovedFormat));
+    public static string AdjustmentsToneCurve => Get(nameof(AdjustmentsToneCurve));
+    public static string AdjustmentsCurveDarks => Get(nameof(AdjustmentsCurveDarks));
+    public static string AdjustmentsCurveMidtones => Get(nameof(AdjustmentsCurveMidtones));
+    public static string AdjustmentsCurveLights => Get(nameof(AdjustmentsCurveLights));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

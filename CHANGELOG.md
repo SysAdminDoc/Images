@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- The RAW develop panel has a tone curve. Darks, Midtones and Lights raise or lower the quarter, half and three-quarter tones in linear light, keep the color and leave detail above white alone, and the preview and the export match. Develop steps saved before still open the same.
 - Plugins and C# scripts now run offline. Their programs start in a Windows AppContainer with no network access, loopback included, and can reach only their own folder and the run folder, so a plugin or script can't send your pictures anywhere or touch your other files. No administrator rights are needed.
 - Translations now reach the codec and runtime summaries in About, the main viewer's status and progress lines, Recovery Center descriptions and restore results, and the zoom toast's mode name. A translated failure toast still shows in the error color.
 - A folder where many thumbnails fail no longer refreshes the gallery once for every failed tile, so moving through it with the arrow keys keeps its place.

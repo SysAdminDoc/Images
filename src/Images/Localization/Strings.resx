@@ -4146,6 +4146,18 @@ Details written to:
   <data name="ImportInboxLocationRemovedFormat" xml:space="preserve">
     <value>Removed the location from {0} during import.</value>
   </data>
+  <data name="AdjustmentsToneCurve" xml:space="preserve">
+    <value>Tone curve</value>
+  </data>
+  <data name="AdjustmentsCurveDarks" xml:space="preserve">
+    <value>Darks</value>
+  </data>
+  <data name="AdjustmentsCurveMidtones" xml:space="preserve">
+    <value>Midtones</value>
+  </data>
+  <data name="AdjustmentsCurveLights" xml:space="preserve">
+    <value>Lights</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

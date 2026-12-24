@@ -202,6 +202,9 @@ public partial class AdjustmentsWindow : Window
         ExposureSlider.Value = plan.Exposure;
         HighlightsSlider.Value = plan.Highlights;
         ShadowsSlider.Value = plan.Shadows;
+        CurveDarksSlider.Value = plan.CurveDarks;
+        CurveMidtonesSlider.Value = plan.CurveMidtones;
+        CurveLightsSlider.Value = plan.CurveLights;
         UpdateText();
     }
 
@@ -214,7 +217,10 @@ public partial class AdjustmentsWindow : Window
                 TintSlider.Value,
                 ExposureSlider.Value,
                 HighlightsSlider.Value,
-                ShadowsSlider.Value));
+                ShadowsSlider.Value,
+                CurveDarksSlider.Value,
+                CurveMidtonesSlider.Value,
+                CurveLightsSlider.Value));
 
     private bool IsChanged(RawDevelopPlan? develop) => develop is not null && develop != _initialDevelop;
 
@@ -253,6 +259,9 @@ public partial class AdjustmentsWindow : Window
         ExposureText.Text = ExposureSlider.Value.ToString("+0.0#;-0.0#;0", CultureInfo.InvariantCulture) + Strings.AdjustmentsExposureSuffix;
         HighlightsText.Text = Signed(HighlightsSlider.Value);
         ShadowsText.Text = Signed(ShadowsSlider.Value);
+        CurveDarksText.Text = Signed(CurveDarksSlider.Value);
+        CurveMidtonesText.Text = Signed(CurveMidtonesSlider.Value);
+        CurveLightsText.Text = Signed(CurveLightsSlider.Value);
     }
 
     private static string Percent(double value)
