@@ -97,6 +97,8 @@ public sealed class BatchRenameTests
             while (window.Plan.Count(row => row.Changed) < 1000 && waited.Elapsed < TimeSpan.FromSeconds(60))
                 await Task.Delay(50);
 
+            // Measures from the click to the Renamed event, counting the operation that is
+            // running when the hooks go on. Closing the window afterwards is teardown, not renaming.
             var dispatcher = Dispatcher.CurrentDispatcher;
             var running = new Stopwatch();
             var longest = TimeSpan.Zero;
@@ -106,8 +108,19 @@ public sealed class BatchRenameTests
                 if (running.Elapsed > longest)
                     longest = running.Elapsed;
             };
+            void Unhook()
+            {
+                dispatcher.Hooks.OperationStarted -= started;
+                dispatcher.Hooks.OperationCompleted -= completed;
+            }
+            window.Renamed += (_, _) =>
+            {
+                completed(dispatcher, null!);
+                Unhook();
+            };
             dispatcher.Hooks.OperationStarted += started;
             dispatcher.Hooks.OperationCompleted += completed;
+            running.Start();
             RenameService.UndoEntry? entry;
             try
             {
@@ -115,8 +128,7 @@ public sealed class BatchRenameTests
             }
             finally
             {
-                dispatcher.Hooks.OperationStarted -= started;
-                dispatcher.Hooks.OperationCompleted -= completed;
+                Unhook();
             }
 
             Assert.NotNull(entry);
