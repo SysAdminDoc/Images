@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -10,6 +11,43 @@ namespace Images.Services;
 public static class C2paManifestService
 {
     private const int ReadTimeoutMilliseconds = 10_000;
+
+    // CVE-2026-48387 is fixed in 0.27.6; anything older isn't run.
+    internal static readonly Version MinimumToolVersion = new(0, 27, 6);
+    internal const string C2paTrustListFileName = "C2PA-TRUST-LIST.pem";
+    internal const string InterimAnchorsFileName = "interim-anchors.pem";
+    internal const string InterimAllowedFileName = "interim-allowed.pem";
+
+    // Variables c2patool reads trust lists or settings from. A value left over in the user's
+    // environment could point at a URL, so they're removed for every run.
+    private static readonly string[] ToolEnvironmentOverrides =
+    [
+        "C2PATOOL_TRUST_ANCHORS", "C2PATOOL_ALLOWED_LIST", "C2PATOOL_TRUST_CONFIG",
+        "C2PATOOL_TRUST_LIST_URI", "C2PATOOL_SETTINGS"
+    ];
+
+    // Tables 2 and 3 of the C2PA 2.2 specification. Every other code counts as a failure, which
+    // covers the 58 codes of Table 4 and any code a newer tool adds.
+    private static readonly HashSet<string> SuccessCodes = new(StringComparer.Ordinal)
+    {
+        "assertion.accessible", "assertion.bmffHash.match", "assertion.boxesHash.match",
+        "assertion.collectionHash.match", "assertion.dataHash.match", "assertion.hashedURI.match",
+        "assertion.multiAssetHash.match", "claimSignature.insideValidity", "claimSignature.validated",
+        "ingredient.claimSignature.validated", "ingredient.manifest.validated",
+        "signingCredential.ocsp.notRevoked", "signingCredential.trusted", "timeStamp.trusted",
+        "timeStamp.validated"
+    };
+
+    private static readonly HashSet<string> InformationalCodes = new(StringComparer.Ordinal)
+    {
+        "algorithm.deprecated", "ingredient.unknownProvenance", "signingCredential.ocsp.inaccessible",
+        "signingCredential.ocsp.skipped", "timeOfSigning.insideValidity", "timeOfSigning.outsideValidity",
+        "timeStamp.malformed", "timeStamp.mismatch", "timeStamp.outsideValidity", "timeStamp.untrusted"
+    };
+
+    private const string UntrustedCode = "signingCredential.untrusted";
+    private const string RevokedCode = "signingCredential.ocsp.revoked";
+    private const string TrustedCode = "signingCredential.trusted";
     private const string NoRemoteSettingsFileName = "c2patool-no-remote-settings.json";
     internal const string NoRemoteSettingsJson = """
         {
@@ -189,7 +227,8 @@ public static class C2paManifestService
     internal static C2paInspectionResult Read(
         string path,
         string? executableOverride,
-        Func<ProcessStartInfo, (int ExitCode, string Stdout, string Stderr)>? processRunner)
+        Func<ProcessStartInfo, (int ExitCode, string Stdout, string Stderr)>? processRunner,
+        string? trustListDirectory = null)
     {
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
             return C2paInspectionResult.NoManifest("File not found.");
@@ -205,6 +244,12 @@ public static class C2paManifestService
         if (!runtime.Available || runtime.ExecutablePath is null)
             return C2paInspectionResult.RuntimeUnavailable(runtime.StatusText);
 
+        if (IsTooOld(runtime.Version))
+        {
+            return C2paInspectionResult.RuntimeUnavailable(
+                $"c2patool {runtime.Version} is too old to run safely. Install c2patool {MinimumToolVersion} or newer.");
+        }
+
         try
         {
             var settingsPath = EnsureNoRemoteManifestSettingsFile();
@@ -214,95 +259,17 @@ public static class C2paManifestService
                     "C2PA inspection skipped because Images could not create the no-network c2patool settings file.");
             }
 
-            var psi = new ProcessStartInfo
+            var trustDirectory = trustListDirectory ?? Path.Combine(AppContext.BaseDirectory, "Codecs", "C2paTrust");
+            var result = RunAndParse(path, runtime.ExecutablePath, settingsPath, trustDirectory, C2paTrustListKind.C2pa, processRunner);
+            if (result.TrustLevel == C2paTrustLevel.SignedUntrusted &&
+                TrustListArguments(trustDirectory, C2paTrustListKind.Interim) is not null)
             {
-                FileName = runtime.ExecutablePath,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                StandardOutputEncoding = System.Text.Encoding.UTF8,
-                StandardErrorEncoding = System.Text.Encoding.UTF8,
-            };
-            psi.ArgumentList.Add(NormalizePath(path));
-            psi.ArgumentList.Add("--settings");
-            psi.ArgumentList.Add(settingsPath);
-            EnsureEnvironmentVariable(psi, "C2PATOOL_TRUST_ANCHORS", "");
-            EnsureEnvironmentVariable(psi, "C2PATOOL_TRUST_CONFIG", "");
-
-            int exitCode;
-            string stdout = "";
-            string stderr = "";
-            var stopwatch = Stopwatch.StartNew();
-
-            try
-            {
-                if (processRunner is not null)
-                {
-                    (exitCode, stdout, stderr) = processRunner(psi);
-                }
-                else
-                {
-                    var result = BoundedProcessRunner.Run(
-                        psi,
-                        ReadTimeoutMilliseconds,
-                        BoundedProcessRunner.OperationOutputLimitBytes,
-                        BoundedProcessRunner.OperationOutputLimitBytes);
-                    stdout = result.StandardOutput;
-                    stderr = result.StandardError;
-                    if (result.Status == BoundedProcessStatus.StartFailed)
-                    {
-                        _log.LogWarning("Failed to start c2patool process for {Path}", path);
-                        return C2paInspectionResult.Error("Failed to start c2patool process.");
-                    }
-
-                    if (result.TimedOut)
-                    {
-                        _log.LogWarning("c2patool timed out reading {Path}", path);
-                        return C2paInspectionResult.Error("c2patool timed out reading this file.");
-                    }
-
-                    if (result.OutputLimitExceeded)
-                    {
-                        _log.LogWarning("c2patool exceeded its output limit reading {Path}", path);
-                        return C2paInspectionResult.Error("c2patool output exceeded the 4 MiB safety limit.");
-                    }
-
-                    exitCode = result.ExitCode ?? -1;
-                }
-            }
-            finally
-            {
-                stopwatch.Stop();
-                NetworkEgressService.Record(
-                    "process://c2patool/inspect",
-                    "C2PA inspection via c2patool (remote manifest fetch disabled)",
-                    Encoding.UTF8.GetByteCount(stdout) + Encoding.UTF8.GetByteCount(stderr),
-                    stopwatch.ElapsedMilliseconds);
+                var interim = RunAndParse(path, runtime.ExecutablePath, settingsPath, trustDirectory, C2paTrustListKind.Interim, processRunner);
+                if (interim.TrustLevel == C2paTrustLevel.TrustedInterim)
+                    return interim;
             }
 
-            if (exitCode != 0)
-            {
-                if (stderr.Contains("no claim found", StringComparison.OrdinalIgnoreCase) ||
-                    stderr.Contains("no manifest", StringComparison.OrdinalIgnoreCase) ||
-                    stdout.Contains("no claim found", StringComparison.OrdinalIgnoreCase))
-                {
-                    return C2paInspectionResult.NoManifest("No C2PA content credentials found in this file.");
-                }
-
-                _log.LogWarning(
-                    "c2patool exited with code {ExitCode} for {Path}: {Error}",
-                    exitCode,
-                    path,
-                    TrimToFirstLine(stderr));
-                return C2paInspectionResult.Error(
-                    $"c2patool exited with code {exitCode}: {TrimToFirstLine(stderr)}");
-            }
-
-            if (string.IsNullOrWhiteSpace(stdout))
-                return C2paInspectionResult.NoManifest("No C2PA content credentials found in this file.");
-
-            return ParseManifestJson(stdout);
+            return result;
         }
         catch (Exception ex)
         {
@@ -311,7 +278,145 @@ public static class C2paManifestService
         }
     }
 
-    internal static C2paInspectionResult ParseManifestJson(string json)
+    private static C2paInspectionResult RunAndParse(
+        string path,
+        string executablePath,
+        string settingsPath,
+        string trustDirectory,
+        C2paTrustListKind requestedList,
+        Func<ProcessStartInfo, (int ExitCode, string Stdout, string Stderr)>? processRunner)
+    {
+        var trustArguments = TrustListArguments(trustDirectory, requestedList);
+        var usedList = trustArguments is null ? C2paTrustListKind.None : requestedList;
+        var psi = new ProcessStartInfo
+        {
+            FileName = executablePath,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
+            StandardErrorEncoding = System.Text.Encoding.UTF8,
+        };
+        psi.ArgumentList.Add(NormalizePath(path));
+        psi.ArgumentList.Add("--settings");
+        psi.ArgumentList.Add(settingsPath);
+        if (trustArguments is not null)
+        {
+            // c2patool reads a path that starts with a drive letter as a URL, so the lists are
+            // named relative to their own folder.
+            psi.WorkingDirectory = trustDirectory;
+            foreach (var argument in trustArguments)
+                psi.ArgumentList.Add(argument);
+        }
+
+        foreach (var name in ToolEnvironmentOverrides)
+            psi.EnvironmentVariables.Remove(name);
+
+        int exitCode;
+        string stdout = "";
+        string stderr = "";
+        var stopwatch = Stopwatch.StartNew();
+
+        try
+        {
+            if (processRunner is not null)
+            {
+                (exitCode, stdout, stderr) = processRunner(psi);
+            }
+            else
+            {
+                var result = BoundedProcessRunner.Run(
+                    psi,
+                    ReadTimeoutMilliseconds,
+                    BoundedProcessRunner.OperationOutputLimitBytes,
+                    BoundedProcessRunner.OperationOutputLimitBytes);
+                stdout = result.StandardOutput;
+                stderr = result.StandardError;
+                if (result.Status == BoundedProcessStatus.StartFailed)
+                {
+                    _log.LogWarning("Failed to start c2patool process for {Path}", path);
+                    return C2paInspectionResult.Error("Failed to start c2patool process.");
+                }
+
+                if (result.TimedOut)
+                {
+                    _log.LogWarning("c2patool timed out reading {Path}", path);
+                    return C2paInspectionResult.Error("c2patool timed out reading this file.");
+                }
+
+                if (result.OutputLimitExceeded)
+                {
+                    _log.LogWarning("c2patool exceeded its output limit reading {Path}", path);
+                    return C2paInspectionResult.Error("c2patool output exceeded the 4 MiB safety limit.");
+                }
+
+                exitCode = result.ExitCode ?? -1;
+            }
+        }
+        finally
+        {
+            stopwatch.Stop();
+            NetworkEgressService.Record(
+                "process://c2patool/inspect",
+                "C2PA inspection via c2patool (remote manifest fetch disabled)",
+                Encoding.UTF8.GetByteCount(stdout) + Encoding.UTF8.GetByteCount(stderr),
+                stopwatch.ElapsedMilliseconds);
+        }
+
+        if (exitCode != 0)
+        {
+            if (stderr.Contains("no claim found", StringComparison.OrdinalIgnoreCase) ||
+                stderr.Contains("no manifest", StringComparison.OrdinalIgnoreCase) ||
+                stdout.Contains("no claim found", StringComparison.OrdinalIgnoreCase))
+            {
+                return C2paInspectionResult.NoManifest("No C2PA content credentials found in this file.");
+            }
+
+            _log.LogWarning(
+                "c2patool exited with code {ExitCode} for {Path}: {Error}",
+                exitCode,
+                path,
+                TrimToFirstLine(stderr));
+            return C2paInspectionResult.Error(
+                $"c2patool exited with code {exitCode}: {TrimToFirstLine(stderr)}");
+        }
+
+        if (string.IsNullOrWhiteSpace(stdout))
+            return C2paInspectionResult.NoManifest("No C2PA content credentials found in this file.");
+
+        return ParseManifestJson(stdout, usedList);
+    }
+
+    private static string[]? TrustListArguments(string trustDirectory, C2paTrustListKind list)
+    {
+        if (list == C2paTrustListKind.C2pa)
+        {
+            return File.Exists(Path.Combine(trustDirectory, C2paTrustListFileName))
+                ? ["trust", "--trust_anchors", C2paTrustListFileName]
+                : null;
+        }
+
+        if (list != C2paTrustListKind.Interim || !File.Exists(Path.Combine(trustDirectory, InterimAnchorsFileName)))
+            return null;
+
+        return File.Exists(Path.Combine(trustDirectory, InterimAllowedFileName))
+            ? ["trust", "--trust_anchors", InterimAnchorsFileName, "--allowed_list", InterimAllowedFileName]
+            : ["trust", "--trust_anchors", InterimAnchorsFileName];
+    }
+
+    /// <summary>
+    /// True when <paramref name="versionText"/> names a c2patool older than
+    /// <see cref="MinimumToolVersion"/>. Text without a version number isn't judged.
+    /// </summary>
+    internal static bool IsTooOld(string? versionText)
+    {
+        var match = Regex.Match(versionText ?? string.Empty, @"(\d+)\.(\d+)\.(\d+)");
+        return match.Success &&
+               new Version(int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value), int.Parse(match.Groups[3].Value)) < MinimumToolVersion;
+    }
+
+    internal static C2paInspectionResult ParseManifestJson(string json, C2paTrustListKind trustList = C2paTrustListKind.None)
     {
         try
         {
@@ -345,7 +450,7 @@ public static class C2paManifestService
 
             var activeClaim = manifests.FirstOrDefault(m => m.Label == activeManifestLabel) ?? manifests[^1];
 
-            var trustLevel = DetermineTrustLevel(root, activeClaim);
+            var trustLevel = DetermineTrustLevel(root, activeClaim, trustList);
 
             return new C2paInspectionResult(
                 Status: C2paStatus.Found,
@@ -461,29 +566,66 @@ public static class C2paManifestService
         return label;
     }
 
-    private static C2paTrustLevel DetermineTrustLevel(JsonElement root, C2paClaim activeClaim)
+    private static C2paTrustLevel DetermineTrustLevel(JsonElement root, C2paClaim activeClaim, C2paTrustListKind trustList)
     {
-        if (root.TryGetProperty("validation_status", out var validation) &&
-            validation.ValueKind == JsonValueKind.Array)
+        var failures = new HashSet<string>(StringComparer.Ordinal);
+        var successes = new HashSet<string>(StringComparer.Ordinal);
+        var reported = false;
+
+        if (root.TryGetProperty("validation_results", out var results) &&
+            results.ValueKind == JsonValueKind.Object &&
+            results.TryGetProperty("activeManifest", out var active) &&
+            active.ValueKind == JsonValueKind.Object)
         {
-            var hasFailure = false;
+            reported = true;
+            AddCodes(active, "failure", failures);
+            AddCodes(active, "success", successes);
+        }
+        else if (root.TryGetProperty("validation_status", out var validation) &&
+                 validation.ValueKind == JsonValueKind.Array)
+        {
+            // The older list mixes outcomes, so anything that isn't a known success or
+            // informational code counts as a failure.
+            reported = true;
             foreach (var status in validation.EnumerateArray())
             {
-                var code = TryGetString(status, "code") ?? "";
-                if (code.Contains("failure", StringComparison.OrdinalIgnoreCase) ||
-                    code.Contains("error", StringComparison.OrdinalIgnoreCase))
-                {
-                    hasFailure = true;
-                    break;
-                }
+                if (TryGetString(status, "code") is not { } code) continue;
+                if (SuccessCodes.Contains(code)) successes.Add(code);
+                else if (!InformationalCodes.Contains(code)) failures.Add(code);
             }
-
-            return hasFailure ? C2paTrustLevel.Invalid : C2paTrustLevel.Signed;
         }
+
+        var state = TryGetString(root, "validation_state");
+        reported |= state is not null;
+
+        if (failures.Contains(RevokedCode))
+            return C2paTrustLevel.Revoked;
+        if (string.Equals(state, "Invalid", StringComparison.OrdinalIgnoreCase) ||
+            failures.Any(code => code != UntrustedCode))
+            return C2paTrustLevel.Invalid;
+        if (failures.Contains(UntrustedCode))
+            return C2paTrustLevel.SignedUntrusted;
+        if (trustList != C2paTrustListKind.None &&
+            (string.Equals(state, "Trusted", StringComparison.OrdinalIgnoreCase) || successes.Contains(TrustedCode)))
+            return trustList == C2paTrustListKind.Interim ? C2paTrustLevel.TrustedInterim : C2paTrustLevel.Trusted;
+        if (reported)
+            return C2paTrustLevel.Signed;
 
         return activeClaim.SignatureIssuer is not null
             ? C2paTrustLevel.Signed
             : C2paTrustLevel.Present;
+    }
+
+    private static void AddCodes(JsonElement element, string propertyName, HashSet<string> codes)
+    {
+        if (!element.TryGetProperty(propertyName, out var list) || list.ValueKind != JsonValueKind.Array)
+            return;
+
+        foreach (var status in list.EnumerateArray())
+        {
+            if (TryGetString(status, "code") is { } code)
+                codes.Add(code);
+        }
     }
 
     private static string? TryGetString(JsonElement element, string propertyName)
@@ -532,11 +674,11 @@ public static class C2paManifestService
                 return null;
 
             var settingsPath = Path.Combine(settingsDirectory, NoRemoteSettingsFileName);
-            if (!File.Exists(settingsPath) ||
-                !string.Equals(File.ReadAllText(settingsPath, Encoding.UTF8), NoRemoteSettingsJson, StringComparison.Ordinal))
-            {
-                File.WriteAllText(settingsPath, NoRemoteSettingsJson, Encoding.UTF8);
-            }
+            // No byte order mark: c2patool refuses a settings file that starts with one ("Could not
+            // configure c2pa-rs"). Comparing bytes also rewrites a file an older build left with one.
+            var expected = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(NoRemoteSettingsJson);
+            if (!File.Exists(settingsPath) || !File.ReadAllBytes(settingsPath).AsSpan().SequenceEqual(expected))
+                File.WriteAllBytes(settingsPath, expected);
 
             return settingsPath;
         }
@@ -545,12 +687,6 @@ public static class C2paManifestService
             _log.LogWarning(ex, "Could not create c2patool no-network settings file");
             return null;
         }
-    }
-
-    private static void EnsureEnvironmentVariable(ProcessStartInfo psi, string key, string value)
-    {
-        if (!psi.EnvironmentVariables.ContainsKey(key))
-            psi.EnvironmentVariables[key] = value;
     }
 
     private static string NormalizeExtension(string extension)
@@ -575,8 +711,21 @@ public enum C2paStatus
 public enum C2paTrustLevel
 {
     Present,
+    /// <summary>Signed, but no trust list was available to check the signer against.</summary>
     Signed,
     Invalid,
+    SignedUntrusted,
+    Trusted,
+    TrustedInterim,
+    Revoked,
+}
+
+/// <summary>The trust list a c2patool run checked the signer against.</summary>
+internal enum C2paTrustListKind
+{
+    None,
+    C2pa,
+    Interim,
 }
 
 public enum C2paExportAction

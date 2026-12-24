@@ -271,6 +271,110 @@ public sealed class C2paManifestServiceTests
         Assert.Equal(C2paStatus.NoManifest, result.Status);
     }
 
+    // Table 4 of the C2PA 2.2 specification.
+    public static TheoryData<string> SpecFailureCodes => new(
+        "algorithm.unsupported", "assertion.action.ingredientMismatch", "assertion.action.malformed",
+        "assertion.action.redacted", "assertion.action.redactionMismatch", "assertion.bmffHash.malformed",
+        "assertion.bmffHash.mismatch", "assertion.boxesHash.malformed", "assertion.boxesHash.mismatch",
+        "assertion.boxesHash.unknownBox", "assertion.cbor.invalid", "assertion.collectionHash.incorrectFileCount",
+        "assertion.collectionHash.invalidURI", "assertion.collectionHash.malformed", "assertion.collectionHash.mismatch",
+        "assertion.dataHash.malformed", "assertion.dataHash.mismatch", "assertion.dataHash.redacted",
+        "assertion.hashedURI.mismatch", "assertion.inaccessible", "assertion.ingredient.malformed",
+        "assertion.json.invalid", "assertion.missing", "assertion.multiAssetHash.malformed",
+        "assertion.multiAssetHash.missingPart", "assertion.multiAssetHash.mismatch", "assertion.multipleHardBindings",
+        "assertion.notRedacted", "assertion.outsideManifest", "assertion.selfRedacted",
+        "assertion.timestamp.malformed", "assertion.undeclared", "claim.cbor.invalid", "claim.hardBindings.missing",
+        "claim.malformed", "claim.missing", "claim.multiple", "claimSignature.missing", "claimSignature.mismatch",
+        "claimSignature.outsideValidity", "general.error", "hashedURI.missing", "hashedURI.mismatch",
+        "ingredient.claimSignature.missing", "ingredient.claimSignature.mismatch", "ingredient.manifest.missing",
+        "ingredient.manifest.mismatch", "manifest.compressed.invalid", "manifest.inaccessible",
+        "manifest.multipleParents", "manifest.timestamp.invalid", "manifest.timestamp.wrongParents",
+        "manifest.update.invalid", "manifest.update.wrongParents", "signingCredential.invalid",
+        "signingCredential.ocsp.revoked", "signingCredential.ocsp.unknown", "signingCredential.untrusted");
+
+    [Theory]
+    [MemberData(nameof(SpecFailureCodes))]
+    public void ParseManifestJson_SpecFailureCode_IsNeverShownAsSigned(string code)
+    {
+        var result = C2paManifestService.ParseManifestJson(SignedManifest(
+            $$"""
+            "validation_results": { "activeManifest": { "success": [], "failure": [ { "code": "{{code}}" } ] } }
+            """));
+
+        var expected = code switch
+        {
+            "signingCredential.untrusted" => C2paTrustLevel.SignedUntrusted,
+            "signingCredential.ocsp.revoked" => C2paTrustLevel.Revoked,
+            _ => C2paTrustLevel.Invalid,
+        };
+        Assert.Equal(expected, result.TrustLevel);
+    }
+
+    [Fact]
+    public void ParseManifestJson_OlderStatusList_TreatsAnUnlistedCodeAsAFailure()
+    {
+        var tampered = C2paManifestService.ParseManifestJson(SignedManifest(
+            """
+            "validation_status": [ { "code": "signingCredential.ocsp.skipped" }, { "code": "assertion.dataHash.mismatch" } ]
+            """));
+        var clean = C2paManifestService.ParseManifestJson(SignedManifest(
+            """
+            "validation_status": [ { "code": "claimSignature.validated" }, { "code": "timeStamp.untrusted" } ]
+            """));
+
+        Assert.Equal(C2paTrustLevel.Invalid, tampered.TrustLevel);
+        Assert.Equal(C2paTrustLevel.Signed, clean.TrustLevel);
+    }
+
+    [Fact]
+    public void Read_UntrustedOnTheC2paList_ChecksTheFrozenInterimList()
+    {
+        using var temp = TestDirectory.Create();
+        var path = temp.WriteFile("credentialed.jpg", "fake image bytes");
+        var trust = Directory.CreateDirectory(Path.Combine(temp.Path, "trust")).FullName;
+        File.WriteAllText(Path.Combine(trust, C2paManifestService.C2paTrustListFileName), "anchors");
+        File.WriteAllText(Path.Combine(trust, C2paManifestService.InterimAnchorsFileName), "anchors");
+        var runs = new List<ProcessStartInfo>();
+
+        var result = C2paManifestService.Read(
+            path,
+            executableOverride: @"C:\Tools\c2patool.exe",
+            processRunner: psi =>
+            {
+                runs.Add(psi);
+                return psi.ArgumentList.Contains(C2paManifestService.InterimAnchorsFileName)
+                    ? (0, SignedManifest("\"validation_state\": \"Trusted\""), "")
+                    : (0, SignedManifest("\"validation_state\": \"Valid\", \"validation_results\": { \"activeManifest\": { \"failure\": [ { \"code\": \"signingCredential.untrusted\" } ] } }"), "");
+            },
+            trustListDirectory: trust);
+
+        Assert.Equal(C2paTrustLevel.TrustedInterim, result.TrustLevel);
+        Assert.Equal(2, runs.Count);
+        Assert.Contains(C2paManifestService.C2paTrustListFileName, runs[0].ArgumentList);
+        Assert.All(runs, psi => Assert.Equal(trust, psi.WorkingDirectory));
+        Assert.All(runs, psi => Assert.False(psi.EnvironmentVariables.ContainsKey("C2PATOOL_TRUST_ANCHORS")));
+    }
+
+    [Theory]
+    [InlineData("c2patool 0.27.5", true)]
+    [InlineData("c2patool 0.26.10", true)]
+    [InlineData("c2patool 0.27.6", false)]
+    [InlineData("c2patool 0.29.1", false)]
+    [InlineData("test", false)]
+    [InlineData(null, false)]
+    public void IsTooOld_ComparesAgainstTheFixedRelease(string? version, bool expected)
+        => Assert.Equal(expected, C2paManifestService.IsTooOld(version));
+
+    private static string SignedManifest(string validation) => $$"""
+        {
+          "active_manifest": "urn:uuid:test",
+          "manifests": {
+            "urn:uuid:test": { "claim_generator": "test", "signature_info": { "issuer": "test" } }
+          },
+          {{validation}}
+        }
+        """;
+
     [Fact]
     public void Read_PassesNoRemoteSettingsAndRecordsC2paInvocation()
     {
@@ -298,6 +402,8 @@ public sealed class C2paManifestServiceTests
             var settingsIndex = Array.IndexOf(args, "--settings");
             Assert.True(settingsIndex >= 0, "c2patool should receive a settings file.");
             Assert.True(settingsIndex + 1 < args.Length, "settings file path should follow --settings.");
+            var settingsBytes = File.ReadAllBytes(args[settingsIndex + 1]);
+            Assert.NotEqual((byte)0xEF, settingsBytes[0]);
             var settingsJson = File.ReadAllText(args[settingsIndex + 1]);
             Assert.Contains("\"remote_manifest_fetch\": false", settingsJson, StringComparison.Ordinal);
             Assert.Contains("\"ocsp_fetch\": false", settingsJson, StringComparison.Ordinal);

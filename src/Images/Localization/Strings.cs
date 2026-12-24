@@ -1454,6 +1454,14 @@ public static class Strings
     public static string C2paTrustInvalidTooltip => Get(nameof(C2paTrustInvalidTooltip));
     public static string C2paTrustPresent => Get(nameof(C2paTrustPresent));
     public static string C2paTrustSigned => Get(nameof(C2paTrustSigned));
+    public static string C2paTrustRevoked => Get(nameof(C2paTrustRevoked));
+    public static string C2paTrustRevokedTooltip => Get(nameof(C2paTrustRevokedTooltip));
+    public static string C2paTrustSignedUntrusted => Get(nameof(C2paTrustSignedUntrusted));
+    public static string C2paTrustSignedUntrustedTooltip => Get(nameof(C2paTrustSignedUntrustedTooltip));
+    public static string C2paTrustTrusted => Get(nameof(C2paTrustTrusted));
+    public static string C2paTrustTrustedInterim => Get(nameof(C2paTrustTrustedInterim));
+    public static string C2paTrustTrustedInterimTooltip => Get(nameof(C2paTrustTrustedInterimTooltip));
+    public static string C2paTrustTrustedTooltip => Get(nameof(C2paTrustTrustedTooltip));
     public static string C2paTrustSignedTooltip => Get(nameof(C2paTrustSignedTooltip));
     public static string ColorAnalysisAlpha => Get(nameof(ColorAnalysisAlpha));
     public static string ColorAnalysisAlphaFormat => Get(nameof(ColorAnalysisAlphaFormat));

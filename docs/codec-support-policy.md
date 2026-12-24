@@ -35,7 +35,9 @@ Images currently treats C2PA writing as an explicit handoff decision, not an imp
 - Export preview and Save a copy compute a `C2paExportHandoff` for the source file and resolved output format.
 - Unsupported C2PA output formats, missing source files, unsupported source formats, unavailable `c2patool`, source files with no manifest, C2PA inspection errors, and missing or unapproved C2PA writers are all reported as "not written" or "omitted" states.
 - Re-encoded Magick.NET exports do not copy stale source Content Credentials into edited pixels. A future C2PA writer must pass the optional-runtime gate below before the UI can report "C2PA will be written".
-- The reader process receives empty `C2PATOOL_TRUST_ANCHORS` and `C2PATOOL_TRUST_CONFIG` variables when none are configured, avoiding accidental ambient trust configuration while keeping inspection deterministic.
+- The reader removes every `C2PATOOL_*` trust and settings variable from c2patool's environment, so a value left in the user's environment can't point it at a URL. Remote manifest and OCSP fetches are off, so inspection makes no network request.
+- c2patool older than 0.27.6 (CVE-2026-48387) is reported as too old and isn't run.
+- The badge reads the specification's status code tables (C2PA 2.2, Tables 2 to 4) and `validation_state`. Any failure code shows Invalid, a revoked certificate shows Revoked, and a valid signature from a certificate on no known list shows "Signed, signer not on a trust list". Trusted appears only when c2patool checked the signer against a list shipped in `Codecs\C2paTrust`: `C2PA-TRUST-LIST.pem` first, then the interim list (`interim-anchors.pem`, `interim-allowed.pem`), which was frozen on 2026-01-01 and is named as such. c2patool reads a path with a drive letter as a URL, so the lists are passed by name with that folder as the working directory.
 
 ## What can be opt-in
 

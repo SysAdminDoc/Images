@@ -5523,16 +5523,40 @@ Details written to:
     <value>Invalid</value>
   </data>
   <data name="C2paTrustInvalidTooltip" xml:space="preserve">
-    <value>This file has C2PA content credentials but the signature could not be validated. The manifest may have been tampered with or the signing certificate may be revoked.</value>
+    <value>These content credentials don't check out. The file may have been changed after it was signed, or the signature itself is broken.</value>
   </data>
   <data name="C2paTrustPresent" xml:space="preserve">
     <value>Present</value>
+  </data>
+  <data name="C2paTrustRevoked" xml:space="preserve">
+    <value>Revoked</value>
+  </data>
+  <data name="C2paTrustRevokedTooltip" xml:space="preserve">
+    <value>The certificate that signed these content credentials has been revoked, so the signature can't be relied on.</value>
   </data>
   <data name="C2paTrustSigned" xml:space="preserve">
     <value>Signed</value>
   </data>
   <data name="C2paTrustSignedTooltip" xml:space="preserve">
-    <value>This file has C2PA content credentials with a digital signature. Provenance shows who created or edited the file — it does not verify whether the content is truthful.</value>
+    <value>This file has C2PA content credentials with a valid signature, but Images had no trust list to check the signer against. Provenance shows who made or edited the file. It doesn't prove the content is true.</value>
+  </data>
+  <data name="C2paTrustSignedUntrusted" xml:space="preserve">
+    <value>Signed, signer not on a trust list</value>
+  </data>
+  <data name="C2paTrustSignedUntrustedTooltip" xml:space="preserve">
+    <value>The signature is valid, but the certificate behind it isn't on a trust list Images knows. Anyone can make a certificate, so this says nothing about who signed it.</value>
+  </data>
+  <data name="C2paTrustTrusted" xml:space="preserve">
+    <value>Trusted</value>
+  </data>
+  <data name="C2paTrustTrustedInterim" xml:space="preserve">
+    <value>Trusted (interim list)</value>
+  </data>
+  <data name="C2paTrustTrustedInterimTooltip" xml:space="preserve">
+    <value>Signed with a certificate on the interim trust list, which was frozen on January 1, 2026. Products that meet the current rules sign with certificates on the C2PA trust list instead.</value>
+  </data>
+  <data name="C2paTrustTrustedTooltip" xml:space="preserve">
+    <value>Signed with a certificate on the C2PA trust list that ships with Images. That tells you who signed it, not whether the content is true.</value>
   </data>
   <data name="ColorAnalysisAlpha" xml:space="preserve">
     <value>Alpha</value>
