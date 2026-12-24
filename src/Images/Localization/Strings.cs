@@ -98,6 +98,7 @@ public static class Strings
     public static string AnnotationTextToolStatus => Get(nameof(AnnotationTextToolStatus));
     public static string AnnotationUnavailableMissingFile => Get(nameof(AnnotationUnavailableMissingFile));
     public static string NoAnnotationLabel => Get(nameof(NoAnnotationLabel));
+    public static string ImageAutomationDescribedNameFormat => Get(nameof(ImageAutomationDescribedNameFormat));
     public static string ImageAutomationHelpText => Get(nameof(ImageAutomationHelpText));
     public static string ImageAutomationNoImageName => Get(nameof(ImageAutomationNoImageName));
     public static string OcrSelectCopyTooltipFormat => Get(nameof(OcrSelectCopyTooltipFormat));

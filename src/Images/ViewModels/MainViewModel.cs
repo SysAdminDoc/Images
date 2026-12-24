@@ -896,6 +896,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         Raise(nameof(HasImage));
         Raise(nameof(CurrentFileName));
+        Raise(nameof(ImageAccessibleName));
         Raise(nameof(CurrentFolder));
         Raise(nameof(PositionText));
         Raise(nameof(IsViewerEmpty));
@@ -1848,6 +1849,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public string CurrentFileName => CurrentPath is null ? "" : Path.GetFileName(CurrentPath);
     public string CurrentFolder => CurrentPath is null ? "" : Path.GetDirectoryName(CurrentPath) ?? "";
+
+    // What a screen reader calls the picture. The canvas adds the size in pixels.
+    public string ImageAccessibleName =>
+        _photoMetadata.Description.AltText ?? _photoMetadata.Description.Title ?? CurrentFileName;
+
+    public string ImageAccessibleDescription => _photoMetadata.Description.ExtendedDescription ?? "";
 
     // Window title — filename first (Windows convention), app name second, em-dash separator.
     // Falls back to bare "Images" when no file is open.
@@ -3357,11 +3364,21 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _photoMetadata.Clear();
     }
 
+    // The metadata is read again only once the picture has loaded. Until then the last photo's
+    // description would be read out for this one.
+    private void ClearPhotoMetadataOfOtherFile(string path)
+    {
+        if (!string.Equals(CurrentPath, path, StringComparison.OrdinalIgnoreCase))
+            ClearPhotoMetadata();
+    }
+
     private void RaisePhotoMetadataState()
     {
         Raise(nameof(IsMetadataLoading));
         Raise(nameof(MetadataStatusText));
         Raise(nameof(ShowMetadataStatus));
+        Raise(nameof(ImageAccessibleName));
+        Raise(nameof(ImageAccessibleDescription));
     }
 
     public ObservableCollection<MetadataFact> ColorAnalysisRows => _colorAnalysis.Rows;
@@ -5068,6 +5085,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (error is not null)
             ApplyLoadFailure(error);
 
+        ClearPhotoMetadataOfOtherFile(path);
         CurrentPath = path;
         if (isIntermediatePreview)
             return loaded;
@@ -5562,6 +5580,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var nextPath = _nav.CurrentPath;
         if (nextPath is null) { ClearCurrentState(); return; }
 
+        ClearPhotoMetadataOfOtherFile(nextPath);
         CurrentPath = nextPath;
         ResetPageState();
         if (IsOperationBusy)

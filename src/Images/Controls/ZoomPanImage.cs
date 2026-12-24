@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -283,6 +284,12 @@ public sealed class ZoomPanImage : ContentControl
     {
         get => (double)GetValue(LoupeFactorProperty);
         set => SetValue(LoupeFactorProperty, value);
+    }
+
+    static ZoomPanImage()
+    {
+        AutomationProperties.NameProperty.OverrideMetadata(typeof(ZoomPanImage), new UIPropertyMetadata(OnAutomationTextChanged));
+        AutomationProperties.HelpTextProperty.OverrideMetadata(typeof(ZoomPanImage), new UIPropertyMetadata(OnAutomationTextChanged));
     }
 
     public ZoomPanImage()
@@ -1171,7 +1178,19 @@ public sealed class ZoomPanImage : ContentControl
         _loadingTiles.Clear();
     }
 
-    // A-01: surface custom UIA peer so screen readers announce "Image, W by H pixels" on focus
-    // instead of the generic ContentControl label.
+    // A-01: surface custom UIA peer so screen readers announce the photo and its size in pixels on
+    // focus instead of the generic ContentControl label.
     protected override AutomationPeer OnCreateAutomationPeer() => new ImageCanvasAutomationPeer(this);
+
+    // A description that arrives after the picture changes no layout, so WPF wouldn't tell clients.
+    private static void OnAutomationTextChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (UIElementAutomationPeer.FromElement((ZoomPanImage)d) is not { } peer)
+            return;
+
+        if (e.Property == AutomationProperties.NameProperty)
+            peer.InvalidatePeer();
+        else
+            peer.RaisePropertyChangedEvent(AutomationElementIdentifiers.HelpTextProperty, e.OldValue, e.NewValue);
+    }
 }

@@ -461,6 +461,8 @@
                                    Source="{Binding CurrentImage}"
                                    AnalysisOverlaySource="{Binding PhotoCullingOverlay}"
                                    AutomationProperties.AutomationId="ImageCanvas"
+                                   AutomationProperties.Name="{Binding ImageAccessibleName}"
+                                   AutomationProperties.HelpText="{Binding ImageAccessibleDescription}"
                                    TilePyramid="{Binding CurrentTilePyramid}"
                                    Animation="{Binding CurrentAnimation}"
                                    AnimationFrameIndex="{Binding CurrentAnimationFrameIndex}"

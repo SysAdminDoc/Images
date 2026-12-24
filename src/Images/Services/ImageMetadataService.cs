@@ -82,7 +82,10 @@ public static class ImageMetadataService
             if (extension.Equals(".jxl", StringComparison.OrdinalIgnoreCase))
                 AppendJxlRow(rows, JxlInspectionService.Inspect(path));
 
-            return rows.Count == 0 ? PhotoMetadata.Empty : new PhotoMetadata(rows);
+            return new PhotoMetadata(rows.Count == 0 ? PhotoMetadata.Empty.Rows : rows)
+            {
+                Description = PhotoDescriptionReader.Read(image)
+            };
         }
         catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -112,7 +115,7 @@ public static class ImageMetadataService
     private static ushort[]? ReadUInt16Array(IExifProfile profile, ExifTag<ushort[]> tag)
         => profile.GetValue(tag)?.Value;
 
-    private static string? Clean(string? value)
+    internal static string? Clean(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
             return null;
@@ -408,6 +411,8 @@ public static class ImageMetadataService
 public sealed record PhotoMetadata(IReadOnlyList<MetadataFact> Rows)
 {
     public static PhotoMetadata Empty { get; } = new(Array.Empty<MetadataFact>());
+
+    public PhotoDescription Description { get; init; } = PhotoDescription.Empty;
 }
 
 public sealed record MetadataFact(string Label, string Value);

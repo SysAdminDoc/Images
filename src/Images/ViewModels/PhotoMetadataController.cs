@@ -45,6 +45,8 @@ public sealed class PhotoMetadataController : IDisposable
 
     public string StatusText { get; private set; } = "";
 
+    public PhotoDescription Description { get; private set; } = PhotoDescription.Empty;
+
     public event EventHandler? StateChanged;
 
     public void Refresh(string path)
@@ -56,6 +58,7 @@ public sealed class PhotoMetadataController : IDisposable
         _metadataCts = new CancellationTokenSource();
 
         Rows.Clear();
+        Description = PhotoDescription.Empty;
         IsLoading = true;
         StatusText = LoadingStatusText;
         RaiseStateChanged();
@@ -72,6 +75,7 @@ public sealed class PhotoMetadataController : IDisposable
         _metadataCts = new CancellationTokenSource();
 
         Rows.Clear();
+        Description = PhotoDescription.Empty;
         IsLoading = false;
         StatusText = "";
         RaiseStateChanged();
@@ -129,6 +133,7 @@ public sealed class PhotoMetadataController : IDisposable
                 foreach (var row in metadata.Rows)
                     Rows.Add(row);
 
+                Description = metadata.Description;
                 IsLoading = false;
                 StatusText = statusOverride ?? (Rows.Count == 0 ? EmptyStatusText : "");
                 RaiseStateChanged();

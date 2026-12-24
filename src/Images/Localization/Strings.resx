@@ -684,6 +684,9 @@ Details written to:
   <data name="CopySelection" xml:space="preserve">
     <value>Copy selection</value>
   </data>
+  <data name="ImageAutomationDescribedNameFormat" xml:space="preserve">
+    <value>{0}, {1} by {2} pixels</value>
+  </data>
   <data name="ImageAutomationHelpText" xml:space="preserve">
     <value>Use arrow keys to navigate previous / next in folder. Mouse wheel zooms; drag pans; double-click fits. F1 shortcut help.</value>
   </data>
