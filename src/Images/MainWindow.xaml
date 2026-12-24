@@ -5089,7 +5089,44 @@
                                 </StackPanel>
                             </Border>
 
+                            <TextBlock Text="{loc:Loc RegionFieldsCaption}"
+                                       Style="{StaticResource Text.Caption}"
+                                       Margin="0,12,0,6" />
+                            <Grid x:Name="SelectionRegionFields" IsEnabled="{Binding CanUseSelection}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Column="0" Text="{loc:Loc RegionLeft}" Style="{StaticResource Text.Hint}" Margin="0,0,0,3" />
+                                <TextBlock Grid.Column="2" Text="{loc:Loc RegionTop}" Style="{StaticResource Text.Hint}" Margin="0,0,0,3" />
+                                <TextBlock Grid.Column="4" Text="{loc:Loc RegionWidth}" Style="{StaticResource Text.Hint}" Margin="0,0,0,3" />
+                                <TextBlock Grid.Column="6" Text="{loc:Loc RegionHeight}" Style="{StaticResource Text.Hint}" Margin="0,0,0,3" />
+                                <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding SelectionFieldLeft}" KeyDown="RegionField_KeyDown"
+                                         AutomationProperties.Name="{loc:Loc AutomationMainWindowSelectionLeft}" />
+                                <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding SelectionFieldTop}" KeyDown="RegionField_KeyDown"
+                                         AutomationProperties.Name="{loc:Loc AutomationMainWindowSelectionTop}" />
+                                <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding SelectionFieldWidth}" KeyDown="RegionField_KeyDown"
+                                         AutomationProperties.Name="{loc:Loc AutomationMainWindowSelectionWidth}" />
+                                <TextBox Grid.Row="1" Grid.Column="6" Text="{Binding SelectionFieldHeight}" KeyDown="RegionField_KeyDown"
+                                         AutomationProperties.Name="{loc:Loc AutomationMainWindowSelectionHeight}" />
+                            </Grid>
+
                             <WrapPanel Margin="0,12,0,0">
+                                <Button Command="{Binding SelectWholePictureCommand}"
+                                        Style="{StaticResource ChromeButton}"
+                                        Margin="0,0,8,8"
+                                        AutomationProperties.Name="{loc:Loc MainSelectWholePicture}">
+                                    <TextBlock Text="{loc:Loc MainSelectWholePicture}" />
+                                </Button>
                                 <Button Command="{Binding CopySelectionCommand}"
                                         Style="{StaticResource AccentButton}"
                                         Margin="0,0,8,8"
@@ -5161,6 +5198,44 @@
                                                Margin="0,8,0,0" />
                                 </StackPanel>
                             </Border>
+
+                            <TextBlock Text="{loc:Loc RegionFieldsCaption}"
+                                       Style="{StaticResource Text.Caption}"
+                                       Margin="0,12,0,6" />
+                            <Grid x:Name="CropRegionFields">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Column="0" Text="{loc:Loc RegionLeft}" Style="{StaticResource Text.Hint}" Margin="0,0,0,3" />
+                                <TextBlock Grid.Column="2" Text="{loc:Loc RegionTop}" Style="{StaticResource Text.Hint}" Margin="0,0,0,3" />
+                                <TextBlock Grid.Column="4" Text="{loc:Loc RegionWidth}" Style="{StaticResource Text.Hint}" Margin="0,0,0,3" />
+                                <TextBlock Grid.Column="6" Text="{loc:Loc RegionHeight}" Style="{StaticResource Text.Hint}" Margin="0,0,0,3" />
+                                <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding CropFieldLeft}" KeyDown="RegionField_KeyDown"
+                                         AutomationProperties.Name="{loc:Loc AutomationMainWindowCropLeft}" />
+                                <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding CropFieldTop}" KeyDown="RegionField_KeyDown"
+                                         AutomationProperties.Name="{loc:Loc AutomationMainWindowCropTop}" />
+                                <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding CropFieldWidth}" KeyDown="RegionField_KeyDown"
+                                         AutomationProperties.Name="{loc:Loc AutomationMainWindowCropWidth}" />
+                                <TextBox Grid.Row="1" Grid.Column="6" Text="{Binding CropFieldHeight}" KeyDown="RegionField_KeyDown"
+                                         AutomationProperties.Name="{loc:Loc AutomationMainWindowCropHeight}" />
+                            </Grid>
+                            <Button Command="{Binding CropWholePictureCommand}"
+                                    Style="{StaticResource ChromeButton}"
+                                    HorizontalAlignment="Left"
+                                    Margin="0,8,0,0"
+                                    AutomationProperties.Name="{loc:Loc MainCropLargest}">
+                                <TextBlock Text="{loc:Loc MainCropLargest}" />
+                            </Button>
 
                             <TextBlock Text="{loc:Loc MainUiAspectRatio}"
                                        Style="{StaticResource Text.Caption}"
@@ -5739,6 +5814,13 @@
                                         Margin="0,0,8,8"
                                         AutomationProperties.Name="{loc:Loc AutomationMainWindowCopyHSVColor}">
                                     <TextBlock Text="{loc:Loc MainUiCopyHSV}" />
+                                </Button>
+                                <Button x:Name="MeasureByClicksButton"
+                                        Command="{Binding MeasureByClicksCommand}"
+                                        Style="{StaticResource ChromeButton}"
+                                        Margin="0,0,8,8"
+                                        AutomationProperties.Name="{loc:Loc MainMeasureByClicks}">
+                                    <TextBlock Text="{Binding MeasureByClicksText}" />
                                 </Button>
                                 <Button Command="{Binding ClearInspectorSelectionCommand}"
                                         Style="{StaticResource ChromeButton}"

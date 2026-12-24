@@ -1508,6 +1508,12 @@ public partial class MainWindow : Window
 
         Vm.UpdateInspectorSample(sample);
 
+        if (Vm.AddMeasurePoint(sample.Coordinate))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if ((Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift)
         {
             _inspectorSelectionStart = sample.Coordinate;
@@ -1584,6 +1590,8 @@ public partial class MainWindow : Window
         _canvasSelectionStart = null;
         _cropSelectionStart = null;
         _inspectorSelectionStart = null;
+        Vm.ReleaseSelection(null);
+        Vm.ReleaseCrop(null);
     }
 
     private void HandleRetouchMouseDown(MouseButtonEventArgs e)
@@ -1698,31 +1706,26 @@ public partial class MainWindow : Window
         Keyboard.ClearFocus();
         Focus();
         _canvasSelectionStart = coordinate;
-        Vm.UpdateCanvasSelection(coordinate, coordinate);
+        Vm.PressSelection(coordinate);
         Canvas.CaptureMouse();
         e.Handled = true;
     }
 
     private void HandleSelectionMouseMove(MouseEventArgs e)
     {
-        if (_canvasSelectionStart is not { } start)
+        if (_canvasSelectionStart is null)
             return;
 
         if (!TryMapCanvasPointToPixel(e.GetPosition(Canvas), out var coordinate))
             return;
 
-        Vm.UpdateCanvasSelection(start, coordinate);
+        Vm.DragSelection(coordinate);
         e.Handled = true;
     }
 
     private void HandleSelectionMouseUp(MouseButtonEventArgs e)
     {
-        if (_canvasSelectionStart is { } start &&
-            TryMapCanvasPointToPixel(e.GetPosition(Canvas), out var coordinate))
-        {
-            Vm.UpdateCanvasSelection(start, coordinate);
-        }
-
+        Vm.ReleaseSelection(TryMapCanvasPointToPixel(e.GetPosition(Canvas), out var coordinate) ? coordinate : null);
         _canvasSelectionStart = null;
         if (Canvas.IsMouseCaptured)
             Canvas.ReleaseMouseCapture();
@@ -1737,31 +1740,26 @@ public partial class MainWindow : Window
         Keyboard.ClearFocus();
         Focus();
         _cropSelectionStart = coordinate;
-        Vm.UpdateCropSelection(coordinate, coordinate);
+        Vm.PressCrop(coordinate);
         Canvas.CaptureMouse();
         e.Handled = true;
     }
 
     private void HandleCropMouseMove(MouseEventArgs e)
     {
-        if (_cropSelectionStart is not { } start)
+        if (_cropSelectionStart is null)
             return;
 
         if (!TryMapCanvasPointToPixel(e.GetPosition(Canvas), out var coordinate))
             return;
 
-        Vm.UpdateCropSelection(start, coordinate);
+        Vm.DragCrop(coordinate);
         e.Handled = true;
     }
 
     private void HandleCropMouseUp(MouseButtonEventArgs e)
     {
-        if (_cropSelectionStart is { } start &&
-            TryMapCanvasPointToPixel(e.GetPosition(Canvas), out var coordinate))
-        {
-            Vm.UpdateCropSelection(start, coordinate);
-        }
-
+        Vm.ReleaseCrop(TryMapCanvasPointToPixel(e.GetPosition(Canvas), out var coordinate) ? coordinate : null);
         _cropSelectionStart = null;
         if (Canvas.IsMouseCaptured)
             Canvas.ReleaseMouseCapture();
@@ -1797,6 +1795,16 @@ public partial class MainWindow : Window
 
         sample = PixelInspectorService.SamplePixel(bitmap, coordinate);
         return true;
+    }
+
+    // Enter in a crop or selection number field applies the number, as Tab does.
+    private void RegionField_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || sender is not TextBox box)
+            return;
+
+        box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+        e.Handled = true;
     }
 
     private void StemEditor_PreviewKeyDown(object sender, KeyEventArgs e)

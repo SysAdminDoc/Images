@@ -397,6 +397,30 @@ public partial class ExportPreviewWindow : Window
         }
     }
 
+    private void WidenOriginalButton_Click(object sender, RoutedEventArgs e) => NudgeComparisonSplit(1);
+
+    private void WidenPreviewButton_Click(object sender, RoutedEventArgs e) => NudgeComparisonSplit(-1);
+
+    // Moves the comparison split a tenth of the way without dragging the divider.
+    internal void NudgeComparisonSplit(int direction)
+    {
+        if (ComparisonSplitter.Parent is not Grid grid || grid.ColumnDefinitions.Count < 3)
+            return;
+
+        var left = grid.ColumnDefinitions[0];
+        var right = grid.ColumnDefinitions[2];
+        var share = NextComparisonShare(left.ActualWidth, right.ActualWidth, direction);
+        left.Width = new GridLength(share, GridUnitType.Star);
+        right.Width = new GridLength(1 - share, GridUnitType.Star);
+    }
+
+    internal static double NextComparisonShare(double leftWidth, double rightWidth, int direction)
+    {
+        var total = leftWidth + rightWidth;
+        var share = total > 0 ? leftWidth / total : 0.5;
+        return Math.Clamp(Math.Round((share + (0.1 * direction)) * 10) / 10, 0.2, 0.8);
+    }
+
     private void ApplyInspectionMode()
     {
         if (!_differenceMode || !_hasPreview)
@@ -404,6 +428,8 @@ public partial class ExportPreviewWindow : Window
             OriginalPane.Visibility = Visibility.Visible;
             PreviewPane.Visibility = Visibility.Visible;
             ComparisonSplitter.Visibility = Visibility.Visible;
+            WidenOriginalButton.Visibility = Visibility.Visible;
+            WidenPreviewButton.Visibility = Visibility.Visible;
             DifferencePane.Visibility = Visibility.Collapsed;
             DifferenceToggleText.Text = Strings.ExportPreviewDifference;
             return;
@@ -412,6 +438,8 @@ public partial class ExportPreviewWindow : Window
         OriginalPane.Visibility = Visibility.Collapsed;
         PreviewPane.Visibility = Visibility.Collapsed;
         ComparisonSplitter.Visibility = Visibility.Collapsed;
+        WidenOriginalButton.Visibility = Visibility.Collapsed;
+        WidenPreviewButton.Visibility = Visibility.Collapsed;
         DifferencePane.Visibility = Visibility.Visible;
         DifferenceCanvas.SetViewState(PreviewCanvas.GetViewState());
         DifferenceToggleText.Text = Strings.ExportPreviewSideBySide;

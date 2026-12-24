@@ -18,6 +18,10 @@ public partial class PerspectiveCorrectionWindow : Window
     private int _imageWidth;
     private int _imageHeight;
     private int? _dragHandleIndex;
+    private Point _pressPoint;
+    private bool _pressMoved;
+    // Corner picked with a click instead of a drag; the next click on the picture places it.
+    private int? _pickedHandleIndex;
 
     public PerspectiveCorrectionWindow(string imagePath, Action<PerspectiveCorrectionPlan> apply)
     {
@@ -105,22 +109,52 @@ public partial class PerspectiveCorrectionWindow : Window
 
     private void PreviewCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        var position = e.GetPosition(PreviewCanvas);
-        var handle = HitTestHandle(position);
-        if (handle is null)
+        if (!PressAt(e.GetPosition(PreviewCanvas)))
             return;
 
-        _dragHandleIndex = handle.Value;
-        PreviewCanvas.CaptureMouse();
+        if (_dragHandleIndex is not null)
+            PreviewCanvas.CaptureMouse();
         e.Handled = true;
+    }
+
+    /// <summary>Handles a press on the preview; true when it touched a corner or placed one.</summary>
+    internal bool PressAt(Point position)
+    {
+        var handle = HitTestHandle(position);
+        if (handle is null)
+        {
+            if (_pickedHandleIndex is not { } picked || !TryGetImagePoint(position, out var target))
+                return false;
+
+            _points[picked] = target;
+            _pickedHandleIndex = null;
+            Redraw();
+            return true;
+        }
+
+        _dragHandleIndex = handle.Value;
+        _pressPoint = position;
+        _pressMoved = false;
+        return true;
     }
 
     private void PreviewCanvas_MouseMove(object sender, MouseEventArgs e)
     {
-        if (_dragHandleIndex is not { } index || e.LeftButton != MouseButtonState.Pressed)
+        if (e.LeftButton == MouseButtonState.Pressed)
+            MoveTo(e.GetPosition(PreviewCanvas));
+    }
+
+    internal void MoveTo(Point position)
+    {
+        if (_dragHandleIndex is not { } index)
             return;
 
-        if (!TryGetImagePoint(e.GetPosition(PreviewCanvas), out var point))
+        if (!_pressMoved && (position - _pressPoint).Length < 3)
+            return;
+
+        _pressMoved = true;
+        _pickedHandleIndex = null;
+        if (!TryGetImagePoint(position, out var point))
             return;
 
         _points[index] = point;
@@ -129,9 +163,26 @@ public partial class PerspectiveCorrectionWindow : Window
 
     private void PreviewCanvas_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        EndDrag();
+        ReleaseAt();
         e.Handled = true;
     }
+
+    internal void ReleaseAt()
+    {
+        if (_dragHandleIndex is { } index && !_pressMoved)
+        {
+            _pickedHandleIndex = _pickedHandleIndex == index ? null : index;
+            Redraw();
+        }
+
+        EndDrag();
+    }
+
+    internal IReadOnlyList<PerspectivePoint> Corners => _points;
+
+    internal int? PickedCorner => _pickedHandleIndex;
+
+    internal Point CornerOnCanvas(int index) => ToCanvasPoint(_points[index]);
 
     private void PreviewCanvas_MouseLeave(object sender, MouseEventArgs e)
     {
@@ -142,6 +193,7 @@ public partial class PerspectiveCorrectionWindow : Window
     private void EndDrag()
     {
         _dragHandleIndex = null;
+        _pressMoved = false;
         if (PreviewCanvas.IsMouseCaptured)
             PreviewCanvas.ReleaseMouseCapture();
     }
@@ -167,6 +219,12 @@ public partial class PerspectiveCorrectionWindow : Window
         if (e.Key == Key.Enter)
         {
             ApplyAndClose();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && _pickedHandleIndex is not null)
+        {
+            _pickedHandleIndex = null;
+            Redraw();
             e.Handled = true;
         }
         else if (e.Key == Key.Escape)
@@ -294,6 +352,8 @@ public partial class PerspectiveCorrectionWindow : Window
         StatusText.Text = isIdentity
             ? Strings.PerspectiveDragCornerStatus
             : Strings.Format("PerspectiveReadyStatusFormat", plan.OutputWidth, plan.OutputHeight);
+        if (_pickedHandleIndex is not null)
+            StatusText.Text = Strings.PerspectiveCornerPickedStatus;
     }
 
     private void AddHandle(Point point, string label, int index)
@@ -306,7 +366,7 @@ public partial class PerspectiveCorrectionWindow : Window
             Cursor = Cursors.SizeAll,
             Tag = index
         };
-        SetResource(handle, Shape.FillProperty, "TextBrush");
+        SetResource(handle, Shape.FillProperty, index == _pickedHandleIndex ? "AccentBrush" : "TextBrush");
         SetResource(handle, Shape.StrokeProperty, "AccentBrush");
         Canvas.SetLeft(handle, point.X - 8);
         Canvas.SetTop(handle, point.Y - 8);

@@ -114,6 +114,29 @@ public sealed class ZoomPanImageTests
     }
 
     [Fact]
+    public void ZoomedIn_PanButtonsMoveThePictureWithoutADrag()
+    {
+        RunOnSta(() =>
+        {
+            var control = new ZoomPanImage { Source = MakeSolid(200, 100) };
+            Hosted(control, (_, _) =>
+            {
+                Assert.Equal(Visibility.Collapsed, control.PanPad.Visibility);
+                control.SetViewState(new ZoomPanViewState(2, 0, 0));
+                Assert.Equal(Visibility.Visible, control.PanPad.Visibility);
+
+                var left = control.PanPad.Children.OfType<Button>()
+                    .Single(button => System.Windows.Automation.AutomationProperties.GetName(button) == Images.Localization.Strings.ZoomPanLeft);
+                left.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Assert.Equal(0.2 * control.ActualWidth, control.GetViewState().TranslateX, precision: 6);
+
+                control.SetViewState(new ZoomPanViewState(1, 0, 0));
+                Assert.Equal(Visibility.Collapsed, control.PanPad.Visibility);
+            });
+        });
+    }
+
+    [Fact]
     public void StillPhoto_OneWheelNotchOverThePictureZoomsIt()
     {
         RunOnSta(() =>

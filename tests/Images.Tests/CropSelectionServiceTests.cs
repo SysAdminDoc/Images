@@ -67,6 +67,21 @@ public sealed class CropSelectionServiceTests
     }
 
     [Fact]
+    public void TypedFields_MoveAndResizeInsideThePictureAndKeepTheAspect()
+    {
+        var largest = CropSelectionService.Largest(1.5, 400, 300);
+        Assert.Equal(new PixelSelection(0, 16, 400, 267), largest);
+        Assert.Equal(new PixelSelection(50, 0, 300, 300), CropSelectionService.Largest(1, 400, 300));
+
+        var resized = CropSelectionService.WithField(largest, RegionField.Width, 200, 400, 300, 1.5);
+        Assert.Equal(new PixelSelection(0, 16, 200, 133), resized);
+        Assert.Equal(new PixelSelection(200, 16, 200, 133), CropSelectionService.WithField(resized, RegionField.Left, 9999, 400, 300, 1.5));
+
+        Assert.Equal(new PixelSelection(10, 250, 50, 50), CropSelectionService.WithField(new PixelSelection(10, 250, 50, 20), RegionField.Height, 500, 400, 300, 0));
+        Assert.Equal(new PixelSelection(0, 0, 120, 300), CropSelectionService.WithField(null, RegionField.Width, 120, 400, 300, 0));
+    }
+
+    [Fact]
     public void ToEditParameters_UsesInvariantPixelCoordinates()
     {
         var parameters = CropSelectionService.ToEditParameters(new PixelSelection(1, 2, 3, 4));

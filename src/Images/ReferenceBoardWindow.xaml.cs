@@ -27,6 +27,8 @@ public partial class ReferenceBoardWindow : Window
     private Point _dragStart;
     private Point _dragOrigin;
     private Border? _selectedBorder;
+    // Set by Move: the next click on an empty spot places the picked item there, no drag needed.
+    private bool _placingSelected;
     private int _createdItemCount;
     private int _itemCount;
     private readonly TimedUndo _statusUndo = new();
@@ -232,9 +234,51 @@ public partial class ReferenceBoardWindow : Window
 
     private void BoardCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        // Clicks on an item bubble up here too; only an empty spot moves or clears the pick.
+        if (!ReferenceEquals(e.OriginalSource, BoardCanvas))
+            return;
+
+        if (_placingSelected && _selectedBorder is not null)
+        {
+            PlaceSelectedAt(e.GetPosition(BoardCanvas));
+            e.Handled = true;
+            return;
+        }
+
         SelectBorder(null);
         Keyboard.ClearFocus();
     }
+
+    private void MoveButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedBorder is null)
+        {
+            SetStatus(Strings.ReferenceBoardMoveHelp);
+            return;
+        }
+
+        _placingSelected = true;
+        SetStatus(Strings.ReferenceBoardMoveStatus);
+    }
+
+    /// <summary>Centers the picked item on the point, kept on the board.</summary>
+    internal void PlaceSelectedAt(Point point)
+    {
+        _placingSelected = false;
+        if (_selectedBorder is not { } element)
+            return;
+
+        var width = element.ActualWidth > 0 ? element.ActualWidth : element.Width;
+        var height = element.ActualHeight > 0 ? element.ActualHeight : element.Height;
+        var clamped = ReferenceBoardLayoutService.ClampPosition(point.X - (width / 2), point.Y - (height / 2), width, height);
+        Canvas.SetLeft(element, clamped.X);
+        Canvas.SetTop(element, clamped.Y);
+        SetStatus(string.Empty);
+    }
+
+    internal void StartPlacingSelected() => MoveButton_Click(this, new RoutedEventArgs());
+
+    internal Border? SelectedItem => _selectedBorder;
 
     private void AddImageCard(string path)
     {

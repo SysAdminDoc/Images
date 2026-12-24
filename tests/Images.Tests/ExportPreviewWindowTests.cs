@@ -12,6 +12,15 @@ namespace Images.Tests;
 public sealed class ExportPreviewWindowTests
 {
     [Fact]
+    public void ComparisonSplit_MovesATenthPerClickAndStopsShortOfTheEdges()
+    {
+        Assert.Equal(0.6, ExportPreviewWindow.NextComparisonShare(300, 300, 1), 6);
+        Assert.Equal(0.4, ExportPreviewWindow.NextComparisonShare(300, 300, -1), 6);
+        Assert.Equal(0.8, ExportPreviewWindow.NextComparisonShare(790, 210, 1), 6);
+        Assert.Equal(0.2, ExportPreviewWindow.NextComparisonShare(250, 750, -1), 6);
+    }
+
+    [Fact]
     public void BuildPreviewAsync_CancelsSupersededPreviewAndKeepsLatestResult()
     {
         WindowThread.Run(async () =>

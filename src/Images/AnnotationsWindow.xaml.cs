@@ -24,6 +24,9 @@ public partial class AnnotationsWindow : Window
     private int _imageHeight;
     private Point? _dragStart;
     private bool _isDragging;
+    private Point _pressCanvasPoint;
+    // First point of a shape placed with a click instead of a drag; the next click ends it.
+    private Point? _pendingStart;
     private bool _hasLoadError;
 
     public AnnotationsWindow(string imagePath, Action<ImageAnnotationPlan> apply)
@@ -83,6 +86,8 @@ public partial class AnnotationsWindow : Window
             Enum.TryParse<ImageAnnotationKind>(tag, ignoreCase: true, out var tool))
         {
             _tool = tool;
+            _pendingStart = null;
+            Redraw();
             UpdateToolStatus();
         }
     }
@@ -107,36 +112,57 @@ public partial class AnnotationsWindow : Window
 
     private void PreviewCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (_imageWidth <= 0 || _imageHeight <= 0 || !TryGetImagePoint(e.GetPosition(PreviewCanvas), out var imagePoint))
-            return;
+        if (PressAt(e.GetPosition(PreviewCanvas)))
+            PreviewCanvas.CaptureMouse();
+    }
+
+    /// <summary>Starts a press on the preview; true when it may turn into a drag.</summary>
+    internal bool PressAt(Point canvasPoint)
+    {
+        if (_imageWidth <= 0 || _imageHeight <= 0 || !TryGetImagePoint(canvasPoint, out var imagePoint))
+            return false;
 
         if (_tool is ImageAnnotationKind.Text)
         {
             AddItem(CreateTextItem(imagePoint));
-            return;
+            return false;
         }
 
         if (_tool is ImageAnnotationKind.Number)
         {
             AddItem(CreateNumberItem(imagePoint));
-            return;
+            return false;
         }
 
+        if (_pendingStart is { } first && _tool is not ImageAnnotationKind.Freehand)
+        {
+            _pendingStart = null;
+            AddItem(CreateDragItem(first, imagePoint));
+            return false;
+        }
+
+        _pressCanvasPoint = canvasPoint;
         _dragStart = imagePoint;
         _isDragging = true;
         _freehandPoints.Clear();
         if (_tool is ImageAnnotationKind.Freehand)
             _freehandPoints.Add(new ImageAnnotationPoint(imagePoint.X, imagePoint.Y));
 
-        PreviewCanvas.CaptureMouse();
+        return true;
     }
 
     private void PreviewCanvas_MouseMove(object sender, MouseEventArgs e)
     {
-        if (!_isDragging || _dragStart is not { } start || e.LeftButton != MouseButtonState.Pressed)
+        if (e.LeftButton == MouseButtonState.Pressed)
+            MoveTo(e.GetPosition(PreviewCanvas));
+    }
+
+    internal void MoveTo(Point canvasPoint)
+    {
+        if (!_isDragging || _dragStart is not { } start)
             return;
 
-        if (!TryGetImagePoint(e.GetPosition(PreviewCanvas), out var current))
+        if (!TryGetImagePoint(canvasPoint, out var current))
             return;
 
         if (_tool is ImageAnnotationKind.Freehand)
@@ -152,6 +178,9 @@ public partial class AnnotationsWindow : Window
     }
 
     private void PreviewCanvas_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        => ReleaseAt(e.GetPosition(PreviewCanvas));
+
+    internal void ReleaseAt(Point canvasPoint)
     {
         if (!_isDragging || _dragStart is not { } start)
             return;
@@ -161,9 +190,17 @@ public partial class AnnotationsWindow : Window
         if (PreviewCanvas.IsMouseCaptured)
             PreviewCanvas.ReleaseMouseCapture();
 
-        if (!TryGetImagePoint(e.GetPosition(PreviewCanvas), out var current))
+        if (!TryGetImagePoint(canvasPoint, out var current))
         {
             Redraw();
+            return;
+        }
+
+        if (_tool is not ImageAnnotationKind.Freehand && (canvasPoint - _pressCanvasPoint).Length < 4)
+        {
+            _pendingStart = start;
+            Redraw();
+            StatusText.Text = Strings.AnnotationSecondPointStatus;
             return;
         }
 
@@ -211,6 +248,13 @@ public partial class AnnotationsWindow : Window
         if (e.Key == Key.Enter)
         {
             ApplyAndClose();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && _pendingStart is not null)
+        {
+            _pendingStart = null;
+            Redraw();
+            UpdateStatus();
             e.Handled = true;
         }
         else if (e.Key == Key.Escape)
@@ -334,6 +378,33 @@ public partial class AnnotationsWindow : Window
 
         if (preview is not null)
             DrawOverlayItem(preview, isPreview: true);
+
+        if (_pendingStart is { } first)
+        {
+            var center = ToCanvasPoint(first);
+            var marker = new System.Windows.Shapes.Ellipse
+            {
+                Width = 10,
+                Height = 10,
+                StrokeThickness = 2,
+                Stroke = BrushFor(_color, 0.95),
+                IsHitTestVisible = false,
+            };
+            Canvas.SetLeft(marker, center.X - 5);
+            Canvas.SetTop(marker, center.Y - 5);
+            PreviewCanvas.Children.Add(marker);
+        }
+    }
+
+    internal int ItemCount => _items.Count;
+
+    internal bool HasPendingShape => _pendingStart is not null;
+
+    internal void SelectTool(ImageAnnotationKind tool)
+    {
+        _tool = tool;
+        _pendingStart = null;
+        UpdateToolStatus();
     }
 
     private void DrawOverlayItem(ImageAnnotationItem item, bool isPreview)

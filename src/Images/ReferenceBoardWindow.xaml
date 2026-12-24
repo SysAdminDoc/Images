@@ -77,6 +77,22 @@
                             <TextBlock Text="{x:Static loc:Strings.ReferenceBoardGroup}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
+                    <Button x:Name="MoveButton"
+                            Style="{StaticResource ChromeButton}"
+                            Margin="8,0,0,0"
+                            Click="MoveButton_Click"
+                            ToolTip="{x:Static loc:Strings.ReferenceBoardMoveHelp}"
+                            AutomationProperties.Name="{x:Static loc:Strings.ReferenceBoardMove}"
+                            AutomationProperties.HelpText="{x:Static loc:Strings.ReferenceBoardMoveHelp}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7C2;"
+                                       FontFamily="{StaticResource IconFontFamily}"
+                                       FontSize="13"
+                                       Margin="0,0,8,0"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Text="{x:Static loc:Strings.ReferenceBoardMove}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                     <Button Style="{StaticResource ChromeButton}"
                             Margin="8,0,0,0"
                             Click="ExportButton_Click"

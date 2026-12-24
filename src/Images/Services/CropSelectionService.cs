@@ -13,6 +13,15 @@ public sealed record CropAspectPreset(
     public double Ratio => IsFree ? 0 : WidthRatio / (double)HeightRatio;
 }
 
+/// <summary>One number field of a crop or pixel selection.</summary>
+public enum RegionField
+{
+    Left,
+    Top,
+    Width,
+    Height,
+}
+
 public static class CropSelectionService
 {
     public const string FreeAspectPresetId = "free";
@@ -91,6 +100,56 @@ public static class CropSelectionService
             return null;
 
         return new PixelSelection(left, top, right - left + 1, bottom - top + 1);
+    }
+
+    /// <summary>
+    /// Changes one edge or size of a region typed into a number field, so a crop or selection
+    /// can be made without dragging. Moving keeps the size and stops at the picture's edge;
+    /// resizing stops at the edge too. With a fixed aspect the other side follows.
+    /// </summary>
+    public static PixelSelection? WithField(
+        PixelSelection? current,
+        RegionField field,
+        int value,
+        int pixelWidth,
+        int pixelHeight,
+        double ratio)
+    {
+        if (pixelWidth <= 0 || pixelHeight <= 0)
+            return null;
+
+        var region = Normalize(current, pixelWidth, pixelHeight) ?? Largest(ratio, pixelWidth, pixelHeight)!.Value;
+        region = field switch
+        {
+            RegionField.Left => region with { X = Math.Clamp(value, 0, pixelWidth - region.Width) },
+            RegionField.Top => region with { Y = Math.Clamp(value, 0, pixelHeight - region.Height) },
+            RegionField.Width => region with { Width = Math.Clamp(value, 1, pixelWidth - region.X) },
+            _ => region with { Height = Math.Clamp(value, 1, pixelHeight - region.Y) },
+        };
+
+        if (ratio > 0 && field is RegionField.Width or RegionField.Height)
+        {
+            var maxWidth = pixelWidth - region.X;
+            var maxHeight = pixelHeight - region.Y;
+            var (width, height) = field == RegionField.Width
+                ? FitAspectInsideDrag(region.Width, int.MaxValue / 2, maxWidth, maxHeight, ratio)
+                : FitAspectInsideDrag(int.MaxValue / 2, region.Height, maxWidth, maxHeight, ratio);
+            region = region with { Width = width, Height = height };
+        }
+
+        return Normalize(region, pixelWidth, pixelHeight);
+    }
+
+    /// <summary>The biggest region at the aspect, centered; the whole picture when the aspect is free.</summary>
+    public static PixelSelection? Largest(double ratio, int pixelWidth, int pixelHeight)
+    {
+        if (pixelWidth <= 0 || pixelHeight <= 0)
+            return null;
+        if (ratio <= 0)
+            return new PixelSelection(0, 0, pixelWidth, pixelHeight);
+
+        var (width, height) = FitAspectInsideDrag(pixelWidth, pixelHeight, pixelWidth, pixelHeight, ratio);
+        return new PixelSelection((pixelWidth - width) / 2, (pixelHeight - height) / 2, width, height);
     }
 
     public static IReadOnlyDictionary<string, string> ToEditParameters(PixelSelection selection)

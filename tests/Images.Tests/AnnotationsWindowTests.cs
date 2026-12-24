@@ -61,6 +61,41 @@ public sealed class AnnotationsWindowTests
     }
 
     [Fact]
+    public void Shapes_CanBePlacedWithTwoClicksInsteadOfADrag()
+    {
+        WindowThread.Run(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var path = Path.Combine(temp.Path, "photo.png");
+            using (var image = new ImageMagick.MagickImage(ImageMagick.MagickColors.Teal, 400, 300))
+                image.Write(path);
+            var window = new AnnotationsWindow(path, _ => { });
+            try
+            {
+                WindowThread.Arrange(window);
+                var canvas = Assert.IsAssignableFrom<FrameworkElement>(window.FindName("PreviewCanvas"));
+                var first = new Point(canvas.ActualWidth * 0.45, canvas.ActualHeight * 0.45);
+                var second = new Point(canvas.ActualWidth * 0.55, canvas.ActualHeight * 0.55);
+                window.SelectTool(ImageAnnotationKind.Rectangle);
+
+                Assert.True(window.PressAt(first));
+                window.ReleaseAt(first);
+                Assert.True(window.HasPendingShape);
+                Assert.Equal(0, window.ItemCount);
+                Assert.Equal(Strings.AnnotationSecondPointStatus, Assert.IsType<TextBlock>(window.FindName("StatusText")).Text);
+
+                Assert.False(window.PressAt(second));
+                Assert.False(window.HasPendingShape);
+                Assert.Equal(1, window.ItemCount);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void LostMouseCapture_ClearsTransientDragState()
     {
         WindowThread.Run(() =>

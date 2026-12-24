@@ -3138,6 +3138,93 @@ Details written to:
   <data name="MainToastBatchRevertedFormat" xml:space="preserve">
     <value>Put back {0} names.</value>
   </data>
+  <data name="RegionLeft" xml:space="preserve">
+    <value>Left</value>
+  </data>
+  <data name="RegionTop" xml:space="preserve">
+    <value>Top</value>
+  </data>
+  <data name="RegionWidth" xml:space="preserve">
+    <value>Width</value>
+  </data>
+  <data name="RegionHeight" xml:space="preserve">
+    <value>Height</value>
+  </data>
+  <data name="RegionFieldsCaption" xml:space="preserve">
+    <value>Position and size in pixels</value>
+  </data>
+  <data name="AutomationMainWindowCropLeft" xml:space="preserve">
+    <value>Crop left edge in pixels</value>
+  </data>
+  <data name="AutomationMainWindowCropTop" xml:space="preserve">
+    <value>Crop top edge in pixels</value>
+  </data>
+  <data name="AutomationMainWindowCropWidth" xml:space="preserve">
+    <value>Crop width in pixels</value>
+  </data>
+  <data name="AutomationMainWindowCropHeight" xml:space="preserve">
+    <value>Crop height in pixels</value>
+  </data>
+  <data name="AutomationMainWindowSelectionLeft" xml:space="preserve">
+    <value>Selection left edge in pixels</value>
+  </data>
+  <data name="AutomationMainWindowSelectionTop" xml:space="preserve">
+    <value>Selection top edge in pixels</value>
+  </data>
+  <data name="AutomationMainWindowSelectionWidth" xml:space="preserve">
+    <value>Selection width in pixels</value>
+  </data>
+  <data name="AutomationMainWindowSelectionHeight" xml:space="preserve">
+    <value>Selection height in pixels</value>
+  </data>
+  <data name="MainCropLargest" xml:space="preserve">
+    <value>Largest crop</value>
+  </data>
+  <data name="MainSelectWholePicture" xml:space="preserve">
+    <value>Whole picture</value>
+  </data>
+  <data name="MainMeasureByClicks" xml:space="preserve">
+    <value>Measure with two clicks</value>
+  </data>
+  <data name="MainMeasureFirstPoint" xml:space="preserve">
+    <value>Click the first point to measure from.</value>
+  </data>
+  <data name="MainMeasureSecondPoint" xml:space="preserve">
+    <value>Now click the second point.</value>
+  </data>
+  <data name="ZoomPanLeft" xml:space="preserve">
+    <value>Pan left</value>
+  </data>
+  <data name="ZoomPanRight" xml:space="preserve">
+    <value>Pan right</value>
+  </data>
+  <data name="ZoomPanUp" xml:space="preserve">
+    <value>Pan up</value>
+  </data>
+  <data name="ZoomPanDown" xml:space="preserve">
+    <value>Pan down</value>
+  </data>
+  <data name="AnnotationSecondPointStatus" xml:space="preserve">
+    <value>Click where the shape ends. Esc cancels it.</value>
+  </data>
+  <data name="PerspectiveCornerPickedStatus" xml:space="preserve">
+    <value>Click where this corner goes.</value>
+  </data>
+  <data name="ReferenceBoardMove" xml:space="preserve">
+    <value>Move</value>
+  </data>
+  <data name="ReferenceBoardMoveHelp" xml:space="preserve">
+    <value>Pick an item, press Move, then click where it goes.</value>
+  </data>
+  <data name="ReferenceBoardMoveStatus" xml:space="preserve">
+    <value>Click an empty spot on the board to move the item there.</value>
+  </data>
+  <data name="ExportPreviewWidenOriginal" xml:space="preserve">
+    <value>Widen original</value>
+  </data>
+  <data name="ExportPreviewWidenPreview" xml:space="preserve">
+    <value>Widen preview</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>
@@ -4823,7 +4910,7 @@ Details written to:
     <value>Inspector off</value>
   </data>
   <data name="MainInspectorActiveHelp" xml:space="preserve">
-    <value>Sampling is active. Shift-drag measures a rectangle.</value>
+    <value>Sampling is active. Shift-drag, or Measure with two clicks, measures a rectangle.</value>
   </data>
   <data name="MainInspectorInactiveHelp" xml:space="preserve">
     <value>Turn on Inspector to read pixel color and coordinates.</value>
@@ -4844,7 +4931,7 @@ Details written to:
     <value>No pixel selected</value>
   </data>
   <data name="MainInspectorShiftDrag" xml:space="preserve">
-    <value>Shift-drag to measure</value>
+    <value>Shift-drag or use two clicks to measure</value>
   </data>
   <data name="MainSelectOn" xml:space="preserve">
     <value>Select on</value>
@@ -4853,13 +4940,13 @@ Details written to:
     <value>Select off</value>
   </data>
   <data name="MainSelectActiveHelp" xml:space="preserve">
-    <value>Drag a rectangle on the image. Copy places the selected pixels on the clipboard; Esc cancels.</value>
+    <value>Drag a rectangle on the image or type its edges below. Copy places the selected pixels on the clipboard; Esc cancels.</value>
   </data>
   <data name="MainSelectInactiveHelp" xml:space="preserve">
     <value>Select pixels without changing the source file.</value>
   </data>
   <data name="MainSelectReady" xml:space="preserve">
-    <value>Selection mode is ready. Drag on the image to choose pixels to copy.</value>
+    <value>Selection mode is ready. Drag on the image or type the edges below.</value>
   </data>
   <data name="MainSelectPaused" xml:space="preserve">
     <value>Selection is paused. Toggle it on to drag a pixel selection.</value>
@@ -4880,7 +4967,7 @@ Details written to:
     <value>Crop off</value>
   </data>
   <data name="MainCropActiveHelp" xml:space="preserve">
-    <value>Freehand crop is active. Drag a rectangle on the image. Enter overwrites the file; Esc cancels.</value>
+    <value>Freehand crop is active. Drag a rectangle on the image or type its edges below. Enter overwrites the file; Esc cancels.</value>
   </data>
   <data name="InPlaceEditFormat" xml:space="preserve">
     <value>Images can't write changes back into this file type. Use Save a copy and edit the copy instead.</value>
@@ -4895,7 +4982,7 @@ Details written to:
     <value>Crop starts automatically for normal images; toggle it off when you need canvas pan-only control.</value>
   </data>
   <data name="MainCropReady" xml:space="preserve">
-    <value>Freehand crop is ready. Drag on the image to choose a crop. Enter or Apply overwrites the file.</value>
+    <value>Freehand crop is ready. Drag on the image or type the edges below. Enter or Apply overwrites the file.</value>
   </data>
   <data name="MainCropPaused" xml:space="preserve">
     <value>Crop is paused. Toggle it on to drag a crop that overwrites the file.</value>

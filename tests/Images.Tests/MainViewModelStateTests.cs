@@ -1983,6 +1983,58 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
+    public void CropSelectionAndMeasure_WorkWithoutDraggingAndIgnoreAStrayClick()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var image = Path.Combine(temp.Path, "wide.png");
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(40, 30, 96, 96, PixelFormats.Bgra32, null, new byte[40 * 30 * 4], 40 * 4)));
+            using (var stream = File.Create(image))
+                encoder.Save(stream);
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+            viewModel.OpenFile(image);
+
+            // A click that never reaches another pixel leaves no crop for Enter to save.
+            viewModel.IsCropMode = true;
+            viewModel.PressCrop(new PixelCoordinate(5, 5));
+            viewModel.ReleaseCrop(new PixelCoordinate(5, 5));
+            Assert.Null(viewModel.CropSelection);
+            Assert.False(viewModel.CanApplyCrop);
+
+            viewModel.CropFieldWidth = "20";
+            viewModel.CropFieldLeft = "4";
+            Assert.Equal(new PixelSelection(4, 0, 20, 30), viewModel.CropSelection);
+            viewModel.PressCrop(new PixelCoordinate(1, 1));
+            viewModel.ReleaseCrop(new PixelCoordinate(1, 1));
+            Assert.Equal(new PixelSelection(4, 0, 20, 30), viewModel.CropSelection);
+            Assert.True(viewModel.CanApplyCrop);
+            Assert.Equal("20", viewModel.CropFieldWidth);
+
+            viewModel.PressCrop(new PixelCoordinate(1, 1));
+            viewModel.DragCrop(new PixelCoordinate(10, 8));
+            viewModel.ReleaseCrop(new PixelCoordinate(10, 8));
+            Assert.Equal(new PixelSelection(1, 1, 10, 8), viewModel.CropSelection);
+
+            viewModel.SetCropAspectPresetCommand.Execute("square");
+            viewModel.CropWholePictureCommand.Execute(null);
+            Assert.Equal(new PixelSelection(5, 0, 30, 30), viewModel.CropSelection);
+
+            viewModel.SelectionFieldHeight = "10";
+            Assert.True(viewModel.IsSelectionMode);
+            Assert.Equal(new PixelSelection(0, 0, 40, 10), viewModel.CanvasSelection);
+
+            viewModel.MeasureByClicksCommand.Execute(null);
+            Assert.True(viewModel.IsInspectorMode);
+            Assert.True(viewModel.AddMeasurePoint(new PixelCoordinate(2, 3)));
+            Assert.True(viewModel.AddMeasurePoint(new PixelCoordinate(11, 7)));
+            Assert.Equal("10 x 5 px at 2, 3", viewModel.InspectorSelectionText);
+            Assert.False(viewModel.AddMeasurePoint(new PixelCoordinate(0, 0)));
+        });
+    }
+
+    [Fact]
     public void CustomCropAspect_RequiresPositiveNumbersBeforeSelection()
     {
         RunOnSta(() =>

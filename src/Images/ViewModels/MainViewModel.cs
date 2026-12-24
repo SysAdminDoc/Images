@@ -242,6 +242,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ToggleSelectionModeCommand = new RelayCommand(() => IsSelectionMode = !IsSelectionMode, () => CanUseSelection);
         CopySelectionCommand = new RelayCommand(CopyCanvasSelection, () => CanCopySelection);
         ClearSelectionCommand = new RelayCommand(ClearCanvasSelection, () => HasCanvasSelection);
+        SelectWholePictureCommand = new RelayCommand(SelectWholePicture, () => CanUseSelection && PixelWidth > 0);
+        CropWholePictureCommand = new RelayCommand(CropWholePicture, () => CanUseCrop && PixelWidth > 0);
+        MeasureByClicksCommand = new RelayCommand(ToggleMeasureByClicks, () => IsMeasuringByClicks || (CurrentImage is BitmapSource && !IsTilePyramidActive));
         CancelSelectionCommand = new RelayCommand(CancelSelectionMode, () => IsSelectionMode || HasCanvasSelection);
         ToggleCropModeCommand = new RelayCommand(() => IsCropMode = !IsCropMode, () => CanUseCrop);
         ApplyCropCommand = new AsyncRelayCommand(ApplyCropSelectionAsync, () => CanApplyCrop);
@@ -2360,6 +2363,174 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string CropSelectionText => CropSelection?.DisplayText ?? Strings.MainCropNoSelection;
     public string CropAspectText => EffectiveCropAspectPreset?.Label ?? Strings.MainCropCustomRatio;
     public string CropAspectHelpText => EffectiveCropAspectPreset?.Description ?? Strings.MainCropCustomHelp;
+
+    // Crops, selections and measurements can all be made without dragging: number fields, a
+    // whole-picture button and two-click measuring. A press only becomes a region once the
+    // pointer reaches another pixel, so a stray click never leaves a live crop that Enter saves.
+    public string CropFieldLeft { get => RegionFieldText(CropSelection, RegionField.Left); set => SetCropField(RegionField.Left, value); }
+    public string CropFieldTop { get => RegionFieldText(CropSelection, RegionField.Top); set => SetCropField(RegionField.Top, value); }
+    public string CropFieldWidth { get => RegionFieldText(CropSelection, RegionField.Width); set => SetCropField(RegionField.Width, value); }
+    public string CropFieldHeight { get => RegionFieldText(CropSelection, RegionField.Height); set => SetCropField(RegionField.Height, value); }
+    public string SelectionFieldLeft { get => RegionFieldText(CanvasSelection, RegionField.Left); set => SetSelectionField(RegionField.Left, value); }
+    public string SelectionFieldTop { get => RegionFieldText(CanvasSelection, RegionField.Top); set => SetSelectionField(RegionField.Top, value); }
+    public string SelectionFieldWidth { get => RegionFieldText(CanvasSelection, RegionField.Width); set => SetSelectionField(RegionField.Width, value); }
+    public string SelectionFieldHeight { get => RegionFieldText(CanvasSelection, RegionField.Height); set => SetSelectionField(RegionField.Height, value); }
+
+    private static string RegionFieldText(PixelSelection? region, RegionField field)
+        => region is not { } value
+            ? ""
+            : (field switch
+            {
+                RegionField.Left => value.X,
+                RegionField.Top => value.Y,
+                RegionField.Width => value.Width,
+                _ => value.Height,
+            }).ToString(CultureInfo.CurrentCulture);
+
+    private void SetCropField(RegionField field, string text)
+    {
+        if (CanUseCrop && PixelWidth > 0 && int.TryParse(text, NumberStyles.Integer, CultureInfo.CurrentCulture, out var value))
+        {
+            IsCropMode = true;
+            if (EffectiveCropAspectPreset is { } aspect)
+                UpdateCropSelection(CropSelectionService.WithField(CropSelection, field, value, PixelWidth, PixelHeight, aspect.Ratio));
+            else
+                CropStatusText = Strings.MainCropCustomAspectError;
+        }
+
+        RaiseCropSelectionState();
+    }
+
+    private void SetSelectionField(RegionField field, string text)
+    {
+        if (CanUseSelection && PixelWidth > 0 && int.TryParse(text, NumberStyles.Integer, CultureInfo.CurrentCulture, out var value))
+        {
+            IsSelectionMode = true;
+            UpdateCanvasSelection(CropSelectionService.WithField(CanvasSelection, field, value, PixelWidth, PixelHeight, 0));
+        }
+
+        RaiseSelectionState();
+    }
+
+    private void CropWholePicture()
+    {
+        if (!CanUseCrop || PixelWidth <= 0)
+            return;
+
+        IsCropMode = true;
+        if (EffectiveCropAspectPreset is { } aspect)
+            UpdateCropSelection(CropSelectionService.Largest(aspect.Ratio, PixelWidth, PixelHeight));
+        else
+            CropStatusText = Strings.MainCropCustomAspectError;
+    }
+
+    private void SelectWholePicture()
+    {
+        if (!CanUseSelection || PixelWidth <= 0)
+            return;
+
+        IsSelectionMode = true;
+        UpdateCanvasSelection(new PixelSelection(0, 0, PixelWidth, PixelHeight));
+    }
+
+    private PixelCoordinate? _cropPressStart;
+    private bool _cropPressMoved;
+    private PixelCoordinate? _selectionPressStart;
+    private bool _selectionPressMoved;
+
+    public void PressCrop(PixelCoordinate at)
+    {
+        _cropPressStart = at;
+        _cropPressMoved = false;
+    }
+
+    public void DragCrop(PixelCoordinate at)
+    {
+        if (_cropPressStart is not { } start || (!_cropPressMoved && at == start))
+            return;
+
+        _cropPressMoved = true;
+        UpdateCropSelection(start, at);
+    }
+
+    public void ReleaseCrop(PixelCoordinate? at)
+    {
+        if (at is { } end)
+            DragCrop(end);
+        _cropPressStart = null;
+        _cropPressMoved = false;
+    }
+
+    public void PressSelection(PixelCoordinate at)
+    {
+        _selectionPressStart = at;
+        _selectionPressMoved = false;
+    }
+
+    public void DragSelection(PixelCoordinate at)
+    {
+        if (_selectionPressStart is not { } start || (!_selectionPressMoved && at == start))
+            return;
+
+        _selectionPressMoved = true;
+        UpdateCanvasSelection(start, at);
+    }
+
+    public void ReleaseSelection(PixelCoordinate? at)
+    {
+        if (at is { } end)
+            DragSelection(end);
+        _selectionPressStart = null;
+        _selectionPressMoved = false;
+    }
+
+    private PixelCoordinate? _measureFirstPoint;
+    private bool _isMeasuringByClicks;
+    public bool IsMeasuringByClicks
+    {
+        get => _isMeasuringByClicks;
+        private set
+        {
+            if (Set(ref _isMeasuringByClicks, value))
+                Raise(nameof(MeasureByClicksText));
+        }
+    }
+
+    public string MeasureByClicksText => IsMeasuringByClicks ? Strings.Cancel : Strings.MainMeasureByClicks;
+
+    private void ToggleMeasureByClicks()
+    {
+        _measureFirstPoint = null;
+        if (IsMeasuringByClicks)
+        {
+            IsMeasuringByClicks = false;
+            InspectorStatusText = Strings.MainInspectorReady;
+            return;
+        }
+
+        IsInspectorMode = true;
+        IsMeasuringByClicks = true;
+        InspectorStatusText = Strings.MainMeasureFirstPoint;
+    }
+
+    /// <summary>Takes a click as a measuring point; false when two-click measuring is off.</summary>
+    public bool AddMeasurePoint(PixelCoordinate at)
+    {
+        if (!IsMeasuringByClicks)
+            return false;
+
+        if (_measureFirstPoint is not { } first)
+        {
+            _measureFirstPoint = at;
+            InspectorStatusText = Strings.MainMeasureSecondPoint;
+            return true;
+        }
+
+        _measureFirstPoint = null;
+        IsMeasuringByClicks = false;
+        UpdateInspectorSelection(PixelInspectorService.CalculateSelection(first, at));
+        return true;
+    }
     public bool ShowCustomCropAspect => SelectedCropAspectPreset.Id.Equals(CropSelectionService.CustomAspectPresetId, StringComparison.OrdinalIgnoreCase);
 
     private bool _isExposureBrushMode;
@@ -4475,6 +4646,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand ToggleSelectionModeCommand { get; }
     public ICommand CopySelectionCommand { get; }
     public ICommand ClearSelectionCommand { get; }
+    public ICommand SelectWholePictureCommand { get; }
+    public ICommand CropWholePictureCommand { get; }
+    public ICommand MeasureByClicksCommand { get; }
     public ICommand CancelSelectionCommand { get; }
     public ICommand ToggleCropModeCommand { get; }
     public ICommand ApplyCropCommand { get; }
@@ -6954,6 +7128,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         _inspectorSample = null;
         _inspectorSelection = null;
+        _measureFirstPoint = null;
+        IsMeasuringByClicks = false;
         InspectorStatusText = IsInspectorMode
             ? "Move over the image to sample pixels. Click to hold a sample; Ctrl+click copies it. Shift-drag measures."
             : "Turn on Inspector to sample pixel color, coordinates, and dimensions.";
@@ -7793,6 +7969,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Raise(nameof(ShowSelectionOverlay));
         Raise(nameof(CanvasSelectionText));
         Raise(nameof(CanCopySelection));
+        Raise(nameof(SelectionFieldLeft));
+        Raise(nameof(SelectionFieldTop));
+        Raise(nameof(SelectionFieldWidth));
+        Raise(nameof(SelectionFieldHeight));
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -7814,6 +7994,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Raise(nameof(ShowCropOverlay));
         Raise(nameof(CropSelectionText));
         Raise(nameof(CanApplyCrop));
+        Raise(nameof(CropFieldLeft));
+        Raise(nameof(CropFieldTop));
+        Raise(nameof(CropFieldWidth));
+        Raise(nameof(CropFieldHeight));
         CommandManager.InvalidateRequerySuggested();
     }
 

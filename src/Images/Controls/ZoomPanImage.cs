@@ -8,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
+using Images.Localization;
 using Images.Services;
 
 namespace Images.Controls;
@@ -410,6 +411,8 @@ public sealed class ZoomPanImage : ContentControl
         _root.Children.Add(_zoomSelectionRect);
         _loupe.Fill = _loupeBrush;
         _root.Children.Add(_loupe);
+        BuildPanPad();
+        _root.Children.Add(_panPad);
         Content = _root;
 
         _image.SizeChanged += (_, _) =>
@@ -1130,7 +1133,7 @@ public sealed class ZoomPanImage : ContentControl
 
     private void OnDouble(object sender, MouseButtonEventArgs e)
     {
-        if (InspectorMode || e.ChangedButton != MouseButton.Left)
+        if (InspectorMode || e.ChangedButton != MouseButton.Left || IsInPanPad(e.OriginalSource))
             return;
 
         if (Math.Abs(_scale.ScaleX - 1) > 0.001) ResetView(); else OneToOne();
@@ -1189,6 +1192,68 @@ public sealed class ZoomPanImage : ContentControl
 
     public bool IsZoomed => Math.Abs(_scale.ScaleX - 1.0) > 0.01;
 
+    // Pan buttons shown while zoomed in, so a zoomed picture moves without dragging. Each
+    // click moves a fifth of the view; quick clicks never reach the double-click zoom toggle.
+    private const double PanStepFraction = 0.2;
+    private readonly Grid _panPad = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Right,
+        VerticalAlignment = VerticalAlignment.Bottom,
+        Margin = new Thickness(12),
+        Visibility = Visibility.Collapsed,
+    };
+
+    internal Panel PanPad => _panPad;
+
+    private void BuildPanPad()
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            _panPad.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _panPad.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        }
+
+        AddPanButton("▲", Strings.ZoomPanUp, 0, 1, 0, 1);
+        AddPanButton("◀", Strings.ZoomPanLeft, 1, 0, 1, 0);
+        AddPanButton("▶", Strings.ZoomPanRight, 1, 2, -1, 0);
+        AddPanButton("▼", Strings.ZoomPanDown, 2, 1, 0, -1);
+    }
+
+    private void AddPanButton(string glyph, string name, int row, int column, int dx, int dy)
+    {
+        var button = new Button
+        {
+            Content = glyph,
+            Width = 30,
+            Height = 30,
+            Padding = new Thickness(0),
+            Margin = new Thickness(1),
+            IsTabStop = false,
+            ToolTip = name,
+        };
+        button.SetResourceReference(StyleProperty, "ChromeButton");
+        AutomationProperties.SetName(button, name);
+        Grid.SetRow(button, row);
+        Grid.SetColumn(button, column);
+        button.Click += (_, e) =>
+        {
+            PanBy(dx * PanStepFraction * ActualWidth, dy * PanStepFraction * ActualHeight);
+            e.Handled = true;
+        };
+        _panPad.Children.Add(button);
+    }
+
+    private bool IsInPanPad(object? source)
+    {
+        for (var node = source as DependencyObject; node is not null && !ReferenceEquals(node, this); node = VisualTreeHelper.GetParent(node))
+        {
+            if (ReferenceEquals(node, _panPad))
+                return true;
+        }
+
+        return false;
+    }
+
     public void ZoomBy(double factor)
     {
         var n = Math.Clamp(_scale.ScaleX * factor, 0.1, 20);
@@ -1199,6 +1264,7 @@ public sealed class ZoomPanImage : ContentControl
 
     private void RaiseViewChanged()
     {
+        _panPad.Visibility = _scale.ScaleX > 1.01 ? Visibility.Visible : Visibility.Collapsed;
         QueueTileRefresh();
         RequestRedraw();
         RefreshKeyboardLoupe();
