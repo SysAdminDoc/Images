@@ -407,13 +407,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         RefreshExportActions();
 
         // A pattern run renames off the window's thread.
+        // A batch rename finishes on a worker thread; the undo list belongs to this model's thread.
         _rename.Renamed += (_, e) =>
         {
-            var dispatcher = Application.Current?.Dispatcher;
-            if (dispatcher is null || dispatcher.CheckAccess())
+            if (_uiDispatcher.CheckAccess())
                 PushUndoEntry(e);
             else
-                dispatcher.BeginInvoke(() => PushUndoEntry(e));
+                _uiDispatcher.BeginInvoke(() => PushUndoEntry(e));
         };
 
         // External file add/remove/rename from Explorer or another app re-enumerates the folder.
