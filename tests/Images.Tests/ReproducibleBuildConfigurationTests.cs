@@ -13,7 +13,7 @@ public sealed class ReproducibleBuildConfigurationTests
 
         using var globalJson = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "global.json")));
         var sdk = globalJson.RootElement.GetProperty("sdk");
-        Assert.Equal("10.0.301", sdk.GetProperty("version").GetString());
+        Assert.Equal("10.0.405", sdk.GetProperty("version").GetString());
         Assert.Equal("latestPatch", sdk.GetProperty("rollForward").GetString());
         Assert.False(sdk.GetProperty("allowPrerelease").GetBoolean());
 
