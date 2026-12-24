@@ -2787,6 +2787,51 @@ Details written to:
   <data name="MainToastContentKindClearedFormat" xml:space="preserve">
     <value>Taken out of {0}</value>
   </data>
+  <data name="SketchSearchHeader" xml:space="preserve">
+    <value>Search by color layout</value>
+  </data>
+  <data name="SketchSearchHint" xml:space="preserve">
+    <value>Pick a color, then click or drag over the squares where it goes in the picture. Empty squares can be anything.</value>
+  </data>
+  <data name="SketchSearchFind" xml:space="preserve">
+    <value>Find by colors</value>
+  </data>
+  <data name="SketchSearchClear" xml:space="preserve">
+    <value>Clear sketch</value>
+  </data>
+  <data name="SketchSearchPaintFirst" xml:space="preserve">
+    <value>Paint at least one square first.</value>
+  </data>
+  <data name="SketchSearchCellFormat" xml:space="preserve">
+    <value>Square {0}, {1}</value>
+  </data>
+  <data name="SketchSearchMatched" xml:space="preserve">
+    <value>Color layout</value>
+  </data>
+  <data name="SketchColorOrange" xml:space="preserve">
+    <value>Orange</value>
+  </data>
+  <data name="SketchColorSky" xml:space="preserve">
+    <value>Sky blue</value>
+  </data>
+  <data name="SketchColorBrown" xml:space="preserve">
+    <value>Brown</value>
+  </data>
+  <data name="SketchColorWhite" xml:space="preserve">
+    <value>White</value>
+  </data>
+  <data name="SketchColorGray" xml:space="preserve">
+    <value>Gray</value>
+  </data>
+  <data name="SketchColorBlack" xml:space="preserve">
+    <value>Black</value>
+  </data>
+  <data name="SketchEraser" xml:space="preserve">
+    <value>Eraser</value>
+  </data>
+  <data name="SemanticSearchEmptyTitle" xml:space="preserve">
+    <value>Build a local index</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

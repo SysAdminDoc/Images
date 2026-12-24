@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -57,6 +58,7 @@ public partial class SemanticSearchWindow : Window
 
         RootsList.ItemsSource = _roots;
         ResultsList.ItemsSource = _results;
+        BuildSketchPad();
         LoadRegisteredRoots();
         RefreshStatus();
         var offlineCount = _roots.Count(root => !root.IsOnline);
@@ -303,6 +305,11 @@ public partial class SemanticSearchWindow : Window
             return;
         }
 
+        ShowResults(matches);
+    }
+
+    private void ShowResults(IReadOnlyList<SemanticSearchResult> matches)
+    {
         _results.Clear();
         foreach (var match in matches)
         {
@@ -323,6 +330,133 @@ public partial class SemanticSearchWindow : Window
                 ? Strings.SemanticSearchNoMatches
                 : Strings.Format(nameof(Strings.SemanticSearchFoundResultsFormat), _results.Count, Plural(_results.Count)),
             _results.Count == 0 ? SearchStatus.Warning : SearchStatus.Ready);
+    }
+
+    // V40-23: the sketch pad. Each square holds the color painted there, or null for "anything".
+    internal SketchColor?[] Sketch { get; } = new SketchColor?[SketchSearchService.CellCount];
+    private readonly Button[] _sketchCells = new Button[SketchSearchService.CellCount];
+    private readonly List<Button> _sketchSwatches = [];
+    private SketchColor? _sketchBrush;
+
+    private static IReadOnlyList<(string Name, SketchColor? Color)> SketchPalette() =>
+    [
+        (Strings.PhotoLabelRed, new SketchColor(214, 48, 49)),
+        (Strings.SketchColorOrange, new SketchColor(238, 130, 34)),
+        (Strings.PhotoLabelYellow, new SketchColor(246, 214, 60)),
+        (Strings.PhotoLabelGreen, new SketchColor(64, 150, 64)),
+        (Strings.SketchColorSky, new SketchColor(135, 190, 235)),
+        (Strings.PhotoLabelBlue, new SketchColor(36, 92, 196)),
+        (Strings.PhotoLabelPurple, new SketchColor(128, 72, 168)),
+        (Strings.SketchColorBrown, new SketchColor(122, 82, 48)),
+        (Strings.SketchColorWhite, new SketchColor(245, 245, 245)),
+        (Strings.SketchColorGray, new SketchColor(128, 128, 128)),
+        (Strings.SketchColorBlack, new SketchColor(20, 20, 20)),
+        (Strings.SketchEraser, null),
+    ];
+
+    private void BuildSketchPad()
+    {
+        var squareStyle = (Style)FindResource("SketchSquare");
+        foreach (var (name, color) in SketchPalette())
+        {
+            var swatch = new Button { Style = squareStyle, Width = 24, Height = 24, Margin = new Thickness(0, 0, 4, 4), Tag = color, ToolTip = name };
+            AutomationProperties.SetName(swatch, name);
+            if (color is { } paint)
+                swatch.Background = ToBrush(paint);
+            else
+                swatch.Content = new TextBlock { Text = ((char)0xE75C).ToString(), FontFamily = (FontFamily)FindResource("IconFontFamily"), Foreground = (Brush)FindResource("SubtextBrush") };
+            swatch.Click += (_, _) => SelectSketchBrush(swatch);
+            SketchSwatches.Children.Add(swatch);
+            _sketchSwatches.Add(swatch);
+        }
+
+        for (var i = 0; i < SketchSearchService.CellCount; i++)
+        {
+            var index = i;
+            var cell = new Button { Style = squareStyle };
+            AutomationProperties.SetName(cell, Strings.Format(nameof(Strings.SketchSearchCellFormat),
+                (index / SketchSearchService.GridSize) + 1, (index % SketchSearchService.GridSize) + 1));
+            cell.Click += (_, _) => PaintSketchCell(index);
+            SketchGrid.Children.Add(cell);
+            _sketchCells[index] = cell;
+        }
+
+        SelectSketchBrush(_sketchSwatches[0]);
+    }
+
+    private void SelectSketchBrush(Button swatch)
+    {
+        _sketchBrush = swatch.Tag as SketchColor?;
+        foreach (var other in _sketchSwatches)
+        {
+            var selected = ReferenceEquals(other, swatch);
+            other.BorderBrush = (Brush)FindResource(selected ? "FocusRingBrush" : "HairlineBrush");
+            other.BorderThickness = new Thickness(selected ? 2 : 1);
+        }
+    }
+
+    internal void PaintSketchCell(int index)
+    {
+        Sketch[index] = _sketchBrush;
+        _sketchCells[index].Background = _sketchBrush is { } paint ? ToBrush(paint) : Brushes.Transparent;
+    }
+
+    // Painting by dragging: the pressed square holds the mouse, so read the spot off the grid.
+    private void SketchGrid_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || SketchGrid.ActualWidth <= 0 || SketchGrid.ActualHeight <= 0)
+            return;
+
+        var point = e.GetPosition(SketchGrid);
+        var column = (int)(point.X / (SketchGrid.ActualWidth / SketchSearchService.GridSize));
+        var row = (int)(point.Y / (SketchGrid.ActualHeight / SketchSearchService.GridSize));
+        if (row is >= 0 and < SketchSearchService.GridSize && column is >= 0 and < SketchSearchService.GridSize)
+            PaintSketchCell((row * SketchSearchService.GridSize) + column);
+    }
+
+    private void SketchClearButton_Click(object sender, RoutedEventArgs e)
+    {
+        for (var i = 0; i < SketchSearchService.CellCount; i++)
+        {
+            Sketch[i] = null;
+            _sketchCells[i].Background = Brushes.Transparent;
+        }
+    }
+
+    private void SketchFindButton_Click(object sender, RoutedEventArgs e)
+        => RunSketchSearch();
+
+    internal void RunSketchSearch()
+    {
+        if (Sketch.All(square => square is null))
+        {
+            SetStatus(Strings.SketchSearchPaintFirst, SearchStatus.Warning);
+            return;
+        }
+
+        IReadOnlyList<SemanticSearchResult> matches;
+        try
+        {
+            matches = _semanticSearch.SearchBySketch(Sketch, FolderFilterTextBox.Text);
+        }
+        catch (Exception ex) when (IsSemanticOperationFailure(ex))
+        {
+            _results.Clear();
+            UpdateResultState();
+            SetStatus(Strings.Format(nameof(Strings.SemanticSearchOperationFailedFormat), ex.Message), SearchStatus.Error);
+            return;
+        }
+
+        ShowResults(matches);
+    }
+
+    internal IReadOnlyList<SemanticSearchResultRow> Results => _results;
+
+    private static SolidColorBrush ToBrush(SketchColor color)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(color.R, color.G, color.B));
+        brush.Freeze();
+        return brush;
     }
 
     private void RefreshStatus()

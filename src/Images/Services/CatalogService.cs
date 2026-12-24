@@ -66,7 +66,7 @@ public sealed record CatalogAssetPage(
 
 public sealed class CatalogService
 {
-    private const int CurrentSchemaVersion = 6;
+    private const int CurrentSchemaVersion = 7;
     private const int SchemaCanaryId = 1;
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(CatalogService));
     private readonly string? _dbPath;
@@ -225,6 +225,7 @@ public sealed class CatalogService
         tx.Commit();
 
         SortUnsortedContentKinds(conn, cancellationToken);
+        FillColorGrids(conn, cancellationToken);
 
         var allAssets = LoadAllAssets(conn);
 
@@ -264,6 +265,55 @@ public sealed class CatalogService
             write.Parameters.AddWithValue("$path", file.Path);
             write.ExecuteNonQuery();
         }
+    }
+
+    // New and changed files, and everything catalogued before version 7, get their sketch-search
+    // color grid here, read from a small decode of the file.
+    private static void FillColorGrids(SqliteConnection conn, CancellationToken cancellationToken)
+    {
+        var pending = new List<string>();
+        using (var read = conn.CreateCommand())
+        {
+            read.CommandText = "SELECT source_path FROM catalog_assets WHERE color_grid_state = 0 AND width > 0;";
+            using var reader = read.ExecuteReader();
+            while (reader.Read())
+                pending.Add(reader.GetString(0));
+        }
+
+        foreach (var path in pending)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var grid = File.Exists(path) ? SketchSearchService.TryComputeGrid(path) : null;
+            using var write = conn.CreateCommand();
+            write.CommandText = "UPDATE catalog_assets SET color_grid = $grid, color_grid_state = 1 WHERE source_path = $path AND color_grid_state = 0;";
+            write.Parameters.AddWithValue("$grid", grid is null ? DBNull.Value : grid);
+            write.Parameters.AddWithValue("$path", path);
+            write.ExecuteNonQuery();
+        }
+    }
+
+    /// <summary>Every catalogued picture's 4x4 color grid, for sketch search.</summary>
+    public IReadOnlyList<(string Path, byte[] Grid)> GetColorGrids()
+    {
+        var grids = new List<(string Path, byte[] Grid)>();
+        if (!_isAvailable)
+            return grids;
+
+        try
+        {
+            using var conn = Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT source_path, color_grid FROM catalog_assets WHERE color_grid IS NOT NULL;";
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+                grids.Add((reader.GetString(0), (byte[])reader.GetValue(1)));
+        }
+        catch (Exception ex) when (ex is SqliteException or IOException or InvalidCastException)
+        {
+            Log.LogDebug(ex, "Could not read catalog color grids");
+        }
+
+        return grids;
     }
 
     /// <summary>The screenshot, receipt or document guess for a catalogued file, or null.</summary>
@@ -1082,6 +1132,12 @@ public sealed class CatalogService
             return;
         }
 
+        if (fromVersion == 6 && toVersion == 7)
+        {
+            Migrate_6_to_7(conn, tx);
+            return;
+        }
+
         throw new InvalidOperationException($"No catalog migration exists for v{fromVersion} to v{toVersion}.");
     }
 
@@ -1141,6 +1197,25 @@ public sealed class CatalogService
             ALTER TABLE catalog_assets ADD COLUMN content_kind TEXT NULL;
             ALTER TABLE catalog_assets ADD COLUMN content_kind_state INTEGER NOT NULL DEFAULT 0;
             """) + "CREATE INDEX IF NOT EXISTS ix_catalog_assets_content_kind ON catalog_assets(content_kind);";
+        cmd.ExecuteNonQuery();
+    }
+
+    // V40-23: a 4x4 grid of average colors per picture for sketch search. State 0 means not read
+    // yet, so the next scan fills in every row catalogued before this version.
+    private static void Migrate_6_to_7(SqliteConnection conn, SqliteTransaction tx)
+    {
+        using var check = conn.CreateCommand();
+        check.Transaction = tx;
+        check.CommandText = "SELECT COUNT(*) FROM pragma_table_info('catalog_assets') WHERE name = 'color_grid';";
+        if (Convert.ToInt32(check.ExecuteScalar(), CultureInfo.InvariantCulture) > 0)
+            return;
+
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = """
+            ALTER TABLE catalog_assets ADD COLUMN color_grid BLOB NULL;
+            ALTER TABLE catalog_assets ADD COLUMN color_grid_state INTEGER NOT NULL DEFAULT 0;
+            """;
         cmd.ExecuteNonQuery();
     }
 
@@ -1727,7 +1802,9 @@ public sealed class CatalogService
                 perceptual_hash = excluded.perceptual_hash,
                 perceptual_hash_state = excluded.perceptual_hash_state,
                 content_kind = CASE WHEN catalog_assets.content_kind_state = 2 THEN NULL ELSE excluded.content_kind END,
-                content_kind_state = CASE WHEN catalog_assets.content_kind_state = 2 THEN 2 ELSE 1 END;
+                content_kind_state = CASE WHEN catalog_assets.content_kind_state = 2 THEN 2 ELSE 1 END,
+                color_grid = NULL,
+                color_grid_state = 0;
             """;
         AddAssetParameters(cmd, asset);
         cmd.ExecuteNonQuery();

@@ -9,6 +9,30 @@
         MinWidth="940"
         MinHeight="620"
         WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <Style x:Key="SketchSquare" TargetType="Button">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Margin" Value="1" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HairlineBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusVisual}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="3">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
     <Grid Background="{DynamicResource BaseBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -147,6 +171,7 @@
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -203,6 +228,49 @@
                                        Margin="0,10,0,0"
                                        AutomationProperties.LiveSetting="Polite"
                                        a11y:LiveRegionBehavior.AnnounceChanges="True" />
+
+                            <Expander Grid.Row="2"
+                                      Grid.ColumnSpan="2"
+                                      Margin="0,8,0,0"
+                                      Style="{StaticResource InspectorExpander}"
+                                      Header="{x:Static loc:Strings.SketchSearchHeader}"
+                                      AutomationProperties.AutomationId="SketchSearchExpander">
+                                <StackPanel Margin="0,8,0,4">
+                                    <TextBlock Text="{x:Static loc:Strings.SketchSearchHint}"
+                                               Style="{StaticResource Text.Caption}"
+                                               TextWrapping="Wrap" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                        <Border Background="{DynamicResource MantleBrush}" CornerRadius="4" Padding="3">
+                                            <UniformGrid x:Name="SketchGrid"
+                                                         Rows="4"
+                                                         Columns="4"
+                                                         Width="128"
+                                                         Height="128"
+                                                         PreviewMouseMove="SketchGrid_PreviewMouseMove"
+                                                         AutomationProperties.Name="{x:Static loc:Strings.SketchSearchHeader}" />
+                                        </Border>
+                                        <WrapPanel x:Name="SketchSwatches"
+                                                   Width="168"
+                                                   Margin="14,0,0,0"
+                                                   VerticalAlignment="Top" />
+                                        <StackPanel Margin="14,0,0,0" VerticalAlignment="Top">
+                                            <Button x:Name="SketchFindButton"
+                                                    Style="{StaticResource PrimaryButton}"
+                                                    Click="SketchFindButton_Click"
+                                                    AutomationProperties.Name="{x:Static loc:Strings.SketchSearchFind}">
+                                                <TextBlock Text="{x:Static loc:Strings.SketchSearchFind}" />
+                                            </Button>
+                                            <Button x:Name="SketchClearButton"
+                                                    Style="{StaticResource ChromeButton}"
+                                                    Margin="0,8,0,0"
+                                                    Click="SketchClearButton_Click"
+                                                    AutomationProperties.Name="{x:Static loc:Strings.SketchSearchClear}">
+                                                <TextBlock Text="{x:Static loc:Strings.SketchSearchClear}" />
+                                            </Button>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Expander>
                         </Grid>
                     </Border>
 
@@ -219,7 +287,7 @@
                                                HorizontalAlignment="Center"
                                                VerticalAlignment="Center" />
                                 </Border>
-                                <TextBlock Text="Build a local index"
+                                <TextBlock Text="{x:Static loc:Strings.SemanticSearchEmptyTitle}"
                                            Style="{StaticResource Text.Display}"
                                            TextAlignment="Center" />
                                 <TextBlock Text="{x:Static loc:Strings.SemanticSearchEmptyState}"

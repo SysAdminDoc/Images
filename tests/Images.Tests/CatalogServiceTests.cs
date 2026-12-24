@@ -119,7 +119,7 @@ public sealed class CatalogServiceTests
 
         var service = new CatalogService(dbPath);
         Assert.True(service.IsAvailable);
-        Assert.Equal(6, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(7, ReadInt(dbPath, "PRAGMA user_version;"));
 
         // A file that can't be read keeps its place in line.
         CatalogRebuildResult locked;
@@ -331,8 +331,8 @@ public sealed class CatalogServiceTests
         var service = new CatalogService(dbPath);
 
         Assert.True(service.IsAvailable);
-        Assert.Equal(6, ReadInt(dbPath, "PRAGMA user_version;"));
-        Assert.Equal(6, ReadInt(dbPath, "SELECT schema_version FROM catalog_schema_canary WHERE id = 1;"));
+        Assert.Equal(7, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(7, ReadInt(dbPath, "SELECT schema_version FROM catalog_schema_canary WHERE id = 1;"));
         Assert.Equal(1, ReadInt(dbPath, "SELECT COUNT(*) FROM pragma_table_info('catalog_assets') WHERE name = 'perceptual_hash';"));
         var backupPath = dbPath + ".bak.v0-1";
         Assert.True(File.Exists(backupPath));

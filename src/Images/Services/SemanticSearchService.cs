@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Security;
+using Images.Localization;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using Microsoft.ML.OnnxRuntime;
@@ -581,6 +582,25 @@ public sealed class SemanticSearchService : IDisposable
         }
 
         return normalized;
+    }
+
+    /// <summary>V40-23: catalogued pictures whose color layout is closest to a sketch, best first.</summary>
+    public IReadOnlyList<SemanticSearchResult> SearchBySketch(IReadOnlyList<SketchColor?> sketch, string? folderFilter = null, int limit = 50)
+    {
+        var filter = NormalizeFolderFilter(folderFilter);
+        var grids = _catalog.GetColorGrids().Where(entry => IsWithinFolderFilter(entry.Path, filter));
+        return SketchSearchService.Rank(sketch, grids, limit)
+            .Select(match => new SemanticSearchResult(
+                match.Path,
+                Path.GetFileName(match.Path),
+                Path.GetDirectoryName(match.Path) ?? "",
+                match.Similarity,
+                Strings.SketchSearchMatched,
+                Fingerprint: "",
+                ModelId: "sketch",
+                ProviderId: "sketch",
+                IndexedUtc: DateTimeOffset.MinValue))
+            .ToList();
     }
 
     private static string? NormalizeFolderFilter(string? folderFilter)
