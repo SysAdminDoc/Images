@@ -650,18 +650,19 @@ public sealed class ZoomPanImage : ContentControl
     {
         // V15-05: Shift + wheel pans horizontally instead of zooming. Matches browser + editor
         // muscle memory. Zoom stays on the plain wheel, vertical pan stays on drag-pan + arrow
-        // keys. Delta scale picked so one full wheel notch moves ~80 px at the current zoom,
-        // which feels right on both a MX Master and a stock mouse wheel.
+        // keys. One notch (a delta of 120) pans ~80 px and zooms 15%. High-resolution wheels
+        // and touchpads send smaller deltas, so both scale with the distance reported.
+        var notches = e.Delta / (double)Mouse.MouseWheelDeltaForOneLine;
         if ((Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift)
         {
-            _translate.X += e.Delta > 0 ? 80 : -80;
+            _translate.X += 80 * notches;
             QueueTileRefresh();
             RaiseViewChanged();
             e.Handled = true;
             return;
         }
 
-        var factor = e.Delta > 0 ? 1.15 : 1 / 1.15;
+        var factor = Math.Pow(1.15, notches);
         var newScale = Math.Clamp(_scale.ScaleX * factor, 0.1, 20);
         ZoomAroundViewportPoint(e.GetPosition(this), newScale);
         QueueTileRefresh();

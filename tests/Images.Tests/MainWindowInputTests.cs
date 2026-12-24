@@ -135,6 +135,48 @@ public sealed class MainWindowInputTests
     }
 
     [Fact]
+    public void GalleryWheel_EightSmallStepsScrollLikeOneNotch()
+    {
+        RunOnSta(() =>
+        {
+            var window = new MainWindow();
+            try
+            {
+                var list = Assert.IsType<ListBox>(window.FindName("GalleryItems"));
+                list.ItemsSource = Enumerable.Range(0, 1000).ToArray();
+                list.Width = 650;
+                list.Height = 320;
+                list.ApplyTemplate();
+                list.Measure(new Size(650, 320));
+                list.Arrange(new Rect(0, 0, 650, 320));
+                list.UpdateLayout();
+                var panel = FindVisualDescendant<VirtualizingWrapPanel>(list);
+                Assert.NotNull(panel);
+
+                for (var i = 0; i < 8; i++)
+                    Wheel(panel, -15);
+                var afterSmallSteps = panel.VerticalOffset;
+
+                panel.SetVerticalOffset(0);
+                Wheel(panel, -120);
+
+                Assert.Equal(panel.ItemHeight * 3, panel.VerticalOffset, precision: 6);
+                Assert.Equal(panel.VerticalOffset, afterSmallSteps, precision: 6);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    private static void Wheel(UIElement element, int delta)
+        => element.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, delta)
+        {
+            RoutedEvent = UIElement.MouseWheelEvent
+        });
+
+    [Fact]
     public void GalleryPanel_KeepsEveryTileThroughScrollingAndListChanges()
     {
         RunOnSta(() =>

@@ -190,7 +190,7 @@ public partial class ReferenceBoardWindow : Window
         if ((Keyboard.Modifiers & ModifierKeys.Control) != ModifierKeys.Control)
             return;
 
-        var delta = e.Delta > 0 ? 0.08 : -0.08;
+        var delta = 0.08 * e.Delta / Mouse.MouseWheelDeltaForOneLine;
         ZoomSlider.Value = Math.Clamp(ZoomSlider.Value + delta, ZoomSlider.Minimum, ZoomSlider.Maximum);
         e.Handled = true;
     }

@@ -2,6 +2,7 @@ using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace Images.Controls;
@@ -246,6 +247,9 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel, IScrollInfo
     public void LineDown() => SetVerticalOffset(VerticalOffset + ItemHeight);
     public void LineLeft() { }
     public void LineRight() { }
+    // ScrollViewer calls these once per wheel message whatever its size, so a fine wheel or a
+    // touchpad would scroll three rows per tiny step. OnMouseWheel scales by the distance first;
+    // these stay as the fallback for a wheel over the viewer outside the panel.
     public void MouseWheelUp() => SetVerticalOffset(VerticalOffset - ItemHeight * 3);
     public void MouseWheelDown() => SetVerticalOffset(VerticalOffset + ItemHeight * 3);
     public void MouseWheelLeft() { }
@@ -255,6 +259,16 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel, IScrollInfo
     public void PageLeft() { }
     public void PageRight() { }
     public void SetHorizontalOffset(double offset) { }
+
+    protected override void OnMouseWheel(MouseWheelEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        if (e.Handled || e.Delta == 0 || ScrollOwner is null) return;
+
+        // One notch (120) still scrolls three rows.
+        SetVerticalOffset(VerticalOffset - ItemHeight * 3 * e.Delta / Mouse.MouseWheelDeltaForOneLine);
+        e.Handled = true;
+    }
 
     public void SetVerticalOffset(double offset)
     {

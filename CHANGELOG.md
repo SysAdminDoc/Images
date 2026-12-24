@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Precision mouse wheels and touchpads zoom, pan and scroll smoothly now. Each scroll step moves in proportion to how far you actually scrolled, instead of counting every tiny step as a full notch. That covers the viewer, Shift+wheel panning, the gallery and the reference board's Ctrl+wheel zoom.
 - The Content Credentials badge says Invalid when a photo was changed after signing or its signature is broken, Revoked when the signing certificate was revoked, and "Signed, signer not on a trust list" when nobody vouches for the signer. It used to say Signed for all three. Inspection also works with c2patool 0.29, which refused the settings file earlier builds wrote, and a c2patool older than 0.27.6 isn't run.
 - HEIC, HEIF and AVIF photos open and get thumbnails through the Windows codec when it's installed. The bundled decoder only steps in for 10-bit and 12-bit files or when Windows can't read one, which keeps a crafted HEIC in a folder away from a known flaw in it, and an ordinary photo is no longer decoded twice.
 - Grouping faces in a folder of crowd photos no longer stalls. Images groups the first 2,000 faces it finds and logs how many it left out.

@@ -24,6 +24,31 @@ public sealed class ZoomPanImageTests
     }
 
     [Fact]
+    public void Wheel_EightSmallStepsZoomLikeOneNotch()
+    {
+        RunOnSta(() =>
+        {
+            var fine = new ZoomPanImage { Source = MakeBitmap() };
+            var notched = new ZoomPanImage { Source = MakeBitmap() };
+            Arrange(fine, 400, 300);
+            Arrange(notched, 400, 300);
+
+            for (var i = 0; i < 8; i++)
+                Wheel(fine, 15);
+            Wheel(notched, 120);
+
+            Assert.Equal(1.15, notched.GetViewState().Scale, precision: 6);
+            Assert.Equal(notched.GetViewState().Scale, fine.GetViewState().Scale, precision: 6);
+        });
+    }
+
+    private static void Wheel(UIElement element, int delta)
+        => element.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, delta)
+        {
+            RoutedEvent = UIElement.MouseWheelEvent
+        });
+
+    [Fact]
     public void ClearingStaticBitmap_ClearsSkiaPresenter()
     {
         RunOnSta(() =>
