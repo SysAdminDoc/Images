@@ -947,6 +947,14 @@ public static class Strings
     public static string SettingsFollowExplorerSortDescription => Get(nameof(SettingsFollowExplorerSortDescription));
     public static string SettingsFollowExplorerSortOnStatus => Get(nameof(SettingsFollowExplorerSortOnStatus));
     public static string SettingsFollowExplorerSortOffStatus => Get(nameof(SettingsFollowExplorerSortOffStatus));
+    public static string SettingsReuseWindowTitle => Get(nameof(SettingsReuseWindowTitle));
+    public static string SettingsReuseWindowDescription => Get(nameof(SettingsReuseWindowDescription));
+    public static string SettingsReuseWindowOnStatus => Get(nameof(SettingsReuseWindowOnStatus));
+    public static string SettingsReuseWindowOffStatus => Get(nameof(SettingsReuseWindowOffStatus));
+    public static string SettingsWheelNavigationTitle => Get(nameof(SettingsWheelNavigationTitle));
+    public static string SettingsWheelNavigationDescription => Get(nameof(SettingsWheelNavigationDescription));
+    public static string SettingsWheelNavigationOnStatus => Get(nameof(SettingsWheelNavigationOnStatus));
+    public static string SettingsWheelNavigationOffStatus => Get(nameof(SettingsWheelNavigationOffStatus));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string SmartRuleKind => Get(nameof(SmartRuleKind));
     public static string SmartRuleKindScreenshots => Get(nameof(SmartRuleKindScreenshots));

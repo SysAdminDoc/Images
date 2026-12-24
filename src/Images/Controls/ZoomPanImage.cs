@@ -112,6 +112,37 @@ public sealed class ZoomPanImage : ContentControl
     public event EventHandler? ViewChanged;
     public event EventHandler<SwipeDirection>? SwipeNavigate;
 
+    public static readonly DependencyProperty WheelNavigatesProperty = DependencyProperty.Register(
+        nameof(WheelNavigates), typeof(bool), typeof(ZoomPanImage), new PropertyMetadata(false));
+
+    /// <summary>When true, the plain wheel runs the next and previous commands and Ctrl with the wheel zooms.</summary>
+    public bool WheelNavigates
+    {
+        get => (bool)GetValue(WheelNavigatesProperty);
+        set => SetValue(WheelNavigatesProperty, value);
+    }
+
+    public static readonly DependencyProperty WheelNextCommandProperty = DependencyProperty.Register(
+        nameof(WheelNextCommand), typeof(ICommand), typeof(ZoomPanImage), new PropertyMetadata(null));
+
+    public ICommand? WheelNextCommand
+    {
+        get => (ICommand?)GetValue(WheelNextCommandProperty);
+        set => SetValue(WheelNextCommandProperty, value);
+    }
+
+    public static readonly DependencyProperty WheelPreviousCommandProperty = DependencyProperty.Register(
+        nameof(WheelPreviousCommand), typeof(ICommand), typeof(ZoomPanImage), new PropertyMetadata(null));
+
+    public ICommand? WheelPreviousCommand
+    {
+        get => (ICommand?)GetValue(WheelPreviousCommandProperty);
+        set => SetValue(WheelPreviousCommandProperty, value);
+    }
+
+    // Wheel distance not yet turned into a step, so a touchpad's small deltas add up to one.
+    private double _wheelStepRemainder;
+
     public static readonly DependencyProperty SourceProperty = DependencyProperty.Register(
         nameof(Source), typeof(ImageSource), typeof(ZoomPanImage),
         new PropertyMetadata(null, (d, e) => ((ZoomPanImage)d).OnSourceChanged((ImageSource?)e.NewValue)));
@@ -782,6 +813,23 @@ public sealed class ZoomPanImage : ContentControl
             _translate.X += 80 * notches;
             QueueTileRefresh();
             RaiseViewChanged();
+            e.Handled = true;
+            return;
+        }
+
+        if (WheelNavigates && (Keyboard.Modifiers & ModifierKeys.Control) == 0)
+        {
+            // Turning the wheel toward you goes to the next picture, as in Windows Photo Viewer.
+            _wheelStepRemainder += notches;
+            while (Math.Abs(_wheelStepRemainder) >= 1)
+            {
+                var next = _wheelStepRemainder < 0;
+                _wheelStepRemainder += next ? 1 : -1;
+                var command = next ? WheelNextCommand : WheelPreviousCommand;
+                if (command?.CanExecute(null) == true)
+                    command.Execute(null);
+            }
+
             e.Handled = true;
             return;
         }

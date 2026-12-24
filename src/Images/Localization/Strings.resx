@@ -2967,6 +2967,30 @@ Details written to:
   <data name="SettingsFollowExplorerSortOffStatus" xml:space="preserve">
     <value>Pictures opened from File Explorer will use the sort you picked.</value>
   </data>
+  <data name="SettingsReuseWindowTitle" xml:space="preserve">
+    <value>Open pictures in the same window</value>
+  </data>
+  <data name="SettingsReuseWindowDescription" xml:space="preserve">
+    <value>Opening another picture from File Explorer shows it in the window that's already open instead of starting a new one.</value>
+  </data>
+  <data name="SettingsReuseWindowOnStatus" xml:space="preserve">
+    <value>Pictures you open will show in the open window.</value>
+  </data>
+  <data name="SettingsReuseWindowOffStatus" xml:space="preserve">
+    <value>Each picture you open will get its own window.</value>
+  </data>
+  <data name="SettingsWheelNavigationTitle" xml:space="preserve">
+    <value>Mouse wheel changes pictures</value>
+  </data>
+  <data name="SettingsWheelNavigationDescription" xml:space="preserve">
+    <value>Scroll to go to the next or previous picture. Hold Ctrl while scrolling to zoom.</value>
+  </data>
+  <data name="SettingsWheelNavigationOnStatus" xml:space="preserve">
+    <value>The mouse wheel now changes pictures, and Ctrl with the wheel zooms.</value>
+  </data>
+  <data name="SettingsWheelNavigationOffStatus" xml:space="preserve">
+    <value>The mouse wheel zooms again.</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

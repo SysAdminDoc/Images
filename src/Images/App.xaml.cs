@@ -12,6 +12,7 @@ public partial class App : Application
 {
     private readonly Microsoft.Extensions.Logging.ILogger _log = Log.For<App>();
     private CatalogWatchService? _catalogWatch;
+    private SingleInstanceService? _singleInstance;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -77,6 +78,18 @@ public partial class App : Application
         {
             var exitCode = SafetyCli.Run(e.Args);
             Shutdown(exitCode);
+            return;
+        }
+
+        // With window reuse on, one file goes to the window that's already open, and this launch ends.
+        // Peek, the CLI verbs and listen mode never get here with a single plain path.
+        if (e.Args.Length == 1 &&
+            TryResolveArgPath(e.Args[0], out var handOffPath) &&
+            SettingsService.Instance.GetBool(Keys.ReuseWindow, false) &&
+            SingleInstanceService.TryHandOff(handOffPath))
+        {
+            LaunchTiming.Log(_log, "handed-off-to-open-window");
+            Shutdown(0);
             return;
         }
 
@@ -179,6 +192,7 @@ public partial class App : Application
         Exit += (_, _) =>
         {
             _catalogWatch?.Dispose();
+            _singleInstance?.Dispose();
             Log.Shutdown();
         };
 
@@ -251,6 +265,10 @@ public partial class App : Application
 
         window.Show();
         LaunchTiming.Log(_log, "main-window-shown");
+
+        // Always answer, so turning reuse on in Settings works without a restart.
+        if (!uiaBackground)
+            _singleInstance = SingleInstanceService.Listen(path => window.Dispatcher.InvokeAsync(() => window.OpenHandedOffPath(path)).Task);
 
         _ = Task.Run(EmailShareService.PruneOldDrafts);
         _ = Task.Run(() => NetworkEgressService.LoadPersistedEntries());

@@ -44,6 +44,41 @@ public sealed class ZoomPanImageTests
         });
     }
 
+    // Wheel navigation is a setting, so a test covers the step and that zoom is left alone.
+    [Fact]
+    public void WheelNavigation_StepsPicturesOncePerNotchAndLeavesZoomAlone()
+    {
+        RunOnSta(() =>
+        {
+            var next = new CountingCommand();
+            var previous = new CountingCommand();
+            var control = new ZoomPanImage
+            {
+                Source = MakeBitmap(),
+                WheelNavigates = true,
+                WheelNextCommand = next,
+                WheelPreviousCommand = previous
+            };
+            Arrange(control, 400, 300);
+
+            Wheel(control, -120);
+            for (var i = 0; i < 8; i++)
+                Wheel(control, 15);
+
+            Assert.Equal(1, next.Count);
+            Assert.Equal(1, previous.Count);
+            Assert.Equal(1.0, control.GetViewState().Scale, precision: 6);
+        });
+    }
+
+    private sealed class CountingCommand : ICommand
+    {
+        public int Count { get; private set; }
+        public event EventHandler? CanExecuteChanged { add { } remove { } }
+        public bool CanExecute(object? parameter) => true;
+        public void Execute(object? parameter) => Count++;
+    }
+
     private static void Wheel(UIElement element, int delta)
         => element.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, delta)
         {

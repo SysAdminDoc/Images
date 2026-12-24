@@ -457,6 +457,19 @@ public partial class MainWindow : Window
 
     public void OpenPathList(IReadOnlyList<string> paths) => Vm.OpenFileList(paths);
 
+    /// <summary>Shows a file another launch handed over and brings this window forward.</summary>
+    internal bool OpenHandedOffPath(string path)
+    {
+        if (Vm.IsPeekMode || !App.TryResolveArgPath(path, out var resolved))
+            return false;
+
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+        Activate();
+        OpenPath(resolved);
+        return true;
+    }
+
     /// <summary>
     /// V20-31: start listen mode on the specified loopback TCP port.
     /// Called by App.xaml.cs when the launch argv contains <c>--listen &lt;port&gt;</c>.

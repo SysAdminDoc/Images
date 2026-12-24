@@ -553,6 +553,9 @@
 
                 <ctl:ZoomPanImage x:Name="Canvas"
                                    Source="{Binding CurrentImage}"
+                                   WheelNavigates="{Binding WheelNavigation}"
+                                   WheelNextCommand="{Binding NextCommand}"
+                                   WheelPreviousCommand="{Binding PrevCommand}"
                                    Drawing="{Binding CurrentDrawing}"
                                    AnalysisOverlaySource="{Binding PhotoCullingOverlay}"
                                    GainMapOverlaySource="{Binding GainMapOverlay}"

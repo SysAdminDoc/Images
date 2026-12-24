@@ -3865,6 +3865,20 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     /// Uses the sort of the Explorer window a file was opened from. The saved sort stays as it is,
     /// and picking a sort here still replaces this one.
     /// </summary>
+    private bool? _wheelNavigation;
+
+    /// <summary>When on, the wheel steps through the folder and Ctrl with the wheel zooms.</summary>
+    public bool WheelNavigation
+    {
+        get => _wheelNavigation ??= _settings.GetBool(Keys.WheelNavigation, false);
+        private set
+        {
+            if (_wheelNavigation == value) return;
+            _wheelNavigation = value;
+            Raise(nameof(WheelNavigation));
+        }
+    }
+
     public void FollowExplorerSort(DirectorySortMode mode)
     {
         if (_nav.SetSortMode(mode))
@@ -8729,6 +8743,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         // Turning pairing on or off rescans the folder, and the list-changed handler updates the view.
         _nav.SetPairRawAndJpeg(_settings.GetBool(Keys.PairRawAndJpeg, false));
         _nav.StopAtEnds = _settings.GetBool(Keys.StopAtEnds, false);
+        WheelNavigation = _settings.GetBool(Keys.WheelNavigation, false);
 
         // Color management is a decode-time transform. When it changes, drop preloaded neighbors
         // (decoded under the old mode) and re-decode the current image so the toggle applies now.

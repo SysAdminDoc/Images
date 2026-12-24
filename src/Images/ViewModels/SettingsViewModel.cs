@@ -274,6 +274,32 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool ReuseWindow
+    {
+        get => _settings.GetBool(Keys.ReuseWindow, false);
+        set
+        {
+            _settings.SetBool(Keys.ReuseWindow, value);
+            Raise(nameof(ReuseWindow));
+            SetStatus(
+                value ? Strings.SettingsReuseWindowOnStatus : Strings.SettingsReuseWindowOffStatus,
+                SettingsStatusToneKind.Success);
+        }
+    }
+
+    public bool WheelNavigation
+    {
+        get => _settings.GetBool(Keys.WheelNavigation, false);
+        set
+        {
+            _settings.SetBool(Keys.WheelNavigation, value);
+            Raise(nameof(WheelNavigation));
+            SetStatus(
+                value ? Strings.SettingsWheelNavigationOnStatus : Strings.SettingsWheelNavigationOffStatus,
+                SettingsStatusToneKind.Success);
+        }
+    }
+
     public bool FollowExplorerSort
     {
         get => _settings.GetBool(Keys.FollowExplorerSort, true);
@@ -869,6 +895,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Raise(nameof(RestoreLastSession));
         Raise(nameof(FollowExplorerSort));
         Raise(nameof(ColorManagedDisplay));
+        Raise(nameof(ReuseWindow));
+        Raise(nameof(WheelNavigation));
         Raise(nameof(FilmstripVisibleOnStartup));
         Raise(nameof(MetadataHudVisibleOnStartup));
         Raise(nameof(SelectedWritebackBackupMode));
