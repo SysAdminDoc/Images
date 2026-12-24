@@ -392,6 +392,25 @@ public sealed class FolderPreviewControllerTests
         Dispatcher.PushFrame(frame);
     }
 
+    [Fact]
+    public void Refresh_LargeFolder_ReplacesTheListInOneNotification()
+    {
+        // V140-21: adding tiles one by one raised 20,000 changes, and the strip redid its work for each.
+        RunOnSta(() =>
+        {
+            using var controller = new FolderPreviewController(Dispatcher.CurrentDispatcher, isDisposed: () => true);
+            var files = Enumerable.Range(0, 20_000).Select(i => $@"C:\photos\IMG_{i:D5}.jpg").ToArray();
+            var notifications = 0;
+            controller.Items.CollectionChanged += (_, _) => notifications++;
+
+            controller.Refresh(files, currentIndex: 3);
+
+            Assert.Equal(20_000, controller.Items.Count);
+            Assert.Equal(1, notifications);
+            Assert.True(controller.Items[3].IsCurrent);
+        });
+    }
+
     private static void RunOnSta(Action action)
     {
         Exception? exception = null;

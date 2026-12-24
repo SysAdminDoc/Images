@@ -287,6 +287,34 @@ public sealed class ImageExportServiceTests
         Assert.True(File.GetLastWriteTimeUtc(source) > previousWriteTime);
     }
 
+    [Fact]
+    public void Overwrite_WhenCanceled_LeavesTheFileAlone()
+    {
+        // V140-21: crop and rotate save on a worker thread and can be stopped before the swap.
+        using var temp = TestDirectory.Create();
+        var source = Path.Combine(temp.Path, "source.png");
+        var bitmap = BitmapSource.Create(2, 3, 96, 96, PixelFormats.Bgra32, null, new byte[2 * 3 * 4], 8);
+        bitmap.Freeze();
+        ImageExportService.Save(bitmap, source);
+        var before = File.ReadAllBytes(source);
+        var operations = new[]
+        {
+            new EditOperation(
+                "rotate-test",
+                "rotate",
+                DateTimeOffset.UtcNow,
+                Enabled: true,
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["degrees"] = "90" },
+                "Rotate test")
+        };
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+
+        Assert.ThrowsAny<OperationCanceledException>(() => ImageExportService.Overwrite(source, operations, allowLosslessJpegTrim: false, cancel.Token));
+
+        Assert.Equal(before, File.ReadAllBytes(source));
+    }
+
     [Theory]
     [InlineData(".jpg", true)]
     [InlineData(".png", true)]

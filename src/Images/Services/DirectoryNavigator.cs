@@ -30,6 +30,13 @@ public sealed class DirectoryNavigator : IDisposable
     private readonly LinkedList<string> _forwardStack = new();
     private bool _navigatingHistory;
 
+    // Bumped by every read of the folder on the UI thread, so a background read that started
+    // earlier is dropped instead of putting back a list the user has already moved past.
+    private int _scanGeneration;
+    private bool _disposed;
+
+    private sealed record FolderScan(List<string> Files, Dictionary<string, string> Pairs);
+
     // With pairing on, a RAW file and a JPEG that share a folder and a stem are one entry. The list
     // holds the file on screen, and this maps it to the other one.
     private Dictionary<string, string> _pairCompanions = new(StringComparer.OrdinalIgnoreCase);
@@ -349,7 +356,7 @@ public sealed class DirectoryNavigator : IDisposable
 
         SortMode = mode;
         var keep = CurrentPath;
-        SortFiles(_files);
+        SortFiles(_files, SortMode);
         RestoreCurrentPathOrClamp(keep);
         ListChanged?.Invoke(this, EventArgs.Empty);
         return true;
@@ -509,13 +516,18 @@ public sealed class DirectoryNavigator : IDisposable
     private bool Rescan(string folder)
     {
         _folder = folder;
+        _scanGeneration++;
+        return ApplyScan(Scan(folder, SortMode, PairRawAndJpeg));
+    }
+
+    /// <summary>
+    /// Lists, sorts and pairs a folder without touching any state, so it can run on any thread.
+    /// Null when the folder could not be read.
+    /// </summary>
+    private FolderScan? Scan(string folder, DirectorySortMode mode, bool pair)
+    {
         if (!Directory.Exists(folder))
-        {
-            _files = new List<string>();
-            _pairCompanions = new(StringComparer.OrdinalIgnoreCase);
-            CurrentIndex = -1;
-            return true;
-        }
+            return new FolderScan(new List<string>(), new(StringComparer.OrdinalIgnoreCase));
 
         List<string> found;
         try
@@ -529,14 +541,66 @@ public sealed class DirectoryNavigator : IDisposable
         // still signals ListChanged so the UI can re-evaluate (it may show "no image").
         catch (Exception ex) when (ex is UnauthorizedAccessException or DirectoryNotFoundException or IOException or System.Security.SecurityException)
         {
-            return false;
+            return null;
         }
 
-        SortFiles(found);
-        _pairCompanions = PairRawAndJpeg ? CollapsePairs(found) : new(StringComparer.OrdinalIgnoreCase);
-        _files = found;
+        SortFiles(found, mode);
+        return new FolderScan(found, pair ? CollapsePairs(found) : new(StringComparer.OrdinalIgnoreCase));
+    }
+
+    private bool ApplyScan(FolderScan? scan)
+    {
+        if (scan is null) return false;
+        _files = scan.Files;
+        _pairCompanions = scan.Pairs;
         CurrentIndex = ClampIndex(CurrentIndex);
         return true;
+    }
+
+    /// <summary>
+    /// Reads the folder on a worker thread after an outside change, so a big or networked folder
+    /// never stalls the window. Only the swap of the finished list runs on the UI thread.
+    /// </summary>
+    private void RefreshInBackground()
+    {
+        if (_folder is null || _disposed) return;
+
+        var folder = _folder;
+        var mode = SortMode;
+        var pair = PairRawAndJpeg;
+        var generation = ++_scanGeneration;
+        Task.Run(() => Scan(folder, mode, pair)).ContinueWith(task =>
+        {
+            var scan = task.IsCompletedSuccessfully ? task.Result : null;
+            if (task.Exception is { } failure)
+                _log.LogWarning(failure.GetBaseException(), "Background rescan of {Folder} failed", folder);
+            try
+            {
+                _dispatcher.BeginInvoke(new Action(() => ApplyBackgroundScan(folder, mode, pair, generation, scan)));
+            }
+            catch (InvalidOperationException)
+            {
+                // Dispatcher is shutting down; nobody is left to show the list.
+            }
+        }, TaskScheduler.Default);
+    }
+
+    private void ApplyBackgroundScan(string folder, DirectorySortMode mode, bool pair, int generation, FolderScan? scan)
+    {
+        if (_disposed || generation != _scanGeneration || !string.Equals(folder, _folder, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        // The sort order or pairing changed while the folder was being read: read it again with the new ones.
+        if (mode != SortMode || pair != PairRawAndJpeg)
+        {
+            RefreshInBackground();
+            return;
+        }
+
+        var keep = CurrentPath;
+        if (ApplyScan(scan))
+            RestoreCurrentPathOrClamp(keep);
+        RaiseListChanged();
     }
 
     private string? FindSiblingFolder(bool forward)
@@ -573,22 +637,22 @@ public sealed class DirectoryNavigator : IDisposable
         return null;
     }
 
-    private void SortFiles(List<string> files)
+    private static void SortFiles(List<string> files, DirectorySortMode mode)
     {
         // Date/size modes read file metadata to compare. Doing that inside the comparator stats each
         // file O(log n) times (~60k stats for a 5000-file folder, seconds of stall on a network
         // share). Stat once up front (Schwartzian transform) and sort against the cached values.
-        if (IsMetadataSortMode(SortMode))
+        if (IsMetadataSortMode(mode))
         {
             var stats = new Dictionary<string, FileStat>(files.Count, StringComparer.OrdinalIgnoreCase);
             foreach (var file in files)
                 if (!stats.ContainsKey(file))
                     stats[file] = ReadFileStat(file);
-            files.Sort((a, b) => CompareByMetadata(a, b, SortMode, stats));
+            files.Sort((a, b) => CompareByMetadata(a, b, mode, stats));
             return;
         }
 
-        files.Sort(CompareByActiveMode);
+        files.Sort((a, b) => CompareByMode(a, b, mode));
     }
 
     private static bool IsMetadataSortMode(DirectorySortMode mode) => mode
@@ -630,8 +694,6 @@ public sealed class DirectoryNavigator : IDisposable
 
     private static IEnumerable<string> DefaultEnumerateFiles(string folder)
         => Directory.EnumerateFiles(folder, "*.*", SearchOption.TopDirectoryOnly);
-
-    private int CompareByActiveMode(string a, string b) => CompareByMode(a, b, SortMode);
 
     private static int CompareByMode(string a, string b, DirectorySortMode mode)
     {
@@ -806,7 +868,7 @@ public sealed class DirectoryNavigator : IDisposable
             _reattachWatcher = false;
             AttachWatcher(_folder);
         }
-        Refresh();
+        RefreshInBackground();
     }
 
     [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
@@ -839,6 +901,7 @@ public sealed class DirectoryNavigator : IDisposable
 
     public void Dispose()
     {
+        _disposed = true;
         DetachWatcher();
         if (_watchDebounce is not null)
         {

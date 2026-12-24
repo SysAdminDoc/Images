@@ -221,6 +221,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         RotateCcwCommand = new RelayCommand(() => Rotate(-90), () => CanUseDisplayImageCommands);
         Rotate180Command = new RelayCommand(() => Rotate(180), () => CanUseDisplayImageCommands);
         ApplyRotationToFileCommand = new AsyncRelayCommand(ApplyRotationToFileAsync, () => CanApplyRotationToFile);
+        CancelWritebackCommand = new RelayCommand(CancelWriteback, () => CanCancelWriteback);
         ToggleInspectorCommand = new RelayCommand(() => IsInspectorMode = !IsInspectorMode, () => CanUseInspector);
         ToggleSelectionModeCommand = new RelayCommand(() => IsSelectionMode = !IsSelectionMode, () => CanUseSelection);
         CopySelectionCommand = new RelayCommand(CopyCanvasSelection, () => CanCopySelection);
@@ -4327,6 +4328,36 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand RotateCcwCommand { get; }
     public ICommand Rotate180Command { get; }
     public ICommand ApplyRotationToFileCommand { get; }
+    public ICommand CancelWritebackCommand { get; }
+
+    // Crop and rotate save on a worker thread. Until the new file replaces the old one, the
+    // status chip offers Cancel.
+    private CancellationTokenSource? _writebackCts;
+    public bool CanCancelWriteback => _writebackCts is { IsCancellationRequested: false };
+
+    private CancellationToken BeginWriteback()
+    {
+        _writebackCts?.Dispose();
+        _writebackCts = new CancellationTokenSource();
+        Raise(nameof(CanCancelWriteback));
+        CommandManager.InvalidateRequerySuggested();
+        return _writebackCts.Token;
+    }
+
+    private void EndWriteback()
+    {
+        if (_writebackCts is null) return;
+        _writebackCts.Dispose();
+        _writebackCts = null;
+        Raise(nameof(CanCancelWriteback));
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    private void CancelWriteback()
+    {
+        _writebackCts?.Cancel();
+        Raise(nameof(CanCancelWriteback));
+    }
     public ICommand ToggleInspectorCommand { get; }
     public ICommand ToggleSelectionModeCommand { get; }
     public ICommand CopySelectionCommand { get; }
@@ -6004,11 +6035,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             .ToList();
 
         BeginOperationStatus(Strings.MainOpApplyingRotation, $"Overwriting {Path.GetFileName(path)}.");
+        var cancel = BeginWriteback();
         try
         {
             await YieldForOperationStatusAsync();
             var backupPath = await Task.Run(() => WritebackGuardService.EnsureBackup(path, _settings));
-            ImageExportService.Overwrite(path, operations, allowLosslessJpegTrim);
+            await Task.Run(() => ImageExportService.Overwrite(path, operations, allowLosslessJpegTrim, cancel));
+            EndWriteback();
             _recoveryCenter.RecordWriteback(
                 path,
                 Strings.MainRotationWriteback,
@@ -6033,12 +6066,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             Toast(ex.Message);
         }
+        catch (OperationCanceledException)
+        {
+            Toast(Strings.MainToastRotationCanceled);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or ImageMagick.MagickException)
         {
             ReportOperationFailure(ex, "Apply rotation to file", Strings.MainToastRotationFailed);
         }
         finally
         {
+            EndWriteback();
             EndOperationStatus();
         }
     }
@@ -6919,11 +6957,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             .ToList();
 
         BeginOperationStatus(Strings.MainOpApplyingCrop, $"Overwriting {Path.GetFileName(path)}.");
+        var cancel = BeginWriteback();
         try
         {
             await YieldForOperationStatusAsync();
             var backupPath = await Task.Run(() => WritebackGuardService.EnsureBackup(path, _settings));
-            ImageExportService.Overwrite(path, operations, allowLosslessJpegTrim);
+            await Task.Run(() => ImageExportService.Overwrite(path, operations, allowLosslessJpegTrim, cancel));
+            EndWriteback();
             _recoveryCenter.RecordWriteback(
                 path,
                 Strings.MainCropWriteback,
@@ -6951,6 +6991,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             CropStatusText = ex.Message;
             Toast(ex.Message);
         }
+        catch (OperationCanceledException)
+        {
+            CropStatusText = Strings.MainCropCanceledStatus;
+            Toast(Strings.MainToastCropCanceled);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or ImageMagick.MagickException)
         {
             CropStatusText = Strings.MainToastCropFailed;
@@ -6958,6 +7003,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
         finally
         {
+            EndWriteback();
             EndOperationStatus();
         }
     }

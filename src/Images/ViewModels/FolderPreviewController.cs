@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Windows.Media;
@@ -33,7 +32,10 @@ public sealed class FolderPreviewController : IDisposable
         _storeThumbnail = storeThumbnail ?? ((path, page) => ThumbnailCache.Instance.StoreRendered(path, page));
     }
 
-    public ObservableCollection<FolderPreviewItem> Items { get; } = new();
+    public BulkObservableCollection<FolderPreviewItem> Items { get; } = new();
+
+    // Looks a tile up by path without walking a list that can hold tens of thousands of them.
+    private readonly Dictionary<string, FolderPreviewItem> _byPath = new(StringComparer.OrdinalIgnoreCase);
 
     public int ThumbnailFailureCount => _thumbnailFailureCount;
     public bool HasThumbnailFailures => ThumbnailFailureCount > 0;
@@ -58,48 +60,64 @@ public sealed class FolderPreviewController : IDisposable
         previousCts.Cancel();
         _ = DisposeSourceLaterAsync(previousCts);
         _previewCts = new CancellationTokenSource();
-        Items.Clear();
         _currentIndex = currentIndex;
         ResetThumbnailFailures();
-        RaiseStateChanged();
 
         if (files.Count < 2 || currentIndex < 0)
+        {
+            SetItems([]);
+            RaiseStateChanged();
             return;
+        }
 
         var token = _previewCts.Token;
         var count = files.Count;
-
+        var items = new FolderPreviewItem[count];
         for (var index = 0; index < count; index++)
         {
-            var item = new FolderPreviewItem(
+            items[index] = new FolderPreviewItem(
                 files[index],
                 Path.GetFileName(files[index]),
                 index + 1,
                 count,
                 index == currentIndex,
                 isRawJpegPair?.Invoke(files[index]) == true);
+        }
 
-            Items.Add(item);
+        SetItems(items);
+        for (var index = 0; index < count; index++)
+        {
             if (ShouldPreloadThumbnail(count, currentIndex, index))
-                QueueThumbnailLoad(item, generation, token);
+                QueueThumbnailLoad(items[index], generation, token);
         }
 
         RaiseStateChanged();
     }
+
+    private void SetItems(IReadOnlyList<FolderPreviewItem> items)
+    {
+        _byPath.Clear();
+        foreach (var item in items)
+            _byPath.TryAdd(item.Path, item);
+        Items.ReplaceAll(items);
+    }
+
+    private bool Holds(FolderPreviewItem item)
+        => _byPath.TryGetValue(item.Path, out var held) && ReferenceEquals(held, item);
 
     public void Clear()
     {
         _generation++;
         _previewCts.Cancel();
         _currentIndex = -1;
-        Items.Clear();
+        SetItems([]);
         ResetThumbnailFailures();
         RaiseStateChanged();
     }
 
     public void EnsureThumbnail(FolderPreviewItem? item)
     {
-        if (_isDisposed() || item is null || !Items.Contains(item)) return;
+        if (_isDisposed() || item is null || !Holds(item)) return;
         QueueThumbnailLoad(item, _generation, _previewCts.Token);
     }
 
@@ -128,7 +146,7 @@ public sealed class FolderPreviewController : IDisposable
     }
 
     private FolderPreviewItem? FindItem(string path)
-        => Items.FirstOrDefault(item => string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase));
+        => _byPath.GetValueOrDefault(path);
 
     public ImageSource? ThumbnailFor(string path) => FindItem(path)?.Thumbnail;
 
@@ -218,7 +236,7 @@ public sealed class FolderPreviewController : IDisposable
                 _ = _uiDispatcher.InvokeAsync(() =>
                 {
                     if (_isDisposed() || token.IsCancellationRequested || generation != _generation) return;
-                    if (!Items.Contains(item)) return;
+                    if (!Holds(item)) return;
 
                     ForgetThumbnailFailure(item);
                     if (thumbnail is null)
@@ -252,7 +270,7 @@ public sealed class FolderPreviewController : IDisposable
         _ = _uiDispatcher.InvokeAsync(() =>
         {
             if (_isDisposed() || token.IsCancellationRequested || generation != _generation) return;
-            if (!Items.Contains(item)) return;
+            if (!Holds(item)) return;
 
             if (!item.MarkThumbnailFailed()) return;
             _thumbnailFailureCount++;

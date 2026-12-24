@@ -606,6 +606,89 @@ public sealed class DirectoryNavigatorTests
             throw new Xunit.Sdk.XunitException(failure.ToString());
     }
 
+    [Fact]
+    public void ExternalChange_ReadsTheFolderOffTheDispatcherAndKeepsItResponsive()
+    {
+        // V140-21: the second listing waits for a dispatcher callback queued while it runs, which can
+        // only run when the folder is read on another thread. Every dispatcher operation is timed too.
+        using var temp = TestDirectory.Create();
+        using var quiet = TestDirectory.Create();
+        var first = temp.WriteFile("p00000.jpg");
+        var names = Enumerable.Range(0, 20_000).Select(i => Path.Combine(temp.Path, $"p{i:D5}.jpg")).ToList();
+        var added = Path.Combine(temp.Path, "p20000.jpg");
+        var watchers = new List<ErrorRaisingWatcher>();
+        Exception? failure = null;
+
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+                var listings = 0;
+                var answeredWhileReading = false;
+                using var nav = new DirectoryNavigator(_ =>
+                {
+                    if (Interlocked.Increment(ref listings) == 1)
+                        return names;
+                    var answered = new ManualResetEventSlim();
+                    dispatcher.BeginInvoke(new Action(answered.Set));
+                    answeredWhileReading = answered.Wait(TimeSpan.FromSeconds(5));
+                    return names.Append(added);
+                }, _ =>
+                {
+                    var watcher = new ErrorRaisingWatcher(quiet.Path);
+                    watchers.Add(watcher);
+                    return watcher;
+                });
+                Assert.True(nav.Open(first));
+
+                var longest = TimeSpan.Zero;
+                var running = new System.Diagnostics.Stopwatch();
+                dispatcher.Hooks.OperationStarted += (_, _) => running.Restart();
+                dispatcher.Hooks.OperationCompleted += (_, _) =>
+                {
+                    if (running.Elapsed > longest) longest = running.Elapsed;
+                };
+                var changed = false;
+                nav.ListChanged += (_, _) => changed = true;
+
+                watchers[0].Fail(new InternalBufferOverflowException());
+                PumpUntil(() => changed, TimeSpan.FromSeconds(15));
+
+                Assert.True(answeredWhileReading);
+                Assert.Equal(20_001, nav.Count);
+                Assert.Equal(first, nav.CurrentPath);
+                Assert.True(longest < TimeSpan.FromMilliseconds(50), $"The longest dispatcher operation took {longest.TotalMilliseconds:F0} ms.");
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        foreach (var watcher in watchers) watcher.Dispose();
+
+        if (failure is not null)
+            throw new Xunit.Sdk.XunitException(failure.ToString());
+    }
+
+    private static void PumpUntil(Func<bool> done, TimeSpan timeout)
+    {
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(10) };
+        timer.Tick += (_, _) =>
+        {
+            if (!done() && clock.Elapsed < timeout) return;
+            timer.Stop();
+            frame.Continue = false;
+        };
+        timer.Start();
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
+    }
+
     private static void PumpDispatcher(TimeSpan duration)
     {
         var frame = new System.Windows.Threading.DispatcherFrame();

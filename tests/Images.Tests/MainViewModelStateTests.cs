@@ -1674,6 +1674,30 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
+    public void ApplyRotationToFile_CanBeCanceledBeforeTheSwap()
+    {
+        // V140-21: the save runs on a worker thread, and the status chip's Cancel stops it before the file changes.
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var path = WritePng(temp.Path, "photo.png");
+            var before = File.ReadAllBytes(path);
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+            viewModel.OpenFile(path);
+            viewModel.RotateCwCommand.Execute(null);
+
+            viewModel.ApplyRotationToFileCommand.Execute(null);
+            Assert.True(viewModel.CanCancelWriteback);
+            viewModel.CancelWritebackCommand.Execute(null);
+            PumpUntil(() => !viewModel.IsOperationBusy, timeoutSeconds: 30);
+
+            Assert.False(viewModel.CanCancelWriteback);
+            Assert.Equal(Images.Localization.Strings.MainToastRotationCanceled, viewModel.ToastMessage);
+            Assert.Equal(before, File.ReadAllBytes(path));
+        });
+    }
+
+    [Fact]
     public void FileThatAnEditWouldFlatten_OffersNoEditsInPlace()
     {
         RunOnSta(() =>

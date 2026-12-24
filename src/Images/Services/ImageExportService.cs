@@ -287,21 +287,27 @@ public static class ImageExportService
     internal static string Overwrite(
         string sourcePath,
         IReadOnlyList<EditOperation> operations,
-        bool allowLosslessJpegTrim)
+        bool allowLosslessJpegTrim,
+        CancellationToken cancellationToken = default)
         => Overwrite(
             sourcePath,
             operations,
             jpegTranRuntime: null,
             jpegTranProcessRunner: null,
-            allowLosslessJpegTrim);
+            allowLosslessJpegTrim,
+            cancellationToken);
 
+    /// <param name="cancellationToken">Checked up to the moment the new file replaces the old one;
+    /// a cancel after that is too late and the write finishes.</param>
     internal static string Overwrite(
         string sourcePath,
         IReadOnlyList<EditOperation> operations,
         JpegTranRuntimeStatus? jpegTranRuntime,
         JpegTranProcessRunner? jpegTranProcessRunner,
-        bool allowLosslessJpegTrim = false)
+        bool allowLosslessJpegTrim = false,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(sourcePath))
             throw new ArgumentException("A source image path is required.", nameof(sourcePath));
 
@@ -317,7 +323,7 @@ public static class ImageExportService
         var layout = InPlaceImageFile.Inspect(normalizedSourcePath);
         if (layout != FrameLayout.Single)
         {
-            OverwriteEveryFrame(normalizedSourcePath, layout, operations);
+            OverwriteEveryFrame(normalizedSourcePath, layout, operations, cancellationToken);
             return normalizedSourcePath;
         }
 
@@ -332,7 +338,8 @@ public static class ImageExportService
                 header,
                 jpegTranRuntime ?? JpegTranRuntime.Inspect(),
                 jpegTranProcessRunner,
-                allowLosslessJpegTrim);
+                allowLosslessJpegTrim,
+                cancellationToken);
         }
 
         if (losslessJpegTransform.Attempted)
@@ -353,6 +360,7 @@ public static class ImageExportService
         PrepareForWrite(image, format.Value, isLosslessWebP ? 100u : 92u, regions);
         InPlaceImageFile.KeepCompression([image]);
 
+        cancellationToken.ThrowIfCancellationRequested();
         WriteAtomically(normalizedSourcePath, image);
         XmpRegions.MoveInSidecar(normalizedSourcePath, regions, sourceOrientation);
         File.SetLastWriteTimeUtc(normalizedSourcePath, DateTime.UtcNow);
@@ -365,7 +373,7 @@ public static class ImageExportService
     /// same into one longer frame, which plays the same.) Pages can differ in size, so only
     /// turning whole pages is safe there.
     /// </summary>
-    private static void OverwriteEveryFrame(string path, FrameLayout layout, IReadOnlyList<EditOperation> operations)
+    private static void OverwriteEveryFrame(string path, FrameLayout layout, IReadOnlyList<EditOperation> operations, CancellationToken cancellationToken)
     {
         var reason = operations.Any(operation => operation.Enabled && !TurnsWholePicture(operation))
             ? InPlaceImageFile.GetCropBlockReason(path, layout)
@@ -390,6 +398,7 @@ public static class ImageExportService
             OptimizeGif(frames);
 
         InPlaceImageFile.KeepCompression(frames);
+        cancellationToken.ThrowIfCancellationRequested();
         WriteAtomically(path, stream => InPlaceImageFile.Write(frames, stream));
         File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
         XmpRegions.MoveInSidecar(path, firstFrame, sourceOrientation: 0);
@@ -420,7 +429,8 @@ public static class ImageExportService
         MagickImage header,
         JpegTranRuntimeStatus jpegTranRuntime,
         JpegTranProcessRunner? jpegTranProcessRunner,
-        bool allowLosslessJpegTrim)
+        bool allowLosslessJpegTrim,
+        CancellationToken cancellationToken)
     {
         var enabledOperations = operations.Where(operation => operation.Enabled).ToList();
         if (enabledOperations.Count != 1)
@@ -442,7 +452,8 @@ public static class ImageExportService
                     (int)header.Height,
                     jpegTranRuntime,
                     jpegTranProcessRunner,
-                    allowTrim: allowLosslessJpegTrim),
+                    allowTrim: allowLosslessJpegTrim,
+                    cancellationToken: cancellationToken),
             "crop" => JpegTranWriteResult.NotAttempted("Crop operation parameters are not valid for lossless JPEG writeback."),
             "rotate" when TryReadLosslessRotation(operation, out var rotation) =>
                 JpegTranTransformService.TryApplyExactRotation(
@@ -452,7 +463,8 @@ public static class ImageExportService
                     (int)header.Height,
                     jpegTranRuntime,
                     jpegTranProcessRunner,
-                    allowTrim: allowLosslessJpegTrim),
+                    allowTrim: allowLosslessJpegTrim,
+                    cancellationToken: cancellationToken),
             "rotate" => JpegTranWriteResult.NotAttempted("Rotate operation parameters are not valid for lossless JPEG writeback."),
             _ => JpegTranWriteResult.NotAttempted("Lossless JPEG writeback currently supports crop and right-angle rotate operations only.")
         };

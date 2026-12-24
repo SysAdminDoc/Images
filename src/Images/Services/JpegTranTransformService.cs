@@ -52,7 +52,8 @@ internal static class JpegTranTransformService
         int imageHeight,
         JpegTranRuntimeStatus runtime,
         JpegTranProcessRunner? processRunner = null,
-        bool allowTrim = false)
+        bool allowTrim = false,
+        CancellationToken cancellationToken = default)
     {
         var normalizedSourcePath = Path.GetFullPath(sourcePath);
         if (!JpegExtensions.Contains(Path.GetExtension(normalizedSourcePath)))
@@ -105,6 +106,7 @@ internal static class JpegTranTransformService
             if (!FinishJpegOutput(outputPath, crop.Width, crop.Height, turnedUpright: false, regions, out var validationError))
                 return JpegTranWriteResult.Failed($"JPEG crop failed: {validationError}");
 
+            cancellationToken.ThrowIfCancellationRequested();
             ReplaceAtomically(outputPath, normalizedSourcePath, backupPath);
             return JpegTranWriteResult.AppliedResult(
                 plan.RequiresTrimConfirmation
@@ -147,7 +149,8 @@ internal static class JpegTranTransformService
         int imageHeight,
         JpegTranRuntimeStatus runtime,
         JpegTranProcessRunner? processRunner = null,
-        bool allowTrim = false)
+        bool allowTrim = false,
+        CancellationToken cancellationToken = default)
     {
         var normalizedSourcePath = Path.GetFullPath(sourcePath);
         if (!JpegExtensions.Contains(Path.GetExtension(normalizedSourcePath)))
@@ -207,6 +210,7 @@ internal static class JpegTranTransformService
             if (!FinishJpegOutput(outputPath, expectedSize.Width, expectedSize.Height, turnedUpright: true, regions, out var validationError))
                 return JpegTranWriteResult.Failed($"JPEG rotation failed: {validationError}");
 
+            cancellationToken.ThrowIfCancellationRequested();
             ReplaceAtomically(outputPath, normalizedSourcePath, backupPath);
             return JpegTranWriteResult.AppliedResult(
                 plan.RequiresTrimConfirmation
