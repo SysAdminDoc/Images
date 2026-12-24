@@ -57,6 +57,42 @@
                 </Style>
             </Style.Resources>
         </Style>
+
+        <!-- One editable metadata field: its name, a text box or a list, and a hint or a problem under it. -->
+        <DataTemplate x:Key="MetadataFieldRowTemplate">
+            <StackPanel Margin="0,0,0,8">
+                <TextBlock Text="{Binding Label}"
+                           Style="{StaticResource MetaLabel}"
+                           Margin="0,0,0,4" />
+                <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
+                         AcceptsReturn="{Binding IsMultiline}"
+                         TextWrapping="Wrap"
+                         MaxHeight="120"
+                         VerticalScrollBarVisibility="Auto"
+                         Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}"
+                         AutomationProperties.Name="{Binding Label}"
+                         AutomationProperties.HelpText="{Binding Hint}" />
+                <ComboBox ItemsSource="{Binding Choices}"
+                          DisplayMemberPath="Label"
+                          SelectedValuePath="Value"
+                          SelectedValue="{Binding Value}"
+                          Visibility="{Binding IsChoice, Converter={StaticResource BoolToVis}}"
+                          AutomationProperties.Name="{Binding Label}" />
+                <TextBlock Text="{Binding Hint}"
+                           Style="{StaticResource Text.Hint}"
+                           TextWrapping="Wrap"
+                           Margin="0,4,0,0"
+                           Visibility="{Binding Hint, Converter={StaticResource BoolToVis}}" />
+                <TextBlock Text="{Binding Error}"
+                           Style="{StaticResource Text.Hint}"
+                           Foreground="{DynamicResource RedBrush}"
+                           TextWrapping="Wrap"
+                           Margin="0,4,0,0"
+                           AutomationProperties.LiveSetting="Polite"
+                           a11y:LiveRegionBehavior.AnnounceChanges="True"
+                           Visibility="{Binding Error, Converter={StaticResource BoolToVis}}" />
+            </StackPanel>
+        </DataTemplate>
     </Window.Resources>
 
     <!-- Tab goes rail, context bar, picture, toolbar, details. Each part is a group with its own
@@ -5750,6 +5786,26 @@
                         </ItemsControl>
                     </StackPanel>
 
+                    <!-- The open photo's title, keywords, creator, place and date, saved as they are typed. -->
+                    <Expander x:Name="MetadataDetailsExpander"
+                              Style="{StaticResource InspectorExpander}"
+                              Header="{loc:Loc MetadataDetailsHeader}"
+                              IsExpanded="False"
+                              Margin="0,4,0,0"
+                              Visibility="{Binding HasImage, Converter={StaticResource BoolToVis}}">
+                        <StackPanel DataContext="{Binding MetadataEditor}" Margin="11,10,11,0">
+                            <TextBlock Text="{loc:Loc MetadataDetailsHint}"
+                                       Style="{StaticResource Text.Hint}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,0,8" />
+                            <ItemsControl x:Name="MetadataDetailFields"
+                                          ItemsSource="{Binding DetailRows}"
+                                          ItemTemplate="{StaticResource MetadataFieldRowTemplate}"
+                                          IsEnabled="{Binding CanEditDetails}"
+                                          AutomationProperties.Name="{loc:Loc MetadataDetailsHeader}" />
+                        </StackPanel>
+                    </Expander>
+
                     <!-- Saved creator, copyright and contact fields, written to one photo or a whole folder. -->
                     <Expander x:Name="MetadataTemplatesExpander"
                               Style="{StaticResource InspectorExpander}"
@@ -5782,26 +5838,8 @@
                                      AutomationProperties.Name="{loc:Loc MetadataTemplateName}" />
                             <ItemsControl x:Name="MetadataTemplateFields"
                                           ItemsSource="{Binding TemplateRows}"
-                                          AutomationProperties.Name="{loc:Loc MetadataTemplatesHeader}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Margin="0,0,0,8">
-                                            <TextBlock Text="{Binding Label}"
-                                                       Style="{StaticResource MetaLabel}"
-                                                       Margin="0,0,0,4" />
-                                            <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
-                                                     Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}"
-                                                     AutomationProperties.Name="{Binding Label}" />
-                                            <ComboBox ItemsSource="{Binding Choices}"
-                                                      DisplayMemberPath="Label"
-                                                      SelectedValuePath="Value"
-                                                      SelectedValue="{Binding Value}"
-                                                      Visibility="{Binding IsChoice, Converter={StaticResource BoolToVis}}"
-                                                      AutomationProperties.Name="{Binding Label}" />
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                                          ItemTemplate="{StaticResource MetadataFieldRowTemplate}"
+                                          AutomationProperties.Name="{loc:Loc MetadataTemplatesHeader}" />
                             <CheckBox IsChecked="{Binding TemplateReplaceExisting, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                       Content="{loc:Loc MetadataTemplateReplaceExisting}"
                                       Margin="0,0,0,8"

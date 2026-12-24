@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Edit a photo's title, description, keywords, creator, copyright, city, state, country and capture date right in the details panel. Changes save a moment after you stop typing, Lightroom and digiKam read them, and each save can be undone.
 - EXR, HDR and PFM images can now be shown through the ACES 2.0 film look from OpenColorIO, turned on in Settings under General. The status bar says whether a picture used that look or the simple tone curve.
 - WebP files written through the optional cwebp encoder now keep the picture's colour profile. When an optional encoder can't start because the Microsoft Visual C++ runtime is missing, export now names that runtime. The encoder bundle now carries the licence text of every library each encoder contains, and the codec report lists every encoder.
 - Whole-slide images (Aperio, Hamamatsu, Leica, MIRAX, Philips, Sakura, Ventana) can be opened as an opt-in Lab Pack: turn on Settings, Advanced, Open whole-slide images, and stage OpenSlide with scripts/Prepare-OpenSlideBundle.ps1. Slides are read tile by tile in the thumbnail decoder's separate process, so a bad slide can't take the viewer down.

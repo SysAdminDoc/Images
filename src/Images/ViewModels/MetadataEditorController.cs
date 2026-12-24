@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Images.Localization;
 using Images.Services;
 using Microsoft.Extensions.Logging;
@@ -17,6 +19,7 @@ public sealed class MetadataFieldRow : ObservableObject
 {
     private readonly Action<MetadataFieldRow>? _changed;
     private string _value = "";
+    private string _error = "";
 
     public MetadataFieldRow(MetadataField field, Action<MetadataFieldRow>? changed = null)
     {
@@ -42,6 +45,18 @@ public sealed class MetadataFieldRow : ObservableObject
 
     public bool IsText => !IsChoice;
 
+    /// <summary>A description runs over several lines.</summary>
+    public bool IsMultiline => Field == MetadataField.Description;
+
+    public string Hint => MetadataFields.Hint(Field);
+
+    /// <summary>Why the value can't be saved, or empty.</summary>
+    public string Error
+    {
+        get => _error;
+        internal set => Set(ref _error, value ?? "");
+    }
+
     public string Value
     {
         get => _value;
@@ -56,18 +71,23 @@ public sealed class MetadataFieldRow : ObservableObject
     internal void Load(string value)
     {
         _value = value;
+        Error = "";
         Raise(nameof(Value));
     }
 }
 
 /// <summary>
-/// The metadata templates of the details panel: pick or fill in a template, save it, and apply it
-/// to the open photo or to every photo of the folder. Writes run off the UI thread and each apply
-/// is one Undo step.
+/// The metadata editors of the details panel. The details of the open photo save themselves a
+/// moment after typing stops, as renaming does. A template is picked or filled in, saved, and
+/// applied to the open photo or to every photo of the folder. Reads and writes run off the UI
+/// thread, one at a time, and each save or apply is one Undo step.
 /// </summary>
-public sealed class MetadataEditorController : ObservableObject
+public sealed class MetadataEditorController : ObservableObject, IDisposable
 {
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(MetadataEditorController));
+
+    /// <summary>As long as the rename box waits.</summary>
+    internal static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(600);
 
     private readonly MetadataTemplateService _templates;
     private readonly MetadataWriteService _writer;
@@ -80,6 +100,14 @@ public sealed class MetadataEditorController : ObservableObject
     private string _templateName = "";
     private bool _templateReplaceExisting;
     private bool _isWriting;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly DispatcherTimer _saveTimer;
+    private readonly Dictionary<MetadataField, string> _pending = [];
+    private string? _pendingPath;
+    private string? _detailsPath;
+    private bool _isDetailsLoading;
+    private int _detailsGeneration;
+    private bool _disposed;
 
     /// <param name="beforeWrite">Runs on the UI thread before files change.</param>
     /// <param name="afterWrite">Runs on the UI thread after files changed or were put back.</param>
@@ -90,7 +118,8 @@ public sealed class MetadataEditorController : ObservableObject
         Func<IReadOnlyList<string>> folderPaths,
         Action<string, Action?> toast,
         Action<IReadOnlyCollection<string>>? beforeWrite = null,
-        Action<IReadOnlyCollection<string>>? afterWrite = null)
+        Action<IReadOnlyCollection<string>>? afterWrite = null,
+        TimeSpan? saveDelay = null)
     {
         _templates = templates ?? throw new ArgumentNullException(nameof(templates));
         _writer = writer ?? throw new ArgumentNullException(nameof(writer));
@@ -104,6 +133,11 @@ public sealed class MetadataEditorController : ObservableObject
             Templates.Add(template);
         foreach (var field in MetadataTemplateService.TemplateFields)
             TemplateRows.Add(new MetadataFieldRow(field));
+        foreach (var field in MetadataFields.DetailFields)
+            DetailRows.Add(new MetadataFieldRow(field, OnDetailEdited));
+
+        _saveTimer = new DispatcherTimer { Interval = saveDelay ?? SaveDelay };
+        _saveTimer.Tick += (_, _) => _ = SaveDetailsAsync();
 
         SaveTemplateCommand = new RelayCommand(SaveTemplate);
         DeleteTemplateCommand = new RelayCommand(DeleteTemplate, () => SelectedTemplate is not null);
@@ -118,6 +152,22 @@ public sealed class MetadataEditorController : ObservableObject
     public ObservableCollection<MetadataTemplate> Templates { get; } = new();
 
     public ObservableCollection<MetadataFieldRow> TemplateRows { get; } = new();
+
+    /// <summary>The fields of the open photo.</summary>
+    public ObservableCollection<MetadataFieldRow> DetailRows { get; } = new();
+
+    /// <summary>True while the open photo's fields are read. The fields can't be edited then.</summary>
+    public bool IsDetailsLoading
+    {
+        get => _isDetailsLoading;
+        private set
+        {
+            if (Set(ref _isDetailsLoading, value))
+                Raise(nameof(CanEditDetails));
+        }
+    }
+
+    public bool CanEditDetails => _detailsPath is not null && !IsDetailsLoading;
 
     public ICommand SaveTemplateCommand { get; }
 
@@ -233,6 +283,8 @@ public sealed class MetadataEditorController : ObservableObject
             template = template with { Name = Strings.MetadataTemplatesHeader };
 
         IsWriting = true;
+        await SaveDetailsAsync();
+        await _gate.WaitAsync();
         _beforeWrite(paths);
         MetadataBatchResult? result = null;
         try
@@ -246,12 +298,14 @@ public sealed class MetadataEditorController : ObservableObject
         }
         finally
         {
+            _gate.Release();
             IsWriting = false;
             _afterWrite(paths);
         }
 
         if (result is not null)
             ReportApplied(template, result);
+        await ReloadDetailsOfAsync(paths);
     }
 
     private void ReportApplied(MetadataTemplate template, MetadataBatchResult result)
@@ -279,6 +333,8 @@ public sealed class MetadataEditorController : ObservableObject
     internal async Task UndoAsync(string batchId, IReadOnlyCollection<string> paths)
     {
         IsWriting = true;
+        await SaveDetailsAsync();
+        await _gate.WaitAsync();
         _beforeWrite(paths);
         (int Restored, int Failed) result;
         try
@@ -287,6 +343,7 @@ public sealed class MetadataEditorController : ObservableObject
         }
         finally
         {
+            _gate.Release();
             IsWriting = false;
             _afterWrite(paths);
         }
@@ -294,6 +351,150 @@ public sealed class MetadataEditorController : ObservableObject
         _toast(result.Failed == 0
             ? Strings.Format(nameof(Strings.MetadataWriteUndoneFormat), result.Restored, Plural(result.Restored))
             : Strings.Format(nameof(Strings.MetadataWriteUndoFailedFormat), result.Failed, Plural(result.Failed)), null);
+        await ReloadDetailsOfAsync(paths);
+    }
+
+    /// <summary>
+    /// Shows the fields of the photo at <paramref name="path"/>. Edits not saved yet are saved
+    /// first, to the photo they were made on.
+    /// </summary>
+    public async Task LoadDetailsAsync(string path)
+    {
+        var generation = ++_detailsGeneration;
+        await SaveDetailsAsync();
+        if (generation != _detailsGeneration || _disposed)
+            return;
+
+        _detailsPath = null;
+        IsDetailsLoading = true;
+        foreach (var row in DetailRows)
+            row.Load("");
+
+        Dictionary<MetadataField, string> values;
+        await _gate.WaitAsync();
+        try
+        {
+            values = await Task.Run(() => MetadataWriteService.Read(path));
+        }
+        catch (Exception ex) when (MetadataWriteService.IsWriteFailure(ex) || ex is InvalidOperationException)
+        {
+            Log.LogDebug(ex, "Could not read the details of a {Extension} file", Path.GetExtension(path));
+            values = [];
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        if (generation != _detailsGeneration || _disposed)
+            return;
+
+        foreach (var row in DetailRows)
+            row.Load(MetadataFields.Display(row.Field, values.GetValueOrDefault(row.Field, "")));
+        _detailsPath = path;
+        IsDetailsLoading = false;
+        Raise(nameof(CanEditDetails));
+    }
+
+    /// <summary>Empties the fields when no photo is open. Edits not saved yet are saved first.</summary>
+    public void ClearDetails()
+    {
+        _ = SaveDetailsAsync();
+        _detailsGeneration++;
+        _detailsPath = null;
+        IsDetailsLoading = false;
+        foreach (var row in DetailRows)
+            row.Load("");
+        Raise(nameof(CanEditDetails));
+    }
+
+    private void OnDetailEdited(MetadataFieldRow row)
+    {
+        if (_detailsPath is null || IsDetailsLoading)
+            return;
+
+        if (!MetadataFields.IsValid(row.Field, row.Value))
+        {
+            row.Error = Strings.MetadataFieldCaptureDateInvalid;
+            _pending.Remove(row.Field);
+            return;
+        }
+
+        row.Error = "";
+        if (_pending.Count == 0)
+            _pendingPath = _detailsPath;
+        _pending[row.Field] = row.Value;
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
+
+    /// <summary>Saves the edits made since the last save, as one Undo step.</summary>
+    internal async Task SaveDetailsAsync()
+    {
+        _saveTimer.Stop();
+        if (_pendingPath is not { } path || _pending.Count == 0)
+            return;
+
+        var changes = new Dictionary<MetadataField, string>(_pending);
+        _pending.Clear();
+        _pendingPath = null;
+        var batchId = Guid.NewGuid().ToString("N");
+        IReadOnlyCollection<string> paths = [path];
+
+        await _gate.WaitAsync();
+        _beforeWrite(paths);
+        MetadataWriteResult? result = null;
+        try
+        {
+            result = await Task.Run(() => _writer.Write(path, changes, Strings.MetadataDetailsRecoveryTitle, batchId));
+        }
+        catch (Exception ex) when (MetadataWriteService.IsWriteFailure(ex) || ex is InvalidOperationException)
+        {
+            Log.LogWarning(ex, "Saving the details of a {Extension} file failed", Path.GetExtension(path));
+            _toast(Strings.Format(nameof(Strings.MetadataWriteFailedFormat), 1, Plural(1), ex.Message), null);
+        }
+        finally
+        {
+            _gate.Release();
+            _afterWrite(paths);
+        }
+
+        if (result is { Changed: true })
+            _toast(Strings.Format(nameof(Strings.MetadataDetailsSavedFormat), Path.GetFileName(path)), () => _ = UndoAsync(batchId, paths));
+    }
+
+    private async Task ReloadDetailsOfAsync(IReadOnlyCollection<string> paths)
+    {
+        if (_detailsPath is { } shown && paths.Contains(shown, StringComparer.OrdinalIgnoreCase))
+            await LoadDetailsAsync(shown);
+    }
+
+    /// <summary>Saves edits not saved yet before the app closes.</summary>
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+
+        _disposed = true;
+        _saveTimer.Stop();
+        // A save still running finishes on the UI thread, so this can't wait for it.
+        if (_pendingPath is { } path && _pending.Count > 0 && _gate.Wait(0))
+        {
+            try
+            {
+                _writer.Write(path, new Dictionary<MetadataField, string>(_pending), Strings.MetadataDetailsRecoveryTitle, Guid.NewGuid().ToString("N"));
+            }
+            catch (Exception ex) when (MetadataWriteService.IsWriteFailure(ex) || ex is InvalidOperationException)
+            {
+                Log.LogWarning(ex, "Saving the details on close failed");
+            }
+            finally
+            {
+                _gate.Release();
+            }
+        }
+
+        _pending.Clear();
     }
 
     private static string Plural(int count) => count == 1 ? "" : "s";

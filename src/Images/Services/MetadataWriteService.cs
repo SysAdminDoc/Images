@@ -30,6 +30,17 @@ public sealed class MetadataWriteService
 {
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(MetadataWriteService));
 
+    private const ushort DateTimeOriginalTag = 0x9003;
+    private const ushort OffsetTimeOriginalTag = 0x9011;
+
+    // EXIF's own copies of three fields, kept in step when the photo has them.
+    private static readonly (MetadataField Field, ushort Tag)[] ExifText =
+    [
+        (MetadataField.Description, 0x010E),
+        (MetadataField.Creator, 0x013B),
+        (MetadataField.Copyright, 0x8298)
+    ];
+
     private readonly RecoveryCenterService _recoveryCenter;
     private readonly Func<string, string?> _backup;
 
@@ -114,6 +125,10 @@ public sealed class MetadataWriteService
     /// </summary>
     public MetadataWriteResult Write(string path, IReadOnlyDictionary<MetadataField, string> changes, string title, string batchId)
     {
+        // A photo deleted or renamed since the edit must not get a sidecar of its own.
+        if (!File.Exists(path))
+            throw new FileNotFoundException(Strings.Format(nameof(Strings.MetadataWriteMissingFormat), Path.GetFileName(path)), path);
+
         var target = TargetFor(path);
         if (File.Exists(target) && File.GetAttributes(target).HasFlag(FileAttributes.ReadOnly))
             throw new UnauthorizedAccessException(Strings.Format(nameof(Strings.MetadataWriteReadOnlyFormat), Path.GetFileName(target)));
@@ -173,6 +188,7 @@ public sealed class MetadataWriteService
                 changed = JpegMetadataSegments.RewriteMetadata(
                     source,
                     destination,
+                    exif => EditExif(exif, changes),
                     packet => EditPacket(packet, changes),
                     block => IptcRecords.Apply(block, changes));
             }
@@ -188,6 +204,49 @@ public sealed class MetadataWriteService
         {
             if (File.Exists(temporaryPath))
                 File.Delete(temporaryPath);
+        }
+    }
+
+    /// <summary>
+    /// The capture date goes in EXIF, where cameras put it and where Images and most viewers read
+    /// it. Description, creator and copyright are changed there only when EXIF already has them.
+    /// </summary>
+    private static byte[]? EditExif(byte[]? exif, IReadOnlyDictionary<MetadataField, string> changes)
+    {
+        var edits = new List<(ExifDirectory, ushort, ExifValue?)>();
+        foreach (var (field, raw) in changes)
+        {
+            var value = MetadataFields.Normalize(field, raw);
+            if (field == MetadataField.CaptureDate)
+            {
+                string? dateTime = null;
+                string? offset = null;
+                if (CaptureDateText.TryParse(value, out var date))
+                    (dateTime, offset) = date.ToExif();
+                edits.Add((ExifDirectory.Details, DateTimeOriginalTag, dateTime is null ? null : ExifValue.Text(dateTime)));
+                edits.Add((ExifDirectory.Details, OffsetTimeOriginalTag, offset is null ? null : ExifValue.Text(offset)));
+            }
+            else if (Array.FindIndex(ExifText, text => text.Field == field) is var index and >= 0 &&
+                     ExifDirectoryEditor.Read(exif, ExifDirectory.Main, ExifText[index].Tag) is not null)
+            {
+                edits.Add((ExifDirectory.Main, ExifText[index].Tag, value.Length == 0 ? null : ExifValue.Text(value)));
+            }
+        }
+
+        return edits.Count == 0 ? exif : ExifDirectoryEditor.Apply(exif, edits);
+    }
+
+    private static void ReadExif(byte[]? exif, Dictionary<MetadataField, string> values)
+    {
+        var taken = ExifDirectoryEditor.Read(exif, ExifDirectory.Details, DateTimeOriginalTag)?.AsText();
+        var offset = ExifDirectoryEditor.Read(exif, ExifDirectory.Details, OffsetTimeOriginalTag)?.AsText();
+        if (CaptureDateText.TryParse($"{taken} {offset}", out var date))
+            values[MetadataField.CaptureDate] = date.ToXmp();
+
+        foreach (var (field, tag) in ExifText)
+        {
+            if (ExifDirectoryEditor.Read(exif, ExifDirectory.Main, tag)?.AsText() is { Length: > 0 } text)
+                values.TryAdd(field, MetadataFields.Normalize(field, text));
         }
     }
 
@@ -234,12 +293,13 @@ public sealed class MetadataWriteService
             if (!File.Exists(path) || SupportedImageFormats.RequiresGhostscript(path) || BackgroundDecodePolicy.GetHeldType(path) is not null)
                 return [];
 
+            byte[]? exif = null;
             byte[]? packet;
             byte[]? block;
             if (WritesEmbedded(path))
             {
                 using var stream = MagickSafeReader.OpenSharedRead(path);
-                (packet, block) = JpegMetadataSegments.ReadDescriptive(stream);
+                (exif, packet, block) = JpegMetadataSegments.ReadDescriptive(stream);
             }
             else
             {
@@ -256,6 +316,8 @@ public sealed class MetadataWriteService
                     values[field] = value;
             }
 
+            if (exif is not null)
+                ReadExif(exif, values);
             return values;
         }
         catch (Exception ex) when (IsWriteFailure(ex) || ex is MagickException or InvalidOperationException or EndOfStreamException)

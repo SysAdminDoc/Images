@@ -37,12 +37,13 @@ internal static class JpegMetadataSegments
         public bool Is(byte marker, ReadOnlySpan<byte> header) => Marker == marker && Payload.AsSpan().StartsWith(header);
     }
 
-    /// <summary>The main XMP packet and the IPTC block of the JPEG at the stream's position.</summary>
-    internal static (byte[]? Xmp, byte[]? Iptc) ReadDescriptive(Stream source)
+    /// <summary>The EXIF data (with its "Exif" header), the main XMP packet and the IPTC block of the JPEG at the stream's position.</summary>
+    internal static (byte[]? Exif, byte[]? Xmp, byte[]? Iptc) ReadDescriptive(Stream source)
     {
         var segments = ReadSegmentsBeforePicture(source);
         var resources = segments.Where(segment => segment.Is(App13, Photoshop)).SelectMany(part => part.Payload.Skip(Photoshop.Length)).ToArray();
         return (
+            segments.Find(segment => segment.Is(App1, Exif))?.Payload,
             segments.Find(segment => segment.Is(App1, Xmp))?.Payload[Xmp.Length..],
             EditedMetadata.FindPhotoshopResource(resources, IptcResource));
     }
@@ -179,20 +180,35 @@ internal static class JpegMetadataSegments
     }
 
     /// <summary>
-    /// Writes the JPEG with new descriptive metadata. <paramref name="editXmp"/> gets the main XMP
-    /// packet and <paramref name="editIptc"/> the IPTC block (null when there is none); each returns
-    /// the same array to keep it, or null to leave it out. Every other segment and the picture data
-    /// are copied byte for byte. Returns false, writing nothing, when nothing changed.
+    /// Writes the JPEG with new descriptive metadata. <paramref name="editExif"/> gets the EXIF data
+    /// with its header, <paramref name="editXmp"/> the main XMP packet and <paramref name="editIptc"/>
+    /// the IPTC block (null when there is none); each returns the same array to keep it, or null to
+    /// leave it out. Every other segment and the picture data are copied byte for byte. Returns
+    /// false, writing nothing, when nothing changed.
     /// </summary>
     internal static bool RewriteMetadata(
         Stream source,
         Stream destination,
+        Func<byte[]?, byte[]?>? editExif,
         Func<byte[]?, byte[]?>? editXmp,
         Func<byte[]?, byte[]?>? editIptc)
     {
         var segments = ReadSegmentsBeforePicture(source);
         var original = segments.ToList();
         var multiPicture = segments.FindIndex(segment => segment.Is(App2, "MPF\0"u8));
+
+        if (editExif is not null)
+        {
+            var current = segments.Find(segment => segment.Is(App1, Exif));
+            var edited = editExif(current?.Payload);
+            if (!ReferenceEquals(edited, current?.Payload))
+            {
+                if (edited?.Length > MaxPayloadBytes)
+                    throw new InvalidDataException("The EXIF data is too long for a JPEG segment.");
+                // EXIF goes first, behind JFIF.
+                Put(segments, current, edited is null ? null : new Segment(App1, edited), segments.FindLastIndex(segment => segment.Marker == App0) + 1);
+            }
+        }
 
         if (editXmp is not null)
         {

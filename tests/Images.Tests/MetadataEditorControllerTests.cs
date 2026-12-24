@@ -167,36 +167,185 @@ public sealed class MetadataEditorControllerTests
     }
 
     [Fact]
-    public void MainWindow_TemplatePanel_BindsOnlyToPropertiesTheControllerHas()
+    public void EditingADetail_SavesAfterThePause_WithAToastWhoseUndoPutsTheFileBack()
+    {
+        using var temp = TestDirectory.Create();
+        var path = JpegMetadataSamples.Write(temp.Path, "photo.jpg", 16, 16);
+        var before = File.ReadAllBytes(path);
+        RunOnSta(() =>
+        {
+            var toasts = new List<(string Message, Action? Undo)>();
+            var controller = DetailsController(temp.Path, () => path, toasts);
+            _ = controller.LoadDetailsAsync(path);
+            PumpUntil(() => controller.CanEditDetails);
+            // The camera's date, the way the panel shows it.
+            Assert.Equal("2026-07-04 09:30:00", Detail(controller, MetadataField.CaptureDate).Value);
+            Assert.Equal("A caption", Detail(controller, MetadataField.Description).Value);
+
+            Detail(controller, MetadataField.Title).Value = "Harbor";
+            Detail(controller, MetadataField.Keywords).Value = "harbor, boats";
+            Assert.Equal(before, File.ReadAllBytes(path));
+            PumpUntil(() => toasts.Count == 1);
+
+            Assert.Equal(Strings.Format(nameof(Strings.MetadataDetailsSavedFormat), "photo.jpg"), toasts[0].Message);
+            var values = MetadataWriteService.Read(path);
+            Assert.Equal("Harbor", values[MetadataField.Title]);
+            Assert.Equal("harbor, boats", values[MetadataField.Keywords]);
+
+            toasts[0].Undo!();
+            PumpUntil(() => toasts.Count == 2 && controller.CanEditDetails && Detail(controller, MetadataField.Title).Value == "");
+            Assert.Equal(before, File.ReadAllBytes(path));
+        });
+    }
+
+    [Fact]
+    public void ADateImagesCantRead_IsNotSaved_AndTheFieldSaysWhy()
+    {
+        using var temp = TestDirectory.Create();
+        var path = JpegMetadataSamples.Write(temp.Path, "photo.jpg", 16, 16);
+        var before = File.ReadAllBytes(path);
+        RunOnSta(() =>
+        {
+            var toasts = new List<(string Message, Action? Undo)>();
+            var controller = DetailsController(temp.Path, () => path, toasts);
+            _ = controller.LoadDetailsAsync(path);
+            PumpUntil(() => controller.CanEditDetails);
+            var date = Detail(controller, MetadataField.CaptureDate);
+
+            date.Value = "2026-13-45";
+            Assert.Equal(Strings.MetadataFieldCaptureDateInvalid, date.Error);
+            PumpFor(TimeSpan.FromMilliseconds(400));
+            Assert.Empty(toasts);
+            Assert.Equal(before, File.ReadAllBytes(path));
+
+            date.Value = "2026-07-05 08:00";
+            Assert.Equal("", date.Error);
+            PumpUntil(() => toasts.Count == 1);
+            Assert.Equal("2026-07-05T08:00:00", MetadataWriteService.Read(path)[MetadataField.CaptureDate]);
+        });
+    }
+
+    [Fact]
+    public void OpeningAnotherPhoto_SavesTheEditsToThePhotoTheyWereMadeOn()
+    {
+        using var temp = TestDirectory.Create();
+        var first = JpegMetadataSamples.Write(temp.Path, "first.jpg", 16, 16);
+        var second = JpegMetadataSamples.Write(temp.Path, "second.jpg", 16, 16);
+        RunOnSta(() =>
+        {
+            var current = first;
+            var toasts = new List<(string Message, Action? Undo)>();
+            var controller = DetailsController(temp.Path, () => current, toasts);
+            _ = controller.LoadDetailsAsync(first);
+            PumpUntil(() => controller.CanEditDetails);
+
+            Detail(controller, MetadataField.Title).Value = "First title";
+            current = second;
+            _ = controller.LoadDetailsAsync(second);
+            PumpUntil(() => controller.CanEditDetails && toasts.Count == 1);
+
+            Assert.Equal("First title", MetadataWriteService.Read(first)[MetadataField.Title]);
+            Assert.False(MetadataWriteService.Read(second).ContainsKey(MetadataField.Title));
+            Assert.Equal("", Detail(controller, MetadataField.Title).Value);
+        });
+    }
+
+    [Fact]
+    public void ApplyingATemplateToTheOpenPhoto_ShowsItsNewDetails()
+    {
+        using var temp = TestDirectory.Create();
+        var path = JpegMetadataSamples.Write(temp.Path, "photo.jpg", 16, 16);
+        RunOnSta(() =>
+        {
+            var toasts = new List<(string Message, Action? Undo)>();
+            var controller = DetailsController(temp.Path, () => path, toasts);
+            _ = controller.LoadDetailsAsync(path);
+            PumpUntil(() => controller.CanEditDetails);
+
+            Row(controller, MetadataField.Creator).Value = "Ana Lima";
+            controller.ApplyTemplateToPhotoCommand.Execute(null);
+
+            PumpUntil(() => toasts.Count == 1 && Detail(controller, MetadataField.Creator).Value == "Ana Lima");
+        });
+    }
+
+    [Fact]
+    public void Dispose_SavesEditsStillWaitingForThePause()
+    {
+        using var temp = TestDirectory.Create();
+        var path = JpegMetadataSamples.Write(temp.Path, "photo.jpg", 16, 16);
+        RunOnSta(() =>
+        {
+            var controller = DetailsController(temp.Path, () => path, [], TimeSpan.FromMinutes(1));
+            _ = controller.LoadDetailsAsync(path);
+            PumpUntil(() => controller.CanEditDetails);
+
+            Detail(controller, MetadataField.City).Value = "Portland";
+            controller.Dispose();
+
+            Assert.Equal("Portland", MetadataWriteService.Read(path)[MetadataField.City]);
+        });
+    }
+
+    [Fact]
+    public void MainWindow_MetadataPanels_BindOnlyToPropertiesTheyHave()
     {
         XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
         XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
         var window = XDocument.Load(Path.Combine(ExportEncoderRuntimeTests.RepositoryRoot(), "src", "Images", "MainWindow.xaml"));
-        var expander = window.Descendants(presentation + "Expander").Single(element => (string?)element.Attribute(xaml + "Name") == "MetadataTemplatesExpander");
-        var panel = expander.Elements().Single();
-        Assert.Equal("{Binding MetadataEditor}", (string?)panel.Attribute("DataContext"));
-        Assert.Contains(expander.Ancestors(), element => (string?)element.Attribute(xaml + "Name") == "RightSidePanel");
-
-        string[] commands = ["SaveTemplateCommand", "DeleteTemplateCommand", "ApplyTemplateToPhotoCommand", "ApplyTemplateToFolderCommand"];
         var bound = new List<string>();
-        foreach (var element in panel.DescendantsAndSelf())
+
+        foreach (var name in new[] { "MetadataDetailsExpander", "MetadataTemplatesExpander" })
         {
-            var rowTemplate = element.Ancestors(presentation + "DataTemplate").Any();
+            var expander = window.Descendants(presentation + "Expander").Single(element => (string?)element.Attribute(xaml + "Name") == name);
+            var panel = expander.Elements().Single();
+            Assert.Equal("{Binding MetadataEditor}", (string?)panel.Attribute("DataContext"));
+            Assert.Contains(expander.Ancestors(), element => (string?)element.Attribute(xaml + "Name") == "RightSidePanel");
+            bound.AddRange(CheckBindings(panel.Descendants(), typeof(MetadataEditorController)));
+        }
+
+        var row = window.Descendants(presentation + "DataTemplate").Single(element => (string?)element.Attribute(xaml + "Key") == "MetadataFieldRowTemplate");
+        bound.AddRange(CheckBindings(row.Descendants(), typeof(MetadataFieldRow)));
+
+        string[] expected =
+        [
+            "SaveTemplateCommand", "DeleteTemplateCommand", "ApplyTemplateToPhotoCommand", "ApplyTemplateToFolderCommand",
+            "TemplateRows", "DetailRows", "CanEditDetails", "Value", "Error", "Hint"
+        ];
+        Assert.All(expected, property => Assert.Contains(property, bound));
+    }
+
+    private static List<string> CheckBindings(IEnumerable<XElement> elements, Type owner)
+    {
+        var bound = new List<string>();
+        foreach (var element in elements)
+        {
             foreach (var attribute in element.Attributes().Where(attribute => attribute.Value.StartsWith("{Binding ", StringComparison.Ordinal)))
             {
-                if (element == panel && attribute.Name == "DataContext")
-                    continue;
-
                 var property = attribute.Value["{Binding ".Length..].Split([',', '}', '.'])[0].Trim();
-                var owner = rowTemplate ? typeof(MetadataFieldRow) : typeof(MetadataEditorController);
                 Assert.True(owner.GetProperty(property) is not null, $"{owner.Name} has no {property} for {element.Name.LocalName}.{attribute.Name}");
                 bound.Add(property);
             }
         }
 
-        Assert.All(commands, command => Assert.Contains(command, bound));
-        Assert.Contains("TemplateRows", bound);
+        return bound;
     }
+
+    private static MetadataEditorController DetailsController(
+        string folder,
+        Func<string?> currentPath,
+        List<(string Message, Action? Undo)> toasts,
+        TimeSpan? saveDelay = null)
+        => new(
+            new MetadataTemplateService(Path.Combine(folder, "metadata-templates.json")),
+            JpegMetadataRewriteTests.Writer(folder),
+            currentPath,
+            () => currentPath() is { } path ? [path] : [],
+            (message, undo) => toasts.Add((message, undo)),
+            saveDelay: saveDelay ?? TimeSpan.FromMilliseconds(150));
+
+    private static MetadataFieldRow Detail(MetadataEditorController controller, MetadataField field)
+        => controller.DetailRows.Single(row => row.Field == field);
 
     private static MetadataEditorController Controller(string folder, Func<string?> currentPath, List<string> toasts)
         => new(
@@ -217,16 +366,21 @@ public sealed class MetadataEditorControllerTests
             if (DateTime.UtcNow >= deadline)
                 throw new TimeoutException("Timed out while waiting for dispatcher work.");
 
-            var frame = new DispatcherFrame();
-            var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(10) };
-            timer.Tick += (_, _) =>
-            {
-                timer.Stop();
-                frame.Continue = false;
-            };
-            timer.Start();
-            Dispatcher.PushFrame(frame);
+            PumpFor(TimeSpan.FromMilliseconds(10));
         }
+    }
+
+    private static void PumpFor(TimeSpan interval)
+    {
+        var frame = new DispatcherFrame();
+        var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = interval };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            frame.Continue = false;
+        };
+        timer.Start();
+        Dispatcher.PushFrame(frame);
     }
 
     private static void RunOnSta(Action action)

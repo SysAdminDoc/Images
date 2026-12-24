@@ -42,7 +42,7 @@ public sealed class MetadataWriteServiceTests
         Assert.Equal(50, result.Changed.Count);
         foreach (var path in paths)
         {
-            Assert.Equal(Everything, MetadataWriteService.Read(path));
+            Assert.Equal(Everything, TemplateFieldsOf(MetadataWriteService.Read(path)));
             if (MetadataWriteService.WritesEmbedded(path))
             {
                 Assert.Equal(JpegMetadataRewriteTests.PictureData(before[path]), JpegMetadataRewriteTests.PictureData(File.ReadAllBytes(path)));
@@ -94,7 +94,7 @@ public sealed class MetadataWriteServiceTests
             Assert.Equal(lockedBytes, File.ReadAllBytes(lockedPhoto));
             Assert.Equal(sidecarBytes, File.ReadAllBytes(lockedSidecar));
             Assert.Empty(Directory.GetFiles(photos, ".images-*"));
-            Assert.Equal(Everything, MetadataWriteService.Read(open));
+            Assert.Equal(Everything, TemplateFieldsOf(MetadataWriteService.Read(open)));
             Assert.Single(recovery.ListRestorableBatch(result.BatchId));
         }
         finally
@@ -164,6 +164,10 @@ public sealed class MetadataWriteServiceTests
         Assert.False(File.Exists(fresh + ".xmp"));
         Assert.Equal(sidecar, File.ReadAllText(edited + ".xmp"));
     }
+
+    // The sample JPEGs also have a caption and a capture date, which templates don't write.
+    private static Dictionary<MetadataField, string> TemplateFieldsOf(Dictionary<MetadataField, string> values)
+        => values.Where(value => Everything.ContainsKey(value.Key)).ToDictionary(value => value.Key, value => value.Value);
 
     /// <summary>JPEGs with and without metadata, PNGs and RAW files, in that rotation.</summary>
     internal static List<string> MixedPhotos(string folder, int count)

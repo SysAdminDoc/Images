@@ -3141,8 +3141,23 @@ Details written to:
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>
+  <data name="MetadataFieldTitle" xml:space="preserve">
+    <value>[!! Title !!]</value>
+  </data>
+  <data name="MetadataFieldDescription" xml:space="preserve">
+    <value>[!!! Description !!!]</value>
+  </data>
+  <data name="MetadataFieldKeywords" xml:space="preserve">
+    <value>[!! Keywords !!]</value>
+  </data>
+  <data name="MetadataFieldKeywordsHint" xml:space="preserve">
+    <value>[!!!!!!!! Separate keywords with commas. !!!!!!!!]</value>
+  </data>
   <data name="MetadataFieldCreator" xml:space="preserve">
     <value>[!! Creator !!]</value>
+  </data>
+  <data name="MetadataFieldCreatorHint" xml:space="preserve">
+    <value>[!!!!!!!!!! Separate several names with semicolons. !!!!!!!!!!]</value>
   </data>
   <data name="MetadataFieldCopyright" xml:space="preserve">
     <value>[!!! Copyright !!!]</value>
@@ -3186,6 +3201,24 @@ Details written to:
   <data name="MetadataFieldContactCountry" xml:space="preserve">
     <value>[!!!! Contact country !!!!]</value>
   </data>
+  <data name="MetadataFieldCity" xml:space="preserve">
+    <value>[!! City !!]</value>
+  </data>
+  <data name="MetadataFieldState" xml:space="preserve">
+    <value>[!!!!! State or province !!!!!]</value>
+  </data>
+  <data name="MetadataFieldCountry" xml:space="preserve">
+    <value>[!! Country !!]</value>
+  </data>
+  <data name="MetadataFieldCaptureDate" xml:space="preserve">
+    <value>[!!! Date taken !!!]</value>
+  </data>
+  <data name="MetadataFieldCaptureDateHint" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Year, month, day and time, like 2026-07-04 09:30. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MetadataFieldCaptureDateInvalid" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Images can't read this date. Write it like 2026-07-04 09:30. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataCopyrightUnknown" xml:space="preserve">
     <value>[!! Unknown !!]</value>
   </data>
@@ -3194,6 +3227,18 @@ Details written to:
   </data>
   <data name="MetadataCopyrightPublicDomain" xml:space="preserve">
     <value>[!!!! Public domain !!!!]</value>
+  </data>
+  <data name="MetadataDetailsHeader" xml:space="preserve">
+    <value>[!!! Edit details !!!]</value>
+  </data>
+  <data name="MetadataDetailsHint" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Changes are saved as you type. A JPEG keeps them inside the file; other files get a sidecar beside them. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MetadataDetailsSavedFormat" xml:space="preserve">
+    <value>[!!!!!!! Saved the details of {0}. !!!!!!!]</value>
+  </data>
+  <data name="MetadataDetailsRecoveryTitle" xml:space="preserve">
+    <value>[!!!! Photo details !!!!]</value>
   </data>
   <data name="MetadataTemplatesHeader" xml:space="preserve">
     <value>[!!!!! Metadata templates !!!!!]</value>
@@ -3251,6 +3296,9 @@ Details written to:
   </data>
   <data name="MetadataWriteReadOnlyFormat" xml:space="preserve">
     <value>[!!!!! {0} is read-only. !!!!!]</value>
+  </data>
+  <data name="MetadataWriteMissingFormat" xml:space="preserve">
+    <value>[!!!!!! {0} is no longer there. !!!!!!]</value>
   </data>
   <data name="MetadataWriteFailedFormat" xml:space="preserve">
     <value>[!!!!!!!!! Could not change {0} photo{1}: {2} !!!!!!!!!]</value>

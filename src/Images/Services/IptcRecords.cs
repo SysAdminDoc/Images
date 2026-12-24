@@ -16,6 +16,8 @@ internal static class IptcRecords
     private const byte ApplicationRecord = 2;
     private const byte CodedCharacterSet = 90;
     private const byte RecordVersion = 0;
+    private const byte DateCreated = 55;
+    private const byte TimeCreated = 60;
 
     // ESC % G: the text is UTF-8.
     private static readonly byte[] Utf8Marker = [0x1B, 0x25, 0x47];
@@ -86,12 +88,19 @@ internal static class IptcRecords
         var values = new Dictionary<MetadataField, string>();
         foreach (var info in MetadataFields.All.Where(info => info.IptcDataSet != 0))
         {
-            var items = sets
-                .Where(set => set.Record == ApplicationRecord && set.Number == info.IptcDataSet)
+            List<string> Items(byte number) => sets
+                .Where(set => set.Record == ApplicationRecord && set.Number == number)
                 .Select(set => encoding.GetString(set.Data).TrimEnd('\0').Trim())
                 .Where(text => text.Length > 0)
                 .ToList();
-            var value = MetadataFields.Normalize(info.Field, info.Kind == XmpValueKind.OrderedList ? MetadataFields.JoinList(items) : items.FirstOrDefault());
+
+            var items = Items(info.IptcDataSet);
+            var value = info.Kind switch
+            {
+                XmpValueKind.Date => CaptureDateText.TryFromIptc(items.FirstOrDefault(), Items(TimeCreated).FirstOrDefault(), out var date) ? date.ToXmp() : "",
+                _ when info.IsList => MetadataFields.Normalize(info.Field, MetadataFields.JoinList(info, items)),
+                _ => MetadataFields.Normalize(info.Field, items.FirstOrDefault())
+            };
             if (value.Length > 0)
                 values[info.Field] = value;
         }
@@ -137,16 +146,34 @@ internal static class IptcRecords
 
         foreach (var (info, value) in touched)
         {
-            var at = sets.FindIndex(set => set.Record == ApplicationRecord && set.Number == info.IptcDataSet);
-            sets.RemoveAll(set => set.Record == ApplicationRecord && set.Number == info.IptcDataSet);
+            byte[] numbers = info.Kind == XmpValueKind.Date ? [DateCreated, TimeCreated] : [info.IptcDataSet];
+            var at = sets.FindIndex(set => set.Record == ApplicationRecord && numbers.Contains(set.Number));
+            sets.RemoveAll(set => set.Record == ApplicationRecord && numbers.Contains(set.Number));
             if (at < 0 || at > sets.Count)
                 at = sets.FindLastIndex(set => set.Record <= ApplicationRecord) + 1;
 
-            var items = info.Kind == XmpValueKind.OrderedList ? MetadataFields.SplitList(value) : value.Length == 0 ? [] : [value];
-            sets.InsertRange(at, items.Select(item => new DataSet(ApplicationRecord, info.IptcDataSet, Encoding.UTF8.GetBytes(item))));
+            sets.InsertRange(at, Encode(info, value));
         }
 
         return Serialize(sets);
+    }
+
+    private static IEnumerable<DataSet> Encode(MetadataFieldInfo info, string value)
+    {
+        if (value.Length == 0)
+            return [];
+
+        if (info.Kind == XmpValueKind.Date)
+        {
+            if (!CaptureDateText.TryParse(value, out var date))
+                return [];
+
+            var (day, time) = date.ToIptc();
+            return [new DataSet(ApplicationRecord, DateCreated, Encoding.ASCII.GetBytes(day)), new DataSet(ApplicationRecord, TimeCreated, Encoding.ASCII.GetBytes(time))];
+        }
+
+        var items = info.IsList ? MetadataFields.SplitList(info, value) : [value];
+        return items.Select(item => new DataSet(ApplicationRecord, info.IptcDataSet, Encoding.UTF8.GetBytes(item)));
     }
 
     private static bool DeclaresUtf8(List<DataSet> sets)

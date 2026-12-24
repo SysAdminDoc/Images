@@ -43,7 +43,7 @@ public sealed class MetadataTemplateService
     public IReadOnlyList<MetadataTemplate> Templates => _templates;
 
     /// <summary>The fields a template can hold, in the order the editor shows them.</summary>
-    public static IReadOnlyList<MetadataField> TemplateFields { get; } = MetadataFields.All.Select(info => info.Field).ToList();
+    public static IReadOnlyList<MetadataField> TemplateFields { get; } = MetadataFields.All.Where(info => info.InTemplate).Select(info => info.Field).ToList();
 
     /// <summary>Adds the template, or replaces the one with the same name. Returns the stored copy, or null when it can't be kept.</summary>
     public MetadataTemplate? Save(MetadataTemplate template)

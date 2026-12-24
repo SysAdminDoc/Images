@@ -3276,7 +3276,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<GenerationFact> GenerationRows => _photoMetadata.GenerationRows;
 
-    /// <summary>Metadata templates, written to the open photo or its folder.</summary>
+    /// <summary>The open photo's editable details, and metadata templates written to it or its folder.</summary>
     public MetadataEditorController MetadataEditor => _metadataEditor;
 
     // The watcher would take Images' own write for someone else's edit and reload the picture.
@@ -3517,6 +3517,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         HideGainMapOverlay();
         _photoMetadata.Refresh(path);
+        _ = _metadataEditor.LoadDetailsAsync(path);
     }
 
     public ICommand ToggleGainMapOverlayCommand { get; }
@@ -3581,6 +3582,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         HideGainMapOverlay();
         _photoMetadata.Clear();
+        _metadataEditor.ClearDetails();
     }
 
     // The metadata is read again only once the picture has loaded. Until then the last photo's
@@ -9240,6 +9242,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _nav.ListChanged -= OnDirectoryListChanged;
         _ocrWorkflow.Dispose();
         _photoMetadata.Dispose();
+        _metadataEditor.Dispose();
         _colorAnalysis.Dispose();
         _c2paInspection.Dispose();
         _folderPreview.Dispose();

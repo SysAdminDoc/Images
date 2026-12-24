@@ -13,12 +13,20 @@ internal static class XmpFieldEditor
     private static readonly XNamespace Rdf = MetadataFields.Rdf;
     private static readonly XName ContactInfo = MetadataFields.IptcCore + "CreatorContactInfo";
 
+    // Keyword trees: Lightroom separates levels with '|', digiKam with '/'.
+    private static readonly (XName Name, char Separator)[] KeywordTrees =
+    [
+        ((XNamespace)"http://ns.adobe.com/lightroom/1.0/" + "hierarchicalSubject", '|'),
+        ((XNamespace)"http://www.digikam.org/ns/1.0/" + "TagsList", '/')
+    ];
+
     private static readonly Dictionary<string, string> Prefixes = new(StringComparer.Ordinal)
     {
         [MetadataFields.Dc.NamespaceName] = "dc",
         [MetadataFields.XmpRights.NamespaceName] = "xmpRights",
         [MetadataFields.Photoshop.NamespaceName] = "photoshop",
-        [MetadataFields.IptcCore.NamespaceName] = "Iptc4xmpCore"
+        [MetadataFields.IptcCore.NamespaceName] = "Iptc4xmpCore",
+        [MetadataFields.Exif.NamespaceName] = "exif"
     };
 
     /// <summary>An empty packet. One inside a JPEG is <paramref name="wrapped"/> in the xpacket markers; a sidecar isn't.</summary>
@@ -70,12 +78,20 @@ internal static class XmpFieldEditor
 
             var info = MetadataFields.Info(field);
             changed = true;
+            if (field == MetadataField.Keywords)
+                ForgetKeywords(document, MetadataFields.SplitList(info, current.GetValueOrDefault(field, "")).Except(MetadataFields.SplitList(info, value), StringComparer.OrdinalIgnoreCase).ToList());
             if (info.Kind == XmpValueKind.LanguageAlternative && value.Length > 0 && TrySetAlternative(document, info, value))
                 continue;
 
             var home = Remove(document, info);
+            if (info.Copy is { } copy)
+                home = Remove(document, info with { XmpName = copy }) ?? home;
             if (value.Length > 0)
+            {
                 Add(home ?? FirstDescription(document), info, value);
+                if (info.Copy is { } second)
+                    Add(home ?? FirstDescription(document), info with { XmpName = second }, value);
+            }
         }
 
         if (changed)
@@ -108,6 +124,12 @@ internal static class XmpFieldEditor
 
     private static string? ReadRaw(IReadOnlyList<XElement> descriptions, MetadataFieldInfo info)
     {
+        if (info.Copy is { } copy)
+        {
+            var first = ReadRaw(descriptions, info with { Copy = null });
+            return string.IsNullOrWhiteSpace(first) ? ReadRaw(descriptions, info with { XmpName = copy, Copy = null }) : first;
+        }
+
         if (info.Kind == XmpValueKind.ContactInfo)
         {
             return descriptions.Elements(ContactInfo)
@@ -130,7 +152,7 @@ internal static class XmpFieldEditor
         {
             _ when items.Count == 0 => property.Value,
             XmpValueKind.LanguageAlternative => (DefaultItem(items) ?? items[0]).Value,
-            _ => MetadataFields.JoinList(items.Select(item => item.Value))
+            _ => MetadataFields.JoinList(info, items.Select(item => item.Value))
         };
     }
 
@@ -194,9 +216,9 @@ internal static class XmpFieldEditor
                     new XElement(Rdf + "Alt",
                         new XElement(Rdf + "li", new XAttribute(XNamespace.Xml + "lang", "x-default"), value))));
                 break;
-            case XmpValueKind.OrderedList:
+            case XmpValueKind.OrderedList or XmpValueKind.UnorderedList:
                 description.Add(new XElement(info.XmpName,
-                    new XElement(Rdf + "Seq", MetadataFields.SplitList(value).Select(item => new XElement(Rdf + "li", item)))));
+                    new XElement(Rdf + (info.Kind == XmpValueKind.OrderedList ? "Seq" : "Bag"), MetadataFields.SplitList(info, value).Select(item => new XElement(Rdf + "li", item)))));
                 break;
             case XmpValueKind.ContactInfo:
                 ContactTarget(description).Add(new XElement(info.XmpName, value));
@@ -233,6 +255,28 @@ internal static class XmpFieldEditor
         if (contact.Attribute(Rdf + "parseType") is null)
             contact.Add(new XAttribute(Rdf + "parseType", "Resource"));
         return contact;
+    }
+
+    /// <summary>
+    /// Takes removed keywords out of the keyword trees too, or Lightroom and digiKam would put
+    /// them back from there.
+    /// </summary>
+    private static void ForgetKeywords(XDocument document, IReadOnlyCollection<string> removed)
+    {
+        if (removed.Count == 0)
+            return;
+
+        foreach (var (name, separator) in KeywordTrees)
+        {
+            foreach (var property in Descriptions(document).Elements(name).ToList())
+            {
+                property.Descendants(Rdf + "li")
+                    .Where(item => removed.Contains(item.Value.Split(separator)[^1].Trim(), StringComparer.OrdinalIgnoreCase))
+                    .Remove();
+                if (!property.Descendants(Rdf + "li").Any())
+                    property.Remove();
+            }
+        }
     }
 
     private static void RemoveEmptyContactInfo(XDocument document)
