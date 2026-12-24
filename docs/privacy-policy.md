@@ -59,6 +59,8 @@ All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\I
 | `motion-video/` | Rebuildable temporary media | Extracted embedded motion-photo video; cleared by privacy reset |
 | `c2patool/` | Rebuildable service metadata | Generated no-network settings for the optional C2PA tool; cleared by privacy reset |
 
+Thumbnails are decoded by `Images.DecodeHost.exe`, a helper that runs at low integrity and can write only to `%LOCALAPPDATA%Low\Images\DecodeHost\`. That folder holds the decoders' temporary files; leftovers older than a day are deleted the next time the helper starts.
+
 The confirmed privacy reset clears every registry entry marked for reset. It preserves settings, imported models, smart collections, keyword sets, tag aliases and parent tags, wallpaper, email drafts, writeback backups, and quarantined originals. Original image files outside app data are not removed by this action.
 
 ## Uninstalling
