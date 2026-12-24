@@ -48,7 +48,7 @@ The rest of the app follows the same idea. The image stays central while folder 
 - **See more file types.** Open everyday photos, camera RAW files, layered artwork, HDR media, scientific formats, documents, and comic archives.
 - **Inspect the details that matter.** Read EXIF, ICC and HDR status, dimensions, alpha, histograms, pixel values, and available Content Credentials.
 - **Edit with a way back.** Add resize, levels, HSL, effects, annotations, dodge and burn, red-eye, or clone and heal operations to an XMP-backed history. Save a copy when you are ready.
-- **Clean up a library.** Find exact or similar duplicates, spot broken files and bad extensions, stage imports, manage tags, and restore supported file operations from Recovery Center. Save searches by folder, rating, tag, file type, camera, lens, ISO, map area, color label, or face count as smart collections. Screenshots, receipts and photographed documents sort themselves into albums of their own.
+- **Clean up a library.** Find exact or similar duplicates, spot broken files and bad extensions, stage imports, manage tags, and restore supported file operations from Recovery Center. Save searches by folder, rating, tag, file type, camera, lens, ISO, map area, color label, or face count as smart collections. Screenshots, receipts and photographed documents sort themselves into albums of their own, and you can find a photo by painting its rough colors on a small grid.
 
 ## The workspace
 
