@@ -80,10 +80,13 @@ public sealed class ImageCanvasAutomationTests
             var first = WriteJpeg(temp.Path, "a.jpg", 30, 20, LangAlt("Iptc4xmpCore:AltTextAccessibility", "A red kite over a barn"));
             var second = WriteJpeg(temp.Path, "b.jpg", 40, 25);
             var settings = new SettingsService(Path.Combine(temp.Path, "settings.db"));
-            settings.SetBool(Keys.ConfirmRecycleBinDelete, false);
             using var viewModel = new MainViewModel(
                 settings,
-                recycleBinDelete: new RecycleBinDeleteService(settings, sendToRecycleBin: File.Delete));
+                recycleBinDelete: new RecycleBinDeleteService(sendToRecycleBin: path =>
+                {
+                    File.Delete(path);
+                    return null;
+                }));
             viewModel.OpenFile(first);
             PumpUntil(() => viewModel.ImageAccessibleName == "A red kite over a barn");
 

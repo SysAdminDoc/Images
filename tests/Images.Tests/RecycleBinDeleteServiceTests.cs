@@ -6,57 +6,69 @@ namespace Images.Tests;
 public sealed class RecycleBinDeleteServiceTests
 {
     [Fact]
-    public void Delete_WhenConfirmationDisabled_SendsWithoutShowingDialog()
+    public void Delete_SendsAtOnceAndSaysWhereTheFileWent()
     {
         using var temp = TestDirectory.Create();
         var image = temp.WriteFile("photo.jpg");
-        var settings = CreateSettings(temp);
-        settings.SetBool(Keys.ConfirmRecycleBinDelete, false);
         var deleted = "";
         var service = new RecycleBinDeleteService(
-            settings,
-            sendToRecycleBin: path => deleted = path,
-            confirmRecycleBinMove: (_, _) => throw new InvalidOperationException("Confirmation should be skipped."));
+            sendToRecycleBin: path =>
+            {
+                deleted = path;
+                return @"C:\$Recycle.Bin\S-1-5-21\$RABC123.jpg";
+            });
 
         var result = service.Delete(image);
 
         Assert.Equal(RecycleBinDeleteStatus.Deleted, result.Status);
         Assert.Equal("photo.jpg", result.FileName);
         Assert.Equal(image, deleted);
+        Assert.Equal(@"C:\$Recycle.Bin\S-1-5-21\$RABC123.jpg", result.RecycledPath);
     }
 
     [Fact]
-    public void Delete_WhenUserCancels_DoesNotSendToRecycleBin()
+    public void RecycledFile_CanBePutBackFromTheBinThroughRecoveryCenter()
     {
         using var temp = TestDirectory.Create();
-        var image = temp.WriteFile("photo.jpg");
-        var sent = false;
+        var folder = Directory.CreateDirectory(Path.Combine(temp.Path, "photos")).FullName;
+        var bin = Directory.CreateDirectory(Path.Combine(temp.Path, "bin")).FullName;
+        var image = Path.Combine(folder, "photo.jpg");
+        var bytes = Enumerable.Range(0, 3000).Select(value => (byte)(value * 3)).ToArray();
+        File.WriteAllBytes(image, bytes);
+        var recycled = Path.Combine(bin, "$RABC123.jpg");
+        var info = Path.Combine(bin, "$IABC123.jpg");
+        var recovery = new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery"));
         var service = new RecycleBinDeleteService(
-            CreateSettings(temp),
-            sendToRecycleBin: _ => sent = true,
-            confirmRecycleBinMove: (_, _) => new ConfirmDialog.ConfirmationResult(Confirmed: false, DoNotAskAgain: false));
+            sendToRecycleBin: path =>
+            {
+                File.Move(path, recycled);
+                File.WriteAllText(info, "shell index");
+                return recycled;
+            },
+            recoveryCenter: recovery);
 
         var result = service.Delete(image);
+        var record = recovery.RecordRecycleBin(image, "Sent to Recycle Bin", "test", result.RecycledPath);
 
-        Assert.Equal(RecycleBinDeleteStatus.Canceled, result.Status);
-        Assert.False(sent);
+        Assert.True(record.IsRestorable);
+        Assert.False(File.Exists(image));
+        Assert.Equal(RecoveryRestoreStatus.Restored, recovery.Restore(record.Id).Status);
+        Assert.Equal(bytes, File.ReadAllBytes(image));
+        Assert.False(File.Exists(recycled));
+        Assert.False(File.Exists(info));
     }
 
     [Fact]
-    public void Delete_WhenUserChecksDoNotAskAgain_PersistsPreference()
+    public void RecycledFile_WithoutAKnownBinLocation_StaysAWindowsRecycleBinRestore()
     {
         using var temp = TestDirectory.Create();
         var image = temp.WriteFile("photo.jpg");
-        var settings = CreateSettings(temp);
-        var service = new RecycleBinDeleteService(
-            settings,
-            sendToRecycleBin: _ => { },
-            confirmRecycleBinMove: (_, _) => new ConfirmDialog.ConfirmationResult(Confirmed: true, DoNotAskAgain: true));
+        var recovery = new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery"));
 
-        var result = service.Delete(image);
+        var record = recovery.RecordRecycleBin(image, "Sent to Recycle Bin", "test");
 
-        Assert.Equal(RecycleBinDeleteStatus.Deleted, result.Status);
-        Assert.False(settings.GetBool(Keys.ConfirmRecycleBinDelete, true));
+        Assert.False(record.IsRestorable);
+        Assert.Equal(RecoveryRestoreStatus.NotRestorable, recovery.Restore(record.Id).Status);
     }
 
     [Fact]
@@ -64,10 +76,7 @@ public sealed class RecycleBinDeleteServiceTests
     {
         using var temp = TestDirectory.Create();
         var image = temp.WriteFile("photo.jpg");
-        var service = new RecycleBinDeleteService(
-            CreateSettings(temp),
-            sendToRecycleBin: _ => throw new IOException("locked"),
-            confirmRecycleBinMove: (_, _) => new ConfirmDialog.ConfirmationResult(Confirmed: true, DoNotAskAgain: false));
+        var service = new RecycleBinDeleteService(sendToRecycleBin: _ => throw new IOException("locked"));
 
         var result = service.Delete(image);
 
@@ -80,10 +89,7 @@ public sealed class RecycleBinDeleteServiceTests
     {
         using var temp = TestDirectory.Create();
         var image = temp.WriteFile("photo.jpg");
-        var settings = CreateSettings(temp);
-        settings.SetBool(Keys.ConfirmRecycleBinDelete, false);
         var service = new RecycleBinDeleteService(
-            settings,
             // Simulates the shell error dialog being canceled: the file is not
             // actually deleted.
             sendToRecycleBin: _ => throw new OperationCanceledException());
@@ -98,11 +104,27 @@ public sealed class RecycleBinDeleteServiceTests
     public void Delete_WhenPathIsMissing_ReturnsMissing()
     {
         using var temp = TestDirectory.Create();
-        var service = new RecycleBinDeleteService(CreateSettings(temp));
+        var service = new RecycleBinDeleteService(sendToRecycleBin: _ => throw new InvalidOperationException("Nothing should be sent."));
 
         var result = service.Delete(Path.Combine(temp.Path, "missing.jpg"));
 
         Assert.Equal(RecycleBinDeleteStatus.Missing, result.Status);
+    }
+
+    [Fact]
+    public void Delete_WithoutARecycleBin_PutsTheQuarantineRecordInTheGivenGroup()
+    {
+        using var temp = TestDirectory.Create();
+        var image = temp.WriteFile("photo.jpg");
+        var recovery = new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery"));
+        var service = CreateServiceWithoutRecycleBin(() => Path.Combine(temp.Path, "quarantine"), recovery);
+
+        var result = service.Delete(image, batchId: "batch-1");
+
+        Assert.Equal(RecycleBinDeleteStatus.Quarantined, result.Status);
+        Assert.Equal("batch-1", Assert.Single(recovery.ListRecent()).BatchId);
+        Assert.Equal(1, recovery.RestoreBatch("batch-1").RestoredCount);
+        Assert.True(File.Exists(image));
     }
 
     [Fact]
@@ -115,7 +137,7 @@ public sealed class RecycleBinDeleteServiceTests
         File.WriteAllBytes(image, bytes);
         File.WriteAllText(image + ".xmp", "sidecar");
         var recovery = new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery"));
-        var service = CreateServiceWithoutRecycleBin(temp, () => Path.Combine(temp.Path, "quarantine"), recovery);
+        var service = CreateServiceWithoutRecycleBin(() => Path.Combine(temp.Path, "quarantine"), recovery);
 
         var result = service.Delete(image);
 
@@ -140,7 +162,7 @@ public sealed class RecycleBinDeleteServiceTests
         var image = temp.WriteFile("photo.jpg");
         var blocker = temp.WriteFile("blocker");
         var recovery = new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery"));
-        var service = CreateServiceWithoutRecycleBin(temp, () => quarantineRootIsAFile ? blocker : null, recovery);
+        var service = CreateServiceWithoutRecycleBin(() => quarantineRootIsAFile ? blocker : null, recovery);
 
         var result = service.Delete(image);
 
@@ -160,11 +182,8 @@ public sealed class RecycleBinDeleteServiceTests
         var image = NetworkPath(local);
         Assert.SkipUnless(File.Exists(image), "This account can't open the PC's own drive share.");
         File.SetAttributes(local, FileAttributes.ReadOnly);
-        var settings = CreateSettings(temp);
-        settings.SetBool(Keys.ConfirmRecycleBinDelete, false);
         var recovery = new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery"));
         var service = new RecycleBinDeleteService(
-            settings,
             quarantine: new DuplicateCleanupService(() => Path.Combine(temp.Path, "quarantine")),
             recoveryCenter: recovery);
 
@@ -186,7 +205,6 @@ public sealed class RecycleBinDeleteServiceTests
         Assert.SkipUnless(File.Exists(image), "This account can't open the PC's own drive share.");
         var quarantine = Path.Combine(temp.Path, "quarantine");
         var service = CreateServiceWithoutRecycleBin(
-            temp,
             () => quarantine,
             new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery")));
 
@@ -211,19 +229,10 @@ public sealed class RecycleBinDeleteServiceTests
         => $@"\\localhost\{path[0]}${path[2..]}";
 
     private static RecycleBinDeleteService CreateServiceWithoutRecycleBin(
-        TestDirectory temp,
         Func<string?> quarantineRoot,
         RecoveryCenterService recovery)
-    {
-        var settings = CreateSettings(temp);
-        settings.SetBool(Keys.ConfirmRecycleBinDelete, false);
-        return new RecycleBinDeleteService(
-            settings,
+        => new(
             sendToRecycleBin: path => throw new NoRecycleBinException(path),
             quarantine: new DuplicateCleanupService(quarantineRoot),
             recoveryCenter: recovery);
-    }
-
-    private static SettingsService CreateSettings(TestDirectory temp)
-        => new(Path.Combine(temp.Path, "settings.db"));
 }

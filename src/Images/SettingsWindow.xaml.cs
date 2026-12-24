@@ -19,6 +19,7 @@ public partial class SettingsWindow : Window
             var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
             WindowChrome.ApplyDarkCaption(hwnd);
         };
+        Closed += (_, _) => (DataContext as SettingsViewModel)?.StatusUndo.Expire();
     }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
@@ -59,18 +60,7 @@ public partial class SettingsWindow : Window
         if (dialog.ShowDialog(this) != true)
             return;
 
-        var preview = viewModel.PreviewPortableSettingsImport(dialog.FileName);
-        if (preview is null)
-            return;
-
-        var confirmed = MessageBox.Show(
-            this,
-            SettingsViewModel.BuildPortableSettingsImportPreview(preview),
-            Strings.SettingsTransferPreviewTitle,
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Information,
-            MessageBoxResult.No);
-        if (confirmed == MessageBoxResult.Yes)
+        if (viewModel.PreviewPortableSettingsImport(dialog.FileName) is { } preview)
             viewModel.ApplyPortableSettingsImport(preview);
     }
 }

@@ -470,27 +470,6 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource SettingsCard}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Margin="0,0,18,0">
-                                    <TextBlock Text="{x:Static loc:Strings.SettingsConfirmRecycleBinTitle}"
-                                               Style="{StaticResource Text.Body}"
-                                               FontWeight="SemiBold" />
-                                    <TextBlock Text="{x:Static loc:Strings.SettingsConfirmRecycleBinDescription}"
-                                               Style="{StaticResource Text.Hint}"
-                                               Margin="0,3,0,0"
-                                               TextWrapping="Wrap" />
-                                </StackPanel>
-                                <CheckBox Grid.Column="1"
-                                          VerticalAlignment="Center"
-                                          IsChecked="{Binding ConfirmRecycleBinDeletes}"
-                                          AutomationProperties.Name="{x:Static loc:Strings.SettingsConfirmRecycleBinTitle}" />
-                            </Grid>
-                        </Border>
 
                         <Border Style="{StaticResource SettingsCard}">
                             <StackPanel>
@@ -1140,6 +1119,15 @@
                                VerticalAlignment="Center"
                                AutomationProperties.LiveSetting="Polite"
                                a11y:LiveRegionBehavior.AnnounceChanges="True" />
+                    <Button x:Name="StatusUndoButton"
+                            Style="{StaticResource ChromeButton}"
+                            Command="{Binding StatusUndo.UndoCommand}"
+                            Visibility="{Binding StatusUndo.IsAvailable, Converter={StaticResource BoolToVis}}"
+                            Content="{loc:Loc Undo}"
+                            Padding="12,2"
+                            MinHeight="26"
+                            Margin="12,0,0,0"
+                            VerticalAlignment="Center" />
                 </StackPanel>
             </Border>
 

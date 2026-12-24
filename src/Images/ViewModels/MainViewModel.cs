@@ -33,7 +33,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly NonDestructiveEditService _editStack = new();
     private readonly ImageFileTransferService _fileTransfer = new();
     private readonly RecoveryCenterService _recoveryCenter = new();
-    private readonly Func<LosslessJpegTrimConfirmation, LosslessJpegTrimChoice> _confirmLosslessJpegTrim;
+    private readonly JpegTranRuntimeStatus? _jpegTranRuntime;
+    private readonly JpegTranProcessRunner? _jpegTranProcessRunner;
     private readonly Func<string, string?> _pickFolder;
     private readonly Func<string, WallpaperLayout, string> _setWallpaper;
     private readonly Action<BitmapSource> _copyImageToClipboard;
@@ -94,7 +95,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OcrWorkflowController? ocrWorkflow,
         ExternalEditReloadController? externalEditReload,
         UpdateCheckController? updateCheck,
-        Func<LosslessJpegTrimConfirmation, LosslessJpegTrimChoice>? confirmLosslessJpegTrim = null,
+        JpegTranRuntimeStatus? jpegTranRuntime = null,
+        JpegTranProcessRunner? jpegTranProcessRunner = null,
         Func<string, string?>? pickFolder = null,
         Func<string, WallpaperLayout, string>? setWallpaper = null,
         Action<BitmapSource>? copyImageToClipboard = null,
@@ -111,7 +113,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _commandShortcuts = new CommandShortcutService(_settings);
         _clipboardImport = clipboardImport ?? new ClipboardImportService();
         _nav = navigator ?? new DirectoryNavigator();
-        _recycleBinDelete = recycleBinDelete ?? new RecycleBinDeleteService(_settings);
+        _recycleBinDelete = recycleBinDelete ?? new RecycleBinDeleteService();
         _folderPreview = folderPreview ?? new FolderPreviewController(_uiDispatcher, () => _isDisposed);
         _folderPreview.StateChanged += (_, _) => RaiseFolderPreviewState();
         _photoMetadata = photoMetadata ?? new PhotoMetadataController(_uiDispatcher, () => _isDisposed, () => CurrentPath);
@@ -139,7 +141,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             Toast,
             openTarget: ShellIntegration.OpenShellTarget,
             invalidateCommands: CommandManager.InvalidateRequerySuggested);
-        _confirmLosslessJpegTrim = confirmLosslessJpegTrim ?? ShowLosslessJpegTrimConfirmation;
+        _jpegTranRuntime = jpegTranRuntime;
+        _jpegTranProcessRunner = jpegTranProcessRunner;
         _pickFolder = pickFolder ?? PickFolder;
         _setWallpaper = setWallpaper ?? WallpaperService.SetFromFile;
         _copyImageToClipboard = copyImageToClipboard ?? ClipboardService.SetImage;
@@ -288,6 +291,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         CancelRenameCommand = new RelayCommand(CancelRenameEdit);
         UnlockExtensionCommand = new RelayCommand(() => IsExtensionUnlocked = !IsExtensionUnlocked);
         ToastUndoCommand = new RelayCommand(UndoFromToast, () => HasToastUndo && !IsOperationBusy);
+        ToastActionCommand = new RelayCommand(RunToastAction, () => HasToastAction && !IsOperationBusy);
         UndoRenameCommand = new RelayCommand(p => UndoOne(p as RenameService.UndoEntry), p => p is RenameService.UndoEntry && !IsOperationBusy);
         AboutCommand = new RelayCommand(ShowAboutWindow);
         StartCompareCommand = new RelayCommand(StartCompareWithNext, () => CanStartCompareWithNext);
@@ -4194,16 +4198,26 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool HasToastUndo => _toastUndo is not null;
     public ICommand ToastUndoCommand { get; }
 
+    private Action? _toastAction;
+    public bool HasToastAction => _toastAction is not null;
+    public ICommand ToastActionCommand { get; }
+
+    /// <summary>The label of the toast's second button, which does the same thing another way.</summary>
+    public string? ToastActionText { get; private set => Set(ref field, value); }
+
     private void Toast(string message) => ToastWithUndo(message, null);
 
-    private void ToastWithUndo(string message, Action? undo)
+    private void ToastWithUndo(string message, Action? undo, string? actionText = null, Action? action = null)
     {
         ToastTone = InferToastTone(message);
         ToastMessage = message;
         _toastUndo = undo;
+        _toastAction = actionText is null ? null : action;
+        ToastActionText = _toastAction is null ? null : actionText;
         Raise(nameof(HasToastUndo));
+        Raise(nameof(HasToastAction));
         _toastTimer.Stop();
-        _toastTimer.Interval = undo is null ? ToastDuration : UndoToastDuration;
+        _toastTimer.Interval = undo is null && _toastAction is null ? ToastDuration : UndoToastDuration;
         _toastTimer.Start();
     }
 
@@ -4212,6 +4226,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var undo = _toastUndo;
         DismissToast();
         undo?.Invoke();
+    }
+
+    private void RunToastAction()
+    {
+        var action = _toastAction;
+        DismissToast();
+        action?.Invoke();
     }
 
     private void ReportOperationFailure(Exception exception, string operation, string userMessage)
@@ -4261,7 +4282,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _toastTimer.Stop();
         ToastMessage = null;
         _toastUndo = null;
+        _toastAction = null;
+        ToastActionText = null;
         Raise(nameof(HasToastUndo));
+        Raise(nameof(HasToastAction));
     }
 
     /// <summary>View-facing toast helper so the code-behind doesn't have to reach through Set().</summary>
@@ -5876,7 +5900,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         var toDelete = CurrentPath;
         var pairedPath = _nav.GetPairCompanion(toDelete) is { } companion && File.Exists(companion) ? companion : null;
-        var result = RunWithOperationBusyGuard(() => _recycleBinDelete.Delete(toDelete, TryGetApplicationMainWindow(), pairedPath));
+        var result = RunWithOperationBusyGuard(() => _recycleBinDelete.Delete(toDelete, pairedPath: pairedPath));
         switch (result.Status)
         {
             case RecycleBinDeleteStatus.Canceled:
@@ -5899,49 +5923,78 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 _nav.RemovePath(toDelete);
                 ToastWithUndo(
                     Strings.Format(nameof(Strings.MainToastDeletedToQuarantineFormat), result.FileName),
-                    () => RestoreDeleted(result, toDelete));
+                    () => RestoreDeleted(result.RecoveryRecordId, result.BatchId, result.FileName, toDelete, fromRecycleBin: false));
                 AdvanceAfterRemovedCurrent();
                 return;
         }
 
         _nav.RemovePath(toDelete);
-        string[] deletedPaths = pairedPath is null ? [toDelete] : [toDelete, pairedPath];
-        foreach (var deleted in deletedPaths)
-        {
-            _recoveryCenter.RecordRecycleBin(
-                deleted,
-                Strings.MainSentToRecycleBin,
-                $"Sent {Path.GetFileName(deleted)} to the Windows Recycle Bin from the main viewer.");
-        }
-        Toast($"Sent to Recycle Bin: {result.FileName}");
+        var undo = RecordRecycleBinDelete(result, pairedPath is null ? 1 : 2);
+        ToastWithUndo(
+            $"Sent to Recycle Bin: {result.FileName}",
+            undo is { } restore ? () => RestoreDeleted(restore.RecordId, restore.BatchId, result.FileName, toDelete, fromRecycleBin: true) : null);
         AdvanceAfterRemovedCurrent();
     }
 
-    private async void RestoreDeleted(RecycleBinDeleteResult deleted, string deletedPath)
+    /// <summary>
+    /// Records each picture sent to the Recycle Bin. A RAW+JPEG pair shares one batch, with the pair's
+    /// sidecars on the first record, so one Undo brings back both files and their sidecars.
+    /// </summary>
+    /// <returns>What Undo restores, or null when the shell didn't say where every file went.</returns>
+    private (string RecordId, string? BatchId)? RecordRecycleBinDelete(RecycleBinDeleteResult result, int imageCount)
     {
-        if (deleted.BatchId is { } batchId)
+        var recycled = result.Recycled ?? [];
+        var known = recycled.Count >= imageCount && recycled.All(file => file.RecycledPath is not null);
+        var batchId = imageCount > 1 ? Guid.NewGuid().ToString("N") : null;
+        var sidecars = known
+            ? recycled.Skip(imageCount).Select(file => new RecoverySidecarMove(file.OriginalPath, file.RecycledPath!)).ToList()
+            : null;
+        RecoveryActionRecord? first = null;
+        foreach (var file in recycled.Take(imageCount))
         {
-            // A RAW+JPEG pair went to quarantine together, so it comes back together.
+            var record = _recoveryCenter.RecordRecycleBin(
+                file.OriginalPath,
+                Strings.MainSentToRecycleBin,
+                $"Sent {Path.GetFileName(file.OriginalPath)} to the Windows Recycle Bin from the main viewer.",
+                known ? file.RecycledPath : null,
+                batchId,
+                first is null ? sidecars : null);
+            first ??= record;
+        }
+
+        return known && first is { IsRestorable: true } ? (first.Id, batchId) : null;
+    }
+
+    /// <summary>Puts a deleted file, or a whole RAW+JPEG pair, back from the Recycle Bin or quarantine and opens it.</summary>
+    private async void RestoreDeleted(string? recoveryRecordId, string? batchId, string? fileName, string deletedPath, bool fromRecycleBin)
+    {
+        if (batchId is not null)
+        {
+            // A RAW+JPEG pair went together, so it comes back together.
             var batch = _recoveryCenter.RestoreBatch(batchId);
             if (batch.FailedCount > 0 || batch.RestoredCount == 0 || !File.Exists(deletedPath))
             {
-                _log.LogWarning("Could not restore {File} from quarantine: {Message}", deleted.FileName, batch.Message);
-                Toast(Strings.Format(nameof(Strings.MainToastDeleteUndoFailedFormat), deleted.FileName));
+                _log.LogWarning("Could not restore {File} after a delete: {Message}", fileName, batch.Message);
+                Toast(Strings.Format(
+                    fromRecycleBin ? nameof(Strings.MainToastRecycleUndoFailedFormat) : nameof(Strings.MainToastDeleteUndoFailedFormat),
+                    fileName));
                 return;
             }
 
             await OpenFileAsync(deletedPath);
-            Toast(Strings.Format(nameof(Strings.MainToastDeleteUndoneFormat), deleted.FileName));
+            Toast(Strings.Format(nameof(Strings.MainToastDeleteUndoneFormat), fileName));
             return;
         }
 
-        var restored = _recoveryCenter.Restore(deleted.RecoveryRecordId ?? "");
+        var restored = _recoveryCenter.Restore(recoveryRecordId ?? "");
         if (restored.Status != RecoveryRestoreStatus.Restored || restored.RestoredPath is null)
         {
-            _log.LogWarning("Could not restore {File} from quarantine: {Message}", deleted.FileName, restored.Message);
+            _log.LogWarning("Could not restore {File} after a delete: {Message}", fileName, restored.Message);
             Toast(restored.Status == RecoveryRestoreStatus.FileChanged
                 ? restored.Message
-                : Strings.Format(nameof(Strings.MainToastDeleteUndoFailedFormat), deleted.FileName));
+                : Strings.Format(
+                    fromRecycleBin ? nameof(Strings.MainToastRecycleUndoFailedFormat) : nameof(Strings.MainToastDeleteUndoFailedFormat),
+                    fileName));
             return;
         }
 
@@ -6004,22 +6057,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         var path = CurrentPath;
         var existingOperations = GetEnabledDisplayEditOperations(path, isArchiveBookPage: false);
-        var allowLosslessJpegTrim = false;
-        if (TryReadLosslessJpegRotation(degrees, out var losslessRotation) &&
+        // A JPEG whose edges don't fill whole blocks turns losslessly only by losing a few edge
+        // pixels. Go the remembered way at once and offer the other way in the toast.
+        var canTrim = TryReadLosslessJpegRotation(degrees, out var losslessRotation) &&
             ImageExportService.TryPlanLosslessJpegRotationTrimConfirmation(
                 path,
                 losslessRotation,
-                existingOperations) is { } trimPlan)
-        {
-            var choice = RunWithOperationBusyGuard(() => _confirmLosslessJpegTrim(LosslessJpegTrimConfirmation.ForRotation(trimPlan)));
-            if (choice == LosslessJpegTrimChoice.Cancel)
-            {
-                Toast(Strings.MainToastRotationCanceled);
-                return;
-            }
-
-            allowLosslessJpegTrim = choice == LosslessJpegTrimChoice.ApplyTrimmedLossless;
-        }
+                existingOperations,
+                _jpegTranRuntime) is not null;
+        var allowLosslessJpegTrim = canTrim && PrefersLosslessJpegTrim;
 
         var operations = existingOperations
             .Append(new EditOperation(
@@ -6040,9 +6086,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             await YieldForOperationStatusAsync();
             var backupPath = await Task.Run(() => WritebackGuardService.EnsureBackup(path, _settings));
-            await Task.Run(() => ImageExportService.Overwrite(path, operations, allowLosslessJpegTrim, cancel));
+            await Task.Run(() => ImageExportService.Overwrite(path, operations, _jpegTranRuntime, _jpegTranProcessRunner, allowLosslessJpegTrim, cancel));
             EndWriteback();
-            _recoveryCenter.RecordWriteback(
+            var record = _recoveryCenter.RecordWriteback(
                 path,
                 Strings.MainRotationWriteback,
                 $"Overwrote {Path.GetFileName(path)} with a {degrees}-degree rotation.",
@@ -6058,9 +6104,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             ShellChangeNotificationService.NotifyFileUpdated(path);
             Rotation = 0;
             var fileUpdated = LoadCurrent(startCropMode: false);
-            Toast(allowLosslessJpegTrim
-                ? "Rotation applied losslessly with JPEG trim"
-                : fileUpdated ? "Rotation applied to file" : "Rotation saved to file");
+            if (canTrim)
+                ToastLosslessJpegRoute(new LosslessJpegRouteEdit(path, operations, record, allowLosslessJpegTrim, IsCrop: false));
+            else
+                Toast(fileUpdated ? "Rotation applied to file" : "Rotation saved to file");
         }
         catch (InPlaceEditRefusedException ex)
         {
@@ -6099,28 +6146,102 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         return degrees is 90 or 180 or 270;
     }
 
-    private static LosslessJpegTrimChoice ShowLosslessJpegTrimConfirmation(LosslessJpegTrimConfirmation confirmation)
-    {
-        var result = MessageBox.Show(
-            confirmation.Message +
-            Environment.NewLine +
-            Environment.NewLine +
-            $"Yes: {confirmation.TrimActionText}" +
-            Environment.NewLine +
-            $"No: {confirmation.ExactActionText}" +
-            Environment.NewLine +
-            Strings.MainCancelLeaveUnchanged,
-            confirmation.Title,
-            MessageBoxButton.YesNoCancel,
-            MessageBoxImage.Warning,
-            MessageBoxResult.No);
+    private bool PrefersLosslessJpegTrim => _settings.GetBool(Keys.LosslessJpegTrimPreferred, false);
 
-        return result switch
+    /// <summary>
+    /// A rotation or crop written to a JPEG that can go two ways: re-encoded with every pixel kept,
+    /// or written losslessly after trimming the edge pixels that don't fill a whole block.
+    /// </summary>
+    private sealed record LosslessJpegRouteEdit(
+        string Path,
+        IReadOnlyList<EditOperation> Operations,
+        RecoveryActionRecord Record,
+        bool Trimmed,
+        bool IsCrop);
+
+    /// <summary>Says which way the edit went, with Undo and a button to do it the other way.</summary>
+    private void ToastLosslessJpegRoute(LosslessJpegRouteEdit edit)
+    {
+        var message = (edit.IsCrop, edit.Trimmed) switch
         {
-            MessageBoxResult.Yes => LosslessJpegTrimChoice.ApplyTrimmedLossless,
-            MessageBoxResult.No => LosslessJpegTrimChoice.ReencodeExact,
-            _ => LosslessJpegTrimChoice.Cancel
+            (true, true) => Strings.MainToastCropTrimmed,
+            (true, false) => Strings.MainToastCropReencoded,
+            (false, true) => Strings.MainToastRotationTrimmed,
+            _ => Strings.MainToastRotationReencoded
         };
+
+        // Without a kept copy of the original, neither Undo nor the other way is possible.
+        if (!edit.Record.IsRestorable)
+        {
+            Toast(message);
+            return;
+        }
+
+        ToastWithUndo(
+            message,
+            () =>
+            {
+                if (PutOriginalBack(edit) is { } failure)
+                    Toast(failure);
+                else
+                    Toast(Strings.MainToastOriginalPutBack);
+            },
+            edit.Trimmed ? Strings.MainToastReencodeInstead : Strings.MainToastTrimInstead,
+            () => _ = SwitchLosslessJpegRouteAsync(edit));
+    }
+
+    /// <summary>Puts back the copy kept before the edit. Returns why it could not, or null.</summary>
+    private string? PutOriginalBack(LosslessJpegRouteEdit edit)
+    {
+        var restored = _recoveryCenter.Restore(edit.Record.Id);
+        if (restored.Status != RecoveryRestoreStatus.Restored)
+        {
+            _log.LogWarning("Could not put back the original of {File}: {Message}", edit.Path, restored.Message);
+            return Strings.Format(nameof(Strings.MainToastOriginalPutBackFailedFormat), restored.Message);
+        }
+
+        _preload.Reset();
+        ShellChangeNotificationService.NotifyFileUpdated(edit.Path);
+        if (string.Equals(CurrentPath, edit.Path, StringComparison.OrdinalIgnoreCase))
+            LoadCurrent(startCropMode: false);
+        return null;
+    }
+
+    /// <summary>Puts the original back and writes the same edit the other way, and remembers that way.</summary>
+    private async Task SwitchLosslessJpegRouteAsync(LosslessJpegRouteEdit edit)
+    {
+        if (PutOriginalBack(edit) is { } failure)
+        {
+            Toast(failure);
+            return;
+        }
+
+        var trim = !edit.Trimmed;
+        BeginOperationStatus(
+            edit.IsCrop ? Strings.MainOpApplyingCrop : Strings.MainOpApplyingRotation,
+            $"Overwriting {Path.GetFileName(edit.Path)}.");
+        try
+        {
+            await YieldForOperationStatusAsync();
+            var backupPath = await Task.Run(() => WritebackGuardService.EnsureBackup(edit.Path, _settings));
+            ImageExportService.Overwrite(edit.Path, edit.Operations, _jpegTranRuntime, _jpegTranProcessRunner, trim);
+            var record = _recoveryCenter.RecordWriteback(edit.Path, edit.Record.Title, edit.Record.Description, backupPath);
+            _settings.SetBool(Keys.LosslessJpegTrimPreferred, trim);
+            _preload.Reset();
+            ShellChangeNotificationService.NotifyFileUpdated(edit.Path);
+            if (string.Equals(CurrentPath, edit.Path, StringComparison.OrdinalIgnoreCase))
+                LoadCurrent(startCropMode: false);
+            ToastLosslessJpegRoute(edit with { Record = record, Trimmed = trim });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or ImageMagick.MagickException)
+        {
+            // The original is already back, so nothing is lost.
+            ReportOperationFailure(ex, "Write the edit the other way", Strings.MainToastOtherWayFailed);
+        }
+        finally
+        {
+            EndOperationStatus();
+        }
     }
 
     public void StartCompareWithPath(string? secondaryPath)
@@ -6927,24 +7048,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         var path = CurrentPath;
         var existingOperations = GetEnabledDisplayEditOperations(path, isArchiveBookPage: false);
-        var allowLosslessJpegTrim = false;
-        if (ImageExportService.TryPlanLosslessJpegCropTrimConfirmation(
-                path,
-                crop,
-                PixelWidth,
-                PixelHeight,
-                existingOperations) is { } trimPlan)
-        {
-            var choice = RunWithOperationBusyGuard(() => _confirmLosslessJpegTrim(LosslessJpegTrimConfirmation.ForCrop(trimPlan)));
-            if (choice == LosslessJpegTrimChoice.Cancel)
-            {
-                CropStatusText = Strings.MainCropCanceledStatus;
-                Toast(Strings.MainToastCropCanceled);
-                return;
-            }
-
-            allowLosslessJpegTrim = choice == LosslessJpegTrimChoice.ApplyTrimmedLossless;
-        }
+        // See ApplyRotationToFileAsync: go the remembered way and offer the other in the toast.
+        var canTrim = ImageExportService.TryPlanLosslessJpegCropTrimConfirmation(
+            path,
+            crop,
+            PixelWidth,
+            PixelHeight,
+            existingOperations,
+            _jpegTranRuntime) is not null;
+        var allowLosslessJpegTrim = canTrim && PrefersLosslessJpegTrim;
 
         var operations = existingOperations
             .Append(new EditOperation(
@@ -6962,9 +7074,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             await YieldForOperationStatusAsync();
             var backupPath = await Task.Run(() => WritebackGuardService.EnsureBackup(path, _settings));
-            await Task.Run(() => ImageExportService.Overwrite(path, operations, allowLosslessJpegTrim, cancel));
+            await Task.Run(() => ImageExportService.Overwrite(path, operations, _jpegTranRuntime, _jpegTranProcessRunner, allowLosslessJpegTrim, cancel));
             EndWriteback();
-            _recoveryCenter.RecordWriteback(
+            var record = _recoveryCenter.RecordWriteback(
                 path,
                 Strings.MainCropWriteback,
                 $"Overwrote {Path.GetFileName(path)} with crop {crop.Width}x{crop.Height} at {crop.X},{crop.Y}.",
@@ -6982,9 +7094,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             IsCropMode = false;
             ClearCropSelection();
 
-            Toast(allowLosslessJpegTrim
-                ? "Crop applied losslessly with JPEG trim"
-                : fileUpdated ? "Crop applied to file" : "Crop saved to file");
+            if (canTrim)
+                ToastLosslessJpegRoute(new LosslessJpegRouteEdit(path, operations, record, allowLosslessJpegTrim, IsCrop: true));
+            else
+                Toast(fileUpdated ? "Crop applied to file" : "Crop saved to file");
         }
         catch (InPlaceEditRefusedException ex)
         {
@@ -8873,34 +8986,3 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 }
 
-internal enum LosslessJpegTrimChoice
-{
-    ApplyTrimmedLossless,
-    ReencodeExact,
-    Cancel,
-}
-
-internal sealed record LosslessJpegTrimConfirmation(
-    string Title,
-    string Message,
-    string TrimActionText,
-    string ExactActionText)
-{
-    public static LosslessJpegTrimConfirmation ForCrop(LosslessJpegCropPlan plan)
-    {
-        var aligned = plan.AlignedSelection;
-        var trimmedSize = aligned is null ? "the aligned JPEG MCU area" : $"{aligned.Value.Width} x {aligned.Value.Height} px";
-        return new LosslessJpegTrimConfirmation(
-            "Lossless JPEG crop needs trimming",
-            $"{plan.UserMessage} The requested crop is {plan.RequestedSelection.Width} x {plan.RequestedSelection.Height} px; the lossless JPEG result will be {trimmedSize}.",
-            "apply the trimmed crop losslessly with jpegtran",
-            "keep the exact crop by re-encoding the JPEG");
-    }
-
-    public static LosslessJpegTrimConfirmation ForRotation(LosslessJpegRotationPlan plan)
-        => new(
-            "Lossless JPEG rotation needs trimming",
-            $"{plan.UserMessage} The trimmed edge pixels are required only for the lossless jpegtran path.",
-            "apply the rotation losslessly after trimming edge pixels",
-            "keep the full image by re-encoding the JPEG");
-}

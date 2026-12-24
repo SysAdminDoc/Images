@@ -10,6 +10,7 @@ using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using Images.Localization;
 using Images.Services;
+using Images.ViewModels;
 using Microsoft.Win32;
 
 namespace Images;
@@ -28,10 +29,13 @@ public partial class ReferenceBoardWindow : Window
     private Border? _selectedBorder;
     private int _createdItemCount;
     private int _itemCount;
+    private readonly TimedUndo _statusUndo = new();
 
     public ReferenceBoardWindow()
     {
         InitializeComponent();
+        StatusUndoButton.DataContext = _statusUndo;
+        Closed += (_, _) => _statusUndo.Expire();
 
         SourceInitialized += (_, _) =>
         {
@@ -102,7 +106,12 @@ public partial class ReferenceBoardWindow : Window
         UpdateEmptyState();
     }
 
-    private void ClearButton_Click(object sender, RoutedEventArgs e)
+    internal TimedUndo StatusUndo => _statusUndo;
+
+    private void ClearButton_Click(object sender, RoutedEventArgs e) => ClearBoard();
+
+    /// <summary>Empties the board at once and offers Undo, which puts every item back.</summary>
+    internal void ClearBoard()
     {
         if (_itemCount == 0)
         {
@@ -110,15 +119,24 @@ public partial class ReferenceBoardWindow : Window
             return;
         }
 
-        if (!ConfirmDialog.ConfirmReferenceBoardClear(this, _itemCount))
-            return;
-
+        var removed = BoardCanvas.Children.Cast<UIElement>().ToArray();
+        var itemCount = _itemCount;
+        var createdItemCount = _createdItemCount;
         BoardCanvas.Children.Clear();
         _itemCount = 0;
         _createdItemCount = 0;
-        _selectedBorder = null;
+        SelectBorder(null);
         SetStatus(Strings.ReferenceBoardCleared);
         UpdateEmptyState();
+        _statusUndo.Offer(() =>
+        {
+            foreach (var element in removed)
+                BoardCanvas.Children.Add(element);
+            _itemCount += itemCount;
+            _createdItemCount += createdItemCount;
+            SetStatus(Strings.ReferenceBoardRestored);
+            UpdateEmptyState();
+        });
     }
 
     private void ExportButton_Click(object sender, RoutedEventArgs e)
@@ -619,6 +637,8 @@ public partial class ReferenceBoardWindow : Window
 
     private void SetStatus(string message)
     {
+        // A new message ends the Undo offered with the previous one.
+        _statusUndo.Expire();
         StatusText.Text = message;
     }
 

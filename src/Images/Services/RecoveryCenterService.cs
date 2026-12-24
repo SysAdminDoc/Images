@@ -309,19 +309,30 @@ public sealed class RecoveryCenterService
             sidecars: null,
             batchId: batchId);
 
+    /// <summary>
+    /// Records a file sent to the Recycle Bin. With <paramref name="recycledPath"/>, where the shell
+    /// put it, the file can be moved back from here while it is still in the bin, along with
+    /// <paramref name="sidecars"/> that went to the bin with it.
+    /// </summary>
     public RecoveryActionRecord RecordRecycleBin(
         string path,
         string title,
-        string description)
+        string description,
+        string? recycledPath = null,
+        string? batchId = null,
+        IEnumerable<RecoverySidecarMove>? sidecars = null)
         => AppendNew(
             RecoveryOperationKind.RecycleBin,
             path,
-            path,
+            recycledPath ?? path,
             title,
             description,
-            isRestorable: false,
-            restoreHint: "Restore this item from the Windows Recycle Bin.",
-            sidecars: null);
+            isRestorable: recycledPath is not null,
+            restoreHint: recycledPath is not null
+                ? "Can be put back while it is still in the Recycle Bin."
+                : "Restore this item from the Windows Recycle Bin.",
+            sidecars,
+            batchId: batchId);
 
     public IReadOnlyList<RecoveryActionRecord> ListRecent(int maxCount = 200)
     {
@@ -455,6 +466,8 @@ public sealed class RecoveryCenterService
 
             Directory.CreateDirectory(targetFolder);
             File.Move(record.CurrentPath, targetPath);
+            if (record.Kind == RecoveryOperationKind.RecycleBin)
+                ShellRecycleBin.ForgetRestoredItem(record.CurrentPath);
 
             var restoredSidecars = RestoreSidecars(record, targetPath);
             var restored = record with
@@ -545,7 +558,8 @@ public sealed class RecoveryCenterService
             Directory.CreateDirectory(folder);
             temporaryPath = Path.Combine(folder, $".images-{Guid.NewGuid():N}{Path.GetExtension(targetPath)}.tmp");
             File.Copy(record.CurrentPath, temporaryPath);
-            File.Move(temporaryPath, targetPath, overwrite: true);
+            // A thumbnailer or metadata reader may still have the changed file open for a moment.
+            ImageExportService.MoveIntoPlaceWithRetry(temporaryPath, targetPath);
             if (File.Exists(record.CurrentPath + ".xmp"))
                 File.Copy(record.CurrentPath + ".xmp", targetPath + ".xmp", overwrite: true);
 
@@ -735,6 +749,8 @@ public sealed class RecoveryCenterService
 
                 Directory.CreateDirectory(folder);
                 File.Move(sidecar.CurrentPath, sidecarTarget);
+                if (record.Kind == RecoveryOperationKind.RecycleBin)
+                    ShellRecycleBin.ForgetRestoredItem(sidecar.CurrentPath);
                 restored++;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)

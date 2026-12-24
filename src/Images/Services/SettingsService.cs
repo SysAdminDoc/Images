@@ -381,6 +381,53 @@ public sealed class SettingsService
         transaction.Commit();
     }
 
+    /// <summary>
+    /// Puts back values captured before an import, in one transaction. A null value means the
+    /// setting or shortcut wasn't there, so it is removed.
+    /// </summary>
+    internal void RestorePortableSettings(
+        IReadOnlyDictionary<string, string?> settings,
+        IReadOnlyDictionary<string, HotkeyOverride?> hotkeys)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(hotkeys);
+        if (!_isAvailable)
+            throw new InvalidOperationException("Persistent settings storage is unavailable.");
+
+        using var conn = Open();
+        using var transaction = conn.BeginTransaction();
+        foreach (var item in settings)
+        {
+            using var command = conn.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = item.Value is null
+                ? "DELETE FROM settings WHERE key = $key;"
+                : "INSERT INTO settings (key, value) VALUES ($key, $value) ON CONFLICT(key) DO UPDATE SET value = excluded.value;";
+            command.Parameters.AddWithValue("$key", item.Key);
+            if (item.Value is not null)
+                command.Parameters.AddWithValue("$value", item.Value);
+            command.ExecuteNonQuery();
+        }
+
+        foreach (var item in hotkeys)
+        {
+            using var command = conn.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = item.Value is null
+                ? "DELETE FROM hotkeys WHERE action = $action;"
+                : "INSERT INTO hotkeys (action, key, modifiers) VALUES ($action, $key, $modifiers) ON CONFLICT(action) DO UPDATE SET key = excluded.key, modifiers = excluded.modifiers;";
+            command.Parameters.AddWithValue("$action", item.Key);
+            if (item.Value is { } hotkey)
+            {
+                command.Parameters.AddWithValue("$key", hotkey.Key);
+                command.Parameters.AddWithValue("$modifiers", hotkey.Modifiers);
+            }
+            command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+    }
+
     // ---------------- Recent folders MRU ----------------
 
     public void TouchRecentFolder(string path)
@@ -556,7 +603,11 @@ public static class Keys
     public const string ColorManagement = "viewer.color-management";
     public const string HdrToneMapOperator = "viewer.hdr-tonemap-operator";
     public const string StopAtEnds = "viewer.stop-at-ends";
+    /// <summary>No longer read: deletes happen at once and offer Undo. Kept so old files still import.</summary>
     public const string ConfirmRecycleBinDelete = "viewer.delete.confirm-recycle";
+
+    /// <summary>Whether a JPEG crop or turn that needs edge trimming goes the lossless way. Off: re-encode.</summary>
+    public const string LosslessJpegTrimPreferred = "viewer.jpeg.lossless-trim-preferred";
     public const string AccessibilityReduceMotion = "accessibility.reduce-motion";
     public const string AccessibilityHighContrast = "accessibility.high-contrast";
     public const string RecentTransferFolders = "viewer.transfer.recent-folders";

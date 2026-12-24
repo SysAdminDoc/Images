@@ -416,10 +416,13 @@ public sealed class DuplicateCleanupService
         return batchId;
     }
 
-    /// <summary>Writes only the changed sidecars, for a cleanup whose files went to the Recycle Bin.</summary>
-    public static string RecordInherited(IReadOnlyList<SidecarChange> inherited, RecoveryCenterService recoveryCenter)
+    /// <summary>
+    /// Writes only the changed sidecars, for a cleanup whose files went to the Recycle Bin. Pass
+    /// <paramref name="batchId"/> to group them with the Recycle Bin records of the same cleanup.
+    /// </summary>
+    public static string RecordInherited(IReadOnlyList<SidecarChange> inherited, RecoveryCenterService recoveryCenter, string? batchId = null)
     {
-        var batchId = Guid.NewGuid().ToString("N");
+        batchId ??= Guid.NewGuid().ToString("N");
         foreach (var change in inherited)
         {
             var detail = Strings.Format(nameof(Strings.DuplicateCleanupInheritedRecoveryDetailFormat), System.IO.Path.GetFileName(change.SidecarPath));
@@ -482,7 +485,8 @@ public sealed class DuplicateCleanupService
         => RecoveryFileIdentity.TryRead(candidate.Path) is { } current &&
            (candidate.Identity is null || candidate.Identity.Matches(current));
 
-    private string? CreateBatchDirectory()
+    /// <summary>A new dated folder under the quarantine, or null when there is no quarantine storage.</summary>
+    internal string? CreateBatchDirectory()
     {
         var root = _getQuarantineRoot();
         if (string.IsNullOrWhiteSpace(root))
@@ -819,7 +823,7 @@ public sealed class DuplicateCleanupService
         return System.IO.Path.Combine(directory, $"{stem}-{Guid.NewGuid():N}{extension}");
     }
 
-    private static void WriteManifest(
+    internal static void WriteManifest(
         string batch,
         IReadOnlyList<DuplicateCleanupMoveResult> moved,
         IReadOnlyList<DuplicateCleanupFailure> failed)

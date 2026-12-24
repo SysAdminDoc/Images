@@ -232,4 +232,80 @@ public sealed class ThumbnailCacheTests
         Assert.Equal(cached, file.Path);
         Assert.Equal(1024, file.Length);
     }
+
+    [Fact]
+    public void SetAside_EmptiesTheCacheAtOnceAndRestoreSetAsidePutsItBack()
+    {
+        using var temp = TestDirectory.Create();
+        var root = Path.Combine(temp.Path, "thumbs");
+        var thumb = WriteThumb(root, "abcdef.webp", "thumb");
+        var cache = new ThumbnailCache(root, path => MagickSafeReader.Read(path));
+
+        var setAside = Assert.IsType<ThumbnailCacheSetAside>(cache.SetAside());
+
+        Assert.Equal(1, setAside.FileCount);
+        Assert.Equal(5, setAside.Bytes);
+        Assert.Equal(0, cache.GetHealth().FileCount);
+        Assert.False(File.Exists(thumb));
+        Assert.True(Directory.Exists(setAside.SetAsidePath));
+
+        Assert.True(cache.RestoreSetAside(setAside));
+
+        Assert.Equal("thumb", File.ReadAllText(thumb));
+        Assert.Equal(1, cache.GetHealth().FileCount);
+        Assert.False(Directory.Exists(setAside.SetAsidePath));
+    }
+
+    [Fact]
+    public void RestoreSetAside_KeepsThumbnailsMadeSinceAndBringsBackTheRest()
+    {
+        using var temp = TestDirectory.Create();
+        var root = Path.Combine(temp.Path, "thumbs");
+        var first = WriteThumb(root, "abcdef.webp", "old first");
+        var second = WriteThumb(root, "ab1234.webp", "old second");
+        var cache = new ThumbnailCache(root, path => MagickSafeReader.Read(path));
+        var setAside = Assert.IsType<ThumbnailCacheSetAside>(cache.SetAside());
+        WriteThumb(root, "abcdef.webp", "new first");
+
+        Assert.True(cache.RestoreSetAside(setAside));
+
+        Assert.Equal("new first", File.ReadAllText(first));
+        Assert.Equal("old second", File.ReadAllText(second));
+        Assert.False(Directory.Exists(setAside.SetAsidePath));
+    }
+
+    [Fact]
+    public void DeleteSetAside_RemovesTheMovedCopyForGood()
+    {
+        using var temp = TestDirectory.Create();
+        var root = Path.Combine(temp.Path, "thumbs");
+        WriteThumb(root, "abcdef.webp", "thumb");
+        var cache = new ThumbnailCache(root, path => MagickSafeReader.Read(path));
+        var setAside = Assert.IsType<ThumbnailCacheSetAside>(cache.SetAside());
+
+        var result = cache.DeleteSetAside(setAside);
+
+        Assert.True(result.IsAvailable);
+        Assert.Equal(1, result.DeletedCount);
+        Assert.Equal(0, result.FailedCount);
+        Assert.False(Directory.Exists(setAside.SetAsidePath));
+        Assert.False(cache.RestoreSetAside(setAside));
+    }
+
+    [Fact]
+    public void SetAside_WithNoCacheFolder_ReturnsNull()
+    {
+        using var temp = TestDirectory.Create();
+        var cache = new ThumbnailCache(Path.Combine(temp.Path, "thumbs"), path => MagickSafeReader.Read(path));
+
+        Assert.Null(cache.SetAside());
+    }
+
+    private static string WriteThumb(string root, string name, string content)
+    {
+        var path = Path.Combine(root, name[..2], name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, content);
+        return path;
+    }
 }

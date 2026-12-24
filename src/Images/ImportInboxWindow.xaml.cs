@@ -15,16 +15,26 @@ public partial class ImportInboxWindow : Window
 {
     private readonly ImportInboxService _inbox = new();
     private readonly PicasaImportService _picasaImport = new();
-    private readonly RecycleBinDeleteService _deleteService = new(SettingsService.Instance);
+    private readonly RecycleBinDeleteService _deleteService;
+    private readonly RecoveryCenterService _recoveryCenter;
+    private readonly TimedUndo _statusUndo = new();
     private readonly ObservableCollection<ImportInboxRow> _rows = [];
     private readonly List<string> _sourceRoots = [];
     private CancellationTokenSource? _loadCancellation;
     private string? _destinationFolder;
 
     public ImportInboxWindow()
+        : this(null, null)
+    {
+    }
+
+    internal ImportInboxWindow(RecycleBinDeleteService? deleteService, RecoveryCenterService? recoveryCenter)
     {
         InitializeComponent();
 
+        _deleteService = deleteService ?? new RecycleBinDeleteService();
+        _recoveryCenter = recoveryCenter ?? new RecoveryCenterService();
+        StatusUndoButton.DataContext = _statusUndo;
         InboxList.ItemsSource = _rows;
         UpdateCounts();
         SetDetail(null);
@@ -34,8 +44,15 @@ public partial class ImportInboxWindow : Window
             var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
             WindowChrome.ApplyDarkCaption(hwnd);
         };
-        Closed += (_, _) => { _loadCancellation?.Cancel(); _loadCancellation?.Dispose(); };
+        Closed += (_, _) =>
+        {
+            _statusUndo.Expire();
+            _loadCancellation?.Cancel();
+            _loadCancellation?.Dispose();
+        };
     }
+
+    internal TimedUndo StatusUndo => _statusUndo;
 
     public void AddSource(string path)
     {
@@ -210,7 +227,10 @@ public partial class ImportInboxWindow : Window
         SetStatus(Strings.ImportInboxAppliedMetadata, ImportInboxStatus.Ready);
     }
 
-    private void RecycleSelectedButton_Click(object sender, RoutedEventArgs e)
+    private void RecycleSelectedButton_Click(object sender, RoutedEventArgs e) => RecycleSelected();
+
+    /// <summary>Sends the selected files to the Recycle Bin at once and offers Undo.</summary>
+    internal void RecycleSelected()
     {
         var selected = InboxList.SelectedItems.OfType<ImportInboxRow>().ToList();
         if (selected.Count == 0)
@@ -219,41 +239,77 @@ public partial class ImportInboxWindow : Window
             return;
         }
 
+        var batchId = Guid.NewGuid().ToString("N");
+        var removed = new List<(int Index, ImportInboxRow Row)>();
         var deleted = 0;
         var quarantined = 0;
         var failed = 0;
+        var canceled = false;
         foreach (var row in selected)
         {
-            var result = _deleteService.Delete(row.Path, this);
+            var result = _deleteService.Delete(row.Path, batchId);
             switch (result.Status)
             {
                 case RecycleBinDeleteStatus.Deleted:
                     deleted++;
+                    _recoveryCenter.RecordRecycleBin(
+                        row.Path,
+                        Strings.ImportInboxRecycleRecoveryReason,
+                        Strings.Format(nameof(Strings.ImportInboxRecycleRecoveryDetailFormat), row.FileName),
+                        result.RecycledPath,
+                        batchId);
+                    removed.Add((_rows.IndexOf(row), row));
                     _rows.Remove(row);
                     break;
                 case RecycleBinDeleteStatus.Quarantined:
                     quarantined++;
+                    removed.Add((_rows.IndexOf(row), row));
                     _rows.Remove(row);
                     break;
                 case RecycleBinDeleteStatus.Canceled:
-                    SetStatus(Strings.ImportInboxRecycleCanceled, ImportInboxStatus.Warning);
-                    UpdateCounts();
-                    return;
+                    canceled = true;
+                    break;
                 default:
                     failed++;
                     break;
             }
+
+            if (canceled)
+                break;
         }
 
         UpdateCounts();
         if (_rows.Count == 0)
             SetDetail(null);
-        var status = failed == 0
-            ? Strings.Format(nameof(Strings.ImportInboxRecycledFormat), deleted, Plural(deleted))
-            : Strings.Format(nameof(Strings.ImportInboxRecycledPartialFormat), deleted, Plural(deleted), failed);
-        SetStatus(
-            RecycleBinDeleteService.DescribeResult(status, deleted, quarantined, failed),
-            failed == 0 ? ImportInboxStatus.Ready : ImportInboxStatus.Warning);
+        if (canceled)
+        {
+            SetStatus(Strings.ImportInboxRecycleCanceled, ImportInboxStatus.Warning);
+        }
+        else
+        {
+            var status = failed == 0
+                ? Strings.Format(nameof(Strings.ImportInboxRecycledFormat), deleted, Plural(deleted))
+                : Strings.Format(nameof(Strings.ImportInboxRecycledPartialFormat), deleted, Plural(deleted), failed);
+            SetStatus(
+                RecycleBinDeleteService.DescribeResult(status, deleted, quarantined, failed),
+                failed == 0 ? ImportInboxStatus.Ready : ImportInboxStatus.Warning);
+        }
+
+        if (removed.Count > 0)
+            _statusUndo.Offer(() => UndoRecycle(batchId, removed));
+    }
+
+    private void UndoRecycle(string batchId, IReadOnlyList<(int Index, ImportInboxRow Row)> removed)
+    {
+        var result = _recoveryCenter.RestoreBatch(batchId);
+        foreach (var (index, row) in removed.OrderBy(item => item.Index))
+        {
+            if (File.Exists(row.Path) && !_rows.Any(existing => string.Equals(existing.Path, row.Path, StringComparison.OrdinalIgnoreCase)))
+                _rows.Insert(Math.Clamp(index, 0, _rows.Count), row);
+        }
+
+        UpdateCounts();
+        SetStatus(result.Message, result.FailedCount == 0 ? ImportInboxStatus.Ready : ImportInboxStatus.Warning);
     }
 
     private async void ImportButton_Click(object sender, RoutedEventArgs e)
@@ -399,6 +455,7 @@ public partial class ImportInboxWindow : Window
 
     private void SetStatus(string message, ImportInboxStatus status)
     {
+        _statusUndo.Expire();
         StatusText.Text = message;
         StatusDot.ShowStatus(status switch
         {

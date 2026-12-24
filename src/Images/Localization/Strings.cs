@@ -13,19 +13,6 @@ public static class Strings
     public static string Cancel => Get(nameof(Cancel));
     public static string Clear => Get(nameof(Clear));
     public static string ConfirmAction => Get(nameof(ConfirmAction));
-    public static string ConfirmDestructiveAction => Get(nameof(ConfirmDestructiveAction));
-    public static string ConfirmRecycleBinButton => Get(nameof(ConfirmRecycleBinButton));
-    public static string ConfirmRecycleBinDontAskAgain => Get(nameof(ConfirmRecycleBinDontAskAgain));
-    public static string ConfirmRecycleBinDontAskAgainAutomationName => Get(nameof(ConfirmRecycleBinDontAskAgainAutomationName));
-    public static string ConfirmRecycleBinDontAskAgainHelpText => Get(nameof(ConfirmRecycleBinDontAskAgainHelpText));
-    public static string ConfirmRecycleBinFootnote => Get(nameof(ConfirmRecycleBinFootnote));
-    public static string ConfirmRecycleBinMessage => Get(nameof(ConfirmRecycleBinMessage));
-    public static string ConfirmRecycleBinTitle => Get(nameof(ConfirmRecycleBinTitle));
-    public static string ConfirmReferenceBoardButton => Get(nameof(ConfirmReferenceBoardButton));
-    public static string ConfirmReferenceBoardClearTitle => Get(nameof(ConfirmReferenceBoardClearTitle));
-    public static string ConfirmReferenceBoardDetail => Get(nameof(ConfirmReferenceBoardDetail));
-    public static string ConfirmReferenceBoardFootnote => Get(nameof(ConfirmReferenceBoardFootnote));
-    public static string ConfirmReferenceBoardMessage => Get(nameof(ConfirmReferenceBoardMessage));
     public static string Close => Get(nameof(Close));
     public static string ClipboardBusyRetry => Get(nameof(ClipboardBusyRetry));
     public static string CrashDetailsCopied => Get(nameof(CrashDetailsCopied));
@@ -482,8 +469,6 @@ public static class Strings
     public static string SettingsFilmstripDescription => Get(nameof(SettingsFilmstripDescription));
     public static string SettingsMetadataHudTitle => Get(nameof(SettingsMetadataHudTitle));
     public static string SettingsMetadataHudDescription => Get(nameof(SettingsMetadataHudDescription));
-    public static string SettingsConfirmRecycleBinTitle => Get(nameof(SettingsConfirmRecycleBinTitle));
-    public static string SettingsConfirmRecycleBinDescription => Get(nameof(SettingsConfirmRecycleBinDescription));
     public static string SettingsWritebackBackupTitle => Get(nameof(SettingsWritebackBackupTitle));
     public static string SettingsWritebackBackupDescription => Get(nameof(SettingsWritebackBackupDescription));
     public static string SettingsWritebackBackupAppLocal => Get(nameof(SettingsWritebackBackupAppLocal));
@@ -549,8 +534,6 @@ public static class Strings
     public static string SettingsFilmstripOffStatus => Get(nameof(SettingsFilmstripOffStatus));
     public static string SettingsMetadataHudOnStatus => Get(nameof(SettingsMetadataHudOnStatus));
     public static string SettingsMetadataHudOffStatus => Get(nameof(SettingsMetadataHudOffStatus));
-    public static string SettingsRecycleBinConfirmOnStatus => Get(nameof(SettingsRecycleBinConfirmOnStatus));
-    public static string SettingsRecycleBinConfirmOffStatus => Get(nameof(SettingsRecycleBinConfirmOffStatus));
     public static string SettingsSiblingFolderTitle => Get(nameof(SettingsSiblingFolderTitle));
     public static string SettingsSiblingFolderDescription => Get(nameof(SettingsSiblingFolderDescription));
     public static string SettingsSiblingFolderOnStatus => Get(nameof(SettingsSiblingFolderOnStatus));
@@ -585,6 +568,12 @@ public static class Strings
     public static string SettingsLogsOpenedStatus => Get(nameof(SettingsLogsOpenedStatus));
     public static string SettingsStorageUnavailableStatus => Get(nameof(SettingsStorageUnavailableStatus));
     public static string SettingsStorageOpenFailedFormat => Get(nameof(SettingsStorageOpenFailedFormat));
+    public static string SettingsLocalDataNothingToClear => Get(nameof(SettingsLocalDataNothingToClear));
+    public static string SettingsLocalDataQuarantineUnavailable => Get(nameof(SettingsLocalDataQuarantineUnavailable));
+    public static string SettingsLocalDataQuarantinedFormat => Get(nameof(SettingsLocalDataQuarantinedFormat));
+    public static string SettingsLocalDataQuarantinedPartialFormat => Get(nameof(SettingsLocalDataQuarantinedPartialFormat));
+    public static string SettingsLocalDataRestored => Get(nameof(SettingsLocalDataRestored));
+    public static string SettingsLocalDataRestorePartialFormat => Get(nameof(SettingsLocalDataRestorePartialFormat));
 
     // ---- About window ----
     public static string AboutTitle => Get(nameof(AboutTitle));
@@ -648,11 +637,11 @@ public static class Strings
     public static string AboutCouldNotOpenThumbnailCacheFormat => Get(nameof(AboutCouldNotOpenThumbnailCacheFormat));
     public static string AboutThumbnailCacheStorageUnavailable => Get(nameof(AboutThumbnailCacheStorageUnavailable));
     public static string AboutThumbnailCacheAlreadyEmpty => Get(nameof(AboutThumbnailCacheAlreadyEmpty));
-    public static string AboutClearThumbnailCachePromptFormat => Get(nameof(AboutClearThumbnailCachePromptFormat));
-    public static string AboutClearThumbnailCacheTitle => Get(nameof(AboutClearThumbnailCacheTitle));
     public static string AboutClearingThumbnailCache => Get(nameof(AboutClearingThumbnailCache));
     public static string AboutThumbnailCacheClearedPartialFormat => Get(nameof(AboutThumbnailCacheClearedPartialFormat));
     public static string AboutThumbnailCacheClearedFormat => Get(nameof(AboutThumbnailCacheClearedFormat));
+    public static string AboutThumbnailCacheRestored => Get(nameof(AboutThumbnailCacheRestored));
+    public static string AboutThumbnailCacheRestoreFailed => Get(nameof(AboutThumbnailCacheRestoreFailed));
     public static string AboutCouldNotClearThumbnailCacheFormat => Get(nameof(AboutCouldNotClearThumbnailCacheFormat));
     public static string AboutChecking => Get(nameof(AboutChecking));
     public static string AboutCheckingGitHubReleases => Get(nameof(AboutCheckingGitHubReleases));
@@ -977,6 +966,8 @@ public static class Strings
     public static string ImportInboxRecycleCanceled => Get(nameof(ImportInboxRecycleCanceled));
     public static string ImportInboxRecycledFormat => Get(nameof(ImportInboxRecycledFormat));
     public static string ImportInboxRecycledPartialFormat => Get(nameof(ImportInboxRecycledPartialFormat));
+    public static string ImportInboxRecycleRecoveryReason => Get(nameof(ImportInboxRecycleRecoveryReason));
+    public static string ImportInboxRecycleRecoveryDetailFormat => Get(nameof(ImportInboxRecycleRecoveryDetailFormat));
     public static string ImportInboxChooseDestinationBeforeImporting => Get(nameof(ImportInboxChooseDestinationBeforeImporting));
     public static string ImportInboxCheckBeforeImporting => Get(nameof(ImportInboxCheckBeforeImporting));
     public static string ImportInboxImportingFormat => Get(nameof(ImportInboxImportingFormat));
@@ -1276,6 +1267,7 @@ public static class Strings
     public static string ReferenceBoardAddedGroup => Get(nameof(ReferenceBoardAddedGroup));
     public static string ReferenceBoardAlreadyEmpty => Get(nameof(ReferenceBoardAlreadyEmpty));
     public static string ReferenceBoardCleared => Get(nameof(ReferenceBoardCleared));
+    public static string ReferenceBoardRestored => Get(nameof(ReferenceBoardRestored));
     public static string ReferenceBoardAddBeforeExporting => Get(nameof(ReferenceBoardAddBeforeExporting));
     public static string ReferenceBoardNoVisibleContent => Get(nameof(ReferenceBoardNoVisibleContent));
     public static string ReferenceBoardExportDialogTitle => Get(nameof(ReferenceBoardExportDialogTitle));
@@ -1516,6 +1508,13 @@ public static class Strings
     public static string MainToastGalleryOpen => Get(nameof(MainToastGalleryOpen));
     public static string MainToastDeleteCanceled => Get(nameof(MainToastDeleteCanceled));
     public static string MainToastRotationCanceled => Get(nameof(MainToastRotationCanceled));
+    public static string MainToastRotationReencoded => Get(nameof(MainToastRotationReencoded));
+    public static string MainToastRotationTrimmed => Get(nameof(MainToastRotationTrimmed));
+    public static string MainToastTrimInstead => Get(nameof(MainToastTrimInstead));
+    public static string MainToastReencodeInstead => Get(nameof(MainToastReencodeInstead));
+    public static string MainToastOriginalPutBack => Get(nameof(MainToastOriginalPutBack));
+    public static string MainToastOriginalPutBackFailedFormat => Get(nameof(MainToastOriginalPutBackFailedFormat));
+    public static string MainToastOtherWayFailed => Get(nameof(MainToastOtherWayFailed));
     public static string MainToastCompareModeOn => Get(nameof(MainToastCompareModeOn));
     public static string MainToastCompareModeOff => Get(nameof(MainToastCompareModeOff));
     public static string MainToastCompareSwapped => Get(nameof(MainToastCompareSwapped));
@@ -1527,6 +1526,8 @@ public static class Strings
     public static string MainToastCompareOpenFailed => Get(nameof(MainToastCompareOpenFailed));
     public static string MainToastClickThroughDisabled => Get(nameof(MainToastClickThroughDisabled));
     public static string MainToastCropCanceled => Get(nameof(MainToastCropCanceled));
+    public static string MainToastCropReencoded => Get(nameof(MainToastCropReencoded));
+    public static string MainToastCropTrimmed => Get(nameof(MainToastCropTrimmed));
     public static string MainToastCropFailed => Get(nameof(MainToastCropFailed));
     public static string MainToastAdjustmentUnavailable => Get(nameof(MainToastAdjustmentUnavailable));
     public static string MainToastEffectsUnavailable => Get(nameof(MainToastEffectsUnavailable));
@@ -1563,6 +1564,7 @@ public static class Strings
     public static string MainRawJpegPairNamesFormat => Get(nameof(MainRawJpegPairNamesFormat));
     public static string MainToastPairMoveUndoneFormat => Get(nameof(MainToastPairMoveUndoneFormat));
     public static string MainToastPairMoveUndoFailedFormat => Get(nameof(MainToastPairMoveUndoFailedFormat));
+    public static string MainToastRecycleUndoFailedFormat => Get(nameof(MainToastRecycleUndoFailedFormat));
     public static string MainToastRotationFailed => Get(nameof(MainToastRotationFailed));
     public static string MainToastExportFailed => Get(nameof(MainToastExportFailed));
     public static string MainToastFrameDragFailed => Get(nameof(MainToastFrameDragFailed));
@@ -1638,7 +1640,6 @@ public static class Strings
     public static string MainDecoderUnavailable => Get(nameof(MainDecoderUnavailable));
     public static string MainHdrDisplayTonemappedStatus => Get(nameof(MainHdrDisplayTonemappedStatus));
     public static string MainUnexpectedError => Get(nameof(MainUnexpectedError));
-    public static string MainCancelLeaveUnchanged => Get(nameof(MainCancelLeaveUnchanged));
     public static string MainMovedImage => Get(nameof(MainMovedImage));
     public static string MainSentToRecycleBin => Get(nameof(MainSentToRecycleBin));
     public static string MainRotationWriteback => Get(nameof(MainRotationWriteback));
@@ -2028,10 +2029,10 @@ public static class Strings
     public static string SettingsTransferImportDialogTitle => Get(nameof(SettingsTransferImportDialogTitle));
     public static string SettingsTransferImportFailed => Get(nameof(SettingsTransferImportFailed));
     public static string SettingsTransferImportInvalid => Get(nameof(SettingsTransferImportInvalid));
-    public static string SettingsTransferImportSuccessFormat => Get(nameof(SettingsTransferImportSuccessFormat));
+    public static string SettingsTransferImportedFormat => Get(nameof(SettingsTransferImportedFormat));
+    public static string SettingsTransferImportUndone => Get(nameof(SettingsTransferImportUndone));
+    public static string SettingsTransferUndoFailed => Get(nameof(SettingsTransferUndoFailed));
     public static string SettingsTransferJsonFilter => Get(nameof(SettingsTransferJsonFilter));
-    public static string SettingsTransferPreviewFormat => Get(nameof(SettingsTransferPreviewFormat));
-    public static string SettingsTransferPreviewTitle => Get(nameof(SettingsTransferPreviewTitle));
     public static string SettingsTransferTitle => Get(nameof(SettingsTransferTitle));
     public static string SettingsArchiveContinuousTitle => Get(nameof(SettingsArchiveContinuousTitle));
     public static string SettingsArchiveContinuousDescription => Get(nameof(SettingsArchiveContinuousDescription));

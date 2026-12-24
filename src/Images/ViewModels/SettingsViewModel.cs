@@ -22,7 +22,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private readonly CommandShortcutService _shortcutService;
     private readonly SettingsTransferService _settingsTransfer;
     private readonly LocalDataStoreRegistry _localDataStores;
-    private readonly Func<string, bool> _confirmPrivacyReset;
     private OcrCapabilityService.OcrCapabilityStatus _ocrStatus = OcrCapabilityService.GetStatus();
     private string? _settingsStatusText;
     private SettingsStatusToneKind _settingsStatusTone = SettingsStatusToneKind.Info;
@@ -35,14 +34,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     internal SettingsViewModel(
         SettingsService settings,
         LocalDataStoreRegistry? localDataStores = null,
-        Func<string, bool>? confirmPrivacyReset = null,
         SettingsTransferService? settingsTransfer = null)
     {
         _settings = settings;
         _shortcutService = new CommandShortcutService(settings);
         _settingsTransfer = settingsTransfer ?? new SettingsTransferService(settings);
         _localDataStores = localDataStores ?? new LocalDataStoreRegistry();
-        _confirmPrivacyReset = confirmPrivacyReset ?? ConfirmPrivacyReset;
         RefreshOcrStatusCommand = new RelayCommand(RefreshOcrStatus);
         OpenOcrLanguageSettingsCommand = new RelayCommand(OpenOcrLanguageSettings);
         OpenAppDataCommand = new RelayCommand(OpenAppData);
@@ -344,20 +341,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
-    public bool ConfirmRecycleBinDeletes
-    {
-        get => _settings.GetBool(Keys.ConfirmRecycleBinDelete, true);
-        set
-        {
-            _settings.SetBool(Keys.ConfirmRecycleBinDelete, value);
-            Raise(nameof(ConfirmRecycleBinDeletes));
-            SetStatus(
-                value
-                    ? Strings.SettingsRecycleBinConfirmOnStatus
-                    : Strings.SettingsRecycleBinConfirmOffStatus,
-                SettingsStatusToneKind.Success);
-        }
-    }
 
     public bool SiblingFolderAutoSwitch
     {
@@ -605,8 +588,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _ => "\uE930"
     };
 
+    /// <summary>Undo for the last import or local data reset. A new status message ends it.</summary>
+    public TimedUndo StatusUndo { get; } = new();
+
     private void SetStatus(string message, SettingsStatusToneKind tone)
     {
+        StatusUndo.Expire();
         SettingsStatusTone = tone;
         SettingsStatusText = message;
     }
@@ -642,20 +629,26 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
-    internal static string BuildPortableSettingsImportPreview(SettingsTransferPreview preview)
+    /// <summary>What an import changed and what it left alone, shown once it has been applied.</summary>
+    internal static string BuildPortableSettingsImportStatus(SettingsTransferPreview preview)
     {
         ArgumentNullException.ThrowIfNull(preview);
         return Strings.Format(
-            nameof(Strings.SettingsTransferPreviewFormat),
+            nameof(Strings.SettingsTransferImportedFormat),
             preview.Settings.Count,
+            Plural(preview.Settings.Count),
             preview.Hotkeys.Count,
+            Plural(preview.Hotkeys.Count),
             preview.IgnoredCount);
     }
 
+    /// <summary>Applies the import at once and offers Undo, which puts the replaced values back.</summary>
     internal void ApplyPortableSettingsImport(SettingsTransferPreview preview)
     {
+        SettingsTransferSnapshot before;
         try
         {
+            before = _settingsTransfer.CaptureBeforeImport(preview);
             _settingsTransfer.ApplyImport(preview);
         }
         catch
@@ -665,12 +658,24 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
 
         RefreshAfterPortableSettingsImport();
-        SetStatus(
-            Strings.Format(
-                nameof(Strings.SettingsTransferImportSuccessFormat),
-                preview.Settings.Count,
-                preview.Hotkeys.Count),
-            SettingsStatusToneKind.Success);
+        SetStatus(BuildPortableSettingsImportStatus(preview), SettingsStatusToneKind.Success);
+        StatusUndo.Offer(() => UndoPortableSettingsImport(before));
+    }
+
+    private void UndoPortableSettingsImport(SettingsTransferSnapshot before)
+    {
+        try
+        {
+            _settingsTransfer.RestoreSnapshot(before);
+        }
+        catch
+        {
+            SetStatus(Strings.SettingsTransferUndoFailed, SettingsStatusToneKind.Warning);
+            return;
+        }
+
+        RefreshAfterPortableSettingsImport();
+        SetStatus(Strings.SettingsTransferImportUndone, SettingsStatusToneKind.Success);
     }
 
     private void RefreshAfterPortableSettingsImport()
@@ -690,7 +695,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Raise(nameof(ColorManagedDisplay));
         Raise(nameof(FilmstripVisibleOnStartup));
         Raise(nameof(MetadataHudVisibleOnStartup));
-        Raise(nameof(ConfirmRecycleBinDeletes));
         Raise(nameof(SelectedWritebackBackupMode));
         Raise(nameof(SelectedWritebackBackupCap));
         Raise(nameof(SiblingFolderAutoSwitch));
@@ -882,41 +886,53 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// Clears at once. The stores go to a dated quarantine folder first, so Undo can put them back
+    /// and the copy stays there afterwards. The tags the user entered are never part of it.
+    /// </summary>
     private void ClearDerivedData()
     {
-        const string prompt = "Clear rebuildable caches, indexes, diagnostics, logs, recovery records, and temporary media? Settings, imported models, smart collections, keyword sets, tag aliases and parent tags, wallpaper, drafts, backups, and quarantined originals will be preserved.";
-        if (!_confirmPrivacyReset(prompt))
-        {
-            SetStatus("Local data reset canceled.", SettingsStatusToneKind.Info);
-            return;
-        }
-
-        var hasTagGraph = _localDataStores.GetSnapshots().Any(store =>
-            store.Definition.Id == LocalDataStoreRegistry.TagGraphId && store.Exists);
-        var clearTagGraph = hasTagGraph && _confirmPrivacyReset(
-            "Also delete the tag aliases and parent tags you entered? Images can't rebuild them. Choose No to keep them.");
-        var result = _localDataStores.ClearPrivacyResetStores(clearTagGraph ? [LocalDataStoreRegistry.TagGraphId] : []);
+        var result = _localDataStores.QuarantinePrivacyResetStores();
         RefreshStorageDetail();
-        if (result.Succeeded)
+        if (result.BatchDirectory is null)
         {
             SetStatus(
-                $"Cleared {result.ClearedStores} local data stores ({LocalDataStoreRegistry.FormatBytes(result.ClearedBytes)}). Imported models and user-owned recovery files were preserved.",
-                SettingsStatusToneKind.Success);
+                result.Succeeded ? Strings.SettingsLocalDataNothingToClear : Strings.SettingsLocalDataQuarantineUnavailable,
+                result.Succeeded ? SettingsStatusToneKind.Info : SettingsStatusToneKind.Warning);
             return;
         }
 
         SetStatus(
-            $"Cleared {result.ClearedStores} local data stores; {result.FailedStoreIds.Count} locked or unavailable stores could not be cleared.",
-            SettingsStatusToneKind.Warning);
+            result.Succeeded
+                ? Strings.Format(
+                    nameof(Strings.SettingsLocalDataQuarantinedFormat),
+                    result.ClearedStores,
+                    Plural(result.ClearedStores),
+                    LocalDataStoreRegistry.FormatBytes(result.ClearedBytes),
+                    result.BatchDirectory)
+                : Strings.Format(
+                    nameof(Strings.SettingsLocalDataQuarantinedPartialFormat),
+                    result.ClearedStores,
+                    Plural(result.ClearedStores),
+                    result.FailedStoreIds.Count,
+                    result.BatchDirectory),
+            result.Succeeded ? SettingsStatusToneKind.Success : SettingsStatusToneKind.Warning);
+        if (result.Moved.Count > 0)
+            StatusUndo.Offer(() => UndoClearDerivedData(result));
     }
 
-    private static bool ConfirmPrivacyReset(string prompt)
-        => System.Windows.MessageBox.Show(
-               prompt,
-               "Clear local derived data",
-               System.Windows.MessageBoxButton.YesNo,
-               System.Windows.MessageBoxImage.Warning,
-               System.Windows.MessageBoxResult.No) == System.Windows.MessageBoxResult.Yes;
+    private void UndoClearDerivedData(LocalDataQuarantineResult cleared)
+    {
+        var result = _localDataStores.RestoreQuarantined(cleared);
+        RefreshStorageDetail();
+        SetStatus(
+            result.Succeeded
+                ? Strings.SettingsLocalDataRestored
+                : Strings.Format(nameof(Strings.SettingsLocalDataRestorePartialFormat), cleared.BatchDirectory),
+            result.Succeeded ? SettingsStatusToneKind.Success : SettingsStatusToneKind.Warning);
+    }
+
+    private static string Plural(int count) => count == 1 ? string.Empty : "s";
 
     private void OpenAppData()
     {

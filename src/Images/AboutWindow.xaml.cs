@@ -5,16 +5,27 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using Images.Localization;
 using Images.Services;
+using Images.ViewModels;
 
 namespace Images;
 
 public partial class AboutWindow : Window
 {
+    private readonly TimedUndo _statusUndo = new();
+    private readonly ThumbnailCache _thumbnailCache;
     private string? _latestReleaseUrl;
 
     public AboutWindow()
+        : this(null)
+    {
+    }
+
+    internal AboutWindow(ThumbnailCache? thumbnailCache)
     {
         InitializeComponent();
+        _thumbnailCache = thumbnailCache ?? ThumbnailCache.Instance;
+        StatusUndoButton.DataContext = _statusUndo;
+        Closed += (_, _) => _statusUndo.Expire();
 
         var info = AppInfo.Current;
         VersionText.Text = $"v{info.DisplayVersion}";
@@ -189,11 +200,15 @@ public partial class AboutWindow : Window
         }
     }
 
-    private async void ClearThumbnailCacheButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button button) return;
+    internal TimedUndo StatusUndo => _statusUndo;
 
-        var health = ThumbnailCache.Instance.GetHealth();
+    private async void ClearThumbnailCacheButton_Click(object sender, RoutedEventArgs e)
+        => await ClearThumbnailCacheAsync(sender as Button);
+
+    /// <summary>Clears the thumbnail cache at once and offers Undo while the old copy is kept.</summary>
+    internal async Task ClearThumbnailCacheAsync(Button? button = null)
+    {
+        var health = _thumbnailCache.GetHealth();
         if (!health.IsAvailable)
         {
             ShowUpdateStatus(Strings.AboutThumbnailCacheStorageUnavailable, "Warning");
@@ -206,24 +221,30 @@ public partial class AboutWindow : Window
             return;
         }
 
-        var prompt = Strings.Format(nameof(Strings.AboutClearThumbnailCachePromptFormat), health.FileCount, health.TempFileCount);
-        var answer = MessageBox.Show(
-            this,
-            prompt,
-            Strings.AboutClearThumbnailCacheTitle,
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning,
-            MessageBoxResult.No);
-        if (answer != MessageBoxResult.Yes)
-            return;
-
-        button.IsEnabled = false;
+        button?.IsEnabled = false;
         ShowUpdateStatus(Strings.AboutClearingThumbnailCache, "Info");
 
         try
         {
+            var cache = _thumbnailCache;
+            // Moving the folder aside is instant and can be undone. The copy is deleted once the
+            // Undo window ends.
+            if (await BackgroundTaskTracker.Run("thumbnail-cache-clear", cache.SetAside).ConfigureAwait(true) is { } setAside)
+            {
+                PopulateDiagnostics();
+                ShowUpdateStatus(
+                    Strings.Format(nameof(Strings.AboutThumbnailCacheClearedFormat), setAside.FileCount, FormatBytes(setAside.Bytes)),
+                    "Success");
+                _statusUndo.Offer(
+                    () => UndoThumbnailCacheClear(cache, setAside),
+                    () => _ = BackgroundTaskTracker.Run("thumbnail-cache-clear", () => cache.DeleteSetAside(setAside)));
+                return;
+            }
+
+            // The folder is in use, so clear it file by file. That can't be undone, and the
+            // thumbnails rebuild from the originals anyway.
             var result = await BackgroundTaskTracker
-                .Run("thumbnail-cache-clear", ThumbnailCache.Instance.Clear)
+                .Run("thumbnail-cache-clear", cache.Clear)
                 .ConfigureAwait(true);
             PopulateDiagnostics();
 
@@ -250,8 +271,17 @@ public partial class AboutWindow : Window
         }
         finally
         {
-            button.IsEnabled = true;
+            button?.IsEnabled = true;
         }
+    }
+
+    private void UndoThumbnailCacheClear(ThumbnailCache cache, ThumbnailCacheSetAside setAside)
+    {
+        var restored = cache.RestoreSetAside(setAside);
+        PopulateDiagnostics();
+        ShowUpdateStatus(
+            restored ? Strings.AboutThumbnailCacheRestored : Strings.AboutThumbnailCacheRestoreFailed,
+            restored ? "Success" : "Warning");
     }
 
     private void PopulateNetworkActivity()
@@ -380,6 +410,8 @@ public partial class AboutWindow : Window
 
     private void ShowUpdateStatus(string message, string tone)
     {
+        // A new message ends the Undo offered with the previous one.
+        _statusUndo.Expire();
         UpdateStatusCard.Visibility = Visibility.Visible;
         UpdateStatusText.Text = message;
 

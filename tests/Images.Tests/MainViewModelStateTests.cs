@@ -1029,7 +1029,7 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
-    public void DeleteCommand_WhenConfirmationDisabled_SkipsDialogAndAdvances()
+    public void DeleteCommand_EvenWithTheOldConfirmSettingOn_SendsAtOnceAndAdvances()
     {
         RunOnSta(() =>
         {
@@ -1037,15 +1037,14 @@ public sealed class MainViewModelStateTests
             var first = WritePng(temp.Path, "a.png");
             var second = WritePng(temp.Path, "b.png");
             var settings = CreateSettings(temp);
-            settings.SetBool(Keys.ConfirmRecycleBinDelete, false);
+            settings.SetBool(Keys.ConfirmRecycleBinDelete, true);
             var deleted = new List<string>();
             var deleteService = new RecycleBinDeleteService(
-                settings,
                 sendToRecycleBin: path =>
                 {
                     deleted.Add(path);
-                },
-                confirmRecycleBinMove: (_, _) => throw new InvalidOperationException("Confirmation dialog should not be shown."));
+                    return null;
+                });
             using var viewModel = new MainViewModel(
                 settings,
                 recycleBinDelete: deleteService);
@@ -1057,6 +1056,45 @@ public sealed class MainViewModelStateTests
             Assert.Equal(second, viewModel.CurrentPath);
             Assert.Equal("1 / 1", viewModel.PositionText);
             Assert.Equal("Sent to Recycle Bin: a.png", viewModel.ToastMessage);
+            // Where the shell put it is unknown, so only the Windows Recycle Bin can put it back.
+            Assert.False(viewModel.HasToastUndo);
+        });
+    }
+
+    [Fact]
+    public void DeleteCommand_UndoBringsTheFileBackFromTheRecycleBin()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var first = WritePng(temp.Path, "a.png");
+            WritePng(temp.Path, "b.png");
+            var bytes = File.ReadAllBytes(first);
+            var bin = Directory.CreateDirectory(Path.Combine(temp.Path, "bin")).FullName;
+            var recycled = Path.Combine(bin, "$RTEST01.png");
+            using var viewModel = new MainViewModel(
+                CreateSettings(temp),
+                recycleBinDelete: new RecycleBinDeleteService(
+                    sendToRecycleBin: path =>
+                    {
+                        File.Move(path, recycled);
+                        return recycled;
+                    }));
+
+            viewModel.OpenFile(first);
+            viewModel.DeleteCommand.Execute(null);
+            PumpUntil(() => !viewModel.IsOperationBusy, timeoutSeconds: 15);
+
+            Assert.False(File.Exists(first));
+            Assert.Equal("Sent to Recycle Bin: a.png", viewModel.ToastMessage);
+            Assert.True(viewModel.HasToastUndo);
+
+            viewModel.ToastUndoCommand.Execute(null);
+            PumpUntil(() => viewModel.ToastMessage == "Restored a.png", timeoutSeconds: 15);
+
+            Assert.Equal(bytes, File.ReadAllBytes(first));
+            Assert.False(File.Exists(recycled));
+            Assert.Equal(first, viewModel.CurrentPath);
         });
     }
 
@@ -1072,12 +1110,9 @@ public sealed class MainViewModelStateTests
             var bytes = File.ReadAllBytes(first);
             if (folderHasAnotherImage)
                 WritePng(temp.Path, "b.png");
-            var settings = CreateSettings(temp);
-            settings.SetBool(Keys.ConfirmRecycleBinDelete, false);
             using var viewModel = new MainViewModel(
-                settings,
+                CreateSettings(temp),
                 recycleBinDelete: new RecycleBinDeleteService(
-                    settings,
                     sendToRecycleBin: path => throw new NoRecycleBinException(path)));
 
             viewModel.OpenFile(first);
@@ -1105,12 +1140,9 @@ public sealed class MainViewModelStateTests
             using var temp = TestDirectory.Create();
             var first = WritePng(temp.Path, "a.png");
             WritePng(temp.Path, "b.png");
-            var settings = CreateSettings(temp);
-            settings.SetBool(Keys.ConfirmRecycleBinDelete, false);
             using var viewModel = new MainViewModel(
-                settings,
+                CreateSettings(temp),
                 recycleBinDelete: new RecycleBinDeleteService(
-                    settings,
                     sendToRecycleBin: path => throw new NoRecycleBinException(path),
                     quarantine: new DuplicateCleanupService(() => null)));
 
@@ -1127,37 +1159,7 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
-    public void DeleteCommand_WhenUserOptsOut_PersistsConfirmationPreference()
-    {
-        RunOnSta(() =>
-        {
-            using var temp = TestDirectory.Create();
-            var first = WritePng(temp.Path, "a.png");
-            WritePng(temp.Path, "b.png");
-            var settings = CreateSettings(temp);
-            var confirmedPath = "";
-            var deleteService = new RecycleBinDeleteService(
-                settings,
-                sendToRecycleBin: _ => { },
-                confirmRecycleBinMove: (_, path) =>
-                {
-                    confirmedPath = path;
-                    return new ConfirmDialog.ConfirmationResult(Confirmed: true, DoNotAskAgain: true);
-                });
-            using var viewModel = new MainViewModel(
-                settings,
-                recycleBinDelete: deleteService);
-
-            viewModel.OpenFile(first);
-            viewModel.DeleteCommand.Execute(null);
-
-            Assert.Equal(first, confirmedPath);
-            Assert.False(settings.GetBool(Keys.ConfirmRecycleBinDelete, true));
-        });
-    }
-
-    [Fact]
-    public void DeleteCommand_WhenNavigationChangesDuringConfirmation_RemovesOriginalPath()
+    public void DeleteCommand_WhenNavigationChangesDuringTheSend_RemovesOriginalPath()
     {
         RunOnSta(() =>
         {
@@ -1167,14 +1169,13 @@ public sealed class MainViewModelStateTests
             var settings = CreateSettings(temp);
             MainViewModel? viewModel = null;
             var deleteService = new RecycleBinDeleteService(
-                settings,
-                sendToRecycleBin: File.Delete,
-                confirmRecycleBinMove: (_, path) =>
+                sendToRecycleBin: path =>
                 {
                     Assert.Equal(first, path);
                     Assert.True(viewModel!.IsOperationBusy);
                     viewModel.OpenFile(second);
-                    return new ConfirmDialog.ConfirmationResult(Confirmed: true, DoNotAskAgain: false);
+                    File.Delete(path);
+                    return null;
                 });
             viewModel = new MainViewModel(
                 settings,
@@ -1185,7 +1186,7 @@ public sealed class MainViewModelStateTests
 
                 viewModel.DeleteCommand.Execute(null);
 
-                // The mid-confirmation OpenFile(second) navigates asynchronously; wait for it to
+                // The mid-send OpenFile(second) navigates asynchronously; wait for it to
                 // settle before asserting (matches the MoveToFolder/rename tests). Without this the
                 // assertions race the navigation under CPU contention from parallel test decodes.
                 PumpUntil(() => !viewModel.IsOperationBusy, timeoutSeconds: 15);
@@ -1217,7 +1218,7 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
-    public void RawJpegPair_ShowsTheBadge_SwitchesInPlace_AndDeletesBothFilesWithTheirSidecarInOneSend()
+    public void RawJpegPair_ShowsTheBadge_SwitchesInPlace_DeletesBothFilesWithTheirSidecarInOneSend_AndOneUndoPutsAllBack()
     {
         RunOnSta(() =>
         {
@@ -1228,11 +1229,21 @@ public sealed class MainViewModelStateTests
             var other = WritePng(temp.Path, "z.png");
             var settings = CreateSettings(temp);
             settings.SetBool(Keys.PairRawAndJpeg, true);
-            settings.SetBool(Keys.ConfirmRecycleBinDelete, false);
+            var bin = Directory.CreateDirectory(Path.Combine(temp.Path, "bin")).FullName;
             var sends = new List<IReadOnlyList<string>>();
             using var viewModel = new MainViewModel(
                 settings,
-                recycleBinDelete: new RecycleBinDeleteService(settings, sendAllToRecycleBin: paths => sends.Add([.. paths])));
+                recycleBinDelete: new RecycleBinDeleteService(sendAllToRecycleBin: paths =>
+                {
+                    sends.Add([.. paths]);
+                    return paths.Select(path =>
+                    {
+                        var recycled = Path.Combine(bin, "$R" + Path.GetFileName(path));
+                        File.Move(path, recycled);
+                        File.WriteAllText(Path.Combine(bin, "$I" + Path.GetFileName(path)), "shell index");
+                        return (string?)recycled;
+                    }).ToArray();
+                }));
 
             viewModel.OpenFile(jpeg);
             PumpUntil(() => !viewModel.IsOperationBusy, timeoutSeconds: 15);
@@ -1255,6 +1266,20 @@ public sealed class MainViewModelStateTests
             Assert.Equal([raw, jpeg, sidecar], Assert.Single(sends));
             Assert.Equal(other, viewModel.CurrentPath);
             Assert.Equal("Sent to Recycle Bin: IMG_1.cr2 and IMG_1.jpg", viewModel.ToastMessage);
+            Assert.True(viewModel.HasToastUndo);
+            PumpUntil(() => !viewModel.IsOperationBusy, timeoutSeconds: 15);
+
+            viewModel.ToastUndoCommand.Execute(null);
+            PumpUntil(() => viewModel.CurrentPath == raw && !viewModel.IsOperationBusy, timeoutSeconds: 15);
+
+            Assert.Equal("Restored IMG_1.cr2 and IMG_1.jpg", viewModel.ToastMessage);
+
+            Assert.True(File.Exists(raw));
+            Assert.True(File.Exists(jpeg));
+            Assert.Equal("raw-sidecar", File.ReadAllText(sidecar));
+            Assert.Empty(Directory.EnumerateFiles(bin));
+            Assert.Equal(raw, viewModel.CurrentPath);
+            Assert.Equal(jpeg, viewModel.RawJpegPairCompanionPath);
         });
     }
 
@@ -1612,6 +1637,109 @@ public sealed class MainViewModelStateTests
             Assert.Contains("flat raster image files", viewModel.CropStatusText);
         });
     }
+
+    [Fact]
+    public void ApplyRotation_ToAJpegThatNeedsTrimming_ReencodesAtOnceAndUndoPutsTheOriginalBack()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var image = WriteJpeg(temp.Path, "photo.jpg", 40, 20);
+            var original = File.ReadAllBytes(image);
+            using var viewModel = CreateViewModelWithFastPreview(
+                temp,
+                jpegTranRuntime: FakeJpegTran(temp),
+                jpegTranProcessRunner: (_, _, _) => throw new InvalidOperationException("Re-encoding should not run jpegtran."));
+
+            RotateAndApply(viewModel, image);
+
+            Assert.Equal(Images.Localization.Strings.MainToastRotationReencoded, viewModel.ToastMessage);
+            Assert.Equal((20, 40), ReadImageSize(image));
+            Assert.True(viewModel.HasToastUndo);
+            Assert.True(viewModel.HasToastAction);
+            Assert.Equal(Images.Localization.Strings.MainToastTrimInstead, viewModel.ToastActionText);
+
+            viewModel.ToastUndoCommand.Execute(null);
+            PumpUntil(() => viewModel.ToastMessage == Images.Localization.Strings.MainToastOriginalPutBack, timeoutSeconds: 15);
+
+            Assert.Equal(original, File.ReadAllBytes(image));
+            Assert.False(viewModel.HasToastAction);
+        });
+    }
+
+    [Fact]
+    public void ApplyRotation_TrimInstead_WritesItLosslesslyRemembersTheChoiceAndCanBeUndone()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var image = WriteJpeg(temp.Path, "photo.jpg", 40, 20);
+            var original = File.ReadAllBytes(image);
+            var jpegTranRuns = 0;
+            using var viewModel = CreateViewModelWithFastPreview(
+                temp,
+                jpegTranRuntime: FakeJpegTran(temp),
+                jpegTranProcessRunner: (_, arguments, _) =>
+                {
+                    jpegTranRuns++;
+                    Assert.Contains("-trim", arguments);
+                    // The 40 x 20 picture keeps 40 x 16 whole blocks (8 or 16 pixel ones), turned to 16 x 40.
+                    WriteJpegFile(arguments[arguments.ToList().IndexOf("-outfile") + 1], 16, 40);
+                    return new JpegTranProcessResult(0, "", "");
+                });
+
+            RotateAndApply(viewModel, image);
+            viewModel.ToastActionCommand.Execute(null);
+            PumpUntil(() => !viewModel.IsOperationBusy && viewModel.ToastMessage is not null, timeoutSeconds: 30);
+            Assert.Equal(Images.Localization.Strings.MainToastRotationTrimmed, viewModel.ToastMessage);
+
+            Assert.Equal(1, jpegTranRuns);
+            Assert.Equal((16, 40), ReadImageSize(image));
+            Assert.True(CreateSettings(temp).GetBool(Keys.LosslessJpegTrimPreferred, false));
+            Assert.Equal(Images.Localization.Strings.MainToastReencodeInstead, viewModel.ToastActionText);
+
+            viewModel.ToastUndoCommand.Execute(null);
+            PumpUntil(() => viewModel.ToastMessage == Images.Localization.Strings.MainToastOriginalPutBack, timeoutSeconds: 15);
+
+            Assert.Equal(original, File.ReadAllBytes(image));
+        });
+    }
+
+    [Fact]
+    public void ApplyRotation_WhenTheOtherWayFails_LeavesTheOriginalInPlace()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var image = WriteJpeg(temp.Path, "photo.jpg", 40, 20);
+            var original = File.ReadAllBytes(image);
+            using var viewModel = CreateViewModelWithFastPreview(
+                temp,
+                jpegTranRuntime: FakeJpegTran(temp),
+                jpegTranProcessRunner: (_, _, _) => new JpegTranProcessResult(1, "", "broken"));
+
+            RotateAndApply(viewModel, image);
+            viewModel.ToastActionCommand.Execute(null);
+            PumpUntil(() => !viewModel.IsOperationBusy && viewModel.ToastMessage is not null, timeoutSeconds: 30);
+            Assert.Equal(Images.Localization.Strings.MainToastOtherWayFailed, viewModel.ToastMessage);
+
+            Assert.Equal(original, File.ReadAllBytes(image));
+            Assert.False(CreateSettings(temp).GetBool(Keys.LosslessJpegTrimPreferred, false));
+        });
+    }
+
+    private static void RotateAndApply(MainViewModel viewModel, string image)
+    {
+        viewModel.OpenFile(image);
+        PumpUntil(() => !viewModel.IsOperationBusy && viewModel.CurrentImage is not null, timeoutSeconds: 15);
+        viewModel.RotateCwCommand.Execute(null);
+        Assert.True(viewModel.CanApplyRotationToFile);
+        viewModel.ApplyRotationToFileCommand.Execute(null);
+        PumpUntil(() => !viewModel.IsOperationBusy && viewModel.HasToastAction, timeoutSeconds: 30);
+    }
+
+    private static JpegTranRuntimeStatus FakeJpegTran(TestDirectory temp)
+        => new(true, Path.Combine(temp.Path, "jpegtran.exe"), "test", "test", null, "test jpegtran");
 
     [Fact]
     public void AnimatedGif_CanBeTurnedAndCleanedWithoutLosingFrames()
@@ -2610,7 +2738,9 @@ public sealed class MainViewModelStateTests
         Action<string>? openShellTarget = null,
         Action<BitmapSource, string>? printDefault = null,
         Action<IReadOnlyList<string>>? showContactSheet = null,
-        Action<string?, Func<string, IReadOnlyList<string>, Task>>? showSmartCollections = null)
+        Action<string?, Func<string, IReadOnlyList<string>, Task>>? showSmartCollections = null,
+        JpegTranRuntimeStatus? jpegTranRuntime = null,
+        JpegTranProcessRunner? jpegTranProcessRunner = null)
         => new(
             CreateSettings(temp),
             clipboardImport,
@@ -2624,6 +2754,8 @@ public sealed class MainViewModelStateTests
             ocrWorkflow: null,
             externalEditReload: null,
             updateCheck: null,
+            jpegTranRuntime: jpegTranRuntime,
+            jpegTranProcessRunner: jpegTranProcessRunner,
             pickFolder: pickFolder,
             setWallpaper: setWallpaper,
             copyImageToClipboard: copyImageToClipboard,
@@ -2660,6 +2792,25 @@ public sealed class MainViewModelStateTests
         var raw = Path.Combine(folder, stem + ".cr2");
         File.WriteAllText(raw, "raw");
         return (jpeg, raw);
+    }
+
+    private static string WriteJpeg(string folder, string fileName, int width, int height)
+    {
+        var path = Path.Combine(folder, fileName);
+        WriteJpegFile(path, width, height);
+        return path;
+    }
+
+    private static void WriteJpegFile(string path, int width, int height)
+    {
+        var pixels = new byte[width * height * 4];
+        for (var i = 0; i < pixels.Length; i++)
+            pixels[i] = (byte)(i * 7);
+        var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
+        var encoder = new JpegBitmapEncoder { QualityLevel = 90 };
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = File.Create(path);
+        encoder.Save(stream);
     }
 
     private static (int Width, int Height) ReadImageSize(string path)

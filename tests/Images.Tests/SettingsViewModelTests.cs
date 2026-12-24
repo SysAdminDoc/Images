@@ -208,7 +208,7 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
-    public void LocalStorageRegistryReportsRealStoresAndConfirmedResetPreservesModels()
+    public void LocalStorageReset_ClearsAtOnceIntoQuarantineAndUndoPutsItBack()
     {
         using var temp = TestDirectory.Create();
         var settings = new SettingsService(Path.Combine(temp.Path, "settings.db"));
@@ -216,11 +216,10 @@ public sealed class SettingsViewModelTests
         File.WriteAllText(Path.Combine(temp.Path, "semantic-index.db"), "semantic");
         var models = Directory.CreateDirectory(Path.Combine(temp.Path, "models"));
         File.WriteAllText(Path.Combine(models.FullName, "model.onnx"), "model");
-        var prompts = new List<string>();
+        var tagGraph = temp.WriteFile("tag-graph.json", "{}");
         var viewModel = new SettingsViewModel(
             settings,
-            new LocalDataStoreRegistry(() => temp.Path),
-            prompt => { prompts.Add(prompt); return true; });
+            new LocalDataStoreRegistry(() => temp.Path));
 
         Assert.Contains("Catalog:", viewModel.StorageDetail, StringComparison.Ordinal);
         Assert.Contains("Semantic index:", viewModel.StorageDetail, StringComparison.Ordinal);
@@ -228,11 +227,22 @@ public sealed class SettingsViewModelTests
 
         viewModel.ClearDerivedDataCommand.Execute(null);
 
-        Assert.Single(prompts);
         Assert.False(File.Exists(Path.Combine(temp.Path, "catalog.db")));
         Assert.False(File.Exists(Path.Combine(temp.Path, "semantic-index.db")));
         Assert.True(File.Exists(Path.Combine(models.FullName, "model.onnx")));
+        Assert.True(File.Exists(tagGraph));
         Assert.Equal(SettingsViewModel.SettingsStatusToneKind.Success, viewModel.SettingsStatusTone);
+        Assert.Contains("quarantine", viewModel.SettingsStatusText, StringComparison.Ordinal);
+        Assert.True(viewModel.StatusUndo.IsAvailable);
+        Assert.True(viewModel.StatusUndo.UndoCommand.CanExecute(null));
+        Assert.Equal(TimeSpan.FromSeconds(10), viewModel.StatusUndo.Window);
+
+        viewModel.StatusUndo.UndoCommand.Execute(null);
+
+        Assert.Equal("catalog", File.ReadAllText(Path.Combine(temp.Path, "catalog.db")));
+        Assert.Equal("semantic", File.ReadAllText(Path.Combine(temp.Path, "semantic-index.db")));
+        Assert.Equal(Strings.SettingsLocalDataRestored, viewModel.SettingsStatusText);
+        Assert.False(viewModel.StatusUndo.IsAvailable);
     }
 
     [Fact]
@@ -258,7 +268,7 @@ public sealed class SettingsViewModelTests
         var preview = destinationViewModel.PreviewPortableSettingsImport(exportPath);
 
         Assert.NotNull(preview);
-        Assert.Contains("2 portable settings", SettingsViewModel.BuildPortableSettingsImportPreview(preview), StringComparison.Ordinal);
+        Assert.Contains("2 portable settings", SettingsViewModel.BuildPortableSettingsImportStatus(preview), StringComparison.Ordinal);
 
         destinationViewModel.ApplyPortableSettingsImport(preview);
 
@@ -269,5 +279,39 @@ public sealed class SettingsViewModelTests
         Assert.True(destination.GetBool(Keys.UpdateCheckEnabled, false));
         Assert.Equal(@"C:\Private\unchanged.jpg", destination.GetString(Keys.LastImagePath));
         Assert.Equal(SettingsViewModel.SettingsStatusToneKind.Success, destinationViewModel.SettingsStatusTone);
+        Assert.Contains("2 portable settings", destinationViewModel.SettingsStatusText, StringComparison.Ordinal);
+        Assert.True(destinationViewModel.StatusUndo.IsAvailable);
+
+        destinationViewModel.StatusUndo.UndoCommand.Execute(null);
+
+        Assert.Equal("dark", destinationViewModel.SelectedTheme.Key);
+        Assert.False(destinationViewModel.ReduceMotion);
+        Assert.Null(destination.GetString(Keys.ThemeMode));
+        Assert.Null(destination.GetHotkey(CommandIds.Open));
+        Assert.Contains(destinationViewModel.ShortcutRows,
+            row => row.Id == CommandIds.Open && row.ShortcutText == "Ctrl+O");
+        Assert.Equal(Strings.SettingsTransferImportUndone, destinationViewModel.SettingsStatusText);
+    }
+
+    [Fact]
+    public void SettingsTransfer_UndoPutsBackValuesThatWereThereBefore()
+    {
+        using var temp = TestDirectory.Create();
+        var source = new SettingsService(Path.Combine(temp.Path, "source.db"));
+        source.SetString(Keys.ThemeMode, "latte");
+        var exportPath = Path.Combine(temp.Path, "images-settings.json");
+        new SettingsViewModel(source).ExportPortableSettings(exportPath);
+
+        var destination = new SettingsService(Path.Combine(temp.Path, "destination.db"));
+        destination.SetString(Keys.ThemeMode, "high-contrast");
+        destination.SetHotkey(CommandIds.Open, "O", "Control, Shift");
+        var viewModel = new SettingsViewModel(destination);
+        viewModel.ApplyPortableSettingsImport(viewModel.PreviewPortableSettingsImport(exportPath)!);
+        Assert.Equal("latte", destination.GetString(Keys.ThemeMode));
+
+        viewModel.StatusUndo.UndoCommand.Execute(null);
+
+        Assert.Equal("high-contrast", destination.GetString(Keys.ThemeMode));
+        Assert.Equal("O", destination.GetHotkey(CommandIds.Open)?.Key);
     }
 }

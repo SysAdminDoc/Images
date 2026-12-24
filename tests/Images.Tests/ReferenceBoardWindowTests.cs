@@ -1,8 +1,11 @@
+using System.IO;
 using System.Threading;
+using System.Windows;
 using System.Windows.Controls;
 
 namespace Images.Tests;
 
+[Collection("WpfSmoke")]
 public sealed class ReferenceBoardWindowTests
 {
     [Fact]
@@ -34,6 +37,49 @@ public sealed class ReferenceBoardWindowTests
             Assert.False(ReferenceBoardWindow.ShouldClearDragForLostCapture(activeHandle, otherHandle));
         });
     }
+
+    [Fact]
+    public void ClearBoard_EmptiesItAtOnceAndUndoPutsEveryItemBack()
+    {
+        using var temp = TestDirectory.Create();
+        var images = new[] { "a.png", "b.png" }.Select(name =>
+        {
+            var path = Path.Combine(temp.Path, name);
+            using var image = new ImageMagick.MagickImage(ImageMagick.MagickColors.Teal, 16, 8);
+            image.Write(path);
+            return path;
+        }).ToArray();
+
+        WindowThread.Run(() =>
+        {
+            var window = new ReferenceBoardWindow();
+            try
+            {
+                window.AddFiles(images);
+                var canvas = Assert.IsType<Canvas>(window.FindName("BoardCanvas"));
+                var items = canvas.Children.Cast<UIElement>().ToArray();
+                Assert.Equal(2, items.Length);
+
+                window.ClearBoard();
+
+                Assert.Empty(canvas.Children);
+                Assert.True(window.StatusUndo.IsAvailable);
+                window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+                Assert.Same(window.StatusUndo.UndoCommand, Assert.IsType<Button>(window.FindName("StatusUndoButton")).Command);
+
+                window.StatusUndo.UndoCommand.Execute(null);
+
+                Assert.Equal(items, canvas.Children.Cast<UIElement>());
+                Assert.False(window.StatusUndo.IsAvailable);
+                Assert.Equal(Images.Localization.Strings.ReferenceBoardRestored, Assert.IsType<TextBlock>(window.FindName("StatusText")).Text);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
 
     private static void RunOnSta(Action action)
     {

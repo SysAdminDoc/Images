@@ -26,6 +26,9 @@ public sealed record ThumbnailCacheClearResult(
     long DeletedBytes,
     int FailedCount);
 
+/// <summary>The cache folder after <see cref="ThumbnailCache.SetAside"/> moved it out of the way.</summary>
+public sealed record ThumbnailCacheSetAside(string SetAsidePath, int FileCount, long Bytes);
+
 /// <summary>
 /// V20-04: on-disk thumbnail cache at <c>%LOCALAPPDATA%\Images\thumbs\<AB>\<full-hash>.webp</c>.
 /// Keyed by SHA1(path.lower() + mtime_ticks + size_bytes) so the key survives path renames
@@ -43,6 +46,7 @@ public sealed class ThumbnailCache
 {
     public const int DefaultThumbSize = 256;
     public const long DefaultDiskCapBytes = 512L * 1024 * 1024; // 512 MB
+    private const string SetAsideMarker = ".cleared-";
 
     private readonly string _root;
     private readonly int _thumbSize;
@@ -514,6 +518,88 @@ public sealed class ThumbnailCache
     }
 
     /// <summary>
+    /// Empties the cache at once by renaming its folder, so the clear can still be undone. Returns
+    /// null when there is no folder or it can't be moved, for example while a thumbnail in it is
+    /// being written.
+    /// </summary>
+    public ThumbnailCacheSetAside? SetAside()
+    {
+        if (!_isAvailable || !Directory.Exists(_root))
+            return null;
+
+        var health = GetHealth();
+        var setAsidePath = Path.TrimEndingDirectorySeparator(_root) + SetAsideMarker +
+            DateTime.UtcNow.ToString("yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture) + "-" +
+            Guid.NewGuid().ToString("N")[..8];
+        try
+        {
+            Directory.Move(_root, setAsidePath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.LogDebug(ex, "Could not move the thumbnail cache aside");
+            return null;
+        }
+
+        _failedKeys.Clear();
+        return new ThumbnailCacheSetAside(setAsidePath, health.FileCount, health.Bytes);
+    }
+
+    /// <summary>Puts a cache moved by <see cref="SetAside"/> back. Thumbnails made since then are kept.</summary>
+    public bool RestoreSetAside(ThumbnailCacheSetAside setAside)
+    {
+        ArgumentNullException.ThrowIfNull(setAside);
+        if (!_isAvailable || !Directory.Exists(setAside.SetAsidePath))
+            return false;
+
+        try
+        {
+            if (!Directory.Exists(_root))
+            {
+                Directory.Move(setAside.SetAsidePath, _root);
+                return true;
+            }
+
+            foreach (var file in Directory.EnumerateFiles(setAside.SetAsidePath, "*", SearchOption.AllDirectories).ToList())
+            {
+                var target = Path.Combine(_root, Path.GetRelativePath(setAside.SetAsidePath, file));
+                if (File.Exists(target))
+                    continue;
+
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Move(file, target);
+            }
+
+            Directory.Delete(setAside.SetAsidePath, recursive: true);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.LogWarning(ex, "Could not put the thumbnail cache back");
+            return false;
+        }
+    }
+
+    /// <summary>Deletes a cache moved by <see cref="SetAside"/> for good. Call from a background thread.</summary>
+    public ThumbnailCacheClearResult DeleteSetAside(ThumbnailCacheSetAside setAside)
+    {
+        ArgumentNullException.ThrowIfNull(setAside);
+        if (!Directory.Exists(setAside.SetAsidePath))
+            return new ThumbnailCacheClearResult(_isAvailable, _root, 0, 0, 0);
+
+        try
+        {
+            Directory.Delete(setAside.SetAsidePath, recursive: true);
+            return new ThumbnailCacheClearResult(true, _root, setAside.FileCount, setAside.Bytes, 0);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.LogWarning(ex, "Could not delete the cleared thumbnail cache {Path}", setAside.SetAsidePath);
+            return new ThumbnailCacheClearResult(true, _root, 0, 0, 1);
+        }
+    }
+
+    /// <summary>
     /// If the cache is over capacity, remove LRU entries until it's back under. Pure disk
     /// bookkeeping — call from a background thread.
     /// </summary>
@@ -523,6 +609,7 @@ public sealed class ThumbnailCache
 
         try
         {
+            DeleteStaleSetAsideFolders();
             if (!Directory.Exists(_root)) return;
             DeleteStaleTempFiles();
 
@@ -596,6 +683,40 @@ public sealed class ThumbnailCache
                 catch
                 {
                     // Best-effort cleanup; temp files are disposable cache artifacts.
+                }
+            }
+        }
+        catch
+        {
+            // Best-effort cleanup; eviction itself can still continue.
+        }
+    }
+
+    /// <summary>A cleared cache whose Undo window ended while Images was closing.</summary>
+    private void DeleteStaleSetAsideFolders()
+    {
+        try
+        {
+            var parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(_root));
+            if (parent is null || !Directory.Exists(parent))
+                return;
+
+            // The folder keeps the cache's own times when it moves, so its name says when it was cleared.
+            var prefix = Path.GetFileName(Path.TrimEndingDirectorySeparator(_root)) + SetAsideMarker;
+            var cutoff = DateTime.UtcNow - TimeSpan.FromHours(1);
+            foreach (var folder in Directory.EnumerateDirectories(parent, prefix + "*"))
+            {
+                try
+                {
+                    var stamp = Path.GetFileName(folder)[prefix.Length..].Split('-')[0];
+                    if (DateTime.TryParseExact(stamp, "yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture,
+                            System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var cleared) &&
+                        cleared < cutoff)
+                        Directory.Delete(folder, recursive: true);
+                }
+                catch
+                {
+                    // Best-effort cleanup; a later sweep tries again.
                 }
             }
         }

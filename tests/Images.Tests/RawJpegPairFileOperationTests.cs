@@ -163,29 +163,28 @@ public sealed class RawJpegPairFileOperationTests
     }
 
     [Fact]
-    public void DeletingAPair_SendsBothFilesAndTheirSidecarsInOneRecycleBinOperation_AfterOneConfirmation()
+    public void DeletingAPair_SendsBothFilesAndTheirSidecarsInOneRecycleBinOperation_WithoutAsking()
     {
         using var temp = TestDirectory.Create();
         var (jpeg, raw) = WritePair(temp.Path, "IMG_1");
         var jpegSidecar = temp.WriteFile("IMG_1.jpg.xmp");
         var stemSidecar = temp.WriteFile("IMG_1.xmp");
-        var confirmations = 0;
         var sends = new List<IReadOnlyList<string>>();
-        var service = new RecycleBinDeleteService(
-            CreateSettings(temp),
-            confirmRecycleBinMove: (_, _) =>
-            {
-                confirmations++;
-                return new ConfirmDialog.ConfirmationResult(Confirmed: true, DoNotAskAgain: false);
-            },
-            sendAllToRecycleBin: paths => sends.Add([.. paths]));
+        var service = new RecycleBinDeleteService(sendAllToRecycleBin: paths =>
+        {
+            sends.Add([.. paths]);
+            return paths.Select(path => (string?)("$R-" + Path.GetFileName(path))).ToArray();
+        });
 
         var result = service.Delete(jpeg, pairedPath: raw);
 
         Assert.Equal(RecycleBinDeleteStatus.Deleted, result.Status);
         Assert.Equal("IMG_1.jpg and IMG_1.cr2", result.FileName);
-        Assert.Equal(1, confirmations);
         Assert.Equal([jpeg, raw, jpegSidecar, stemSidecar], Assert.Single(sends));
+        Assert.Equal("$R-IMG_1.jpg", result.RecycledPath);
+        Assert.Equal(
+            [(jpeg, "$R-IMG_1.jpg"), (raw, "$R-IMG_1.cr2"), (jpegSidecar, "$R-IMG_1.jpg.xmp"), (stemSidecar, "$R-IMG_1.xmp")],
+            result.Recycled!.Select(file => (file.OriginalPath, file.RecycledPath)));
     }
 
     [Fact]
@@ -197,10 +196,7 @@ public sealed class RawJpegPairFileOperationTests
         File.WriteAllText(jpeg + ".xmp", "jpeg-sidecar");
         File.WriteAllText(Path.Combine(folder, "IMG_1.xmp"), "raw-sidecar");
         var recovery = new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery"));
-        var settings = CreateSettings(temp);
-        settings.SetBool(Keys.ConfirmRecycleBinDelete, false);
         var service = new RecycleBinDeleteService(
-            settings,
             quarantine: new DuplicateCleanupService(() => Path.Combine(temp.Path, "quarantine")),
             recoveryCenter: recovery,
             sendAllToRecycleBin: paths => throw new NoRecycleBinException(paths[0]));
@@ -230,10 +226,7 @@ public sealed class RawJpegPairFileOperationTests
         var jpeg = NetworkPath(localJpeg);
         Assert.SkipUnless(File.Exists(jpeg), "This account can't open the PC's own drive share.");
         var recovery = new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery"));
-        var settings = CreateSettings(temp);
-        settings.SetBool(Keys.ConfirmRecycleBinDelete, false);
         var service = new RecycleBinDeleteService(
-            settings,
             quarantine: new DuplicateCleanupService(() => Path.Combine(temp.Path, "quarantine")),
             recoveryCenter: recovery);
 
@@ -259,10 +252,7 @@ public sealed class RawJpegPairFileOperationTests
         using var temp = TestDirectory.Create();
         var (jpeg, raw) = WritePair(temp.Path, "IMG_1");
         var recovery = new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery"));
-        var settings = CreateSettings(temp);
-        settings.SetBool(Keys.ConfirmRecycleBinDelete, false);
         var service = new RecycleBinDeleteService(
-            settings,
             quarantine: new DuplicateCleanupService(() => null),
             recoveryCenter: recovery,
             sendAllToRecycleBin: paths => throw new NoRecycleBinException(paths[0]));
@@ -293,6 +283,4 @@ public sealed class RawJpegPairFileOperationTests
     private static RenameService CreateRenameService(string root)
         => new(new RecoveryCenterService(() => Path.Combine(root, "recovery")));
 
-    private static SettingsService CreateSettings(TestDirectory temp)
-        => new(Path.Combine(temp.Path, "settings.db"));
 }

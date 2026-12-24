@@ -43,7 +43,7 @@ public partial class DuplicateCleanupWindow : Window
         _recoveryCenter = recoveryCenter ?? new RecoveryCenterService();
         _settings = settings ?? SettingsService.Instance;
         _cleanupService = cleanupService ?? new DuplicateCleanupService();
-        _deleteService = new RecycleBinDeleteService(_settings);
+        _deleteService = new RecycleBinDeleteService();
         InitializeComponent();
 
         ScanFoldersList.ItemsSource = _scanFolders;
@@ -324,18 +324,31 @@ public partial class DuplicateCleanupWindow : Window
             return;
         }
 
-        var result = _cleanupService.Recycle(removals, path => _deleteService.Delete(path, this));
-        DuplicateCleanupService.RecordInherited(result.Inherited, _recoveryCenter);
+        // One group in the recovery log, so Undo cleanup brings back the files and their sidecars.
+        var batchId = Guid.NewGuid().ToString("N");
+        var recycledAt = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        var result = _cleanupService.Recycle(removals, path =>
+        {
+            var deleted = _deleteService.Delete(path, batchId);
+            recycledAt[path] = deleted.RecycledPath;
+            return deleted;
+        });
+        DuplicateCleanupService.RecordInherited(result.Inherited, _recoveryCenter, batchId);
         foreach (var path in result.Recycled)
         {
             _recoveryCenter.RecordRecycleBin(
                 path,
                 Strings.DuplicateCleanupRecycleRecoveryReason,
-                Strings.Format(nameof(Strings.DuplicateCleanupRecycleRecoveryDetailFormat), Path.GetFileName(path)));
+                Strings.Format(nameof(Strings.DuplicateCleanupRecycleRecoveryDetailFormat), Path.GetFileName(path)),
+                recycledAt.GetValueOrDefault(path),
+                batchId);
         }
 
         if (result.RemovedPaths.Count > 0)
+        {
+            SetUndoBatch(batchId);
             DropRemovedFiles(result.RemovedPaths);
+        }
 
         if (result.IsCanceled)
         {

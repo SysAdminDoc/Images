@@ -2787,6 +2787,14 @@
                                    AutomationProperties.LiveSetting="Polite"
                                    a11y:LiveRegionBehavior.AnnounceChanges="True" />
                         <Button Style="{StaticResource ChromeButton}"
+                                Command="{Binding ToastActionCommand}"
+                                Visibility="{Binding HasToastAction, Converter={StaticResource BoolToVis}}"
+                                Content="{Binding ToastActionText}"
+                                Padding="14,4"
+                                MinHeight="28"
+                                Margin="14,-4,0,-4"
+                                VerticalAlignment="Center" />
+                        <Button Style="{StaticResource ChromeButton}"
                                 Command="{Binding ToastUndoCommand}"
                                 Visibility="{Binding HasToastUndo, Converter={StaticResource BoolToVis}}"
                                 Content="{loc:Loc Undo}"

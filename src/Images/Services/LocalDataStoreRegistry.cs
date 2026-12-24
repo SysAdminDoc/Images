@@ -37,12 +37,23 @@ public sealed record LocalDataStoreSnapshot(
     bool Exists,
     long SizeBytes);
 
-public sealed record LocalDataClearResult(
+/// <summary>
+/// What <see cref="LocalDataStoreRegistry.QuarantinePrivacyResetStores"/> moved into its quarantine
+/// folder, so <see cref="LocalDataStoreRegistry.RestoreQuarantined"/> can put it back.
+/// </summary>
+public sealed record LocalDataQuarantineResult(
+    string? BatchDirectory,
+    IReadOnlyList<DuplicateCleanupMoveResult> Moved,
     int ClearedStores,
     long ClearedBytes,
     IReadOnlyList<string> FailedStoreIds)
 {
     public bool Succeeded => FailedStoreIds.Count == 0;
+}
+
+public sealed record LocalDataRestoreResult(int RestoredCount, int FailedCount)
+{
+    public bool Succeeded => FailedCount == 0;
 }
 
 /// <summary>
@@ -116,46 +127,172 @@ public sealed class LocalDataStoreRegistry
     }
 
     /// <summary>
-    /// Clears every store marked for the reset, plus the preserved ones named in
-    /// <paramref name="alsoClear"/> because the user asked for them.
+    /// Clears every store marked for the reset by moving it into a dated folder under the
+    /// quarantine, the way duplicate cleanup does, so the reset can be undone. Stores the user wrote,
+    /// such as the tag graph, are never part of it. A file that is in use stays where it is.
     /// </summary>
-    public LocalDataClearResult ClearPrivacyResetStores(params string[] alsoClear)
+    public LocalDataQuarantineResult QuarantinePrivacyResetStores()
     {
-        var snapshots = GetSnapshots();
-        var failures = new List<string>();
+        var root = _getRoot();
+        var targets = GetSnapshots()
+            .Where(item => item.Definition.ClearAction == LocalDataClearAction.ClearOnPrivacyReset && item.Exists && item.FullPath is not null)
+            .ToArray();
+        if (string.IsNullOrWhiteSpace(root) || targets.Length == 0)
+            return new LocalDataQuarantineResult(null, [], 0, 0, []);
+
+        string? batch;
+        try
+        {
+            batch = new DuplicateCleanupService(() => Path.Combine(root, QuarantineDefinition.RelativePath)).CreateBatchDirectory();
+        }
+        catch (Exception ex) when (IsStorageFailure(ex))
+        {
+            batch = null;
+        }
+
+        if (batch is null)
+            return new LocalDataQuarantineResult(null, [], 0, 0, targets.Select(item => item.Definition.Id).ToArray());
+
+        var moved = new List<DuplicateCleanupMoveResult>();
+        var failed = new List<DuplicateCleanupFailure>();
         var cleared = 0;
         long clearedBytes = 0;
-
-        foreach (var snapshot in snapshots.Where(item =>
-                     item.Definition.ClearAction == LocalDataClearAction.ClearOnPrivacyReset ||
-                     alsoClear.Contains(item.Definition.Id)))
+        foreach (var snapshot in targets)
         {
-            if (!snapshot.Exists || snapshot.FullPath is null)
-                continue;
-
-            try
+            var paths = snapshot.Definition.IsDirectory
+                ? [snapshot.FullPath!]
+                : new[] { snapshot.FullPath!, snapshot.FullPath + "-wal", snapshot.FullPath + "-shm" }.Where(System.IO.File.Exists).ToArray();
+            var error = paths.Select(path => MoveIntoBatch(root, path, batch, moved)).FirstOrDefault(message => message is not null);
+            if (error is null)
             {
-                if (snapshot.Definition.IsDirectory)
-                {
-                    System.IO.Directory.Delete(snapshot.FullPath, recursive: true);
-                }
-                else
-                {
-                    System.IO.File.Delete(snapshot.FullPath);
-                    TryDelete(snapshot.FullPath + "-wal");
-                    TryDelete(snapshot.FullPath + "-shm");
-                }
-
                 cleared++;
                 clearedBytes += snapshot.SizeBytes;
             }
-            catch (Exception ex) when (IsStorageFailure(ex))
+            else
             {
-                failures.Add(snapshot.Definition.Id);
+                failed.Add(new DuplicateCleanupFailure(snapshot.FullPath!, error));
             }
         }
 
-        return new LocalDataClearResult(cleared, clearedBytes, failures);
+        DuplicateCleanupService.WriteManifest(batch, moved, failed);
+        return new LocalDataQuarantineResult(
+            batch,
+            moved,
+            cleared,
+            clearedBytes,
+            targets.Where(item => failed.Any(failure => failure.Path == item.FullPath)).Select(item => item.Definition.Id).ToArray());
+    }
+
+    /// <summary>
+    /// Undoes <see cref="QuarantinePrivacyResetStores"/>. A file Images made again in the meantime
+    /// is kept, and the quarantined one stays in the quarantine.
+    /// </summary>
+    public LocalDataRestoreResult RestoreQuarantined(LocalDataQuarantineResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        var restored = 0;
+        var failed = 0;
+        foreach (var move in result.Moved.Reverse())
+        {
+            try
+            {
+                if (System.IO.Directory.Exists(move.DestinationPath))
+                {
+                    if (System.IO.Directory.Exists(move.SourcePath))
+                        failed += MergeBack(move.DestinationPath, move.SourcePath);
+                    else
+                        System.IO.Directory.Move(move.DestinationPath, move.SourcePath);
+                }
+                else if (System.IO.File.Exists(move.DestinationPath) && !System.IO.File.Exists(move.SourcePath))
+                {
+                    System.IO.Directory.CreateDirectory(Path.GetDirectoryName(move.SourcePath)!);
+                    System.IO.File.Move(move.DestinationPath, move.SourcePath);
+                }
+                else
+                {
+                    failed++;
+                    continue;
+                }
+
+                restored++;
+            }
+            catch (Exception ex) when (IsStorageFailure(ex))
+            {
+                failed++;
+            }
+        }
+
+        if (failed == 0 && result.BatchDirectory is { } batch)
+        {
+            TryDelete(Path.Combine(batch, "manifest.tsv"));
+            try { System.IO.Directory.Delete(batch, recursive: false); }
+            catch (Exception ex) when (IsStorageFailure(ex)) { }
+        }
+
+        return new LocalDataRestoreResult(restored, failed);
+    }
+
+    private static LocalDataStoreDefinition QuarantineDefinition
+        => Definitions.Single(definition => definition.Id == "quarantine");
+
+    /// <summary>Returns why the path stayed, or null.</summary>
+    private static string? MoveIntoBatch(string root, string path, string batch, List<DuplicateCleanupMoveResult> moved)
+    {
+        var destination = Path.Combine(batch, Path.GetRelativePath(root, path));
+        try
+        {
+            System.IO.Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            if (System.IO.File.Exists(path))
+                System.IO.File.Move(path, destination);
+            else
+                System.IO.Directory.Move(path, destination);
+            moved.Add(new DuplicateCleanupMoveResult(path, destination, []));
+            return null;
+        }
+        catch (Exception ex) when (IsStorageFailure(ex) && System.IO.Directory.Exists(path))
+        {
+            // A folder with a file in use can't move as a whole. Move each file that isn't in use.
+            foreach (var file in System.IO.Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories).ToArray())
+                MoveIntoBatch(root, file, batch, moved);
+            return System.IO.Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories).Any() ? ex.Message : null;
+        }
+        catch (Exception ex) when (IsStorageFailure(ex))
+        {
+            return ex.Message;
+        }
+    }
+
+    /// <summary>Moves files back into a folder Images made again, keeping the new ones. Returns how many stayed.</summary>
+    private static int MergeBack(string from, string to)
+    {
+        var stayed = 0;
+        foreach (var file in System.IO.Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories).ToArray())
+        {
+            var target = Path.Combine(to, Path.GetRelativePath(from, file));
+            try
+            {
+                if (System.IO.File.Exists(target))
+                {
+                    stayed++;
+                    continue;
+                }
+
+                System.IO.Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                System.IO.File.Move(file, target);
+            }
+            catch (Exception ex) when (IsStorageFailure(ex))
+            {
+                stayed++;
+            }
+        }
+
+        if (stayed == 0)
+        {
+            try { System.IO.Directory.Delete(from, recursive: true); }
+            catch (Exception ex) when (IsStorageFailure(ex)) { }
+        }
+
+        return stayed;
     }
 
     public static string FormatBytes(long bytes) => bytes switch

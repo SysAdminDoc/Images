@@ -437,6 +437,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Name="UpdateStatusIcon"
                                Grid.Column="0"
@@ -472,6 +473,16 @@
                             <TextBlock Text="{loc:Loc AboutViewUpdate}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
+                    <Button x:Name="StatusUndoButton"
+                            Grid.Column="3"
+                            Style="{StaticResource ChromeButton}"
+                            Command="{Binding UndoCommand}"
+                            Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVis}}"
+                            Content="{loc:Loc Undo}"
+                            Padding="12,4"
+                            MinHeight="28"
+                            Margin="12,0,0,0"
+                            VerticalAlignment="Center" />
                 </Grid>
             </Border>
 

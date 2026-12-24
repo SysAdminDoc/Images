@@ -18,48 +18,6 @@
   <data name="ConfirmAction" xml:space="preserve">
     <value>[!!!! Confirm action !!!!]</value>
   </data>
-  <data name="ConfirmDestructiveAction" xml:space="preserve">
-    <value>[!!!!!!! Confirm destructive action !!!!!!!]</value>
-  </data>
-  <data name="ConfirmRecycleBinButton" xml:space="preserve">
-    <value>[!!!!! Move to Recycle Bin !!!!!]</value>
-  </data>
-  <data name="ConfirmRecycleBinDontAskAgain" xml:space="preserve">
-    <value>[!!!!!!!!!! Don't ask again for Recycle Bin deletes !!!!!!!!!!]</value>
-  </data>
-  <data name="ConfirmRecycleBinDontAskAgainAutomationName" xml:space="preserve">
-    <value>[!!!!!!!!!! Do not ask again for Recycle Bin deletes !!!!!!!!!!]</value>
-  </data>
-  <data name="ConfirmRecycleBinDontAskAgainHelpText" xml:space="preserve">
-    <value>[!!!!!!!!!!!! When checked, future Delete actions move images to the Recycle Bin without this confirmation. You can turn confirmation back on in Settings. !!!!!!!!!!!!]</value>
-  </data>
-  <data name="ConfirmRecycleBinFootnote" xml:space="preserve">
-    <value>[!!!!!!!!!!!! You can restore the file from the Recycle Bin until it is emptied. !!!!!!!!!!!!]</value>
-  </data>
-  <data name="ConfirmRecycleBinMessage" xml:space="preserve">
-    <value>[!!!!!!!!!!!! This keeps the file recoverable, but removes it from the current folder and advances the viewer. !!!!!!!!!!!!]</value>
-  </data>
-  <data name="ConfirmRecycleBinTitle" xml:space="preserve">
-    <value>[!!!!! Move to Recycle Bin? !!!!!]</value>
-  </data>
-  <data name="ConfirmReferenceBoardButton" xml:space="preserve">
-    <value>[!!! Clear board !!!]</value>
-  </data>
-  <data name="ConfirmReferenceBoardClearTitle" xml:space="preserve">
-    <value>[!!!!!! Clear reference board? !!!!!!]</value>
-  </data>
-  <data name="ConfirmReferenceBoardDetail" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Images and notes are removed from the canvas only. Source files are not changed. !!!!!!!!!!!!]</value>
-  </data>
-  <data name="ConfirmReferenceBoardFootnote" xml:space="preserve">
-    <value>[!!!!!!!! This action cannot be undone. !!!!!!!!]</value>
-  </data>
-  <data name="ConfirmReferenceBoardMessage" xml:space="preserve">
-    <value>[!!!!!!!!!!!! This removes the current board layout from this window. Export first if you need to keep a copy. !!!!!!!!!!!!]</value>
-  </data>
-  <data name="ConfirmReferenceBoardSubjectFormat" xml:space="preserve">
-    <value>[!!!!! {0} board item{1} !!!!!]</value>
-  </data>
   <data name="Close" xml:space="preserve">
     <value>[!! Close !!]</value>
   </data>
@@ -1944,12 +1902,6 @@ Details written to:
   <data name="SettingsMetadataHudDescription" xml:space="preserve">
     <value>[!!!!!!!!!!!! Floats camera, exposure, and location data over the image. !!!!!!!!!!!!]</value>
   </data>
-  <data name="SettingsConfirmRecycleBinTitle" xml:space="preserve">
-    <value>[!!!!!!!!!!! Confirm before moving images to Recycle Bin !!!!!!!!!!!]</value>
-  </data>
-  <data name="SettingsConfirmRecycleBinDescription" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Turn this back on if you used 'don't ask again' on the delete confirmation. !!!!!!!!!!!!]</value>
-  </data>
   <data name="SettingsWritebackBackupTitle" xml:space="preserve">
     <value>[!!!!!!!!! Keep a copy before changing a file !!!!!!!!!]</value>
   </data>
@@ -2184,12 +2136,6 @@ Details written to:
   <data name="SettingsMetadataHudOffStatus" xml:space="preserve">
     <value>[!!!!!!!!!!!! Metadata overlay will stay hidden at startup. !!!!!!!!!!!!]</value>
   </data>
-  <data name="SettingsRecycleBinConfirmOnStatus" xml:space="preserve">
-    <value>[!!!!!!!!! Recycle Bin confirmation enabled. !!!!!!!!!]</value>
-  </data>
-  <data name="SettingsRecycleBinConfirmOffStatus" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Recycle Bin confirmation disabled. Delete will move images immediately. !!!!!!!!!!!!]</value>
-  </data>
   <data name="SettingsReduceMotionOnStatus" xml:space="preserve">
     <value>[!!!!!!!!!!!! Motion reduction enabled for viewer chrome animations. !!!!!!!!!!!!]</value>
   </data>
@@ -2267,6 +2213,24 @@ Details written to:
   </data>
   <data name="SettingsStorageOpenFailedFormat" xml:space="preserve">
     <value>[!!!!!!!!! Could not open storage folder: {0} !!!!!!!!!]</value>
+  </data>
+  <data name="SettingsLocalDataNothingToClear" xml:space="preserve">
+    <value>[!!!!!!!! There is no local data to clear. !!!!!!!!]</value>
+  </data>
+  <data name="SettingsLocalDataQuarantineUnavailable" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Local data was not cleared because the quarantine folder could not be created. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsLocalDataQuarantinedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Cleared {0} local data store{1} ({2}). A copy is kept in quarantine at {3}. Settings, imported models and the tags you entered were kept. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsLocalDataQuarantinedPartialFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Cleared {0} local data store{1}; {2} in use could not be cleared. A copy of what was cleared is kept in quarantine at {3}. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsLocalDataRestored" xml:space="preserve">
+    <value>[!!!!! Local data put back. !!!!!]</value>
+  </data>
+  <data name="SettingsLocalDataRestorePartialFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Some local data could not be put back because Images had already made it again. The rest is still in quarantine at {0}. !!!!!!!!!!!!]</value>
   </data>
   <data name="AboutTitle" xml:space="preserve">
     <value>[!!! About Images !!!]</value>
@@ -2451,12 +2415,6 @@ Details written to:
   <data name="AboutThumbnailCacheAlreadyEmpty" xml:space="preserve">
     <value>[!!!!!!!!! Thumbnail cache is already empty. !!!!!!!!!]</value>
   </data>
-  <data name="AboutClearThumbnailCachePromptFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Clear {0} cached thumbnails and {1} temporary files? Images will rebuild thumbnails from the original files when folders are viewed again. !!!!!!!!!!!!]</value>
-  </data>
-  <data name="AboutClearThumbnailCacheTitle" xml:space="preserve">
-    <value>[!!!!!! Clear thumbnail cache !!!!!!]</value>
-  </data>
   <data name="AboutClearingThumbnailCache" xml:space="preserve">
     <value>[!!!!!!! Clearing thumbnail cache... !!!!!!!]</value>
   </data>
@@ -2465,6 +2423,12 @@ Details written to:
   </data>
   <data name="AboutThumbnailCacheClearedFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!! Cleared {0} thumbnail files ({1}). Thumbnails will rebuild automatically. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="AboutThumbnailCacheRestored" xml:space="preserve">
+    <value>[!!!!!!! Thumbnail cache restored. !!!!!!!]</value>
+  </data>
+  <data name="AboutThumbnailCacheRestoreFailed" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Could not put the thumbnails back. They will rebuild automatically. !!!!!!!!!!!!]</value>
   </data>
   <data name="AboutCouldNotClearThumbnailCacheFormat" xml:space="preserve">
     <value>[!!!!!!!!! Could not clear thumbnail cache: {0} !!!!!!!!!]</value>
@@ -3128,6 +3092,12 @@ Details written to:
   </data>
   <data name="ImportInboxRecycledPartialFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!! Moved {0} staged file{1} to Recycle Bin. {2} failed. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ImportInboxRecycleRecoveryReason" xml:space="preserve">
+    <value>[!!!!!! Import inbox Recycle Bin !!!!!!]</value>
+  </data>
+  <data name="ImportInboxRecycleRecoveryDetailFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Sent staged file {0} to the Windows Recycle Bin. !!!!!!!!!!!!]</value>
   </data>
   <data name="ImportInboxChooseDestinationBeforeImporting" xml:space="preserve">
     <value>[!!!!!!!!!!!! Choose a destination folder before importing. !!!!!!!!!!!!]</value>
@@ -4002,6 +3972,9 @@ Details written to:
   <data name="ReferenceBoardCleared" xml:space="preserve">
     <value>[!!!! Board cleared. !!!!]</value>
   </data>
+  <data name="ReferenceBoardRestored" xml:space="preserve">
+    <value>[!!!! Board restored. !!!!]</value>
+  </data>
   <data name="ReferenceBoardAddBeforeExporting" xml:space="preserve">
     <value>[!!!!!!!!!!!! Add at least one image, note, or group before exporting. !!!!!!!!!!!!]</value>
   </data>
@@ -4692,6 +4665,27 @@ Details written to:
   <data name="MainToastRotationCanceled" xml:space="preserve">
     <value>[!!!!! Rotation canceled !!!!!]</value>
   </data>
+  <data name="MainToastRotationReencoded" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Rotation applied by re-encoding the JPEG, keeping every pixel !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MainToastRotationTrimmed" xml:space="preserve">
+    <value>[!!!!!!!!!!! Rotation applied losslessly with JPEG trim !!!!!!!!!!!]</value>
+  </data>
+  <data name="MainToastTrimInstead" xml:space="preserve">
+    <value>[!!! Trim instead !!!]</value>
+  </data>
+  <data name="MainToastReencodeInstead" xml:space="preserve">
+    <value>[!!!!! Re-encode instead !!!!!]</value>
+  </data>
+  <data name="MainToastOriginalPutBack" xml:space="preserve">
+    <value>[!!!!! Original put back !!!!!]</value>
+  </data>
+  <data name="MainToastOriginalPutBackFailedFormat" xml:space="preserve">
+    <value>[!!!!!!!!! Could not put the original back: {0} !!!!!!!!!]</value>
+  </data>
+  <data name="MainToastOtherWayFailed" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Could not write it the other way. The original is back in place !!!!!!!!!!!!]</value>
+  </data>
   <data name="MainToastCompareModeOn" xml:space="preserve">
     <value>[!!!! Compare mode on !!!!]</value>
   </data>
@@ -4724,6 +4718,12 @@ Details written to:
   </data>
   <data name="MainToastCropCanceled" xml:space="preserve">
     <value>[!!!! Crop canceled !!!!]</value>
+  </data>
+  <data name="MainToastCropReencoded" xml:space="preserve">
+    <value>[!!!!!!!!!!! Crop applied exactly by re-encoding the JPEG !!!!!!!!!!!]</value>
+  </data>
+  <data name="MainToastCropTrimmed" xml:space="preserve">
+    <value>[!!!!!!!!!! Crop applied losslessly with JPEG trim !!!!!!!!!!]</value>
   </data>
   <data name="MainToastCropFailed" xml:space="preserve">
     <value>[!!! Crop failed !!!]</value>
@@ -4967,9 +4967,6 @@ Details written to:
   </data>
   <data name="MainUnexpectedError" xml:space="preserve">
     <value>[!!!! Unexpected error !!!!]</value>
-  </data>
-  <data name="MainCancelLeaveUnchanged" xml:space="preserve">
-    <value>[!!!!!!!!! Cancel: leave the file unchanged. !!!!!!!!!]</value>
   </data>
   <data name="MainMovedImage" xml:space="preserve">
     <value>[!!! Moved image !!!]</value>
@@ -6661,6 +6658,9 @@ Details written to:
   <data name="MainToastPairMoveUndoFailedFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!! Could not move {0} back. Recovery Center can try again. !!!!!!!!!!!!]</value>
   </data>
+  <data name="MainToastRecycleUndoFailedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Could not restore {0}. It is still in the Recycle Bin, and Recovery Center can try again. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MainToastRotationFailed" xml:space="preserve">
     <value>[!!!!!!!! Rotation could not be applied !!!!!!!!]</value>
   </data>
@@ -7666,17 +7666,17 @@ Details written to:
   <data name="SettingsTransferImportInvalid" xml:space="preserve">
     <value>[!!!!!!!!!!!! This settings file is invalid, unsupported, or too large. No settings were changed. !!!!!!!!!!!!]</value>
   </data>
-  <data name="SettingsTransferImportSuccessFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Imported {0} portable settings and {1} custom shortcuts. Restart Images to apply every setting. !!!!!!!!!!!!]</value>
+  <data name="SettingsTransferImportedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Imported {0} portable setting{1} and {2} custom shortcut{3}. Unknown entries ignored: {4}. Private paths, history, window position and update-check consent were not changed. Restart Images to apply every setting. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsTransferImportUndone" xml:space="preserve">
+    <value>[!!!!!! Settings import undone. !!!!!!]</value>
+  </data>
+  <data name="SettingsTransferUndoFailed" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Could not undo the settings import. No other settings were changed. !!!!!!!!!!!!]</value>
   </data>
   <data name="SettingsTransferJsonFilter" xml:space="preserve">
     <value>[!!!!!! Images settings (*.json) !!!!!!]</value>
-  </data>
-  <data name="SettingsTransferPreviewFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Import {0} portable settings and {1} custom shortcuts? {2} unknown entries will be ignored. Private paths, history, window position, and update-check consent will remain unchanged. !!!!!!!!!!!!]</value>
-  </data>
-  <data name="SettingsTransferPreviewTitle" xml:space="preserve">
-    <value>[!!!!!! Review settings import !!!!!!]</value>
   </data>
   <data name="SettingsTransferTitle" xml:space="preserve">
     <value>[!!!!!!!!! Move settings between installations !!!!!!!!!]</value>

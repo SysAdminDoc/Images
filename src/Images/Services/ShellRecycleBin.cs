@@ -29,15 +29,15 @@ internal static class ShellRecycleBin
     /// <returns>Where the shell put the file inside the Recycle Bin, when it says.</returns>
     /// <exception cref="NoRecycleBinException">The file can't be recycled. It is still in place.</exception>
     /// <exception cref="IOException">The shell reported an error.</exception>
-    public static string? Send(string path) => SendAll([path]);
+    public static string? Send(string path) => SendAll([path])[0];
 
     /// <summary>
     /// Sends files to the Recycle Bin in one shell operation, so Explorer's Undo Delete brings them
     /// all back together. Pass files from one folder: they share a Recycle Bin, so when there is none
     /// the first file stops the operation before anything is deleted.
     /// </summary>
-    /// <returns>Where the shell put the last file inside the Recycle Bin, when it says.</returns>
-    public static string? SendAll(IReadOnlyList<string> paths)
+    /// <returns>Where the shell put each file inside the Recycle Bin, in the order given, when it says.</returns>
+    public static IReadOnlyList<string?> SendAll(IReadOnlyList<string> paths)
     {
         var fullPaths = paths.Select(path => Path.GetFullPath(path)).ToArray();
         var operation = (IFileOperation)new FileOperation();
@@ -68,12 +68,34 @@ internal static class ShellRecycleBin
             if (operation.GetAnyOperationsAborted() || fullPaths.Any(File.Exists))
                 throw new OperationCanceledException("The file was not moved to the Recycle Bin.");
 
-            return sink.RecycledPath;
+            return fullPaths.Select(path => sink.RecycledPaths.GetValueOrDefault(path)
+                ?? (fullPaths.Length == 1 ? sink.LastRecycledPath : null)).ToArray();
         }
         finally
         {
             foreach (var item in items) Marshal.ReleaseComObject(item);
             Marshal.ReleaseComObject(operation);
+        }
+    }
+
+    /// <summary>
+    /// Once a recycled file has been moved back out of the Recycle Bin, removes the bin's record of
+    /// it (the "$I" file beside the "$R" one) so the bin doesn't list it any more.
+    /// </summary>
+    public static void ForgetRestoredItem(string recycledPath)
+    {
+        var name = Path.GetFileName(recycledPath);
+        var folder = Path.GetDirectoryName(recycledPath);
+        if (folder is null || name.Length <= 2 || !name.StartsWith("$R", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        try
+        {
+            File.Delete(Path.Combine(folder, "$I" + name[2..]));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The bin then shows an entry it can't restore. The file itself is already back.
         }
     }
 
@@ -88,7 +110,10 @@ internal static class ShellRecycleBin
     {
         public bool WouldDeletePermanently { get; private set; }
         public int DeleteResult { get; private set; }
-        public string? RecycledPath { get; private set; }
+        public string? LastRecycledPath { get; private set; }
+
+        /// <summary>Where each file went, by the path it had before.</summary>
+        public Dictionary<string, string> RecycledPaths { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public int PreDeleteItem(uint flags, IShellItem? item)
         {
@@ -105,7 +130,11 @@ internal static class ShellRecycleBin
             if (DeleteResult >= 0)
                 DeleteResult = deleteResult;
             if (recycledItem is not null && recycledItem.GetDisplayName(SIGDN_FILESYSPATH, out var name) >= 0)
-                RecycledPath = name;
+            {
+                LastRecycledPath = name;
+                if (name is not null && item is not null && item.GetDisplayName(SIGDN_FILESYSPATH, out var source) >= 0 && source is not null)
+                    RecycledPaths[source] = name;
+            }
             return S_OK;
         }
 

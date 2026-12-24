@@ -210,6 +210,24 @@ public sealed class SettingsTransferService
         _settings.ApplyPortableSettings(preview.Settings, preview.Hotkeys);
     }
 
+    /// <summary>The values <paramref name="preview"/> would replace, for <see cref="RestoreSnapshot"/>.</summary>
+    public SettingsTransferSnapshot CaptureBeforeImport(SettingsTransferPreview preview)
+    {
+        ArgumentNullException.ThrowIfNull(preview);
+        var settings = preview.Settings.Keys.ToDictionary(key => key, key => _settings.GetString(key), StringComparer.Ordinal);
+        var hotkeys = preview.Hotkeys
+            .Select(hotkey => hotkey.Action)
+            .Distinct(StringComparer.Ordinal)
+            .ToDictionary(action => action, action => _settings.GetHotkey(action), StringComparer.Ordinal);
+        return new SettingsTransferSnapshot(settings, hotkeys);
+    }
+
+    public void RestoreSnapshot(SettingsTransferSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        _settings.RestorePortableSettings(snapshot.Settings, snapshot.Hotkeys);
+    }
+
     internal static bool IsPortableSetting(string key) => PortableSettings.ContainsKey(key);
 
     private static void EnsureNoDuplicateProperties(JsonElement element)
@@ -277,6 +295,11 @@ public sealed class SettingsTransferService
 }
 
 public sealed record SettingsTransferExportResult(int SettingsCount, int HotkeyCount);
+
+/// <summary>Settings and shortcuts as they were before an import. Null means there was none.</summary>
+public sealed record SettingsTransferSnapshot(
+    IReadOnlyDictionary<string, string?> Settings,
+    IReadOnlyDictionary<string, HotkeyOverride?> Hotkeys);
 
 public sealed class SettingsTransferPreview
 {

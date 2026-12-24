@@ -42,7 +42,7 @@ public sealed class LocalDataStoreRegistryTests
     }
 
     [Fact]
-    public void ClearPrivacyResetStores_RemovesRegisteredTargetsAndPreservesUserContent()
+    public void QuarantinePrivacyResetStores_MovesRegisteredTargetsAsideAndRestoreQuarantinedPutsThemBack()
     {
         using var temp = TestDirectory.Create();
         foreach (var definition in LocalDataStoreRegistry.Definitions)
@@ -62,10 +62,14 @@ public sealed class LocalDataStoreRegistryTests
         }
         var registry = new LocalDataStoreRegistry(() => temp.Path);
 
-        var result = registry.ClearPrivacyResetStores();
+        var result = registry.QuarantinePrivacyResetStores();
 
         Assert.True(result.Succeeded);
         Assert.NotEqual(0, result.ClearedStores);
+        Assert.NotNull(result.BatchDirectory);
+        Assert.StartsWith(Path.Combine(temp.Path, "quarantine"), result.BatchDirectory, StringComparison.OrdinalIgnoreCase);
+        Assert.True(File.Exists(Path.Combine(result.BatchDirectory, "catalog.db")));
+        Assert.True(File.Exists(Path.Combine(result.BatchDirectory, "catalog.db-wal")));
         foreach (var definition in LocalDataStoreRegistry.Definitions)
         {
             var path = Path.Combine(temp.Path, definition.RelativePath);
@@ -84,6 +88,48 @@ public sealed class LocalDataStoreRegistryTests
         Assert.True(Directory.Exists(Path.Combine(temp.Path, "models")));
         Assert.True(Directory.Exists(Path.Combine(temp.Path, "writeback-backups")));
         Assert.True(Directory.Exists(Path.Combine(temp.Path, "quarantine")));
+
+        var restore = registry.RestoreQuarantined(result);
+
+        Assert.True(restore.Succeeded);
+        foreach (var definition in LocalDataStoreRegistry.Definitions)
+        {
+            var path = Path.Combine(temp.Path, definition.RelativePath);
+            var payload = definition.IsDirectory ? Path.Combine(path, "payload.bin") : path;
+            Assert.Equal(definition.Id, File.ReadAllText(payload));
+        }
+
+        Assert.Equal("sqlite wal", File.ReadAllText(Path.Combine(temp.Path, "catalog.db-wal")));
+        Assert.False(Directory.Exists(result.BatchDirectory));
+    }
+
+    [Fact]
+    public void RestoreQuarantined_KeepsWhatImagesMadeAgainAndLeavesTheRestInQuarantine()
+    {
+        using var temp = TestDirectory.Create();
+        var catalog = temp.WriteFile("catalog.db", "old catalog");
+        var registry = new LocalDataStoreRegistry(() => temp.Path);
+        var result = registry.QuarantinePrivacyResetStores();
+        File.WriteAllText(catalog, "new catalog");
+
+        var restore = registry.RestoreQuarantined(result);
+
+        Assert.False(restore.Succeeded);
+        Assert.Equal("new catalog", File.ReadAllText(catalog));
+        Assert.Equal("old catalog", File.ReadAllText(Path.Combine(result.BatchDirectory!, "catalog.db")));
+    }
+
+    [Fact]
+    public void QuarantinePrivacyResetStores_WithNothingToClear_CreatesNoBatch()
+    {
+        using var temp = TestDirectory.Create();
+        var registry = new LocalDataStoreRegistry(() => temp.Path);
+
+        var result = registry.QuarantinePrivacyResetStores();
+
+        Assert.Null(result.BatchDirectory);
+        Assert.Empty(result.Moved);
+        Assert.False(Directory.Exists(Path.Combine(temp.Path, "quarantine")));
     }
 
     [Fact]
@@ -104,16 +150,16 @@ public sealed class LocalDataStoreRegistryTests
     }
 
     [Fact]
-    public void ClearPrivacyResetStores_KeepsTheTagGraphUnlessAskedToo()
+    public void QuarantinePrivacyResetStores_NeverTouchesTheTagGraph()
     {
         using var temp = TestDirectory.Create();
         var tagGraph = temp.WriteFile("tag-graph.json", "{}");
+        temp.WriteFile("catalog.db", "catalog");
         var registry = new LocalDataStoreRegistry(() => temp.Path);
 
-        registry.ClearPrivacyResetStores();
-        Assert.True(File.Exists(tagGraph));
+        var result = registry.QuarantinePrivacyResetStores();
 
-        registry.ClearPrivacyResetStores(LocalDataStoreRegistry.TagGraphId);
-        Assert.False(File.Exists(tagGraph));
+        Assert.True(File.Exists(tagGraph));
+        Assert.DoesNotContain(result.Moved, moved => moved.SourcePath.EndsWith("tag-graph.json", StringComparison.OrdinalIgnoreCase));
     }
 }
