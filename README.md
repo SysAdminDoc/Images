@@ -81,6 +81,8 @@ PDF, EPS, PS, and AI previews use the Ghostscript runtime included in official b
 
 [Download `Images-v0.2.32-setup-win-x64.exe`](https://github.com/SysAdminDoc/Images/releases/latest/download/Images-v0.2.32-setup-win-x64.exe), run it, then choose whether to add a desktop icon or an **Open with** entry. It installs under Program Files and removes older Images installations during an upgrade.
 
+Uninstalling keeps your data in `%LOCALAPPDATA%\Images`, since it can hold quarantined originals, unsent email drafts and writeback backups. The [privacy policy](docs/privacy-policy.md#uninstalling) says what's in there and when it's safe to delete.
+
 ### Portable
 
 [Download `Images-v0.2.32-win-x64.zip`](https://github.com/SysAdminDoc/Images/releases/latest/download/Images-v0.2.32-win-x64.zip), extract it anywhere, and run `Images.exe`. The portable build does not register file associations or write an installer record.

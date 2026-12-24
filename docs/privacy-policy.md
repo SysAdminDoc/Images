@@ -4,7 +4,7 @@ Images is a Windows-only, local-first image viewer. This document lists every ne
 
 ## Network behavior
 
-There is exactly **one** network call surface in the shipped product:
+Images makes one kind of outbound network call, the update check. The only other network code is a listener on your own PC, and it stays off unless you start Images with `--listen`.
 
 ### Update check (P-04)
 
@@ -15,7 +15,15 @@ There is exactly **one** network call surface in the shipped product:
 - **What is logged locally**: every call writes its URL, response status, byte count, and duration to the structured log so you can audit it. Logs land at `%LOCALAPPDATA%\Images\Logs\images-<yyyy-MM-dd>.log`.
 - **How to control it**: Settings → Privacy → "Check for updates automatically". The default is off. With the box cleared, `IsDueForBackgroundCheck` short-circuits and the network call is never made.
 
-That is the entire network surface. No image opens, RAW decodes, codec discoveries, or filename operations contact the network — at all, ever.
+### Local listener (`--listen`)
+
+- **When**: only while Images runs with `--listen <port>` (or `-l <port>`). No setting turns it on, and it stops when Images closes.
+- **Address**: TCP on `127.0.0.1`, so other computers can't reach it. Images holds the port exclusively.
+- **Token**: every start makes a new random 24-byte token, shown in the tooltip of the port chip on the toolbar. A client has to send it as its first line within 10 seconds or the connection is closed. The log keeps only its first 8 characters.
+- **Limits**: 20 new connections a second, 8 at once, lines of up to 32,768 characters, and 5 minutes idle once a client has sent the token. It accepts only full paths to local files that exist. Network (UNC) paths are refused, so a request can't make Images connect to another machine.
+- **What is logged locally**: each received path and each rejected client adds an inbound entry to `network-egress.jsonl` with the port, the reason, the byte count and the time. The entry never holds the path. The structured log names the file it opens.
+
+That's the whole network surface. Opening images, decoding RAW files, finding codecs and renaming files never contact the network.
 
 ## Files written to disk
 
@@ -30,7 +38,7 @@ All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\I
 | `smart-collections.json` | Preserved user content | User-authored saved collection rules |
 | `keyword-sets.json` | Preserved user content | User-authored reusable keyword sets |
 | `update-check.json` | Rebuildable service metadata | Last-check timestamp and latest known release; cleared by privacy reset |
-| `network-egress.jsonl` | Local diagnostics | Audit records for update-check requests; cleared by privacy reset |
+| `network-egress.jsonl` | Local diagnostics | Audit records for update-check requests and `--listen` connections; cleared by privacy reset |
 | `crash.log` | Local diagnostics | Plain-text fatal exception details; cleared by privacy reset |
 | `thumbs/` | Rebuildable derived data | Resized thumbnails; cleared by privacy reset |
 | `tiles/` | Rebuildable derived data | Large-image tile pyramids; cleared by privacy reset |
@@ -49,6 +57,10 @@ All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\I
 
 The confirmed privacy reset clears every registry entry marked for reset. It preserves settings, imported models, smart collections, keyword sets, tag aliases and parent tags, wallpaper, email drafts, writeback backups, and quarantined originals. Original image files outside app data are not removed by this action.
 
+## Uninstalling
+
+Uninstalling removes the program and its **Open with** entries. It leaves `%LOCALAPPDATA%\Images\` where it is, because that folder can hold the only copy of files that duplicate cleanup quarantined, your unsent email drafts and the backups made before a metadata writeback. Once you've checked `quarantine\`, `email-drafts\` and `writeback-backups\` for anything you want to keep, you can delete the folder yourself. The portable build uses the same folder.
+
 ## What does **not** happen
 
 - No telemetry, no analytics, no crash reporter that phones home. Crash dumps stay on your machine until you choose to attach them to a GitHub issue. The crash dialog's Open GitHub issue button puts only the app version, the .NET runtime, the Windows version and the error's type in the link. It copies the full details to your clipboard, so you decide what to paste.
@@ -65,14 +77,14 @@ The confirmed privacy reset clears every registry entry marked for reset. It pre
 
 You can audit the network behavior end-to-end:
 
-1. Open **Settings** → Privacy → "Check for updates automatically" — leave it unchecked. Every silent call stops. The About window exposes the same setting for convenience.
-2. Watch `%LOCALAPPDATA%\Images\Logs\images-<date>.log`. Every update-check call writes a line there. There are no other network call sites in the codebase.
+1. Open **Settings** → Privacy → "Check for updates automatically" and leave it unchecked. Every silent call stops. The About window has the same setting.
+2. Watch `%LOCALAPPDATA%\Images\Logs\images-<date>.log`. Every update-check call writes a line there, and so does every `--listen` connection. There are no other network call sites in the codebase.
 3. Run `Images.exe --system-info` to see the local files Images uses.
-4. Search the source: `grep -r "HttpClient\|WebClient\|HttpRequestMessage" src/Images/` — should return only `Services/UpdateCheckService.cs`.
+4. Search the source: `grep -r "HttpClient\|WebClient\|HttpRequestMessage" src/Images/` should return only `Services/UpdateCheckService.cs`, and `grep -r "TcpListener\|Socket" src/Images/` only `Services/ListenService.cs`.
 
 ## Reporting concerns
 
-If you find a network call or persisted file not documented here, that's a bug. Please open an issue at <https://github.com/SysAdminDoc/Images/issues> — security-sensitive findings can be filed as a private vulnerability report instead.
+If you find a network call or persisted file not documented here, that's a bug. Please open an issue at <https://github.com/SysAdminDoc/Images/issues>. Security-sensitive findings can go in a private vulnerability report instead.
 
 ## Changes to this policy
 
