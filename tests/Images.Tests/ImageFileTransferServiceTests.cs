@@ -87,4 +87,26 @@ public sealed class ImageFileTransferServiceTests
         Assert.Equal(ImageFileTransferStatus.DestinationMissing, result.Status);
         Assert.True(File.Exists(source));
     }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("CR3", false)]
+    [InlineData("JPG", true)]
+    public void Move_JpegShotWithARawFile_TakesTheSharedSidecarOnlyWhenItNamesTheJpeg(string? namedExtension, bool expectedToMove)
+    {
+        using var temp = TestDirectory.Create();
+        var destination = Directory.CreateDirectory(Path.Combine(temp.Path, "out")).FullName;
+        var jpeg = temp.WriteFile("IMG_1.jpg", "jpeg");
+        temp.WriteFile("IMG_1.CR3", "raw");
+        var named = namedExtension is null ? "" : $" photoshop:SidecarForExtension=\"{namedExtension}\"";
+        var sidecar = temp.WriteFile("IMG_1.xmp", $"""
+            <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"{named}/></rdf:RDF></x:xmpmeta>
+            """);
+
+        var result = new ImageFileTransferService().Transfer(jpeg, destination, ImageFileTransferMode.Move);
+
+        Assert.Equal(ImageFileTransferStatus.Succeeded, result.Status);
+        Assert.Equal(!expectedToMove, File.Exists(sidecar));
+        Assert.Equal(expectedToMove, File.Exists(Path.Combine(destination, "IMG_1.xmp")));
+    }
 }

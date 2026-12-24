@@ -356,4 +356,24 @@ public sealed class ImportInboxServiceTests
         File.WriteAllBytes(path, bytes);
         return path;
     }
+
+    [Fact]
+    public void Commit_MoveOriginal_TakesBothSidecarForms()
+    {
+        using var temp = TestDirectory.Create();
+        var source = Directory.CreateDirectory(Path.Combine(temp.Path, "card")).FullName;
+        var destination = Path.Combine(temp.Path, "library");
+        var photo = Path.Combine(source, "DSC1.jpg");
+        File.WriteAllText(photo, "jpeg");
+        File.WriteAllText(photo + ".xmp", "full");
+        File.WriteAllText(Path.Combine(source, "DSC1.xmp"), "stem");
+
+        var result = new ImportInboxService().Commit(
+            [new ImportInboxCommitRequest(photo, destination, "", null, StripGps: false, MoveOriginal: true)]);
+
+        Assert.Equal(1, result.ImportedCount);
+        Assert.Empty(Directory.EnumerateFiles(source));
+        Assert.Equal("full", File.ReadAllText(Path.Combine(destination, "DSC1.jpg.xmp")));
+        Assert.Equal("stem", File.ReadAllText(Path.Combine(destination, "DSC1.xmp")));
+    }
 }

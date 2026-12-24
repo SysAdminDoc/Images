@@ -207,10 +207,8 @@ public sealed class ImageFileTransferService
 
         AddIfExists(new ExistingSidecar(sourcePath + ".xmp", SidecarKind.FullName));
 
-        var directory = Path.GetDirectoryName(sourcePath);
-        var stem = Path.GetFileNameWithoutExtension(sourcePath);
-        if (!string.IsNullOrWhiteSpace(directory) && !string.IsNullOrWhiteSpace(stem))
-            AddIfExists(new ExistingSidecar(Path.Combine(directory, stem + ".xmp"), SidecarKind.Stem));
+        if (SidecarCompanionFiles.FindStemSidecar(sourcePath) is { } stemSidecar)
+            AddIfExists(new ExistingSidecar(stemSidecar, SidecarKind.Stem));
 
         return result;
 

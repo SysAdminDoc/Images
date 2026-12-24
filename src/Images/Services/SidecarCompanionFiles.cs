@@ -1,5 +1,7 @@
 using System.IO;
 using System.Security;
+using System.Xml;
+using System.Xml.Linq;
 
 namespace Images.Services;
 
@@ -94,26 +96,64 @@ public static class SidecarCompanionFiles
         }
     }
 
+    /// <summary>The "DSC1.xmp" next to a picture called DSC1, or null when there's none or it isn't this picture's.</summary>
+    internal static string? FindStemSidecar(string imagePath)
+    {
+        var folder = Path.GetDirectoryName(imagePath);
+        var stem = Path.GetFileNameWithoutExtension(imagePath);
+        if (string.IsNullOrWhiteSpace(folder) || string.IsNullOrWhiteSpace(stem))
+            return null;
+
+        var sidecarPath = Path.Combine(folder, stem + ".xmp");
+        return File.Exists(sidecarPath) && !BelongsToAnotherImage(imagePath, folder, stem) ? sidecarPath : null;
+    }
+
     /// <summary>
-    /// A sidecar named like "DSC1.xmp" can stand for any picture called DSC1. Next to a RAW file it
-    /// holds that file's edits, so a JPEG shot along with it must not take it away.
+    /// A sidecar named like "DSC1.xmp" can stand for any picture called DSC1. Adobe programs write
+    /// down which one. Without that, it holds the edits of the RAW file next to it, so a JPEG shot
+    /// along with it must not take it away.
     /// </summary>
     private static bool BelongsToAnotherImage(string imagePath, string folder, string stem)
     {
         try
         {
-            if (!File.Exists(Path.Combine(folder, stem + ".xmp")))
+            var sidecarPath = Path.Combine(folder, stem + ".xmp");
+            if (!File.Exists(sidecarPath))
                 return false;
 
-            var isRaw = SupportedImageFormats.IsRawExtension(Path.GetExtension(imagePath));
-            return Directory.EnumerateFiles(folder, stem + ".*").Any(other =>
+            var others = Directory.EnumerateFiles(folder, stem + ".*").Where(other =>
                 !SamePathIgnoreCase(other, imagePath) &&
                 string.Equals(Path.GetFileNameWithoutExtension(other), stem, StringComparison.OrdinalIgnoreCase) &&
-                (isRaw ? SupportedImageFormats.IsRawExtension(Path.GetExtension(other)) : SupportedImageFormats.IsSupported(other)));
+                SupportedImageFormats.IsSupported(other)).ToList();
+            if (others.Count == 0)
+                return false;
+
+            var extension = Path.GetExtension(imagePath);
+            if (ReadPictureExtension(sidecarPath) is { } named)
+                return !extension.TrimStart('.').Equals(named, StringComparison.OrdinalIgnoreCase);
+
+            return !SupportedImageFormats.IsRawExtension(extension) ||
+                others.Any(other => SupportedImageFormats.IsRawExtension(Path.GetExtension(other)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
         {
             return true;
+        }
+    }
+
+    private static string? ReadPictureExtension(string sidecarPath)
+    {
+        try
+        {
+            XName name = XName.Get("SidecarForExtension", "http://ns.adobe.com/photoshop/1.0/");
+            var document = BoundedXmlReader.Load(sidecarPath);
+            var value = document.Descendants().Attributes(name).FirstOrDefault()?.Value
+                ?? document.Descendants(name).FirstOrDefault()?.Value;
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim().TrimStart('.');
+        }
+        catch (Exception ex) when (ex is XmlException or InvalidDataException)
+        {
+            return null;
         }
     }
 

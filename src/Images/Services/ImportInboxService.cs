@@ -63,9 +63,17 @@ public sealed class ImportInboxService
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(ImportInboxService));
     private readonly TagGraphService _tagGraph;
 
-    public ImportInboxService(TagGraphService? tagGraph = null)
+    private readonly SettingsService _settings;
+    private readonly RecoveryCenterService _recoveryCenter;
+
+    public ImportInboxService(
+        TagGraphService? tagGraph = null,
+        SettingsService? settings = null,
+        RecoveryCenterService? recoveryCenter = null)
     {
         _tagGraph = tagGraph ?? new TagGraphService();
+        _settings = settings ?? SettingsService.Instance;
+        _recoveryCenter = recoveryCenter ?? new RecoveryCenterService();
     }
 
     public ImportInboxScanResult BuildInbox(
@@ -192,14 +200,15 @@ public sealed class ImportInboxService
                 // source itself as a collision and duplicate/rename it.
                 if (SamePath(sourcePath, Path.Combine(destinationFolder, fileName)))
                 {
-                    var sidecarRollback = CaptureSidecarRollbackState(sourcePath);
+                    var ownSidecars = FindSidecars(sourcePath, sourcePath).Select(plan => plan.SourcePath).ToList();
+                    var sidecarRollback = CaptureSidecarRollbackStates(sourcePath, ownSidecars);
                     try
                     {
-                        ApplyPostImportEdits(sourcePath, request);
+                        ApplyPostImportEdits(sourcePath, ownSidecars, request, isOnlyCopy: true);
                     }
                     catch
                     {
-                        RestoreSidecar(sidecarRollback);
+                        sidecarRollback.ForEach(RestoreSidecar);
                         throw;
                     }
 
@@ -207,22 +216,33 @@ public sealed class ImportInboxService
                     continue;
                 }
 
-                var destinationPath = ResolveUniqueDestination(destinationFolder, fileName);
-
-                if (request.MoveOriginal)
-                    File.Move(sourcePath, destinationPath);
-                else
-                    File.Copy(sourcePath, destinationPath);
-
-                SidecarRollbackState? destinationSidecarRollback = null;
+                var destinationPath = ResolveUniqueDestination(destinationFolder, sourcePath);
+                var sidecars = FindSidecars(sourcePath, destinationPath);
+                var transferred = new List<SidecarCompanionFiles.SidecarMovePlan>();
+                var pictureTransferred = false;
+                List<SidecarRollbackState> destinationSidecarRollback = [];
                 try
                 {
-                    destinationSidecarRollback = CaptureSidecarRollbackState(destinationPath);
-                    ApplyPostImportEdits(destinationPath, request);
+                    foreach (var sidecar in sidecars)
+                    {
+                        Transfer(sidecar.SourcePath, sidecar.DestinationPath, request.MoveOriginal);
+                        transferred.Add(sidecar);
+                    }
+
+                    Transfer(sourcePath, destinationPath, request.MoveOriginal);
+                    pictureTransferred = true;
+
+                    var newSidecars = sidecars.Select(plan => plan.DestinationPath).ToList();
+                    destinationSidecarRollback = CaptureSidecarRollbackStates(destinationPath, newSidecars);
+                    ApplyPostImportEdits(destinationPath, newSidecars, request, isOnlyCopy: request.MoveOriginal);
                 }
                 catch (Exception ex)
                 {
-                    var recoveredPath = RollBackFailedTransfer(sourcePath, destinationPath, request.MoveOriginal, destinationSidecarRollback);
+                    destinationSidecarRollback.ForEach(RestoreSidecar);
+                    var recoveredPath = pictureTransferred
+                        ? RollBackFailedTransfer(sourcePath, destinationPath, request.MoveOriginal)
+                        : null;
+                    RollBackSidecars(transferred, recoveredPath ?? sourcePath, request.MoveOriginal);
                     if (recoveredPath is not null)
                         throw new InvalidOperationException(
                             $"{ex.Message} The original file could not be returned to its source location and was recovered to \"{recoveredPath}\".",
@@ -246,7 +266,51 @@ public sealed class ImportInboxService
         return new ImportInboxCommitResult(imported, failed);
     }
 
-    private void ApplyPostImportEdits(string destinationPath, ImportInboxCommitRequest request)
+    private static List<SidecarCompanionFiles.SidecarMovePlan> FindSidecars(string sourcePath, string destinationPath)
+        => SidecarCompanionFiles.EnumerateMovePlans(sourcePath, destinationPath)
+            .Where(plan => File.Exists(plan.SourcePath))
+            .ToList();
+
+    private static void Transfer(string sourcePath, string destinationPath, bool move)
+    {
+        if (move)
+            File.Move(sourcePath, destinationPath);
+        else
+            File.Copy(sourcePath, destinationPath);
+    }
+
+    private static void RollBackSidecars(
+        IEnumerable<SidecarCompanionFiles.SidecarMovePlan> transferred,
+        string restoredPicturePath,
+        bool moved)
+    {
+        foreach (var sidecar in transferred)
+        {
+            try
+            {
+                if (!moved)
+                {
+                    File.Delete(sidecar.DestinationPath);
+                    continue;
+                }
+
+                // Goes next to the picture, which may have come back under another name.
+                var isFullName = sidecar.DestinationPath.EndsWith(Path.GetExtension(restoredPicturePath) + ".xmp", StringComparison.OrdinalIgnoreCase);
+                var target = isFullName ? restoredPicturePath + ".xmp" : Path.ChangeExtension(restoredPicturePath, ".xmp");
+                File.Move(sidecar.DestinationPath, target);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
+            {
+                Log.LogWarning(ex, "Could not roll back the imported sidecar {Path}", sidecar.DestinationPath);
+            }
+        }
+    }
+
+    private void ApplyPostImportEdits(
+        string destinationPath,
+        IReadOnlyList<string> sidecarPaths,
+        ImportInboxCommitRequest request,
+        bool isOnlyCopy)
     {
         var tags = TagGraphService.ParseTagInput(request.TagsText);
         if (tags.Count > 0)
@@ -263,7 +327,19 @@ public sealed class ImportInboxService
         {
             try
             {
-                MetadataEditService.StripGpsMetadata(destinationPath);
+                string? backupPath = null;
+                var removed = MetadataEditService.StripGpsMetadata(
+                    destinationPath,
+                    isOnlyCopy ? () => backupPath = WritebackGuardService.EnsureBackup(destinationPath, _settings) : null);
+                if (removed > 0 && isOnlyCopy)
+                    _recoveryCenter.RecordWriteback(
+                        destinationPath,
+                        Images.Localization.Strings.MainGpsWriteback,
+                        $"Removed the location from {Path.GetFileName(destinationPath)} during import.",
+                        backupPath);
+
+                foreach (var sidecarPath in sidecarPaths)
+                    MetadataEditService.StripSidecarLocation(sidecarPath);
             }
             catch (InPlaceEditRefusedException ex)
             {
@@ -271,7 +347,7 @@ public sealed class ImportInboxService
                 // instead of coming along unnoticed.
                 throw new InvalidOperationException("This file carries location metadata that Images cannot rewrite, so the import was not completed.", ex);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or NotSupportedException or InvalidOperationException or MagickException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or NotSupportedException or InvalidOperationException or InvalidDataException or XmlException or MagickException)
             {
                 Log.LogWarning(ex, "Could not strip GPS metadata from imported file {Path}", destinationPath);
                 throw new InvalidOperationException("GPS metadata could not be checked and removed, so the import was not completed.", ex);
@@ -279,9 +355,15 @@ public sealed class ImportInboxService
         }
     }
 
-    private static SidecarRollbackState CaptureSidecarRollbackState(string imagePath)
+    private static List<SidecarRollbackState> CaptureSidecarRollbackStates(string imagePath, IEnumerable<string> sidecarPaths)
+        => sidecarPaths
+            .Append(imagePath + ".xmp")
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(CaptureSidecarRollbackState)
+            .ToList();
+
+    private static SidecarRollbackState CaptureSidecarRollbackState(string sidecarPath)
     {
-        var sidecarPath = imagePath + ".xmp";
         var sidecarInfo = new FileInfo(sidecarPath);
         if (!sidecarInfo.Exists)
             return new SidecarRollbackState(sidecarPath, null);
@@ -302,14 +384,10 @@ public sealed class ImportInboxService
     private static string? RollBackFailedTransfer(
         string sourcePath,
         string destinationPath,
-        bool movedOriginal,
-        SidecarRollbackState? sidecarRollback)
+        bool movedOriginal)
     {
         try
         {
-            if (sidecarRollback is not null)
-                RestoreSidecar(sidecarRollback);
-
             if (!File.Exists(destinationPath))
                 return null;
 
@@ -340,7 +418,7 @@ public sealed class ImportInboxService
     }
 
     internal static string? RollBackMovedOriginalForTests(string sourcePath, string destinationPath)
-        => RollBackFailedTransfer(sourcePath, destinationPath, movedOriginal: true, sidecarRollback: null);
+        => RollBackFailedTransfer(sourcePath, destinationPath, movedOriginal: true);
 
     private static string ResolveRecoverySiblingPath(string sourcePath)
     {
@@ -557,10 +635,10 @@ public sealed class ImportInboxService
         return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
     }
 
-    private static string ResolveUniqueDestination(string folder, string fileName)
+    private static string ResolveUniqueDestination(string folder, string sourcePath)
     {
-        var stem = Path.GetFileNameWithoutExtension(fileName);
-        var extension = Path.GetExtension(fileName);
+        var stem = Path.GetFileNameWithoutExtension(sourcePath);
+        var extension = Path.GetExtension(sourcePath);
 
         for (var attempt = 0; attempt < 10_000; attempt++)
         {
@@ -568,7 +646,7 @@ public sealed class ImportInboxService
                 ? stem + extension
                 : string.Create(CultureInfo.InvariantCulture, $"{stem} ({attempt + 1}){extension}");
             var candidate = Path.Combine(folder, candidateName);
-            if (!File.Exists(candidate))
+            if (!File.Exists(candidate) && FindSidecars(sourcePath, candidate).All(plan => !File.Exists(plan.DestinationPath)))
                 return candidate;
         }
 
