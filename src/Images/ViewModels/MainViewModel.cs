@@ -293,6 +293,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ExitOverlayModeCommand = new RelayCommand(ExitOverlayMode, () => IsPinnedOverlayMode);
         OpenReferenceBoardCommand = new RelayCommand(OpenReferenceBoard);
         OpenLightTableCommand = new RelayCommand(OpenLightTable, () => CanOpenLightTable);
+        SetRatingCommand = new RelayCommand(p => { if (TryParseRating(p, out var rating)) SetRating(rating); }, p => CanSetPhotoFlags && TryParseRating(p, out _));
+        SetColorLabelCommand = new RelayCommand(p => SetColorLabel(p as string), p => CanSetPhotoFlags && PhotoFlagSidecar.TryNormalizeLabel(p as string, out _));
+        TogglePickCommand = new RelayCommand(TogglePick, () => CanSetPhotoFlags);
+        ToggleRejectCommand = new RelayCommand(ToggleReject, () => CanSetPhotoFlags);
         OpenDuplicateCleanupCommand = new RelayCommand(OpenDuplicateCleanup);
         OpenFileHealthScanCommand = new RelayCommand(OpenFileHealthScan);
         OpenRecoveryCenterCommand = new RelayCommand(OpenRecoveryCenter);
@@ -1518,7 +1522,39 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             }
         }
 
+        items.AddRange(PhotoFlagPaletteItems(file));
         return items;
+    }
+
+    private IEnumerable<CommandPaletteItem> PhotoFlagPaletteItems(string category)
+    {
+        yield return new CommandPaletteItem { Name = Strings.CommandPalette_ClearRating, Category = category, SearchText = "rating stars cull zero", Command = new RelayCommand(() => SetRating(0), () => CanSetPhotoFlags) };
+        for (var stars = 1; stars <= 5; stars++)
+        {
+            var value = stars;
+            yield return new CommandPaletteItem
+            {
+                Name = Strings.Format(nameof(Strings.CommandPalette_RateFormat), value),
+                Category = category,
+                SearchText = "rating stars cull " + PhotoFlagText.Stars(value),
+                Command = new RelayCommand(() => SetRating(value), () => CanSetPhotoFlags),
+            };
+        }
+
+        yield return new CommandPaletteItem { Name = Strings.CommandPalette_ClearLabel, Category = category, SearchText = "color label cull", Command = new RelayCommand(() => SetColorLabel(null), () => CanSetPhotoFlags) };
+        foreach (var label in PhotoFlagSidecar.Labels)
+        {
+            yield return new CommandPaletteItem
+            {
+                Name = Strings.Format(nameof(Strings.CommandPalette_LabelFormat), PhotoFlagText.LabelName(label)),
+                Category = category,
+                SearchText = "color label cull " + label,
+                Command = new RelayCommand(() => SetColorLabel(label), () => CanSetPhotoFlags),
+            };
+        }
+
+        yield return new CommandPaletteItem { Name = Strings.CommandPalette_TogglePick, Category = category, SearchText = "pick flag keeper cull select", Command = TogglePickCommand };
+        yield return new CommandPaletteItem { Name = Strings.CommandPalette_ToggleReject, Category = category, SearchText = "reject flag cull discard", Command = ToggleRejectCommand };
     }
 
     // V20-27: delegate set by MainWindow after construction so the VM can request a window move
@@ -4239,6 +4275,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand OpenLightTableCommand { get; }
 
     public bool CanOpenLightTable => HasImage && _nav.Count >= LightTableSet.MinimumTiles && _nav.CurrentIndex >= 0 && !IsPeekMode;
+
+    public ICommand SetRatingCommand { get; }
+    public ICommand SetColorLabelCommand { get; }
+    public ICommand TogglePickCommand { get; }
+    public ICommand ToggleRejectCommand { get; }
+
+    public bool CanSetPhotoFlags => HasImage && !IsPeekMode && !string.IsNullOrWhiteSpace(CurrentPath) && !SupportedImageFormats.IsArchive(CurrentPath);
+
+    /// <summary>Writes ratings, labels, picks and rejects to the shared XMP sidecar; tests swap it.</summary>
+    internal PhotoFlagService PhotoFlagWriter { get; set; } = new();
     public ICommand OpenDuplicateCleanupCommand { get; }
     public ICommand OpenFileHealthScanCommand { get; }
     public ICommand OpenRecoveryCenterCommand { get; }
@@ -7831,6 +7877,59 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             board.AddFiles([CurrentPath]);
 
         board.Show();
+    }
+
+    internal static bool TryParseRating(object? parameter, out int rating)
+    {
+        rating = parameter switch
+        {
+            int value => value,
+            string text when int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) => value,
+            _ => -1
+        };
+        return rating is >= 0 and <= 5;
+    }
+
+    private void SetRating(int rating)
+        => ApplyPhotoFlags(
+            (flags, path) => flags.SetRating(path, rating),
+            _ => rating == 0 ? Strings.MainToastRatingCleared : Strings.Format(nameof(Strings.MainToastRatedFormat), rating));
+
+    private void SetColorLabel(string? value)
+    {
+        if (!PhotoFlagSidecar.TryNormalizeLabel(value, out var label))
+            return;
+
+        ApplyPhotoFlags(
+            (flags, path) => flags.SetLabel(path, label),
+            _ => label is null ? Strings.MainToastLabelCleared : Strings.Format(nameof(Strings.MainToastLabelFormat), PhotoFlagText.LabelName(label)));
+    }
+
+    private void TogglePick()
+        => ApplyPhotoFlags(
+            (flags, path) => flags.TogglePick(path),
+            result => result.Pick == PhotoPick.Picked ? Strings.MainToastPicked : Strings.MainToastPickCleared);
+
+    private void ToggleReject()
+        => ApplyPhotoFlags(
+            (flags, path) => flags.ToggleReject(path),
+            result => result.Pick == PhotoPick.Rejected ? Strings.MainToastRejected : Strings.MainToastRejectCleared);
+
+    private void ApplyPhotoFlags(Func<PhotoFlagService, string, PhotoFlags> change, Func<PhotoFlags, string> describe)
+    {
+        var path = CurrentPath;
+        if (!CanSetPhotoFlags || path is null)
+            return;
+
+        try
+        {
+            Toast(describe(change(PhotoFlagWriter, path)));
+        }
+        catch (Exception ex) when (PhotoFlagService.IsSidecarFailure(ex))
+        {
+            _log.LogWarning(ex, "Could not save culling marks for a {Extension} file", Path.GetExtension(path));
+            Toast(Strings.Format(nameof(Strings.MainToastFlagWriteFailedFormat), ex.Message));
+        }
     }
 
     private void OpenLightTable()

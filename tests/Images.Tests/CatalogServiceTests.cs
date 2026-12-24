@@ -499,6 +499,23 @@ public sealed class CatalogServiceTests
         return path;
     }
 
+    [Fact]
+    public void RefreshSidecar_ShowsARatingSavedAfterTheScanWithoutARescan()
+    {
+        using var temp = TestDirectory.Create();
+        var photo = WriteImage(temp.Path, "keeper.png", 16, 8);
+        var service = new CatalogService(Path.Combine(temp.Path, "catalog.db"));
+        service.Rebuild([temp.Path]);
+        Assert.Null(service.GetByPath(photo)!.Rating);
+
+        new PhotoFlagService(() => service).SetRating(photo, 5);
+
+        var stored = service.GetByPath(photo)!;
+        Assert.Equal(5, stored.Rating);
+        Assert.Equal(photo + ".xmp", stored.SidecarPath);
+        Assert.False(service.RefreshSidecar(Path.Combine(temp.Path, "never-scanned.png")));
+    }
+
     private static string WriteImage(string folder, string name, uint width, uint height)
     {
         var path = Path.Combine(folder, name);

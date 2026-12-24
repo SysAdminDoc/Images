@@ -693,52 +693,7 @@ public sealed class ImportInboxService
     }
 
     private static void WriteRatingSidecar(string imagePath, int rating)
-    {
-        var sidecarPath = imagePath + ".xmp";
-        XNamespace x = "adobe:ns:meta/";
-        XNamespace rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
-        XNamespace xmp = "http://ns.adobe.com/xap/1.0/";
-
-        XDocument document;
-        if (File.Exists(sidecarPath))
-        {
-            document = BoundedXmlReader.Load(sidecarPath, LoadOptions.None);
-        }
-        else
-        {
-            document = new XDocument(
-                new XElement(
-                    x + "xmpmeta",
-                    new XAttribute(XNamespace.Xmlns + "x", x.NamespaceName),
-                    new XElement(
-                        rdf + "RDF",
-                        new XAttribute(XNamespace.Xmlns + "rdf", rdf.NamespaceName),
-                        new XAttribute(XNamespace.Xmlns + "xmp", xmp.NamespaceName),
-                        new XElement(rdf + "Description"))));
-        }
-
-        var rdfRoot = document.Descendants().FirstOrDefault(
-            element => element.Name.LocalName.Equals("RDF", StringComparison.OrdinalIgnoreCase));
-        if (rdfRoot is null)
-        {
-            rdfRoot = new XElement(
-                rdf + "RDF",
-                new XAttribute(XNamespace.Xmlns + "rdf", rdf.NamespaceName),
-                new XAttribute(XNamespace.Xmlns + "xmp", xmp.NamespaceName));
-            document.Root?.Add(rdfRoot);
-        }
-
-        var description = rdfRoot.Elements().FirstOrDefault(
-            element => element.Name.LocalName.Equals("Description", StringComparison.OrdinalIgnoreCase));
-        if (description is null)
-        {
-            description = new XElement(rdf + "Description");
-            rdfRoot.Add(description);
-        }
-
-        description.SetAttributeValue(xmp + "Rating", rating.ToString(CultureInfo.InvariantCulture));
-        SidecarWriter.SaveAtomically(document, sidecarPath);
-    }
+        => PhotoFlagSidecar.WriteRating(imagePath + ".xmp", rating);
 
     private sealed record ImportSnapshot(
         string Path,

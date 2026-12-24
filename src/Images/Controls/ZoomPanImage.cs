@@ -13,7 +13,7 @@ namespace Images.Controls;
 
 public enum SwipeDirection { Left, Right }
 
-public readonly record struct ZoomPanViewState(double Scale, double TranslateX, double TranslateY);
+public readonly record struct ZoomPanViewState(double Scale, double TranslateX, double TranslateY, double Rotation = 0);
 
 /// <summary>
 /// A content host that draws its image with wheel-zoom, drag-pan, and double-click fit/1:1 toggle.
@@ -160,7 +160,16 @@ public sealed class ZoomPanImage : ContentControl
         set => SetValue(AnimationFrameIndexProperty, value);
     }
 
-    private static readonly CubicEase _rotateEase = new() { EasingMode = EasingMode.EaseInOut };
+    // Frozen: a shared Freezable belongs to the first thread that touches it, so an unfrozen one
+    // throws when a window on another UI thread rotates.
+    private static readonly CubicEase _rotateEase = FrozenEase();
+
+    private static CubicEase FrozenEase()
+    {
+        var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
+        ease.Freeze();
+        return ease;
+    }
 
     private void OnRotationChanged(double target)
     {
@@ -586,10 +595,18 @@ public sealed class ZoomPanImage : ContentControl
     }
 
     public ZoomPanViewState GetViewState()
-        => new(_scale.ScaleX, _translate.X, _translate.Y);
+        => new(_scale.ScaleX, _translate.X, _translate.Y, Rotation);
 
-    public void SetViewState(ZoomPanViewState state)
+    /// <summary>
+    /// Applies zoom and pan. Rotation is carried along only when <paramref name="includeRotation"/>
+    /// is set (the Light Table); compare mode binds each pane's rotation to its own photo.
+    /// </summary>
+    public void SetViewState(ZoomPanViewState state, bool includeRotation = false)
     {
+        // SetCurrentValue keeps a Rotation binding alive.
+        if (includeRotation && double.IsFinite(state.Rotation) && Math.Abs(Rotation - state.Rotation) > 0.0001)
+            SetCurrentValue(RotationProperty, state.Rotation);
+
         var scale = double.IsFinite(state.Scale) ? Math.Clamp(state.Scale, 0.1, 20) : 1;
         var translateX = double.IsFinite(state.TranslateX) ? state.TranslateX : 0;
         var translateY = double.IsFinite(state.TranslateY) ? state.TranslateY : 0;

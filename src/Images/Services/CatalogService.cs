@@ -116,6 +116,9 @@ public sealed class CatalogService
     }
 
     public string? CatalogPath => _dbPath;
+
+    /// <summary>Where the default catalog lives, whether or not it exists yet.</summary>
+    internal static string? DefaultCatalogPath => CreateDefaultPath();
     public bool IsAvailable => _isAvailable;
     internal string ConnectionStringForTests => _connectionString;
 
@@ -444,6 +447,64 @@ public sealed class CatalogService
         {
             Log.LogWarning(ex, "Could not read catalog asset {Path}", sourcePath);
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Re-reads one indexed photo's sidecar (rating, tags) after the app wrote to it, so the
+    /// catalog shows the change without a rescan. Returns false when the photo isn't indexed.
+    /// </summary>
+    public bool RefreshSidecar(string sourcePath)
+    {
+        if (!_isAvailable || string.IsNullOrWhiteSpace(sourcePath))
+            return false;
+
+        try
+        {
+            var normalizedPath = Path.GetFullPath(sourcePath);
+            var sidecar = ReadSidecarState(normalizedPath);
+            using var conn = Open();
+            using var tx = conn.BeginTransaction();
+            using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = "SELECT id FROM catalog_assets WHERE source_path = $path LIMIT 1;";
+            cmd.Parameters.AddWithValue("$path", normalizedPath);
+            if (cmd.ExecuteScalar() is not { } idValue)
+                return false;
+
+            var assetId = Convert.ToInt64(idValue, CultureInfo.InvariantCulture);
+            cmd.Parameters.Clear();
+            cmd.CommandText = """
+                UPDATE catalog_assets
+                SET rating = $rating, sidecar_path = $sidecar, sidecar_modified_utc = $sidecarModified
+                WHERE id = $assetId;
+                """;
+            cmd.Parameters.AddWithValue("$rating", sidecar.Rating is null ? DBNull.Value : sidecar.Rating.Value);
+            cmd.Parameters.AddWithValue("$sidecar", sidecar.Path is null ? DBNull.Value : sidecar.Path);
+            cmd.Parameters.AddWithValue("$sidecarModified", sidecar.ModifiedUtc is null ? DBNull.Value : sidecar.ModifiedUtc.Value.ToUnixTimeSeconds());
+            cmd.Parameters.AddWithValue("$assetId", assetId);
+            cmd.ExecuteNonQuery();
+
+            cmd.Parameters.Clear();
+            cmd.CommandText = "DELETE FROM catalog_tags WHERE asset_id = $assetId;";
+            cmd.Parameters.AddWithValue("$assetId", assetId);
+            cmd.ExecuteNonQuery();
+            foreach (var tag in sidecar.Tags)
+            {
+                cmd.Parameters.Clear();
+                cmd.CommandText = "INSERT OR IGNORE INTO catalog_tags (asset_id, tag) VALUES ($assetId, $tag);";
+                cmd.Parameters.AddWithValue("$assetId", assetId);
+                cmd.Parameters.AddWithValue("$tag", tag);
+                cmd.ExecuteNonQuery();
+            }
+
+            tx.Commit();
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or SqliteException)
+        {
+            Log.LogWarning(ex, "Could not refresh the catalog sidecar for {Path}", sourcePath);
+            return false;
         }
     }
 

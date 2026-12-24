@@ -69,6 +69,38 @@ public sealed class LightTableTests
         });
     }
 
+    [Fact]
+    public void Window_RotationFollowsTheLink_AndATileMenuSavesARating()
+    {
+        using var temp = TestDirectory.Create();
+        var files = new[] { temp.WriteFile("a.jpg"), temp.WriteFile("b.jpg") };
+        RunOnSta(() =>
+        {
+            var window = new LightTableWindow(files, 0, _ => MakeBitmap(), new PhotoFlagService(() => null));
+            try
+            {
+                var menu = window.TileMenu(files[0]);
+                Click(menu.Items.OfType<System.Windows.Controls.MenuItem>().Single(item => (string)item.Header == Images.Localization.Strings.LightTableRotateRight));
+                Assert.All(window.Canvases, canvas => Assert.Equal(90, canvas.Rotation));
+
+                var rating = menu.Items.OfType<System.Windows.Controls.MenuItem>().Single(item => (string)item.Header == Images.Localization.Strings.LightTableRating);
+                var four = Images.Localization.Strings.Format(nameof(Images.Localization.Strings.CommandPalette_RateFormat), 4);
+                Click(rating.Items.OfType<System.Windows.Controls.MenuItem>().Single(item => (string)item.Header == four));
+
+                Assert.Equal(4, PhotoFlagSidecar.Read(files[0]).Rating);
+                Assert.Equal(PhotoFlagText.Stars(4), window.TileFlagsText(files[0]));
+                Assert.Equal("", window.TileFlagsText(files[1]));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    private static void Click(System.Windows.Controls.MenuItem item)
+        => item.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.MenuItem.ClickEvent));
+
     private static BitmapSource MakeBitmap()
     {
         var bitmap = BitmapSource.Create(4, 4, 96, 96, PixelFormats.Bgra32, null, new byte[4 * 4 * 4], 16);

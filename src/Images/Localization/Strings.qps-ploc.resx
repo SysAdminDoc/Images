@@ -2493,6 +2493,87 @@ Details written to:
   <data name="MainToastLightTableNeedsTwo" xml:space="preserve">
     <value>[!!!!!!!!!!!! The Light Table needs at least two photos in this folder. !!!!!!!!!!!!]</value>
   </data>
+  <data name="CommandPalette_RateFormat" xml:space="preserve">
+    <value>[!!!! Rate {0} of 5 !!!!]</value>
+  </data>
+  <data name="CommandPalette_ClearRating" xml:space="preserve">
+    <value>[!!! Clear rating !!!]</value>
+  </data>
+  <data name="CommandPalette_LabelFormat" xml:space="preserve">
+    <value>[!!!! Color label: {0} !!!!]</value>
+  </data>
+  <data name="CommandPalette_ClearLabel" xml:space="preserve">
+    <value>[!!!!! Clear color label !!!!!]</value>
+  </data>
+  <data name="CommandPalette_TogglePick" xml:space="preserve">
+    <value>[!!! Toggle pick !!!]</value>
+  </data>
+  <data name="CommandPalette_ToggleReject" xml:space="preserve">
+    <value>[!!!! Toggle reject !!!!]</value>
+  </data>
+  <data name="PhotoLabelRed" xml:space="preserve">
+    <value>[!! Red !!]</value>
+  </data>
+  <data name="PhotoLabelYellow" xml:space="preserve">
+    <value>[!! Yellow !!]</value>
+  </data>
+  <data name="PhotoLabelGreen" xml:space="preserve">
+    <value>[!! Green !!]</value>
+  </data>
+  <data name="PhotoLabelBlue" xml:space="preserve">
+    <value>[!! Blue !!]</value>
+  </data>
+  <data name="PhotoLabelPurple" xml:space="preserve">
+    <value>[!! Purple !!]</value>
+  </data>
+  <data name="PhotoFlagPicked" xml:space="preserve">
+    <value>[!! Pick !!]</value>
+  </data>
+  <data name="PhotoFlagRejected" xml:space="preserve">
+    <value>[!! Rejected !!]</value>
+  </data>
+  <data name="MainUiRatingAndLabel" xml:space="preserve">
+    <value>[!!!! Rating and label !!!!]</value>
+  </data>
+  <data name="MainToastRatedFormat" xml:space="preserve">
+    <value>[!!!! Rated {0} of 5 !!!!]</value>
+  </data>
+  <data name="MainToastRatingCleared" xml:space="preserve">
+    <value>[!!!! Rating cleared !!!!]</value>
+  </data>
+  <data name="MainToastLabelFormat" xml:space="preserve">
+    <value>[!!!!!! Color label set to {0} !!!!!!]</value>
+  </data>
+  <data name="MainToastLabelCleared" xml:space="preserve">
+    <value>[!!!!! Color label cleared !!!!!]</value>
+  </data>
+  <data name="MainToastPicked" xml:space="preserve">
+    <value>[!!!! Marked as a pick !!!!]</value>
+  </data>
+  <data name="MainToastPickCleared" xml:space="preserve">
+    <value>[!!! Pick cleared !!!]</value>
+  </data>
+  <data name="MainToastRejected" xml:space="preserve">
+    <value>[!!!!! Marked as rejected !!!!!]</value>
+  </data>
+  <data name="MainToastRejectCleared" xml:space="preserve">
+    <value>[!!!! Reject cleared !!!!]</value>
+  </data>
+  <data name="MainToastFlagWriteFailedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!! Couldn't save to the XMP sidecar: {0} !!!!!!!!!!]</value>
+  </data>
+  <data name="LightTableRating" xml:space="preserve">
+    <value>[!! Rating !!]</value>
+  </data>
+  <data name="LightTableColorLabel" xml:space="preserve">
+    <value>[!!! Color label !!!]</value>
+  </data>
+  <data name="LightTableRotateLeft" xml:space="preserve">
+    <value>[!!! Rotate left !!!]</value>
+  </data>
+  <data name="LightTableRotateRight" xml:space="preserve">
+    <value>[!!! Rotate right !!!]</value>
+  </data>
   <data name="MacroAddedActionFormat" xml:space="preserve">
     <value>[!!!!! Added {0} action. !!!!!]</value>
   </data>

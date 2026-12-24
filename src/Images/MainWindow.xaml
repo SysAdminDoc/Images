@@ -224,6 +224,28 @@
                             <MenuItem Header="{loc:Loc MainUiExitCompare}" Command="{Binding ExitCompareCommand}" InputGestureText="Esc" />
                             <MenuItem Header="{loc:Loc MainUiOpenLightTable}" Command="{Binding OpenLightTableCommand}" />
                         </MenuItem>
+                        <MenuItem Header="{loc:Loc MainUiRatingAndLabel}"
+                                  AutomationProperties.AutomationId="ViewportContextMenuRating">
+                            <MenuItem.Icon>
+                                <TextBlock Style="{StaticResource MenuItemIcon}" Text="&#xE734;" />
+                            </MenuItem.Icon>
+                            <MenuItem Header="{loc:Loc CommandPalette_ClearRating}" Command="{Binding SetRatingCommand}" CommandParameter="0" />
+                            <MenuItem Header="1 &#x2605;" Command="{Binding SetRatingCommand}" CommandParameter="1" />
+                            <MenuItem Header="2 &#x2605;" Command="{Binding SetRatingCommand}" CommandParameter="2" />
+                            <MenuItem Header="3 &#x2605;" Command="{Binding SetRatingCommand}" CommandParameter="3" />
+                            <MenuItem Header="4 &#x2605;" Command="{Binding SetRatingCommand}" CommandParameter="4" />
+                            <MenuItem Header="5 &#x2605;" Command="{Binding SetRatingCommand}" CommandParameter="5" />
+                            <Separator />
+                            <MenuItem Header="{loc:Loc CommandPalette_ClearLabel}" Command="{Binding SetColorLabelCommand}" CommandParameter="None" />
+                            <MenuItem Header="{loc:Loc PhotoLabelRed}" Command="{Binding SetColorLabelCommand}" CommandParameter="Red" />
+                            <MenuItem Header="{loc:Loc PhotoLabelYellow}" Command="{Binding SetColorLabelCommand}" CommandParameter="Yellow" />
+                            <MenuItem Header="{loc:Loc PhotoLabelGreen}" Command="{Binding SetColorLabelCommand}" CommandParameter="Green" />
+                            <MenuItem Header="{loc:Loc PhotoLabelBlue}" Command="{Binding SetColorLabelCommand}" CommandParameter="Blue" />
+                            <MenuItem Header="{loc:Loc PhotoLabelPurple}" Command="{Binding SetColorLabelCommand}" CommandParameter="Purple" />
+                            <Separator />
+                            <MenuItem Header="{loc:Loc CommandPalette_TogglePick}" Command="{Binding TogglePickCommand}" />
+                            <MenuItem Header="{loc:Loc CommandPalette_ToggleReject}" Command="{Binding ToggleRejectCommand}" />
+                        </MenuItem>
                         <MenuItem Header="{loc:Loc AboutViewUpdate}">
                             <MenuItem.Icon>
                                 <TextBlock Style="{StaticResource MenuItemIcon}" Text="&#xE890;" />
