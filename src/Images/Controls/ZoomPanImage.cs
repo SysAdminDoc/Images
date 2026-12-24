@@ -40,6 +40,13 @@ public sealed class ZoomPanImage : ContentControl
         Stretch = Stretch.Uniform,
         IsHitTestVisible = false,
     };
+    // The HDR gain map, usually a quarter the size of the photo; Uniform stretch lays it over the
+    // whole frame since it keeps the photo's aspect ratio.
+    private readonly Image _gainMapOverlay = new()
+    {
+        Stretch = Stretch.Uniform,
+        IsHitTestVisible = false,
+    };
     // RD-04: checkerboard drawn behind the image so transparent pixels read as transparent.
     // Lives inside _visual so it inherits the same flip/rotate/scale transform and stays aligned
     // with (and scales alongside) the image content.
@@ -127,6 +134,16 @@ public sealed class ZoomPanImage : ContentControl
     {
         get => (ScalableDrawing?)GetValue(DrawingProperty);
         set => SetValue(DrawingProperty, value);
+    }
+
+    public static readonly DependencyProperty GainMapOverlaySourceProperty = DependencyProperty.Register(
+        nameof(GainMapOverlaySource), typeof(ImageSource), typeof(ZoomPanImage),
+        new PropertyMetadata(null, (d, e) => ((ZoomPanImage)d)._gainMapOverlay.Source = (ImageSource?)e.NewValue));
+
+    public ImageSource? GainMapOverlaySource
+    {
+        get => (ImageSource?)GetValue(GainMapOverlaySourceProperty);
+        set => SetValue(GainMapOverlaySourceProperty, value);
     }
 
     public static readonly DependencyProperty AnalysisOverlaySourceProperty = DependencyProperty.Register(
@@ -353,6 +370,7 @@ public sealed class ZoomPanImage : ContentControl
         _visual.Children.Add(_redrawnImage);
         _visual.Children.Add(_tileViewbox);
         _visual.Children.Add(_analysisOverlay);
+        _visual.Children.Add(_gainMapOverlay);
         _root.Children.Add(_visual);
         _root.Children.Add(_zoomSelectionRect);
         _loupe.Fill = _loupeBrush;

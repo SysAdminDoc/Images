@@ -839,6 +839,10 @@ public static class Strings
     public static string MainToastContactSheetNoPhotos => Get(nameof(MainToastContactSheetNoPhotos));
     public static string MainToastSmartCollectionFormat => Get(nameof(MainToastSmartCollectionFormat));
     public static string MainToastLightTableNeedsTwo => Get(nameof(MainToastLightTableNeedsTwo));
+    public static string CommandPalette_GainMap => Get(nameof(CommandPalette_GainMap));
+    public static string MainToastGainMapOn => Get(nameof(MainToastGainMapOn));
+    public static string MainToastGainMapOff => Get(nameof(MainToastGainMapOff));
+    public static string MainToastGainMapUnreadable => Get(nameof(MainToastGainMapUnreadable));
     public static string CommandPalette_RateFormat => Get(nameof(CommandPalette_RateFormat));
     public static string CommandPalette_ClearRating => Get(nameof(CommandPalette_ClearRating));
     public static string CommandPalette_LabelFormat => Get(nameof(CommandPalette_LabelFormat));

@@ -334,6 +334,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ToggleTransparencyGridCommand = new RelayCommand(ToggleTransparencyGrid);
         ToggleInvertColorsCommand = new RelayCommand(ToggleInvertColors);
         ToggleFocusPeakingCommand = new RelayCommand(ToggleFocusPeaking, () => CanUsePhotoCullingOverlays);
+        ToggleGainMapOverlayCommand = new RelayCommand(ToggleGainMapOverlay, () => CanShowGainMap || IsGainMapOverlayVisible);
         ToggleExposureClippingCommand = new RelayCommand(ToggleExposureClipping, () => CanUsePhotoCullingOverlays);
         PasteFromClipboardCommand = new RelayCommand(PasteFromClipboard, () => !IsOperationBusy);
         OpenInDefaultAppCommand = new RelayCommand(OpenInDefaultApp, () => HasImage);
@@ -1417,6 +1418,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             PaletteCommand(CommandIds.InvertColors, ToggleInvertColorsCommand, priority: 12, searchText: "invert colours negative reverse scan low contrast accessibility"),
             PaletteCommand(CommandIds.FocusPeaking, ToggleFocusPeakingCommand, priority: 13, searchText: "sharp edge focus raw photo culling overlay"),
             PaletteCommand(CommandIds.ExposureClipping, ToggleExposureClippingCommand, priority: 13, searchText: "blown highlight crushed shadow exposure clipping raw photo culling overlay"),
+            new() { Name = Strings.CommandPalette_GainMap, Category = view, Priority = 13, SearchText = "hdr gain map ultra hdr iso 21496 overlay inspect", Command = ToggleGainMapOverlayCommand },
             PaletteCommand(CommandIds.Gallery, ToggleGalleryCommand, priority: 12, searchText: "thumbnail grid browser"),
             new() { Name = Strings.CommandPalette_Inspector, Category = view, Priority = 13, SearchText = "details panel sidebar", Command = ToggleInspectorCommand },
             PaletteCommand(CommandIds.ExtractText, ExtractTextCommand, priority: 14, searchText: "ocr text copy"),
@@ -3408,11 +3410,71 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void RefreshPhotoMetadata(string path)
     {
+        HideGainMapOverlay();
         _photoMetadata.Refresh(path);
+    }
+
+    public ICommand ToggleGainMapOverlayCommand { get; }
+
+    /// <summary>The open JPEG carries a gain map picture that can be shown over it.</summary>
+    public bool CanShowGainMap =>
+        HasImage && !IsCompareMode && GainMapInspectionService.CanExtract(_photoMetadata.GainMap, CurrentPath);
+
+    private BitmapSource? _gainMapOverlay;
+    public BitmapSource? GainMapOverlay
+    {
+        get => _gainMapOverlay;
+        private set
+        {
+            if (Set(ref _gainMapOverlay, value))
+                Raise(nameof(IsGainMapOverlayVisible));
+        }
+    }
+
+    public bool IsGainMapOverlayVisible => GainMapOverlay is not null;
+
+    private int _gainMapRequest;
+
+    private void HideGainMapOverlay()
+    {
+        _gainMapRequest++;
+        GainMapOverlay = null;
+    }
+
+    private async void ToggleGainMapOverlay()
+    {
+        if (IsGainMapOverlayVisible)
+        {
+            HideGainMapOverlay();
+            Toast(Strings.MainToastGainMapOff);
+            return;
+        }
+
+        var path = CurrentPath;
+        if (!CanShowGainMap || path is null)
+            return;
+
+        var request = ++_gainMapRequest;
+        BitmapSource? map = null;
+        try
+        {
+            map = await Task.Run(() => GainMapInspectionService.ExtractGainMap(path));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ImageMagick.MagickException or InvalidOperationException or ArgumentException)
+        {
+            _log.LogWarning(ex, "Gain map could not be read from a {Extension} file", Path.GetExtension(path));
+        }
+
+        if (_isDisposed || request != _gainMapRequest || !string.Equals(path, CurrentPath, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        GainMapOverlay = map;
+        Toast(map is null ? Strings.MainToastGainMapUnreadable : Strings.MainToastGainMapOn);
     }
 
     private void ClearPhotoMetadata()
     {
+        HideGainMapOverlay();
         _photoMetadata.Clear();
     }
 
@@ -3426,6 +3488,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void RaisePhotoMetadataState()
     {
+        Raise(nameof(CanShowGainMap));
         Raise(nameof(IsMetadataLoading));
         Raise(nameof(MetadataStatusText));
         Raise(nameof(ShowMetadataStatus));

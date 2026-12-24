@@ -1,7 +1,11 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using ImageMagick;
 
 namespace Images.Services;
 
@@ -80,6 +84,143 @@ public static partial class GainMapInspectionService
             Version: version,
             HasMultiPictureImage: hasMultiPicture);
     }
+
+    /// <summary>
+    /// True when the gain map is a picture this app can pull out: a JPEG whose Multi-Picture
+    /// directory lists it (Ultra HDR, Apple and ISO 21496-1 JPEGs). HEIF auxiliary maps aren't.
+    /// </summary>
+    public static bool CanExtract(GainMapInspection inspection, string? path)
+        => inspection is { Present: true, HasMultiPictureImage: true } &&
+           IsJpeg(Path.GetExtension(path ?? string.Empty));
+
+    /// <summary>Decodes the gain map image as a frozen 8-bit grayscale bitmap, or null when there isn't one.</summary>
+    public static BitmapSource? ExtractGainMap(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !IsJpeg(Path.GetExtension(path)) || !File.Exists(path))
+            return null;
+
+        byte[] buffer;
+        int read;
+        using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        {
+            buffer = new byte[(int)Math.Min(stream.Length, MaxScanBytes)];
+            read = ReadFully(stream, buffer);
+        }
+
+        if (FindSecondaryJpeg(buffer.AsSpan(0, read)) is not { } found)
+            return null;
+
+        // Through Magick.NET so the app's decoder policy and the WIC JPEG floor both still apply.
+        using var gainMapBytes = new MemoryStream(buffer, found.Start, found.Length, writable: false);
+        using var gainMap = MagickSafeReader.Read(gainMapBytes, ".jpg");
+        gainMap.Grayscale();
+        var width = (int)gainMap.Width;
+        var height = (int)gainMap.Height;
+        var pixels = gainMap.GetPixels().ToByteArray("R");
+        if (pixels is null || pixels.Length < width * height)
+            return null;
+
+        var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Gray8, null, pixels, width);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    /// <summary>
+    /// Finds the second picture in a JPEG's APP2 Multi-Picture (CIPA DC-007) directory. Offsets
+    /// count from the TIFF header that follows the "MPF\0" tag. Returns null for anything that
+    /// doesn't parse cleanly or points outside the bytes read.
+    /// </summary>
+    internal static (int Start, int Length)? FindSecondaryJpeg(ReadOnlySpan<byte> jpeg)
+    {
+        if (jpeg.Length < 4 || jpeg[0] != 0xFF || jpeg[1] != 0xD8)
+            return null;
+
+        var position = 2;
+        while (position + 4 <= jpeg.Length && jpeg[position] == 0xFF)
+        {
+            var marker = jpeg[position + 1];
+            if (marker == 0xDA || marker == 0xD9)
+                return null;
+            if (marker == 0x01 || marker is >= 0xD0 and <= 0xD7 || marker == 0xFF)
+            {
+                position += marker == 0xFF ? 1 : 2;
+                continue;
+            }
+
+            var segmentLength = (jpeg[position + 2] << 8) | jpeg[position + 3];
+            if (segmentLength < 2 || position + 2 + segmentLength > jpeg.Length)
+                return null;
+
+            if (marker == 0xE2 && segmentLength >= 16 && jpeg.Slice(position + 4, 4).SequenceEqual("MPF\0"u8))
+                return ReadSecondaryEntry(jpeg, position + 8, position + 2 + segmentLength);
+
+            position += 2 + segmentLength;
+        }
+
+        return null;
+    }
+
+    private static (int Start, int Length)? ReadSecondaryEntry(ReadOnlySpan<byte> jpeg, int tiff, int segmentEnd)
+    {
+        bool little;
+        if (jpeg[tiff] == (byte)'I' && jpeg[tiff + 1] == (byte)'I')
+            little = true;
+        else if (jpeg[tiff] == (byte)'M' && jpeg[tiff + 1] == (byte)'M')
+            little = false;
+        else
+            return null;
+
+        if (tiff + 8 > segmentEnd)
+            return null;
+
+        var ifd = tiff + (long)U32(jpeg, tiff + 4, little);
+        if (ifd + 2 > segmentEnd)
+            return null;
+
+        var count = U16(jpeg, (int)ifd, little);
+        for (var i = 0; i < count; i++)
+        {
+            var entry = (int)ifd + 2 + (12 * i);
+            if (entry + 12 > segmentEnd)
+                return null;
+            if (U16(jpeg, entry, little) != 0xB002)
+                continue;
+
+            var entriesLength = U32(jpeg, entry + 4, little);
+            var entries = tiff + (long)U32(jpeg, entry + 8, little);
+            var pictures = entriesLength / 16;
+            if (pictures < 2 || entries + (16L * pictures) > segmentEnd)
+                return null;
+
+            for (var picture = 1; picture < pictures; picture++)
+            {
+                var at = (int)(entries + (16 * picture));
+                long size = U32(jpeg, at + 4, little);
+                var start = tiff + (long)U32(jpeg, at + 8, little);
+                if (size > 4 && start > tiff && start + size <= jpeg.Length &&
+                    jpeg[(int)start] == 0xFF && jpeg[(int)start + 1] == 0xD8)
+                {
+                    return ((int)start, (int)size);
+                }
+            }
+
+            return null;
+        }
+
+        return null;
+    }
+
+    private static uint U32(ReadOnlySpan<byte> data, int at, bool little)
+        => little ? BinaryPrimitives.ReadUInt32LittleEndian(data[at..]) : BinaryPrimitives.ReadUInt32BigEndian(data[at..]);
+
+    private static int U16(ReadOnlySpan<byte> data, int at, bool little)
+        => little ? BinaryPrimitives.ReadUInt16LittleEndian(data[at..]) : BinaryPrimitives.ReadUInt16BigEndian(data[at..]);
+
+    private static bool IsJpeg(string extension)
+        => extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
+           extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase) ||
+           extension.Equals(".jpe", StringComparison.OrdinalIgnoreCase) ||
+           extension.Equals(".jfif", StringComparison.OrdinalIgnoreCase);
 
     private static bool ContainsMultiPictureFormat(ReadOnlySpan<byte> bytes)
     {

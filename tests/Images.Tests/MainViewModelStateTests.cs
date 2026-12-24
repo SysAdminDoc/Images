@@ -21,6 +21,36 @@ namespace Images.Tests;
 public sealed class MainViewModelStateTests
 {
     [Fact]
+    public void GainMapOverlay_ShowsForAnUltraHdrJpegOnly_AndClearsOnNavigation()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var hdr = Path.Combine(temp.Path, "a-ultra.jpg");
+            File.WriteAllBytes(hdr, UltraHdrFixture.Build().Bytes);
+            var plain = WritePng(temp.Path, "b-plain.png");
+            using var viewModel = new MainViewModel(CreateSettings(temp));
+
+            viewModel.OpenFile(hdr);
+            PumpUntil(() => viewModel.CanShowGainMap, timeoutSeconds: 15);
+            viewModel.ToggleGainMapOverlayCommand.Execute(null);
+            PumpUntil(() => viewModel.IsGainMapOverlayVisible, timeoutSeconds: 15);
+            Assert.Equal(8, viewModel.GainMapOverlay!.PixelWidth);
+
+            viewModel.ToggleGainMapOverlayCommand.Execute(null);
+            Assert.False(viewModel.IsGainMapOverlayVisible);
+            viewModel.ToggleGainMapOverlayCommand.Execute(null);
+            PumpUntil(() => viewModel.IsGainMapOverlayVisible, timeoutSeconds: 15);
+
+            viewModel.OpenFile(plain);
+            PumpUntil(() => !viewModel.IsMetadataLoading, timeoutSeconds: 15);
+            Assert.False(viewModel.IsGainMapOverlayVisible);
+            Assert.False(viewModel.CanShowGainMap);
+            Assert.False(viewModel.ToggleGainMapOverlayCommand.CanExecute(null));
+        });
+    }
+
+    [Fact]
     public void OpenFile_PopulatesFolderPreviewAndSortState()
     {
         RunOnSta(() =>

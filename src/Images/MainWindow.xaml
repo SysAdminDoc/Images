@@ -289,6 +289,10 @@
                                       InputGestureText="{Binding ShortcutTexts[exposure-clipping]}"
                                       IsCheckable="True"
                                       IsChecked="{Binding IsExposureClippingEnabled, Mode=OneWay}" />
+                            <MenuItem Header="{loc:Loc CommandPalette_GainMap}"
+                                      Command="{Binding ToggleGainMapOverlayCommand}"
+                                      IsCheckable="True"
+                                      IsChecked="{Binding IsGainMapOverlayVisible, Mode=OneWay}" />
                         </MenuItem>
                         <Separator />
                         <MenuItem Header="{loc:Loc CommandPalette_Category_Edit}">
@@ -505,6 +509,7 @@
                                    Source="{Binding CurrentImage}"
                                    Drawing="{Binding CurrentDrawing}"
                                    AnalysisOverlaySource="{Binding PhotoCullingOverlay}"
+                                   GainMapOverlaySource="{Binding GainMapOverlay}"
                                    AutomationProperties.AutomationId="ImageCanvas"
                                    AutomationProperties.Name="{Binding ImageAccessibleName}"
                                    AutomationProperties.HelpText="{Binding ImageAccessibleDescription}"

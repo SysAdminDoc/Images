@@ -49,6 +49,8 @@ public sealed class PhotoMetadataController : IDisposable
 
     public PhotoDescription Description { get; private set; } = PhotoDescription.Empty;
 
+    public GainMapInspection GainMap { get; private set; } = GainMapInspection.Absent;
+
     public event EventHandler? StateChanged;
 
     public void Refresh(string path)
@@ -62,6 +64,7 @@ public sealed class PhotoMetadataController : IDisposable
         Rows.Clear();
         Description = PhotoDescription.Empty;
         GenerationRows.Clear();
+        GainMap = GainMapInspection.Absent;
         IsLoading = true;
         StatusText = LoadingStatusText;
         RaiseStateChanged();
@@ -80,6 +83,7 @@ public sealed class PhotoMetadataController : IDisposable
         Rows.Clear();
         Description = PhotoDescription.Empty;
         GenerationRows.Clear();
+        GainMap = GainMapInspection.Absent;
         IsLoading = false;
         StatusText = "";
         RaiseStateChanged();
@@ -142,6 +146,7 @@ public sealed class PhotoMetadataController : IDisposable
                 foreach (var fact in metadata.GenerationRows)
                     GenerationRows.Add(fact);
 
+                GainMap = metadata.GainMap;
                 IsLoading = false;
                 StatusText = statusOverride ?? (Rows.Count == 0 ? EmptyStatusText : "");
                 RaiseStateChanged();

@@ -2736,6 +2736,18 @@ Details written to:
   <data name="MainToastLightTableNeedsTwo" xml:space="preserve">
     <value>[!!!!!!!!!!!! The Light Table needs at least two photos in this folder. !!!!!!!!!!!!]</value>
   </data>
+  <data name="CommandPalette_GainMap" xml:space="preserve">
+    <value>[!!!!! Show HDR gain map !!!!!]</value>
+  </data>
+  <data name="MainToastGainMapOn" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Showing the HDR gain map. Brighter areas get more boost on an HDR screen. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MainToastGainMapOff" xml:space="preserve">
+    <value>[!!!! Gain map hidden !!!!]</value>
+  </data>
+  <data name="MainToastGainMapUnreadable" xml:space="preserve">
+    <value>[!!!!!!!!!!! The gain map in this photo couldn't be read. !!!!!!!!!!!]</value>
+  </data>
   <data name="CommandPalette_RateFormat" xml:space="preserve">
     <value>[!!!! Rate {0} of 5 !!!!]</value>
   </data>

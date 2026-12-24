@@ -110,4 +110,87 @@ public sealed class GainMapInspectionServiceTests
             stream.Write(part);
         return stream.ToArray();
     }
+
+    [Fact]
+    public void ExtractGainMap_DecodesTheSecondPictureAndIgnoresAPlainJpeg()
+    {
+        using var temp = TestDirectory.Create();
+        var (bytes, primarySize, gainMapSize) = UltraHdrFixture.Build();
+        var hdr = Path.Combine(temp.Path, "ultra.jpg");
+        File.WriteAllBytes(hdr, bytes);
+        var plain = Path.Combine(temp.Path, "plain.jpg");
+        File.WriteAllBytes(plain, UltraHdrFixture.Jpeg(ImageMagick.MagickColors.SteelBlue, 32, 16));
+
+        Assert.True(GainMapInspectionService.CanExtract(GainMapInspectionService.Inspect(hdr), hdr));
+        Assert.Equal((primarySize, gainMapSize), GainMapInspectionService.FindSecondaryJpeg(bytes));
+        var map = GainMapInspectionService.ExtractGainMap(hdr);
+        Assert.NotNull(map);
+        Assert.Equal((8, 4), (map.PixelWidth, map.PixelHeight));
+        Assert.Equal(System.Windows.Media.PixelFormats.Gray8, map.Format);
+        var pixels = new byte[8 * 4];
+        map.CopyPixels(pixels, 8, 0);
+        Assert.All(pixels, value => Assert.True(value > 200, $"gain map pixel {value} should be near white"));
+
+        Assert.Null(GainMapInspectionService.FindSecondaryJpeg(File.ReadAllBytes(plain)));
+        Assert.Null(GainMapInspectionService.ExtractGainMap(plain));
+        Assert.False(GainMapInspectionService.CanExtract(GainMapInspectionService.Inspect(plain), plain));
+    }
+}
+
+/// <summary>
+/// Builds an Ultra HDR style JPEG: hdrgm XMP, an APP2 Multi-Picture directory, and a white 8x4
+/// gain map appended after a 32x16 primary.
+/// </summary>
+internal static class UltraHdrFixture
+{
+    public static byte[] Jpeg(ImageMagick.MagickColor color, uint width, uint height)
+    {
+        using var image = new ImageMagick.MagickImage(color, width, height) { Format = ImageMagick.MagickFormat.Jpeg };
+        return image.ToByteArray();
+    }
+
+    public static (byte[] Bytes, int PrimarySize, int GainMapSize) Build()
+    {
+        var primary = Jpeg(ImageMagick.MagickColors.SteelBlue, 32, 16);
+        var gainMap = Jpeg(ImageMagick.MagickColors.White, 8, 4);
+        var xmp = Encoding.ASCII.GetBytes(
+            "http://ns.adobe.com/xap/1.0/\0" +
+            "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">" +
+            "<rdf:Description xmlns:hdrgm=\"http://ns.adobe.com/hdr-gain-map/1.0/\" hdrgm:Version=\"1.0\" hdrgm:GainMapMax=\"2.0\"/>" +
+            "</rdf:RDF></x:xmpmeta>");
+
+        const int TiffLength = 8 + 2 + (12 * 2) + 4 + 32;
+        var app1Total = 4 + xmp.Length;
+        var app2Total = 4 + 4 + TiffLength;
+        var tiffStart = 2 + app1Total + 8;
+        var primarySize = 2 + app1Total + app2Total + (primary.Length - 2);
+
+        var tiff = new List<byte>();
+        tiff.AddRange("MM"u8.ToArray());
+        tiff.AddRange([0x00, 0x2A]);
+        tiff.AddRange(Be32(8));
+        tiff.AddRange(Be16(2));
+        tiff.AddRange([.. Be16(0xB000), .. Be16(7), .. Be32(4), .. "0100"u8.ToArray()]);
+        tiff.AddRange([.. Be16(0xB002), .. Be16(7), .. Be32(32), .. Be32(8 + 2 + 24 + 4)]);
+        tiff.AddRange(Be32(0));
+        tiff.AddRange([.. Be32(0x00030000), .. Be32((uint)primarySize), .. Be32(0), .. Be16(0), .. Be16(0)]);
+        tiff.AddRange([.. Be32(0), .. Be32((uint)gainMap.Length), .. Be32((uint)(primarySize - tiffStart)), .. Be16(0), .. Be16(0)]);
+
+        var file = new List<byte> { 0xFF, 0xD8, 0xFF, 0xE1 };
+        file.AddRange(Be16(2 + xmp.Length));
+        file.AddRange(xmp);
+        file.AddRange([0xFF, 0xE2]);
+        file.AddRange(Be16(2 + 4 + tiff.Count));
+        file.AddRange("MPF\0"u8.ToArray());
+        file.AddRange(tiff);
+        file.AddRange(primary.AsSpan(2).ToArray());
+        if (file.Count != primarySize)
+            throw new InvalidOperationException($"Fixture primary is {file.Count} bytes, expected {primarySize}.");
+        file.AddRange(gainMap);
+        return (file.ToArray(), primarySize, gainMap.Length);
+    }
+
+    private static byte[] Be16(int value) => [(byte)(value >> 8), (byte)value];
+
+    private static byte[] Be32(uint value) => [(byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value];
 }

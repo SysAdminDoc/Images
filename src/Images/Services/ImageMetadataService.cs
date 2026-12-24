@@ -78,8 +78,12 @@ public static class ImageMetadataService
             }
 
             var extension = Path.GetExtension(path);
+            var gainMap = GainMapInspection.Absent;
             if (CanCarryGainMap(extension))
-                AppendGainMapRows(rows, GainMapInspectionService.Inspect(path));
+            {
+                gainMap = GainMapInspectionService.Inspect(path);
+                AppendGainMapRows(rows, gainMap);
+            }
             if (extension.Equals(".jxl", StringComparison.OrdinalIgnoreCase))
                 AppendJxlRow(rows, JxlInspectionService.Inspect(path));
 
@@ -90,7 +94,8 @@ public static class ImageMetadataService
             return new PhotoMetadata(rows.Count == 0 ? PhotoMetadata.Empty.Rows : rows)
             {
                 Description = PhotoDescriptionReader.Read(image),
-                GenerationRows = generation.Facts.Count == 0 ? PhotoMetadata.Empty.GenerationRows : generation.Facts
+                GenerationRows = generation.Facts.Count == 0 ? PhotoMetadata.Empty.GenerationRows : generation.Facts,
+                GainMap = gainMap
             };
         }
         catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidOperationException)
@@ -425,6 +430,8 @@ public sealed record PhotoMetadata(IReadOnlyList<MetadataFact> Rows)
 
     /// <summary>What an image generator wrote about how it made the picture.</summary>
     public IReadOnlyList<GenerationFact> GenerationRows { get; init; } = Array.Empty<GenerationFact>();
+
+    public GainMapInspection GainMap { get; init; } = GainMapInspection.Absent;
 }
 
 public sealed record MetadataFact(string Label, string Value);
