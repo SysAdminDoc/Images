@@ -1,0 +1,130 @@
+<Window x:Class="Images.GpxMatchWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:Images.Localization"
+        xmlns:a11y="clr-namespace:Images.Services"
+        Title="{x:Static loc:Strings.GpxMatchWindowTitle}"
+        Width="860"
+        Height="640"
+        MinWidth="640"
+        MinHeight="480"
+        WindowStartupLocation="CenterOwner">
+    <Grid Background="{DynamicResource BaseBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Style="{StaticResource ToolWindowHeader}">
+            <StackPanel>
+                <TextBlock Text="{x:Static loc:Strings.GpxMatchHeading}" Style="{StaticResource Text.Title}" />
+                <TextBlock x:Name="SubtitleText"
+                           Style="{StaticResource Text.Caption}"
+                           TextWrapping="Wrap"
+                           Margin="0,3,0,0" />
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="1" Style="{StaticResource ToolWindowWorkspace}">
+            <Grid x:Name="Workspace">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <DockPanel Grid.Row="0">
+                    <TextBlock DockPanel.Dock="Left"
+                               Text="{x:Static loc:Strings.GpxMatchTrack}"
+                               Style="{StaticResource MetaLabel}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,8,0" />
+                    <Button DockPanel.Dock="Right"
+                            x:Name="BrowseButton"
+                            Style="{StaticResource ChromeButton}"
+                            Margin="8,0,0,0"
+                            Click="BrowseButton_Click"
+                            AutomationProperties.Name="{x:Static loc:Strings.GpxMatchBrowse}">
+                        <TextBlock Text="{x:Static loc:Strings.GpxMatchBrowse}" />
+                    </Button>
+                    <TextBox x:Name="TrackBox"
+                             IsReadOnly="True"
+                             AutomationProperties.Name="{x:Static loc:Strings.GpxMatchTrack}" />
+                </DockPanel>
+
+                <WrapPanel Grid.Row="1" Margin="0,10,0,10">
+                    <TextBlock Text="{x:Static loc:Strings.GpxMatchOffset}"
+                               Style="{StaticResource MetaLabel}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,8,0" />
+                    <TextBox x:Name="OffsetBox"
+                             Width="90"
+                             Text="+0:00"
+                             TextChanged="Settings_Changed"
+                             ToolTip="{x:Static loc:Strings.GpxMatchOffsetHint}"
+                             AutomationProperties.Name="{x:Static loc:Strings.GpxMatchOffset}"
+                             AutomationProperties.HelpText="{x:Static loc:Strings.GpxMatchOffsetHint}" />
+                    <TextBlock Text="{x:Static loc:Strings.GpxMatchMaxGap}"
+                               Style="{StaticResource MetaLabel}"
+                               VerticalAlignment="Center"
+                               Margin="18,0,8,0" />
+                    <TextBox x:Name="MaxGapBox"
+                             Width="60"
+                             Text="5"
+                             TextChanged="Settings_Changed"
+                             AutomationProperties.Name="{x:Static loc:Strings.GpxMatchMaxGap}" />
+                    <CheckBox x:Name="ReplaceExistingBox"
+                              Margin="18,0,0,0"
+                              VerticalAlignment="Center"
+                              Content="{x:Static loc:Strings.GpxMatchReplaceExisting}"
+                              Checked="Settings_Changed"
+                              Unchecked="Settings_Changed"
+                              AutomationProperties.Name="{x:Static loc:Strings.GpxMatchReplaceExisting}" />
+                </WrapPanel>
+
+                <ListView x:Name="PreviewList"
+                          Grid.Row="2"
+                          VirtualizingPanel.IsVirtualizing="True"
+                          AutomationProperties.Name="{x:Static loc:Strings.GpxMatchHeading}">
+                    <ListView.View>
+                        <GridView>
+                            <GridViewColumn Header="{x:Static loc:Strings.GpxMatchColumnPhoto}" Width="190" DisplayMemberBinding="{Binding Photo}" />
+                            <GridViewColumn Header="{x:Static loc:Strings.GpxMatchColumnTime}" Width="160" DisplayMemberBinding="{Binding Time}" />
+                            <GridViewColumn Header="{x:Static loc:Strings.GpxMatchColumnPosition}" Width="170" DisplayMemberBinding="{Binding Position}" />
+                            <GridViewColumn Header="{x:Static loc:Strings.GpxMatchColumnDistance}" Width="110" DisplayMemberBinding="{Binding Distance}" />
+                            <GridViewColumn Header="{x:Static loc:Strings.GpxMatchColumnNote}" Width="170" DisplayMemberBinding="{Binding Note}" />
+                        </GridView>
+                    </ListView.View>
+                </ListView>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="2" Style="{StaticResource WindowStatusBar}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="ApplyButton"
+                            Style="{StaticResource PrimaryButton}"
+                            IsEnabled="False"
+                            Click="ApplyButton_Click"
+                            AutomationProperties.Name="{x:Static loc:Strings.GpxMatchApply}">
+                        <TextBlock Text="{x:Static loc:Strings.GpxMatchApply}" />
+                    </Button>
+                    <Button Style="{StaticResource ChromeButton}"
+                            Margin="8,0,0,0"
+                            IsCancel="True"
+                            Click="CloseButton_Click"
+                            AutomationProperties.Name="{x:Static loc:Strings.GpxMatchClose}">
+                        <TextBlock Text="{x:Static loc:Strings.GpxMatchClose}" />
+                    </Button>
+                </StackPanel>
+                <TextBlock x:Name="StatusText"
+                           Style="{StaticResource Text.Caption}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center"
+                           AutomationProperties.LiveSetting="Polite"
+                           a11y:LiveRegionBehavior.AnnounceChanges="True" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

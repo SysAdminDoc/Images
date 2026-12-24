@@ -35,6 +35,7 @@ public sealed class SecondaryWindowXamlTests
             ["ExportPreviewWindow.xaml"] = ["C2paStatusText", "StatusText"],
             ["FileHealthScanWindow.xaml"] = ["StatusText"],
             ["FaceReviewWindow.xaml"] = ["StatusValueText"],
+            ["GpxMatchWindow.xaml"] = ["StatusText"],
             ["ImportInboxWindow.xaml"] = ["StatusText"],
             ["LightTableWindow.xaml"] = ["StatusText"],
             ["MacroActionWindow.xaml"] = ["StatusText"],
@@ -412,6 +413,16 @@ public sealed class SecondaryWindowXamlTests
                 Strings.ContactSheetSize,
                 Strings.ContactSheetShowNames,
                 Strings.ContactSheetSave
+            ]),
+        new(
+            Strings.GpxMatchWindowTitle,
+            static () => new Images.GpxMatchWindow([], static _ => Task.FromResult(false)),
+            [
+                Strings.GpxMatchTrack,
+                Strings.GpxMatchBrowse,
+                Strings.GpxMatchOffset,
+                Strings.GpxMatchMaxGap,
+                Strings.GpxMatchApply
             ]),
         new(
             Strings.SmartCollectionsWindowTitle,

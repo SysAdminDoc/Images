@@ -329,6 +329,50 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// V40-33: writes the positions a GPX track gave each photo, as one group with one Undo.
+    /// Returns false when nothing could be written, so the matching window stays open.
+    /// </summary>
+    internal async Task<bool> ApplyLocationsAsync(IReadOnlyList<GpxMatch> matches)
+    {
+        var paths = matches.Where(match => match.Status == GpxMatchStatus.Matched).Select(match => match.Path).ToList();
+        if (paths.Count == 0 || IsWriting)
+            return false;
+
+        IsWriting = true;
+        await SaveDetailsAsync();
+        await _gate.WaitAsync();
+        _beforeWrite(paths);
+        MetadataBatchResult result;
+        try
+        {
+            result = await Task.Run(() => GpxMatchService.Apply(_writer, matches, Strings.MetadataGpxWriteTitle));
+        }
+        finally
+        {
+            _gate.Release();
+            IsWriting = false;
+            _afterWrite(paths);
+        }
+
+        var changed = result.Changed.Count;
+        Action? undo = changed == 0 ? null : () => _ = UndoAsync(result.BatchId, result.Changed);
+        if (result.Failed.Count > 0)
+        {
+            var reason = result.Failed[0].Message;
+            _toast(changed == 0
+                ? Strings.Format(nameof(Strings.MetadataWriteFailedFormat), result.Failed.Count, Plural(result.Failed.Count), reason)
+                : Strings.Format(nameof(Strings.MetadataGpxAppliedPartialFormat), changed, Plural(changed), result.Failed.Count, reason), undo);
+        }
+        else
+        {
+            _toast(Strings.Format(nameof(Strings.MetadataGpxAppliedFormat), changed, Plural(changed)), undo);
+        }
+
+        await ReloadDetailsOfAsync(paths);
+        return changed > 0 || result.Failed.Count == 0;
+    }
+
     /// <summary>Puts back every file of one write.</summary>
     internal async Task UndoAsync(string batchId, IReadOnlyCollection<string> paths)
     {

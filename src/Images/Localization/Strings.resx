@@ -3351,6 +3351,123 @@ Details written to:
   <data name="SettingsWasmSandboxMissingStatus" xml:space="preserve">
     <value>The WebAssembly sandbox is on, but webp.wasm isn't beside the app, so WebP opens as before.</value>
   </data>
+  <data name="GpxMatchWindowTitle" xml:space="preserve">
+    <value>Match to GPX track</value>
+  </data>
+  <data name="GpxMatchHeading" xml:space="preserve">
+    <value>Match photos to a GPX track</value>
+  </data>
+  <data name="GpxMatchSubtitleFormat" xml:space="preserve">
+    <value>{0} photo{1}. Each one gets the track's position at the moment it was taken.</value>
+  </data>
+  <data name="GpxMatchTrack" xml:space="preserve">
+    <value>GPX track</value>
+  </data>
+  <data name="GpxMatchBrowse" xml:space="preserve">
+    <value>Browse...</value>
+  </data>
+  <data name="GpxMatchNoTrack" xml:space="preserve">
+    <value>Choose a GPX file from your phone, watch or GPS logger.</value>
+  </data>
+  <data name="GpxMatchOffset" xml:space="preserve">
+    <value>Camera clock offset</value>
+  </data>
+  <data name="GpxMatchOffsetHint" xml:space="preserve">
+    <value>Added to every photo's time, like +1:00 when the camera runs an hour behind, or -0:05:30.</value>
+  </data>
+  <data name="GpxMatchMaxGap" xml:space="preserve">
+    <value>Max gap (minutes)</value>
+  </data>
+  <data name="GpxMatchReplaceExisting" xml:space="preserve">
+    <value>Replace locations photos already have</value>
+  </data>
+  <data name="GpxMatchColumnPhoto" xml:space="preserve">
+    <value>Photo</value>
+  </data>
+  <data name="GpxMatchColumnTime" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="GpxMatchColumnPosition" xml:space="preserve">
+    <value>Position</value>
+  </data>
+  <data name="GpxMatchColumnDistance" xml:space="preserve">
+    <value>Nearest point</value>
+  </data>
+  <data name="GpxMatchColumnNote" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="GpxMatchNoteOutside" xml:space="preserve">
+    <value>Outside the track</value>
+  </data>
+  <data name="GpxMatchNoteGap" xml:space="preserve">
+    <value>In a gap longer than the max</value>
+  </data>
+  <data name="GpxMatchNoteNoTime" xml:space="preserve">
+    <value>No capture time</value>
+  </data>
+  <data name="GpxMatchNoteHasLocation" xml:space="preserve">
+    <value>Already has a location</value>
+  </data>
+  <data name="GpxMatchApply" xml:space="preserve">
+    <value>Write locations</value>
+  </data>
+  <data name="GpxMatchClose" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="GpxMatchReadyFormat" xml:space="preserve">
+    <value>{0} of {1} photos fall on the track, which runs from {2} to {3}.</value>
+  </data>
+  <data name="GpxMatchReading" xml:space="preserve">
+    <value>Reading...</value>
+  </data>
+  <data name="GpxMatchWriting" xml:space="preserve">
+    <value>Writing locations...</value>
+  </data>
+  <data name="GpxMatchFailedFormat" xml:space="preserve">
+    <value>Couldn't read the track: {0}</value>
+  </data>
+  <data name="GpxMatchInvalidOffset" xml:space="preserve">
+    <value>Use a time like +1:00, -0:30 or +0:00:15.</value>
+  </data>
+  <data name="GpxMatchInvalidGap" xml:space="preserve">
+    <value>The max gap is a whole number of minutes from 1 to 1440.</value>
+  </data>
+  <data name="GpxMatchEmptyTrack" xml:space="preserve">
+    <value>The file has no track points with times.</value>
+  </data>
+  <data name="GpxMatchTooLargeFormat" xml:space="preserve">
+    <value>The file is larger than {0} MB.</value>
+  </data>
+  <data name="GpxMatchTooManyPointsFormat" xml:space="preserve">
+    <value>The file has more than {0:N0} track points.</value>
+  </data>
+  <data name="GpxMatchFileFilter" xml:space="preserve">
+    <value>GPX tracks (*.gpx)|*.gpx|All files (*.*)|*.*</value>
+  </data>
+  <data name="GpxMatchFeetFormat" xml:space="preserve">
+    <value>{0:N0} ft</value>
+  </data>
+  <data name="GpxMatchMilesFormat" xml:space="preserve">
+    <value>{0:N1} mi</value>
+  </data>
+  <data name="GpxMatchMetersFormat" xml:space="preserve">
+    <value>{0:N0} m</value>
+  </data>
+  <data name="GpxMatchKilometersFormat" xml:space="preserve">
+    <value>{0:N1} km</value>
+  </data>
+  <data name="MainMatchGpxTrack" xml:space="preserve">
+    <value>Match to GPX track...</value>
+  </data>
+  <data name="MetadataGpxWriteTitle" xml:space="preserve">
+    <value>Location from GPX track</value>
+  </data>
+  <data name="MetadataGpxAppliedFormat" xml:space="preserve">
+    <value>Wrote locations to {0} photo{1}.</value>
+  </data>
+  <data name="MetadataGpxAppliedPartialFormat" xml:space="preserve">
+    <value>Wrote locations to {0} photo{1}. {2} could not be written: {3}</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

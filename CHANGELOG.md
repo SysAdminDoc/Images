@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Match to GPX track places photos from a camera without GPS on a phone, watch or logger track. Set the camera clock offset and the max gap, check the list of times, positions and distances to the nearest track point, then write them all with one Undo. Photos outside the track, in a long gap or already located are listed and left alone.
 - The batch processor opens again. Its quality slider reported a change while the window was still loading, before the controls it updates existed, and the window failed to open.
 - Right-to-left languages now mirror every window (menus, panels, tabs and the nav rail) while the photo, its overlays and thumbnails stay the right way round. Arabic and Hebrew file names open, page and rename normally.
 - A Paranoid Mode prototype, off by default: still WebP pictures can be decoded by libwebp compiled to WebAssembly, which can't reach files, the network or anything else on the PC. It needs a locally built module and isn't part of the download yet.

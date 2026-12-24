@@ -348,6 +348,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         FindSimilarPhotosCommand = new RelayCommand(FindSimilarPhotos, () => HasImage && !IsArchiveBook && File.Exists(CurrentPath));
         OpenSmartCollectionsCommand = new RelayCommand(OpenSmartCollections);
         OpenRenamePatternCommand = new RelayCommand(OpenRenamePattern, () => !IsOperationBusy && (_nav.Files.Count > 0 || SelectedGalleryPaths?.Invoke().Count > 1));
+        OpenGpxMatchCommand = new RelayCommand(OpenGpxMatch, () => !IsOperationBusy && (_nav.Files.Count > 0 || SelectedGalleryPaths?.Invoke().Count > 1));
         OpenTagGraphCommand = new RelayCommand(OpenTagGraph);
         OpenImportInboxCommand = new RelayCommand(OpenImportInbox);
         OpenMacroActionsCommand = new RelayCommand(OpenMacroActions);
@@ -1568,6 +1569,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             new() { Name = Strings.FindSimilarPhotos, Category = advancedTools, Priority = 80, SearchText = "similar look alike reverse image search more like this", Command = FindSimilarPhotosCommand },
             new() { Name = Strings.CommandPalette_SmartCollections, Category = advancedTools, Priority = 80, SearchText = "saved search rules rating tag folder filter", Command = OpenSmartCollectionsCommand },
             new() { Name = Strings.MainRenameFromPattern, Category = advancedTools, Priority = 80, SearchText = "rename batch pattern counter date camera tokens files", Command = OpenRenamePatternCommand },
+            new() { Name = Strings.MainMatchGpxTrack, Category = advancedTools, Priority = 80, SearchText = "gpx track geotag location gps phone watch logger match time offset", Command = OpenGpxMatchCommand },
             PaletteCommand(CommandIds.TagGraph, OpenTagGraphCommand, priority: 80, category: advancedTools, searchText: "advanced tool tags relationships taxonomy sidecar"),
             PaletteCommand(CommandIds.ImportInbox, OpenImportInboxCommand, priority: 80, category: advancedTools, searchText: "advanced tool import ingest stage sidecar"),
             PaletteCommand(CommandIds.MacroActions, OpenMacroActionsCommand, priority: 80, category: advancedTools, searchText: "advanced tool automation json actions"),
@@ -4902,6 +4904,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand FindSimilarPhotosCommand { get; }
     public ICommand OpenSmartCollectionsCommand { get; }
     public ICommand OpenRenamePatternCommand { get; }
+    public ICommand OpenGpxMatchCommand { get; }
 
     /// <summary>The photos picked in the gallery, set by the window that owns the gallery.</summary>
     public Func<IReadOnlyList<string>>? SelectedGalleryPaths { get; set; }
@@ -8940,6 +8943,23 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             Owner = TryGetApplicationMainWindow()
         };
         window.Renamed += (_, entry) => OnBatchRenamed(entry);
+        window.Show();
+    }
+
+    // V40-33: two or more photos picked in the gallery are matched; otherwise the whole folder is.
+    private void OpenGpxMatch()
+    {
+        var picked = SelectedGalleryPaths?.Invoke() ?? [];
+        var photos = (picked.Count > 1 ? picked : _nav.Files)
+            .Where(path => !SupportedImageFormats.IsArchive(path))
+            .ToList();
+        if (photos.Count == 0)
+            return;
+
+        var window = new Images.GpxMatchWindow(photos, _metadataEditor.ApplyLocationsAsync)
+        {
+            Owner = TryGetApplicationMainWindow()
+        };
         window.Show();
     }
 
