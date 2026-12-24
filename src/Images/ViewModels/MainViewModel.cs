@@ -2047,7 +2047,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string FileSizeText => _fileSize <= 0 ? "" : FormatSize(_fileSize);
 
     public string PositionText =>
-        _nav.Count == 0 ? "" : $"{_nav.CurrentIndex + 1} / {_nav.Count}";
+        _nav.Count == 0 ? "" : Strings.Format(nameof(Strings.MainPositionFormat), _nav.CurrentIndex + 1, _nav.Count);
 
     private double _rotation;
     public double Rotation
@@ -3741,9 +3741,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 : $" · {GalleryFilterSummaryText}";
 
             if (HasGalleryFilter)
-                return $"{GalleryItems.Count} of {total} {(total == 1 ? "item" : "items")} · {FolderSortLabel}{smartSummary}";
+                return Strings.Format(nameof(Strings.MainGalleryStatusFilteredFormat), GalleryItems.Count, total, Plural(total), FolderSortLabel, smartSummary);
 
-            return $"{total} {(total == 1 ? "item" : "items")} · {FolderSortLabel}";
+            return Strings.Format(nameof(Strings.MainGalleryStatusFormat), total, Plural(total), FolderSortLabel);
         }
     }
     public bool HasGalleryFilter => !string.IsNullOrWhiteSpace(GalleryFilterText);
@@ -3807,7 +3807,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public string FolderSortLabel => DirectorySortModeInfo.ShortLabel(_nav.SortMode);
 
-    public string FolderSortTooltip => $"Sort folder by {DirectorySortModeInfo.DisplayName(_nav.SortMode)}";
+    public string FolderSortTooltip => Strings.Format(nameof(Strings.MainFolderSortTooltipFormat), DirectorySortModeInfo.DisplayName(_nav.SortMode));
 
     public int ThumbnailFailureCount => _folderPreview.ThumbnailFailureCount;
     public bool HasThumbnailFailures => _folderPreview.HasThumbnailFailures;
@@ -3854,7 +3854,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         _settings.SetString(Keys.ViewerSortMode, mode.ToString());
         RaiseFolderPreviewState();
-        Toast($"Sorted by {DirectorySortModeInfo.DisplayName(mode)}");
+        Toast(Strings.Format(nameof(Strings.MainToastSortedByFormat), DirectorySortModeInfo.DisplayName(mode)));
     }
 
     private void RestorePersistedSortMode()
@@ -4121,7 +4121,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             ShowSecondaryStatus(
                 Strings.MainSecondaryThumbnailFailure,
-                $"{_folderPreview.ThumbnailFailureStatusText} Refresh the folder or open Diagnostics if this repeats.",
+                Strings.Format(nameof(Strings.MainThumbnailFailureHintFormat), _folderPreview.ThumbnailFailureStatusText),
                 SecondaryStatusToneKind.Warning,
                 "\uE783",
                 SecondaryStatusSource.FolderPreview);
@@ -4169,7 +4169,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             var revertedNames = result.Paired is null
                 ? Path.GetFileName(result.ToPath)
                 : Strings.Format(nameof(Strings.MainRawJpegPairNamesFormat), Path.GetFileName(result.ToPath), Path.GetFileName(result.Paired.ToPath));
-            Toast($"Reverted to {revertedNames}");
+            Toast(Strings.Format(nameof(Strings.MainToastRevertedToFormat), revertedNames));
         }
         catch (RenameService.RenameUndoRefusedException ex)
         {
@@ -4294,7 +4294,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void OnCommandFaulted(object? sender, CommandFaultedEventArgs e)
     {
         _log.LogError(e.Exception, "Command failed: {Message}", e.Exception.Message);
-        Toast("Something went wrong — see log for details");
+        Toast(Strings.MainToastCommandFailed);
     }
 
     private void ShowSecondaryStatus(
@@ -4627,7 +4627,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         FlushPendingRename();
         if (!_nav.OpenExplicitList(paths))
         {
-            ShowToast("Could not open the provided files.");
+            ShowToast(Strings.MainToastCouldNotOpenProvidedFiles);
             return;
         }
 
@@ -4686,8 +4686,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 SecondaryStatusToneKind.Warning,
                 "\uE783");
             Toast(suggestion is null
-                ? $"Unsupported file type: {ext}"
-                : $"Unsupported {ext}. {suggestion}");
+                ? Strings.Format(nameof(Strings.MainToastUnsupportedFileTypeFormat), ext)
+                : Strings.Format(nameof(Strings.MainToastUnsupportedWithSuggestionFormat), ext, suggestion));
             return false;
         }
 
@@ -4702,7 +4702,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 SecondaryStatusToneKind.Warning,
                 "\uE783");
             Toast(File.Exists(path)
-                ? $"Could not open {Path.GetFileName(path)}"
+                ? Strings.Format(nameof(Strings.MainToastCouldNotOpenFormat), Path.GetFileName(path))
                 : Strings.MainSecondaryFileGone);
             return false;
         }
@@ -4721,7 +4721,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void CompletePreparedOpenFile(string path, int resumedArchivePage, bool loaded)
     {
         if (loaded && resumedArchivePage > 0 && PageIndex > 0 && HasMultiplePages)
-            Toast($"Continued at {PageLabel.ToLowerInvariant()} {PageIndex + 1}");
+            Toast(Strings.Format(nameof(Strings.MainToastContinuedAtFormat), PageLabel.ToLowerInvariant(), PageIndex + 1));
         _externalEditReload.Arm(path);
 
         // V20-02: persist containing folder to recent-folders MRU. Silent on any failure —
@@ -4809,7 +4809,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     $"Images did not find supported formats in {DisplayFolderName(folder)}. Choose another folder or paste an image.",
                     SecondaryStatusToneKind.Info,
                     "\uE8B7");
-                Toast($"No images in {Path.GetFileName(folder)}");
+                Toast(Strings.Format(nameof(Strings.MainToastNoImagesInFormat), Path.GetFileName(folder)));
                 return;
             }
             OpenFile(first);
@@ -4989,13 +4989,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     $"Images did not find supported formats in {DisplayFolderName(folder)} or its subfolders.",
                     SecondaryStatusToneKind.Info,
                     "");
-                Toast($"No images in {Path.GetFileName(folder)}");
+                Toast(Strings.Format(nameof(Strings.MainToastNoImagesInFormat), Path.GetFileName(folder)));
                 return;
             }
 
             await OpenFileListAsync(files, showOperationStatus: false);
             IsGalleryOpen = true;
-            Toast($"Loaded {files.Count:N0} images from {Path.GetFileName(folder)}");
+            Toast(Strings.Format(nameof(Strings.MainToastLoadedImagesFormat), files.Count, Plural(files.Count), Path.GetFileName(folder)));
         }
         finally
         {
@@ -5847,8 +5847,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 string.Equals(entry.ToPath, newPath, StringComparison.OrdinalIgnoreCase));
             ToastWithUndo(
                 conflicted
-                    ? $"Saved as {renamedNames} (name taken)"
-                    : $"Renamed → {renamedNames}",
+                    ? Strings.Format(nameof(Strings.MainToastSavedAsNameTakenFormat), renamedNames)
+                    : Strings.Format(nameof(Strings.MainToastRenamedToFormat), renamedNames),
                 undo is null ? null : () => UndoOne(undo));
 
             if (conflicted)
@@ -5908,7 +5908,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 return;
             case RecycleBinDeleteStatus.Missing:
                 _nav.RemovePath(toDelete);
-                Toast($"File no longer exists: {Path.GetFileName(toDelete)}");
+                Toast(Strings.Format(nameof(Strings.MainToastFileNoLongerExistsFormat), Path.GetFileName(toDelete)));
                 AdvanceAfterRemovedCurrent();
                 return;
             case RecycleBinDeleteStatus.Failed:
@@ -5931,7 +5931,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _nav.RemovePath(toDelete);
         var undo = RecordRecycleBinDelete(result, pairedPath is null ? 1 : 2);
         ToastWithUndo(
-            $"Sent to Recycle Bin: {result.FileName}",
+            Strings.Format(nameof(Strings.MainToastSentToRecycleBinFormat), result.FileName),
             undo is { } restore ? () => RestoreDeleted(restore.RecordId, restore.BatchId, result.FileName, toDelete, fromRecycleBin: true) : null);
         AdvanceAfterRemovedCurrent();
     }
@@ -6107,7 +6107,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (canTrim)
                 ToastLosslessJpegRoute(new LosslessJpegRouteEdit(path, operations, record, allowLosslessJpegTrim, IsCrop: false));
             else
-                Toast(fileUpdated ? "Rotation applied to file" : "Rotation saved to file");
+                Toast(fileUpdated ? Strings.MainToastRotationAppliedToFile : Strings.MainToastRotationSavedToFile);
         }
         catch (InPlaceEditRefusedException ex)
         {
@@ -6147,6 +6147,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     private bool PrefersLosslessJpegTrim => _settings.GetBool(Keys.LosslessJpegTrimPreferred, false);
+
+    /// <summary>The ending the resources' "{0} item{1}" formats add for counts other than one.</summary>
+    private static string Plural(int count) => count == 1 ? string.Empty : "s";
 
     /// <summary>
     /// A rotation or crop written to a JPEG that can go two ways: re-encoded with every pixel kept,
@@ -6442,7 +6445,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void AdjustCompareOverlayOpacity(double delta)
     {
         CompareOverlayOpacity += delta;
-        Toast($"Compare opacity {CompareOverlayOpacityText}");
+        Toast(Strings.Format(nameof(Strings.MainToastCompareOpacityFormat), CompareOverlayOpacityText));
     }
 
     private void ClearCompareMode(bool showToast)
@@ -6676,7 +6679,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         try
         {
             ClipboardService.SetImage(frame);
-            Toast($"Copied {SelectedAnimationFrameText}");
+            Toast(Strings.Format(nameof(Strings.MainToastCopiedFormat), SelectedAnimationFrameText));
         }
         catch (Exception ex)
         {
@@ -6706,7 +6709,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             await YieldForOperationStatusAsync();
             AnimationWorkbenchService.SaveFramePng(frame, dialog.FileName);
-            Toast($"Exported {SelectedAnimationFrameText}");
+            Toast(Strings.Format(nameof(Strings.MainToastExportedFormat), SelectedAnimationFrameText));
         }
         catch (Exception ex)
         {
@@ -7097,7 +7100,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (canTrim)
                 ToastLosslessJpegRoute(new LosslessJpegRouteEdit(path, operations, record, allowLosslessJpegTrim, IsCrop: true));
             else
-                Toast(fileUpdated ? "Crop applied to file" : "Crop saved to file");
+                Toast(fileUpdated ? Strings.MainToastCropAppliedToFile : Strings.MainToastCropSavedToFile);
         }
         catch (InPlaceEditRefusedException ex)
         {
@@ -7137,7 +7140,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var result = _editStack.AppendOperation(CurrentPath, "resize", plan.ToEditParameters(), plan.Label);
         if (result.Success)
         {
-            Toast($"Resize added: {plan.OutputWidth}x{plan.OutputHeight}");
+            Toast(Strings.Format(nameof(Strings.MainToastResizeAddedFormat), plan.OutputWidth, plan.OutputHeight));
         }
         else
         {
@@ -7535,7 +7538,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         try
         {
             ClipboardService.SetImage(ImageSelectionService.ExtractSelection(bitmap, selection));
-            Toast($"Copied selection {selection.Width}x{selection.Height}");
+            Toast(Strings.Format(nameof(Strings.MainToastCopiedSelectionFormat), selection.Width, selection.Height));
         }
         catch (Exception ex)
         {
@@ -7552,7 +7555,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         try
         {
             ClipboardService.SetText(valueSelector(sample));
-            Toast($"Copied {label}");
+            Toast(Strings.Format(nameof(Strings.MainToastCopiedFormat), label));
         }
         catch (Exception ex)
         {
@@ -7758,7 +7761,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         try
         {
             var dest = _setWallpaper(CurrentPath, layout);
-            Toast($"Set as {WallpaperService.DisplayName(layout).ToLowerInvariant()} wallpaper: {Path.GetFileName(dest)}");
+            Toast(Strings.Format(nameof(Strings.MainToastWallpaperSetFormat), WallpaperService.DisplayName(layout).ToLowerInvariant(), Path.GetFileName(dest)));
         }
         catch (Exception ex)
         {
@@ -7886,7 +7889,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 await HandleSuccessfulTransferAsync(result, requestedDestinationFolder);
                 break;
             case ImageFileTransferStatus.AlreadyInDestination:
-                Toast($"Already in {DisplayFolderName(requestedDestinationFolder)}");
+                Toast(Strings.Format(nameof(Strings.MainToastAlreadyInFormat), DisplayFolderName(requestedDestinationFolder)));
                 break;
             case ImageFileTransferStatus.SourceMissing:
                 ShowSecondaryStatus(
@@ -7971,7 +7974,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 Path.GetFileName(result.DestinationPath),
                 Path.GetFileName(pairedDestination));
             await OpenFileAsync(result.DestinationPath);
-            ToastWithUndo($"Moved to {destinationLabel}", () => UndoPairMove(batchId, result.SourcePath, pairNames));
+            ToastWithUndo(Strings.Format(nameof(Strings.MainToastMovedToFormat), destinationLabel), () => UndoPairMove(batchId, result.SourcePath, pairNames));
             return;
         }
 
@@ -7984,11 +7987,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 $"Moved {Path.GetFileName(result.SourcePath)} to {DisplayFolderName(destinationFolder)}.",
                 BuildRecoverySidecarMoves(result));
             await OpenFileAsync(result.DestinationPath);
-            Toast($"Moved to {destinationLabel}");
+            Toast(Strings.Format(nameof(Strings.MainToastMovedToFormat), destinationLabel));
             return;
         }
 
-        Toast($"Copied to {destinationLabel}");
+        Toast(Strings.Format(nameof(Strings.MainToastCopiedToFormat), destinationLabel));
     }
 
     private async void UndoPairMove(string batchId, string sourcePath, string pairNames)
@@ -8173,7 +8176,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             {
                 var result = await Task.Run(() => _editStack.Export(sourcePath, targetPath, pageIndex: pageIndex));
                 if (result.Success)
-                    Toast($"Saved edited copy: {Path.GetFileName(result.OutputPath)}. {result.C2paHandoff?.Summary ?? "C2PA not written"}");
+                    Toast(Strings.Format(nameof(Strings.MainToastSavedEditedCopyFormat), Path.GetFileName(result.OutputPath), result.C2paHandoff?.Summary ?? Strings.MainC2paNotWritten));
                 else
                 {
                     _log.LogWarning("Edit-stack export failed for {Path}: {Message}", sourcePath, result.Message);
@@ -8184,12 +8187,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             {
                 // Save-a-copy writes the page on screen; tell the user if the source had more so an
                 // animated GIF or multi-page TIFF is not silently flattened without notice.
-                var multiFrameNotice = PageCount > 1 ? $" Page {pageIndex + 1} only."
-                    : IsAnimated ? " First frame only."
+                var multiFrameNotice = PageCount > 1 ? " " + Strings.Format(nameof(Strings.MainSavedCopyPageOnlyFormat), pageIndex + 1)
+                    : IsAnimated ? " " + Strings.MainSavedCopyFirstFrameOnly
                     : string.Empty;
                 var result = await Task.Run(() => ImageExportService.SaveCopyWithC2paHandoff(
                     sourcePath, bs, targetPath, pageIndex: pageIndex));
-                Toast($"Saved copy: {Path.GetFileName(result.OutputPath)}.{multiFrameNotice} {result.C2paHandoff.Summary}");
+                Toast(Strings.Format(nameof(Strings.MainToastSavedCopyFormat), Path.GetFileName(result.OutputPath), multiFrameNotice, result.C2paHandoff.Summary));
             }
         }
         catch (Exception ex)
@@ -8685,7 +8688,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     backupPath);
                 _preload.Reset();
                 LoadCurrent();
-                Toast($"GPS location removed ({removed} {(removed == 1 ? "field" : "fields")})");
+                Toast(Strings.Format(nameof(Strings.MainToastGpsRemovedFormat), removed, Plural(removed)));
             }
         }
         catch (InPlaceEditRefusedException ex)

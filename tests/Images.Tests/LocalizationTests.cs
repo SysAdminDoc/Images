@@ -155,6 +155,43 @@ public sealed class LocalizationTests
         }
     }
 
+    [Fact]
+    public void PseudoLocale_LocalizesMacroRenameResults()
+    {
+        var previousCulture = Strings.Culture;
+        try
+        {
+            Strings.Culture = CultureInfo.GetCultureInfo("qps-ploc");
+            using var temp = TestDirectory.Create();
+            var source = Path.Combine(temp.Path, "photo.png");
+            using (var image = new MagickImage(MagickColors.Blue, 4, 4) { Format = MagickFormat.Png })
+                image.Write(source);
+            var plan = new MacroActionPlan(
+                "Rename",
+                [
+                    new MacroActionStep(
+                        "rename-pattern",
+                        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["pattern"] = "trip-{index}" })
+                ]);
+            var macro = new MacroActionService(
+                new SettingsService(Path.Combine(temp.Path, "settings.db")),
+                new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery")));
+
+            var preview = Assert.Single(macro.Run(plan, [source], new MacroRunOptions(null, DryRun: true)).Items);
+            var applied = Assert.Single(macro.Run(plan, [source], new MacroRunOptions(null, DryRun: false)).Items);
+
+            Assert.True(applied.Success, applied.Error);
+            Assert.NotEmpty(preview.Messages);
+            Assert.NotEmpty(applied.Messages);
+            Assert.All(preview.Messages, AssertPseudo);
+            Assert.All(applied.Messages, AssertPseudo);
+        }
+        finally
+        {
+            Strings.Culture = previousCulture;
+        }
+    }
+
     private static ResourceManager GetResourceManager()
     {
         var field = typeof(Strings).GetField("ResourceManager", BindingFlags.NonPublic | BindingFlags.Static);

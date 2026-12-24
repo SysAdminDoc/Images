@@ -308,7 +308,7 @@ public partial class ReferenceBoardWindow : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException or ImageMagick.MagickException)
         {
             if (string.Equals(image.Tag as string, path, StringComparison.OrdinalIgnoreCase))
-                SetStatus($"Could not preview {Path.GetFileName(path)}: {ex.Message}");
+                SetStatus(Strings.Format(nameof(Strings.ReferenceBoardPreviewFailedFormat), Path.GetFileName(path), ex.Message));
         }
     }
 
@@ -650,7 +650,7 @@ public partial class ReferenceBoardWindow : Window
                 return;
 
             if (TrySampleImageElement(image, source, e.GetPosition(image), out var sample))
-                SetStatus($"{fileName}: {sample.Summary}");
+                SetStatus(Strings.Format(nameof(Strings.ReferenceBoardSampleFormat), fileName, sample.Summary));
         };
 
         image.MouseLeftButtonDown += (_, e) =>

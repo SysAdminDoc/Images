@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Pop-up messages, the gallery item count, filmstrip positions, Settings clean-up messages, macro results and the status lines in several windows can now be translated, and counts read correctly for one item or many.
 - Deleting, clearing caches or the reference board, resetting local data and importing settings now happen right away, with an Undo button in place of a question first. Deleting a RAW+JPEG pair works the same way, and one Undo brings back both files and their sidecars. Rotating or cropping a JPEG that needs edge trimming re-encodes it at once and offers Undo or "Trim instead", and the app remembers your choice.
 - The interim Content Credentials trust lists now ship with the full Apache-2.0 licence text that their licence asks for.
 - A file changing in a big open folder no longer freezes the window. The folder is read in the background now, and the thumbnail strip takes the new list in one step instead of one tile at a time. Crop and rotate save on a background thread too, and the status chip shows a Cancel button until the new file replaces the old one.

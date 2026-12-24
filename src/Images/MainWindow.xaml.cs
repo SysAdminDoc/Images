@@ -510,7 +510,7 @@ public partial class MainWindow : Window
             Images.Controls.ZoomPanImage.ZoomMode.FitHeight => Images.Controls.ZoomPanImage.ZoomMode.Fill,
             _                                                => Images.Controls.ZoomPanImage.ZoomMode.Fit,
         };
-        Vm.ShowToast($"Zoom: {_zoomMode}");
+        Vm.ShowToast(Localization.Strings.Format(nameof(Localization.Strings.MainToastZoomFormat), _zoomMode));
         return _zoomMode;
     }
 

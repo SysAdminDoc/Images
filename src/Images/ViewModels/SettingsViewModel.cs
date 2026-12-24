@@ -817,7 +817,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
         catch
         {
-            StorageDetail = "Could not read storage sizes.";
+            StorageDetail = Strings.SettingsStorageReadFailed;
         }
     }
 
@@ -826,12 +826,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         try
         {
             ThumbnailCache.Instance.Clear();
-            SetStatus("Thumbnail cache cleared.", SettingsStatusToneKind.Success);
+            SetStatus(Strings.SettingsThumbnailCacheCleared, SettingsStatusToneKind.Success);
             RefreshStorageDetail();
         }
         catch (Exception ex)
         {
-            SetStatus($"Could not clear thumbnails: {ex.Message}", SettingsStatusToneKind.Warning);
+            SetStatus(Strings.Format(nameof(Strings.SettingsThumbnailCacheClearFailedFormat), ex.Message), SettingsStatusToneKind.Warning);
         }
     }
 
@@ -847,12 +847,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
                     try { File.Delete(file); } catch { }
                 }
             }
-            SetStatus("Log files cleared.", SettingsStatusToneKind.Success);
+            SetStatus(Strings.SettingsLogsCleared, SettingsStatusToneKind.Success);
             RefreshStorageDetail();
         }
         catch (Exception ex)
         {
-            SetStatus($"Could not clear logs: {ex.Message}", SettingsStatusToneKind.Warning);
+            SetStatus(Strings.Format(nameof(Strings.SettingsLogsClearFailedFormat), ex.Message), SettingsStatusToneKind.Warning);
         }
     }
 
@@ -863,12 +863,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             var file = Path.Combine(
                 AppStorage.TryGetAppDirectory("recovery") ?? "", "recovery-log.jsonl");
             if (File.Exists(file)) File.Delete(file);
-            SetStatus("Recovery log cleared.", SettingsStatusToneKind.Success);
+            SetStatus(Strings.SettingsRecoveryLogCleared, SettingsStatusToneKind.Success);
             RefreshStorageDetail();
         }
         catch (Exception ex)
         {
-            SetStatus($"Could not clear recovery log: {ex.Message}", SettingsStatusToneKind.Warning);
+            SetStatus(Strings.Format(nameof(Strings.SettingsRecoveryLogClearFailedFormat), ex.Message), SettingsStatusToneKind.Warning);
         }
     }
 
@@ -877,12 +877,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         try
         {
             NetworkEgressService.ClearAll();
-            SetStatus("Network activity log cleared.", SettingsStatusToneKind.Success);
+            SetStatus(Strings.SettingsNetworkLogCleared, SettingsStatusToneKind.Success);
             RefreshStorageDetail();
         }
         catch (Exception ex)
         {
-            SetStatus($"Could not clear network log: {ex.Message}", SettingsStatusToneKind.Warning);
+            SetStatus(Strings.Format(nameof(Strings.SettingsNetworkLogClearFailedFormat), ex.Message), SettingsStatusToneKind.Warning);
         }
     }
 

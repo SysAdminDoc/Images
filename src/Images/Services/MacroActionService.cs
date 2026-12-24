@@ -4,6 +4,7 @@ using System.Security;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ImageMagick;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -201,7 +202,7 @@ public sealed class MacroActionService
         try
         {
             if (!File.Exists(sourcePath))
-                return new MacroRunItemResult(sourcePath, sourcePath, messages, "Source file no longer exists.");
+                return new MacroRunItemResult(sourcePath, sourcePath, messages, Strings.MacroSourceMissing);
 
             foreach (var action in plan.Actions)
             {
@@ -223,7 +224,7 @@ public sealed class MacroActionService
                         currentPath = RenamePattern(currentPath, action.Parameters, index, options.DryRun, renames, messages);
                         break;
                     default:
-                        messages.Add($"Skipped unknown action: {action.Kind}");
+                        messages.Add(Strings.Format(nameof(Strings.MacroSkippedUnknownActionFormat), action.Kind));
                         break;
                 }
             }
@@ -244,9 +245,9 @@ public sealed class MacroActionService
     private string StripGps(string path, bool dryRun, bool isOwnExport)
     {
         if (!ImageExportService.CanOverwrite(path))
-            return $"GPS strip skipped for {Path.GetFileName(path)}.";
+            return Strings.Format(nameof(Strings.MacroGpsStripSkippedFormat), Path.GetFileName(path));
         if (dryRun)
-            return $"Would strip GPS from {Path.GetFileName(path)}.";
+            return Strings.Format(nameof(Strings.MacroWouldStripGpsFormat), Path.GetFileName(path));
 
         string? backupPath = null;
         var removed = MetadataEditService.StripGpsMetadata(path, BackupFirst(path, isOwnExport, copy => backupPath = copy));
@@ -254,11 +255,11 @@ public sealed class MacroActionService
             _recoveryCenter.RecordWriteback(
                 path,
                 Images.Localization.Strings.MainGpsWriteback,
-                $"A macro removed {removed} GPS field{Plural(removed)} from {Path.GetFileName(path)}.",
+                Strings.Format(nameof(Strings.MacroRecoveryGpsRemovedFormat), removed, Plural(removed), Path.GetFileName(path)),
                 backupPath);
         return removed == 0
-            ? $"No GPS metadata found in {Path.GetFileName(path)}."
-            : $"Removed {removed} GPS field{Plural(removed)} from {Path.GetFileName(path)}.";
+            ? Strings.Format(nameof(Strings.MacroNoGpsFoundFormat), Path.GetFileName(path))
+            : Strings.Format(nameof(Strings.MacroGpsRemovedFormat), removed, Plural(removed), Path.GetFileName(path));
     }
 
     /// <summary>What runs right before the file is rewritten: a backup, unless the macro made the file itself.</summary>
@@ -268,11 +269,11 @@ public sealed class MacroActionService
     private string StripMetadata(string path, IReadOnlyDictionary<string, string> parameters, bool dryRun, bool isOwnExport)
     {
         if (!ImageExportService.CanOverwrite(path))
-            return $"Metadata strip skipped for {Path.GetFileName(path)}.";
+            return Strings.Format(nameof(Strings.MacroMetadataStripSkippedFormat), Path.GetFileName(path));
 
         var categories = ParseCategories(GetParameter(parameters, "categories", "all"));
         if (categories == MetadataStripCategory.None)
-            return $"No metadata categories selected for {Path.GetFileName(path)}.";
+            return Strings.Format(nameof(Strings.MacroNoMetadataCategoriesFormat), Path.GetFileName(path));
 
         var label = MetadataEditService.CategoryLabel(categories);
 
@@ -280,8 +281,8 @@ public sealed class MacroActionService
         {
             var preview = MetadataEditService.PreviewStrip(path, categories);
             return preview.RemovedCount == 0
-                ? $"No {label} metadata to strip from {Path.GetFileName(path)}."
-                : $"Would strip {preview.RemovedCount} {label} field{Plural(preview.RemovedCount)} from {Path.GetFileName(path)}.";
+                ? Strings.Format(nameof(Strings.MacroNoMetadataToStripFormat), label, Path.GetFileName(path))
+                : Strings.Format(nameof(Strings.MacroWouldStripFieldsFormat), preview.RemovedCount, label, Plural(preview.RemovedCount), Path.GetFileName(path));
         }
 
         string? backupPath = null;
@@ -290,11 +291,11 @@ public sealed class MacroActionService
             _recoveryCenter.RecordWriteback(
                 path,
                 string.Format(CultureInfo.InvariantCulture, Images.Localization.Strings.MainMetadataWriteback, label),
-                $"A macro removed {result.RemovedCount} {label} field{Plural(result.RemovedCount)} from {Path.GetFileName(path)}.",
+                Strings.Format(nameof(Strings.MacroRecoveryFieldsRemovedFormat), result.RemovedCount, label, Plural(result.RemovedCount), Path.GetFileName(path)),
                 backupPath);
         return result.RemovedCount == 0
-            ? $"No {label} metadata found in {Path.GetFileName(path)}."
-            : $"Removed {result.RemovedCount} {label} field{Plural(result.RemovedCount)} from {Path.GetFileName(path)}.";
+            ? Strings.Format(nameof(Strings.MacroNoMetadataFoundFormat), label, Path.GetFileName(path))
+            : Strings.Format(nameof(Strings.MacroFieldsRemovedFormat), result.RemovedCount, label, Plural(result.RemovedCount), Path.GetFileName(path));
     }
 
     private static MetadataStripCategory ParseCategories(string value)
@@ -333,7 +334,7 @@ public sealed class MacroActionService
         if (options.DryRun)
         {
             AppendExportWarnings(path, extension, format, messages);
-            messages.Add($"Would export {Path.GetFileName(path)} to {targetPath}.");
+            messages.Add(Strings.Format(nameof(Strings.MacroWouldExportFormat), Path.GetFileName(path), targetPath));
             return targetPath;
         }
 
@@ -345,7 +346,7 @@ public sealed class MacroActionService
         var quality = (uint)ParseInt(GetParameter(parameters, "quality", "92"), 1, 100, 92);
         ImageExportService.PrepareForExport(image, format, quality);
         ImageExportService.WriteAtomically(targetPath, image);
-        messages.Add($"Exported {Path.GetFileName(targetPath)}.");
+        messages.Add(Strings.Format(nameof(Strings.MacroExportedFormat), Path.GetFileName(targetPath)));
         return targetPath;
     }
 
@@ -362,7 +363,7 @@ public sealed class MacroActionService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or MagickException)
         {
-            messages.Add($"Warning: could not inspect export capability losses for {Path.GetFileName(path)}.");
+            messages.Add(Strings.Format(nameof(Strings.MacroExportLossCheckFailedFormat), Path.GetFileName(path)));
             Log.LogDebug(ex, "Could not inspect export warnings for {Path}", path);
         }
     }
@@ -375,7 +376,7 @@ public sealed class MacroActionService
         List<string> messages)
     {
         foreach (var warning in ExportCapabilityWarningService.BuildWarnings(image, path, extension, format))
-            messages.Add("Warning: " + warning);
+            messages.Add(Strings.Format(nameof(Strings.MacroWarningFormat), warning));
     }
 
     private static string RenamePattern(
@@ -394,24 +395,24 @@ public sealed class MacroActionService
 
         if (string.Equals(target, path, StringComparison.OrdinalIgnoreCase))
         {
-            messages.Add($"Rename skipped for {Path.GetFileName(path)}.");
+            messages.Add(Strings.Format(nameof(Strings.MacroRenameSkippedFormat), Path.GetFileName(path)));
             return path;
         }
 
         if (dryRun)
         {
-            messages.Add($"Would rename {Path.GetFileName(path)} to {Path.GetFileName(target)}.");
+            messages.Add(Strings.Format(nameof(Strings.MacroWouldRenameFormat), Path.GetFileName(path), Path.GetFileName(target)));
             return target;
         }
 
         var result = renames.Commit(path, stem, extension);
         if (!result.Changed)
         {
-            messages.Add($"Rename skipped for {Path.GetFileName(path)}.");
+            messages.Add(Strings.Format(nameof(Strings.MacroRenameSkippedFormat), Path.GetFileName(path)));
             return path;
         }
 
-        messages.Add($"Renamed to {Path.GetFileName(result.FinalPath)}.");
+        messages.Add(Strings.Format(nameof(Strings.MacroRenamedToFormat), Path.GetFileName(result.FinalPath)));
         return result.FinalPath;
     }
 

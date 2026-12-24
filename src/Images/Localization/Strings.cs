@@ -178,6 +178,9 @@ public static class Strings
     public static string ModelManagerNotImported => Get(nameof(ModelManagerNotImported));
     public static string ModelManagerNotesExpectedSizeFormat => Get(nameof(ModelManagerNotesExpectedSizeFormat));
     public static string ModelManagerRefreshed => Get(nameof(ModelManagerRefreshed));
+    public static string ModelManagerValidating => Get(nameof(ModelManagerValidating));
+    public static string ModelManagerValidationFailedFormat => Get(nameof(ModelManagerValidationFailedFormat));
+    public static string ModelManagerValidationErrorFormat => Get(nameof(ModelManagerValidationErrorFormat));
     public static string RecoveryCenterTitle => Get(nameof(RecoveryCenterTitle));
     public static string RecoveryCenterHeading => Get(nameof(RecoveryCenterHeading));
     public static string RecoveryCenterSubtitle => Get(nameof(RecoveryCenterSubtitle));
@@ -574,6 +577,15 @@ public static class Strings
     public static string SettingsLocalDataQuarantinedPartialFormat => Get(nameof(SettingsLocalDataQuarantinedPartialFormat));
     public static string SettingsLocalDataRestored => Get(nameof(SettingsLocalDataRestored));
     public static string SettingsLocalDataRestorePartialFormat => Get(nameof(SettingsLocalDataRestorePartialFormat));
+    public static string SettingsStorageReadFailed => Get(nameof(SettingsStorageReadFailed));
+    public static string SettingsThumbnailCacheCleared => Get(nameof(SettingsThumbnailCacheCleared));
+    public static string SettingsThumbnailCacheClearFailedFormat => Get(nameof(SettingsThumbnailCacheClearFailedFormat));
+    public static string SettingsLogsCleared => Get(nameof(SettingsLogsCleared));
+    public static string SettingsLogsClearFailedFormat => Get(nameof(SettingsLogsClearFailedFormat));
+    public static string SettingsRecoveryLogCleared => Get(nameof(SettingsRecoveryLogCleared));
+    public static string SettingsRecoveryLogClearFailedFormat => Get(nameof(SettingsRecoveryLogClearFailedFormat));
+    public static string SettingsNetworkLogCleared => Get(nameof(SettingsNetworkLogCleared));
+    public static string SettingsNetworkLogClearFailedFormat => Get(nameof(SettingsNetworkLogClearFailedFormat));
 
     // ---- About window ----
     public static string AboutTitle => Get(nameof(AboutTitle));
@@ -631,6 +643,8 @@ public static class Strings
     public static string AboutLogFolderUnavailable => Get(nameof(AboutLogFolderUnavailable));
     public static string AboutCouldNotOpenLogsFormat => Get(nameof(AboutCouldNotOpenLogsFormat));
     public static string AboutSavedToFormat => Get(nameof(AboutSavedToFormat));
+    public static string AboutSupportBundleSavedFormat => Get(nameof(AboutSupportBundleSavedFormat));
+    public static string AboutSupportBundleFailedFormat => Get(nameof(AboutSupportBundleFailedFormat));
     public static string AboutCouldNotSaveSystemInfoFormat => Get(nameof(AboutCouldNotSaveSystemInfoFormat));
     public static string AboutCouldNotOpenDataFolderFormat => Get(nameof(AboutCouldNotOpenDataFolderFormat));
     public static string AboutThumbnailCacheFolderUnavailable => Get(nameof(AboutThumbnailCacheFolderUnavailable));
@@ -675,6 +689,7 @@ public static class Strings
     public static string AboutNetworkActivityClearAutomationName => Get(nameof(AboutNetworkActivityClearAutomationName));
     public static string AboutNetworkActivityClear => Get(nameof(AboutNetworkActivityClear));
     public static string AboutNetworkActivityCopied => Get(nameof(AboutNetworkActivityCopied));
+    public static string AboutNetworkActivityCopyFailedFormat => Get(nameof(AboutNetworkActivityCopyFailedFormat));
     public static string AboutNetworkActivityCleared => Get(nameof(AboutNetworkActivityCleared));
     public static string AboutNetworkActivityNothingToCopy => Get(nameof(AboutNetworkActivityNothingToCopy));
 
@@ -920,6 +935,27 @@ public static class Strings
     public static string MacroAddStepsFirst => Get(nameof(MacroAddStepsFirst));
     public static string MacroPreviewItemFormat => Get(nameof(MacroPreviewItemFormat));
     public static string MacroPreviewItemFailedFormat => Get(nameof(MacroPreviewItemFailedFormat));
+    public static string MacroSourceMissing => Get(nameof(MacroSourceMissing));
+    public static string MacroSkippedUnknownActionFormat => Get(nameof(MacroSkippedUnknownActionFormat));
+    public static string MacroGpsStripSkippedFormat => Get(nameof(MacroGpsStripSkippedFormat));
+    public static string MacroWouldStripGpsFormat => Get(nameof(MacroWouldStripGpsFormat));
+    public static string MacroRecoveryGpsRemovedFormat => Get(nameof(MacroRecoveryGpsRemovedFormat));
+    public static string MacroNoGpsFoundFormat => Get(nameof(MacroNoGpsFoundFormat));
+    public static string MacroGpsRemovedFormat => Get(nameof(MacroGpsRemovedFormat));
+    public static string MacroMetadataStripSkippedFormat => Get(nameof(MacroMetadataStripSkippedFormat));
+    public static string MacroNoMetadataCategoriesFormat => Get(nameof(MacroNoMetadataCategoriesFormat));
+    public static string MacroNoMetadataToStripFormat => Get(nameof(MacroNoMetadataToStripFormat));
+    public static string MacroWouldStripFieldsFormat => Get(nameof(MacroWouldStripFieldsFormat));
+    public static string MacroRecoveryFieldsRemovedFormat => Get(nameof(MacroRecoveryFieldsRemovedFormat));
+    public static string MacroNoMetadataFoundFormat => Get(nameof(MacroNoMetadataFoundFormat));
+    public static string MacroFieldsRemovedFormat => Get(nameof(MacroFieldsRemovedFormat));
+    public static string MacroWouldExportFormat => Get(nameof(MacroWouldExportFormat));
+    public static string MacroExportedFormat => Get(nameof(MacroExportedFormat));
+    public static string MacroExportLossCheckFailedFormat => Get(nameof(MacroExportLossCheckFailedFormat));
+    public static string MacroWarningFormat => Get(nameof(MacroWarningFormat));
+    public static string MacroRenameSkippedFormat => Get(nameof(MacroRenameSkippedFormat));
+    public static string MacroWouldRenameFormat => Get(nameof(MacroWouldRenameFormat));
+    public static string MacroRenamedToFormat => Get(nameof(MacroRenamedToFormat));
 
     // ---- Import inbox window ----
     public static string ImportInboxWindowTitle => Get(nameof(ImportInboxWindowTitle));
@@ -1268,6 +1304,8 @@ public static class Strings
     public static string ReferenceBoardAlreadyEmpty => Get(nameof(ReferenceBoardAlreadyEmpty));
     public static string ReferenceBoardCleared => Get(nameof(ReferenceBoardCleared));
     public static string ReferenceBoardRestored => Get(nameof(ReferenceBoardRestored));
+    public static string ReferenceBoardPreviewFailedFormat => Get(nameof(ReferenceBoardPreviewFailedFormat));
+    public static string ReferenceBoardSampleFormat => Get(nameof(ReferenceBoardSampleFormat));
     public static string ReferenceBoardAddBeforeExporting => Get(nameof(ReferenceBoardAddBeforeExporting));
     public static string ReferenceBoardNoVisibleContent => Get(nameof(ReferenceBoardNoVisibleContent));
     public static string ReferenceBoardExportDialogTitle => Get(nameof(ReferenceBoardExportDialogTitle));
@@ -1515,6 +1553,47 @@ public static class Strings
     public static string MainToastOriginalPutBack => Get(nameof(MainToastOriginalPutBack));
     public static string MainToastOriginalPutBackFailedFormat => Get(nameof(MainToastOriginalPutBackFailedFormat));
     public static string MainToastOtherWayFailed => Get(nameof(MainToastOtherWayFailed));
+    public static string MainToastSortedByFormat => Get(nameof(MainToastSortedByFormat));
+    public static string MainToastRevertedToFormat => Get(nameof(MainToastRevertedToFormat));
+    public static string MainToastCommandFailed => Get(nameof(MainToastCommandFailed));
+    public static string MainToastCouldNotOpenProvidedFiles => Get(nameof(MainToastCouldNotOpenProvidedFiles));
+    public static string MainToastContinuedAtFormat => Get(nameof(MainToastContinuedAtFormat));
+    public static string MainToastNoImagesInFormat => Get(nameof(MainToastNoImagesInFormat));
+    public static string MainToastLoadedImagesFormat => Get(nameof(MainToastLoadedImagesFormat));
+    public static string MainToastFileNoLongerExistsFormat => Get(nameof(MainToastFileNoLongerExistsFormat));
+    public static string MainToastSentToRecycleBinFormat => Get(nameof(MainToastSentToRecycleBinFormat));
+    public static string MainToastRotationAppliedToFile => Get(nameof(MainToastRotationAppliedToFile));
+    public static string MainToastRotationSavedToFile => Get(nameof(MainToastRotationSavedToFile));
+    public static string MainToastCropAppliedToFile => Get(nameof(MainToastCropAppliedToFile));
+    public static string MainToastCropSavedToFile => Get(nameof(MainToastCropSavedToFile));
+    public static string MainToastCompareOpacityFormat => Get(nameof(MainToastCompareOpacityFormat));
+    public static string MainToastCopiedFormat => Get(nameof(MainToastCopiedFormat));
+    public static string MainToastExportedFormat => Get(nameof(MainToastExportedFormat));
+    public static string MainToastResizeAddedFormat => Get(nameof(MainToastResizeAddedFormat));
+    public static string MainToastCopiedSelectionFormat => Get(nameof(MainToastCopiedSelectionFormat));
+    public static string MainToastWallpaperSetFormat => Get(nameof(MainToastWallpaperSetFormat));
+    public static string MainToastAlreadyInFormat => Get(nameof(MainToastAlreadyInFormat));
+    public static string MainToastMovedToFormat => Get(nameof(MainToastMovedToFormat));
+    public static string MainToastCopiedToFormat => Get(nameof(MainToastCopiedToFormat));
+    public static string MainToastSavedEditedCopyFormat => Get(nameof(MainToastSavedEditedCopyFormat));
+    public static string MainC2paNotWritten => Get(nameof(MainC2paNotWritten));
+    public static string MainToastSavedCopyFormat => Get(nameof(MainToastSavedCopyFormat));
+    public static string MainSavedCopyPageOnlyFormat => Get(nameof(MainSavedCopyPageOnlyFormat));
+    public static string MainSavedCopyFirstFrameOnly => Get(nameof(MainSavedCopyFirstFrameOnly));
+    public static string MainToastGpsRemovedFormat => Get(nameof(MainToastGpsRemovedFormat));
+    public static string MainToastSavedAsNameTakenFormat => Get(nameof(MainToastSavedAsNameTakenFormat));
+    public static string MainToastRenamedToFormat => Get(nameof(MainToastRenamedToFormat));
+    public static string MainToastUnsupportedFileTypeFormat => Get(nameof(MainToastUnsupportedFileTypeFormat));
+    public static string MainToastUnsupportedWithSuggestionFormat => Get(nameof(MainToastUnsupportedWithSuggestionFormat));
+    public static string MainToastCouldNotOpenFormat => Get(nameof(MainToastCouldNotOpenFormat));
+    public static string MainGalleryStatusFilteredFormat => Get(nameof(MainGalleryStatusFilteredFormat));
+    public static string MainGalleryStatusFormat => Get(nameof(MainGalleryStatusFormat));
+    public static string MainFolderSortTooltipFormat => Get(nameof(MainFolderSortTooltipFormat));
+    public static string MainPositionFormat => Get(nameof(MainPositionFormat));
+    public static string MainThumbnailFailureHintFormat => Get(nameof(MainThumbnailFailureHintFormat));
+    public static string FolderThumbnailFailedOne => Get(nameof(FolderThumbnailFailedOne));
+    public static string FolderThumbnailFailedManyFormat => Get(nameof(FolderThumbnailFailedManyFormat));
+    public static string MainToastZoomFormat => Get(nameof(MainToastZoomFormat));
     public static string MainToastCompareModeOn => Get(nameof(MainToastCompareModeOn));
     public static string MainToastCompareModeOff => Get(nameof(MainToastCompareModeOff));
     public static string MainToastCompareSwapped => Get(nameof(MainToastCompareSwapped));

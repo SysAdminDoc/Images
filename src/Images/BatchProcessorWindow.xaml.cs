@@ -175,7 +175,7 @@ public partial class BatchProcessorWindow : Window
         {
             var token = _batchCts.Token;
             var progress = new Progress<BatchProgressUpdate>(update =>
-                SetStatus($"{update.CompletedCount}/{update.TotalCount} — {update.FileName}", BatchProcessorStatus.Busy));
+                SetStatus(Strings.Format("BatchProgressFormat", update.CompletedCount, update.TotalCount, update.FileName), BatchProcessorStatus.Busy));
             var result = await _batch.RunAsync(sources, preset, _outputFolder, dryRun, progress: progress, cancellationToken: token);
             foreach (var row in BuildResultRows(result.Items))
                 _resultRows.Add(row);

@@ -337,6 +337,45 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
+    public void PseudoLocale_GalleryStatusFilmstripLabelsAndSortToastAreTranslated()
+    {
+        RunOnSta(() =>
+        {
+            var previousCulture = Images.Localization.Strings.Culture;
+            try
+            {
+                Images.Localization.Strings.Culture = System.Globalization.CultureInfo.GetCultureInfo("qps-ploc");
+                using var temp = TestDirectory.Create();
+                var image10 = WritePng(temp.Path, "image10.png");
+                WritePng(temp.Path, "image2.png");
+                WritePng(temp.Path, "image1.png");
+                using var viewModel = CreateViewModelWithFastPreview(temp);
+
+                viewModel.OpenFile(image10);
+                viewModel.ToggleGalleryCommand.Execute(null);
+                viewModel.SetFolderSortCommand.Execute(DirectorySortMode.NameDescending);
+
+                AssertPseudo(viewModel.ToastMessage);
+                AssertPseudo(viewModel.GalleryStatusText);
+                AssertPseudo(viewModel.PositionText);
+                AssertPseudo(viewModel.FolderSortTooltip);
+                Assert.NotEmpty(viewModel.FolderPreviewItems);
+                Assert.All(viewModel.FolderPreviewItems, item => AssertPseudo(item.PositionText));
+            }
+            finally
+            {
+                Images.Localization.Strings.Culture = previousCulture;
+            }
+        });
+
+        static void AssertPseudo(string? value)
+        {
+            Assert.NotNull(value);
+            Assert.StartsWith("[!!", value, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void GalleryCommand_RefreshesCurrentItemWithoutResettingCollection()
     {
         RunOnSta(() =>

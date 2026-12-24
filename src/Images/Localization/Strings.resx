@@ -1029,6 +1029,15 @@ Details written to:
   <data name="ModelManagerRefreshed" xml:space="preserve">
     <value>Model manager refreshed.</value>
   </data>
+  <data name="ModelManagerValidating" xml:space="preserve">
+    <value>Validating CLIP pipeline...</value>
+  </data>
+  <data name="ModelManagerValidationFailedFormat" xml:space="preserve">
+    <value>Validation failed: {0}</value>
+  </data>
+  <data name="ModelManagerValidationErrorFormat" xml:space="preserve">
+    <value>Validation error: {0}</value>
+  </data>
   <data name="RecoveryCenterTitle" xml:space="preserve">
     <value>Images - Recovery center</value>
   </data>
@@ -1388,6 +1397,9 @@ Details written to:
   </data>
   <data name="BatchRunningFormat" xml:space="preserve">
     <value>Running batch for {0} file{1}...</value>
+  </data>
+  <data name="BatchProgressFormat" xml:space="preserve">
+    <value>{0}/{1} — {2}</value>
   </data>
   <data name="BatchResultOkFormat" xml:space="preserve">
     <value>OK: {0} -> {1}</value>
@@ -2232,6 +2244,33 @@ Details written to:
   <data name="SettingsLocalDataRestorePartialFormat" xml:space="preserve">
     <value>Some local data could not be put back because Images had already made it again. The rest is still in quarantine at {0}.</value>
   </data>
+  <data name="SettingsStorageReadFailed" xml:space="preserve">
+    <value>Could not read storage sizes.</value>
+  </data>
+  <data name="SettingsThumbnailCacheCleared" xml:space="preserve">
+    <value>Thumbnail cache cleared.</value>
+  </data>
+  <data name="SettingsThumbnailCacheClearFailedFormat" xml:space="preserve">
+    <value>Could not clear thumbnails: {0}</value>
+  </data>
+  <data name="SettingsLogsCleared" xml:space="preserve">
+    <value>Log files cleared.</value>
+  </data>
+  <data name="SettingsLogsClearFailedFormat" xml:space="preserve">
+    <value>Could not clear logs: {0}</value>
+  </data>
+  <data name="SettingsRecoveryLogCleared" xml:space="preserve">
+    <value>Recovery log cleared.</value>
+  </data>
+  <data name="SettingsRecoveryLogClearFailedFormat" xml:space="preserve">
+    <value>Could not clear recovery log: {0}</value>
+  </data>
+  <data name="SettingsNetworkLogCleared" xml:space="preserve">
+    <value>Network activity log cleared.</value>
+  </data>
+  <data name="SettingsNetworkLogClearFailedFormat" xml:space="preserve">
+    <value>Could not clear network log: {0}</value>
+  </data>
   <data name="AboutTitle" xml:space="preserve">
     <value>About Images</value>
   </data>
@@ -2396,6 +2435,12 @@ Details written to:
   </data>
   <data name="AboutSavedToFormat" xml:space="preserve">
     <value>Saved to {0}</value>
+  </data>
+  <data name="AboutSupportBundleSavedFormat" xml:space="preserve">
+    <value>Support bundle saved to {0}</value>
+  </data>
+  <data name="AboutSupportBundleFailedFormat" xml:space="preserve">
+    <value>Could not export support bundle: {0}</value>
   </data>
   <data name="AboutCouldNotSaveSystemInfoFormat" xml:space="preserve">
     <value>Could not save system info: {0}</value>
@@ -2969,6 +3014,69 @@ Details written to:
   </data>
   <data name="MacroPreviewItemFailedFormat" xml:space="preserve">
     <value>{0} — Error: {1}</value>
+  </data>
+  <data name="MacroSourceMissing" xml:space="preserve">
+    <value>Source file no longer exists.</value>
+  </data>
+  <data name="MacroSkippedUnknownActionFormat" xml:space="preserve">
+    <value>Skipped unknown action: {0}</value>
+  </data>
+  <data name="MacroGpsStripSkippedFormat" xml:space="preserve">
+    <value>GPS strip skipped for {0}.</value>
+  </data>
+  <data name="MacroWouldStripGpsFormat" xml:space="preserve">
+    <value>Would strip GPS from {0}.</value>
+  </data>
+  <data name="MacroRecoveryGpsRemovedFormat" xml:space="preserve">
+    <value>A macro removed {0} GPS field{1} from {2}.</value>
+  </data>
+  <data name="MacroNoGpsFoundFormat" xml:space="preserve">
+    <value>No GPS metadata found in {0}.</value>
+  </data>
+  <data name="MacroGpsRemovedFormat" xml:space="preserve">
+    <value>Removed {0} GPS field{1} from {2}.</value>
+  </data>
+  <data name="MacroMetadataStripSkippedFormat" xml:space="preserve">
+    <value>Metadata strip skipped for {0}.</value>
+  </data>
+  <data name="MacroNoMetadataCategoriesFormat" xml:space="preserve">
+    <value>No metadata categories selected for {0}.</value>
+  </data>
+  <data name="MacroNoMetadataToStripFormat" xml:space="preserve">
+    <value>No {0} metadata to strip from {1}.</value>
+  </data>
+  <data name="MacroWouldStripFieldsFormat" xml:space="preserve">
+    <value>Would strip {0} {1} field{2} from {3}.</value>
+  </data>
+  <data name="MacroRecoveryFieldsRemovedFormat" xml:space="preserve">
+    <value>A macro removed {0} {1} field{2} from {3}.</value>
+  </data>
+  <data name="MacroNoMetadataFoundFormat" xml:space="preserve">
+    <value>No {0} metadata found in {1}.</value>
+  </data>
+  <data name="MacroFieldsRemovedFormat" xml:space="preserve">
+    <value>Removed {0} {1} field{2} from {3}.</value>
+  </data>
+  <data name="MacroWouldExportFormat" xml:space="preserve">
+    <value>Would export {0} to {1}.</value>
+  </data>
+  <data name="MacroExportedFormat" xml:space="preserve">
+    <value>Exported {0}.</value>
+  </data>
+  <data name="MacroExportLossCheckFailedFormat" xml:space="preserve">
+    <value>Warning: could not inspect export capability losses for {0}.</value>
+  </data>
+  <data name="MacroWarningFormat" xml:space="preserve">
+    <value>Warning: {0}</value>
+  </data>
+  <data name="MacroRenameSkippedFormat" xml:space="preserve">
+    <value>Rename skipped for {0}.</value>
+  </data>
+  <data name="MacroWouldRenameFormat" xml:space="preserve">
+    <value>Would rename {0} to {1}.</value>
+  </data>
+  <data name="MacroRenamedToFormat" xml:space="preserve">
+    <value>Renamed to {0}.</value>
   </data>
   <data name="ImportInboxWindowTitle" xml:space="preserve">
     <value>Images - Import inbox</value>
@@ -3975,6 +4083,12 @@ Details written to:
   <data name="ReferenceBoardRestored" xml:space="preserve">
     <value>Board restored.</value>
   </data>
+  <data name="ReferenceBoardPreviewFailedFormat" xml:space="preserve">
+    <value>Could not preview {0}: {1}</value>
+  </data>
+  <data name="ReferenceBoardSampleFormat" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
   <data name="ReferenceBoardAddBeforeExporting" xml:space="preserve">
     <value>Add at least one image, note, or group before exporting.</value>
   </data>
@@ -4687,6 +4801,129 @@ Details written to:
   <data name="MainToastOtherWayFailed" xml:space="preserve">
     <value>Could not write it the other way. The original is back in place</value>
   </data>
+  <data name="MainToastSortedByFormat" xml:space="preserve">
+    <value>Sorted by {0}</value>
+  </data>
+  <data name="MainToastRevertedToFormat" xml:space="preserve">
+    <value>Reverted to {0}</value>
+  </data>
+  <data name="MainToastCommandFailed" xml:space="preserve">
+    <value>Something went wrong — see log for details</value>
+  </data>
+  <data name="MainToastCouldNotOpenProvidedFiles" xml:space="preserve">
+    <value>Could not open the provided files.</value>
+  </data>
+  <data name="MainToastContinuedAtFormat" xml:space="preserve">
+    <value>Continued at {0} {1}</value>
+  </data>
+  <data name="MainToastNoImagesInFormat" xml:space="preserve">
+    <value>No images in {0}</value>
+  </data>
+  <data name="MainToastLoadedImagesFormat" xml:space="preserve">
+    <value>Loaded {0:N0} image{1} from {2}</value>
+  </data>
+  <data name="MainToastFileNoLongerExistsFormat" xml:space="preserve">
+    <value>File no longer exists: {0}</value>
+  </data>
+  <data name="MainToastSentToRecycleBinFormat" xml:space="preserve">
+    <value>Sent to Recycle Bin: {0}</value>
+  </data>
+  <data name="MainToastRotationAppliedToFile" xml:space="preserve">
+    <value>Rotation applied to file</value>
+  </data>
+  <data name="MainToastRotationSavedToFile" xml:space="preserve">
+    <value>Rotation saved to file</value>
+  </data>
+  <data name="MainToastCropAppliedToFile" xml:space="preserve">
+    <value>Crop applied to file</value>
+  </data>
+  <data name="MainToastCropSavedToFile" xml:space="preserve">
+    <value>Crop saved to file</value>
+  </data>
+  <data name="MainToastCompareOpacityFormat" xml:space="preserve">
+    <value>Compare opacity {0}</value>
+  </data>
+  <data name="MainToastCopiedFormat" xml:space="preserve">
+    <value>Copied {0}</value>
+  </data>
+  <data name="MainToastExportedFormat" xml:space="preserve">
+    <value>Exported {0}</value>
+  </data>
+  <data name="MainToastResizeAddedFormat" xml:space="preserve">
+    <value>Resize added: {0}x{1}</value>
+  </data>
+  <data name="MainToastCopiedSelectionFormat" xml:space="preserve">
+    <value>Copied selection {0}x{1}</value>
+  </data>
+  <data name="MainToastWallpaperSetFormat" xml:space="preserve">
+    <value>Set as {0} wallpaper: {1}</value>
+  </data>
+  <data name="MainToastAlreadyInFormat" xml:space="preserve">
+    <value>Already in {0}</value>
+  </data>
+  <data name="MainToastMovedToFormat" xml:space="preserve">
+    <value>Moved to {0}</value>
+  </data>
+  <data name="MainToastCopiedToFormat" xml:space="preserve">
+    <value>Copied to {0}</value>
+  </data>
+  <data name="MainToastSavedEditedCopyFormat" xml:space="preserve">
+    <value>Saved edited copy: {0}. {1}</value>
+  </data>
+  <data name="MainC2paNotWritten" xml:space="preserve">
+    <value>C2PA not written</value>
+  </data>
+  <data name="MainToastSavedCopyFormat" xml:space="preserve">
+    <value>Saved copy: {0}.{1} {2}</value>
+  </data>
+  <data name="MainSavedCopyPageOnlyFormat" xml:space="preserve">
+    <value>Page {0} only.</value>
+  </data>
+  <data name="MainSavedCopyFirstFrameOnly" xml:space="preserve">
+    <value>First frame only.</value>
+  </data>
+  <data name="MainToastGpsRemovedFormat" xml:space="preserve">
+    <value>GPS location removed ({0} field{1})</value>
+  </data>
+  <data name="MainToastSavedAsNameTakenFormat" xml:space="preserve">
+    <value>Saved as {0} (name taken)</value>
+  </data>
+  <data name="MainToastRenamedToFormat" xml:space="preserve">
+    <value>Renamed → {0}</value>
+  </data>
+  <data name="MainToastUnsupportedFileTypeFormat" xml:space="preserve">
+    <value>Unsupported file type: {0}</value>
+  </data>
+  <data name="MainToastUnsupportedWithSuggestionFormat" xml:space="preserve">
+    <value>Unsupported {0}. {1}</value>
+  </data>
+  <data name="MainToastCouldNotOpenFormat" xml:space="preserve">
+    <value>Could not open {0}</value>
+  </data>
+  <data name="MainGalleryStatusFilteredFormat" xml:space="preserve">
+    <value>{0} of {1} item{2} · {3}{4}</value>
+  </data>
+  <data name="MainGalleryStatusFormat" xml:space="preserve">
+    <value>{0} item{1} · {2}</value>
+  </data>
+  <data name="MainFolderSortTooltipFormat" xml:space="preserve">
+    <value>Sort folder by {0}</value>
+  </data>
+  <data name="MainPositionFormat" xml:space="preserve">
+    <value>{0} / {1}</value>
+  </data>
+  <data name="MainThumbnailFailureHintFormat" xml:space="preserve">
+    <value>{0} Refresh the folder or open Diagnostics if this repeats.</value>
+  </data>
+  <data name="FolderThumbnailFailedOne" xml:space="preserve">
+    <value>One folder thumbnail could not be generated. The image can still be opened.</value>
+  </data>
+  <data name="FolderThumbnailFailedManyFormat" xml:space="preserve">
+    <value>{0} folder thumbnails could not be generated. The images can still be opened.</value>
+  </data>
+  <data name="MainToastZoomFormat" xml:space="preserve">
+    <value>Zoom: {0}</value>
+  </data>
   <data name="MainToastCompareModeOn" xml:space="preserve">
     <value>Compare mode on</value>
   </data>
@@ -5024,6 +5261,9 @@ Details written to:
   </data>
   <data name="AboutNetworkActivityCopied" xml:space="preserve">
     <value>Network activity log copied to clipboard.</value>
+  </data>
+  <data name="AboutNetworkActivityCopyFailedFormat" xml:space="preserve">
+    <value>Could not copy: {0}</value>
   </data>
   <data name="AboutNetworkActivityCleared" xml:space="preserve">
     <value>Network activity log cleared from this device.</value>

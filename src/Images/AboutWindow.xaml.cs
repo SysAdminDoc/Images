@@ -140,11 +140,11 @@ public partial class AboutWindow : Window
         {
             var path = SupportBundleService.Build();
             ShellIntegration.RevealPathInExplorer(path);
-            ShowUpdateStatus($"Support bundle saved to {path}", "Success");
+            ShowUpdateStatus(Strings.Format(nameof(Strings.AboutSupportBundleSavedFormat), path), "Success");
         }
         catch (Exception ex)
         {
-            ShowUpdateStatus($"Could not export support bundle: {ex.Message}", "Warning");
+            ShowUpdateStatus(Strings.Format(nameof(Strings.AboutSupportBundleFailedFormat), ex.Message), "Warning");
         }
     }
 
@@ -317,7 +317,7 @@ public partial class AboutWindow : Window
         }
         catch (Exception ex)
         {
-            ShowUpdateStatus($"Could not copy: {ex.Message}", "Warning");
+            ShowUpdateStatus(Strings.Format(nameof(Strings.AboutNetworkActivityCopyFailedFormat), ex.Message), "Warning");
         }
     }
 

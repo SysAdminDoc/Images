@@ -147,7 +147,7 @@ public partial class ModelManagerWindow : Window
 
     private void ValidateButton_Click(object sender, RoutedEventArgs e)
     {
-        SetStatus("Validating CLIP pipeline...", ModelStatusTone.Ready);
+        SetStatus(Strings.ModelManagerValidating, ModelStatusTone.Ready);
         try
         {
             var result = _modelManager.ValidateClipPipeline();
@@ -158,12 +158,12 @@ public partial class ModelManagerWindow : Window
             else
             {
                 var reason = result.FirstFailureReason ?? "Unknown failure";
-                SetStatus($"Validation failed: {reason}", ModelStatusTone.Error);
+                SetStatus(Strings.Format(nameof(Strings.ModelManagerValidationFailedFormat), reason), ModelStatusTone.Error);
             }
         }
         catch (Exception ex)
         {
-            SetStatus($"Validation error: {ex.Message}", ModelStatusTone.Error);
+            SetStatus(Strings.Format(nameof(Strings.ModelManagerValidationErrorFormat), ex.Message), ModelStatusTone.Error);
         }
     }
 

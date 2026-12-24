@@ -40,8 +40,8 @@ public sealed class FolderPreviewController : IDisposable
     public int ThumbnailFailureCount => _thumbnailFailureCount;
     public bool HasThumbnailFailures => ThumbnailFailureCount > 0;
     public string ThumbnailFailureStatusText => ThumbnailFailureCount == 1
-        ? "One folder thumbnail could not be generated. The image can still be opened."
-        : $"{ThumbnailFailureCount} folder thumbnails could not be generated. The images can still be opened.";
+        ? Strings.FolderThumbnailFailedOne
+        : Strings.Format(nameof(Strings.FolderThumbnailFailedManyFormat), ThumbnailFailureCount);
 
     public event EventHandler? StateChanged;
 
@@ -349,7 +349,7 @@ public sealed class FolderPreviewItem : ObservableObject
 
     public string Path { get; }
     public string FileName { get; }
-    public string PositionText => $"{_position} / {_count}";
+    public string PositionText => Strings.Format(nameof(Strings.MainPositionFormat), _position, _count);
 
     /// <summary>The tile stands for a RAW file and a JPEG shown as one photo.</summary>
     public bool IsRawJpegPair { get; }
