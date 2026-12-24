@@ -376,6 +376,8 @@ public sealed class ZoomPanImage : ContentControl
         MouseLeave += (_, _) => StopLoupe();
         LostMouseCapture += (_, _) => OnCaptureLost();
 
+        SetResourceReference(FocusVisualStyleProperty, "FocusVisual");
+
         IsManipulationEnabled = true;
         ManipulationStarting += OnManipulationStarting;
         ManipulationDelta += OnManipulationDelta;

@@ -71,7 +71,9 @@
             </Border>
         </Grid>
 
-        <TabControl Grid.Row="1">
+        <TabControl Grid.Row="1"
+                    KeyboardNavigation.TabNavigation="Local"
+                    KeyboardNavigation.TabIndex="1">
             <TabItem Header="{x:Static loc:Strings.SettingsSectionGeneral}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled"
@@ -1063,7 +1065,9 @@
             </TabItem>
         </TabControl>
 
-        <Grid Grid.Row="2" Margin="0,18,0,0">
+        <Grid Grid.Row="2" Margin="0,18,0,0"
+              KeyboardNavigation.TabNavigation="Local"
+              KeyboardNavigation.TabIndex="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />

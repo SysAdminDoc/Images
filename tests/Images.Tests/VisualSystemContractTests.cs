@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Xml;
@@ -151,6 +152,68 @@ public sealed partial class VisualSystemContractTests
                 xaml,
                 StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public void SettingsGoesFromItsPagesToTheCloseButton()
+    {
+        var settings = XDocument.Load(Path.Combine(RepositoryRoot(), "src", "Images", "SettingsWindow.xaml"));
+        var pages = settings.Descendants(Presentation + "TabControl").Single();
+        var close = settings.Descendants(Presentation + "Button").Single(button => (string?)button.Attribute("IsCancel") == "True");
+        var footer = close.Ancestors().Single(element => element.Parent == pages.Parent);
+
+        Assert.Equal("1", (string?)pages.Attribute("KeyboardNavigation.TabIndex"));
+        Assert.Equal("2", (string?)footer.Attribute("KeyboardNavigation.TabIndex"));
+        Assert.All(new[] { pages, footer }, group => Assert.Equal("Local", (string?)group.Attribute("KeyboardNavigation.TabNavigation")));
+    }
+
+    /// <summary>WCAG 2.2, 2.5.8: a target is at least 24 by 24 pixels.</summary>
+    [Fact]
+    public void NothingYouPressIsSmallerThan24Pixels()
+    {
+        string[] pressable = ["Button", "ToggleButton", "RepeatButton", "CheckBox", "RadioButton", "ComboBox", "ComboBoxItem", "TabItem", "Slider", "TextBox"];
+        string[] sizes = ["Width", "Height", "MaxWidth", "MaxHeight"];
+        var sourceRoot = Path.Combine(RepositoryRoot(), "src", "Images");
+        var failures = new List<string>();
+
+        foreach (var path in SourceFiles(sourceRoot, "*.xaml"))
+        {
+            var document = XDocument.Load(path, LoadOptions.SetLineInfo);
+            var literal = document.Descendants()
+                .Where(element => pressable.Contains(element.Name.LocalName))
+                .SelectMany(element => element.Attributes().Where(attribute => sizes.Contains(attribute.Name.LocalName)).Select(attribute => (element, attribute.Value)));
+            var styled = document.Descendants(Presentation + "Style")
+                .Where(style => pressable.Contains((string?)style.Attribute("TargetType")))
+                .SelectMany(style => style.Elements(Presentation + "Setter").Where(setter => sizes.Contains((string?)setter.Attribute("Property"))))
+                .Select(setter => (setter, (string?)setter.Attribute("Value") ?? ""));
+            failures.AddRange(literal.Concat(styled)
+                .Where(size => double.TryParse(size.Item2, NumberStyles.Float, CultureInfo.InvariantCulture, out var pixels) && pixels < 24)
+                .Select(size => $"{Path.GetFileName(path)}:{((IXmlLineInfo)size.Item1).LineNumber} is {size.Item2} pixels."));
+        }
+
+        Assert.Empty(failures);
+    }
+
+    /// <summary>A custom template loses the system focus rectangle unless its style names another.</summary>
+    [Fact]
+    public void EveryRestyledControlShowsTheKeyboardFocus()
+    {
+        string[] focusable = ["Button", "ToggleButton", "CheckBox", "RadioButton", "ComboBox", "ComboBoxItem", "TabItem", "TextBox", "PasswordBox", "Slider", "ListBoxItem", "DataGridCell"];
+        var theme = XDocument.Load(Path.Combine(RepositoryRoot(), "src", "Images", "Themes", "DarkTheme.xaml"));
+
+        Assert.All(
+            theme.Descendants(Presentation + "Style").Where(style => focusable.Contains((string?)style.Attribute("TargetType"))),
+            style => Assert.Equal("{StaticResource FocusVisual}", FocusVisual(style)));
+        Assert.All(
+            SourceFiles(Path.Combine(RepositoryRoot(), "src", "Images"), "*.xaml"),
+            path => Assert.DoesNotMatch(@"FocusVisualStyle\W.{0,9}\{x:Null", File.ReadAllText(path)));
+
+        string? FocusVisual(XElement style)
+            => style.Elements(Presentation + "Setter").SingleOrDefault(setter => (string?)setter.Attribute("Property") == "FocusVisualStyle") is { } setter
+                ? (string?)setter.Attribute("Value")
+                : (string?)style.Attribute("BasedOn") is { } parent
+                    ? FocusVisual(FindStyle(theme, parent["{StaticResource ".Length..^1]))
+                    : null;
     }
 
     [Fact]

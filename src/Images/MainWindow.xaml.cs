@@ -111,7 +111,10 @@ public partial class MainWindow : Window
             else Vm.PrevCommand.Execute(null);
         };
         Viewport.MouseEnter += (_, _) => FadeArrows(1.0);
-        Viewport.MouseLeave += (_, _) => FadeArrows(0.0);
+        Viewport.MouseLeave += (_, _) => FadeArrows(ArrowsHaveKeyboard ? 1.0 : 0.0);
+        // Tab reaches the arrows too, and a control with the keyboard has to be visible.
+        PrevArrow.IsKeyboardFocusedChanged += (_, _) => FadeArrows(ArrowsHaveKeyboard || Viewport.IsMouseOver ? 1.0 : 0.0);
+        NextArrow.IsKeyboardFocusedChanged += (_, _) => FadeArrows(ArrowsHaveKeyboard || Viewport.IsMouseOver ? 1.0 : 0.0);
         _edgeHideTimer.Tick += EdgeHideTimer_Tick;
         MouseMove += (_, e) => FullscreenEdgeCheck(e.GetPosition(this));
         LocationChanged += (_, _) => RefreshDisplayColorState(force: false);
@@ -196,23 +199,9 @@ public partial class MainWindow : Window
 
         scroll.UpdateLayout();
         if (scroll.ViewportWidth <= 0) return;
-        if (items.ItemContainerGenerator.ContainerFromItem(current) is not FrameworkElement container) return;
-        if (container.RenderSize.Width <= 0) return;
 
-        Rect bounds;
-        try
-        {
-            bounds = container.TransformToAncestor(scroll)
-                .TransformBounds(new Rect(new Point(0, 0), container.RenderSize));
-        }
-        catch (InvalidOperationException)
-        {
-            return;
-        }
-
-        var target = scroll.HorizontalOffset + bounds.Left + bounds.Width / 2 - scroll.ViewportWidth / 2;
-        if (double.IsNaN(target) || double.IsInfinity(target)) return;
-
+        // The strips scroll by whole tiles, so offset and viewport count tiles, not pixels.
+        var target = items.Items.IndexOf(current) - (scroll.ViewportWidth - 1) / 2;
         scroll.ScrollToHorizontalOffset(Math.Clamp(target, 0, scroll.ScrollableWidth));
     }
 
@@ -339,6 +328,16 @@ public partial class MainWindow : Window
         var strip = (ListBox)sender;
         if (!ReferenceEquals(strip.SelectedItem, Vm.CurrentFolderPreviewItem))
             strip.GetBindingExpression(ListBox.SelectedItemProperty)?.UpdateTarget();
+    }
+
+    // The list has already moved the keyboard to the next tile if there is one. Past the last tile
+    // the key stops here, because the window would take it as "next photo".
+    private void PreviewTiles_KeyDown(object sender, KeyEventArgs e)
+    {
+        var towardsATile = e.Key is Key.Left or Key.Right ||
+                           (ReferenceEquals(sender, GalleryItems) && e.Key is Key.Up or Key.Down);
+        if (towardsATile && Keyboard.Modifiers == ModifierKeys.None)
+            e.Handled = true;
     }
 
     private void GalleryItems_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -469,7 +468,9 @@ public partial class MainWindow : Window
         Vm.OpenFile(path);
     }
 
-    private static readonly CubicEase _easeOut = new() { EasingMode = EasingMode.EaseOut };
+    private readonly CubicEase _easeOut = new() { EasingMode = EasingMode.EaseOut };
+
+    private bool ArrowsHaveKeyboard => PrevArrow.IsKeyboardFocused || NextArrow.IsKeyboardFocused;
 
     private void FadeArrows(double target)
     {

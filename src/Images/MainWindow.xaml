@@ -26,6 +26,20 @@
         <vm:MainViewModel />
     </Window.DataContext>
 
+    <Window.Resources>
+        <!-- The open gallery covers these, so Tab has to pass them by. -->
+        <Style x:Key="CoveredByGallery" TargetType="FrameworkElement">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ShowGallery}" Value="True">
+                    <Setter Property="KeyboardNavigation.TabNavigation" Value="None" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <!-- Tab goes rail, context bar, picture, toolbar, details. Each part is a group with its own
+         TabIndex, and the elements between a group and the window must keep the default navigation. -->
+
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
@@ -43,6 +57,8 @@
                 BorderBrush="{DynamicResource NavRailBorderBrush}"
                 BorderThickness="0,0,1,0"
                 Visibility="{Binding IsFullscreen, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}"
+                KeyboardNavigation.TabNavigation="Local"
+                KeyboardNavigation.TabIndex="1"
                 AutomationProperties.Name="{loc:Loc AutomationMainWindowWorkflowNavigation}">
             <Grid Margin="6,12,6,12">
                 <Grid.RowDefinitions>
@@ -107,6 +123,8 @@
                  visible without competing with the image. Hidden for immersive modes. -->
             <Border x:Name="ImageContextBar"
                     Grid.Row="0"
+                    KeyboardNavigation.TabNavigation="Local"
+                    KeyboardNavigation.TabIndex="2"
                     AutomationProperties.Name="{Binding CurrentFileName}">
                 <Border.Style>
                     <Style TargetType="Border" BasedOn="{StaticResource ImageContextBar}">
@@ -183,6 +201,8 @@
 
             <Grid x:Name="Viewport"
                   Grid.Row="1"
+                  KeyboardNavigation.TabNavigation="Local"
+                  KeyboardNavigation.TabIndex="3"
                   ClipToBounds="True"
                   Background="Transparent"
                   PreviewMouseRightButtonUp="Viewport_PreviewMouseRightButtonUp">
@@ -509,6 +529,9 @@
                         <Style TargetType="ctl:ZoomPanImage">
                             <Setter Property="Margin" Value="19,17,19,19" />
                             <Style.Triggers>
+                                <DataTrigger Binding="{Binding ShowGallery}" Value="True">
+                                    <Setter Property="IsTabStop" Value="False" />
+                                </DataTrigger>
                                 <DataTrigger Binding="{Binding IsPeekMode}" Value="True">
                                     <Setter Property="Margin" Value="0" />
                                 </DataTrigger>
@@ -520,7 +543,8 @@
                     </ctl:ZoomPanImage.Style>
                 </ctl:ZoomPanImage>
 
-                <Grid Visibility="{Binding ShowArchiveContinuousReader, Converter={StaticResource BoolToVis}}"
+                <Grid Style="{StaticResource CoveredByGallery}"
+                      Visibility="{Binding ShowArchiveContinuousReader, Converter={StaticResource BoolToVis}}"
                       Background="{DynamicResource BaseBrush}"
                       AutomationProperties.Name="{loc:Loc AutomationMainWindowContinuousArchiveReader}">
                     <ListBox x:Name="ContinuousArchiveReader"
@@ -623,6 +647,7 @@
                 </Grid>
 
                 <Grid x:Name="MotionVideoOverlay"
+                      Style="{StaticResource CoveredByGallery}"
                       Visibility="{Binding IsMotionVideoPlaying, Converter={StaticResource BoolToVis}}"
                       Background="{DynamicResource BaseBrush}">
                     <MediaElement x:Name="MotionVideoPlayer"
@@ -761,7 +786,8 @@
 
                 <!-- OCR text extraction overlay — selectable recognized text regions.
                       Target binding keeps OCR pixel coordinates aligned with image zoom/pan transforms. -->
-                <ctl:OcrOverlay Visibility="{Binding IsOcrMode, Converter={StaticResource BoolToVis}}"
+                <ctl:OcrOverlay Style="{StaticResource CoveredByGallery}"
+                                Visibility="{Binding IsOcrMode, Converter={StaticResource BoolToVis}}"
                                 Target="{Binding ElementName=Canvas}"
                                 IsHitTestVisible="{Binding IsOcrMode}"
                                 Opacity="0.95"
@@ -1707,7 +1733,8 @@
                                  VirtualizingPanel.CacheLengthUnit="Page"
                                  KeyboardNavigation.DirectionalNavigation="Contained"
                                  MouseDoubleClick="GalleryItems_MouseDoubleClick"
-                                 KeyboardNavigation.TabNavigation="Cycle"
+                                 KeyboardNavigation.TabNavigation="Once"
+                                 KeyDown="PreviewTiles_KeyDown"
                                  AutomationProperties.Name="{loc:Loc AutomationMainWindowGalleryThumbnails}"
                                  AutomationProperties.HelpText="{Binding GalleryStatusText}">
                             <ListBox.ItemsPanel>
@@ -1779,6 +1806,7 @@
                                                 <Setter Property="BorderBrush" Value="{DynamicResource HairlineBrush}" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                        <Setter Property="TabIndex" Value="0" />
                                                         <Setter Property="Background" Value="{DynamicResource AccentWarmPanelBrush}" />
                                                         <Setter Property="BorderBrush" Value="{DynamicResource AccentWarmBrush}" />
                                                     </DataTrigger>
@@ -1851,7 +1879,8 @@
                 </Border>
 
                 <!-- Floating chrome (only when an image is present) -->
-                <Grid Visibility="{Binding HasImage, Converter={StaticResource BoolToVis}}">
+                <Grid Style="{StaticResource CoveredByGallery}"
+                      Visibility="{Binding HasImage, Converter={StaticResource BoolToVis}}">
 
                     <!-- Archive book page-turn zones. Narrow edge targets keep drag-pan available
                          across the center of the canvas while giving books a natural tap/click turn. -->
@@ -2229,6 +2258,12 @@
                         </StackPanel>
                     </Border>
 
+                </Grid>
+
+                <!-- Overlays and status that belong above the gallery, not behind it. -->
+                <Grid Panel.ZIndex="19"
+                      Visibility="{Binding HasImage, Converter={StaticResource BoolToVis}}">
+
                     <!-- V15-03: keyboard cheatsheet overlay — toggled by `?`, any key dismisses.
                          Sits above everything else in the viewport. Mouse passes through
                          everywhere except the card itself (IsHitTestVisible=False on the dimmer). -->
@@ -2387,7 +2422,8 @@
                     </Grid>
 
                     <!-- V20-29: Command palette overlay — Ctrl+Shift+P opens. Type to filter, Enter to execute, Escape to dismiss. -->
-                    <Grid Visibility="{Binding ShowCommandPalette, Converter={StaticResource BoolToVis}}">
+                    <Grid Visibility="{Binding ShowCommandPalette, Converter={StaticResource BoolToVis}}"
+                          KeyboardNavigation.TabNavigation="Cycle">
                         <Rectangle Fill="{DynamicResource OverlayDimmerBrush}" IsHitTestVisible="True"
                                    MouseDown="CommandPalette_DimmerClick" />
                         <Border Style="{StaticResource ElevatedCard}"
@@ -2436,6 +2472,7 @@
                                 <!-- Filtered command list -->
                                 <ListBox Grid.Row="1"
                                          x:Name="CommandPaletteList"
+                                         KeyboardNavigation.TabNavigation="None"
                                          ItemsSource="{Binding FilteredCommandPaletteItems}"
                                          SelectedIndex="{Binding SelectedCommandPaletteIndex, Mode=TwoWay}"
                                          Background="Transparent"
@@ -2627,6 +2664,7 @@
 
                 <!-- Toast notification — elevated floating chrome, fades on show via Opacity trigger -->
                 <Border x:Name="ToastHost"
+                        Panel.ZIndex="20"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Bottom"
                         Margin="0,0,0,88"
@@ -2709,6 +2747,8 @@
                  zero chrome. The Width="Auto" outer column on the side panel + IsFullscreen=true
                  binding handles the right-side panel; this Visibility handles the toolbar row. -->
             <Grid x:Name="BottomToolbarGrid" Grid.Row="2"
+                  KeyboardNavigation.TabNavigation="Local"
+                  KeyboardNavigation.TabIndex="4"
                   Visibility="{Binding IsPeekMode, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="1" />
@@ -2747,8 +2787,9 @@
                                      VirtualizingPanel.VirtualizationMode="Recycling"
                                      VirtualizingPanel.CacheLength="2,2"
                                      VirtualizingPanel.CacheLengthUnit="Item"
-                                     KeyboardNavigation.DirectionalNavigation="Cycle"
-                                     KeyboardNavigation.TabNavigation="Continue"
+                                     KeyboardNavigation.DirectionalNavigation="Contained"
+                                     KeyDown="PreviewTiles_KeyDown"
+                                     KeyboardNavigation.TabNavigation="Once"
                                      AutomationProperties.Name="{loc:Loc AutomationMainWindowBottomFolderFilmstrip}">
                                     <ListBox.ItemsPanel>
                                         <ItemsPanelTemplate>
@@ -2817,6 +2858,7 @@
                                                         <Setter Property="BorderBrush" Value="{DynamicResource HairlineBrush}" />
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                                <Setter Property="TabIndex" Value="0" />
                                                                 <Setter Property="Background" Value="{DynamicResource AccentWarmPanelBrush}" />
                                                                 <Setter Property="BorderBrush" Value="{DynamicResource AccentWarmBrush}" />
                                                             </DataTrigger>
@@ -3170,6 +3212,8 @@
         <!-- ============ RIGHT: Contextual details panel ============ -->
         <Border x:Name="RightSidePanel" Grid.Column="2"
                 Width="316"
+                KeyboardNavigation.TabNavigation="Local"
+                KeyboardNavigation.TabIndex="5"
                 Visibility="{Binding IsFullscreen, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}"
                 Background="{DynamicResource InspectorPanelBrush}"
                 BorderBrush="{DynamicResource HairlineBrush}"
@@ -3547,8 +3591,9 @@
                                  VirtualizingPanel.VirtualizationMode="Recycling"
                                  VirtualizingPanel.CacheLength="2,2"
                                  VirtualizingPanel.CacheLengthUnit="Item"
-                                 KeyboardNavigation.DirectionalNavigation="Cycle"
-                                 KeyboardNavigation.TabNavigation="Continue"
+                                 KeyboardNavigation.DirectionalNavigation="Contained"
+                                 KeyDown="PreviewTiles_KeyDown"
+                                 KeyboardNavigation.TabNavigation="Once"
                                  AutomationProperties.Name="{loc:Loc AutomationMainWindowFolderPreviewThumbnails}">
                                 <ListBox.ItemsPanel>
                                     <ItemsPanelTemplate>
@@ -3617,6 +3662,7 @@
                                                     <Setter Property="BorderBrush" Value="{DynamicResource HairlineBrush}" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                            <Setter Property="TabIndex" Value="0" />
                                                             <Setter Property="Background" Value="{DynamicResource AccentPanelBrush}" />
                                                             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                                                         </DataTrigger>

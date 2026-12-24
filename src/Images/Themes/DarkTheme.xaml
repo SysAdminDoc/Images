@@ -1426,6 +1426,11 @@
     </Style>
 
     <!-- ============ ListBox ============ -->
+    <!-- Only lays out its items, so the keyboard has nothing to do on it. -->
+    <Style TargetType="ItemsControl">
+        <Setter Property="Focusable" Value="False" />
+    </Style>
+
     <Style TargetType="ListBox">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
