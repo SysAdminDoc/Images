@@ -141,6 +141,56 @@ public sealed class MainWindowInputTests
         });
     }
 
+    [Theory]
+    [InlineData("PhotoMetadataList")]
+    [InlineData("HudMetadataList")]
+    public void CoordinatesRow_HasCopyMapAndStripBesideIt_AndNoOtherRowDoes(string listName)
+    {
+        WindowThread.Run(() =>
+        {
+            var window = new MainWindow();
+            try
+            {
+                var coordinates = new MetadataFact(Strings.MetadataGps, "45.500000, -122.600000") { Location = PhotoLocation.TryCreate(45.5, -122.6) };
+                MetadataFact[] facts = [new("Camera", "Test Body"), coordinates, new(Strings.MetadataPlace, "Portland")];
+                var list = Assert.IsType<ItemsControl>(window.FindName(listName));
+                list.ItemsSource = facts;
+                // The HUD list hides itself while the window's own rows are empty.
+                list.Visibility = Visibility.Visible;
+                list.ApplyTemplate();
+                list.Measure(new Size(560, 5000));
+                list.Arrange(new Rect(0, 0, 560, 5000));
+                list.UpdateLayout();
+
+                var buttons = FindVisualDescendants<Button>(list).Where(IsShown).ToList();
+                Assert.Equal([Strings.MetadataLocationCopy, Strings.MetadataLocationOpenMap, Strings.MetadataLocationStrip], buttons.Select(AutomationProperties.GetName));
+                Assert.All(buttons, button => Assert.Same(coordinates, button.CommandParameter));
+                var viewModel = Assert.IsType<MainViewModel>(window.DataContext);
+                Assert.Same(viewModel.CopyPhotoLocationCommand, buttons[0].Command);
+                Assert.Same(viewModel.OpenPhotoLocationMapCommand, buttons[1].Command);
+                Assert.Same(viewModel.StripLocationCommand, buttons[2].Command);
+                Assert.Equal(Strings.MetadataLocationOpenMapHint, buttons[1].ToolTip);
+                Assert.All(buttons, button => Assert.True(button.ActualHeight >= 24 && button.ActualWidth >= 24));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        // Visible within the list, whatever the window around it shows.
+        static bool IsShown(UIElement element)
+        {
+            for (DependencyObject? at = element; at is not null and not ItemsControl; at = VisualTreeHelper.GetParent(at))
+            {
+                if (at is UIElement { Visibility: not Visibility.Visible })
+                    return false;
+            }
+
+            return true;
+        }
+    }
+
     [Fact]
     public void Gallery_RealizesOnlyViewportRows()
     {

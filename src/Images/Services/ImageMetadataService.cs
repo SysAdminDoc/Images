@@ -74,12 +74,12 @@ public static class ImageMetadataService
                 var longitude = ToDecimalDegrees(
                     ReadRationalArray(exif, ExifTag.GPSLongitude),
                     Clean(ReadString(exif, ExifTag.GPSLongitudeRef)));
-                var gps = FormatGps(latitude, longitude);
-                if (gps is not null)
+                // A coordinate that isn't a number or is off the globe gives no row and no map link.
+                if (PhotoLocation.TryCreate(latitude, longitude) is { } location)
                 {
-                    rows.Add(new MetadataFact(Strings.MetadataGps, gps));
+                    rows.Add(new MetadataFact(Strings.MetadataGps, location.Display) { Location = location });
                     // Named from the bundled GeoNames table; no network request.
-                    if (ReverseGeocodeService.Shared.Lookup(latitude!.Value, longitude!.Value) is { } place)
+                    if (ReverseGeocodeService.Shared.Lookup(location.Latitude, location.Longitude) is { } place)
                         rows.Add(new MetadataFact(Strings.MetadataPlace, place.Display));
                 }
             }
@@ -221,16 +221,6 @@ public static class ImageMetadataService
         return focalLength35mm is > 0
             ? Strings.Format(nameof(Strings.MetadataFocalWithEquivalentFormat), text, focalLength35mm.Value)
             : text;
-    }
-
-    private static string? FormatGps(double? lat, double? lon)
-    {
-        if (lat is < -90 or > 90 || lon is < -180 or > 180)
-            return null;
-
-        return lat.HasValue && lon.HasValue
-            ? $"{lat.Value:0.000000}, {lon.Value:0.000000}"
-            : null;
     }
 
     private static void AppendExif31Rows(List<MetadataFact> rows, Exif31Metadata? metadata)
@@ -438,7 +428,13 @@ public sealed record PhotoMetadata(IReadOnlyList<MetadataFact> Rows)
     public GainMapInspection GainMap { get; init; } = GainMapInspection.Absent;
 }
 
-public sealed record MetadataFact(string Label, string Value);
+public sealed record MetadataFact(string Label, string Value)
+{
+    /// <summary>The place a coordinates row stands for, which its copy, map and strip buttons act on; null on other rows.</summary>
+    public PhotoLocation? Location { get; init; }
+
+    public bool HasLocation => Location is not null;
+}
 
 /// <summary>One value from the generation details. <paramref name="Value"/> is what the copy button copies.</summary>
 public sealed record GenerationFact(string Label, string Value, bool IsTruncated = false)

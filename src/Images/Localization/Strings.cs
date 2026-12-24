@@ -2141,6 +2141,11 @@ public static class Strings
     public static string MetadataGenerationTruncated => Get(nameof(MetadataGenerationTruncated));
     public static string MetadataGenerationCopyFormat => Get(nameof(MetadataGenerationCopyFormat));
     public static string MetadataGps => Get(nameof(MetadataGps));
+    public static string MetadataLocationCopy => Get(nameof(MetadataLocationCopy));
+    public static string MetadataLocationOpenMap => Get(nameof(MetadataLocationOpenMap));
+    public static string MetadataLocationOpenMapHint => Get(nameof(MetadataLocationOpenMapHint));
+    public static string MetadataLocationOpenMapFailed => Get(nameof(MetadataLocationOpenMapFailed));
+    public static string MetadataLocationStrip => Get(nameof(MetadataLocationStrip));
     public static string MetadataGainMap => Get(nameof(MetadataGainMap));
     public static string MetadataGainMapUltraHdr => Get(nameof(MetadataGainMapUltraHdr));
     public static string MetadataGainMapApple => Get(nameof(MetadataGainMapApple));

@@ -1068,6 +1068,58 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
+    public void CoordinatesRow_OpensOpenStreetMapOnlyWhenClicked_AndImagesRecordsNoRequest()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var photo = WriteGpsJpeg(temp.Path, "venice.jpg");
+            var opened = new List<string>();
+            using var viewModel = CreateViewModelWithFastPreview(temp, openShellTarget: opened.Add);
+
+            viewModel.OpenFile(photo);
+            PumpUntil(() => viewModel.PhotoMetadataRows.Any(row => row.HasLocation), timeoutSeconds: 10);
+            var row = Assert.Single(viewModel.PhotoMetadataRows, row => row.HasLocation);
+            Assert.Equal(Images.Localization.Strings.MetadataGps, row.Label);
+            Assert.Empty(opened);
+            Assert.True(viewModel.CopyPhotoLocationCommand.CanExecute(row));
+            Assert.All(viewModel.PhotoMetadataRows.Where(other => !other.HasLocation), other =>
+            {
+                Assert.False(viewModel.OpenPhotoLocationMapCommand.CanExecute(other));
+                Assert.False(viewModel.CopyPhotoLocationCommand.CanExecute(other));
+            });
+
+            viewModel.OpenPhotoLocationMapCommand.Execute(row);
+
+            Assert.Equal(["https://www.openstreetmap.org/?mlat=27.099722&mlon=-82.454167#map=15/27.099722/-82.454167"], opened);
+            Assert.DoesNotContain(NetworkEgressService.Entries.ToList(), entry => entry.Url.Contains("openstreetmap", StringComparison.OrdinalIgnoreCase));
+        });
+    }
+
+    [Fact]
+    public void StripLocation_BesideTheCoordinates_RemovesThemAndTheRowGoesAway()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var photo = WriteGpsJpeg(temp.Path, "venice.jpg");
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+            viewModel.OpenFile(photo);
+            PumpUntil(() => viewModel.PhotoMetadataRows.Any(row => row.HasLocation), timeoutSeconds: 10);
+            var row = viewModel.PhotoMetadataRows.Single(row => row.HasLocation);
+            Assert.True(viewModel.StripLocationCommand.CanExecute(row));
+
+            viewModel.StripLocationCommand.Execute(row);
+            PumpUntil(() => !viewModel.IsOperationBusy, timeoutSeconds: 30);
+            Assert.DoesNotContain(ImageMetadataService.Read(photo).Rows, fact => fact.Label == Images.Localization.Strings.MetadataGps);
+
+            // The picture reloads, and with it the rows.
+            PumpUntil(() => !viewModel.IsMetadataLoading && !viewModel.PhotoMetadataRows.Any(fact => fact.HasLocation), timeoutSeconds: 30);
+            Assert.DoesNotContain(viewModel.PhotoMetadataRows, fact => fact.Label == Images.Localization.Strings.MetadataPlace);
+        });
+    }
+
+    [Fact]
     public void DeleteCommand_EvenWithTheOldConfirmSettingOn_SendsAtOnceAndAdvances()
     {
         RunOnSta(() =>
@@ -2807,6 +2859,21 @@ public sealed class MainViewModelStateTests
 
     private static SettingsService CreateSettings(TestDirectory temp)
         => new(Path.Combine(temp.Path, "settings.db"));
+
+    // 27° 5' 59" N, 82° 27' 15" W: Venice, Florida.
+    private static string WriteGpsJpeg(string folder, string fileName)
+    {
+        var path = Path.Combine(folder, fileName);
+        using var image = new ImageMagick.MagickImage(ImageMagick.MagickColors.SteelBlue, 16, 16) { Format = ImageMagick.MagickFormat.Jpeg };
+        var exif = new ImageMagick.ExifProfile();
+        exif.SetValue(ImageMagick.ExifTag.GPSLatitude, [new ImageMagick.Rational(27, 1), new ImageMagick.Rational(5, 1), new ImageMagick.Rational(59, 1)]);
+        exif.SetValue(ImageMagick.ExifTag.GPSLatitudeRef, "N");
+        exif.SetValue(ImageMagick.ExifTag.GPSLongitude, [new ImageMagick.Rational(82, 1), new ImageMagick.Rational(27, 1), new ImageMagick.Rational(15, 1)]);
+        exif.SetValue(ImageMagick.ExifTag.GPSLongitudeRef, "W");
+        image.SetProfile(exif);
+        image.Write(path);
+        return path;
+    }
 
     private static string WritePng(string folder, string fileName)
     {

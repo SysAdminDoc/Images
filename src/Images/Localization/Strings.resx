@@ -7288,6 +7288,21 @@ Details written to:
   <data name="MetadataGps" xml:space="preserve">
     <value>GPS</value>
   </data>
+  <data name="MetadataLocationCopy" xml:space="preserve">
+    <value>Copy coordinates</value>
+  </data>
+  <data name="MetadataLocationOpenMap" xml:space="preserve">
+    <value>Open in OpenStreetMap</value>
+  </data>
+  <data name="MetadataLocationOpenMapHint" xml:space="preserve">
+    <value>Opens your browser at this place. Images itself sends nothing.</value>
+  </data>
+  <data name="MetadataLocationOpenMapFailed" xml:space="preserve">
+    <value>Images couldn't open your browser.</value>
+  </data>
+  <data name="MetadataLocationStrip" xml:space="preserve">
+    <value>Strip location</value>
+  </data>
   <data name="MetadataGainMap" xml:space="preserve">
     <value>HDR gain map</value>
   </data>

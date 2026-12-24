@@ -72,6 +72,29 @@ public sealed class MetadataEditServiceTests
     }
 
     [Fact]
+    public void StripMetadata_FilePath_RemovesExifThatHeldOnlyTheLocation()
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "phone.jpg");
+        using (var image = new MagickImage(MagickColors.Blue, 8, 8) { Format = MagickFormat.Jpeg })
+        {
+            var exif = new ExifProfile();
+            exif.SetValue(ExifTag.GPSLatitude, [new Rational(47, 1), new Rational(36, 1), new Rational(0, 1)]);
+            exif.SetValue(ExifTag.GPSLatitudeRef, "N");
+            exif.SetValue(ExifTag.GPSLongitude, [new Rational(122, 1), new Rational(19, 1), new Rational(0, 1)]);
+            exif.SetValue(ExifTag.GPSLongitudeRef, "W");
+            image.SetProfile(exif);
+            image.Write(path);
+        }
+
+        Assert.Equal(4, MetadataEditService.StripMetadata(path, MetadataStripCategory.Gps).RemovedCount);
+
+        using var reloaded = new MagickImage(path);
+        Assert.Empty(reloaded.GetExifProfile()?.Values.Where(value => value.Tag.ToString().StartsWith("GPS", StringComparison.Ordinal)) ?? []);
+        Assert.Equal(0, MetadataEditService.PreviewStrip(path, MetadataStripCategory.Gps).RemovedCount);
+    }
+
+    [Fact]
     public void StripMetadata_GpsCategory_RemovesXmpLocationButKeepsRating()
     {
         using var image = CreateImageWithExif();

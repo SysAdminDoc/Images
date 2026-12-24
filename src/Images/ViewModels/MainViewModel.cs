@@ -286,6 +286,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         RevealCommand = new RelayCommand(RevealInExplorer, () => HasImage);
         CopyPathCommand = new RelayCommand(CopyPath, () => HasImage);
         CopyGenerationFactCommand = new RelayCommand(fact => CopyGenerationFact(fact as GenerationFact));
+        CopyPhotoLocationCommand = new RelayCommand(fact => CopyPhotoLocation(fact as MetadataFact), fact => fact is MetadataFact { HasLocation: true });
+        OpenPhotoLocationMapCommand = new RelayCommand(fact => OpenPhotoLocationMap(fact as MetadataFact), fact => fact is MetadataFact { HasLocation: true });
         CopyImageCommand = new RelayCommand(CopyCurrentImage, () => CanUseDisplayImageCommands);
         CopyImageAndPathCommand = new RelayCommand(CopyCurrentImageAndPath, () => CanUseDisplayImageCommands && HasImage);
         CopyToFolderCommand = new AsyncRelayCommand(p => TransferCurrentImageAsync(ImageFileTransferMode.Copy, p as string), _ => CanUseImageCommands);
@@ -4517,6 +4519,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand RevealCommand { get; }
     public ICommand CopyPathCommand { get; }
     public ICommand CopyGenerationFactCommand { get; }
+    public ICommand CopyPhotoLocationCommand { get; }
+    public ICommand OpenPhotoLocationMapCommand { get; }
     public ICommand CopyImageCommand { get; }
     public ICommand CopyImageAndPathCommand { get; }
     public ICommand CopyToFolderCommand { get; }
@@ -8002,6 +8006,21 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (fact is null) return;
         try { ClipboardService.SetText(fact.Value); Toast(Strings.Format(nameof(Strings.MainToastCopiedValueFormat), fact.Label)); }
         catch (Exception ex) { ReportOperationFailure(ex, "Copy generation details", Strings.MainSecondaryCopyFailed); }
+    }
+
+    private void CopyPhotoLocation(MetadataFact? fact)
+    {
+        if (fact?.Location is not { } location) return;
+        try { ClipboardService.SetText(location.CopyText); Toast(Strings.Format(nameof(Strings.MainToastCopiedValueFormat), fact.Label)); }
+        catch (Exception ex) { ReportOperationFailure(ex, "Copy coordinates", Strings.MainSecondaryCopyFailed); }
+    }
+
+    // The browser fetches the map, so Images itself makes no request and the egress log stays empty.
+    private void OpenPhotoLocationMap(MetadataFact? fact)
+    {
+        if (fact?.Location is not { } location) return;
+        try { _openShellTarget(location.MapUrl); }
+        catch (Exception ex) { ReportOperationFailure(ex, "Open the map", Strings.MetadataLocationOpenMapFailed); }
     }
 
     private void CopyCurrentImage()

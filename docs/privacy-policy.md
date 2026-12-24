@@ -33,6 +33,12 @@ An export action is a program you copied into `%LOCALAPPDATA%\Images\plugins\` y
 
 A script action is a C# file (`.csx`) in `%LOCALAPPDATA%\Images\scripts\`, copied in by you or by **Add samples** in Settings, and it stays off until you turn it on there. It runs as a step of a macro, in `Images.ScriptHost.exe`, a separate program that ships with Images. Once on, a script runs with your rights at your normal integrity level: Images doesn't lower it the way it lowers the thumbnail decoder, and it doesn't keep it off the network. Images saves what a script makes as a copy and never over the original, but the script itself can read and change any file you can and can use the network. Images sends nothing on its behalf. Turning it on records the SHA-256 of the file, and a change to the file turns it off again. See "Script actions" under "Plugin Boundary" in `docs/integration-policy.md`.
 
+### Map link beside a photo's coordinates
+
+- **What it does**: "Open in OpenStreetMap" hands `https://www.openstreetmap.org/?mlat=<lat>&mlon=<lon>#map=15/<lat>/<lon>` to your default browser.
+- **When**: only when you click it. Showing the coordinates, copying them and stripping them never open anything.
+- **What is sent**: your browser loads the page, so openstreetmap.org sees that place and whatever your browser normally sends. Images itself makes no request and adds nothing to `network-egress.jsonl`.
+
 ### Installer OCR task
 
 The installer has one optional task that uses the internet: **Download Windows OCR language data from Windows Update**. It's unticked, so a default install makes no network request. When you tick it, setup asks Windows (`Add-WindowsCapability`) for the OCR languages matching your display language and your regional format, plus US English. A language that is already installed is checked on this PC only, with no request to Windows Update; Windows downloads the others from Windows Update. A silent install runs the step only when you pass `/TASKS` or `/MERGETASKS` naming `windowsocr`, and an upgrade never ticks the box for you. Setup stops waiting after 15 minutes. If the download fails or runs out of time, setup still finishes, and the reason goes in `Images-OCR-capability.log` in the install folder. Uninstalling removes that log.

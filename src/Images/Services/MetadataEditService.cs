@@ -266,7 +266,11 @@ public static class MetadataEditService
                 removedNames.AddRange(tagsToRemove.Select(t => t.ToString()));
                 foreach (var tag in tagsToRemove)
                     exif.RemoveValue(tag);
-                image.SetProfile(exif);
+                // Setting an EXIF profile with nothing left in it keeps the old one, location and all.
+                if (exif.Values.Any())
+                    image.SetProfile(exif);
+                else
+                    image.RemoveProfile(exif.Name);
 
                 // The TIFF reader keeps the description a second time, and the writer would use it.
                 if (tagsToRemove.Contains(ExifTag.ImageDescription))
