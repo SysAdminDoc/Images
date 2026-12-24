@@ -26,6 +26,31 @@ public sealed class DecodeHostTests
         Assert.Equal(expected, decoded.Bgra);
     }
 
+    // The app host alone can't start: the SDK copies it, its deps and runtimeconfig beside a project
+    // that references the host without its assembly, and every thumbnail then failed.
+    [Theory]
+    [InlineData("Images.DecodeHost.exe")]
+    [InlineData("Images.DecodeHost.exe", "Images.DecodeHost.deps.json", "Images.DecodeHost.runtimeconfig.json")]
+    [InlineData("Images.DecodeHost.exe", "Images.DecodeHost.dll", "Images.DecodeHost.deps.json")]
+    public void FindHost_IgnoresACopyThatCannotStart(params string[] files)
+    {
+        using var temp = TestDirectory.Create();
+        foreach (var file in files)
+            File.WriteAllBytes(Path.Combine(temp.Path, file), [0]);
+
+        Assert.Null(DecodeHostPool.FindHost(temp.Path));
+    }
+
+    [Fact]
+    public void FindHost_UsesACompleteCopy()
+    {
+        using var temp = TestDirectory.Create();
+        foreach (var file in new[] { "Images.DecodeHost.exe", "Images.DecodeHost.dll", "Images.DecodeHost.runtimeconfig.json" })
+            File.WriteAllBytes(Path.Combine(temp.Path, file), [0]);
+
+        Assert.Equal(Path.Combine(temp.Path, DecodeHostPool.HostFileName), DecodeHostPool.FindHost(temp.Path));
+    }
+
     [Fact]
     public void Child_RunsAtLowIntegrity_AndEndsWithThePool()
     {

@@ -103,12 +103,20 @@ public sealed class DecodeHostPool : IDisposable
     }
 
     private static DecodeHostPool? CreateDefault()
-    {
-        var path = Path.Combine(AppContext.BaseDirectory, HostFileName);
-        if (File.Exists(path))
-            return new DecodeHostPool(path);
+        => FindHost(AppContext.BaseDirectory) is { } path ? new DecodeHostPool(path) : null;
 
-        Log.For<DecodeHostPool>().LogWarning("{Host} is missing, so thumbnails decode inside the viewer.", HostFileName);
+    // The app host starts nothing without its assembly and runtimeconfig. A copy without them failed
+    // every thumbnail, so it counts as missing and thumbnails decode inside the viewer.
+    internal static string? FindHost(string directory)
+    {
+        var path = Path.Combine(directory, HostFileName);
+        var stem = Path.GetFileNameWithoutExtension(HostFileName);
+        var missing = new[] { HostFileName, stem + ".dll", stem + ".runtimeconfig.json" }
+            .FirstOrDefault(file => !File.Exists(Path.Combine(directory, file)));
+        if (missing is null)
+            return path;
+
+        Log.For<DecodeHostPool>().LogWarning("{File} is missing, so thumbnails decode inside the viewer.", missing);
         return null;
     }
 
