@@ -116,7 +116,7 @@ public sealed class ThumbnailCache
         // ImageMagick reads files it hasn't been asked to open, so it reads them in a child process
         // that can be stopped. Without Images.DecodeHost.exe beside the app it reads them here.
         _readFirstFrame = readFirstFrame ?? (hostPool is null
-            ? ReadFirstFrameForThumbnail
+            ? path => ReadFirstFrameForThumbnail(path, thumbSize)
             : path => ReadFirstFrameInHost(hostPool, path, thumbSize));
         _decodeWithWindows = decodeWithWindows ?? ImageLoader.TryLoadWicPreview;
     }
@@ -294,8 +294,12 @@ public sealed class ThumbnailCache
         }
     }
 
-    private static MagickImage ReadFirstFrameForThumbnail(string sourcePath)
+    private static MagickImage ReadFirstFrameForThumbnail(string sourcePath, int thumbSize)
     {
+        // A RAW file's own preview is enough for a tile and skips decoding tens of megapixels.
+        if (RawEmbeddedPreview.TryRead(sourcePath, thumbSize) is { } preview)
+            return preview;
+
         var settings = new MagickReadSettings
         {
             FrameIndex = 0,

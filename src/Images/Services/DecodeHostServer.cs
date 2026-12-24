@@ -56,6 +56,13 @@ public static class DecodeHostServer
     /// <summary>Reads one frame the way a thumbnail has always read it, then shrinks it to the size asked for.</summary>
     internal static (int Width, int Height, byte[] Pixels) Decode(DecodeHostRequest request)
     {
+        // A RAW file's own preview is enough for a thumbnail and skips decoding the sensor data.
+        if (request.Frame == 0 && RawEmbeddedPreview.TryRead(request.Path, request.MaxSize) is { } preview)
+        {
+            using (preview)
+                return Shrink(preview, request.MaxSize);
+        }
+
         var settings = new MagickReadSettings
         {
             FrameIndex = (uint)request.Frame,
@@ -67,8 +74,12 @@ public static class DecodeHostServer
         if (frames.Count == 0)
             throw new InvalidOperationException("No frame was decoded.");
 
-        var image = frames[0];
-        image.Resize(new MagickGeometry((uint)request.MaxSize, (uint)request.MaxSize) { Greater = true });
+        return Shrink((MagickImage)frames[0], request.MaxSize);
+    }
+
+    private static (int Width, int Height, byte[] Pixels) Shrink(MagickImage image, int maxSize)
+    {
+        image.Resize(new MagickGeometry((uint)maxSize, (uint)maxSize) { Greater = true });
         // Pixels go out as red, green and blue, so CMYK, Lab and the like are converted the way the
         // WebP thumbnail encoder converts them. RGB and gray are sent as they are, as it leaves them.
         if (image.ColorSpace is not (ColorSpace.sRGB or ColorSpace.RGB or ColorSpace.scRGB or ColorSpace.Gray or

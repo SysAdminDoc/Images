@@ -6,6 +6,28 @@ namespace Images.Tests;
 
 public sealed class ThumbnailCacheTests
 {
+    // V140-57: a RAW file's preview is turned the way the RAW says when the preview carries no turn
+    // of its own, is decoded only as large as the tile needs, and is used only when it covers it.
+    [Fact]
+    public void RawPreview_IsTurnedUprightAndOnlyUsedWhenItCoversTheTile()
+    {
+        byte[] jpeg;
+        using (var wide = new MagickImage(MagickColors.Gray, 2400, 1600))
+            jpeg = wide.ToByteArray(MagickFormat.Jpeg);
+
+        using (var turned = RawEmbeddedPreview.FromJpeg(jpeg, Orientation.RightTop, 256))
+        {
+            Assert.NotNull(turned);
+            Assert.True(turned.Height > turned.Width);
+            Assert.InRange(turned.Height, 256u, 1200u);
+        }
+
+        using (var upright = RawEmbeddedPreview.FromJpeg(jpeg, Orientation.TopLeft, 256))
+            Assert.True(upright!.Width > upright.Height);
+
+        Assert.Null(RawEmbeddedPreview.FromJpeg(jpeg, Orientation.TopLeft, 3000));
+    }
+
     [Fact]
     public void SharedMagickRead_DoesNotBlockSourceDeletion()
     {
