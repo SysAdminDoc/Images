@@ -6,6 +6,18 @@ namespace Images.Tests;
 public sealed class JpegTranRuntimeTests
 {
     [Fact]
+    public void ReleaseDiagnostics_ExpectsTheJpegTranThatTheBundleScriptStages()
+    {
+        var scripts = Path.Combine(ExportEncoderRuntimeTests.RepositoryRoot(), "scripts");
+        var pinned = DefaultSha256(File.ReadAllText(Path.Combine(scripts, "Prepare-JpegTranBundle.ps1")));
+
+        Assert.Equal(pinned, DefaultSha256(File.ReadAllText(Path.Combine(scripts, "Test-ReleaseDiagnostics.ps1"))));
+    }
+
+    private static string DefaultSha256(string script)
+        => System.Text.RegularExpressions.Regex.Match(script, @"\$ExpectedJpegTranSha256 = ""([0-9a-f]{64})""").Groups[1].Value;
+
+    [Fact]
     public void Inspect_WhenRuntimeMissing_DoesNotSearchPath()
     {
         using var temp = TestDirectory.Create();

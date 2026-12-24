@@ -3,7 +3,7 @@ param(
     [string] $PortableDir,
     [string] $InstalledDir,
     [string] $LogDir = (Join-Path (Get-Location) "release-diagnostics"),
-    [string] $ExpectedJpegTranSha256 = "2000c205ed99fe2409e42a6cb87c19d88e33e516d5d40ff11bb19b7830e3ee33",
+    [string] $ExpectedJpegTranSha256 = "2e096e7606b0d66f5ca520e20e136d778f747e17bcdddedf6518ac44a59d2eca",
     [string] $PinsPath = "",
     [switch] $RequireGhostscript,
     [switch] $RequireJpegTran,
