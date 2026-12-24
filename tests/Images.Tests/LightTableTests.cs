@@ -1,0 +1,113 @@
+using System.Threading;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Images.Controls;
+using Images.Services;
+
+namespace Images.Tests;
+
+public sealed class LightTableTests
+{
+    [Fact]
+    public void Set_StartsWithFourFromTheOpenPhoto_AndStaysBetweenTwoAndEight()
+    {
+        var folder = Enumerable.Range(1, 12).Select(i => $@"C:\shoot\IMG_{i:0000}.jpg").ToList();
+        folder.Insert(3, @"C:\shoot\comic.cbz");
+
+        var set = new LightTableSet(folder, 1);
+
+        Assert.Equal(new[] { @"C:\shoot\IMG_0002.jpg", @"C:\shoot\IMG_0003.jpg", @"C:\shoot\IMG_0004.jpg", @"C:\shoot\IMG_0005.jpg" }, set.Paths);
+        while (set.AddNext())
+        {
+        }
+
+        Assert.Equal(LightTableSet.MaximumTiles, set.Paths.Count);
+        Assert.False(set.CanAdd);
+        foreach (var path in set.Paths.Skip(2).ToArray())
+            Assert.True(set.Remove(path));
+        Assert.False(set.Remove(set.Paths[0]));
+        Assert.Equal(LightTableSet.MinimumTiles, set.Paths.Count);
+    }
+
+    [Theory]
+    [InlineData(2, 2)]
+    [InlineData(3, 2)]
+    [InlineData(4, 2)]
+    [InlineData(5, 3)]
+    [InlineData(6, 3)]
+    [InlineData(8, 4)]
+    public void ColumnsFor_LaysOutTwoUpToFourByTwo(int count, int columns)
+        => Assert.Equal(columns, LightTableSet.ColumnsFor(count));
+
+    [Fact]
+    public void Window_LinksZoomAndPanUntilUnlinked()
+    {
+        RunOnSta(() =>
+        {
+            var files = new[] { @"C:\shoot\a.jpg", @"C:\shoot\b.jpg", @"C:\shoot\c.jpg" };
+            var window = new LightTableWindow(files, 0, _ => MakeBitmap());
+            try
+            {
+                var canvases = window.Canvases;
+                Assert.Equal(3, canvases.Count);
+
+                canvases[0].SetViewState(new ZoomPanViewState(2.5, 40, -12));
+                Assert.All(canvases, canvas => Assert.Equal(new ZoomPanViewState(2.5, 40, -12), canvas.GetViewState()));
+
+                window.LinkCheckBox.IsChecked = false;
+                canvases[1].SetViewState(new ZoomPanViewState(4, 0, 0));
+                Assert.Equal(2.5, canvases[0].GetViewState().Scale, precision: 6);
+
+                window.LinkCheckBox.IsChecked = true;
+                Assert.All(canvases, canvas => Assert.Equal(2.5, canvas.GetViewState().Scale, precision: 6));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    private static BitmapSource MakeBitmap()
+    {
+        var bitmap = BitmapSource.Create(4, 4, 96, 96, PixelFormats.Bgra32, null, new byte[4 * 4 * 4], 16);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    private static void RunOnSta(Action action)
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var createdApplication = Application.Current is null;
+                var application = Application.Current ?? new Application
+                {
+                    ShutdownMode = ShutdownMode.OnExplicitShutdown
+                };
+
+                application.Resources.MergedDictionaries.Clear();
+                application.Resources.MergedDictionaries.Add(
+                    (ResourceDictionary)Application.LoadComponent(
+                        new Uri("/Images;component/Themes/DarkTheme.xaml", UriKind.Relative)));
+
+                action();
+
+                if (createdApplication)
+                    application.Shutdown();
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (failure is not null)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+}

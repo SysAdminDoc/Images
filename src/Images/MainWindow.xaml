@@ -222,6 +222,7 @@
                             <MenuItem Header="{Binding CompareModeText}" Command="{Binding StartCompareCommand}" InputGestureText="{Binding ShortcutTexts[compare]}" />
                             <MenuItem Header="{loc:Loc MainUiCompareWith}" Command="{Binding CompareWithCommand}" InputGestureText="{Binding ShortcutTexts[compare-with]}" AutomationProperties.AutomationId="ViewportContextMenuCompareWith" />
                             <MenuItem Header="{loc:Loc MainUiExitCompare}" Command="{Binding ExitCompareCommand}" InputGestureText="Esc" />
+                            <MenuItem Header="{loc:Loc MainUiOpenLightTable}" Command="{Binding OpenLightTableCommand}" />
                         </MenuItem>
                         <MenuItem Header="{loc:Loc AboutViewUpdate}">
                             <MenuItem.Icon>

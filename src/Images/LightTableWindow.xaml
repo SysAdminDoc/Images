@@ -1,0 +1,65 @@
+<Window x:Class="Images.LightTableWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:Images.Localization"
+        Title="{x:Static loc:Strings.LightTableWindowTitle}"
+        Width="1280"
+        Height="820"
+        MinWidth="720"
+        MinHeight="480"
+        WindowStartupLocation="CenterOwner"
+        KeyDown="Window_KeyDown">
+    <Grid Background="{DynamicResource BaseBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0"
+                Style="{StaticResource ToolWindowHeader}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{x:Static loc:Strings.LightTableHeading}" Style="{StaticResource Text.Title}" />
+                    <TextBlock x:Name="StatusText"
+                               Style="{StaticResource Text.Caption}"
+                               Margin="0,3,0,0" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <CheckBox x:Name="LinkCheckBox"
+                              Content="{x:Static loc:Strings.LightTableLink}"
+                              IsChecked="True"
+                              VerticalAlignment="Center"
+                              Checked="LinkCheckBox_Checked"
+                              AutomationProperties.Name="{x:Static loc:Strings.LightTableLink}" />
+                    <Button x:Name="FitAllButton"
+                            Style="{StaticResource ChromeButton}"
+                            Margin="14,0,0,0"
+                            Click="FitAllButton_Click"
+                            AutomationProperties.Name="{x:Static loc:Strings.LightTableFitAll}">
+                        <TextBlock Text="{x:Static loc:Strings.LightTableFitAll}" />
+                    </Button>
+                    <Button x:Name="AddNextButton"
+                            Style="{StaticResource PrimaryButton}"
+                            Margin="8,0,0,0"
+                            Click="AddNextButton_Click"
+                            AutomationProperties.Name="{x:Static loc:Strings.LightTableAddNext}">
+                        <TextBlock Text="{x:Static loc:Strings.LightTableAddNext}" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <UniformGrid x:Name="TileGrid"
+                     Grid.Row="1"
+                     Margin="8"
+                     AutomationProperties.Name="{x:Static loc:Strings.LightTableHeading}" />
+    </Grid>
+</Window>

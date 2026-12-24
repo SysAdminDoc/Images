@@ -2442,6 +2442,45 @@ Details written to:
   <data name="MacroUndoRenamesFormat" xml:space="preserve">
     <value>[!!!!!!!!!!! Undo complete: {0} renamed back, {1} failed. !!!!!!!!!!!]</value>
   </data>
+  <data name="LightTableWindowTitle" xml:space="preserve">
+    <value>[!!! Light Table !!!]</value>
+  </data>
+  <data name="LightTableHeading" xml:space="preserve">
+    <value>[!!! Light Table !!!]</value>
+  </data>
+  <data name="LightTableStatusFormat" xml:space="preserve">
+    <value>[!!!!!! {0} photos side by side !!!!!!]</value>
+  </data>
+  <data name="LightTableLink" xml:space="preserve">
+    <value>[!!!!! Link zoom and pan !!!!!]</value>
+  </data>
+  <data name="LightTableFitAll" xml:space="preserve">
+    <value>[!! Fit all !!]</value>
+  </data>
+  <data name="LightTableAddNext" xml:space="preserve">
+    <value>[!!!! Add next photo !!!!]</value>
+  </data>
+  <data name="LightTableRemove" xml:space="preserve">
+    <value>[!! Remove !!]</value>
+  </data>
+  <data name="LightTableRemoveFormat" xml:space="preserve">
+    <value>[!!!!!!!! Remove {0} from the Light Table !!!!!!!!]</value>
+  </data>
+  <data name="LightTableLoading" xml:space="preserve">
+    <value>[!! Loading !!]</value>
+  </data>
+  <data name="LightTableCouldNotOpen" xml:space="preserve">
+    <value>[!!!!!! Couldn't open this file. !!!!!!]</value>
+  </data>
+  <data name="CommandPalette_LightTable" xml:space="preserve">
+    <value>[!!! Light Table !!!]</value>
+  </data>
+  <data name="MainUiOpenLightTable" xml:space="preserve">
+    <value>[!!!!! Open in Light Table !!!!!]</value>
+  </data>
+  <data name="MainToastLightTableNeedsTwo" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The Light Table needs at least two photos in this folder. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MacroAddedActionFormat" xml:space="preserve">
     <value>[!!!!! Added {0} action. !!!!!]</value>
   </data>

@@ -292,6 +292,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ToggleOverlayModeCommand = new RelayCommand(() => IsPinnedOverlayMode = !IsPinnedOverlayMode, () => CanUseOverlayMode || IsPinnedOverlayMode);
         ExitOverlayModeCommand = new RelayCommand(ExitOverlayMode, () => IsPinnedOverlayMode);
         OpenReferenceBoardCommand = new RelayCommand(OpenReferenceBoard);
+        OpenLightTableCommand = new RelayCommand(OpenLightTable, () => CanOpenLightTable);
         OpenDuplicateCleanupCommand = new RelayCommand(OpenDuplicateCleanup);
         OpenFileHealthScanCommand = new RelayCommand(OpenFileHealthScan);
         OpenRecoveryCenterCommand = new RelayCommand(OpenRecoveryCenter);
@@ -1448,6 +1449,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
             // Tools
             PaletteCommand(CommandIds.ReferenceBoard, OpenReferenceBoardCommand, priority: 80, category: advancedTools, searchText: "advanced tool board canvas moodboard references"),
+            new() { Name = Strings.CommandPalette_LightTable, Category = advancedTools, Command = OpenLightTableCommand },
             PaletteCommand(CommandIds.DuplicateCleanup, OpenDuplicateCleanupCommand, priority: 80, category: advancedTools, searchText: "advanced tool duplicates similar cleanup declutter"),
             PaletteCommand(CommandIds.FileHealthScan, OpenFileHealthScanCommand, priority: 80, category: advancedTools, searchText: "advanced tool corrupt extension health audit"),
             new() { Name = Strings.CommandPalette_RecoveryCenter, Category = advancedTools, Priority = 80, SearchText = "restore undo recycle quarantine writeback rollback", Command = OpenRecoveryCenterCommand },
@@ -4200,6 +4202,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand ToggleOverlayModeCommand { get; }
     public ICommand ExitOverlayModeCommand { get; }
     public ICommand OpenReferenceBoardCommand { get; }
+    public ICommand OpenLightTableCommand { get; }
+
+    public bool CanOpenLightTable => HasImage && _nav.Count >= LightTableSet.MinimumTiles && _nav.CurrentIndex >= 0 && !IsPeekMode;
     public ICommand OpenDuplicateCleanupCommand { get; }
     public ICommand OpenFileHealthScanCommand { get; }
     public ICommand OpenRecoveryCenterCommand { get; }
@@ -7788,6 +7793,22 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             board.AddFiles([CurrentPath]);
 
         board.Show();
+    }
+
+    private void OpenLightTable()
+    {
+        var files = _nav.Files.ToArray();
+        if (new LightTableSet(files, _nav.CurrentIndex).Paths.Count < LightTableSet.MinimumTiles)
+        {
+            Toast(Strings.MainToastLightTableNeedsTwo);
+            return;
+        }
+
+        var table = new Images.LightTableWindow(files, _nav.CurrentIndex)
+        {
+            Owner = TryGetApplicationMainWindow()
+        };
+        table.Show();
     }
 
     private void OpenDuplicateCleanup()
