@@ -161,6 +161,11 @@ public static class Strings
     public static string ModelManagerSourceButton => Get(nameof(ModelManagerSourceButton));
     public static string ModelManagerDeleteLocalAutomationName => Get(nameof(ModelManagerDeleteLocalAutomationName));
     public static string ModelManagerDeleteLocal => Get(nameof(ModelManagerDeleteLocal));
+    public static string ModelManagerLeftoversSection => Get(nameof(ModelManagerLeftoversSection));
+    public static string ModelManagerLeftoversHint => Get(nameof(ModelManagerLeftoversHint));
+    public static string ModelManagerDeleteLeftover => Get(nameof(ModelManagerDeleteLeftover));
+    public static string ModelManagerDeleteLeftoverAutomationNameFormat => Get(nameof(ModelManagerDeleteLeftoverAutomationNameFormat));
+    public static string ModelManagerLeftoversAutomationName => Get(nameof(ModelManagerLeftoversAutomationName));
     public static string ModelManagerPurposeLabel => Get(nameof(ModelManagerPurposeLabel));
     public static string ModelManagerLicenseLabel => Get(nameof(ModelManagerLicenseLabel));
     public static string ModelManagerRuntimeLabel => Get(nameof(ModelManagerRuntimeLabel));
@@ -1883,6 +1888,8 @@ public static class Strings
     public static string ModelRegistrySummaryFormat => Get(nameof(ModelRegistrySummaryFormat));
     public static string ModelReimportAction => Get(nameof(ModelReimportAction));
     public static string ModelRemovedFormat => Get(nameof(ModelRemovedFormat));
+    public static string ModelLeftoverRemovedFormat => Get(nameof(ModelLeftoverRemovedFormat));
+    public static string ModelLeftoverNotListed => Get(nameof(ModelLeftoverNotListed));
     public static string ModelRuntimeActiveProvider => Get(nameof(ModelRuntimeActiveProvider));
     public static string ModelRuntimeActiveProviderOnnxFormat => Get(nameof(ModelRuntimeActiveProviderOnnxFormat));
     public static string ModelRuntimeActiveProviderWindowsMlFormat => Get(nameof(ModelRuntimeActiveProviderWindowsMlFormat));

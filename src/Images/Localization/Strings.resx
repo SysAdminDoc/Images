@@ -981,6 +981,21 @@ Details written to:
   <data name="ModelManagerDeleteLocal" xml:space="preserve">
     <value>Delete local</value>
   </data>
+  <data name="ModelManagerLeftoversSection" xml:space="preserve">
+    <value>Files no current model uses</value>
+  </data>
+  <data name="ModelManagerLeftoversHint" xml:space="preserve">
+    <value>Left behind by models Images no longer offers. Delete them to free the space.</value>
+  </data>
+  <data name="ModelManagerDeleteLeftover" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="ModelManagerDeleteLeftoverAutomationNameFormat" xml:space="preserve">
+    <value>Delete {0} from the models folder</value>
+  </data>
+  <data name="ModelManagerLeftoversAutomationName" xml:space="preserve">
+    <value>Files in the models folder that no current model uses</value>
+  </data>
   <data name="ModelManagerPurposeLabel" xml:space="preserve">
     <value>Purpose</value>
   </data>
@@ -6874,6 +6889,12 @@ Details written to:
   </data>
   <data name="ModelRemovedFormat" xml:space="preserve">
     <value>{0} removed from local model storage.</value>
+  </data>
+  <data name="ModelLeftoverRemovedFormat" xml:space="preserve">
+    <value>{0} ({1}) removed from the models folder.</value>
+  </data>
+  <data name="ModelLeftoverNotListed" xml:space="preserve">
+    <value>That item is no longer in the models folder, or a current model uses it.</value>
   </data>
   <data name="ModelRuntimeActiveProvider" xml:space="preserve">
     <value>Active provider</value>

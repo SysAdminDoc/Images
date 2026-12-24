@@ -103,6 +103,14 @@ public sealed record LocalModelManagerSnapshot(
     public string RegistrySummary => Strings.Format(nameof(Strings.ModelRegistrySummaryFormat), ReadyCount, TotalCount);
 }
 
+/// <summary>A file or folder in the models folder that no current model uses, such as the files of a retired model.</summary>
+public sealed record LocalModelLeftover(string RelativePath, string FullPath, long SizeBytes)
+{
+    public string SizeText => ModelManagerService.FormatBytes(SizeBytes);
+
+    public string DeleteAutomationName => Strings.Format(nameof(Strings.ModelManagerDeleteLeftoverAutomationNameFormat), RelativePath);
+}
+
 public sealed record LocalModelImportResult(
     LocalModelImportStatus Status,
     LocalModelStatus? Model,
@@ -480,6 +488,112 @@ public sealed class ModelManagerService
     }
 
     public string? GetModelRoot() => TryGetModelRoot();
+
+    /// <summary>
+    /// Lists what sits in the models folder but belongs to no current model: a storage group
+    /// folder no model uses (the retired LaMa repair models lived in <c>inpaint</c>), a model folder
+    /// inside a current group, or a loose file. Links are listed but never followed.
+    /// </summary>
+    public IReadOnlyList<LocalModelLeftover> GetLeftoverFiles()
+    {
+        var root = TryGetModelRoot();
+        if (string.IsNullOrWhiteSpace(root))
+            return [];
+
+        try
+        {
+            if (!Directory.Exists(root))
+                return [];
+
+            var groups = _definitions
+                .GroupBy(definition => SafePathSegment(definition.StorageGroup), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.Select(definition => definition.Id).ToHashSet(StringComparer.OrdinalIgnoreCase),
+                    StringComparer.OrdinalIgnoreCase);
+
+            var leftovers = new List<LocalModelLeftover>();
+            foreach (var entry in new DirectoryInfo(root).EnumerateFileSystemInfos())
+            {
+                if (entry is DirectoryInfo directory
+                    && !directory.Attributes.HasFlag(FileAttributes.ReparsePoint)
+                    && groups.TryGetValue(directory.Name, out var modelIds))
+                {
+                    foreach (var child in directory.EnumerateFileSystemInfos())
+                    {
+                        if (child is DirectoryInfo && modelIds.Contains(child.Name))
+                            continue;
+
+                        leftovers.Add(Leftover(root, child));
+                    }
+
+                    continue;
+                }
+
+                leftovers.Add(Leftover(root, entry));
+            }
+
+            return leftovers
+                .OrderBy(item => item.RelativePath, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// Deletes one entry that <see cref="GetLeftoverFiles"/> lists. Anything else, a current
+    /// model's folder or a path outside the models folder included, is refused.
+    /// </summary>
+    public bool DeleteLeftoverFile(string relativePath, out string message)
+    {
+        var leftover = GetLeftoverFiles()
+            .FirstOrDefault(item => item.RelativePath.Equals(relativePath, StringComparison.OrdinalIgnoreCase));
+        if (leftover is null)
+        {
+            message = Strings.ModelLeftoverNotListed;
+            return false;
+        }
+
+        try
+        {
+            var info = new FileInfo(leftover.FullPath);
+            if (info.Attributes.HasFlag(FileAttributes.Directory))
+                Directory.Delete(leftover.FullPath, recursive: !info.Attributes.HasFlag(FileAttributes.ReparsePoint));
+            else
+                File.Delete(leftover.FullPath);
+
+            message = Strings.Format(nameof(Strings.ModelLeftoverRemovedFormat), leftover.RelativePath, leftover.SizeText);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
+        {
+            message = Strings.Format(nameof(Strings.ModelDeleteFailedFormat), ex.Message);
+            return false;
+        }
+    }
+
+    private static LocalModelLeftover Leftover(string root, FileSystemInfo entry)
+        => new(Path.GetRelativePath(root, entry.FullName), entry.FullName, SizeOf(entry));
+
+    private static long SizeOf(FileSystemInfo entry)
+    {
+        if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            return 0;
+
+        if (entry is FileInfo file)
+            return file.Length;
+
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = true,
+            AttributesToSkip = FileAttributes.ReparsePoint
+        };
+        return ((DirectoryInfo)entry).EnumerateFiles("*", options).Sum(file => file.Length);
+    }
 
     public ModelValidationResult ValidateClipPipeline()
     {

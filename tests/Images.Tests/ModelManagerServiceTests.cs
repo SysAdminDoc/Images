@@ -308,6 +308,77 @@ public sealed class ModelManagerServiceTests
     }
 
     [Fact]
+    public void GetLeftoverFiles_ListsWhatNoCurrentModelUsesWithItsSize()
+    {
+        using var temp = TestDirectory.Create();
+        var service = CreateService(temp.Path, TestDefinition(expectedSha256: new string('0', 64)));
+        WriteBytes(temp.Path, @"inpaint\opencv-lama\model.onnx", 10);
+        WriteBytes(temp.Path, @"inpaint\opencv-lama\model-manifest.json", 4);
+        WriteBytes(temp.Path, @"inpaint\big-lama\model.onnx", 6);
+        WriteBytes(temp.Path, @"test\old-model\model.onnx", 7);
+        WriteBytes(temp.Path, @"test\test-model\model.onnx", 9);
+        WriteBytes(temp.Path, "stray.bin", 3);
+
+        var leftovers = service.GetLeftoverFiles();
+
+        Assert.Equal(
+            ["inpaint", "stray.bin", Path.Combine("test", "old-model")],
+            leftovers.Select(item => item.RelativePath).ToArray());
+        Assert.Equal([20L, 3L, 7L], leftovers.Select(item => item.SizeBytes).ToArray());
+        Assert.Equal(ModelManagerService.FormatBytes(20), leftovers[0].SizeText);
+    }
+
+    [Fact]
+    public void GetLeftoverFiles_WhenTheFolderIsMissing_ReturnsNothing()
+    {
+        using var temp = TestDirectory.Create();
+        var service = CreateService(Path.Combine(temp.Path, "absent"), TestDefinition(expectedSha256: new string('0', 64)));
+
+        Assert.Empty(service.GetLeftoverFiles());
+    }
+
+    [Fact]
+    public void DeleteLeftoverFile_RemovesOnlyAListedLeftover()
+    {
+        using var temp = TestDirectory.Create();
+        var root = Path.Combine(temp.Path, "models");
+        var service = CreateService(root, TestDefinition(expectedSha256: new string('0', 64)));
+        WriteBytes(root, @"inpaint\opencv-lama\model.onnx", 10);
+        WriteBytes(root, @"test\test-model\model.onnx", 9);
+        WriteBytes(temp.Path, @"outside\keep.bin", 2);
+
+        Assert.True(service.DeleteLeftoverFile("inpaint", out var message), message);
+        Assert.False(Directory.Exists(Path.Combine(root, "inpaint")));
+        Assert.Empty(service.GetLeftoverFiles());
+
+        Assert.False(service.DeleteLeftoverFile(Path.Combine("test", "test-model"), out _));
+        Assert.True(File.Exists(Path.Combine(root, "test", "test-model", "model.onnx")));
+        Assert.False(service.DeleteLeftoverFile(Path.Combine("..", "outside"), out _));
+        Assert.False(service.DeleteLeftoverFile(Path.Combine(temp.Path, "outside"), out _));
+        Assert.True(File.Exists(Path.Combine(temp.Path, "outside", "keep.bin")));
+    }
+
+    [Fact]
+    public void ModelManagerWindow_ListsLeftoversWithSizeAndADeleteButton()
+    {
+        var xaml = File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "Images", "ModelManagerWindow.xaml"));
+        var code = File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "Images", "ModelManagerWindow.xaml.cs"));
+
+        Assert.Contains("x:Name=\"LeftoversList\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("{Binding SizeText}", xaml, StringComparison.Ordinal);
+        Assert.Contains("Click=\"DeleteLeftoverButton_Click\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("_modelManager.GetLeftoverFiles()", code, StringComparison.Ordinal);
+        Assert.Contains("_modelManager.DeleteLeftoverFile(", code, StringComparison.Ordinal);
+    }
+
+    private static void WriteBytes(string root, string relativePath, int length)
+    {
+        var path = Path.Combine(root, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, new byte[length]);
+    }
+
+    [Fact]
     public void ImportLocalModel_RejectsUnknownModelId()
     {
         using var temp = TestDirectory.Create();

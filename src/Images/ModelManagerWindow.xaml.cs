@@ -135,6 +135,16 @@ public partial class ModelManagerWindow : Window
         SetStatus(message, deleted ? ModelStatusTone.Ready : ModelStatusTone.Error);
     }
 
+    private void DeleteLeftoverButton_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not LocalModelLeftover leftover)
+            return;
+
+        var deleted = _modelManager.DeleteLeftoverFile(leftover.RelativePath, out var message);
+        RefreshModels();
+        SetStatus(message, deleted ? ModelStatusTone.Ready : ModelStatusTone.Error);
+    }
+
     private void ValidateButton_Click(object sender, RoutedEventArgs e)
     {
         SetStatus("Validating CLIP pipeline...", ModelStatusTone.Ready);
@@ -207,6 +217,10 @@ public partial class ModelManagerWindow : Window
 
         RuntimeStatusText.Text = _snapshot.Runtime.StatusText;
         ModelCountText.Text = _snapshot.RegistrySummary;
+
+        var leftovers = _modelManager.GetLeftoverFiles();
+        LeftoversList.ItemsSource = leftovers;
+        LeftoversPanel.Visibility = leftovers.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         if (!string.IsNullOrWhiteSpace(selectId))
         {

@@ -1,6 +1,6 @@
 # Content-aware inpaint runtime decision
 
-Status: withdrawn 2026-12-24. The V60-08 repair code was built but no button, menu or command ever reached it, so it was deleted together with both LaMa entries in Model Manager. The shared Windows ML / DirectML / CPU runtime stays for the other models. The record below is kept for whoever brings repair back.
+Status: withdrawn 2026-12-24. The V60-08 repair code was built but no button, menu or command ever reached it, so it was deleted together with both LaMa entries in Model Manager. The shared Windows ML / DirectML / CPU runtime stays for the other models. LaMa files someone already imported stay in the models folder until they are deleted; Model Manager lists them under "Files no current model uses", with their size and a Delete button. The record below is kept for whoever brings repair back.
 Date: 2026-05-17
 
 ## Decision
