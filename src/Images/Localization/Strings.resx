@@ -2754,6 +2754,9 @@ Details written to:
   <data name="CommandPalette_GainMap" xml:space="preserve">
     <value>Show HDR gain map</value>
   </data>
+  <data name="MainUiHideGainMap" xml:space="preserve">
+    <value>Hide HDR gain map</value>
+  </data>
   <data name="MainToastGainMapOn" xml:space="preserve">
     <value>Showing the HDR gain map. Brighter areas get more boost on an HDR screen.</value>
   </data>

@@ -430,6 +430,43 @@ public sealed class WpfSmokeTests : IDisposable
         CloseApp(app, window);
     }
 
+    [Fact]
+    [Trait("Category", "BackgroundSmoke")]
+    public void GainMapOverlay_TogglesForAnUltraHdrJpegOnly()
+    {
+        SkipUnlessBackgroundSmoke();
+        if (!File.Exists(FixtureImage))
+            throw new FileNotFoundException($"Fixture image missing: {FixtureImage}");
+
+        var folder = Path.Combine(_isolatedDataRoot, "fixtures");
+        Directory.CreateDirectory(folder);
+        var hdr = Path.Combine(folder, "a-hdr.jpg");
+        File.WriteAllBytes(hdr, UltraHdrFixture.Build().Bytes);
+        File.Copy(FixtureImage, Path.Combine(folder, "b-plain.png"));
+        var (app, window) = LaunchApp(hdr);
+
+        // The toggle sits beside the decoder under More details, which UI Automation can open.
+        WaitForElement(
+                () => window.FindFirstDescendant(cf => cf.ByAutomationId("FileDetailsExpander")),
+                "More details")
+            .Patterns.ExpandCollapse.Pattern.Expand();
+        Button? toggle = null;
+        WaitUntil(
+            () => (toggle = window.FindFirstDescendant(cf => cf.ByAutomationId("GainMapToggle"))?.AsButton()) is { IsEnabled: true },
+            "the gain map toggle");
+        Assert.Equal("Show HDR gain map", toggle!.Name);
+        toggle.Invoke();
+        WaitUntil(() => toggle.Name == "Hide HDR gain map", "the gain map overlay to turn on");
+
+        Press(window, "Next image");
+        WaitForTitle(window, "b-plain");
+        WaitUntil(
+            () => window.FindFirstDescendant(cf => cf.ByAutomationId("GainMapToggle")) is null,
+            "the gain map toggle to go away for a plain PNG");
+
+        CloseApp(app, window);
+    }
+
     // Commands turn off while an image loads, so wait for the button before pressing it.
     private static void Press(Window window, string name)
         => FindEnabledButton(window, name).Invoke();

@@ -4277,6 +4277,23 @@
                                            AutomationProperties.LiveSetting="Polite"
                                            a11y:LiveRegionBehavior.AnnounceChanges="True" />
                             </Border>
+                            <Button x:Name="GainMapToggle"
+                                    Margin="0,6,0,0"
+                                    Padding="10,3"
+                                    HorizontalAlignment="Left"
+                                    Command="{Binding ToggleGainMapOverlayCommand}"
+                                    Visibility="{Binding CanShowGainMap, Converter={StaticResource BoolToVis}}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource ChromeButton}">
+                                        <Setter Property="Content" Value="{x:Static loc:Strings.CommandPalette_GainMap}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsGainMapOverlayVisible}" Value="True">
+                                                <Setter Property="Content" Value="{x:Static loc:Strings.MainUiHideGainMap}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
                         </StackPanel>
                     </Grid>
                     </Expander>

@@ -845,6 +845,7 @@ public static class Strings
     public static string MainToastSmartCollectionFormat => Get(nameof(MainToastSmartCollectionFormat));
     public static string MainToastLightTableNeedsTwo => Get(nameof(MainToastLightTableNeedsTwo));
     public static string CommandPalette_GainMap => Get(nameof(CommandPalette_GainMap));
+    public static string MainUiHideGainMap => Get(nameof(MainUiHideGainMap));
     public static string MainToastGainMapOn => Get(nameof(MainToastGainMapOn));
     public static string MainToastGainMapOff => Get(nameof(MainToastGainMapOff));
     public static string MainToastGainMapUnreadable => Get(nameof(MainToastGainMapUnreadable));
