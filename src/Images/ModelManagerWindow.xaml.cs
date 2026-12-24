@@ -250,7 +250,7 @@ public partial class ModelManagerWindow : Window
 
         DetailTitle.Text = model.DisplayName;
         DetailStatus.Text = model.StatusText;
-        PurposeText.Text = model.Purpose;
+        PurposeText.Text = model.CommandLineOnlyText is { } commandLineOnly ? $"{model.Purpose} {commandLineOnly}" : model.Purpose;
         LicenseText.Text = model.Definition.License;
         RuntimeText.Text = model.Definition.RuntimeContract;
         SourceText.Text = model.Definition.SourceUrl;

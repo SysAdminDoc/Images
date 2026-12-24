@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Model Manager now says which models only the command line uses so far (object detection, orientation, aesthetic, scene and safety) and names the switch for each, so importing one no longer looks like it should change something in the app.
 - The release diagnostics check with the jpegtran requirement no longer fails a correct build: it expected an older jpegtran than the one the bundle script stages.
 - A photo's coordinates now have a copy button, an Open in OpenStreetMap link that opens your browser only when you click it, and Strip location beside them, in the details panel and the HUD. Stripping the location of a JPEG whose camera data held nothing else now really removes it.
 - Type a photo's coordinates, like 45.5, -122.6, in the details panel. JPEGs get them in their own GPS data with the picture untouched, other files get a sidecar, the catalog's map follows, and Undo puts back the old place or none.

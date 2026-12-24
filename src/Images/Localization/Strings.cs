@@ -1033,6 +1033,7 @@ public static class Strings
     public static string ReferenceBoardMoveStatus => Get(nameof(ReferenceBoardMoveStatus));
     public static string ExportPreviewWidenOriginal => Get(nameof(ExportPreviewWidenOriginal));
     public static string ExportPreviewWidenPreview => Get(nameof(ExportPreviewWidenPreview));
+    public static string ModelManagerCommandLineOnlyFormat => Get(nameof(ModelManagerCommandLineOnlyFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

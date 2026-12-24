@@ -73,6 +73,15 @@ public sealed record LocalModelStatus(
     [JsonIgnore]
     public string SizeText => SizeBytes is null ? Definition.ExpectedSizeText : ModelManagerService.FormatBytes(SizeBytes.Value);
 
+    /// <summary>Set for a model that no window uses yet: says so and names its command-line switch.</summary>
+    [JsonIgnore]
+    public string? CommandLineOnlyText => ModelManagerService.CommandLineSwitch(Definition.Id) is { } option
+        ? Strings.Format(nameof(Strings.ModelManagerCommandLineOnlyFormat), option)
+        : null;
+
+    [JsonIgnore]
+    public bool IsCommandLineOnly => CommandLineOnlyText is not null;
+
     [JsonIgnore]
     public string ImportedText => ImportedUtc is null
         ? Strings.ModelManagerNotImported
@@ -911,6 +920,17 @@ public sealed class ModelManagerService
 
     private static bool SameModifiedUtc(DateTimeOffset? cached, DateTimeOffset disk)
         => cached is not null && cached.Value.ToUniversalTime().Ticks == disk.ToUniversalTime().Ticks;
+
+    /// <summary>The command-line switch for a model only the command line uses; null when a window uses it.</summary>
+    public static string? CommandLineSwitch(string modelId) => modelId switch
+    {
+        ObjectDetectionService.ModelId => "--object-detect",
+        OrientationSuggestionService.ModelId => "--orientation-suggest",
+        AestheticScoringService.ModelId => "--aesthetic-score",
+        SceneClassificationService.ModelId => "--scene-classify",
+        SafetyClassificationService.ModelId => "--safety-classify",
+        _ => null,
+    };
 
     internal static string FormatBytes(long bytes)
     {

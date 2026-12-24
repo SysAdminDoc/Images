@@ -3225,6 +3225,9 @@ Details written to:
   <data name="ExportPreviewWidenPreview" xml:space="preserve">
     <value>Widen preview</value>
   </data>
+  <data name="ModelManagerCommandLineOnlyFormat" xml:space="preserve">
+    <value>Only the command line uses this model so far: Images.exe {0} &lt;picture&gt;</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

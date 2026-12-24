@@ -93,6 +93,29 @@ public sealed class ModelManagerServiceTests
         }
     }
 
+    [Theory]
+    [InlineData("opencv-object-detection-yolox-2022nov", "ObjectCli", "--object-detect")]
+    [InlineData("fachuan-orientation-convnextv2-2026jun", "OrientationCli", "--orientation-suggest")]
+    [InlineData("idealo-nima-mobilenet-aesthetic", "AestheticCli", "--aesthetic-score")]
+    [InlineData("csail-places365-resnet18", "SceneCli", "--scene-classify")]
+    [InlineData("marqo-nsfw-image-detection-384", "SafetyCli", "--safety-classify")]
+    public void CommandLineOnlyModels_SaySoInModelManagerAndNameTheirSwitch(string modelId, string cli, string option)
+    {
+        static LocalModelStatus StatusOf(string id) => new(
+            ModelManagerService.ApprovedModels.Single(model => model.Id == id),
+            LocalModelAvailability.Missing,
+            "",
+            "",
+            null,
+            null,
+            null,
+            null);
+
+        Assert.Contains($"Images.exe {option} ", StatusOf(modelId).CommandLineOnlyText);
+        Assert.Contains($"\"{option}\"", File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "Images", "Services", cli + ".cs")));
+        Assert.Null(StatusOf("opencv-face-detection-yunet-2023mar").CommandLineOnlyText);
+    }
+
     private static string RepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
