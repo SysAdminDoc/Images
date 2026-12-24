@@ -9,6 +9,29 @@ namespace Images.Tests;
 public sealed class ImageMetadataServiceTests
 {
     [Fact]
+    public void Read_NamesThePlaceOfAGpsPhotoFromTheBundledTable()
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "venice.jpg");
+        using (var image = new MagickImage(MagickColors.SteelBlue, 16, 16) { Format = MagickFormat.Jpeg })
+        {
+            // 27 degrees 5' 59" N, 82 degrees 27' 15" W: Venice, Florida.
+            var exif = new ExifProfile();
+            exif.SetValue(ExifTag.GPSLatitude, [new Rational(27, 1), new Rational(5, 1), new Rational(59, 1)]);
+            exif.SetValue(ExifTag.GPSLatitudeRef, "N");
+            exif.SetValue(ExifTag.GPSLongitude, [new Rational(82, 1), new Rational(27, 1), new Rational(15, 1)]);
+            exif.SetValue(ExifTag.GPSLongitudeRef, "W");
+            image.SetProfile(exif);
+            image.Write(path);
+        }
+
+        var place = Assert.Single(
+            ImageMetadataService.Read(path).Rows,
+            row => row.Label == Images.Localization.Strings.MetadataPlace);
+        Assert.Equal("Venice, Florida, United States", place.Value);
+    }
+
+    [Fact]
     public void Read_NullPath_ReturnsEmpty()
     {
         var result = ImageMetadataService.Read(null!);

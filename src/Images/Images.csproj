@@ -34,6 +34,7 @@
     <None Include="Codecs\Ghostscript\**\*" Exclude="Codecs\Ghostscript\doc\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="Codecs\Ghostscript\doc\COPYING" Condition="Exists('Codecs\Ghostscript\doc\COPYING')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="Codecs\JpegTran\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="Codecs\GeoNames\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="Codecs\C2paTrust\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- The installer points Explorer's file type icons at {app}\FileTypes. -->
     <None Include="Resources\FileTypes\*.ico" Link="FileTypes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

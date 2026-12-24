@@ -23,7 +23,7 @@ Images makes one kind of outbound network call, the update check. The only other
 - **Limits**: 20 new connections a second, 8 at once, lines of up to 32,768 characters, and 5 minutes idle once a client has sent the token. It accepts only full paths to local files that exist. Network (UNC) paths are refused, so a request can't make Images connect to another machine.
 - **What is logged locally**: each received path and each rejected client adds an inbound entry to `network-egress.jsonl` with the port, the reason, the byte count and the time. The entry never holds the path. The structured log names the file it opens.
 
-That's the whole network surface. Opening images, decoding RAW files, finding codecs and renaming files never contact the network.
+That's the whole network surface. Opening images, decoding RAW files, finding codecs and renaming files never contact the network. The place name shown under a photo's GPS position comes from a table of towns bundled with the app (GeoNames, CC BY 4.0), so naming it doesn't either.
 
 ### Installer OCR task
 

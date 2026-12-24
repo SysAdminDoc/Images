@@ -68,13 +68,20 @@ public static class ImageMetadataService
 
                 AppendExif31Rows(rows, Exif31MetadataReader.Read(stream, exif.ToByteArray()));
 
-                var gps = FormatGps(
+                var latitude = ToDecimalDegrees(
                     ReadRationalArray(exif, ExifTag.GPSLatitude),
-                    Clean(ReadString(exif, ExifTag.GPSLatitudeRef)),
+                    Clean(ReadString(exif, ExifTag.GPSLatitudeRef)));
+                var longitude = ToDecimalDegrees(
                     ReadRationalArray(exif, ExifTag.GPSLongitude),
                     Clean(ReadString(exif, ExifTag.GPSLongitudeRef)));
+                var gps = FormatGps(latitude, longitude);
                 if (gps is not null)
+                {
                     rows.Add(new MetadataFact(Strings.MetadataGps, gps));
+                    // Named from the bundled GeoNames table; no network request.
+                    if (ReverseGeocodeService.Shared.Lookup(latitude!.Value, longitude!.Value) is { } place)
+                        rows.Add(new MetadataFact(Strings.MetadataPlace, place.Display));
+                }
             }
 
             var extension = Path.GetExtension(path);
@@ -216,11 +223,8 @@ public static class ImageMetadataService
             : text;
     }
 
-    private static string? FormatGps(Rational[]? latitude, string? latitudeRef, Rational[]? longitude, string? longitudeRef)
+    private static string? FormatGps(double? lat, double? lon)
     {
-        var lat = ToDecimalDegrees(latitude, latitudeRef);
-        var lon = ToDecimalDegrees(longitude, longitudeRef);
-
         if (lat is < -90 or > 90 || lon is < -180 or > 180)
             return null;
 

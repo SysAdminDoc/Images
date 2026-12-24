@@ -58,7 +58,7 @@ The rest of the app follows the same idea. The image stays central while folder 
 | Folder flow | Natural sorting, filmstrip, virtualized gallery, quick filters, file reveal, compare mode, a Light Table for bursts, and multi-path sessions |
 | Editing | Crop, resize, adjustments, effects, annotations, local exposure, red-eye correction, retouching, edit history, batch copies, and contact sheets |
 | Library tools | Local SQLite catalog, duplicate cleanup, file health checks, Import Inbox, tags, star ratings, color labels, pick and reject, smart collections, events, trips, and near-duplicate stacks |
-| Inspection | EXIF, ICC profiles, HDR gain maps, histograms, pixel sampling, archive pages, document previews, and C2PA inspection |
+| Inspection | EXIF with offline place names for GPS photos, ICC profiles, HDR gain maps, histograms, pixel sampling, archive pages, document previews, and C2PA inspection |
 | Optional local analysis | OCR plus user-imported models for semantic search, faces, objects, orientation, scenes, and aesthetic review |
 
 ## Formats
@@ -89,7 +89,7 @@ Uninstalling keeps your data in `%LOCALAPPDATA%\Images`, since it can hold quara
 
 [Download `Images-v0.2.32-win-x64.zip`](https://github.com/SysAdminDoc/Images/releases/latest/download/Images-v0.2.32-win-x64.zip), extract it anywhere, and run `Images.exe`. The portable build does not register file associations or write an installer record.
 
-Official packages are self-contained. They include the .NET Desktop runtime, Magick.NET, Ghostscript, SharpCompress, and the approved `jpegtran` sidecar.
+Official packages are self-contained. They include the .NET Desktop runtime, Magick.NET, Ghostscript, SharpCompress, the approved `jpegtran` sidecar, and a table of town names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 
 Images is not code signed yet. Windows SmartScreen may ask you to confirm the first launch. Every release includes SHA-256 checksums, a software bill of materials, and provenance notes so you can verify what you downloaded.
 

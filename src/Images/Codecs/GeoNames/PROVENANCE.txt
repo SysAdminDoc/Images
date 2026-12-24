@@ -1,0 +1,12 @@
+Place names: GeoNames cities5000, admin1CodesASCII and countryInfo
+Source: https://download.geonames.org/export/dump/ (https://www.geonames.org/)
+License: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Attribution: Contains data from GeoNames (https://www.geonames.org/), licensed under CC BY 4.0.
+Downloaded (UTC): 2026-12-24
+SHA-256 cities5000.zip: b0f4e718ef23d9c3716aaa56480a0be903edadcdfd72074c1780f1c0cb4073cc
+SHA-256 admin1CodesASCII.txt: f8f097f17c62ce2d751a235be3cae5ca5d099c5794d8eab3afb0385f08f05813
+SHA-256 countryInfo.txt: 79f8f59ea01cbb40438bf1856dd6c2ff201f03f8fc72d0530b2646aaf603ef04
+SHA-256 cities.tsv.gz: 9124a1b9aeeedd9385d179ced3ecfdb24bc2a0b5dd6d00cc5a0ae8ceaa082a2a
+Places: 70272
+Columns: name, first-level region, country, latitude, longitude (tab-separated, UTF-8, gzip)
+Refresh: scripts/Prepare-GeoNamesBundle.ps1

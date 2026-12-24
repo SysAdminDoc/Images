@@ -177,6 +177,19 @@ public static class CodecCapabilityService
         };
     }
 
+    internal static DependencyProvenanceRow PlaceNamesRow(ReverseGeocodeService places)
+        => new(
+            Name: "Place names (GeoNames)",
+            Kind: "Bundled data",
+            Source: "GeoNames cities5000, https://www.geonames.org/, CC BY 4.0; refreshed by scripts/Prepare-GeoNamesBundle.ps1 (dates and hashes in Codecs\\GeoNames\\PROVENANCE.txt)",
+            Version: places.IsAvailable ? $"{places.PlaceCount} places" : "not bundled",
+            Path: places.IsAvailable ? places.IndexPath : null,
+            Sha256: TrySha256(places.IsAvailable ? places.IndexPath : null),
+            AdvisoryStatus: places.IsAvailable
+                ? "OK: place names come from this file only; lookups make no network request."
+                : "Unavailable: photos show GPS coordinates without a place name.",
+            Action: "Contains data from GeoNames (https://www.geonames.org/), licensed under CC BY 4.0. Rerun the script to refresh it.");
+
     internal static string WindowsCodecsVersionText(RuntimeProvenance provenance)
     {
         var parts = new List<string>
@@ -277,6 +290,8 @@ public static class CodecCapabilityService
                 Sha256: null,
                 AdvisoryStatus: WindowsCodecInventory.AdvisoryStatus(provenance.WindowsCodecPackages),
                 Action: "Keep Windows Update current and update Store codec extensions from Microsoft Store > Library > Get updates."),
+
+            PlaceNamesRow(ReverseGeocodeService.Shared),
 
             new(
                 Name: "SharpCompress",
