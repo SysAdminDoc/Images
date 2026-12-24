@@ -24,6 +24,25 @@ public sealed class LocalDataStoreRegistryTests
         Assert.Equal(LocalDataStoreRegistry.Definitions.Count, paths.Count);
     }
 
+    // A store added to the registry without a row in the privacy policy's file table leaves users
+    // unable to find out what the folder holds or whether a privacy reset clears it.
+    [Fact]
+    public void PrivacyPolicy_ListsEveryStoreInItsFileTable()
+    {
+        var policy = File.ReadAllText(Path.Combine(InstallerScript.RepositoryRoot(), "docs", "privacy-policy.md"));
+        var start = policy.IndexOf("## Files written to disk", StringComparison.Ordinal);
+        Assert.True(start >= 0, "docs/privacy-policy.md has no \"Files written to disk\" section.");
+        var end = policy.IndexOf("\n## ", start + 1, StringComparison.Ordinal);
+        var table = end < 0 ? policy[start..] : policy[start..end];
+
+        var missing = LocalDataStoreRegistry.Definitions
+            .Select(definition => definition.RelativePath.Replace('\\', '/'))
+            .Where(path => !table.Contains($"| `{path}` |", StringComparison.Ordinal) && !table.Contains($"| `{path}/` |", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.True(missing.Length == 0, "Not in the privacy policy's file table: " + string.Join(", ", missing));
+    }
+
     [Fact]
     public void GetSnapshots_ReportsRealSemanticIndexFileAndStoreMetadata()
     {

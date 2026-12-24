@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- The privacy and integration policies now describe C# script actions: the scripts and script-runs folders, the Roslyn compiler that runs them, and that a script runs with your rights, at normal integrity, and can use the network.
 - Camera RAW photos can now be developed in Adjustments: pick as-shot or auto white balance and set temperature, tint, exposure, highlights and shadows. The RAW file itself never changes, the photo opens developed, and Save a copy exports it in full quality from the RAW data.
 - You can write small C# scripts and run them on many pictures as a step in Macro actions, with samples that invert colours, add a border or rename photos by the date they were taken. Each script stays off until you turn it on in Settings, runs in its own process with time and memory limits, and shows the line of any mistake.
 - You can add your own export programs in a plugins folder and turn each one on in Settings. Each one runs on a copy of the picture with a time limit, and turns itself off if its files change.

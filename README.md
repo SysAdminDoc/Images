@@ -89,7 +89,7 @@ Uninstalling keeps your data in `%LOCALAPPDATA%\Images`, since it can hold quara
 
 [Download `Images-v0.2.32-win-x64.zip`](https://github.com/SysAdminDoc/Images/releases/latest/download/Images-v0.2.32-win-x64.zip), extract it anywhere, and run `Images.exe`. The portable build does not register file associations or write an installer record.
 
-Official packages are self-contained. They include the .NET Desktop runtime, Magick.NET, Ghostscript, SharpCompress, the approved `jpegtran` sidecar, and a table of town names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
+Official packages are self-contained. They include the .NET Desktop runtime, Magick.NET, Ghostscript, SharpCompress, the Roslyn C# scripting compiler for script actions, the approved `jpegtran` sidecar, and a table of town names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 
 Images is not code signed yet. Windows SmartScreen may ask you to confirm the first launch. Every release includes SHA-256 checksums, a software bill of materials, and provenance notes so you can verify what you downloaded.
 

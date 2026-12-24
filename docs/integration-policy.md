@@ -172,6 +172,7 @@ Copy this block into a new design or decision document before adding the integra
 | Other ONNX models | Not reviewed | Required before additional AI tagging or classification workflows. |
 | OpenSlide/Bio-Formats | Not reviewed | Required before lab/scientific image packs. |
 | Plugin host | Accepted for external export actions, off by default | Separate programs the user installs and turns on, pinned by SHA-256 and run in a job object with time and memory limits. No network restriction is enforced. See Plugin Boundary below. |
+| Microsoft.CodeAnalysis.CSharp.Scripting 5.13.0 | Accepted for C# script actions, off by default | Roslyn (MIT). Loaded only by `Images.ScriptHost.exe`, never by the viewer, and adds about 10.1 MiB to the publish folder (`Microsoft.CodeAnalysis.dll`, `Microsoft.CodeAnalysis.CSharp.dll` and the two scripting assemblies). Scripts run with the user's rights at normal integrity; no network restriction is enforced. See Script actions under Plugin Boundary below. |
 
 ## Plugin Boundary
 
@@ -220,10 +221,21 @@ Every point follows the same process and trust rules. The first argument names t
 
 Settings lists a plugin of a designed kind as one this version can't run.
 
+### Script actions
+
+A script action is one C# script, `%LOCALAPPDATA%\Images\scripts\<name>.csx`: a letter or digit, then up to 95 letters, digits, spaces, `.`, `_`, `(`, `)` or `-`, and at most 256 KB. A macro's C# script step runs it on each picture, through `Images.ScriptHost.exe`, which ships with Images and carries the Roslyn scripting compiler (Microsoft.CodeAnalysis.CSharp.Scripting 5.13.0, MIT). **Add samples** in Settings copies the scripts in `ScriptSamples\` beside `Images.exe` into the folder, off, and never over a file already there.
+
+- **Off by default, pinned by hash.** Settings, Advanced, Scripts lists each file. Turning one on records its SHA-256 in `settings.db`. A script whose file changes turns off, and only the user turns it on again. Script state is not part of the portable settings export.
+- **One host per script per macro run.** Each script the run uses gets its own host, started when the run first needs it, which compiles the script once (60 s limit) and runs it on each picture with a 30 s limit. Each host runs in a `ChildProcessJob`: a 2 GiB memory cap, no further processes, and ended when the job closes. The .NET heap inside it is told a lower hard limit, so a script that asks for too much memory gets `OutOfMemoryException` and the run says so. `TEMP` and `TMP` point into the run folder.
+- **What a script sees.** `Image` (`IImageContext`): the file name without its folder, a temporary copy of the file, the width, height and BGRA pixels (at most 100 million pixels), the metadata Images read (read-only), a new name for the file, and a log. The host parses no picture files: the viewer decodes the picture, hands the host raw pixels and reads raw pixels back. New pixels are saved as a copy, never over the original, and a rename never replaces another file and can be undone.
+- **Not a sandbox.** A script is code the user chose to run, with the user's rights. The host runs at the user's normal integrity level, not lowered as the decode host is, so a script can read and write any file the user can. It can also use the network: no restriction is enforced yet. Starting the plugin and script hosts with a restricted token or in an AppContainer is future work. Like a plugin, the host joins its job right after it starts.
+
 ### Files
 
 - `%LOCALAPPDATA%\Images\plugins\` holds the plugin folders. The user manages it: Images never writes into a plugin's folder, and the privacy reset leaves it alone.
 - `%LOCALAPPDATA%\Images\plugin-runs\` holds a run's copy of the picture while the program runs. A run folder that couldn't be deleted is removed a day later, and the privacy reset clears the folder.
+- `%LOCALAPPDATA%\Images\scripts\` holds the script files. The user manages it: Images writes there only when the user adds the samples, and the privacy reset leaves it alone.
+- `%LOCALAPPDATA%\Images\script-runs\` holds a macro run's picture copies and the pixels passed to and from the host. The folder is deleted when the run ends, a leftover is removed a day later, and the privacy reset clears it.
 
 ## Release Gate
 
