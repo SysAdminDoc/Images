@@ -258,6 +258,11 @@ public partial class PerspectiveCorrectionWindow : Window
             return;
         }
 
+        // Before the first layout the canvas has no size and the picture's rectangle is empty,
+        // which would put the handles at infinity. SizeChanged draws them once there is room.
+        if (ImageDisplayRect().IsEmpty)
+            return;
+
         var canvasPoints = _points.Select(ToCanvasPoint).ToList();
         var polygon = new Polygon
         {
