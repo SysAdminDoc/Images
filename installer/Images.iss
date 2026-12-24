@@ -210,6 +210,7 @@ Type: dirifempty; Name: "{app}"
 var
   CarryFileAssociations: Boolean;
   OcrFailureMessage: String;
+  OcrTaskReset: Boolean;
 
 function IsImagesProgId(ProgId: String): Boolean;
 begin
@@ -399,6 +400,39 @@ begin
   RemovePerUserInstallShadow;
 end;
 
+// True when /TASKS= or /MERGETASKS= on the command line selects the task. A later "!name"
+// in the same list turns it off again, the way Setup reads the list.
+function CommandLineNamesTask(Name: String): Boolean;
+var
+  I, Comma: Integer;
+  Param, Value, Item: String;
+begin
+  Result := False;
+  Name := Uppercase(Name);
+  for I := 1 to ParamCount do
+  begin
+    Param := Uppercase(ParamStr(I));
+    Value := '';
+    if Pos('/TASKS=', Param) = 1 then
+      Value := Copy(Param, Length('/TASKS=') + 1, Length(Param))
+    else if Pos('/MERGETASKS=', Param) = 1 then
+      Value := Copy(Param, Length('/MERGETASKS=') + 1, Length(Param));
+    StringChangeEx(Value, '"', '', True);
+    while Value <> '' do
+    begin
+      Comma := Pos(',', Value);
+      if Comma = 0 then
+        Comma := Length(Value) + 1;
+      Item := Trim(Copy(Value, 1, Comma - 1));
+      Delete(Value, 1, Comma);
+      if (Item = Name) or (Item = '*' + Name) then
+        Result := True
+      else if Item = '!' + Name then
+        Result := False;
+    end;
+  end;
+end;
+
 procedure InstallOcrCapability;
 var
   ResultCode: Integer;
@@ -410,6 +444,14 @@ begin
   if not WizardIsTaskSelected('windowsocr') then
   begin
     Log('Skipping Windows OCR optional capability install because the windowsocr task was not selected.');
+    Exit;
+  end;
+
+  // UsePreviousTasks restores a tick from an earlier install, and a silent upgrade has nobody
+  // to see it. The download runs only when this command line asks for it.
+  if WizardSilent and not CommandLineNamesTask('windowsocr') then
+  begin
+    Log('Skipping Windows OCR optional capability install because a silent install did not name the windowsocr task in /TASKS or /MERGETASKS.');
     Exit;
   end;
 
@@ -440,6 +482,13 @@ begin
     Exit;
   end;
 
+  if ResultCode = 2 then
+  begin
+    Log('Windows OCR optional capability installation reached its time limit. See ' + LogPath + ' for details.');
+    OcrFailureMessage := 'Windows did not finish adding OCR language data within 15 minutes, so setup stopped waiting. Images works without it, and Windows may still finish the download in the background. You can also add an OCR language later in Windows Settings > Time & language > Language & region.';
+    Exit;
+  end;
+
   if ResultCode <> 0 then
   begin
     Log('Windows OCR optional capability installation failed with exit code ' + IntToStr(ResultCode) + '. See ' + LogPath + ' for details.');
@@ -460,6 +509,15 @@ end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
+  // UsePreviousTasks would tick the OCR download again on an upgrade. It has to be asked for
+  // each time, so the box starts unticked unless this command line names it.
+  if (CurPageID = wpSelectTasks) and not OcrTaskReset then
+  begin
+    OcrTaskReset := True;
+    if not CommandLineNamesTask('windowsocr') then
+      WizardSelectTasks('!windowsocr');
+  end;
+
   if (CurPageID = wpFinished) and (OcrFailureMessage <> '') then
   begin
     WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 + OcrFailureMessage;

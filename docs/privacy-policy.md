@@ -27,7 +27,7 @@ That's the whole network surface. Opening images, decoding RAW files, finding co
 
 ### Installer OCR task
 
-The installer has one optional task that uses the internet: **Download Windows OCR language data from Windows Update**. It's unticked, so a default install makes no network request. When you tick it, setup asks Windows (`Add-WindowsCapability`) for the OCR language matching your display language, plus US English, and Windows downloads it from Windows Update. A silent install runs it only when you pass `/MERGETASKS="windowsocr"`. If the download fails, setup still finishes, and the reason goes in `Images-OCR-capability.log` in the install folder. Uninstalling removes that log.
+The installer has one optional task that uses the internet: **Download Windows OCR language data from Windows Update**. It's unticked, so a default install makes no network request. When you tick it, setup asks Windows (`Add-WindowsCapability`) for the OCR languages matching your display language and your regional format, plus US English. A language that is already installed is checked on this PC only, with no request to Windows Update; Windows downloads the others from Windows Update. A silent install runs the step only when you pass `/TASKS` or `/MERGETASKS` naming `windowsocr`, and an upgrade never ticks the box for you. Setup stops waiting after 15 minutes. If the download fails or runs out of time, setup still finishes, and the reason goes in `Images-OCR-capability.log` in the install folder. Uninstalling removes that log.
 
 ## Files written to disk
 
