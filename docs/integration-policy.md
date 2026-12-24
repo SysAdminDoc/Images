@@ -95,7 +95,7 @@ This policy applies to:
 | `interim-allowed.pem` | `contentauth/verify-site`, `static/trust/allowed.pem` | `83b2e30684086a62e132f5d4c148abd0151e9486` (2026-04-21) | 241,866 | `dfe328032e56f98b83f27f48a3642314124568b9f71ff471dffabf9b307c65d5` |
 
 - Content: public X.509 certificates only (38, 27 and 115 `CERTIFICATE` blocks) with plain-text labels between them; no key material. The files are byte-identical to upstream; the interim lists are renamed only.
-- License: `conformance-public` states CC-BY-4.0 for the repository. `verify-site` states Apache-2.0 (`LICENSE-APACHE`) and has no NOTICE file. Attribution ships beside the lists in `Codecs\C2paTrust\NOTICE`.
+- License: `conformance-public` states CC-BY-4.0 for the repository. `verify-site` states Apache-2.0 (`LICENSE-APACHE`) and has no NOTICE file. Attribution ships beside the lists in `Codecs\C2paTrust\NOTICE`, with that `LICENSE-APACHE` copied unchanged as `LICENSE-APACHE-2.0.txt` (11,335 bytes, SHA-256 `86bdd5dafab77451044b6fd6d2efab23e3410ce658eb097f04c04f4f54aed62f`, from commit `83b2e30`).
 - Redistribution permission: both licences allow redistribution with attribution. `Images.csproj` copies the folder unchanged to the build and publish output.
 - Status: the header of both interim lists says they were frozen once the C2PA list was published, so a signer found only there shows "Trusted (interim list)".
 - Process boundary: data read by the c2patool child process (`trust --trust_anchors`, `--allowed_list`). The lists are named relative to the working directory, because c2patool reads a path that starts with a drive letter as a URL.

@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- The interim Content Credentials trust lists now ship with the full Apache-2.0 licence text that their licence asks for.
 - Export can use bundled encoders for PNG, WebP, AVIF and JPEG XL, which often make smaller files, with settings for each format such as effort, speed and lossless mode. Without the encoders, export works exactly as before.
 - Face and object regions saved in a photo (by Lightroom, digiKam, Picasa, Windows Photo Gallery or Images itself) now move with the picture when you rotate, flip or crop it, whether the edit is lossless or not. A region cropped away is dropped, the photo's own .xmp sidecar gets the same change, and undoing the edit from Recovery Center puts the old regions back.
 - Content Credentials can now be checked without installing anything: release builds carry the official c2patool (0.27.23, pinned by hash) next to the C2PA trust lists, so a signed photo shows whether its signer is trusted.

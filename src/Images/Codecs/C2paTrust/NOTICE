@@ -24,6 +24,9 @@ interim-allowed.pem (upstream name allowed.pem)
   By:      the contentauth project
   License: Apache License 2.0
            https://www.apache.org/licenses/LICENSE-2.0
+           Full text: LICENSE-APACHE-2.0.txt in this folder, a copy of
+           contentauth/verify-site LICENSE-APACHE at the same commit as
+           allowed.pem
   Changes: renamed only
 
 The upstream header of both interim lists says they were frozen once the C2PA

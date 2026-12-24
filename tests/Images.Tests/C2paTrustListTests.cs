@@ -44,6 +44,23 @@ public sealed class C2paTrustListTests
         Assert.Equal(sha256, Sha256(path));
     }
 
+    // Apache-2.0 section 4(a) asks for a copy of the licence with every copy of the interim lists.
+    private const string InterimLicenceFileName = "LICENSE-APACHE-2.0.txt";
+
+    [Fact]
+    public void InterimListLicence_ShipsBesideTheListsAndIsNamedInTheNotice()
+    {
+        foreach (var directory in new[] { SourceTrustDirectory(), Path.Combine(AppContext.BaseDirectory, "Codecs", "C2paTrust") })
+        {
+            var path = Path.Combine(directory, InterimLicenceFileName);
+            Assert.True(File.Exists(path), $"{InterimLicenceFileName} is missing from {directory}.");
+            Assert.Equal(11_335, new FileInfo(path).Length);
+            Assert.Equal("86bdd5dafab77451044b6fd6d2efab23e3410ce658eb097f04c04f4f54aed62f", Sha256(path));
+        }
+
+        Assert.Contains(InterimLicenceFileName, File.ReadAllText(Path.Combine(SourceTrustDirectory(), "NOTICE")));
+    }
+
     [Fact]
     public void TrustFolder_HoldsOnlyThePinnedLists()
     {
