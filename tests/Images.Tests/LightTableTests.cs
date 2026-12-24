@@ -7,6 +7,10 @@ using Images.Services;
 
 namespace Images.Tests;
 
+// These tests create the process-wide WPF Application. Created during the parallel phase, it lets
+// controls built on other test threads add to its resources at the same time, which corrupted the
+// dictionary and failed every window test after it. WpfSmoke runs alone, with the other window tests.
+[Collection("WpfSmoke")]
 public sealed class LightTableTests
 {
     [Fact]

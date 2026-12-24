@@ -9,8 +9,27 @@ internal sealed class TestDirectory : IDisposable
     public string Path { get; }
 
     public static TestDirectory Create()
+        => CreateUnder(System.IO.Path.GetTempPath());
+
+    /// <summary>
+    /// A relative path can't cross drives, so a test that reaches a file relative to
+    /// <paramref name="directory"/> needs the folder on that drive. This uses %TEMP% when it
+    /// is there, then the folder holding the test binaries, then <paramref name="directory"/> itself.
+    /// </summary>
+    public static TestDirectory CreateOnDriveOf(string directory)
     {
-        var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Images.Tests", Guid.NewGuid().ToString("N"));
+        var root = System.IO.Path.GetPathRoot(System.IO.Path.GetFullPath(directory));
+        string[] candidates = [System.IO.Path.GetTempPath(), AppContext.BaseDirectory, directory];
+        var parent = candidates.First(candidate => string.Equals(
+            System.IO.Path.GetPathRoot(System.IO.Path.GetFullPath(candidate)),
+            root,
+            StringComparison.OrdinalIgnoreCase));
+        return CreateUnder(parent);
+    }
+
+    private static TestDirectory CreateUnder(string parent)
+    {
+        var path = System.IO.Path.Combine(parent, "Images.Tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(path);
         return new TestDirectory(path);
     }

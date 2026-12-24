@@ -38,7 +38,8 @@ public sealed class SvgSanitizerTests
     [InlineData("""<a href="{0}"/><image width="40" height="40" x:href="{1}"/>""")]
     public void EmbeddedPictureWithASecondReference_ShowsOnlyTheEmbeddedOne(string content)
     {
-        using var temp = TestDirectory.Create();
+        // The reference is relative to the current directory, so the red picture has to sit on its drive.
+        using var temp = TestDirectory.CreateOnDriveOf(Environment.CurrentDirectory);
         var linked = Path.Combine(temp.Path, "a.png");
         CodecRuntime.Configure();
         using (var red = new MagickImage(MagickColors.Red, 40, 40))

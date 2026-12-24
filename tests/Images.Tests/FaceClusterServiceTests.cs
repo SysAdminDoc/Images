@@ -2,6 +2,9 @@ using Images.Services;
 
 namespace Images.Tests;
 
+// Cluster_StaysWithinATimeBudgetForACrowdFolder takes under a second alone and over ten in
+// parallel with the rest of the suite, so this class runs with the other timing tests.
+[Collection("TimingSensitive")]
 public sealed class FaceClusterServiceTests
 {
     [Fact]

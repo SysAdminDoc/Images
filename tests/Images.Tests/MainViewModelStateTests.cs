@@ -403,7 +403,7 @@ public sealed class MainViewModelStateTests
     public void OpeningADocument_RendersItAndThatPageBecomesItsThumbnail()
     {
         if (!CodecRuntime.Status.GhostscriptAvailable)
-            Assert.Skip("Ghostscript isn't staged in this checkout.");
+            Assert.Skip("Ghostscript isn't staged in this checkout; run scripts\\Prepare-GhostscriptBundle.ps1.");
 
         RunOnSta(() =>
         {

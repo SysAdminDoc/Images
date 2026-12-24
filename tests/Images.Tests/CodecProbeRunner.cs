@@ -32,7 +32,23 @@ internal sealed record CodecProbeExecution(
 internal static class CodecProbeRunner
 {
     public const long MemoryLimitBytes = 768L * 1024 * 1024;
-    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
+
+    /// <summary>
+    /// Multiplies <see cref="Timeout"/>, for a machine busy with other builds. Unset, unreadable or
+    /// below 1 means 1; above 100 means 100.
+    /// </summary>
+    public const string TimeoutScaleVariable = "IMAGES_TEST_TIMEOUT_SCALE";
+
+    public static readonly TimeSpan Timeout = ScaledTimeout(
+        TimeSpan.FromSeconds(20),
+        Environment.GetEnvironmentVariable(TimeoutScaleVariable));
+
+    internal static TimeSpan ScaledTimeout(TimeSpan baseline, string? scale)
+        => double.TryParse(scale, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var factor)
+           && double.IsFinite(factor)
+           && factor > 1
+            ? baseline * Math.Min(factor, 100)
+            : baseline;
 
     public static async Task<CodecProbeExecution> RunAsync(string mode, string inputPath)
     {

@@ -384,7 +384,7 @@ public sealed class EditedMetadataTests
     private static JpegTranRuntimeStatus RealJpegTran()
     {
         var runtime = JpegTranRuntime.Inspect();
-        Assert.SkipUnless(runtime.Available, "jpegtran isn't staged in this checkout.");
+        Assert.SkipUnless(runtime.Available, "jpegtran isn't staged in this checkout; run scripts\\Prepare-JpegTranBundle.ps1.");
         return runtime;
     }
 

@@ -237,7 +237,12 @@ public sealed class DiagnosticsStatusServiceTests
             ImageMagickVersion: "ImageMagick 7.1.2-27",
             SqliteRuntimeVersion: "3.53.3",
             MagickAssemblyPath: @"C:\Images\Magick.NET-Q16-HDRI-AnyCPU.dll",
-            MagickPolicy: MagickSecurityPolicy.Configure(true, "installed Ghostscript"),
+            // Built, not configured: the process keeps the first delegate policy it set, which has
+            // Ghostscript previews only where Ghostscript is staged.
+            MagickPolicy: MagickSecurityPolicy.CreateReport(
+                policyInitialized: true,
+                documentDelegatesEnabled: true,
+                documentDelegateSource: "installed Ghostscript"),
             SharpCompressVersion: "0.47.4.0",
             SharpCompressAssemblyPath: @"C:\Images\SharpCompress.dll",
             GhostscriptAvailable: true,

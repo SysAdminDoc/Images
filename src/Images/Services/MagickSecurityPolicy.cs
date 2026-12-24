@@ -116,6 +116,16 @@ public static class MagickSecurityPolicy
     public static MagickSecurityPolicyReport Inspect(
         bool documentDelegateAvailable,
         string documentDelegateSource)
+        => CreateReport(_nativePolicyInitialized, _documentDelegatesEnabled, documentDelegateSource);
+
+    /// <summary>
+    /// Describes a policy in the given state. The native policy is set once per process, so tests
+    /// build the state they check here instead of depending on which test configured it first.
+    /// </summary>
+    internal static MagickSecurityPolicyReport CreateReport(
+        bool policyInitialized,
+        bool documentDelegatesEnabled,
+        string documentDelegateSource)
     {
         var memory = Convert.ToUInt64(ResourceLimits.Memory, CultureInfo.InvariantCulture);
         var disk = Convert.ToUInt64(ResourceLimits.Disk, CultureInfo.InvariantCulture);
@@ -140,11 +150,10 @@ public static class MagickSecurityPolicy
             time == TimeLimitSeconds &&
             threads == ThreadLimit;
 
-        var delegateStatus = _documentDelegatesEnabled
+        var delegateStatus = documentDelegatesEnabled
             ? $"All delegates are denied except four Ghostscript raster-preview delegates ({documentDelegateSource}); high-risk document/vector writes stay blocked."
             : "All external ImageMagick delegates are disabled; PDF/EPS/PS/AI previews and high-risk document/vector writes stay blocked.";
 
-        var policyInitialized = _nativePolicyInitialized;
         var summary = limitsMatch && policyInitialized
             ? "enforced resource limits, a native read-coder allowlist, default-denied delegates, disabled path indirection, and blocked high-risk write targets"
             : "Magick.NET security-policy drift detected";
@@ -165,7 +174,7 @@ public static class MagickSecurityPolicy
             ThreadLimit: threads,
             AllowedReadCoders: AllowedReadCoderSet.OrderBy(static coder => coder, StringComparer.Ordinal).ToArray(),
             DelegatesDefaultDenied: policyInitialized,
-            DocumentDelegatesEnabled: _documentDelegatesEnabled,
+            DocumentDelegatesEnabled: documentDelegatesEnabled,
             DisallowedWriteExtensions: DisallowedWriteExtensions,
             DocumentDelegateStatus: delegateStatus);
     }

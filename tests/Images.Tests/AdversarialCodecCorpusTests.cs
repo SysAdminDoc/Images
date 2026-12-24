@@ -7,9 +7,24 @@ using Images.Services;
 
 namespace Images.Tests;
 
+// Each probe gets 20 seconds. On a machine busy with other builds, set IMAGES_TEST_TIMEOUT_SCALE
+// to a multiplier (for example 3 for a minute) before starting the test run.
 [Collection("TimingSensitive")]
 public sealed class AdversarialCodecCorpusTests
 {
+    [Theory]
+    [InlineData(null, 20)]
+    [InlineData("", 20)]
+    [InlineData("3", 60)]
+    [InlineData("1.5", 30)]
+    [InlineData("0.5", 20)]
+    [InlineData("slow", 20)]
+    [InlineData("1e9", 2000)]
+    public void ProbeTimeout_ScalesWithTheEnvironmentVariable(string? scale, int expectedSeconds)
+        => Assert.Equal(
+            TimeSpan.FromSeconds(expectedSeconds),
+            CodecProbeRunner.ScaledTimeout(TimeSpan.FromSeconds(20), scale));
+
     [Theory]
     [Trait("Category", "AdversarialCorpus")]
     [InlineData("avif.avif")]

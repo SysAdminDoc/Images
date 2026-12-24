@@ -507,7 +507,7 @@ public sealed class JpegTranTransformServiceTests
     public void Rotation_AsksForExactlyWhatItTrims(string sampling, int blockWidth, int blockHeight)
     {
         var runtime = JpegTranRuntime.Inspect();
-        Assert.SkipUnless(runtime.Available, "jpegtran isn't staged in this checkout.");
+        Assert.SkipUnless(runtime.Available, "jpegtran isn't staged in this checkout; run scripts\\Prepare-JpegTranBundle.ps1.");
         using var temp = TestDirectory.Create();
         var source = WritePhoto(Path.Combine(temp.Path, "source.jpg"), sampling, 107, 77);
         Assert.Equal(new JpegMcuSize(blockWidth, blockHeight), JpegMetadataSegments.ReadMcuSize(source));
@@ -542,7 +542,7 @@ public sealed class JpegTranTransformServiceTests
     public void Rotation_AsksNothingWhenNothingIsLost(string sampling, uint width, uint height, int degrees)
     {
         var runtime = JpegTranRuntime.Inspect();
-        Assert.SkipUnless(runtime.Available, "jpegtran isn't staged in this checkout.");
+        Assert.SkipUnless(runtime.Available, "jpegtran isn't staged in this checkout; run scripts\\Prepare-JpegTranBundle.ps1.");
         using var temp = TestDirectory.Create();
         var path = WritePhoto(Path.Combine(temp.Path, "source.jpg"), sampling, width, height);
 
@@ -557,7 +557,7 @@ public sealed class JpegTranTransformServiceTests
     public void Crop_FollowsTheBlocksOfThePhoto()
     {
         var runtime = JpegTranRuntime.Inspect();
-        Assert.SkipUnless(runtime.Available, "jpegtran isn't staged in this checkout.");
+        Assert.SkipUnless(runtime.Available, "jpegtran isn't staged in this checkout; run scripts\\Prepare-JpegTranBundle.ps1.");
         using var temp = TestDirectory.Create();
         var wide = WritePhoto(Path.Combine(temp.Path, "wide.jpg"), "4:1:1", 128, 64);
         var small = WritePhoto(Path.Combine(temp.Path, "small.jpg"), "4:4:4", 128, 64);
@@ -575,7 +575,7 @@ public sealed class JpegTranTransformServiceTests
     public void Crop_KeepsThePartialBlocksAtTheRightAndBottomEdge()
     {
         var runtime = JpegTranRuntime.Inspect();
-        Assert.SkipUnless(runtime.Available, "jpegtran isn't staged in this checkout.");
+        Assert.SkipUnless(runtime.Available, "jpegtran isn't staged in this checkout; run scripts\\Prepare-JpegTranBundle.ps1.");
         using var temp = TestDirectory.Create();
         var path = WritePhoto(Path.Combine(temp.Path, "source.jpg"), "4:2:0", 107, 77);
 

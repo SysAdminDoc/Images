@@ -58,15 +58,24 @@ public sealed class MagickSecurityPolicyTests
     public void IsRenderableDimensions_RejectsHugeOrInvalidDimensions(long width, long height, bool expected)
         => Assert.Equal(expected, MagickSecurityPolicy.IsRenderableDimensions(width, height));
 
-    [Fact]
-    public void Inspect_ReportsDocumentDelegateGate()
+    // The process keeps whichever delegate policy it set first, and that depends on whether
+    // Ghostscript is staged, so each state is built here rather than read back from Configure.
+    [Theory]
+    [InlineData(true, "delegates are denied except four Ghostscript", "Ghostscript raster previews allowed")]
+    [InlineData(false, "delegates are disabled", "delegates, filters, and @ paths disabled")]
+    public void Report_DescribesTheDocumentDelegateGate(bool ghostscript, string delegateStatus, string readPolicy)
     {
-        var report = MagickSecurityPolicy.Configure(false, "Not found");
+        var report = MagickSecurityPolicy.CreateReport(
+            policyInitialized: true,
+            documentDelegatesEnabled: ghostscript,
+            documentDelegateSource: "test Ghostscript");
 
-        Assert.Contains("delegates are denied", report.DocumentDelegateStatus, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(ghostscript, report.DocumentDelegatesEnabled);
+        Assert.Contains(delegateStatus, report.DocumentDelegateStatus, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(".pdf", report.BlockedWriteSummary, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("memory", report.ResourceLimitSummary, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("@ paths disabled", report.ReadPolicySummary, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(readPolicy, report.ReadPolicySummary, StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]
