@@ -260,10 +260,10 @@ public sealed class WholeSlideTests
     [InlineData("CMU-1-Small-Region.svs", "aperio", "ed92d5a9f2e86df67640d6f92ce3e231419ce127131697fbbce42ad5e002c8a7")]
     [InlineData("CMU-1.ndpi", "hamamatsu", "edf4a1ccf395c7000ae93ad3b44c07d97043810e00be0c1d167dd09bbe436e46")]
     [InlineData("CMU-1.vms", "hamamatsu", null)]
-    [InlineData("Leica-Fluorescence-1.scn", "leica", "a9037f7d683dc0a95e2e5f33bceee71f0449042e70e6d1421ca580bcd97a023a")]
-    [InlineData("CMU-1-Saved-1_16.mrxs", "mirax", null)]
+    [InlineData("Leica-1.scn", "leica", "63a3c00fef5215497a9725cf19092a93f7f5ff855ce8561af74b087631831a97")]
+    [InlineData("CMU-1-Saved-1_16.mrxs", "mirax", null, 0.24, 0.48)]
     [InlineData("OS-2.bif", "ventana", "8c0bcfe258574e1ec5640d280f9c5b664b76840f52b9cdcd321ec690c113dbd2")]
-    public void RealSlide_OpensAsItsVendor_AndATileIsOpenSlidesOwnRead(string file, string vendor, string? sha256)
+    public void RealSlide_OpensAsItsVendor_AndATileIsOpenSlidesOwnRead(string file, string vendor, string? sha256, double across = 0.5, double down = 0.5)
     {
         using var host = SlideHost.StartOrSkip();
         var path = SlideSamples.PathOrSkip(file, sha256);
@@ -275,17 +275,31 @@ public sealed class WholeSlideTests
         var pyramid = opened.Value.Pyramid;
         Assert.Equal(vendor, pyramid.SlideVendor);
         var (columns, rows) = TileService.GetLevelDimensions(pyramid, pyramid.MaxLevel);
-        var key = new TileKey(pyramid.MaxLevel, columns / 2, rows / 2);
+        var key = new TileKey(pyramid.MaxLevel, (int)(columns * across), (int)(rows * down));
         var region = TileService.GetSourceRegion(pyramid, key);
         var tile = TileService.LoadTileForDisplay(pyramid, key);
         Assert.False(tile.Failed, tile.Error);
         Assert.Equal((region.Width, region.Height), ((long)tile.Bitmap!.PixelWidth, (long)tile.Bitmap.PixelHeight));
         var expected = SlideSamples.ReadWithSlidetool(slidetool, path, region);
         var actual = CopyPixels(tile.Bitmap);
-        Assert.True(expected.Distinct().Count() > 8, "The middle tile is blank, so it proves nothing.");
+        Assert.True(expected.Distinct().Count() > 8, "The tile is blank, so it proves nothing.");
         Assert.Equal(expected.Length, actual.Length);
         var worst = Enumerable.Range(0, actual.Length).Max(i => Math.Abs(actual[i] - expected[i]));
         Assert.True(worst <= 2, $"A channel differs from OpenSlide's read by {worst}.");
+    }
+
+    [Fact]
+    public void AScanOpenSlideCantRead_SaysSoByName()
+    {
+        // OpenSlide 4.0.1 reads brightfield Leica SCN only; this fluorescence scan fails in slidetool too.
+        using var host = SlideHost.StartOrSkip();
+        var path = SlideSamples.PathOrSkip("Leica-Fluorescence-1.scn", "a9037f7d683dc0a95e2e5f33bceee71f0449042e70e6d1421ca580bcd97a023a");
+
+        var error = Assert.Throws<InvalidDataException>(() => WholeSlideService.TryOpen(path));
+
+        Assert.Contains("'Leica-Fluorescence-1.scn'", error.Message);
+        Assert.Contains("Can't find main image", error.Message);
+        Assert.DoesNotContain("Exception", error.Message);
     }
 
     private static byte[] CopyPixels(System.Windows.Media.Imaging.BitmapSource bitmap)

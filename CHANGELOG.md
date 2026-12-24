@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- A whole-slide scan the OpenSlide Lab Pack can't read, such as a fluorescence Leica SCN, now says which file failed and why, instead of a raw decoder error.
 - Whole-slide images get gallery and filmstrip thumbnails, read from the slide's smallest stored level, so a slide wider than 32,768 pixels no longer shows a failed tile. A huge tiled TIFF the picture decoder can't read falls back to the same path.
 - The RAW develop panel has a tone curve. Darks, Midtones and Lights raise or lower the quarter, half and three-quarter tones in linear light, keep the color and leave detail above white alone, and the preview and the export match. Develop steps saved before still open the same.
 - Plugins and C# scripts now run offline. Their programs start in a Windows AppContainer with no network access, loopback included, and can reach only their own folder and the run folder, so a plugin or script can't send your pictures anywhere or touch your other files. No administrator rights are needed.

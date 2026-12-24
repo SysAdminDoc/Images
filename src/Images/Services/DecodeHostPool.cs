@@ -7,7 +7,11 @@ using Microsoft.Extensions.Logging;
 namespace Images.Services;
 
 /// <summary>A decode that failed in the child, or a child that crashed, ran out of memory or time.</summary>
-public sealed class DecodeHostException(string message, Exception? inner = null) : Exception(message, inner);
+public sealed class DecodeHostException(string message, Exception? inner = null, string? reason = null) : Exception(message, inner)
+{
+    /// <summary>The decoder's own words, without the exception type the host put in front.</summary>
+    public string Reason { get; } = reason ?? message;
+}
 
 /// <summary>
 /// Decodes pictures in Images.DecodeHost.exe instead of in the viewer. Each child runs in its own job
@@ -377,7 +381,7 @@ internal sealed class DecodeHostProcess : IDisposable
             nameof(UnauthorizedAccessException) => new UnauthorizedAccessException(reply.ErrorMessage),
             nameof(IOException) or nameof(FileNotFoundException) or nameof(DirectoryNotFoundException) or
                 nameof(PathTooLongException) => new IOException(reply.ErrorMessage),
-            _ => new DecodeHostException($"{reply.ErrorKind}: {reply.ErrorMessage}"),
+            _ => new DecodeHostException($"{reply.ErrorKind}: {reply.ErrorMessage}", reason: reply.ErrorMessage),
         };
     }
 

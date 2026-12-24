@@ -86,6 +86,11 @@ public static class WholeSlideService
             LogSink.LogDebug(ex, "whole-slide: {Path} is not a slide, so it opens as a picture", path);
             return null;
         }
+        catch (DecodeHostException ex)
+        {
+            throw new InvalidDataException(
+                Localization.Strings.Format(nameof(Localization.Strings.WholeSlideUnreadableFormat), Path.GetFileName(path), ex.Reason), ex);
+        }
 
         return (ToPyramid(path, description),
             $"OpenSlide Lab Pack ({description.Vendor}, {description.Levels.Count} stored levels, tiles read in the decode host)");

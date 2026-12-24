@@ -4158,6 +4158,9 @@ Details written to:
   <data name="AdjustmentsCurveLights" xml:space="preserve">
     <value>Lights</value>
   </data>
+  <data name="WholeSlideUnreadableFormat" xml:space="preserve">
+    <value>OpenSlide couldn't read '{0}': {1}</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

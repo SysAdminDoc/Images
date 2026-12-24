@@ -1351,6 +1351,7 @@ public static class Strings
     public static string AdjustmentsCurveDarks => Get(nameof(AdjustmentsCurveDarks));
     public static string AdjustmentsCurveMidtones => Get(nameof(AdjustmentsCurveMidtones));
     public static string AdjustmentsCurveLights => Get(nameof(AdjustmentsCurveLights));
+    public static string WholeSlideUnreadableFormat => Get(nameof(WholeSlideUnreadableFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

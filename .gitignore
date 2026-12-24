@@ -113,3 +113,7 @@ RESEARCH_FEATURE_PLAN*.md
 
 # Local tool config
 .codex/
+
+# Downloaded test fixtures (scripts/Get-SlideFixtures.ps1, the RAW samples)
+tests/Images.Tests/Fixtures/slides/
+tests/Images.Tests/Fixtures/raw-samples/
