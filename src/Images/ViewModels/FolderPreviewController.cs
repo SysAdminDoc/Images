@@ -128,6 +128,8 @@ public sealed class FolderPreviewController : IDisposable
     private FolderPreviewItem? FindItem(string path)
         => Items.FirstOrDefault(item => string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase));
 
+    public ImageSource? ThumbnailFor(string path) => FindItem(path)?.Thumbnail;
+
     public static bool ShouldPreloadThumbnail(int count, int currentIndex, int index)
     {
         if (count <= 9)

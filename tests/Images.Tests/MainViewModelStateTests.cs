@@ -2000,6 +2000,40 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
+    public void HeldNavigation_ScrubsOnThumbnailsAndDecodesWhereItStops()
+    {
+        Assert.Equal(0, MainViewModel.ScrubStepsFor(399));
+        Assert.Equal(1, MainViewModel.ScrubStepsFor(400));
+        Assert.Equal(2, MainViewModel.ScrubStepsFor(1500));
+        Assert.Equal(4, MainViewModel.ScrubStepsFor(3000));
+
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var files = Enumerable.Range(1, 5).Select(i => WritePng(temp.Path, $"p{i}.png")).ToArray();
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+
+            viewModel.OpenFile(files[0]);
+            var decoder = viewModel.DecoderUsed;
+            PumpUntil(() => viewModel.FolderPreviewItems.All(item => item.HasThumbnail));
+
+            viewModel.ScrubBy(2);
+            Assert.Equal(files[2], viewModel.CurrentPath);
+            Assert.Equal("3 / 5", viewModel.PositionText);
+            Assert.Equal(MainViewModel.ScrubFrameDecoder, viewModel.DecoderUsed);
+            Assert.False(viewModel.IsImageLoading);
+
+            viewModel.ScrubBy(10);
+            Assert.Equal(files[4], viewModel.CurrentPath);
+
+            _ = viewModel.EndScrubAsync();
+            PumpUntil(() => !viewModel.IsOperationBusy && viewModel.DecoderUsed == decoder);
+            Assert.Equal(files[4], viewModel.CurrentPath);
+            Assert.Equal("5 / 5", viewModel.PositionText);
+        });
+    }
+
+    [Fact]
     public void FirstRunGuidance_ExposesCapabilityAndPrivacySummaries()
     {
         RunOnSta(() =>

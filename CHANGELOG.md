@@ -5,6 +5,7 @@ All notable changes to **Images** are documented here.
 ## Unreleased
 
 - Smart collections can now require a camera, a lens, an ISO range, a map area (south, west, north and east edges, which may cross the date line), a color label and a range of face counts. Faces are the regions saved in a photo's XMP sidecar. Collections saved by earlier builds load and match the same photos.
+- Holding Next or Previous now scrubs through a folder. After the key has been down for a moment, the viewer steps through the folder thumbnails, faster the longer you hold, and decodes the full picture only when you let go. A single press works as before.
 - Reading a comic series no longer stops at the end of each volume. Next on the last page of a CBZ, CBR or other archive book opens the next one in the folder at its first page, and Previous on the first page goes back to the end of the one before. Right-to-left and continuous reading roll over the same way, and a folder with a single book behaves as before.
 - Smart collections no longer carry a hidden search-text rule. It could only be added by editing the file by hand and never narrowed the results; collection files that have one still load and match the same photos.
 - Model Manager now lists the files in its folder that no current model uses, such as the two retired LaMa repair models (up to 300 MB), with their size and a Delete button for each.

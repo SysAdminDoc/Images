@@ -4894,6 +4894,72 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         await NavigateImageAsync(_nav.MoveLast, Strings.MainOpLoadingLast);
     }
 
+    // V110-13: holding Next or Previous scrubs. Past 400 ms each key repeat moves the
+    // position without a decode and shows the folder thumbnail when it's ready; the step
+    // grows the longer the key stays down. Key up decodes the picture it stopped on.
+    internal const string ScrubFrameDecoder = "Folder thumbnail while scrubbing";
+    private bool _isScrubbing;
+
+    internal static int ScrubStepsFor(long heldMilliseconds)
+        => heldMilliseconds switch
+        {
+            < 400 => 0,
+            < 1500 => 1,
+            < 3000 => 2,
+            _ => 4,
+        };
+
+    public void ScrubBy(int steps)
+    {
+        // An image load in flight drops itself once it sees the position move.
+        if (steps == 0 || CurrentPath is null || IsArchiveBook || IsCompareMode || _nav.Count < 2 ||
+            (IsOperationBusy && !IsImageLoading))
+        {
+            return;
+        }
+
+        var target = Math.Clamp(_nav.CurrentIndex + steps, 0, _nav.Count - 1);
+        if (target == _nav.CurrentIndex)
+            return;
+
+        if (!_isScrubbing)
+        {
+            FlushPendingRename();
+            _isScrubbing = true;
+        }
+
+        if (!_nav.MoveToIndex(target) || _nav.CurrentPath is not { } path)
+            return;
+
+        Raise(nameof(PositionText));
+        RefreshFolderPreview();
+        // Without a thumbnail the picture and title stay on the last frame shown.
+        if (_folderPreview.ThumbnailFor(path) is BitmapSource frame)
+        {
+            ResetPageState();
+            CompleteCurrentLoad(
+                path,
+                new ImageLoader.LoadResult(frame, frame.PixelWidth, frame.PixelHeight, ScrubFrameDecoder, IsPreview: true),
+                startCropMode: false,
+                diskState: CurrentLoadDiskState.Empty,
+                isIntermediatePreview: true);
+        }
+    }
+
+    public async Task EndScrubAsync()
+    {
+        if (!_isScrubbing)
+            return;
+
+        _isScrubbing = false;
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (IsOperationBusy && DateTime.UtcNow < deadline)
+            await Task.Delay(25);
+
+        ResetPageState();
+        await LoadCurrentWithOperationStatusAsync(Strings.MainOpLoadingNext, BuildDecodeOperationDetail(_nav.CurrentPath ?? ""));
+    }
+
     private async Task NavigateImageAsync(Func<bool> move, string title)
     {
         if (IsOperationBusy)

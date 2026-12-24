@@ -17,6 +17,7 @@
         DragOver="Window_DragOver"
         PreviewKeyDown="Window_PreviewKeyDown"
         KeyDown="Window_KeyDown"
+        KeyUp="Window_KeyUp"
         PreviewMouseDown="Window_PreviewMouseDown"
         Background="{DynamicResource BaseBrush}"
         TextOptions.TextFormattingMode="Display"

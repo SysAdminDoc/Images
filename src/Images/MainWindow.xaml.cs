@@ -72,6 +72,12 @@ public partial class MainWindow : Window
         };
         Vm.FolderPreviewItems.CollectionChanged += (_, _) => QueueCenterCurrentPreviewItems();
         Vm.ContinuousArchivePages.CollectionChanged += (_, _) => QueueContinuousArchivePosition();
+        // A key that comes up in another window never reaches this one.
+        Deactivated += (_, _) =>
+        {
+            if (_navigationHold is not null)
+                EndNavigationHold();
+        };
         Vm.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(MainViewModel.ShowFilmstrip) or nameof(MainViewModel.ShowSideFolderPreview))
@@ -1038,6 +1044,44 @@ public partial class MainWindow : Window
         }
     }
 
+    private (Key Key, long StartedAt)? _navigationHold;
+
+    // V110-13: a single press of Next or Previous navigates as before; held past 400 ms,
+    // the key repeats scrub through thumbnails until it comes up.
+    private bool TryScrubHeldNavigationKey(KeyEventArgs e, Key shortcutKey)
+    {
+        var direction = Vm.IsCommandShortcut(CommandIds.Next, shortcutKey, Keyboard.Modifiers) ? 1
+            : Vm.IsCommandShortcut(CommandIds.Previous, shortcutKey, Keyboard.Modifiers) ? -1
+            : 0;
+        if (direction == 0 || Vm.IsArchiveBook)
+            return false;
+
+        if (!e.IsRepeat || _navigationHold is not { } hold || hold.Key != shortcutKey)
+        {
+            _navigationHold = (shortcutKey, Environment.TickCount64);
+            return false;
+        }
+
+        var steps = MainViewModel.ScrubStepsFor(Environment.TickCount64 - hold.StartedAt);
+        if (steps == 0)
+            return false;
+
+        Vm.ScrubBy(direction * steps);
+        return true;
+    }
+
+    private void Window_KeyUp(object sender, KeyEventArgs e)
+    {
+        if (_navigationHold is { } hold && hold.Key == GetShortcutKey(e))
+            EndNavigationHold();
+    }
+
+    private void EndNavigationHold()
+    {
+        _navigationHold = null;
+        _ = Vm.EndScrubAsync();
+    }
+
     private void Window_KeyDown(object sender, KeyEventArgs e)
     {
         var shortcutKey = GetShortcutKey(e);
@@ -1085,6 +1129,12 @@ public partial class MainWindow : Window
         if (Vm.IsCommandShortcut(CommandIds.CommandPalette, shortcutKey, Keyboard.Modifiers))
         {
             ToggleCommandPaletteFocus();
+            e.Handled = true;
+            return;
+        }
+
+        if (TryScrubHeldNavigationKey(e, shortcutKey))
+        {
             e.Handled = true;
             return;
         }
