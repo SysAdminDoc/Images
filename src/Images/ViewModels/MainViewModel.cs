@@ -29,6 +29,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly ExternalEditReloadController _externalEditReload;
     private readonly UpdateCheckController _updateCheck;
     private readonly CommandShortcutService _commandShortcuts;
+    private readonly PluginService _plugins;
     private readonly RecycleBinDeleteService _recycleBinDelete;
     private readonly NonDestructiveEditService _editStack = new();
     private readonly ImageFileTransferService _fileTransfer = new();
@@ -111,6 +112,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _rename = new RenameService(_recoveryCenter);
         _commandShortcuts = new CommandShortcutService(_settings);
+        _plugins = new PluginService(_settings);
         _clipboardImport = clipboardImport ?? new ClipboardImportService();
         _nav = navigator ?? new DirectoryNavigator();
         _recycleBinDelete = recycleBinDelete ?? new RecycleBinDeleteService();
@@ -282,6 +284,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         PrintCommand = new RelayCommand(PrintCurrent, () => CanUseDisplayImageCommands);
         PrintDefaultCommand = new RelayCommand(PrintCurrentToDefault, () => CanUseDisplayImageCommands);
         SendToEmailCommand = new RelayCommand(SendCurrentToEmail, () => CanUseImageCommands);
+        RunExportActionCommand = new AsyncRelayCommand(p => RunExportActionAsync(p as PluginMenuItem), p => p is PluginMenuItem && CanUseImageCommands);
         SaveAsCopyCommand = new AsyncRelayCommand(SaveAsCopyAsync, () => CanUseDisplayImageCommands);
         OpenExportWorkbenchCommand = new RelayCommand(OpenExportWorkbench, () => CanUseDisplayImageCommands);
         CheckForUpdatesCommand = new AsyncRelayCommand(() => CheckForUpdatesAsync(userInitiated: true), () => !IsCheckingForUpdates);
@@ -383,6 +386,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         RefreshRecentFolders();
         RefreshRecentTransferFolders();
         RefreshArchiveReadHistory();
+        RefreshExportActions();
 
         _rename.Renamed += (_, e) => PushUndoEntry(e);
 
@@ -4439,6 +4443,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand PrintCommand { get; }
     public ICommand PrintDefaultCommand { get; }
     public ICommand SendToEmailCommand { get; }
+    public ICommand RunExportActionCommand { get; }
+
+    /// <summary>The export actions turned on in Settings, for the Output menu.</summary>
+    public ObservableCollection<PluginMenuItem> ExportActions { get; } = new();
     public ICommand SaveAsCopyCommand { get; }
     public ICommand OpenExportWorkbenchCommand { get; }
     public ICommand CheckForUpdatesCommand { get; }
@@ -4940,6 +4948,36 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 "\uE783");
             Toast(Strings.MainSecondaryEmailFailed);
         }
+    }
+
+    // X-01: an export action the user turned on gets a copy of the picture and runs in its own
+    // process with a time limit, so a slow or stuck one never holds the viewer.
+    private async Task RunExportActionAsync(PluginMenuItem? action)
+    {
+        if (action is null || CurrentPath is null) return;
+        var sourcePath = CurrentPath;
+        Toast(Strings.Format(nameof(Strings.MainToastExportActionRunningFormat), action.Name));
+        try
+        {
+            var result = await _plugins.RunExportActionAsync(action.Id, sourcePath);
+            Toast(PluginService.Describe(action.Name, result));
+            if (result.Outcome is PluginRunOutcome.TurnedOffBecauseChanged or PluginRunOutcome.NotEnabled)
+                RefreshExportActions();
+        }
+        catch (Exception ex)
+        {
+            ReportOperationFailure(
+                ex,
+                "Run export action",
+                PluginService.Describe(action.Name, new PluginRunResult(PluginRunOutcome.CouldNotStart, [], ex.Message)));
+        }
+    }
+
+    private void RefreshExportActions()
+    {
+        ExportActions.Clear();
+        foreach (var action in _plugins.EnabledExportActions())
+            ExportActions.Add(action);
     }
 
     private async Task OpenFileDialogAsync()
@@ -8560,6 +8598,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         };
         settings.ShowDialog();
         RefreshSettingsFromStore();
+        RefreshExportActions();
         RefreshCommandPalette();
     }
 

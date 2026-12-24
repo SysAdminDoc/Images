@@ -485,6 +485,18 @@
                             <MenuItem Header="{loc:Loc MainUiPrint}" Command="{Binding PrintCommand}" InputGestureText="{Binding ShortcutTexts[print]}" />
                             <MenuItem Header="{loc:Loc MainUiPrintToDefaultPrinter}" Command="{Binding PrintDefaultCommand}" />
                             <MenuItem Header="{loc:Loc MainUiSendToEmail}" Command="{Binding SendToEmailCommand}" />
+                            <MenuItem Header="{loc:Loc MainUiExportActions}"
+                                      Tag="{Binding}"
+                                      ItemsSource="{Binding ExportActions}"
+                                      Visibility="{Binding ExportActions.Count, Converter={StaticResource BoolToVis}}">
+                                <MenuItem.ItemContainerStyle>
+                                    <Style TargetType="{x:Type MenuItem}" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                        <Setter Property="Header" Value="{Binding Name}" />
+                                        <Setter Property="Command" Value="{Binding Tag.RunExportActionCommand, RelativeSource={RelativeSource AncestorType=MenuItem}}" />
+                                        <Setter Property="CommandParameter" Value="{Binding}" />
+                                    </Style>
+                                </MenuItem.ItemContainerStyle>
+                            </MenuItem>
                             <Separator />
                             <MenuItem Header="{loc:Loc MainUiSetAsDesktopWallpaper}">
                                 <MenuItem Header="{loc:Loc MainUiFill}"

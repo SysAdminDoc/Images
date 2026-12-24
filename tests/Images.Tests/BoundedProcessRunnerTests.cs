@@ -79,6 +79,35 @@ public sealed class BoundedProcessRunnerTests
         Assert.Equal("failure", result.StandardError);
     }
 
+    [Fact]
+    public void Run_EndsTheChild_WhenTheStartedCallbackFails()
+    {
+        var pid = 0;
+
+        var failure = Assert.Throws<InvalidOperationException>(() => BoundedProcessRunner.Run(
+            CreatePowerShell("Start-Sleep -Seconds 30"),
+            timeoutMilliseconds: 60000,
+            TestLimitBytes,
+            TestLimitBytes,
+            process =>
+            {
+                pid = process.Id;
+                throw new InvalidOperationException("no job for this child");
+            }));
+
+        Assert.Equal("no job for this child", failure.Message);
+        Assert.NotEqual(0, pid);
+        try
+        {
+            using var child = Process.GetProcessById(pid);
+            Assert.True(child.WaitForExit(10000), "The child outlived the failed callback.");
+        }
+        catch (ArgumentException)
+        {
+            // Already gone.
+        }
+    }
+
     private static ProcessStartInfo CreatePowerShell(string command)
     {
         var executable = Path.Combine(

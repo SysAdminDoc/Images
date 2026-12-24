@@ -79,6 +79,8 @@ public sealed class LocalDataStoreRegistry
         Directory("thumbnails", "Thumbnail cache", "thumbs", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Rebuildable image thumbnails."),
         Directory("tiles", "Tile cache", "tiles", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Rebuildable pyramids for very large images."),
         Directory("models", "Local models", "models", LocalDataSensitivity.LocalModel, false, LocalDataClearAction.UserManaged, "Models explicitly imported by the user and their manifest."),
+        Directory("plugins", "Plugins", "plugins", LocalDataSensitivity.UserContent, false, LocalDataClearAction.UserManaged, "Plugin folders the user copied in; each stays off until turned on in Settings."),
+        Directory("plugin-runs", "Plugin run copies", "plugin-runs", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Temporary picture copies handed to export actions while they run."),
         Directory("diagnostics", "Support bundles", "diagnostics", LocalDataSensitivity.Diagnostics, false, LocalDataClearAction.ClearOnPrivacyReset, "User-requested support bundle ZIP files."),
         Directory("logs", "Logs and crash dumps", "Logs", LocalDataSensitivity.Diagnostics, true, LocalDataClearAction.ClearOnPrivacyReset, "Rolling structured logs and local crash dumps."),
         Directory("recovery", "Recovery records", "recovery", LocalDataSensitivity.PreferencesAndHistory, false, LocalDataClearAction.ClearOnPrivacyReset, "Recovery Center operation history."),

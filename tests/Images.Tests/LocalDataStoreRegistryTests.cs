@@ -17,7 +17,7 @@ public sealed class LocalDataStoreRegistryTests
             "catalog.db", "semantic-index.db", "thumbs", "tiles", "models", "diagnostics",
             "Logs", "recovery", "network-egress.jsonl", "wallpaper", "email-drafts",
             "keyword-sets.json", "writeback-backups", "quarantine", "clipboard",
-            "animation-frames", "motion-video", "settings.db", "update-check.json"
+            "animation-frames", "motion-video", "settings.db", "update-check.json", "plugins", "plugin-runs"
         ];
 
         Assert.All(required, path => Assert.Contains(path, paths));

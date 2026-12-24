@@ -25,6 +25,10 @@ Images makes one kind of outbound network call, the update check. The only other
 
 That's the whole network surface. Opening images, decoding RAW files, finding codecs and renaming files never contact the network. The place name shown under a photo's GPS position comes from a table of towns bundled with the app (GeoNames, CC BY 4.0), so naming it doesn't either.
 
+### Plugins you turn on
+
+An export action is a program you copied into `%LOCALAPPDATA%\Images\plugins\` yourself, and it stays off until you turn it on in Settings. Once on, it runs with your rights. Images gives it only a copy of the picture and sends nothing on its behalf, but it can't stop the program from using the network. Turning it on records the SHA-256 of its files, and a change to any of them turns it off again. See "Plugin Boundary" in `docs/integration-policy.md`.
+
 ### Installer OCR task
 
 The installer has one optional task that uses the internet: **Download Windows OCR language data from Windows Update**. It's unticked, so a default install makes no network request. When you tick it, setup asks Windows (`Add-WindowsCapability`) for the OCR languages matching your display language and your regional format, plus US English. A language that is already installed is checked on this PC only, with no request to Windows Update; Windows downloads the others from Windows Update. A silent install runs the step only when you pass `/TASKS` or `/MERGETASKS` naming `windowsocr`, and an upgrade never ticks the box for you. Setup stops waiting after 15 minutes. If the download fails or runs out of time, setup still finishes, and the reason goes in `Images-OCR-capability.log` in the install folder. Uninstalling removes that log.
@@ -47,6 +51,8 @@ All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\I
 | `thumbs/` | Rebuildable derived data | Resized thumbnails; cleared by privacy reset |
 | `tiles/` | Rebuildable derived data | Large-image tile pyramids; cleared by privacy reset |
 | `models/` | Preserved local models | Models explicitly imported through Model Manager plus `model-manifest.json`; never downloaded or cleared automatically |
+| `plugins/` | Preserved, user-managed | Plugin folders you copied in yourself; each stays off until you turn it on in Settings, and the privacy reset leaves them |
+| `plugin-runs/` | Rebuildable temporary media | The copy of a picture an export action works on, deleted when the action ends; cleared by privacy reset |
 | `diagnostics/` | User-requested diagnostics | `images-support-*.zip` bundles; textual paths are replaced with `%PATH%`; cleared by privacy reset |
 | `Logs/` | Local diagnostics | Rolling `images-*.log` files and `crash-*.dmp` minidumps; cleared by privacy reset |
 | `recovery/` | Local operation history | `recovery-log.jsonl`; cleared by privacy reset after confirmation |
@@ -61,7 +67,7 @@ All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\I
 
 Thumbnails are decoded by `Images.DecodeHost.exe`, a helper that runs at low integrity and can write only to `%LOCALAPPDATA%Low\Images\DecodeHost\`. That folder holds the decoders' temporary files; leftovers older than a day are deleted the next time the helper starts.
 
-The confirmed privacy reset clears every registry entry marked for reset. It preserves settings, imported models, smart collections, keyword sets, tag aliases and parent tags, wallpaper, email drafts, writeback backups, and quarantined originals. Original image files outside app data are not removed by this action.
+The confirmed privacy reset clears every registry entry marked for reset. It preserves settings, imported models, plugins, smart collections, keyword sets, tag aliases and parent tags, wallpaper, email drafts, writeback backups, and quarantined originals. Original image files outside app data are not removed by this action.
 
 ## Uninstalling
 

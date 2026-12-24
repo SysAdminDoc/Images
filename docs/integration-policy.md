@@ -171,7 +171,59 @@ Copy this block into a new design or decision document before adding the integra
 | ExifTool | Not reviewed | Required before sidecar or metadata write workflows. |
 | Other ONNX models | Not reviewed | Required before additional AI tagging or classification workflows. |
 | OpenSlide/Bio-Formats | Not reviewed | Required before lab/scientific image packs. |
-| Plugin host | Not reviewed | Requires a separate trust model and disabled-by-default policy. |
+| Plugin host | Accepted for external export actions, off by default | Separate programs the user installs and turns on, pinned by SHA-256 and run in a job object with time and memory limits. No network restriction is enforced. See Plugin Boundary below. |
+
+## Plugin Boundary
+
+Status: design for roadmap `X-01`; one extension point, the external export action, is hosted.  
+Date: 2026-12-24
+
+Images loads no plugin code into its own process. Every extension point is a separate program that Images starts, feeds through files and arguments, and ends. The process boundary keeps a plugin that hangs, crashes, floods its output or runs out of memory from taking the viewer with it. It is not a sandbox against a hostile plugin: a plugin runs with the user's rights. Trust comes from the user, who installs and turns on each plugin, and from a hash pin, which stops a plugin from changing after that.
+
+### Trust model
+
+- **Off by default.** With no plugin turned on, no plugin code runs and the Export actions menu is hidden.
+- **Installed only from a local folder.** A plugin is a folder the user copies into `%LOCALAPPDATA%\Images\plugins\<id>\`. Images never downloads, updates or lists plugins from anywhere else: there is no marketplace, no update check, and no URL in the manifest.
+- **Turned on per plugin, in Settings.** Settings, Advanced, Plugins lists each folder with its name, version, description and state. Turning one on records in `settings.db` one SHA-256 over the sorted lines `<file SHA-256>  <relative path>` of every file in its folder. Plugin state is not part of the portable settings export.
+- **Turned off again by any change.** The Settings list and every run hash the folder again. A changed, added or removed file, or a link inside the folder, turns the plugin off, and Settings says why. Putting the old files back doesn't turn it on; only the user does. A run holds every file of the plugin open against writes, renames and deletes from the hash check until the program ends, so the program that runs is the one that was hashed.
+- **Out of process, in a job object.** Each run is one process in its own job object (`ChildProcessJob`, shared with the decode host): a memory cap (manifest, 64 to 4,096 MB, default 1,024), no further processes, ended when the job closes, and no Windows error dialog on a crash. `BoundedProcessRunner` enforces the time limit (manifest, 1 to 600 s, default 60) and keeps at most 64 KB of each output stream; the program is ended at either limit. Because a plugin can't start another process, a one-file bundle that restarts itself as a child (PyInstaller `--onefile`, for example) fails; ship a one-folder build instead. The run happens on a worker thread, so the viewer stays responsive.
+- **Limits on the folder.** At most 256 files and 256 MB, no junction or symbolic link anywhere inside it, and the program must be an `.exe` inside the folder.
+- **No network: not enforced.** Images can't stop a plugin from using the network. Blocking it would need a Windows Firewall rule, which needs administrator rights, or starting the program in an AppContainer, which `Process.Start` can't do. Neither is done. Images sends nothing on a plugin's behalf, and Settings tells the user that a plugin has their rights.
+- **Not a sandbox.** The plugin runs at the user's integrity level and can read and write what the user can. Images doesn't lower it: the decode host lowers itself, and doing that for someone else's program means starting it with a restricted token, which is future work. The program goes into its job right after it starts, so in its first moments it could start another program outside the job.
+- **No signing.** Images neither asks for nor checks code signatures (project policy). The user's choice and the hash pin are the trust anchors.
+
+### Manifest
+
+`plugin.json` in the plugin's folder, at most 64 KB:
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `id` | yes | Letters, digits, `.`, `_` and `-`, up to 64 characters, equal to the folder name. |
+| `name` | yes | Shown in Settings and the menu, up to 80 characters. |
+| `kind` | yes | One of the extension points below. This version runs only `export-action`. |
+| `executable` | yes | Relative path of an `.exe` inside the folder. |
+| `version`, `description` | no | Shown in Settings. |
+| `timeoutSeconds` | no | 1 to 600, default 60. |
+| `memoryLimitMegabytes` | no | 64 to 4,096, default 1,024. |
+
+### Extension points
+
+Every point follows the same process and trust rules. The first argument names the point, so one program can serve several.
+
+| Point | Status | Contract |
+| --- | --- | --- |
+| Export action (`export-action`) | Hosted | `<exe> export --input <copy> --output <folder>`. `<copy>` is a copy of the picture under its own file name, in a fresh folder under `%LOCALAPPDATA%\Images\plugin-runs\`; the program is never told where the original is. `TEMP` and `TMP` point into the run folder. Exit code 0 is success: up to 32 files the program wrote at the top of `<folder>` are moved beside the original, never over an existing file (`name (2).ext`), and the last line of its output is shown. Any other exit code is a failure, shown with the last line of its error output. The run folder is deleted afterwards. Started from Output, Export actions. |
+| Batch action (`batch-action`) | Designed | The export action's contract, run once per selected file by the batch window, each run with its own limits; outputs go to the batch's output folder. V70-01's script actions use this point through a host that ships with Images. |
+| Reader (`reader`) | Designed | `<exe> read --input <copy> --frame <n> --max-edge <px>`, answering on standard output in the decode host's framing (`DecodeHostProtocol`): width, height and BGRA pixels within the requested edge. Tried only for the extensions it lists, after the built-in decoders. |
+| Metadata extractor (`metadata-extractor`) | Designed | `<exe> extract --input <copy>`, printing one JSON object of at most 64 KB of string names and values, shown read-only under More details and never written into the file. |
+| Library panel (`library-panel`) | Designed | `<exe> panel --selection <list>`, where the list file names copies of the selected pictures, printing JSON (`title`, and `rows` of `label` and `value`) that Images draws with its own controls. No plugin UI code is loaded into the viewer. |
+
+Settings lists a plugin of a designed kind as one this version can't run.
+
+### Files
+
+- `%LOCALAPPDATA%\Images\plugins\` holds the plugin folders. The user manages it: Images never writes into a plugin's folder, and the privacy reset leaves it alone.
+- `%LOCALAPPDATA%\Images\plugin-runs\` holds a run's copy of the picture while the program runs. A run folder that couldn't be deleted is removed a day later, and the privacy reset clears the folder.
 
 ## Release Gate
 

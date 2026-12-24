@@ -22,6 +22,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private readonly CommandShortcutService _shortcutService;
     private readonly SettingsTransferService _settingsTransfer;
     private readonly LocalDataStoreRegistry _localDataStores;
+    private readonly PluginService _plugins;
     private OcrCapabilityService.OcrCapabilityStatus _ocrStatus = OcrCapabilityService.GetStatus();
     private string? _settingsStatusText;
     private SettingsStatusToneKind _settingsStatusTone = SettingsStatusToneKind.Info;
@@ -34,12 +35,14 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     internal SettingsViewModel(
         SettingsService settings,
         LocalDataStoreRegistry? localDataStores = null,
-        SettingsTransferService? settingsTransfer = null)
+        SettingsTransferService? settingsTransfer = null,
+        PluginService? plugins = null)
     {
         _settings = settings;
         _shortcutService = new CommandShortcutService(settings);
         _settingsTransfer = settingsTransfer ?? new SettingsTransferService(settings);
         _localDataStores = localDataStores ?? new LocalDataStoreRegistry();
+        _plugins = plugins ?? new PluginService(settings);
         RefreshOcrStatusCommand = new RelayCommand(RefreshOcrStatus);
         OpenOcrLanguageSettingsCommand = new RelayCommand(OpenOcrLanguageSettings);
         OpenAppDataCommand = new RelayCommand(OpenAppData);
@@ -52,8 +55,11 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         ClearDerivedDataCommand = new RelayCommand(ClearDerivedData);
         ApplyShortcutCommand = new RelayCommand(ApplyShortcut, p => p is ShortcutSettingRow);
         ResetShortcutCommand = new RelayCommand(ResetShortcut, p => p is ShortcutSettingRow);
+        RefreshPluginsCommand = new RelayCommand(() => _ = RefreshPluginsAsync(showStatus: true));
+        OpenPluginsFolderCommand = new RelayCommand(() => OpenStoragePath(_plugins.PluginRoot, Strings.SettingsPluginsFolderOpenedStatus));
         RefreshShortcutRows();
         RefreshStorageDetail();
+        PluginsLoaded = RefreshPluginsAsync();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -469,6 +475,65 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
                 value ? Strings.SettingsArchiveContinuousOnStatus : Strings.SettingsArchiveContinuousOffStatus,
                 SettingsStatusToneKind.Success);
         }
+    }
+
+    // ---- Plugins ----
+
+    public ObservableCollection<PluginSettingRow> Plugins { get; } = new();
+
+    public bool HasPlugins => Plugins.Count > 0;
+
+    public ICommand RefreshPluginsCommand { get; }
+
+    public ICommand OpenPluginsFolderCommand { get; }
+
+    /// <summary>The first look at the plugins folder, which runs off the UI thread.</summary>
+    internal Task PluginsLoaded { get; }
+
+    internal async Task RefreshPluginsAsync(bool showStatus = false)
+    {
+        var found = await Task.Run(_plugins.Discover);
+        Plugins.Clear();
+        foreach (var plugin in found)
+            Plugins.Add(new PluginSettingRow(plugin, SetPluginEnabledAsync));
+        Raise(nameof(HasPlugins));
+        if (showStatus)
+            SetStatus(Strings.Format(nameof(Strings.SettingsPluginsRefreshedStatusFormat), found.Count), SettingsStatusToneKind.Info);
+    }
+
+    internal async Task SetPluginEnabledAsync(PluginSettingRow row, bool enabled)
+    {
+        PluginInfo plugin;
+        try
+        {
+            plugin = await Task.Run(() => _plugins.SetEnabled(row.Id, enabled));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SetStatus(
+                Strings.Format(nameof(Strings.SettingsPluginEnableFailedFormat), row.DisplayName, ex.Message),
+                SettingsStatusToneKind.Warning);
+            await RefreshPluginsAsync();
+            return;
+        }
+
+        row.Update(plugin);
+        if (enabled && plugin.State != PluginState.On)
+        {
+            SetStatus(
+                Strings.Format(
+                    nameof(Strings.SettingsPluginEnableFailedFormat),
+                    plugin.DisplayName,
+                    PluginService.DescribeProblem(plugin.Problem, plugin.ProblemDetail)),
+                SettingsStatusToneKind.Warning);
+            return;
+        }
+
+        SetStatus(
+            Strings.Format(
+                enabled ? nameof(Strings.SettingsPluginEnabledStatusFormat) : nameof(Strings.SettingsPluginDisabledStatusFormat),
+                plugin.DisplayName),
+            SettingsStatusToneKind.Success);
     }
 
     // ---- Privacy ----
@@ -988,6 +1053,70 @@ public sealed record LoupeMagnificationOption(string DisplayName, double Factor)
 
 public sealed record ToneMapOption(string DisplayName, ToneMapOperator Operator)
 {
+    public override string ToString() => DisplayName;
+}
+
+/// <summary>One plugin in Settings: what it is, whether it is on, and why not.</summary>
+public sealed class PluginSettingRow : ObservableObject
+{
+    private readonly Func<PluginSettingRow, bool, Task> _setEnabled;
+    private bool _isEnabled;
+
+    internal PluginSettingRow(PluginInfo plugin, Func<PluginSettingRow, bool, Task> setEnabled)
+    {
+        Id = plugin.Id;
+        _setEnabled = setEnabled;
+        Update(plugin);
+    }
+
+    public string Id { get; }
+
+    public string DisplayName { get; private set; } = "";
+
+    public string Description { get; private set; } = "";
+
+    public string StatusText { get; private set; } = "";
+
+    public bool CanEnable { get; private set; }
+
+    /// <summary>Checking or clearing it turns the plugin on or off at once.</summary>
+    public bool IsEnabled
+    {
+        get => _isEnabled;
+        set
+        {
+            if (!Set(ref _isEnabled, value))
+                return;
+            PendingChange = _setEnabled(this, value);
+        }
+    }
+
+    /// <summary>The turn-on or turn-off the check box started last. For tests.</summary>
+    internal Task? PendingChange { get; private set; }
+
+    internal void Update(PluginInfo plugin)
+    {
+        var version = plugin.Manifest?.Version;
+        DisplayName = string.IsNullOrEmpty(version) ? plugin.DisplayName : $"{plugin.DisplayName} {version}";
+        Description = plugin.Manifest?.Description ?? "";
+        CanEnable = plugin.State != PluginState.Unusable;
+        StatusText = plugin.State switch
+        {
+            PluginState.On => Strings.Format(nameof(Strings.SettingsPluginStateOnFormat), plugin.Sha256?[..12]),
+            PluginState.ChangedSinceEnabled => Strings.SettingsPluginStateChanged,
+            PluginState.Unusable => Strings.Format(
+                nameof(Strings.SettingsPluginStateUnusableFormat),
+                PluginService.DescribeProblem(plugin.Problem, plugin.ProblemDetail)),
+            _ => Strings.SettingsPluginStateOff,
+        };
+        _isEnabled = plugin.State == PluginState.On;
+        Raise(nameof(DisplayName));
+        Raise(nameof(Description));
+        Raise(nameof(CanEnable));
+        Raise(nameof(StatusText));
+        Raise(nameof(IsEnabled));
+    }
+
     public override string ToString() => DisplayName;
 }
 

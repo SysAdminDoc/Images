@@ -626,4 +626,5 @@ public static class Keys
     public const string ThemeMode = "appearance.theme";
     public const string DuplicateKeepRules = "duplicates.keep-rules";
     public const string SemanticSearchMaxCandidates = "semantic-search.max-candidates";
+    public const string EnabledPlugins = "plugins.enabled";
 }

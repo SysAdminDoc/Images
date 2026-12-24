@@ -131,7 +131,7 @@ public sealed class DecodeHostTests
     [Fact]
     public void Job_CapsMemory_AndStartsNoFurtherProcess()
     {
-        using var job = DecodeHostJob.Create(256L * 1024 * 1024);
+        using var job = ChildProcessJob.Create(256L * 1024 * 1024);
         var start = new ProcessStartInfo("powershell.exe")
         {
             UseShellExecute = false,

@@ -34,16 +34,23 @@ internal static class BoundedProcessRunner
 
     private static readonly TimeSpan TerminationDrainTimeout = TimeSpan.FromSeconds(5);
 
+    /// <param name="started">
+    /// Called with the child as soon as it has started, before its output is read and before the
+    /// time limit runs, for example to put it in a job object. If it throws, the child is ended
+    /// and the exception is passed on.
+    /// </param>
     public static BoundedProcessResult Run(
         ProcessStartInfo startInfo,
         int timeoutMilliseconds,
         int standardOutputLimitBytes,
-        int standardErrorLimitBytes)
+        int standardErrorLimitBytes,
+        Action<Process>? started = null)
         => RunAsync(
                 startInfo,
                 timeoutMilliseconds,
                 standardOutputLimitBytes,
-                standardErrorLimitBytes)
+                standardErrorLimitBytes,
+                started)
             .GetAwaiter()
             .GetResult();
 
@@ -51,7 +58,8 @@ internal static class BoundedProcessRunner
         ProcessStartInfo startInfo,
         int timeoutMilliseconds,
         int standardOutputLimitBytes,
-        int standardErrorLimitBytes)
+        int standardErrorLimitBytes,
+        Action<Process>? started)
     {
         ArgumentNullException.ThrowIfNull(startInfo);
         ArgumentOutOfRangeException.ThrowIfLessThan(standardOutputLimitBytes, 1);
@@ -66,6 +74,19 @@ internal static class BoundedProcessRunner
         using var process = new Process { StartInfo = startInfo };
         if (!process.Start())
             return new BoundedProcessResult(BoundedProcessStatus.StartFailed, null, "", "");
+
+        if (started is not null)
+        {
+            try
+            {
+                started(process);
+            }
+            catch
+            {
+                TryKillProcessTree(process);
+                throw;
+            }
+        }
 
         var limitReached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var stdoutTask = DrainAsync(

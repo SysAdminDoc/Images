@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- You can add your own export programs in a plugins folder and turn each one on in Settings. Each one runs on a copy of the picture with a time limit, and turns itself off if its files change.
 - Pop-up messages, the gallery item count, filmstrip positions, Settings clean-up messages, macro results and the status lines in several windows can now be translated, and counts read correctly for one item or many.
 - Deleting, clearing caches or the reference board, resetting local data and importing settings now happen right away, with an Undo button in place of a question first. Deleting a RAW+JPEG pair works the same way, and one Undo brings back both files and their sidecars. Rotating or cropping a JPEG that needs edge trimming re-encodes it at once and offers Undo or "Trim instead", and the app remembers your choice.
 - Export Workbench now saves from the original file with its edits instead of the 8-bit picture on screen, so a 16-bit TIFF keeps its bit depth, color profile and EXIF. A new checkbox drops EXIF, IPTC and XMP when you'd rather not share them. Workbench, Save a copy, batch and macros also warn before writing when a photo's HDR gain map won't make it into the copy.
