@@ -3051,6 +3051,78 @@ Details written to:
   <data name="SemanticSearchLibraryInUse" xml:space="preserve">
     <value>Library unavailable: in use by another program</value>
   </data>
+  <data name="RenamePatternWindowTitle" xml:space="preserve">
+    <value>Rename from a pattern</value>
+  </data>
+  <data name="RenamePatternHeading" xml:space="preserve">
+    <value>Rename from a pattern</value>
+  </data>
+  <data name="RenamePatternSubtitleFormat" xml:space="preserve">
+    <value>Renames {0} photo{1}. Sidecars and RAW+JPEG partners keep their photo's new name, and one undo puts everything back.</value>
+  </data>
+  <data name="RenamePatternPattern" xml:space="preserve">
+    <value>Name pattern</value>
+  </data>
+  <data name="RenamePatternInsertTokenFormat" xml:space="preserve">
+    <value>Insert {0}</value>
+  </data>
+  <data name="RenamePatternCounterStart" xml:space="preserve">
+    <value>Counter starts at</value>
+  </data>
+  <data name="RenamePatternCounterDigits" xml:space="preserve">
+    <value>Digits</value>
+  </data>
+  <data name="RenamePatternPreview" xml:space="preserve">
+    <value>New names</value>
+  </data>
+  <data name="RenamePatternOldName" xml:space="preserve">
+    <value>Now</value>
+  </data>
+  <data name="RenamePatternNewName" xml:space="preserve">
+    <value>Becomes</value>
+  </data>
+  <data name="RenamePatternNote" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="RenamePatternRename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="RenamePatternClose" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="RenamePatternReading" xml:space="preserve">
+    <value>Working out the new names...</value>
+  </data>
+  <data name="RenamePatternReadyFormat" xml:space="preserve">
+    <value>{0} photos will be renamed.</value>
+  </data>
+  <data name="RenamePatternReadyWithCollisionsFormat" xml:space="preserve">
+    <value>{0} photos will be renamed. {1} names were taken, so they get a number.</value>
+  </data>
+  <data name="RenamePatternRenamingFormat" xml:space="preserve">
+    <value>Renaming {0} files...</value>
+  </data>
+  <data name="RenamePatternFailedFormat" xml:space="preserve">
+    <value>Nothing was renamed: {0}</value>
+  </data>
+  <data name="RenamePatternNoteTaken" xml:space="preserve">
+    <value>Name taken, number added.</value>
+  </data>
+  <data name="RenamePatternNoteNoCaptureDate" xml:space="preserve">
+    <value>No capture date, used the modified time.</value>
+  </data>
+  <data name="RenamePatternNotePartnerFormat" xml:space="preserve">
+    <value>Partner becomes {0}.</value>
+  </data>
+  <data name="MainRenameFromPattern" xml:space="preserve">
+    <value>Rename from a pattern...</value>
+  </data>
+  <data name="MainToastBatchRenamedFormat" xml:space="preserve">
+    <value>Renamed {0} files.</value>
+  </data>
+  <data name="MainToastBatchRevertedFormat" xml:space="preserve">
+    <value>Put back {0} names.</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

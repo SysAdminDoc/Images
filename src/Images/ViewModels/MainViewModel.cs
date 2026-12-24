@@ -334,6 +334,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 Toast(Strings.Format(nameof(Strings.CatalogSetAsideToastFormat), Path.GetFileName(asidePath))));
         FindSimilarPhotosCommand = new RelayCommand(FindSimilarPhotos, () => HasImage && !IsArchiveBook && File.Exists(CurrentPath));
         OpenSmartCollectionsCommand = new RelayCommand(OpenSmartCollections);
+        OpenRenamePatternCommand = new RelayCommand(OpenRenamePattern, () => !IsOperationBusy && (_nav.Files.Count > 0 || SelectedGalleryPaths?.Invoke().Count > 1));
         OpenTagGraphCommand = new RelayCommand(OpenTagGraph);
         OpenImportInboxCommand = new RelayCommand(OpenImportInbox);
         OpenMacroActionsCommand = new RelayCommand(OpenMacroActions);
@@ -402,7 +403,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         RefreshArchiveReadHistory();
         RefreshExportActions();
 
-        _rename.Renamed += (_, e) => PushUndoEntry(e);
+        // A pattern run renames off the window's thread.
+        _rename.Renamed += (_, e) =>
+        {
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher is null || dispatcher.CheckAccess())
+                PushUndoEntry(e);
+            else
+                dispatcher.BeginInvoke(() => PushUndoEntry(e));
+        };
 
         // External file add/remove/rename from Explorer or another app re-enumerates the folder.
         // Resync position chip + stale-current guard (if our current file vanished, advance).
@@ -1545,6 +1554,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             new() { Name = Strings.CommandPalette_SemanticSearch, Category = advancedTools, Priority = 80, SearchText = "search ai clip text embedding find", Command = OpenSemanticSearchCommand },
             new() { Name = Strings.FindSimilarPhotos, Category = advancedTools, Priority = 80, SearchText = "similar look alike reverse image search more like this", Command = FindSimilarPhotosCommand },
             new() { Name = Strings.CommandPalette_SmartCollections, Category = advancedTools, Priority = 80, SearchText = "saved search rules rating tag folder filter", Command = OpenSmartCollectionsCommand },
+            new() { Name = Strings.MainRenameFromPattern, Category = advancedTools, Priority = 80, SearchText = "rename batch pattern counter date camera tokens files", Command = OpenRenamePatternCommand },
             PaletteCommand(CommandIds.TagGraph, OpenTagGraphCommand, priority: 80, category: advancedTools, searchText: "advanced tool tags relationships taxonomy sidecar"),
             PaletteCommand(CommandIds.ImportInbox, OpenImportInboxCommand, priority: 80, category: advancedTools, searchText: "advanced tool import ingest stage sidecar"),
             PaletteCommand(CommandIds.MacroActions, OpenMacroActionsCommand, priority: 80, category: advancedTools, searchText: "advanced tool automation json actions"),
@@ -4218,6 +4228,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
             RecentRenames.Remove(entry);
 
+            if (result.Batch is { } batch)
+            {
+                FollowBatchRename(batch);
+                Toast(Strings.Format(nameof(Strings.MainToastBatchRevertedFormat), batch.Count));
+                return;
+            }
+
             // If the reverted file is the currently open one, follow it.
             // The open file sits at the entry's post-rename path (FromPath of the reverted entry).
             // A RAW+JPEG pair is reverted together, and either of its files can be the open one.
@@ -4607,6 +4624,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand OpenSemanticSearchCommand { get; }
     public ICommand FindSimilarPhotosCommand { get; }
     public ICommand OpenSmartCollectionsCommand { get; }
+    public ICommand OpenRenamePatternCommand { get; }
+
+    /// <summary>The photos picked in the gallery, set by the window that owns the gallery.</summary>
+    public Func<IReadOnlyList<string>>? SelectedGalleryPaths { get; set; }
     public ICommand OpenTagGraphCommand { get; }
     public ICommand OpenImportInboxCommand { get; }
     public ICommand OpenMacroActionsCommand { get; }
@@ -8598,6 +8619,45 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         semanticSearch.OpenRequested += (_, args) => OpenFile(args.Path);
         semanticSearch.Show();
         _ = semanticSearch.FindSimilarToAsync(path);
+    }
+
+    // Two or more photos picked in the gallery are renamed; otherwise the whole folder is.
+    private void OpenRenamePattern()
+    {
+        var picked = SelectedGalleryPaths?.Invoke() ?? [];
+        var photos = picked.Count > 1 ? picked : _nav.Files;
+        if (photos.Count == 0)
+            return;
+
+        var window = new Images.RenamePatternWindow(photos.ToList(), _rename)
+        {
+            Owner = TryGetApplicationMainWindow()
+        };
+        window.Renamed += (_, entry) => OnBatchRenamed(entry);
+        window.Show();
+    }
+
+    private void OnBatchRenamed(RenameService.UndoEntry entry)
+    {
+        FollowBatchRename(entry.Batch ?? [entry]);
+        var count = entry.Batch?.Count ?? 1;
+        ToastWithUndo(Strings.Format(nameof(Strings.MainToastBatchRenamedFormat), count), () => UndoOne(entry));
+    }
+
+    // The open photo keeps showing under its new name.
+    private void FollowBatchRename(IReadOnlyList<RenameService.UndoEntry> moves)
+    {
+        foreach (var move in moves)
+        {
+            if (!string.Equals(CurrentPath, move.FromPath, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            _nav.UpdateCurrentPath(move.FromPath, move.ToPath, null);
+            CurrentPath = move.ToPath;
+            _externalEditReload.Arm(move.ToPath);
+            SyncRenameEditorFromDisk();
+            return;
+        }
     }
 
     private void OpenSmartCollections()

@@ -404,6 +404,7 @@
                             <MenuItem Header="{loc:Loc SemanticSearchHeading}" Command="{Binding OpenSemanticSearchCommand}" />
                             <MenuItem Header="{loc:Loc FindSimilarPhotos}" Command="{Binding FindSimilarPhotosCommand}" />
                             <MenuItem Header="{loc:Loc SmartCollectionsHeading}" Command="{Binding OpenSmartCollectionsCommand}" />
+                            <MenuItem Header="{loc:Loc MainRenameFromPattern}" Command="{Binding OpenRenamePatternCommand}" />
                             <MenuItem Header="{loc:Loc TagGraphHeading}" Command="{Binding OpenTagGraphCommand}" InputGestureText="{Binding ShortcutTexts[tag-graph]}" />
                             <MenuItem Header="{loc:Loc ImportInboxHeading}" Command="{Binding OpenImportInboxCommand}" InputGestureText="{Binding ShortcutTexts[import-inbox]}" />
                         </MenuItem>
@@ -1778,6 +1779,7 @@
                                  Grid.Row="3"
                                  ItemsSource="{Binding GalleryItems}"
                                  SelectedItem="{Binding SelectedGalleryItem, Mode=TwoWay}"
+                                 SelectionMode="Extended"
                                  Background="Transparent"
                                  BorderThickness="0"
                                  Padding="0,0,0,10"

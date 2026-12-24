@@ -43,7 +43,7 @@ The rest of the app follows the same idea. The image stays central while folder 
 
 ## What you can do
 
-- **Rename while viewing.** Edit the stem without exposing the extension, see collision-safe names before they commit, and undo recent changes.
+- **Rename while viewing.** Edit the stem without exposing the extension, see collision-safe names before they commit, and undo recent changes. Organize > Rename from pattern renames the whole folder or your gallery picks from tokens like `{date}_{counter}`, shows every new name first and keeps RAW+JPEG pairs and sidecars together. One Undo puts the whole batch back.
 - **Move through folders quickly.** Use the filmstrip or gallery, switch sorting, compare two images, and inspect animations frame by frame. A picture opened from File Explorer steps through the folder in the order that window shows. Settings can send every picture you open to the window that's already up, and make the mouse wheel change pictures (Ctrl and the wheel still zooms).
 - **See more file types.** Open everyday photos, camera RAW files, layered artwork, HDR media, scientific formats, documents, and comic archives.
 - **Inspect the details that matter.** Read EXIF, ICC and HDR status, dimensions, alpha, histograms, pixel values, and available Content Credentials.

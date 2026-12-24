@@ -43,6 +43,7 @@ public sealed class SecondaryWindowXamlTests
             ["RecoveryCenterWindow.xaml"] = ["StatusText", "StatusValueText"],
             ["ReferenceBoardWindow.xaml"] = ["StatusText"],
             ["ResizeDialogWindow.xaml"] = ["StatusText"],
+            ["RenamePatternWindow.xaml"] = ["StatusText"],
             ["SemanticSearchWindow.xaml"] = ["IndexStatusText", "ProviderStatusText", "StatusText"],
             ["SmartCollectionsWindow.xaml"] = ["StatusText"],
             ["TagGraphWindow.xaml"] = ["StatusText"],

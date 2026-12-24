@@ -12,12 +12,14 @@ namespace Images.Services;
 public sealed class RenameService
 {
     /// <param name="Paired">The other file of a RAW+JPEG pair renamed in the same step, so one undo puts both back.</param>
+    /// <param name="Batch">Every rename of a pattern run, this one first, so one undo puts the run back.</param>
     public sealed record UndoEntry(
         string FromPath,
         string ToPath,
         DateTime At,
         RecoveryActionRecord? RecoveryRecord = null,
-        UndoEntry? Paired = null);
+        UndoEntry? Paired = null,
+        IReadOnlyList<UndoEntry>? Batch = null);
 
     public enum MoveStatus
     {
@@ -372,6 +374,9 @@ public sealed class RenameService
     /// </summary>
     public UndoEntry? Revert(UndoEntry entry)
     {
+        if (entry.Batch is { Count: > 0 } batch)
+            return RevertBatch(entry, batch);
+
         if (!File.Exists(entry.ToPath)) return null;
         var paired = entry.Paired is { } other && File.Exists(other.ToPath) ? other : null;
         ThrowIfReplaced(entry);
@@ -385,6 +390,128 @@ public sealed class RenameService
         _undo.Remove(entry);
         Undone?.Invoke(this, reverted);
         return reverted;
+    }
+
+    /// <summary>
+    /// Renames a whole pattern run as one step. A move whose target another file of the run still
+    /// holds waits until that file has moved, and a ring of names is opened by stepping one file
+    /// aside under a temporary name. Sidecars follow each file. The returned entry carries every
+    /// rename in <see cref="UndoEntry.Batch"/>, so one undo puts the run back, and Recovery Center
+    /// lists the run as one batch. A failure puts back whatever had moved, then throws.
+    /// </summary>
+    public UndoEntry? CommitBatch(IReadOnlyList<(string From, string To)> moves, CancellationToken cancellationToken = default)
+    {
+        var done = ExecuteMoves(moves, "Renamed image", Guid.NewGuid().ToString("N"), cancellationToken);
+        if (done.Count == 0)
+            return null;
+
+        var now = DateTime.Now;
+        var entries = done.Select(move => new UndoEntry(move.From, move.To, now, move.Record)).ToList();
+        var head = entries[0] with { Batch = entries };
+        _undo.AddFirst(head);
+        while (_undo.Count > MaxUndo) _undo.RemoveLast();
+        Renamed?.Invoke(this, head);
+        return head;
+    }
+
+    private UndoEntry? RevertBatch(UndoEntry head, IReadOnlyList<UndoEntry> batch)
+    {
+        var present = batch.Where(entry => File.Exists(entry.ToPath)).ToList();
+        if (present.Count == 0)
+            return null;
+        foreach (var entry in present)
+            ThrowIfReplaced(entry);
+
+        // A file someone has since put at an old name keeps it; the photo comes back as " (2)".
+        var held = new HashSet<string>(present.Select(entry => entry.ToPath), StringComparer.OrdinalIgnoreCase);
+        var moves = present.Select(entry =>
+        {
+            var target = entry.FromPath;
+            if (File.Exists(target) && !held.Contains(target))
+                target = ResolveTargetPath(Path.GetDirectoryName(target)!, Path.GetFileNameWithoutExtension(target), Path.GetExtension(target), entry.ToPath);
+            return (entry.ToPath, target);
+        }).ToList();
+
+        var done = ExecuteMoves(moves, "Reverted rename", Guid.NewGuid().ToString("N"), CancellationToken.None);
+        _undo.Remove(head);
+        var now = DateTime.Now;
+        var reverted = done.Select(move => new UndoEntry(move.From, move.To, now, move.Record)).ToList();
+        if (reverted.Count == 0)
+            return null;
+
+        var revertedHead = reverted[0] with { Batch = reverted };
+        Undone?.Invoke(this, revertedHead);
+        return revertedHead;
+    }
+
+    private List<(string From, string To, RecoveryActionRecord? Record)> ExecuteMoves(
+        IReadOnlyList<(string From, string To)> moves,
+        string recoveryTitle,
+        string batchId,
+        CancellationToken cancellationToken,
+        bool rollingBack = false)
+    {
+        var pending = moves
+            .Where(move => !IsExactSame(move.From, move.To))
+            .Select(move => (Original: move.From, Current: move.From, move.To))
+            .ToList();
+        var done = new List<(string From, string To, RecoveryActionRecord? Record)>();
+        try
+        {
+            while (pending.Count > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var holders = new HashSet<string>(pending.Select(move => move.Current), StringComparer.OrdinalIgnoreCase);
+                var movedAny = false;
+                for (var i = 0; i < pending.Count; i++)
+                {
+                    var move = pending[i];
+                    if (holders.Contains(move.To) && !IsSame(move.To, move.Current))
+                        continue;
+
+                    var result = MoveTransaction(move.Current, move.To, recoveryTitle, batchId);
+                    done.Add((move.Original, move.To, result.RecoveryRecord));
+                    holders.Remove(move.Current);
+                    pending.RemoveAt(i--);
+                    movedAny = true;
+                }
+
+                if (!movedAny)
+                {
+                    // Every move left waits on another one: a ring of names. Stepping one file aside opens it.
+                    var first = pending[0];
+                    var aside = Path.Combine(
+                        Path.GetDirectoryName(first.Current)!,
+                        $"{Path.GetFileNameWithoutExtension(first.Current)}.images-rename-{Guid.NewGuid():N}{Path.GetExtension(first.Current)}");
+                    MoveTransaction(first.Current, aside, recoveryTitle, batchId);
+                    pending[0] = first with { Current = aside };
+                }
+            }
+
+            return done;
+        }
+        catch (Exception ex) when (!rollingBack && (IsMoveFailure(ex) || ex is OperationCanceledException))
+        {
+            // Put back what moved, and any file still stepped aside, the same careful way.
+            var back = done.Select(move => (move.To, move.From))
+                .Concat(pending.Where(move => !IsSame(move.Current, move.Original)).Select(move => (move.Current, move.Original)))
+                .ToList();
+            try
+            {
+                ExecuteMoves(back, "Reverted rename", batchId, CancellationToken.None, rollingBack: true);
+            }
+            catch (Exception rollbackEx) when (IsMoveFailure(rollbackEx))
+            {
+                var first = done.Count > 0 ? done[0] : (pending[0].Original, pending[0].To, null);
+                throw new RenameTransactionException(
+                    "Rename left files in a partial state. Open Recovery Center before making further changes.",
+                    new CommitResult(first.From, first.To, true, new MoveOutcome(first.From, first.To, MoveStatus.RollbackFailed, rollbackEx.Message), [], first.Record),
+                    isPartialState: true,
+                    rollbackEx);
+            }
+
+            throw;
+        }
     }
 
     private void ThrowIfReplaced(UndoEntry entry)

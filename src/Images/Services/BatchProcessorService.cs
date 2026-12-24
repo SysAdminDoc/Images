@@ -549,19 +549,7 @@ public sealed class BatchProcessorService
     }
 
     private static string ApplyPattern(string pattern, string path, int index, string currentStem)
-    {
-        var info = new FileInfo(path);
-        var date = info.Exists
-            ? info.LastWriteTime.ToString("yyyyMMdd", CultureInfo.InvariantCulture)
-            : DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
-
-        return pattern
-            .Replace("{name}", currentStem, StringComparison.OrdinalIgnoreCase)
-            .Replace("{sourceName}", Path.GetFileNameWithoutExtension(path), StringComparison.OrdinalIgnoreCase)
-            .Replace("{index}", index.ToString("000", CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)
-            .Replace("{date}", date, StringComparison.OrdinalIgnoreCase)
-            .Replace("{ext}", Path.GetExtension(path).TrimStart('.'), StringComparison.OrdinalIgnoreCase);
-    }
+        => RenamePattern.Apply(pattern, RenamePattern.ReadFacts(path) with { Name = currentStem }, index, new RenameCounter(Start: 0, Padding: 3));
 
     private static string SanitizeFileNameStem(string stem)
     {

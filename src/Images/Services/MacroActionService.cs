@@ -522,15 +522,7 @@ public sealed class MacroActionService
     }
 
     private static string ApplyPattern(string pattern, string path, int index)
-    {
-        var info = new FileInfo(path);
-        var date = info.LastWriteTime.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
-        return pattern
-            .Replace("{name}", Path.GetFileNameWithoutExtension(path), StringComparison.OrdinalIgnoreCase)
-            .Replace("{index}", index.ToString("000", CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)
-            .Replace("{date}", date, StringComparison.OrdinalIgnoreCase)
-            .Replace("{ext}", Path.GetExtension(path).TrimStart('.'), StringComparison.OrdinalIgnoreCase);
-    }
+        => Services.RenamePattern.Apply(pattern, Services.RenamePattern.ReadFacts(path), index, new RenameCounter(Start: 0, Padding: 3));
 
     private static string ResolveOutputFolder(string sourcePath, string? configuredOutputFolder)
     {

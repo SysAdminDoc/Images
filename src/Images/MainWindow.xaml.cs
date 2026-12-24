@@ -61,6 +61,7 @@ public partial class MainWindow : Window
         // V20-27: wire the send-to-monitor callback and rebuild the palette so dynamic
         // "Send to monitor N" entries get a live delegate.
         Vm.RequestSendToMonitor = SendToMonitor;
+        Vm.SelectedGalleryPaths = () => GalleryItems.SelectedItems.OfType<FolderPreviewItem>().Select(item => item.Path).ToList();
         Vm.RequestArchivePassword = PromptArchivePassword;
         Vm.RequestToggleLoupe = ToggleKeyboardLoupeActiveCanvas;
         Vm.RefreshCommandPalette();
