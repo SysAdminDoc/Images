@@ -132,7 +132,7 @@ public sealed class DecodeHostTests
     public void Job_CapsMemory_AndStartsNoFurtherProcess()
     {
         using var job = ChildProcessJob.Create(256L * 1024 * 1024);
-        var start = new ProcessStartInfo("powershell.exe")
+        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"))
         {
             UseShellExecute = false,
             RedirectStandardOutput = true,
@@ -145,10 +145,9 @@ public sealed class DecodeHostTests
                      "try { [Diagnostics.Process]::Start('cmd.exe', '/c exit') | Out-Null; 'started' } catch { 'refused process' }" })
             start.ArgumentList.Add(argument);
 
-        using var process = Process.Start(start)!;
-        job.Assign(process);
-        var output = process.StandardOutput.ReadToEnd();
-        Assert.True(process.WaitForExit(60_000));
+        using var child = job.Start(start);
+        var output = child.StandardOutput.ReadToEnd();
+        Assert.True(child.Process.WaitForExit(60_000));
 
         Assert.Contains("refused memory", output, StringComparison.Ordinal);
         Assert.Contains("refused process", output, StringComparison.Ordinal);

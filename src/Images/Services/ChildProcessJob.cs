@@ -1,13 +1,18 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
+using System.IO.Pipes;
+using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 using Microsoft.Win32.SafeHandles;
 
 namespace Images.Services;
 
 /// <summary>
 /// A job object for one child: a memory cap, no further processes, and gone when closed. The
-/// decode host and plugin processes each get one.
+/// decode host, plugin and script host processes each get one, and <see cref="Start"/> creates the
+/// child inside it, so not even its first instructions run outside the job.
 /// </summary>
 internal sealed class ChildProcessJob : IDisposable
 {
@@ -47,13 +52,226 @@ internal sealed class ChildProcessJob : IDisposable
         return new ChildProcessJob(handle);
     }
 
-    public void Assign(Process process)
+    // Process.Start holds this lock while it has inheritable pipe ends open, so a child that it starts
+    // never inherits another child's pipe and keeps it from seeing end-of-file. Taking the same lock
+    // keeps Process.Start from handing out the pipe ends made here.
+    private static readonly object? ProcessStartLock =
+        typeof(Process).GetField("s_createProcessLock", BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null);
+
+    private static readonly object CreateProcessLock = ProcessStartLock ?? new object();
+
+    /// <summary>Whether starts here and Process.Start take the same lock.</summary>
+    internal static bool SharesProcessStartLock => ProcessStartLock is not null;
+
+    /// <summary>
+    /// Starts <paramref name="start"/>'s program inside this job, with its standard input, output and
+    /// error on pipes. .NET's <see cref="Process"/> can only add a child to a job after it is running,
+    /// which leaves a moment when it could start a program outside the job. Here the child is created
+    /// suspended with the job already set, gets only its own three pipe ends, and then resumes.
+    /// The program needs its full path. Output and error must be redirected; input that is not
+    /// redirected reads as end-of-file.
+    /// </summary>
+    public JobProcess Start(ProcessStartInfo start)
     {
-        if (!AssignProcessToJobObject(_handle, process.Handle))
-            throw new Win32Exception(Marshal.GetLastWin32Error());
+        ArgumentNullException.ThrowIfNull(start);
+        if (start.UseShellExecute)
+            throw new ArgumentException("Shell execution is not supported.", nameof(start));
+        if (!start.RedirectStandardOutput || !start.RedirectStandardError)
+            throw new ArgumentException("Standard output and error must both be redirected.", nameof(start));
+        // No search of the current folder or PATH: the program that runs is the one named.
+        if (!Path.IsPathFullyQualified(start.FileName))
+            throw new ArgumentException("The program must be given by its full path.", nameof(start));
+
+        var program = start.FileName;
+        var commandLine = new StringBuilder(BuildCommandLine(program, start.ArgumentList));
+        if (start.ArgumentList.Count == 0 && !string.IsNullOrEmpty(start.Arguments))
+            commandLine.Append(' ').Append(start.Arguments);
+        var environment = Marshal.StringToHGlobalUni(EnvironmentBlock(start));
+        var directory = string.IsNullOrEmpty(start.WorkingDirectory) ? null : Path.GetFullPath(start.WorkingDirectory);
+        var flags = CreateSuspended | CreateUnicodeEnvironment | ExtendedStartupInfoPresent | (start.CreateNoWindow ? CreateNoWindow : 0);
+
+        AnonymousPipeServerStream? input = null, output = null, error = null;
+        Process? process = null;
+        var addedRef = false;
+        var attributes = IntPtr.Zero;
+        var jobList = IntPtr.Zero;
+        var handleList = IntPtr.Zero;
+        try
+        {
+            _handle.DangerousAddRef(ref addedRef);
+            ProcessInformation info;
+            lock (CreateProcessLock)
+            {
+                try
+                {
+                    input = new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.Inheritable);
+                    output = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
+                    error = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
+                    IntPtr[] inherited =
+                    [
+                        input.ClientSafePipeHandle.DangerousGetHandle(),
+                        output.ClientSafePipeHandle.DangerousGetHandle(),
+                        error.ClientSafePipeHandle.DangerousGetHandle(),
+                    ];
+
+                    jobList = Marshal.AllocHGlobal(IntPtr.Size);
+                    Marshal.WriteIntPtr(jobList, _handle.DangerousGetHandle());
+                    handleList = Marshal.AllocHGlobal(IntPtr.Size * inherited.Length);
+                    Marshal.Copy(inherited, 0, handleList, inherited.Length);
+                    attributes = CreateAttributeList(
+                        (AttributeJobList, jobList, IntPtr.Size),
+                        (AttributeHandleList, handleList, IntPtr.Size * inherited.Length));
+
+                    var startup = new StartupInfoEx
+                    {
+                        StartupInfo = new StartupInfo
+                        {
+                            cb = Marshal.SizeOf<StartupInfoEx>(),
+                            dwFlags = StartfUseStdHandles,
+                            hStdInput = inherited[0],
+                            hStdOutput = inherited[1],
+                            hStdError = inherited[2],
+                        },
+                        AttributeList = attributes,
+                    };
+                    if (!CreateProcess(program, commandLine, IntPtr.Zero, IntPtr.Zero, true, flags, environment, directory, ref startup, out info))
+                        throw new Win32Exception(Marshal.GetLastWin32Error());
+                }
+                finally
+                {
+                    input?.DisposeLocalCopyOfClientHandle();
+                    output?.DisposeLocalCopyOfClientHandle();
+                    error?.DisposeLocalCopyOfClientHandle();
+                }
+            }
+
+            try
+            {
+                process = Process.GetProcessById(info.dwProcessId);
+                // Keeps a handle, so the exit code stays readable and the id can't be reused.
+                _ = process.SafeHandle;
+                if (ResumeThread(info.hThread) == uint.MaxValue)
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+            }
+            catch
+            {
+                TerminateProcess(info.hProcess, 1);
+                throw;
+            }
+            finally
+            {
+                CloseHandle(info.hThread);
+                CloseHandle(info.hProcess);
+            }
+
+            var child = new JobProcess(process, start.RedirectStandardInput ? input : null, output!, error!, start);
+            if (!start.RedirectStandardInput)
+                input!.Dispose();
+            return child;
+        }
+        catch
+        {
+            process?.Dispose();
+            input?.Dispose();
+            output?.Dispose();
+            error?.Dispose();
+            throw;
+        }
+        finally
+        {
+            if (attributes != IntPtr.Zero)
+            {
+                DeleteProcThreadAttributeList(attributes);
+                Marshal.FreeHGlobal(attributes);
+            }
+
+            Marshal.FreeHGlobal(jobList);
+            Marshal.FreeHGlobal(handleList);
+            Marshal.FreeHGlobal(environment);
+            if (addedRef)
+                _handle.DangerousRelease();
+        }
     }
 
     public void Dispose() => _handle.Dispose();
+
+    /// <summary>
+    /// The program in quotes, then each argument quoted so that the C runtime's parser, and
+    /// CommandLineToArgvW, read it back exactly.
+    /// </summary>
+    internal static string BuildCommandLine(string program, IEnumerable<string> arguments)
+    {
+        var line = new StringBuilder().Append('"').Append(program).Append('"');
+        foreach (var argument in arguments)
+        {
+            line.Append(' ');
+            if (argument.Length > 0 && !argument.Any(c => char.IsWhiteSpace(c) || c == '"'))
+            {
+                line.Append(argument);
+                continue;
+            }
+
+            line.Append('"');
+            var backslashes = 0;
+            foreach (var c in argument)
+            {
+                if (c == '\\')
+                {
+                    backslashes++;
+                    continue;
+                }
+
+                // Backslashes before a quote are escaped, and so is the quote.
+                line.Append('\\', c == '"' ? backslashes * 2 + 1 : backslashes).Append(c);
+                backslashes = 0;
+            }
+
+            // Backslashes before the closing quote are escaped too.
+            line.Append('\\', backslashes * 2).Append('"');
+        }
+
+        return line.ToString();
+    }
+
+    private static string EnvironmentBlock(ProcessStartInfo start)
+    {
+        var block = new StringBuilder();
+        foreach (var (name, value) in start.Environment.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            if (value is not null)
+                block.Append(name).Append('=').Append(value).Append('\0');
+        }
+
+        if (block.Length == 0)
+            block.Append('\0');
+        return block.Append('\0').ToString();
+    }
+
+    private static IntPtr CreateAttributeList(params (int Attribute, IntPtr Value, int Size)[] entries)
+    {
+        var size = IntPtr.Zero;
+        InitializeProcThreadAttributeList(IntPtr.Zero, entries.Length, 0, ref size);
+        var list = Marshal.AllocHGlobal(size);
+        if (!InitializeProcThreadAttributeList(list, entries.Length, 0, ref size))
+        {
+            var error = Marshal.GetLastWin32Error();
+            Marshal.FreeHGlobal(list);
+            throw new Win32Exception(error);
+        }
+
+        foreach (var (attribute, value, valueSize) in entries)
+        {
+            if (!UpdateProcThreadAttribute(list, 0, (IntPtr)attribute, value, (IntPtr)valueSize, IntPtr.Zero, IntPtr.Zero))
+            {
+                var error = Marshal.GetLastWin32Error();
+                DeleteProcThreadAttributeList(list);
+                Marshal.FreeHGlobal(list);
+                throw new Win32Exception(error);
+            }
+        }
+
+        return list;
+    }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern SafeFileHandle CreateJobObject(IntPtr jobAttributes, string? name);
@@ -62,9 +280,88 @@ internal sealed class ChildProcessJob : IDisposable
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetInformationJobObject(SafeFileHandle job, int informationClass, ref ExtendedLimitInformation information, uint length);
 
+    private const uint CreateSuspended = 0x00000004;
+    private const uint CreateUnicodeEnvironment = 0x00000400;
+    private const uint ExtendedStartupInfoPresent = 0x00080000;
+    private const uint CreateNoWindow = 0x08000000;
+    private const int StartfUseStdHandles = 0x00000100;
+    private const int AttributeHandleList = 0x00020002;
+    private const int AttributeJobList = 0x0002000D;
+
+    [DllImport("kernel32.dll", EntryPoint = "CreateProcessW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CreateProcess(
+        string applicationName,
+        StringBuilder commandLine,
+        IntPtr processAttributes,
+        IntPtr threadAttributes,
+        [MarshalAs(UnmanagedType.Bool)] bool inheritHandles,
+        uint creationFlags,
+        IntPtr environment,
+        string? currentDirectory,
+        ref StartupInfoEx startupInfo,
+        out ProcessInformation processInformation);
+
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool AssignProcessToJobObject(SafeFileHandle job, IntPtr process);
+    private static extern bool InitializeProcThreadAttributeList(IntPtr list, int count, int flags, ref IntPtr size);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UpdateProcThreadAttribute(IntPtr list, uint flags, IntPtr attribute, IntPtr value, IntPtr size, IntPtr previousValue, IntPtr returnSize);
+
+    [DllImport("kernel32.dll")]
+    private static extern void DeleteProcThreadAttributeList(IntPtr list);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint ResumeThread(IntPtr thread);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool TerminateProcess(IntPtr process, uint exitCode);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseHandle(IntPtr handle);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct StartupInfo
+    {
+        public int cb;
+        public IntPtr lpReserved;
+        public IntPtr lpDesktop;
+        public IntPtr lpTitle;
+        public int dwX;
+        public int dwY;
+        public int dwXSize;
+        public int dwYSize;
+        public int dwXCountChars;
+        public int dwYCountChars;
+        public int dwFillAttribute;
+        public int dwFlags;
+        public short wShowWindow;
+        public short cbReserved2;
+        public IntPtr lpReserved2;
+        public IntPtr hStdInput;
+        public IntPtr hStdOutput;
+        public IntPtr hStdError;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct StartupInfoEx
+    {
+        public StartupInfo StartupInfo;
+        public IntPtr AttributeList;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ProcessInformation
+    {
+        public IntPtr hProcess;
+        public IntPtr hThread;
+        public int dwProcessId;
+        public int dwThreadId;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct BasicLimitInformation
@@ -100,5 +397,76 @@ internal sealed class ChildProcessJob : IDisposable
         public nuint JobMemoryLimit;
         public nuint PeakProcessMemoryUsed;
         public nuint PeakJobMemoryUsed;
+    }
+}
+
+/// <summary>
+/// A child that <see cref="ChildProcessJob.Start"/> created, with the parent's ends of its pipes.
+/// </summary>
+internal sealed class JobProcess : IDisposable
+{
+    private readonly StreamWriter? _input;
+    private Task? _errorPump;
+
+    internal JobProcess(Process process, Stream? input, Stream output, Stream error, ProcessStartInfo start)
+    {
+        Process = process;
+        if (input is not null)
+            _input = new StreamWriter(input, start.StandardInputEncoding ?? new UTF8Encoding(false)) { AutoFlush = true };
+        StandardOutput = new StreamReader(output, start.StandardOutputEncoding ?? new UTF8Encoding(false), detectEncodingFromByteOrderMarks: true);
+        StandardError = new StreamReader(error, start.StandardErrorEncoding ?? new UTF8Encoding(false), detectEncodingFromByteOrderMarks: true);
+    }
+
+    public Process Process { get; }
+
+    public int Id => Process.Id;
+
+    public StreamWriter StandardInput => _input ?? throw new InvalidOperationException("Standard input was not redirected.");
+
+    public StreamReader StandardOutput { get; }
+
+    public StreamReader StandardError { get; }
+
+    /// <summary>Reads standard error a line at a time on its own thread until the child closes it.</summary>
+    public void PumpErrorLines(Action<string> line)
+    {
+        _errorPump = Task.Factory.StartNew(() =>
+        {
+            try
+            {
+                while (StandardError.ReadLine() is { } next)
+                    line(next);
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+            {
+                // The child or this object is gone.
+            }
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+    }
+
+    /// <summary>Waits for the child to end and then, in the time left, for its last error lines.</summary>
+    public bool WaitForExit(int milliseconds)
+    {
+        var clock = Stopwatch.StartNew();
+        if (!Process.WaitForExit(milliseconds))
+            return false;
+        _errorPump?.Wait(Math.Max(0, milliseconds - (int)clock.ElapsedMilliseconds));
+        return true;
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            _input?.Dispose();
+        }
+        catch (IOException)
+        {
+            // The child closed its end first.
+        }
+
+        StandardOutput.Dispose();
+        StandardError.Dispose();
+        Process.Dispose();
     }
 }

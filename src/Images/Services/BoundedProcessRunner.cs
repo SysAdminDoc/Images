@@ -36,21 +36,26 @@ internal static class BoundedProcessRunner
 
     /// <param name="started">
     /// Called with the child as soon as it has started, before its output is read and before the
-    /// time limit runs, for example to put it in a job object. If it throws, the child is ended
-    /// and the exception is passed on.
+    /// time limit runs. If it throws, the child is ended and the exception is passed on.
+    /// </param>
+    /// <param name="job">
+    /// When given, the child is created inside this job (<see cref="ChildProcessJob.Start"/>), so it
+    /// is under the job's limits from its first instruction.
     /// </param>
     public static BoundedProcessResult Run(
         ProcessStartInfo startInfo,
         int timeoutMilliseconds,
         int standardOutputLimitBytes,
         int standardErrorLimitBytes,
-        Action<Process>? started = null)
+        Action<Process>? started = null,
+        ChildProcessJob? job = null)
         => RunAsync(
                 startInfo,
                 timeoutMilliseconds,
                 standardOutputLimitBytes,
                 standardErrorLimitBytes,
-                started)
+                started,
+                job)
             .GetAwaiter()
             .GetResult();
 
@@ -59,7 +64,8 @@ internal static class BoundedProcessRunner
         int timeoutMilliseconds,
         int standardOutputLimitBytes,
         int standardErrorLimitBytes,
-        Action<Process>? started)
+        Action<Process>? started,
+        ChildProcessJob? job)
     {
         ArgumentNullException.ThrowIfNull(startInfo);
         ArgumentOutOfRangeException.ThrowIfLessThan(standardOutputLimitBytes, 1);
@@ -71,9 +77,14 @@ internal static class BoundedProcessRunner
         if (startInfo.UseShellExecute)
             throw new ArgumentException("Shell execution is not supported.", nameof(startInfo));
 
-        using var process = new Process { StartInfo = startInfo };
-        if (!process.Start())
+        using var child = job?.Start(startInfo);
+        using var ownProcess = child is null ? new Process { StartInfo = startInfo } : null;
+        if (ownProcess is not null && !ownProcess.Start())
             return new BoundedProcessResult(BoundedProcessStatus.StartFailed, null, "", "");
+
+        var process = child?.Process ?? ownProcess!;
+        var standardOutput = child?.StandardOutput ?? process.StandardOutput;
+        var standardError = child?.StandardError ?? process.StandardError;
 
         if (started is not null)
         {
@@ -90,13 +101,13 @@ internal static class BoundedProcessRunner
 
         var limitReached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var stdoutTask = DrainAsync(
-            process.StandardOutput.BaseStream,
-            process.StandardOutput.CurrentEncoding,
+            standardOutput.BaseStream,
+            standardOutput.CurrentEncoding,
             standardOutputLimitBytes,
             limitReached);
         var stderrTask = DrainAsync(
-            process.StandardError.BaseStream,
-            process.StandardError.CurrentEncoding,
+            standardError.BaseStream,
+            standardError.CurrentEncoding,
             standardErrorLimitBytes,
             limitReached);
         var exitTask = process.WaitForExitAsync();

@@ -610,14 +610,16 @@ internal sealed class ScriptHostConnection : IDisposable
 {
     private const int MaxReplyChars = 1024 * 1024;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private readonly JobProcess _child;
     private readonly Process _process;
     private readonly ChildProcessJob _job;
     private readonly StringBuilder _errors = new();
     private bool _broken;
 
-    private ScriptHostConnection(Process process, ChildProcessJob job)
+    private ScriptHostConnection(JobProcess child, ChildProcessJob job)
     {
-        _process = process;
+        _child = child;
+        _process = child.Process;
         _job = job;
     }
 
@@ -637,29 +639,27 @@ internal sealed class ScriptHostConnection : IDisposable
         };
         start.Environment["TEMP"] = workFolder;
         start.Environment["TMP"] = workFolder;
-        // The runtime starts before the job is assigned, so it is told a heap limit itself, below
-        // the job's with room for the compiler's own memory: a script that allocates without bound
-        // gets OutOfMemoryException, which the host reports, instead of the job ending it.
+        // The runtime is told a heap limit below the job's, with room for the compiler's own memory:
+        // a script that allocates without bound gets OutOfMemoryException, which the host reports,
+        // instead of the job ending it.
         var heapLimit = Math.Max(memoryLimitBytes / 2, memoryLimitBytes - 256L * 1024 * 1024);
         start.Environment["DOTNET_GCHeapHardLimit"] = "0x" + heapLimit.ToString("X", CultureInfo.InvariantCulture);
 
         ChildProcessJob? job = null;
-        Process? process = null;
+        JobProcess? child = null;
         try
         {
             job = ChildProcessJob.Create(memoryLimitBytes);
-            process = Process.Start(start) ?? throw new IOException("The script host did not start.");
-            job.Assign(process);
-            var host = new ScriptHostConnection(process, job);
-            process.ErrorDataReceived += (_, e) => host.RememberError(e.Data);
-            process.BeginErrorReadLine();
-            started?.Invoke(process.Id);
+            child = job.Start(start);
+            var host = new ScriptHostConnection(child, job);
+            child.PumpErrorLines(host.RememberError);
+            started?.Invoke(child.Id);
             return host;
         }
         catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            TryKill(process);
-            process?.Dispose();
+            TryKill(child?.Process);
+            child?.Dispose();
             job?.Dispose();
             throw new ScriptActionException(Strings.Format(nameof(Strings.ScriptRunHostCouldNotStartFormat), ex.Message));
         }
@@ -687,10 +687,10 @@ internal sealed class ScriptHostConnection : IDisposable
             try
             {
                 timer.Change(deadline, Timeout.InfiniteTimeSpan);
-                _process.StandardInput.Write(JsonSerializer.Serialize(request, Json));
-                _process.StandardInput.Write('\n');
-                _process.StandardInput.Flush();
-                line = ReadLine(_process.StandardOutput);
+                _child.StandardInput.Write(JsonSerializer.Serialize(request, Json));
+                _child.StandardInput.Write('\n');
+                _child.StandardInput.Flush();
+                line = ReadLine(_child.StandardOutput);
             }
             catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
             {
@@ -732,7 +732,7 @@ internal sealed class ScriptHostConnection : IDisposable
         _broken = true;
         try
         {
-            _process.StandardInput.Close();
+            _child.StandardInput.Close();
             _process.WaitForExit(500);
         }
         catch
@@ -741,7 +741,7 @@ internal sealed class ScriptHostConnection : IDisposable
         }
 
         _job.Dispose();
-        _process.Dispose();
+        _child.Dispose();
     }
 
     private static string? ReadLine(StreamReader reader)
@@ -762,19 +762,21 @@ internal sealed class ScriptHostConnection : IDisposable
 
     private string Describe()
     {
-        string errors;
-        lock (_errors)
-            errors = _errors.ToString().Trim();
+        int? exitCode = null;
         try
         {
-            if (_process.WaitForExit(1000))
-                return $"exit code 0x{_process.ExitCode:X8}. {errors}".TrimEnd();
+            // Waiting first lets the host's last error lines arrive.
+            if (_child.WaitForExit(1000))
+                exitCode = _process.ExitCode;
         }
         catch (InvalidOperationException)
         {
         }
 
-        return errors;
+        string errors;
+        lock (_errors)
+            errors = _errors.ToString().Trim();
+        return exitCode is { } code ? $"exit code 0x{code:X8}. {errors}".TrimEnd() : errors;
     }
 
     private void RememberError(string? line)

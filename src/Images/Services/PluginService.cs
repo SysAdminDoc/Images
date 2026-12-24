@@ -271,11 +271,8 @@ public sealed partial class PluginService
                         manifest.TimeoutSeconds * 1000,
                         OutputLimitBytes,
                         OutputLimitBytes,
-                        process =>
-                        {
-                            job.Assign(process);
-                            ProcessStarted?.Invoke(process.Id);
-                        });
+                        process => ProcessStarted?.Invoke(process.Id),
+                        job);
                 }
                 catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException)
                 {

@@ -235,6 +235,7 @@ public sealed class DecodeHostPool : IDisposable
 /// <summary>One running Images.DecodeHost.exe.</summary>
 internal sealed class DecodeHostProcess : IDisposable
 {
+    private readonly JobProcess _child;
     private readonly Process _process;
     private readonly ChildProcessJob _job;
     private readonly BinaryWriter _writer;
@@ -242,12 +243,13 @@ internal sealed class DecodeHostProcess : IDisposable
     private readonly StringBuilder _lastError = new();
     private bool _broken;
 
-    private DecodeHostProcess(Process process, ChildProcessJob job)
+    private DecodeHostProcess(JobProcess child, ChildProcessJob job)
     {
-        _process = process;
+        _child = child;
+        _process = child.Process;
         _job = job;
-        _writer = new BinaryWriter(process.StandardInput.BaseStream, Encoding.UTF8, leaveOpen: true);
-        _reader = new BinaryReader(process.StandardOutput.BaseStream, Encoding.UTF8, leaveOpen: true);
+        _writer = new BinaryWriter(child.StandardInput.BaseStream, Encoding.UTF8, leaveOpen: true);
+        _reader = new BinaryReader(child.StandardOutput.BaseStream, Encoding.UTF8, leaveOpen: true);
         LastUsedUtc = DateTime.UtcNow;
     }
 
@@ -274,22 +276,19 @@ internal sealed class DecodeHostProcess : IDisposable
         start.Environment["IMAGES_DATA_ROOT"] = workDirectory;
 
         ChildProcessJob? job = null;
-        Process? process = null;
+        JobProcess? child = null;
         try
         {
             job = ChildProcessJob.Create(memoryLimitBytes);
-            process = Process.Start(start) ?? throw new IOException("The decoder did not start.");
-            // Until this returns the child only runs the runtime's startup: it reads no request before it.
-            job.Assign(process);
-            var host = new DecodeHostProcess(process, job);
-            process.ErrorDataReceived += (_, e) => host.RememberError(e.Data, log);
-            process.BeginErrorReadLine();
+            child = job.Start(start);
+            var host = new DecodeHostProcess(child, job);
+            child.PumpErrorLines(line => host.RememberError(line, log));
             return host;
         }
         catch (Exception ex)
         {
-            TryKill(process);
-            process?.Dispose();
+            TryKill(child?.Process);
+            child?.Dispose();
             job?.Dispose();
             // Something about this PC, not the file, so the file isn't marked as undecodable.
             if (ex is IOException)
@@ -350,7 +349,7 @@ internal sealed class DecodeHostProcess : IDisposable
         try
         {
             // Closing its input ends the child's loop; the job ends it if it doesn't stop.
-            _process.StandardInput.Close();
+            _child.StandardInput.Close();
             _process.WaitForExit(500);
         }
         catch
@@ -359,7 +358,7 @@ internal sealed class DecodeHostProcess : IDisposable
         }
 
         _job.Dispose();
-        _process.Dispose();
+        _child.Dispose();
     }
 
     private string DescribeStop(bool timedOut, TimeSpan deadline)
@@ -369,7 +368,7 @@ internal sealed class DecodeHostProcess : IDisposable
 
         try
         {
-            if (_process.WaitForExit(1000))
+            if (_child.WaitForExit(1000))
                 return $"The decoder stopped (exit code 0x{_process.ExitCode:X8}). {LastError()}".TrimEnd();
         }
         catch (InvalidOperationException)
