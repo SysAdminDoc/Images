@@ -16,6 +16,14 @@ internal sealed class SkiaBitmapPresenter : SKElement
 {
     private SKBitmap? _bitmap;
     private bool _nearestNeighbor;
+    private bool _paintPending;
+
+    internal SkiaBitmapPresenter()
+        => IsVisibleChanged += (_, e) =>
+        {
+            if ((bool)e.NewValue && _paintPending)
+                InvalidateVisual();
+        };
 
     internal bool HasBitmap => _bitmap is not null;
 
@@ -36,6 +44,15 @@ internal sealed class SkiaBitmapPresenter : SKElement
 
         _nearestNeighbor = nearestNeighbor;
         InvalidateVisual();
+    }
+
+    // SKElement paints nothing while it is hidden or has no window, and showing it again doesn't
+    // make it paint. A picture or size that arrived meanwhile would stay blank, so it paints as it
+    // comes back, and only then: a return to fit with nothing changed costs no repaint.
+    protected override void OnRender(DrawingContext drawingContext)
+    {
+        base.OnRender(drawingContext);
+        _paintPending = Visibility != Visibility.Visible || PresentationSource.FromVisual(this) is null;
     }
 
     protected override void OnPaintSurface(SKPaintSurfaceEventArgs e)

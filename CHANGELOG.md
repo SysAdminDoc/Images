@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Zooming in past the fitted view shows the photo's real pixels again, so a large photo is sharp at 100% and above instead of showing an enlarged copy of the fitted view.
 - Wheel zoom, dragging, double-click and the middle-button magnifier work on still photos again. The empty bands around a photo still leave the pointer to the window behind it.
 - Still WebP pictures now go straight to the Windows WebP decoder, which Windows Update keeps patched, instead of first being read by the WebP library bundled inside ImageMagick. Animated WebP files still play, and a file Windows can't decode still opens through ImageMagick.
 - Screenshots, receipts and documents now sort themselves into built-in Screenshots, Receipts and Documents smart collections when the catalog scans a folder. Screenshots go by their file name or a screen-sized PNG, and paperwork goes by how much text Windows OCR finds on a paper-colored picture. A new Kind rule lets your own collections use the same sorting, and "Not a screenshot, receipt or document" in the viewer's right-click menu or the command palette takes a wrong guess out for good.

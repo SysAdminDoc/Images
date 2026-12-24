@@ -201,12 +201,12 @@ public sealed class ZoomPanImageTests
     private static bool IsInside(ZoomPanImage control, DependencyObject? element)
         => element is not null && (ReferenceEquals(control, element) || control.IsAncestorOf(element));
 
-    private static BitmapSource MakeSolid(int width, int height)
+    private static BitmapSource MakeSolid(int width, int height, byte blue = 0x40)
     {
         var pixels = new byte[width * height * 4];
         for (var i = 0; i < pixels.Length; i += 4)
         {
-            pixels[i] = 0x40;
+            pixels[i] = blue;
             pixels[i + 1] = 0x80;
             pixels[i + 2] = 0xC0;
             pixels[i + 3] = 0xFF;
@@ -215,6 +215,271 @@ public sealed class ZoomPanImageTests
         var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
         bitmap.Freeze();
         return bitmap;
+    }
+
+    // 2000 one-pixel columns, black and white in turn, 200 rows tall. In a 400 by 300 view the
+    // fitted picture is 400 by 40, so five columns share each screen pixel. At 100% it is
+    // 2000 by 200 from x = -800, so screen pixel x shows column x + 800, black when x is even.
+    private static BitmapSource MakeStripes()
+    {
+        const int width = 2000, height = 200;
+        var pixels = new byte[width * height * 4];
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            var white = (byte)((i / 4 % width) % 2 == 0 ? 0 : 255);
+            pixels[i] = pixels[i + 1] = pixels[i + 2] = white;
+            pixels[i + 3] = 0xFF;
+        }
+
+        var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    [Fact]
+    public void FittedStripes_AreDrawnBySkia()
+    {
+        RunOnSta(() =>
+        {
+            var control = new ZoomPanImage { Source = MakeStripes() };
+            Hosted(control, (_, _) =>
+            {
+                Assert.True(control.IsSkiaStaticRendererActive);
+                // Five columns to a pixel average out to gray, and every pixel of the row is painted.
+                Assert.All(MiddleRow(control), value => Assert.InRange(value, 64, 192));
+            });
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StripesAtOneHundredPercent_ShowEveryColumn(bool inverted)
+    {
+        RunOnSta(() =>
+        {
+            var control = new ZoomPanImage { Source = MakeStripes(), InvertColors = inverted };
+            Hosted(control, (_, _) =>
+            {
+                control.OneToOne();
+                control.UpdateLayout();
+
+                var row = MiddleRow(control);
+                for (var x = 0; x < row.Length; x++)
+                    AssertNear((x % 2 == 0) != inverted ? 0 : 255, row[x], x);
+            });
+        });
+    }
+
+    [Fact]
+    public void StripesAtTwoHundredPercent_KeepTheirContrast()
+    {
+        RunOnSta(() =>
+        {
+            var control = new ZoomPanImage { Source = MakeStripes() };
+            Hosted(control, (_, _) =>
+            {
+                control.SetViewState(new ZoomPanViewState(10, 0, 0));
+                control.UpdateLayout();
+
+                // Smooth scaling blends neighbouring columns at their shared edge, but each
+                // column keeps its own light or dark pixels instead of a flat gray.
+                var row = MiddleRow(control);
+                Assert.True(row.Max() - row.Min() > 100, $"The stripes came out between {row.Min()} and {row.Max()}.");
+                for (var x = 0; x + 2 < row.Length; x += 2)
+                    Assert.True(Math.Abs(row[x] - row[x + 2]) > 100, $"Pixels {x} and {x + 2} are {row[x]} and {row[x + 2]}.");
+            });
+        });
+    }
+
+    [Fact]
+    public void StripesAtTwoHundredPercent_WithNearestNeighbourScaling_HaveHardEdges()
+    {
+        RunOnSta(() =>
+        {
+            var control = new ZoomPanImage { Source = MakeStripes(), UseNearestNeighborScaling = true };
+            Hosted(control, (_, _) =>
+            {
+                control.SetViewState(new ZoomPanViewState(10, 0, 0));
+                control.UpdateLayout();
+
+                // 4000 pixels wide from x = -1800: screen pixel x shows column (x + 1800) / 2.
+                var row = MiddleRow(control);
+                for (var x = 0; x < row.Length; x++)
+                    AssertNear((x + 1800) / 2 % 2 == 0 ? 0 : 255, row[x], x);
+            });
+        });
+    }
+
+    [Fact]
+    public void ZoomingJustPastFit_KeepsThePictureInPlace()
+    {
+        RunOnSta(() =>
+        {
+            var control = new ZoomPanImage { Source = MakeSolid(200, 100) };
+            Hosted(control, (_, _) =>
+            {
+                Assert.True(control.IsSkiaStaticRendererActive);
+                var fitted = OpaqueBounds(control);
+                Assert.Equal(new Int32Rect(0, 50, 400, 200), fitted);
+
+                control.SetViewState(new ZoomPanViewState(1.0002, 0, 0));
+                control.UpdateLayout();
+
+                Assert.False(control.IsSkiaStaticRendererActive);
+                Assert.Equal(fitted, OpaqueBounds(control));
+
+                control.ResetView();
+                control.UpdateLayout();
+                Assert.True(control.IsSkiaStaticRendererActive);
+                Assert.Equal(fitted, OpaqueBounds(control));
+            });
+        });
+    }
+
+    [Fact]
+    public void BackAtFit_SkiaShowsAPictureThatArrivedWhileZoomedIn()
+    {
+        RunOnSta(() =>
+        {
+            var control = new ZoomPanImage { Source = MakeSolid(200, 100), PreserveViewOnSourceChange = true };
+            Hosted(control, (_, _) =>
+            {
+                control.SetViewState(new ZoomPanViewState(2, 0, 0));
+                control.UpdateLayout();
+                control.Source = MakeSolid(200, 100, blue: 0xF0);
+                control.UpdateLayout();
+
+                control.ResetView();
+                control.UpdateLayout();
+
+                Assert.True(control.IsSkiaStaticRendererActive);
+                var row = MiddleRow(control);
+                for (var x = 0; x < row.Length; x++)
+                    AssertNear(0xF0, row[x], x);
+            });
+        });
+    }
+
+    [Fact]
+    public void BackAtFit_SkiaFillsAViewThatWasResizedWhileZoomedIn()
+    {
+        RunOnSta(() =>
+        {
+            var control = new ZoomPanImage { Source = MakeSolid(200, 100) };
+            Hosted(control, (_, _) =>
+            {
+                control.SetViewState(new ZoomPanViewState(2, 0, 0));
+                control.UpdateLayout();
+                var root = (Grid)control.Parent;
+                root.Width = 300;
+                root.UpdateLayout();
+
+                control.ResetView();
+                control.UpdateLayout();
+
+                Assert.True(control.IsSkiaStaticRendererActive);
+                Assert.Equal(new Int32Rect(0, 75, 300, 150), OpaqueBounds(control));
+            });
+        });
+    }
+
+    [Fact]
+    public void ClearPhoto_ShowsTheTransparencyGridAtFitAndZoomedIn()
+    {
+        RunOnSta(() =>
+        {
+            var clear = BitmapSource.Create(200, 100, 96, 96, PixelFormats.Bgra32, null, new byte[200 * 100 * 4], 800);
+            clear.Freeze();
+            var control = new ZoomPanImage { Source = clear, ShowTransparencyGrid = true };
+            Hosted(control, (_, _) =>
+            {
+                Assert.True(control.IsSkiaStaticRendererActive);
+                AssertGrid(MiddleRow(control));
+
+                control.SetViewState(new ZoomPanViewState(2, 0, 0));
+                control.UpdateLayout();
+
+                Assert.False(control.IsSkiaStaticRendererActive);
+                AssertGrid(MiddleRow(control));
+            });
+        });
+
+        // The blue of the grid's two colours.
+        static void AssertGrid(byte[] row)
+        {
+            for (var x = 0; x < row.Length; x++)
+                Assert.True(Math.Abs(row[x] - 0x2E) <= 3 || Math.Abs(row[x] - 0x40) <= 3, $"Pixel {x} is {row[x]}, not a grid colour.");
+        }
+    }
+
+    [Fact]
+    public void PanningAZoomedPhoto_ShowsTheDecodedBitmapItself()
+    {
+        RunOnSta(() =>
+        {
+            var photo = MakeSolid(6000, 4000);
+            var control = new ZoomPanImage { Source = photo };
+            Hosted(control, (_, _) =>
+            {
+                control.OneToOne();
+                control.UpdateLayout();
+
+                // The compositor samples the decoded 24 MP bitmap under the zoom transform, so a
+                // pan only moves a transform: nothing is painted again or copied per step.
+                for (var i = 0; i < 20; i++)
+                {
+                    control.PanBy(15, -10);
+                    control.UpdateLayout();
+                }
+
+                Assert.False(control.IsSkiaStaticRendererActive);
+                var shown = Assert.Single(FindImages(control), image => image.IsVisible && image.Source is not null);
+                Assert.Same(photo, shown.Source);
+            }, 1920, 1080);
+        });
+    }
+
+    private static void AssertNear(int expected, byte actual, int x)
+        => Assert.True(Math.Abs(expected - actual) <= 8, $"Pixel {x} is {actual} instead of {expected}.");
+
+    // The blue channel of the middle row as drawn, in 96 DPI pixels.
+    private static byte[] MiddleRow(FrameworkElement element)
+    {
+        var (pixels, width, height) = RenderPixels(element);
+        return Enumerable.Range(0, width).Select(x => pixels[(height / 2 * width + x) * 4]).ToArray();
+    }
+
+    // The smallest box holding every pixel that is at least half opaque.
+    private static Int32Rect OpaqueBounds(FrameworkElement element)
+    {
+        var (pixels, width, height) = RenderPixels(element);
+        int left = width, top = height, right = -1, bottom = -1;
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                if (pixels[(y * width + x) * 4 + 3] < 128)
+                    continue;
+                left = Math.Min(left, x);
+                top = Math.Min(top, y);
+                right = Math.Max(right, x);
+                bottom = Math.Max(bottom, y);
+            }
+        }
+
+        return right < 0 ? Int32Rect.Empty : new Int32Rect(left, top, right - left + 1, bottom - top + 1);
+    }
+
+    private static (byte[] Pixels, int Width, int Height) RenderPixels(FrameworkElement element)
+    {
+        var width = (int)Math.Round(element.ActualWidth);
+        var height = (int)Math.Round(element.ActualHeight);
+        var target = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        target.Render(element);
+        var pixels = new byte[width * height * 4];
+        target.CopyPixels(pixels, width * 4, 0);
+        return (pixels, width, height);
     }
 
     [Fact]

@@ -359,7 +359,11 @@ public sealed class ZoomPanImage : ContentControl
         ApplyScalingMode(UseNearestNeighborScaling);
         _flip.Changed += (_, _) => RaiseViewChanged();
         _rotate.Changed += (_, _) => RaiseViewChanged();
-        _scale.Changed += (_, _) => RaiseViewChanged();
+        _scale.Changed += (_, _) =>
+        {
+            SetStillPresenter(_skiaImage.HasBitmap);
+            RaiseViewChanged();
+        };
         _translate.Changed += (_, _) => RaiseViewChanged();
 
         _root.ClipToBounds = true;
@@ -477,12 +481,17 @@ public sealed class ZoomPanImage : ContentControl
     private void SetStillPresenter(bool useSkia)
     {
         var redrawn = _redrawnImage.Source is not null;
-        var canUseSkia = useSkia && !redrawn && TilePyramid is null && Animation is not { Frames.Count: >= 2 };
+        // Skia paints the picture at its fitted size, so past fit it could only enlarge those pixels.
+        // There the WPF Image draws it: the compositor samples the whole source under the zoom
+        // transform, and a pan stays a transform change with nothing painted or copied again.
+        var canUseSkia = useSkia && !redrawn && !IsZoomedPastFit && TilePyramid is null && Animation is not { Frames.Count: >= 2 };
         _skiaImage.Visibility = canUseSkia ? Visibility.Visible : Visibility.Hidden;
         // Hidden preserves the Image's arranged box for the loupe/checkerboard/overlay contract.
         _image.Visibility = canUseSkia || redrawn ? Visibility.Hidden : Visibility.Visible;
         _redrawnImage.Visibility = redrawn ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    private bool IsZoomedPastFit => _scale.ScaleX > 1.0001;
 
     private void OnInvertColorsChanged()
     {
