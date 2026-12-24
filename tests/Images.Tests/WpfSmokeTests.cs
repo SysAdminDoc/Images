@@ -412,14 +412,16 @@ public sealed class WpfSmokeTests : IDisposable
         File.Delete(Path.Combine(folder, "smoke-4.png"));
         WaitForFilmstripCount(filmstrip, 3);
 
+        // Delete asks first while the confirmation is on; without it the file goes at once.
         Press(window, "Send image to Recycle Bin");
-        var confirm = WaitForElement(
-            () => app.GetAllTopLevelWindows(_automation!)
-                .Concat(window.ModalWindows)
-                .Select(w => w.FindFirstDescendant(cf => cf.ByAutomationId("ConfirmButton")))
-                .FirstOrDefault(button => button is not null),
-            "Recycle Bin confirmation");
-        confirm.AsButton().Invoke();
+        AutomationElement? FindConfirm() => app.GetAllTopLevelWindows(_automation!)
+            .Concat(window.ModalWindows)
+            .Select(w => w.FindFirstDescendant(cf => cf.ByAutomationId("ConfirmButton")))
+            .FirstOrDefault(button => button is not null);
+        WaitUntil(
+            () => !File.Exists(Path.Combine(folder, "smoke-2.png")) || FindConfirm() is not null,
+            "the Recycle Bin confirmation or move");
+        FindConfirm()?.AsButton().Invoke();
         WaitUntil(() => !File.Exists(Path.Combine(folder, "smoke-2.png")), "the Recycle Bin move");
         WaitForFilmstripCount(filmstrip, 2);
         WaitUntil(
