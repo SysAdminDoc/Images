@@ -68,7 +68,7 @@ public sealed class LocalDataStoreRegistry
     public static IReadOnlyList<LocalDataStoreDefinition> Definitions { get; } =
     [
         File("settings", "Settings and history", "settings.db", LocalDataSensitivity.PreferencesAndHistory, false, LocalDataClearAction.Preserve, "Preferences, window state, recent paths, shortcuts, and archive progress."),
-        File("catalog", "Catalog", "catalog.db", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Rebuildable folder catalog and extracted image metadata."),
+        File("catalog", "Catalog", "catalog.db", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Rebuildable folder catalog, extracted image metadata and text read from photos."),
         File("semantic-index", "Semantic index", "semantic-index.db", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Rebuildable local CLIP embeddings and source-path index."),
         File(TagGraphId, "Tag graph", "tag-graph.json", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, "User-authored tag aliases and parent tags."),
         File("smart-collections", "Smart collections", "smart-collections.json", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, "User-authored saved collection rules."),

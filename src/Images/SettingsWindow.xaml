@@ -349,6 +349,42 @@
                                               SelectedItem="{Binding SelectedSemanticSearchLimit}"
                                               AutomationProperties.Name="{x:Static loc:Strings.SettingsSemanticSearchLimitTitle}" />
                                 </Grid>
+
+                                <Border Style="{StaticResource SettingsDivider}" />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,18,0">
+                                        <TextBlock Text="{x:Static loc:Strings.SettingsPhotoTextIndexTitle}"
+                                                   Style="{StaticResource Text.Body}"
+                                                   FontWeight="SemiBold" />
+                                        <TextBlock Text="{x:Static loc:Strings.SettingsPhotoTextIndexDescription}"
+                                                   Style="{StaticResource Text.Hint}"
+                                                   Margin="0,3,0,0"
+                                                   TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding PhotoTextIndexState}"
+                                                   Style="{StaticResource Text.Hint}"
+                                                   Margin="0,3,0,0"
+                                                   TextWrapping="Wrap"
+                                                   AutomationProperties.LiveSetting="Polite" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1"
+                                            x:Name="PhotoTextIndexPauseButton"
+                                            Style="{StaticResource ChromeButton}"
+                                            Margin="0,0,12,0"
+                                            VerticalAlignment="Center"
+                                            Content="{Binding PhotoTextIndexPauseLabel}"
+                                            IsEnabled="{Binding CanPausePhotoTextIndex}"
+                                            Click="PhotoTextIndexPause_Click" />
+                                    <CheckBox Grid.Column="2"
+                                              VerticalAlignment="Center"
+                                              IsChecked="{Binding IndexPhotoText}"
+                                              AutomationProperties.Name="{x:Static loc:Strings.SettingsPhotoTextIndexTitle}" />
+                                </Grid>
                             </StackPanel>
                         </Border>
 

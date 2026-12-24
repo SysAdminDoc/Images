@@ -9,6 +9,10 @@ using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
 
+public sealed record CatalogTextCandidate(string Path, long SizeBytes, long ModifiedUnix);
+
+public sealed record CatalogTextMatch(string SourcePath, string Snippet);
+
 public sealed record CatalogAssetRecord(
     string SourcePath,
     string Fingerprint,
@@ -66,7 +70,7 @@ public sealed record CatalogAssetPage(
 
 public sealed class CatalogService
 {
-    private const int CurrentSchemaVersion = 7;
+    private const int CurrentSchemaVersion = 8;
     private const int SchemaCanaryId = 1;
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(CatalogService));
     private readonly string? _dbPath;
@@ -876,6 +880,144 @@ public sealed class CatalogService
         }
     }
 
+    /// <summary>Catalogued photos whose text hasn't been read at their current size and modified time.</summary>
+    internal IReadOnlyList<CatalogTextCandidate> GetTextIndexCandidates()
+    {
+        if (!_isAvailable)
+            return [];
+
+        try
+        {
+            using var conn = Open();
+            using (var prune = conn.CreateCommand())
+            {
+                // Text of photos that left the catalog goes with them.
+                prune.CommandText = """
+                    DELETE FROM catalog_text WHERE rowid IN (
+                        SELECT text_rowid FROM catalog_text_state
+                        WHERE text_rowid IS NOT NULL AND source_path NOT IN (SELECT source_path FROM catalog_assets));
+                    DELETE FROM catalog_text_state WHERE source_path NOT IN (SELECT source_path FROM catalog_assets);
+                    """;
+                prune.ExecuteNonQuery();
+            }
+
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                SELECT a.source_path, a.size_bytes, a.modified_utc
+                FROM catalog_assets AS a
+                LEFT JOIN catalog_text_state AS s ON s.source_path = a.source_path
+                WHERE s.source_path IS NULL OR s.size_bytes <> a.size_bytes OR s.modified_utc <> a.modified_utc
+                ORDER BY a.modified_utc DESC;
+                """;
+            using var reader = cmd.ExecuteReader();
+            var pending = new List<CatalogTextCandidate>();
+            while (reader.Read())
+                pending.Add(new CatalogTextCandidate(reader.GetString(0), reader.GetInt64(1), reader.GetInt64(2)));
+            return pending;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or InvalidOperationException or SqliteException)
+        {
+            Log.LogWarning(ex, "Could not list photos whose text needs reading");
+            return [];
+        }
+    }
+
+    /// <summary>Keeps the text read from one photo, replacing what was read before.</summary>
+    internal bool StoreRecognizedText(CatalogTextCandidate file, string? text)
+    {
+        if (!_isAvailable)
+            return false;
+
+        try
+        {
+            using var conn = Open();
+            using var tx = conn.BeginTransaction();
+            using (var old = conn.CreateCommand())
+            {
+                old.Transaction = tx;
+                old.CommandText = """
+                    DELETE FROM catalog_text WHERE rowid = (
+                        SELECT text_rowid FROM catalog_text_state WHERE source_path = $path);
+                    """;
+                old.Parameters.AddWithValue("$path", file.Path);
+                old.ExecuteNonQuery();
+            }
+
+            object textRow = DBNull.Value;
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                using var insert = conn.CreateCommand();
+                insert.Transaction = tx;
+                insert.CommandText = "INSERT INTO catalog_text(body) VALUES ($body); SELECT last_insert_rowid();";
+                insert.Parameters.AddWithValue("$body", text);
+                textRow = Convert.ToInt64(insert.ExecuteScalar(), CultureInfo.InvariantCulture);
+            }
+
+            using (var state = conn.CreateCommand())
+            {
+                state.Transaction = tx;
+                state.CommandText = """
+                    INSERT INTO catalog_text_state(source_path, size_bytes, modified_utc, text_rowid)
+                    VALUES ($path, $size, $modified, $row)
+                    ON CONFLICT(source_path) DO UPDATE SET
+                        size_bytes = excluded.size_bytes,
+                        modified_utc = excluded.modified_utc,
+                        text_rowid = excluded.text_rowid;
+                    """;
+                state.Parameters.AddWithValue("$path", file.Path);
+                state.Parameters.AddWithValue("$size", file.SizeBytes);
+                state.Parameters.AddWithValue("$modified", file.ModifiedUnix);
+                state.Parameters.AddWithValue("$row", textRow);
+                state.ExecuteNonQuery();
+            }
+
+            tx.Commit();
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or InvalidOperationException or SqliteException)
+        {
+            Log.LogWarning(ex, "Could not keep the text read from {Path}", file.Path);
+            return false;
+        }
+    }
+
+    /// <summary>Catalogued photos whose recognized text holds <paramref name="phrase"/>, best match first.</summary>
+    public IReadOnlyList<CatalogTextMatch> SearchText(string phrase, int limit = 200)
+    {
+        var words = (phrase ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (!_isAvailable || words.Length == 0 || limit <= 0)
+            return [];
+
+        try
+        {
+            using var conn = Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                SELECT s.source_path, snippet(catalog_text, 0, '', '', '...', 12)
+                FROM catalog_text
+                JOIN catalog_text_state AS s ON s.text_rowid = catalog_text.rowid
+                JOIN catalog_assets AS a ON a.source_path = s.source_path
+                WHERE catalog_text MATCH $phrase
+                ORDER BY rank
+                LIMIT $limit;
+                """;
+            // One quoted FTS5 string is a phrase query, and quoting keeps the user's words from
+            // being read as query syntax.
+            cmd.Parameters.AddWithValue("$phrase", "\"" + string.Join(' ', words).Replace("\"", "\"\"", StringComparison.Ordinal) + "\"");
+            cmd.Parameters.AddWithValue("$limit", Math.Min(limit, 5_000));
+            using var reader = cmd.ExecuteReader();
+            var matches = new List<CatalogTextMatch>();
+            while (reader.Read())
+                matches.Add(new CatalogTextMatch(reader.GetString(0), reader.IsDBNull(1) ? "" : reader.GetString(1)));
+            return matches;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or InvalidOperationException or SqliteException)
+        {
+            Log.LogWarning(ex, "Could not search the text in photos");
+            return [];
+        }
+    }
+
     public CatalogAssetPage FindNear(
         double latitude,
         double longitude,
@@ -1138,6 +1280,12 @@ public sealed class CatalogService
             return;
         }
 
+        if (fromVersion == 7 && toVersion == 8)
+        {
+            Migrate_7_to_8(conn, tx);
+            return;
+        }
+
         throw new InvalidOperationException($"No catalog migration exists for v{fromVersion} to v{toVersion}.");
     }
 
@@ -1215,6 +1363,25 @@ public sealed class CatalogService
         cmd.CommandText = """
             ALTER TABLE catalog_assets ADD COLUMN color_grid BLOB NULL;
             ALTER TABLE catalog_assets ADD COLUMN color_grid_state INTEGER NOT NULL DEFAULT 0;
+            """;
+        cmd.ExecuteNonQuery();
+    }
+
+    // V140-31: the words Windows OCR read in each photo, searchable by phrase. The state table says
+    // which size and modified time were read, so an unchanged photo isn't read again, and links to
+    // the text by rowid because filtering an FTS5 table on any other column scans all of it.
+    private static void Migrate_7_to_8(SqliteConnection conn, SqliteTransaction tx)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = """
+            CREATE VIRTUAL TABLE IF NOT EXISTS catalog_text USING fts5(body, tokenize = 'unicode61 remove_diacritics 2');
+            CREATE TABLE IF NOT EXISTS catalog_text_state (
+                source_path   TEXT PRIMARY KEY COLLATE NOCASE,
+                size_bytes    INTEGER NOT NULL,
+                modified_utc  INTEGER NOT NULL,
+                text_rowid    INTEGER NULL
+            );
             """;
         cmd.ExecuteNonQuery();
     }
@@ -1747,6 +1914,8 @@ public sealed class CatalogService
             DELETE FROM catalog_tags;
             DELETE FROM catalog_assets;
             DELETE FROM catalog_roots;
+            DELETE FROM catalog_text;
+            DELETE FROM catalog_text_state;
             """;
         cmd.ExecuteNonQuery();
     }

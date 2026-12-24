@@ -193,6 +193,7 @@ public partial class App : Application
         {
             _catalogWatch?.Dispose();
             _singleInstance?.Dispose();
+            _ = PhotoTextIndexer.Shared.Stop();
             Log.Shutdown();
         };
 
@@ -276,6 +277,8 @@ public partial class App : Application
         {
             _catalogWatch = new CatalogWatchService();
             _ = BackgroundTaskTracker.Queue("catalog-scan-on-start", () => _catalogWatch.StartAsync());
+            if (SettingsService.Instance.GetBool(Keys.PhotoTextIndex, false))
+                _ = PhotoTextIndexer.Shared.Start();
         }
 
         if (listenPort is not null)

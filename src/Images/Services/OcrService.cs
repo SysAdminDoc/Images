@@ -1,5 +1,7 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
+using ImageMagick;
 using Windows.Graphics.Imaging;
 using Windows.Media.Ocr;
 using Windows.Storage.Streams;
@@ -74,6 +76,34 @@ public class OcrService
         {
             _log.LogError(ex, "OCR extraction failed: {Message}", ex.Message);
             throw;
+        }
+    }
+
+    private const int MaxFileEdge = 2400;
+
+    /// <summary>Windows OCR on a copy of the file scaled to fit OCR's size limit; null when OCR can't read it.</summary>
+    public static IReadOnlyList<string>? ReadFileLines(string path, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var ocr = new OcrService();
+            if (!ocr.IsAvailable())
+                return null;
+
+            using var image = MagickSafeReader.Read(path);
+            image.AutoOrient();
+            if (Math.Max(image.Width, image.Height) > MaxFileEdge)
+                image.Resize(new MagickGeometry(MaxFileEdge, MaxFileEdge));
+            image.Format = MagickFormat.Png;
+            using var stream = new MemoryStream(image.ToByteArray());
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(15));
+            var result = ocr.ExtractTextAsync(stream, timeout.Token).GetAwaiter().GetResult();
+            return result?.Lines.Select(line => line.Text).ToList();
+        }
+        catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidOperationException or OperationCanceledException or NotSupportedException or COMException)
+        {
+            return null;
         }
     }
 

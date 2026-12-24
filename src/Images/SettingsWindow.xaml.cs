@@ -19,10 +19,18 @@ public partial class SettingsWindow : Window
             var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
             WindowChrome.ApplyDarkCaption(hwnd);
         };
-        Closed += (_, _) => (DataContext as SettingsViewModel)?.StatusUndo.Expire();
+        Closed += (_, _) =>
+        {
+            (DataContext as SettingsViewModel)?.StatusUndo.Expire();
+            (DataContext as SettingsViewModel)?.WatchPhotoTextIndex(false);
+        };
+        (DataContext as SettingsViewModel)?.WatchPhotoTextIndex(true);
     }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void PhotoTextIndexPause_Click(object sender, RoutedEventArgs e)
+        => (DataContext as SettingsViewModel)?.TogglePhotoTextIndexPause();
 
     private void ExportSettings_Click(object sender, RoutedEventArgs e)
     {

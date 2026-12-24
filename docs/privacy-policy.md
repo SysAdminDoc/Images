@@ -44,7 +44,7 @@ All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\I
 | Path | Class | Contains / clear behavior |
 |---|---|---|
 | `settings.db` | Preserved preferences/history | Window state, recent paths, archive progress, shortcuts, and preferences |
-| `catalog.db` | Rebuildable derived data | Folder catalog and extracted image metadata; cleared by privacy reset |
+| `catalog.db` | Rebuildable derived data | Folder catalog, extracted image metadata and, once you turn on "Make text in photos searchable", the words Windows OCR read in your photos; cleared by privacy reset |
 | `semantic-index.db` | Rebuildable derived data | Local CLIP embeddings and indexed source paths; cleared by privacy reset |
 | `tag-graph.json` | Preserved user content | Tag aliases and parent tags you entered; a privacy reset asks separately before deleting them |
 | `smart-collections.json` | Preserved user content | User-authored saved collection rules |
@@ -86,7 +86,7 @@ Uninstalling removes the program and its **Open with** entries. It leaves `%LOCA
 - No image is uploaded, indexed remotely, or fingerprinted off-device.
 - No EXIF/GPS data is transmitted.
 - No file paths or filenames are transmitted.
-- OCR, semantic search, face/object tools, and other local analysis run only after an explicit user action. Semantic search uses a model that the user imports through Model Manager; Images does not download models automatically, and local model inference does not contact a network service.
+- OCR, semantic search, face/object tools, and other local analysis run only after an explicit user action. Reading the text in every catalogued photo is off until you turn it on in Settings, runs on this PC with Windows OCR, and can be paused or turned off at any time. Semantic search uses a model that the user imports through Model Manager; Images does not download models automatically, and local model inference does not contact a network service.
 - Safety classification is additionally default-off: it runs only through an explicit `--safety-classify` command, exports its scores only to that command's stdout, and does not store results in source metadata, the catalog, labels, files, or application logs.
 - No advertising SDKs, tracking pixels, or third-party JavaScript.
 - No browser-style file-association telemetry. The optional installer's "Open with" registration writes `Software\RegisteredApplications` keys, which are local-only and removed cleanly on uninstall.

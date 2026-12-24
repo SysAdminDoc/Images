@@ -3006,6 +3006,45 @@ Details written to:
   <data name="SemanticSearchSimilarUnreadable" xml:space="preserve">
     <value>[!!!!!!!!!!!! This photo couldn't be read, so there's nothing to compare it with. !!!!!!!!!!!!]</value>
   </data>
+  <data name="SettingsPhotoTextIndexTitle" xml:space="preserve">
+    <value>[!!!!!!!! Make text in photos searchable !!!!!!!!]</value>
+  </data>
+  <data name="SettingsPhotoTextIndexDescription" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Reads the words in your catalogued photos with Windows OCR so "Find text in photos" can match them. It runs in the background, and the text stays on this PC. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsPhotoTextIndexOnStatus" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Reading the text in your photos in the background. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsPhotoTextIndexOffStatus" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Stopped reading text in photos. Text read so far stays searchable. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsPhotoTextIndexProgressFormat" xml:space="preserve">
+    <value>[!!!!!! Read {0} of {1} photos. !!!!!!]</value>
+  </data>
+  <data name="SettingsPhotoTextIndexPausedFormat" xml:space="preserve">
+    <value>[!!!!!!!! Paused after {0} of {1} photos. !!!!!!!!]</value>
+  </data>
+  <data name="SettingsPhotoTextIndexIdle" xml:space="preserve">
+    <value>[!!!!!!!!!! Every catalogued photo has been read. !!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsPhotoTextIndexOcrMissing" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Windows OCR isn't installed. Add an OCR language in Windows Settings, then turn this on again. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsPhotoTextIndexPause" xml:space="preserve">
+    <value>[!! Pause !!]</value>
+  </data>
+  <data name="SettingsPhotoTextIndexResume" xml:space="preserve">
+    <value>[!! Resume !!]</value>
+  </data>
+  <data name="SemanticSearchFindText" xml:space="preserve">
+    <value>[!!!!! Find text in photos !!!!!]</value>
+  </data>
+  <data name="SemanticSearchTextFoundFormat" xml:space="preserve">
+    <value>[!!!!!!!!! Found {0} photo{1} with that text. !!!!!!!!!]</value>
+  </data>
+  <data name="SemanticSearchTextNoMatches" xml:space="preserve">
+    <value>[!!!!!!!!!!!! No photos with that text. Photos are read once "Make text in photos searchable" is on in Settings. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

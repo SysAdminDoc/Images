@@ -204,6 +204,13 @@
                                         AutomationProperties.Name="{x:Static loc:Strings.SemanticSearchSearch}">
                                     <TextBlock Text="{x:Static loc:Strings.SemanticSearchSearch}" />
                                 </Button>
+                                <Button x:Name="FindTextButton"
+                                        Style="{StaticResource ChromeButton}"
+                                        Margin="8,0,0,0"
+                                        Click="FindTextButton_Click"
+                                        AutomationProperties.Name="{x:Static loc:Strings.SemanticSearchFindText}">
+                                    <TextBlock Text="{x:Static loc:Strings.SemanticSearchFindText}" />
+                                </Button>
                                 <Button x:Name="OpenResultButton"
                                         Style="{StaticResource ChromeButton}"
                                         Margin="8,0,0,0"

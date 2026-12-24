@@ -34,7 +34,6 @@ public readonly record struct CatalogContentKindState(string? Kind, bool Cleared
 /// </summary>
 public static partial class ContentKindClassifier
 {
-    private const int MaxOcrEdge = 2400;
 
     // Width x height of common monitors, laptops and phones, either way up.
     private static readonly HashSet<(int, int)> ScreenSizes =
@@ -107,28 +106,7 @@ public static partial class ContentKindClassifier
 
     /// <summary>Windows OCR on a copy scaled to fit its size limit; null when OCR can't run.</summary>
     public static OcrTextStats? ReadTextStats(string path)
-    {
-        try
-        {
-            var ocr = new OcrService();
-            if (!ocr.IsAvailable())
-                return null;
-
-            using var image = MagickSafeReader.Read(path);
-            image.AutoOrient();
-            if (Math.Max(image.Width, image.Height) > MaxOcrEdge)
-                image.Resize(new MagickGeometry(MaxOcrEdge, MaxOcrEdge));
-            image.Format = MagickFormat.Png;
-            using var stream = new MemoryStream(image.ToByteArray());
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            var result = ocr.ExtractTextAsync(stream, timeout.Token).GetAwaiter().GetResult();
-            return result is null ? null : Count(result.Lines.Select(line => line.Text).ToList());
-        }
-        catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidOperationException or OperationCanceledException or NotSupportedException)
-        {
-            return null;
-        }
-    }
+        => OcrService.ReadFileLines(path) is { } lines ? Count(lines.ToList()) : null;
 
     [GeneratedRegex(@"^(screenshot|screen shot|screen_shot|scrnshot|capture d.\s?[ée]cran|bildschirmfoto)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ScreenshotName();

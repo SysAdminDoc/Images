@@ -32,6 +32,7 @@ public sealed class SettingsTransferService
                 [Keys.FollowExplorerSort] = IsBool,
                 [Keys.ReuseWindow] = IsBool,
                 [Keys.WheelNavigation] = IsBool,
+                [Keys.PhotoTextIndex] = IsBool,
                 [Keys.ColorManagement] = IsBool,
                 [Keys.HdrToneMapOperator] = value => Enum.TryParse<ToneMapOperator>(value, true, out _),
                 [Keys.StopAtEnds] = IsBool,

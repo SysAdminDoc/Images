@@ -119,7 +119,7 @@ public sealed class CatalogServiceTests
 
         var service = new CatalogService(dbPath);
         Assert.True(service.IsAvailable);
-        Assert.Equal(7, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(8, ReadInt(dbPath, "PRAGMA user_version;"));
 
         // A file that can't be read keeps its place in line.
         CatalogRebuildResult locked;
@@ -331,8 +331,8 @@ public sealed class CatalogServiceTests
         var service = new CatalogService(dbPath);
 
         Assert.True(service.IsAvailable);
-        Assert.Equal(7, ReadInt(dbPath, "PRAGMA user_version;"));
-        Assert.Equal(7, ReadInt(dbPath, "SELECT schema_version FROM catalog_schema_canary WHERE id = 1;"));
+        Assert.Equal(8, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(8, ReadInt(dbPath, "SELECT schema_version FROM catalog_schema_canary WHERE id = 1;"));
         Assert.Equal(1, ReadInt(dbPath, "SELECT COUNT(*) FROM pragma_table_info('catalog_assets') WHERE name = 'perceptual_hash';"));
         var backupPath = dbPath + ".bak.v0-1";
         Assert.True(File.Exists(backupPath));
@@ -472,6 +472,89 @@ public sealed class CatalogServiceTests
         // Box crossing the antimeridian: lon >= 170 OR lon <= -170. Paris (2.29) is not in it.
         var wrapped = service.FindWithinBounds(40.0, 50.0, 170.0, -170.0);
         Assert.Empty(wrapped);
+    }
+
+    // V140-31: the text index reads a real screenshot with Windows OCR, finds it by phrase, and
+    // leaves photos alone on the next run when their size and modified time haven't changed.
+    [Fact]
+    public async Task PhotoText_FindsAPhraseInAScreenshotAndSkipsPhotosThatHaveNotChanged()
+    {
+        if (!new OcrService().IsAvailable())
+            Assert.Skip("Windows OCR has no language installed on this PC.");
+
+        using var temp = TestDirectory.Create();
+        var shot = Path.Combine(temp.Path, "screenshot.png");
+        using (var image = new MagickImage(MagickColors.White, 1400, 240))
+        {
+            new ImageMagick.Drawing.Drawables()
+                .Font(@"C:\Windows\Fonts\arial.ttf")
+                .FontPointSize(72)
+                .FillColor(MagickColors.Black)
+                .Text(40, 150, "Quarterly invoice total due")
+                .Draw(image);
+            image.Write(shot, MagickFormat.Png);
+        }
+        WriteImage(temp.Path, "plain.png", 64, 64);
+        var dbPath = Path.Combine(temp.Path, "catalog.db");
+        var catalog = new CatalogService(dbPath);
+        catalog.Rebuild([temp.Path]);
+        var reads = 0;
+        var indexer = new PhotoTextIndexer(
+            () => new CatalogService(dbPath),
+            (path, token) =>
+            {
+                Interlocked.Increment(ref reads);
+                return OcrService.ReadFileLines(path, token);
+            },
+            () => true);
+
+        await indexer.Start();
+
+        Assert.Equal(2, reads);
+        Assert.Equal(Path.GetFullPath(shot), Assert.Single(catalog.SearchText("invoice total")).SourcePath);
+        Assert.Empty(catalog.SearchText("total invoice"));
+
+        await indexer.Start();
+        Assert.Equal(2, reads);
+    }
+
+    [Fact]
+    public async Task PhotoText_PausesBetweenPhotosAndAStopKeepsWhatWasRead()
+    {
+        using var temp = TestDirectory.Create();
+        WriteImage(temp.Path, "a.png", 16, 16);
+        WriteImage(temp.Path, "b.png", 16, 16);
+        WriteImage(temp.Path, "c.png", 16, 16);
+        var dbPath = Path.Combine(temp.Path, "catalog.db");
+        var catalog = new CatalogService(dbPath);
+        catalog.Rebuild([temp.Path]);
+        var reads = 0;
+        PhotoTextIndexer? indexer = null;
+        indexer = new PhotoTextIndexer(
+            () => new CatalogService(dbPath),
+            (_, _) =>
+            {
+                if (Interlocked.Increment(ref reads) == 1)
+                    indexer!.Pause();
+                return ["harbor lights"];
+            },
+            () => true);
+
+        _ = indexer.Start();
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (!(indexer.IsPaused && indexer.Done == 1) && waited.Elapsed < TimeSpan.FromSeconds(10))
+            await Task.Delay(20);
+        await Task.Delay(200);
+        Assert.Equal(1, reads);
+
+        await indexer.Stop();
+        Assert.False(indexer.IsRunning);
+        Assert.Single(catalog.SearchText("harbor lights"));
+
+        // The next run reads only the two photos left.
+        await indexer.Start();
+        Assert.Equal(3, reads);
+        Assert.Equal(3, catalog.SearchText("harbor lights").Count);
     }
 
     private static string WriteImageWithExif(string folder, string name)

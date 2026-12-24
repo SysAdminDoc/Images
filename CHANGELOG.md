@@ -5,6 +5,7 @@ All notable changes to **Images** are documented here.
 ## Unreleased
 
 - After Apply in Adjustments (including RAW develop), Effects, Annotations, Perspective, Resize, Auto enhance, the exposure brush, red-eye or retouch, the open picture shows the change at once instead of after it is opened again. The compare view shows a RAW developed by its develop step.
+- Text in photos can be searched. Turn on "Make text in photos searchable" in Settings and Images reads the words in your catalogued photos with Windows OCR in the background, with a Pause button and progress in Settings. Then "Find text in photos" in the search window finds a screenshot, receipt or sign by a phrase. Photos that haven't changed aren't read again, the text stays in the local catalog, and a privacy reset clears it.
 - "Find similar photos" in the image menu and the command palette lists the indexed photos that look like the one on screen, and "More like this" does the same from any search result. An indexed photo reuses its stored match data, and a photo outside the index is read once and kept.
 - The thumbnail decoder, export plugins and the script host are now created inside their job object, so they are under its memory cap and can't start another program even in their first moments, and they inherit only their own three pipes.
 - A new setting makes the mouse wheel step to the next or previous picture, with Ctrl and the wheel zooming. Both new settings are off by default.

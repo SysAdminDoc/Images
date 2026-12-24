@@ -602,6 +602,7 @@ public static class Keys
     public const string FollowExplorerSort = "viewer.follow-explorer-sort";
     public const string ReuseWindow = "general.reuse-window";
     public const string WheelNavigation = "viewer.wheel-navigation";
+    public const string PhotoTextIndex = "catalog.photo-text-index";
     public const string LastImagePath = "session.last-image-path";
     public const string ColorManagement = "viewer.color-management";
     public const string HdrToneMapOperator = "viewer.hdr-tonemap-operator";

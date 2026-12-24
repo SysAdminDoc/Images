@@ -274,6 +274,70 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool IndexPhotoText
+    {
+        get => _settings.GetBool(Keys.PhotoTextIndex, false);
+        set
+        {
+            _settings.SetBool(Keys.PhotoTextIndex, value);
+            if (value)
+                _ = PhotoTextIndexer.Shared.Start();
+            else
+                _ = PhotoTextIndexer.Shared.Stop();
+            Raise(nameof(IndexPhotoText));
+            SetStatus(
+                value ? Strings.SettingsPhotoTextIndexOnStatus : Strings.SettingsPhotoTextIndexOffStatus,
+                SettingsStatusToneKind.Success);
+        }
+    }
+
+    public string PhotoTextIndexState
+    {
+        get
+        {
+            var indexer = PhotoTextIndexer.Shared;
+            if (indexer.OcrMissing)
+                return Strings.SettingsPhotoTextIndexOcrMissing;
+            if (indexer.IsPaused)
+                return Strings.Format(nameof(Strings.SettingsPhotoTextIndexPausedFormat), indexer.Done, indexer.Total);
+            if (indexer.IsRunning)
+                return Strings.Format(nameof(Strings.SettingsPhotoTextIndexProgressFormat), indexer.Done, indexer.Total);
+            return IndexPhotoText && indexer.Total > 0 && indexer.Done == indexer.Total ? Strings.SettingsPhotoTextIndexIdle : "";
+        }
+    }
+
+    public bool CanPausePhotoTextIndex => PhotoTextIndexer.Shared.IsRunning;
+
+    public string PhotoTextIndexPauseLabel
+        => PhotoTextIndexer.Shared.IsPaused ? Strings.SettingsPhotoTextIndexResume : Strings.SettingsPhotoTextIndexPause;
+
+    public void TogglePhotoTextIndexPause()
+    {
+        if (PhotoTextIndexer.Shared.IsPaused)
+            PhotoTextIndexer.Shared.Resume();
+        else
+            PhotoTextIndexer.Shared.Pause();
+        RaisePhotoTextIndexState();
+    }
+
+    internal void WatchPhotoTextIndex(bool watch)
+    {
+        if (watch)
+            PhotoTextIndexer.Shared.StateChanged += OnPhotoTextIndexChanged;
+        else
+            PhotoTextIndexer.Shared.StateChanged -= OnPhotoTextIndexChanged;
+    }
+
+    private void OnPhotoTextIndexChanged(object? sender, EventArgs e)
+        => System.Windows.Application.Current?.Dispatcher.BeginInvoke(RaisePhotoTextIndexState);
+
+    private void RaisePhotoTextIndexState()
+    {
+        Raise(nameof(PhotoTextIndexState));
+        Raise(nameof(CanPausePhotoTextIndex));
+        Raise(nameof(PhotoTextIndexPauseLabel));
+    }
+
     public bool ReuseWindow
     {
         get => _settings.GetBool(Keys.ReuseWindow, false);
@@ -897,6 +961,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Raise(nameof(ColorManagedDisplay));
         Raise(nameof(ReuseWindow));
         Raise(nameof(WheelNavigation));
+        Raise(nameof(IndexPhotoText));
         Raise(nameof(FilmstripVisibleOnStartup));
         Raise(nameof(MetadataHudVisibleOnStartup));
         Raise(nameof(SelectedWritebackBackupMode));

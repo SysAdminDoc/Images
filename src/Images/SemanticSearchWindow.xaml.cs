@@ -284,6 +284,37 @@ public partial class SemanticSearchWindow : Window
         MoreLikeThisButton.IsEnabled = SelectedResult is not null;
     }
 
+    private void FindTextButton_Click(object sender, RoutedEventArgs e) => RunTextSearch();
+
+    internal void RunTextSearch()
+    {
+        var phrase = QueryTextBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(phrase))
+        {
+            SetStatus(Strings.SemanticSearchEnterQuery, SearchStatus.Warning);
+            return;
+        }
+
+        var filter = FolderFilterTextBox.Text.Trim();
+        _results.Clear();
+        foreach (var match in _semanticSearch.Catalog.SearchText(phrase))
+        {
+            var folder = Path.GetDirectoryName(match.SourcePath) ?? "";
+            if (filter.Length > 0 && !folder.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                continue;
+            _results.Add(new SemanticSearchResultRow(match.SourcePath, Path.GetFileName(match.SourcePath), folder, "", match.Snippet));
+        }
+
+        UpdateResultState();
+        if (_results.Count > 0)
+            ResultsList.SelectedIndex = 0;
+        SetStatus(
+            _results.Count == 0
+                ? Strings.SemanticSearchTextNoMatches
+                : Strings.Format(nameof(Strings.SemanticSearchTextFoundFormat), _results.Count, Plural(_results.Count)),
+            _results.Count == 0 ? SearchStatus.Warning : SearchStatus.Ready);
+    }
+
     private async void MoreLikeThisButton_Click(object sender, RoutedEventArgs e)
     {
         if (SelectedResult is { } result)
