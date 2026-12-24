@@ -568,7 +568,10 @@ public sealed class BatchProcessorService
             .Select(ch => invalid.Contains(ch) ? '_' : ch)
             .ToArray();
         var sanitized = new string(chars).Trim('.', ' ');
-        return string.IsNullOrWhiteSpace(sanitized) ? "image" : sanitized;
+        if (string.IsNullOrWhiteSpace(sanitized))
+            return "image";
+        RenameService.ThrowIfReservedDeviceName(sanitized, nameof(stem));
+        return sanitized;
     }
 
     private static IReadOnlyList<string> NormalizeSourcePaths(IEnumerable<string> sourcePaths)

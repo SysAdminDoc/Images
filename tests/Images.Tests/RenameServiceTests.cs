@@ -290,6 +290,45 @@ public sealed class RenameServiceTests
     private static RenameService CreateService(string root)
         => new(new RecoveryCenterService(() => Path.Combine(root, "recovery")));
 
+    [Theory]
+    [InlineData("nul")]
+    [InlineData("CON")]
+    [InlineData("Aux ")]
+    [InlineData("com1")]
+    [InlineData("LPT9.")]
+    [InlineData("nul.tar")]
+    [InlineData("COM\u00B9")]
+    public void ResolveTargetPath_ReservedDeviceName_IsRefused(string stem)
+    {
+        using var temp = TestDirectory.Create();
+
+        var ex = Assert.Throws<ArgumentException>(() => RenameService.ResolveTargetPath(temp.Path, stem, ".jpg", currentPath: null));
+
+        Assert.Contains("device", ex.Message);
+        Assert.False(RenameService.IsReservedDeviceName("console"));
+        Assert.False(RenameService.IsReservedDeviceName("com10"));
+    }
+
+    [Fact]
+    public void Commit_WhenTheMoveLeavesNoFile_RecordsNoUndo()
+    {
+        using var temp = TestDirectory.Create();
+        var source = temp.WriteFile("photo.jpg", "jpeg");
+        var service = new RenameService(new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery")), new DeviceLikeRenameFileSystem());
+
+        Assert.Throws<IOException>(() => service.Commit(source, "renamed", ".jpg"));
+
+        Assert.Empty(service.UndoHistory);
+    }
+
+    // What a move to the NUL device does: the source goes away and no file appears.
+    private sealed class DeviceLikeRenameFileSystem : IRenameFileSystem
+    {
+        public bool FileExists(string path) => File.Exists(path);
+
+        public void Move(string sourcePath, string destinationPath) => File.Delete(sourcePath);
+    }
+
     private sealed class FaultInjectingRenameFileSystem(Func<string, string, bool> shouldFail) : IRenameFileSystem
     {
         public bool FileExists(string path) => File.Exists(path);

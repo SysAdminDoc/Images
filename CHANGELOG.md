@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Renaming a photo to a name Windows keeps for a device, such as NUL, CON or COM1, is refused with a reason. On Windows 10 a rename like that made the photo vanish with nothing to undo. Macro renames and batch output names get the same check.
 - Thumbnails, previews and the catalog no longer decode FITS, HDR, VICAR, PICT or SVG files on their own, including ones renamed to look like a photo. Crafted files of those kinds can hang the bundled decoder. They still open when you click them, and their thumbnails come back once a decoder update with the fix ships.
 - Renaming, moving or importing a JPEG shot alongside a RAW photo leaves the shared .xmp with the RAW file unless the sidecar says it belongs to the JPEG. Import with Move original takes both kinds of sidecar along.
 - Images keeps a copy of a file before rotating, cropping, repairing or removing metadata, macros included, and Recovery Center can put the original back. It's on unless you turned it off. Settings lets you keep the copies in app data or next to the file, and caps the space they take by deleting the oldest first.

@@ -102,6 +102,39 @@ public sealed class RenameService
     }
 
     /// <summary>
+    /// True when Windows keeps <paramref name="stem"/> for a device such as NUL or COM1. Everything
+    /// after the first dot is ignored, so "nul.tar" counts, and so do trailing spaces and dots. A move
+    /// to such a name on Windows 10 reaches the device and the file is gone.
+    /// </summary>
+    public static bool IsReservedDeviceName(string stem)
+    {
+        if (string.IsNullOrEmpty(stem)) return false;
+        var dot = stem.IndexOf('.');
+        var head = (dot >= 0 ? stem[..dot] : stem).TrimEnd(' ', '.');
+        if (head.Equals("CON", StringComparison.OrdinalIgnoreCase) ||
+            head.Equals("PRN", StringComparison.OrdinalIgnoreCase) ||
+            head.Equals("AUX", StringComparison.OrdinalIgnoreCase) ||
+            head.Equals("NUL", StringComparison.OrdinalIgnoreCase) ||
+            head.Equals("CONIN$", StringComparison.OrdinalIgnoreCase) ||
+            head.Equals("CONOUT$", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        return head.Length == 4 &&
+               (head.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ||
+                head.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)) &&
+               head[3] is (>= '1' and <= '9') or '\u00B9' or '\u00B2' or '\u00B3';
+    }
+
+    /// <summary>
+    /// Throws when <paramref name="stem"/> is a reserved device name, with a message that says why.
+    /// </summary>
+    public static void ThrowIfReservedDeviceName(string stem, string paramName)
+    {
+        if (IsReservedDeviceName(stem))
+            throw new ArgumentException($"\"{stem}\" is a name Windows keeps for a device, so a file can't use it.", paramName);
+    }
+
+    /// <summary>
     /// Normalize a user-editable extension. Extensions are rename metadata, not paths:
     /// keep one leading dot, remove whitespace, remove invalid filename characters, and
     /// collapse accidental compound/path-like input into a single safe suffix.
@@ -151,6 +184,7 @@ public sealed class RenameService
         var baseName = Sanitize(desiredStem);
         if (string.IsNullOrEmpty(baseName))
             throw new ArgumentException("Filename must contain at least one valid character.", nameof(desiredStem));
+        ThrowIfReservedDeviceName(baseName, nameof(desiredStem));
 
         var candidate = Path.Combine(folder, baseName + ext);
 
@@ -172,6 +206,12 @@ public sealed class RenameService
 
         if (!IsSupportedTargetExtension(extension, currentPath))
             throw new ArgumentException($"Extension '{extension}' is not supported by Images.", nameof(extension));
+    }
+
+    private void ThrowIfMoveLeftNoFile(string targetPath)
+    {
+        if (!_fileSystem.FileExists(targetPath))
+            throw new IOException($"Windows reported the rename as done, but {Path.GetFileName(targetPath)} doesn't exist, so nothing was recorded.");
     }
 
     private static bool IsSame(string a, string? b)
@@ -285,6 +325,7 @@ public sealed class RenameService
         RecoveryActionRecord? recoveryRecord = null;
 
         _fileSystem.Move(sourcePath, targetPath);
+        ThrowIfMoveLeftNoFile(targetPath);
 
         try
         {

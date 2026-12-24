@@ -362,6 +362,8 @@ public sealed class MacroActionService
         }
 
         File.Move(path, target);
+        if (!File.Exists(target))
+            throw new IOException($"Windows reported the rename as done, but {Path.GetFileName(target)} doesn't exist.");
         SidecarCompanionFiles.TryMoveAlongside(path, target);
         messages.Add($"Renamed to {Path.GetFileName(target)}.");
         return target;
