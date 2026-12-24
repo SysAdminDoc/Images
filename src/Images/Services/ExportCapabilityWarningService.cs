@@ -31,7 +31,7 @@ public static class ExportCapabilityWarningService
 
     private static readonly HashSet<string> AnimationExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".gif", ".webp", ".apng", ".png"
+        ".gif", ".webp", ".apng", ".png", ".avif"
     };
 
     public static IReadOnlyList<string> BuildWarnings(

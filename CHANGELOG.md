@@ -5,6 +5,7 @@ All notable changes to **Images** are documented here.
 ## Unreleased
 
 - Rate a photo 0 to 5 stars, give it a color label, or mark it as a pick or a reject, from the viewer's right-click menu, the command palette or any Light Table tile. The marks go into the photo's XMP sidecar the way Lightroom, Bridge, darktable and digiKam read them, and the catalog shows the change right away. Rotating one linked Light Table tile now rotates the others too.
+- Animated AVIF files play, each frame for its own time.
 - SVG icons and diagrams are redrawn at the size they are shown, so they stay sharp when you zoom in.
 - Settings lets you choose how many photos a semantic search compares, from 10,000 to 500,000. The default stays at 50,000.
 - The details panel shows the prompt, negative prompt, model, seed, steps and sampler that Stable Diffusion WebUI and ComfyUI store in an image, each with a copy button, along with the IPTC fields that declare generated media. Text over 256 KB is cut with a notice. The panel shows what the file declares and gives no verdict on how the image was made.

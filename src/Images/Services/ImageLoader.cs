@@ -51,7 +51,7 @@ public static class ImageLoader
     // MagickImageCollection path so we don't pay for a second decoder on every single-frame image.
     private static readonly HashSet<string> AnimatedExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".gif", ".webp", ".apng", ".png"
+        ".gif", ".webp", ".apng", ".png", ".avif"
     };
 
     private static readonly HashSet<string> PagedRasterExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -192,8 +192,8 @@ public static class ImageLoader
         WicJpegSecurityStatus? wicSecurityStatus = null)
     {
         // Animation probe first — only for formats that actually support it. If the file is a
-        // multi-frame GIF / animated WebP / APNG, return the full sequence so the canvas can play it.
-        if (AnimatedExtensions.Contains(extension))
+        // multi-frame GIF / animated WebP / APNG / AVIF, return the full sequence so the canvas can play it.
+        if (AnimatedExtensions.Contains(extension) && !IsAvifPicture(bytes))
         {
             var animated = TryLoadAnimated(bytes, out var unplayedFrameCount);
             if (animated is not null) return animated;
@@ -204,6 +204,11 @@ public static class ImageLoader
         var still = LoadStillRasterBytes(bytes, displayName, extension, wicSecurityStatus);
         return still with { Drawing = ScalableDrawing.From(bytes, extension, still.PixelWidth) };
     }
+
+    // The first brand of an AVIF says whether it's a picture or a sequence, so a picture isn't
+    // read twice. It can still bring a sequence along, but the picture is what it's meant to show.
+    private static bool IsAvifPicture(ReadOnlySpan<byte> bytes)
+        => bytes.Length >= 12 && bytes[4..12].SequenceEqual("ftypavif"u8);
 
     private static LoadResult LoadStillRasterBytes(
         byte[] bytes,

@@ -48,6 +48,19 @@ public sealed class ExportCapabilityWarningServiceTests
     }
 
     [Fact]
+    public void EstimateFile_CallsTheFramesOfAnAvifAnAnimation()
+    {
+        var source = Path.Combine(AppContext.BaseDirectory, "Fixtures", "animated.avif");
+
+        var summary = new ExportPreviewService().EstimateFile(
+            source,
+            new ExportPreviewRequest(".png", 92, 0, 0));
+
+        Assert.Contains(summary.Warnings, warning => warning.Contains("Animation has 24 frames", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(summary.Warnings, warning => warning.Contains("pages/layers", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void BatchPreview_WarnsWhenPagedSourceWouldFlattenToSinglePage()
     {
         using var temp = TestDirectory.Create();

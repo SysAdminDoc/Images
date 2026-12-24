@@ -147,6 +147,47 @@ public sealed class ImageLoaderTests
         Assert.Contains("tonemapped to SDR", result.DecoderUsed, StringComparison.Ordinal);
     }
 
+    // 24 gray frames, each brighter than the last: 12 shown for 40 ms, then 12 for 100 ms.
+    private static byte[] ReadAnimatedAvif()
+        => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "animated.avif"));
+
+    [Fact]
+    public void Load_AnimatedAvif_PlaysEveryFrameForItsOwnTime()
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "animated.avif");
+        File.WriteAllBytes(path, ReadAnimatedAvif());
+
+        var result = ImageLoader.Load(path);
+
+        Assert.NotNull(result.Animation);
+        Assert.Equal(24, result.Animation.Frames.Count);
+        Assert.Equal(
+            Enumerable.Repeat(40d, 12).Concat(Enumerable.Repeat(100d, 12)),
+            result.Animation.Delays.Select(delay => delay.TotalMilliseconds));
+        Assert.Equal((64, 48), (result.PixelWidth, result.PixelHeight));
+        var brightness = result.Animation.Frames.Select(frame =>
+        {
+            var pixel = new byte[4];
+            frame.CopyPixels(new System.Windows.Int32Rect(32, 24, 1, 1), pixel, 4, 0);
+            return pixel[0];
+        }).ToArray();
+        Assert.Equal(brightness.Distinct().Order(), brightness);
+    }
+
+    [Fact]
+    public void LoadRasterBytes_AvifThatIsAPictureFirst_ShowsThePicture()
+    {
+        // The first brand says what the file is. The sequence is only an extra here.
+        var bytes = ReadAnimatedAvif();
+        "avif"u8.CopyTo(bytes.AsSpan(8));
+
+        var result = ImageLoader.LoadRasterBytes(bytes, "picture.avif", ".avif");
+
+        Assert.Null(result.Animation);
+        Assert.Equal((64, 48), (result.PixelWidth, result.PixelHeight));
+    }
+
     private static void WriteAnimatedGif(string path, int centiseconds)
     {
         using var collection = new MagickImageCollection();
