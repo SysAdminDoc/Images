@@ -3270,6 +3270,30 @@ Details written to:
   <data name="SettingsBioFormatsStateReady" xml:space="preserve">
     <value>[!!!!!!!!!!! Ready. Converted files are kept for 7 days. !!!!!!!!!!!]</value>
   </data>
+  <data name="MainStackTitle" xml:space="preserve">
+    <value>[!!!!! Channels and slices !!!!!]</value>
+  </data>
+  <data name="MainStackSlice" xml:space="preserve">
+    <value>[!! Z slice !!]</value>
+  </data>
+  <data name="MainStackFrame" xml:space="preserve">
+    <value>[!!! Time point !!!]</value>
+  </data>
+  <data name="MainStackDarkest" xml:space="preserve">
+    <value>[!! Darkest !!]</value>
+  </data>
+  <data name="MainStackBrightest" xml:space="preserve">
+    <value>[!!! Brightest !!!]</value>
+  </data>
+  <data name="MainStackPositionFormat" xml:space="preserve">
+    <value>[!!!!!!!! Z {0} of {1}, time {2} of {3} !!!!!!!!]</value>
+  </data>
+  <data name="MainStackRangeFormat" xml:space="preserve">
+    <value>[!!!!!!!! Showing values {0} to {1} of {2} !!!!!!!!]</value>
+  </data>
+  <data name="MainStackChannelFormat" xml:space="preserve">
+    <value>[!!! Channel {0} !!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

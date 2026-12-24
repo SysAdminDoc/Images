@@ -25,6 +25,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly PhotoMetadataController _photoMetadata;
     private readonly ColorAnalysisController _colorAnalysis;
     private readonly C2paInspectionController _c2paInspection;
+    private readonly StackNavigationController _stack;
     private readonly OcrWorkflowController _ocrWorkflow;
     private readonly ExternalEditReloadController _externalEditReload;
     private readonly UpdateCheckController _updateCheck;
@@ -133,6 +134,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _colorAnalysis.StateChanged += (_, _) => RaiseColorAnalysisState();
         _c2paInspection = new C2paInspectionController(_uiDispatcher, () => _isDisposed, () => CurrentPath);
         _c2paInspection.StateChanged += (_, _) => RaiseC2paInspectionState();
+        _stack = new StackNavigationController(_uiDispatcher, () => _isDisposed);
+        _stack.CompositeReady += OnStackCompositeReady;
         _ocrWorkflow = ocrWorkflow ?? new OcrWorkflowController(
             () => CurrentPath,
             () => HasImage,
@@ -3810,6 +3813,33 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     // -------------------- C2PA content credentials --------------------
 
+    /// <summary>Z, time and channel controls for an OME-TIFF or ImageJ hyperstack.</summary>
+    public StackNavigationController Stack => _stack;
+
+    private void RefreshStack(string path)
+    {
+        var extension = Path.GetExtension(path);
+        var tiffPath = PageCount < 2 || IsTilePyramidActive
+            ? null
+            : extension.Equals(".tif", StringComparison.OrdinalIgnoreCase) || extension.Equals(".tiff", StringComparison.OrdinalIgnoreCase)
+                ? path
+                : BioFormatsBridge.IsBioFormatsExtension(extension) ? BioFormatsBridge.CachedOmeTiff(path) : null;
+        if (tiffPath is null)
+            _stack.Clear();
+        else
+            _stack.Refresh(path, tiffPath, PageIndex, PageCount);
+    }
+
+    private void OnStackCompositeReady(object? sender, StackCompositeReadyEventArgs e)
+    {
+        if (!string.Equals(e.Path, CurrentPath, StringComparison.OrdinalIgnoreCase) || IsTilePyramidActive || IsImageLoading)
+            return;
+
+        CurrentImage = e.Image;
+        if (e.Page is { } page && page < PageCount)
+            PageIndex = page;
+    }
+
     public C2paInspectionResult? C2paResult => _c2paInspection.Result;
 
     public bool IsC2paLoading => _c2paInspection.IsLoading;
@@ -5810,6 +5840,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             ClearPhotoMetadata();
             ClearColorAnalysis();
             ClearC2paInspection();
+            _stack.Clear();
         }
         else
         {
@@ -5819,6 +5850,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             else
                 RefreshColorAnalysis(path);
             RefreshC2paInspection(path);
+            RefreshStack(path);
         }
 
         if (loaded && (IsTilePyramidActive || !CurrentFormatSupportsCrop))
@@ -9374,6 +9406,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ClearPhotoMetadata();
         ClearColorAnalysis();
         ClearC2paInspection();
+        _stack.Clear();
         _folderPreview.Clear();
         RenameStatus = RenameStatusKind.Idle;
         SyncRenameEditorFromDisk();
@@ -9451,6 +9484,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _metadataEditor.Dispose();
         _colorAnalysis.Dispose();
         _c2paInspection.Dispose();
+        _stack.Dispose();
         _folderPreview.Dispose();
         _preload.Dispose();
         _nav.Dispose();

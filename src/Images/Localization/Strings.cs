@@ -1048,6 +1048,14 @@ public static class Strings
     public static string SettingsBioFormatsStateJarMissing => Get(nameof(SettingsBioFormatsStateJarMissing));
     public static string SettingsBioFormatsStateJavaMissing => Get(nameof(SettingsBioFormatsStateJavaMissing));
     public static string SettingsBioFormatsStateReady => Get(nameof(SettingsBioFormatsStateReady));
+    public static string MainStackTitle => Get(nameof(MainStackTitle));
+    public static string MainStackSlice => Get(nameof(MainStackSlice));
+    public static string MainStackFrame => Get(nameof(MainStackFrame));
+    public static string MainStackDarkest => Get(nameof(MainStackDarkest));
+    public static string MainStackBrightest => Get(nameof(MainStackBrightest));
+    public static string MainStackPositionFormat => Get(nameof(MainStackPositionFormat));
+    public static string MainStackRangeFormat => Get(nameof(MainStackRangeFormat));
+    public static string MainStackChannelFormat => Get(nameof(MainStackChannelFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

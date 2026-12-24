@@ -79,9 +79,15 @@ public sealed class BioFormatsBridgeTests
             Assert.Contains("Bio-Formats", result.DecoderUsed);
             Assert.True(result.PixelWidth > 0 && result.PixelHeight > 0);
             // CD_s_1_t_3_c_2_z_5.czi holds 3 time points x 2 channels x 5 slices.
+            var converted = Assert.Single(Directory.GetFiles(BioFormatsBridge.CacheDirectory, "*.ome.tif"));
             if (Path.GetFileName(sample).StartsWith("CD_s_1_t_3_c_2_z_5", StringComparison.OrdinalIgnoreCase))
+            {
                 Assert.Equal(30, result.Pages?.PageCount);
-            Assert.Single(Directory.GetFiles(BioFormatsBridge.CacheDirectory, "*.ome.tif"));
+                // Bio-Formats' OME-XML is what the channel, slice and time controls read.
+                var stack = StackDimensionReader.TryRead(converted, 30);
+                Assert.NotNull(stack);
+                Assert.Equal((2, 5, 3), (stack.Channels, stack.Slices, stack.Frames));
+            }
         }
         finally
         {

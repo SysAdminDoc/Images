@@ -110,7 +110,7 @@ public static class BioFormatsBridge
         if (jar is null || java is null)
             throw new InvalidOperationException(Strings.Format(nameof(Strings.BioFormatsNeedsToolsFormat), name));
 
-        var target = Path.Combine(CacheDirectory, CacheKey(new FileInfo(sourcePath)) + ".ome.tif");
+        var target = CachePath(sourcePath);
         if (File.Exists(target))
             return target;
 
@@ -144,6 +144,23 @@ public static class BioFormatsBridge
             ConvertGate.Release();
         }
     }
+
+    /// <summary>The OME-TIFF already made for the file, or null; never starts a conversion.</summary>
+    public static string? CachedOmeTiff(string sourcePath)
+    {
+        try
+        {
+            var target = CachePath(sourcePath);
+            return File.Exists(target) ? target : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    private static string CachePath(string sourcePath)
+        => Path.Combine(CacheDirectory, CacheKey(new FileInfo(sourcePath)) + ".ome.tif");
 
     internal static ProcessStartInfo BuildStart(string java, string jar, string sourcePath, string outputPath)
     {

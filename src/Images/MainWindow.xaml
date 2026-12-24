@@ -6080,6 +6080,83 @@
                         </StackPanel>
                     </Expander>
 
+                    <StackPanel DataContext="{Binding Stack}"
+                                Visibility="{Binding HasStack, Converter={StaticResource BoolToVis}}">
+                        <Border Style="{StaticResource Divider}" />
+                        <TextBlock Text="{loc:Loc MainStackTitle}" Style="{StaticResource SectionLabel}" />
+                        <TextBlock Text="{Binding PositionText}"
+                                   Style="{StaticResource Text.Hint}"
+                                   Margin="0,4,0,0"
+                                   TextWrapping="Wrap" />
+
+                        <StackPanel Visibility="{Binding HasSlices, Converter={StaticResource BoolToVis}}" Margin="0,8,0,0">
+                            <TextBlock Text="{loc:Loc MainStackSlice}" Style="{StaticResource Text.Hint}" />
+                            <Slider Minimum="0"
+                                    Maximum="{Binding SliceMaximum}"
+                                    Value="{Binding SliceIndex}"
+                                    IsSnapToTickEnabled="True"
+                                    TickFrequency="1"
+                                    SmallChange="1"
+                                    LargeChange="1"
+                                    Margin="0,4,0,0"
+                                    AutomationProperties.Name="{loc:Loc MainStackSlice}" />
+                        </StackPanel>
+
+                        <StackPanel Visibility="{Binding HasFrames, Converter={StaticResource BoolToVis}}" Margin="0,8,0,0">
+                            <TextBlock Text="{loc:Loc MainStackFrame}" Style="{StaticResource Text.Hint}" />
+                            <Slider Minimum="0"
+                                    Maximum="{Binding FrameMaximum}"
+                                    Value="{Binding FrameIndex}"
+                                    IsSnapToTickEnabled="True"
+                                    TickFrequency="1"
+                                    SmallChange="1"
+                                    LargeChange="1"
+                                    Margin="0,4,0,0"
+                                    AutomationProperties.Name="{loc:Loc MainStackFrame}" />
+                        </StackPanel>
+
+                        <ItemsControl ItemsSource="{Binding Channels}"
+                                      Margin="0,8,0,0"
+                                      Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <CheckBox IsChecked="{Binding IsEnabled}"
+                                              Margin="0,2,0,2"
+                                              AutomationProperties.Name="{Binding Name}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Width="12"
+                                                    Height="12"
+                                                    CornerRadius="2"
+                                                    Background="{Binding Swatch}"
+                                                    VerticalAlignment="Center"
+                                                    Margin="0,0,6,0" />
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Body}" />
+                                        </StackPanel>
+                                    </CheckBox>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Text="{Binding RangeText}"
+                                   Style="{StaticResource Text.Hint}"
+                                   Margin="0,8,0,0"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Text="{loc:Loc MainStackDarkest}" Style="{StaticResource Text.Hint}" Margin="0,4,0,0" />
+                        <Slider Minimum="0"
+                                Maximum="{Binding RangeLimit}"
+                                Value="{Binding RangeMin}"
+                                SmallChange="1"
+                                LargeChange="{Binding RangeStep}"
+                                AutomationProperties.Name="{loc:Loc MainStackDarkest}" />
+                        <TextBlock Text="{loc:Loc MainStackBrightest}" Style="{StaticResource Text.Hint}" Margin="0,4,0,0" />
+                        <Slider Minimum="0"
+                                Maximum="{Binding RangeLimit}"
+                                Value="{Binding RangeMax}"
+                                SmallChange="1"
+                                LargeChange="{Binding RangeStep}"
+                                AutomationProperties.Name="{loc:Loc MainStackBrightest}" />
+                    </StackPanel>
+
                     <StackPanel Visibility="{Binding ShowC2paPanel, Converter={StaticResource BoolToVis}}">
                         <Border Style="{StaticResource Divider}" />
                         <TextBlock Text="{loc:Loc MainUiContentCredentials}" Style="{StaticResource SectionLabel}" />
