@@ -10,6 +10,7 @@ namespace Images;
 public partial class CrashDialog : Window
 {
     private readonly string _detailsText;
+    private readonly string _issueBody;
 
     public CrashDialog(Exception ex, string? minidumpPath)
     {
@@ -35,6 +36,16 @@ public partial class CrashDialog : Window
         }
         _detailsText = sb.ToString();
         DetailsBox.Text = _detailsText;
+
+        // The issue link reaches github.com before anyone has read it, so it carries no paths,
+        // user names or exception text. The full details go to the clipboard instead.
+        _issueBody = string.Join('\n',
+            Strings.Format("CrashDetailsAppFormat", info.DisplayVersion, info.ProductVersion),
+            Strings.Format("CrashDetailsRuntimeFormat", info.RuntimeDescription),
+            Strings.Format("CrashDetailsOsFormat", info.OsDescription),
+            Strings.Format("CrashIssueExceptionFormat", ex.GetType().FullName ?? ex.GetType().Name),
+            string.Empty,
+            Strings.CrashIssuePasteDetails);
 
         SourceInitialized += (_, _) =>
         {
@@ -109,21 +120,31 @@ public partial class CrashDialog : Window
 
     private void OpenIssueButton_Click(object sender, RoutedEventArgs e)
     {
-        // Pre-fill the issue body with the collected details. Keep the URL under the ~8 KB
-        // safe cap that GitHub's issue-new endpoint respects — truncate stacks if needed.
         var info = AppInfo.Current;
-        var body = _detailsText.Length > 5500 ? _detailsText[..5500] + Strings.Get("CrashIssueTruncatedMarker") : _detailsText;
         var title = Strings.Format("CrashIssueTitleFormat", info.DisplayVersion);
 
         var url =
             "https://github.com/SysAdminDoc/Images/issues/new"
             + "?title=" + Uri.EscapeDataString(title)
-            + "&body=" + Uri.EscapeDataString(body);
+            + "&body=" + Uri.EscapeDataString(_issueBody);
+
+        var detailsCopied = true;
+        try
+        {
+            ClipboardService.SetText(_detailsText);
+        }
+        catch
+        {
+            detailsCopied = false;
+        }
 
         try
         {
             ShellIntegration.OpenShellTarget(url);
-            ShowStatus(Strings.CrashIssueOpened, "Success");
+            if (detailsCopied)
+                ShowStatus(Strings.CrashIssueOpened, "Success");
+            else
+                ShowStatus(Strings.ClipboardBusyRetry, "Warning");
         }
         catch
         {

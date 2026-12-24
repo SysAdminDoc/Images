@@ -51,7 +51,7 @@ The confirmed privacy reset clears every registry entry marked for reset. It pre
 
 ## What does **not** happen
 
-- No telemetry, no analytics, no crash reporter that phones home. Crash dumps stay on your machine until you choose to attach them to a GitHub issue.
+- No telemetry, no analytics, no crash reporter that phones home. Crash dumps stay on your machine until you choose to attach them to a GitHub issue. The crash dialog's Open GitHub issue button puts only the app version, the .NET runtime, the Windows version and the error's type in the link. It copies the full details to your clipboard, so you decide what to paste.
 - No cloud sync, no account, no login.
 - No image is uploaded, indexed remotely, or fingerprinted off-device.
 - No EXIF/GPS data is transmitted.

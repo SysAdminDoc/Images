@@ -108,16 +108,17 @@
   <data name="CrashIssueBrowserFailedCopied" xml:space="preserve">
     <value>[!!!!!!!!!!!! Could not open the browser. The issue URL was copied to the clipboard. !!!!!!!!!!!!]</value>
   </data>
+  <data name="CrashIssueExceptionFormat" xml:space="preserve">
+    <value>[!!!! Exception: {0} !!!!]</value>
+  </data>
   <data name="CrashIssueOpened" xml:space="preserve">
-    <value>[!!!!!!!!! Opened a pre-filled GitHub issue. !!!!!!!!!]</value>
+    <value>[!!!!!!!!!!!! Opened a GitHub issue. The crash details are on your clipboard to paste in. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="CrashIssuePasteDetails" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Images copied the full crash details to your clipboard. Paste them here if you're comfortable sharing them, and check them for file names first. !!!!!!!!!!!!]</value>
   </data>
   <data name="CrashIssueTitleFormat" xml:space="preserve">
     <value>[!!! [crash] {0} !!!]</value>
-  </data>
-  <data name="CrashIssueTruncatedMarker" xml:space="preserve">
-    <value>[!!!!!!!!!!!! 
-
-...truncated - see crash log for full details... !!!!!!!!!!!!]</value>
   </data>
   <data name="CrashLogFolderOpenFailedFormat" xml:space="preserve">
     <value>[!!!!!!!!! Could not open the log folder: {0} !!!!!!!!!]</value>

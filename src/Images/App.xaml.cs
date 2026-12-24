@@ -180,9 +180,9 @@ public partial class App : Application
         if (TryResolvePeekArgs(e.Args, out var peekPath))
         {
             window.EnterPeekMode(peekPath);
-            LaunchTiming.Log(_log, "peek-window-prepared", Path.GetFileName(peekPath));
+            LaunchTiming.Log(_log, "peek-window-prepared", Path.GetExtension(peekPath));
             window.Show();
-            LaunchTiming.Log(_log, "peek-window-shown", Path.GetFileName(peekPath));
+            LaunchTiming.Log(_log, "peek-window-shown", Path.GetExtension(peekPath));
             return;
         }
 
@@ -236,7 +236,7 @@ public partial class App : Application
         else if (resolvedPaths.Count == 1)
         {
             window.OpenPath(resolvedPaths[0]);
-            LaunchTiming.Log(_log, "argv-open-complete", Path.GetFileName(resolvedPaths[0]));
+            LaunchTiming.Log(_log, "argv-open-complete", Path.GetExtension(resolvedPaths[0]));
         }
         else if (listenPort is null && !uiaBackground)
         {
@@ -251,7 +251,7 @@ public partial class App : Application
                 if (!string.IsNullOrWhiteSpace(last) && TryResolveArgPath(last, out var safeLast))
                 {
                     window.OpenPath(safeLast);
-                    LaunchTiming.Log(_log, "session-restore-open", Path.GetFileName(safeLast));
+                    LaunchTiming.Log(_log, "session-restore-open", Path.GetExtension(safeLast));
                 }
             }
         }

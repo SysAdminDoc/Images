@@ -33,6 +33,7 @@ public static class Strings
     public static string CrashIssueBrowserAndCopyFailed => Get(nameof(CrashIssueBrowserAndCopyFailed));
     public static string CrashIssueBrowserFailedCopied => Get(nameof(CrashIssueBrowserFailedCopied));
     public static string CrashIssueOpened => Get(nameof(CrashIssueOpened));
+    public static string CrashIssuePasteDetails => Get(nameof(CrashIssuePasteDetails));
     public static string CrashLogFolderOpened => Get(nameof(CrashLogFolderOpened));
     public static string InnerExceptionSeparator => Get(nameof(InnerExceptionSeparator));
     public static string LogFolderUnavailable => Get(nameof(LogFolderUnavailable));

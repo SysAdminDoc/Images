@@ -32,7 +32,7 @@ public static class Log
                 rollingInterval: RollingInterval.Day,
                 retainedFileCountLimit: 14,
                 shared: true, // multiple instances (rare for a viewer, but safe default)
-                outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext} — {Message:lj}{NewLine}{Exception}");
+                outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext} — {Message}{NewLine}{Exception}");
         }
 
         var serilog = config.CreateLogger();

@@ -15,18 +15,22 @@ public static class SupportBundleService
     private static readonly Regex QuotedRootedPathRegex = new(
         @"(?<quote>[""'])(?:(?:file:(?://+|\\+))|(?:[A-Z]:[\\/]+)|(?:\\\\)|(?:/(?!/)))[^""'<>]*\k<quote>",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    // An unquoted path can hold spaces, so after its root a match runs to the last separator on the
+    // line, then takes the final name up to its extension, or up to the next space when it has none.
+    private const string PathTail =
+        @"(?=[^\s""'<>])(?:[^""'<>\r\n]*[\\/])?(?:[^\\/""'<>\r\n]*?\.[A-Z0-9]{1,5}(?=$|[\s,;:)\]])|[^\s""'<>]*)";
     private static readonly Regex FileUriRegex = new(
-        @"(?<!\w)file:(?://+|\\+)[^\s""'<>]+",
+        @"(?<!\w)file:(?://+|\\+)" + PathTail,
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex UncOrDevicePathRegex = new(
-        @"(?<![:\\/])(?:\\\\|//)[^\s""'<>]+",
-        RegexOptions.CultureInvariant);
+        @"(?<![:\\/])(?:\\\\|//)" + PathTail,
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex DriveRootedPathRegex = new(
-        @"(?<![A-Z0-9])(?:[A-Z]:[\\/]+)[^\s""'<>]+",
+        @"(?<![A-Z0-9])(?:[A-Z]:[\\/]+)" + PathTail,
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex PosixRootedPathRegex = new(
-        @"(?<![\w:/])/(?!/)[^\s""'<>]+",
-        RegexOptions.CultureInvariant);
+        @"(?<![\w:/])/(?!/)" + PathTail,
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     public static string Build()
     {

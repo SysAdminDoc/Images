@@ -40,8 +40,7 @@ public static class LaunchTiming
         if (Interlocked.Exchange(ref _firstImageLogged, 1) != 0)
             return;
 
-        var fileName = Path.GetFileName(path);
-        Log(logger, isPeekMode ? "peek-first-image-displayed" : "first-image-displayed", fileName);
+        Log(logger, isPeekMode ? "peek-first-image-displayed" : "first-image-displayed", Path.GetExtension(path));
     }
 
     internal static LaunchTimingSnapshot CreateSnapshot(
