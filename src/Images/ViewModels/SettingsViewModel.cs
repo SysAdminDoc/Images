@@ -736,6 +736,24 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         OpenStoragePath(_scripts.ScriptRoot, Strings.SettingsScriptsFolderOpenedStatus);
     }
 
+    public bool WholeSlideImages
+    {
+        get => _settings.GetBool(Keys.WholeSlideImages, false);
+        set
+        {
+            _settings.SetBool(Keys.WholeSlideImages, value);
+            // Takes effect on the next folder scan and the next file opened.
+            WholeSlideService.Enabled = value;
+            Raise(nameof(WholeSlideImages));
+            if (!value)
+                SetStatus(Strings.SettingsWholeSlideOffStatus, SettingsStatusToneKind.Success);
+            else if (WholeSlideService.IsStaged())
+                SetStatus(Strings.SettingsWholeSlideOnStatus, SettingsStatusToneKind.Success);
+            else
+                SetStatus(Strings.SettingsWholeSlideMissingStatus, SettingsStatusToneKind.Warning);
+        }
+    }
+
     // ---- Privacy ----
 
     public bool UpdateCheckEnabled
@@ -976,6 +994,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Raise(nameof(ArchiveOldScanFilter));
         Raise(nameof(ArchiveSpreadMode));
         Raise(nameof(ArchiveContinuousMode));
+        WholeSlideService.Enabled = _settings.GetBool(Keys.WholeSlideImages, false);
+        Raise(nameof(WholeSlideImages));
         RefreshShortcutRows();
     }
 

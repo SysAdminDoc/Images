@@ -51,6 +51,9 @@ public sealed class DecodeHostPool : IDisposable
     /// <summary>The pool for the decode host beside Images.exe, or null when it isn't there (a plain build).</summary>
     public static DecodeHostPool? Default => DefaultPool.Value;
 
+    /// <summary>The folder the host runs from, where optional bundles such as Codecs\OpenSlide sit.</summary>
+    public string HostDirectory => Path.GetDirectoryName(_hostPath) ?? AppContext.BaseDirectory;
+
     /// <summary>Raised with the child's process id once a request is on its way. For tests.</summary>
     internal event Action<int>? RequestSent;
 
@@ -66,6 +69,41 @@ public sealed class DecodeHostPool : IDisposable
         ArgumentOutOfRangeException.ThrowIfLessThan(maxEdge, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maxEdge, MaxEdge);
         ArgumentOutOfRangeException.ThrowIfNegative(frame);
+
+        return Send(new DecodeHostRequest(Path.GetFullPath(path), maxEdge, frame), cancellationToken).Pixels
+            ?? throw new DecodeHostException("The decoder sent no pixels.");
+    }
+
+    /// <summary>
+    /// Describes a whole-slide image with the OpenSlide Lab Pack: its vendor, full size and stored
+    /// levels, as JSON. Fails like <see cref="Decode"/>, and with <see cref="DecodeHostException"/>
+    /// naming <see cref="NotSupportedException"/> when OpenSlide doesn't recognize the file.
+    /// </summary>
+    public string ReadSlideInfo(string path, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return Send(DecodeHostRequest.ForSlideInfo(Path.GetFullPath(path)), cancellationToken).Text
+            ?? throw new DecodeHostException("The decoder sent no slide description.");
+    }
+
+    /// <summary>Reads one region of a whole-slide image at its output size, as straight BGRA over white.</summary>
+    public DecodedPixels ReadSlideRegion(string path, SlideRegion region, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentOutOfRangeException.ThrowIfLessThan(region.OutputWidth, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(region.OutputHeight, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(region.OutputWidth, MaxEdge);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(region.OutputHeight, MaxEdge);
+
+        var pixels = Send(DecodeHostRequest.ForSlideRegion(Path.GetFullPath(path), region), cancellationToken).Pixels
+            ?? throw new DecodeHostException("The decoder sent no pixels.");
+        if (pixels.Width != region.OutputWidth || pixels.Height != region.OutputHeight)
+            throw new DecodeHostException($"The decoder sent {pixels.Width} x {pixels.Height} pixels for a {region.OutputWidth} x {region.OutputHeight} tile.");
+        return pixels;
+    }
+
+    private DecodeHostReply Send(DecodeHostRequest request, CancellationToken cancellationToken)
+    {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         _slots.Wait(cancellationToken);
@@ -74,7 +112,7 @@ public sealed class DecodeHostPool : IDisposable
         {
             cancellationToken.ThrowIfCancellationRequested();
             host = TakeIdle() ?? DecodeHostProcess.Start(_hostPath, _memoryLimitBytes, WorkDirectory(), _log);
-            return host.Decode(new DecodeHostRequest(Path.GetFullPath(path), maxEdge, frame), _deadline, RequestSent);
+            return host.Send(request, _deadline, RequestSent);
         }
         finally
         {
@@ -297,7 +335,7 @@ internal sealed class DecodeHostProcess : IDisposable
         }
     }
 
-    public DecodedPixels Decode(DecodeHostRequest request, TimeSpan deadline, Action<int>? requestSent)
+    public DecodeHostReply Send(DecodeHostRequest request, TimeSpan deadline, Action<int>? requestSent)
     {
         const int running = 0, answered = 1, late = 2;
         var state = running;
@@ -330,8 +368,8 @@ internal sealed class DecodeHostProcess : IDisposable
         LastUsedUtc = DateTime.UtcNow;
         if (Interlocked.CompareExchange(ref state, answered, running) == late)
             _broken = true;
-        if (reply.Pixels is { } pixels)
-            return pixels;
+        if (reply.Pixels is not null || reply.Text is not null)
+            return reply;
 
         // A file that can't be opened right now may open later, so it isn't a decode failure.
         throw reply.ErrorKind switch

@@ -11,9 +11,31 @@ namespace Images.Services;
 /// </summary>
 public sealed class DirectoryNavigator : IDisposable
 {
-    public static readonly HashSet<string> SupportedExtensions = new(
+    private static readonly object ExtensionSync = new();
+    private static volatile HashSet<string> _supportedExtensions = new(
         SupportedImageFormats.Extensions,
         StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>What a folder lists. Optional formats are added by swapping in a new set, so a scan never sees one change.</summary>
+    public static IReadOnlySet<string> SupportedExtensions => _supportedExtensions;
+
+    /// <summary>Lists or stops listing extensions an optional reader opens, such as the Lab Pack's slides.</summary>
+    public static void IncludeExtensions(IEnumerable<string> extensions, bool include)
+    {
+        lock (ExtensionSync)
+        {
+            var next = new HashSet<string>(_supportedExtensions, StringComparer.OrdinalIgnoreCase);
+            foreach (var extension in extensions)
+            {
+                if (include)
+                    next.Add(extension);
+                else if (!SupportedImageFormats.Extensions.Contains(extension))
+                    next.Remove(extension);
+            }
+
+            _supportedExtensions = next;
+        }
+    }
 
     private const int MaxHistoryDepth = 50;
 

@@ -45,6 +45,7 @@ installer/*.exe
 codec-artifacts/
 .tmp-jpegtran-bundle/
 .tmp-encoder-bundle/
+.tmp-openslide-bundle/
 release-diagnostics/
 
 ## Generated package manifests
@@ -67,6 +68,9 @@ src/Images/Codecs/Encoders/**
 !src/Images/Codecs/Encoders/
 !src/Images/Codecs/Encoders/README.txt
 !src/Images/Codecs/Encoders/encoders.json
+src/Images/Codecs/OpenSlide/**
+!src/Images/Codecs/OpenSlide/
+!src/Images/Codecs/OpenSlide/README.txt
 
 ## OS
 Thumbs.db

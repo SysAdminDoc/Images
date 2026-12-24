@@ -7936,6 +7936,21 @@ Details written to:
   <data name="SettingsArchiveContinuousOffStatus" xml:space="preserve">
     <value>Continuous archive reading is off.</value>
   </data>
+  <data name="SettingsWholeSlideTitle" xml:space="preserve">
+    <value>Open whole-slide images (Lab Pack)</value>
+  </data>
+  <data name="SettingsWholeSlideDescription" xml:space="preserve">
+    <value>Open microscope slides (Aperio, Hamamatsu, Leica, MIRAX, Philips, Sakura, Ventana) and large tiled TIFFs a tile at a time with OpenSlide, read in a separate process. Needs the OpenSlide bundle beside the app.</value>
+  </data>
+  <data name="SettingsWholeSlideOnStatus" xml:space="preserve">
+    <value>Whole-slide images open with OpenSlide, a tile at a time.</value>
+  </data>
+  <data name="SettingsWholeSlideMissingStatus" xml:space="preserve">
+    <value>Whole-slide images are on, but the OpenSlide bundle isn't installed beside the app, so slides won't open yet.</value>
+  </data>
+  <data name="SettingsWholeSlideOffStatus" xml:space="preserve">
+    <value>Whole-slide images are off. Large TIFFs open as before.</value>
+  </data>
   <data name="MainArchiveContinuous" xml:space="preserve">
     <value>Continuous reading</value>
   </data>

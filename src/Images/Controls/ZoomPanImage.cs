@@ -94,7 +94,7 @@ public sealed class ZoomPanImage : ContentControl
     private readonly Grid _visual = new();
     private readonly Viewbox _tileViewbox = new() { Stretch = Stretch.Uniform, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
     private readonly Canvas _tileCanvas = new() { IsHitTestVisible = false };
-    private readonly Dictionary<TileKey, Image> _tileImages = new();
+    private readonly Dictionary<TileKey, FrameworkElement> _tileImages = new();
     private readonly HashSet<TileKey> _loadingTiles = [];
     // Flip lives BEFORE rotate in the transform stack so a horizontal flip flips the image in
     // its own canvas frame rather than the post-rotation frame — that's what users expect.
@@ -1306,18 +1306,47 @@ public sealed class ZoomPanImage : ContentControl
 
     private async Task LoadTileBitmapAsync(TilePyramidInfo pyramid, TileKey key, int generation)
     {
-        var bitmap = await Task.Run(() => TileService.LoadTileBitmap(pyramid, key));
+        var loaded = await Task.Run(() => TileService.LoadTileForDisplay(pyramid, key));
         if (generation != _tileLoadGeneration ||
             TilePyramid != pyramid ||
             _renderedTileLevel != key.Level ||
             !_loadingTiles.Remove(key) ||
-            bitmap is null ||
+            (loaded.Bitmap is null && !loaded.Failed) ||
             _tileImages.ContainsKey(key))
         {
             return;
         }
 
-        AddTileImage(pyramid, key, bitmap);
+        if (loaded.Bitmap is { } bitmap)
+        {
+            AddTileImage(pyramid, key, bitmap);
+            return;
+        }
+
+        var errorTile = CreateErrorTile(pyramid, key);
+        _tileImages[key] = errorTile;
+        _tileCanvas.Children.Add(errorTile);
+    }
+
+    /// <summary>
+    /// Stands in for a tile the reader couldn't deliver, such as a slide tile whose decode host was
+    /// stopped. It covers the tile's place in the theme's error colours; the next tile asks a new host.
+    /// </summary>
+    internal static FrameworkElement CreateErrorTile(TilePyramidInfo pyramid, TileKey key)
+    {
+        var bounds = TileService.GetTileBounds(pyramid, key);
+        var tile = new Border
+        {
+            Width = bounds.Width,
+            Height = bounds.Height,
+            BorderThickness = new Thickness(1),
+            IsHitTestVisible = false,
+        };
+        tile.SetResourceReference(Border.BackgroundProperty, "DangerPanelBrush");
+        tile.SetResourceReference(Border.BorderBrushProperty, "RedBrush");
+        Canvas.SetLeft(tile, bounds.X);
+        Canvas.SetTop(tile, bounds.Y);
+        return tile;
     }
 
     private void AddTileImage(TilePyramidInfo pyramid, TileKey key, BitmapSource bitmap)

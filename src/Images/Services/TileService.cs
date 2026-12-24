@@ -11,6 +11,12 @@ namespace Images.Services;
 
 public sealed record TileKey(int Level, int Column, int Row);
 
+/// <summary>
+/// A picture shown as tiles, level 0 being 1 x 1 and <see cref="MaxLevel"/> full size. Tiles come
+/// from a WebP cache built once, or, when <see cref="SlideVendor"/> is set, from the decode host
+/// reading a whole-slide image region by region; such a pyramid has nothing on disk and starts at
+/// <see cref="MinLevel"/>, the coarsest level the slide's stored levels can serve.
+/// </summary>
 public sealed record TilePyramidInfo(
     string SourcePath,
     string CacheDirectory,
@@ -20,7 +26,18 @@ public sealed record TilePyramidInfo(
     int Overlap,
     int MaxLevel,
     int TotalTiles,
-    bool ToneMappedToSdr = false);
+    bool ToneMappedToSdr = false,
+    int MinLevel = 0,
+    string? SlideVendor = null)
+{
+    public bool IsWholeSlide => SlideVendor is not null;
+}
+
+/// <summary>A tile for the canvas, or why it couldn't be read; an error tile is drawn in its place.</summary>
+public sealed record TileLoadResult(BitmapSource? Bitmap, string? Error = null)
+{
+    public bool Failed => Error is not null;
+}
 
 public sealed record TileCacheHealth(
     bool Available,
@@ -340,17 +357,56 @@ public static class TileService
 
     public static int ChooseLevel(TilePyramidInfo pyramid, double viewportWidth, double viewportHeight, double zoomScale)
     {
+        var minLevel = Math.Clamp(pyramid.MinLevel, 0, pyramid.MaxLevel);
         if (viewportWidth <= 0 || viewportHeight <= 0 || zoomScale <= 0)
-            return Math.Max(0, pyramid.MaxLevel - 4);
+            return Math.Max(minLevel, pyramid.MaxLevel - 4);
 
         var baselineFit = Math.Min(viewportWidth / Math.Max(1, pyramid.SourceWidth), viewportHeight / Math.Max(1, pyramid.SourceHeight));
         if (!double.IsFinite(baselineFit) || baselineFit <= 0)
-            return Math.Max(0, pyramid.MaxLevel - 4);
+            return Math.Max(minLevel, pyramid.MaxLevel - 4);
 
         var effectiveSourceScale = Math.Clamp(baselineFit * zoomScale, 0.0001, 1.0);
         var level = pyramid.MaxLevel + (int)Math.Ceiling(Math.Log2(effectiveSourceScale));
-        return Math.Clamp(level, 0, pyramid.MaxLevel);
+        return Math.Clamp(level, minLevel, pyramid.MaxLevel);
     }
+
+    /// <summary>A tile's rectangle in its level's pixels, overlap included, as the canvas places it.</summary>
+    public static Int32Rect GetTileBounds(TilePyramidInfo pyramid, TileKey key)
+    {
+        var (levelWidth, levelHeight) = GetLevelPixelSize(pyramid, key.Level);
+        var (columns, rows) = GetLevelDimensions(pyramid, key.Level);
+        var overlap = pyramid.Overlap;
+        var x = Math.Max(0, key.Column * pyramid.TileSize - (key.Column > 0 ? overlap : 0));
+        var y = Math.Max(0, key.Row * pyramid.TileSize - (key.Row > 0 ? overlap : 0));
+        var width = pyramid.TileSize + (key.Column > 0 ? overlap : 0) + (key.Column < columns - 1 ? overlap : 0);
+        var height = pyramid.TileSize + (key.Row > 0 ? overlap : 0) + (key.Row < rows - 1 ? overlap : 0);
+        return new Int32Rect(x, y, Math.Max(0, Math.Min(width, levelWidth - x)), Math.Max(0, Math.Min(height, levelHeight - y)));
+    }
+
+    /// <summary>
+    /// The full-resolution rectangle a tile shows and the size it is drawn at. Levels halve, so at a
+    /// level that matches one the slide stores, the read needs no resampling.
+    /// </summary>
+    public static SlideRegion GetSourceRegion(TilePyramidInfo pyramid, TileKey key)
+    {
+        var bounds = GetTileBounds(pyramid, key);
+        var shift = pyramid.MaxLevel - Math.Clamp(key.Level, 0, pyramid.MaxLevel);
+        var x = (long)bounds.X << shift;
+        var y = (long)bounds.Y << shift;
+        var width = Math.Max(1, Math.Min((long)bounds.Width << shift, pyramid.SourceWidth - x));
+        var height = Math.Max(1, Math.Min((long)bounds.Height << shift, pyramid.SourceHeight - y));
+        return new SlideRegion(x, y, width, height, Math.Max(1, bounds.Width), Math.Max(1, bounds.Height));
+    }
+
+    /// <summary>
+    /// A tile for the canvas. Cached pyramids read their WebP file; a missing one is skipped as
+    /// before. Whole-slide tiles come from the decode host, and a failed read is reported so the
+    /// canvas can draw an error tile.
+    /// </summary>
+    public static TileLoadResult LoadTileForDisplay(TilePyramidInfo pyramid, TileKey key)
+        => pyramid.IsWholeSlide
+            ? WholeSlideService.LoadTile(pyramid, key)
+            : new TileLoadResult(LoadTileBitmap(pyramid, key));
 
     public static IReadOnlyList<TileKey> GetVisibleTiles(
         TilePyramidInfo pyramid,

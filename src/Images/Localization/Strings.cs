@@ -2273,6 +2273,11 @@ public static class Strings
     public static string SettingsArchiveContinuousDescription => Get(nameof(SettingsArchiveContinuousDescription));
     public static string SettingsArchiveContinuousOnStatus => Get(nameof(SettingsArchiveContinuousOnStatus));
     public static string SettingsArchiveContinuousOffStatus => Get(nameof(SettingsArchiveContinuousOffStatus));
+    public static string SettingsWholeSlideTitle => Get(nameof(SettingsWholeSlideTitle));
+    public static string SettingsWholeSlideDescription => Get(nameof(SettingsWholeSlideDescription));
+    public static string SettingsWholeSlideOnStatus => Get(nameof(SettingsWholeSlideOnStatus));
+    public static string SettingsWholeSlideMissingStatus => Get(nameof(SettingsWholeSlideMissingStatus));
+    public static string SettingsWholeSlideOffStatus => Get(nameof(SettingsWholeSlideOffStatus));
     public static string MainArchiveContinuous => Get(nameof(MainArchiveContinuous));
     public static string MainArchiveContinuousOn => Get(nameof(MainArchiveContinuousOn));
     public static string MainArchiveContinuousHint => Get(nameof(MainArchiveContinuousHint));

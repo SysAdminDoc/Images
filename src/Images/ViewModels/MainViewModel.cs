@@ -203,6 +203,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ImageLoader.ColorManagedDisplay = _settings.GetBool(Keys.ColorManagement, false);
         ImageLoader.HdrToneMapOperator = ToneMapService.ParseOperator(
             _settings.GetString(Keys.HdrToneMapOperator, ToneMapOperator.Reinhard.ToString()));
+        WholeSlideService.Enabled = _wholeSlidesListed = _settings.GetBool(Keys.WholeSlideImages, false);
         _archiveRightToLeft = _settings.GetBool(Keys.ArchiveRightToLeft, false);
         _archiveOldScanFilterEnabled = _settings.GetBool(Keys.ArchiveOldScanFilter, false);
         _archiveContinuousModeEnabled = _settings.GetBool(Keys.ArchiveContinuousMode, false);
@@ -3098,6 +3099,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     private bool _archiveContinuousModeEnabled;
+    private bool _wholeSlidesListed;
     public bool ArchiveContinuousModeEnabled
     {
         get => _archiveContinuousModeEnabled;
@@ -8826,6 +8828,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _nav.SetPairRawAndJpeg(_settings.GetBool(Keys.PairRawAndJpeg, false));
         _nav.StopAtEnds = _settings.GetBool(Keys.StopAtEnds, false);
         WheelNavigation = _settings.GetBool(Keys.WheelNavigation, false);
+
+        // The Lab Pack lists slide files, so turning it on or off rescans the folder.
+        WholeSlideService.Enabled = _settings.GetBool(Keys.WholeSlideImages, false);
+        if (_wholeSlidesListed != WholeSlideService.Enabled)
+        {
+            _wholeSlidesListed = WholeSlideService.Enabled;
+            _nav.Refresh();
+        }
 
         // Color management is a decode-time transform. When it changes, drop preloaded neighbors
         // (decoded under the old mode) and re-decode the current image so the toggle applies now.

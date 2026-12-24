@@ -40,6 +40,8 @@
     <EmbeddedResource Include="Codecs\Encoders\encoders.json" LogicalName="Images.Codecs.Encoders.encoders.json" />
     <None Include="Codecs\C2paTrust\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="Codecs\C2paTool\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The optional OpenSlide Lab Pack; only Images.DecodeHost.exe loads it. -->
+    <None Include="Codecs\OpenSlide\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- The installer points Explorer's file type icons at {app}\FileTypes. -->
     <None Include="Resources\FileTypes\*.ico" Link="FileTypes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Settings copies these into the scripts folder when asked; each stays off until turned on. -->

@@ -10,6 +10,7 @@ namespace Images.Services;
 /// The child side of <see cref="DecodeHostPool"/>, run by Images.DecodeHost.exe. It answers one
 /// request at a time until the parent closes the pipe: the parent sends a path, the longest edge it
 /// wants and a frame number; this sends back that frame as straight BGRA pixels, or the error.
+/// With the OpenSlide Lab Pack staged it also describes whole-slide images and reads their tiles.
 /// </summary>
 public static class DecodeHostServer
 {
@@ -29,8 +30,17 @@ public static class DecodeHostServer
         {
             try
             {
-                var (width, height, pixels) = Decode(request);
-                DecodeHostProtocol.WritePixels(writer, width, height, pixels);
+                if (request.Kind == DecodeHostRequestKind.SlideInfo)
+                {
+                    DecodeHostProtocol.WriteText(writer, SlideHostReader.Describe(request.Path));
+                }
+                else
+                {
+                    var (width, height, pixels) = request.Kind == DecodeHostRequestKind.SlideRegion
+                        ? SlideHostReader.ReadRegion(request.Path, request.Region ?? throw new InvalidDataException("A slide request came without a region."))
+                        : Decode(request);
+                    DecodeHostProtocol.WritePixels(writer, width, height, pixels);
+                }
             }
             catch (Exception ex)
             {
@@ -145,22 +155,53 @@ public static class DecodeHostServer
     private static extern bool SetTokenInformation(IntPtr token, int informationClass, ref TokenMandatoryLabel information, uint length);
 }
 
-internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame);
+internal enum DecodeHostRequestKind : byte
+{
+    Decode = 0,
+    SlideInfo = 1,
+    SlideRegion = 2,
+}
+
+internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame)
+{
+    public DecodeHostRequestKind Kind { get; init; }
+
+    public SlideRegion? Region { get; init; }
+
+    public static DecodeHostRequest ForSlideInfo(string path) => new(path, 1, 0) { Kind = DecodeHostRequestKind.SlideInfo };
+
+    public static DecodeHostRequest ForSlideRegion(string path, SlideRegion region)
+        => new(path, Math.Max(region.OutputWidth, region.OutputHeight), 0) { Kind = DecodeHostRequestKind.SlideRegion, Region = region };
+}
 
 /// <summary>
-/// What crosses the pipe. A request is the path, the longest edge and the frame. A reply starts
-/// with a byte: 0 and then width, height and the BGRA bytes; or 1 and then the error's type and message.
+/// What crosses the pipe. A request is the path, the longest edge, the frame and its kind; a slide
+/// region adds its rectangle and output size. A reply starts with a byte: 0 and then width, height
+/// and the BGRA bytes; 1 and then the error's type and message; or 2 and a slide's description.
 /// </summary>
 internal static class DecodeHostProtocol
 {
     private const byte Pixels = 0;
     private const byte Error = 1;
+    private const byte Text = 2;
 
     public static void WriteRequest(BinaryWriter writer, DecodeHostRequest request)
     {
         writer.Write(request.Path);
         writer.Write(request.MaxSize);
         writer.Write(request.Frame);
+        writer.Write((byte)request.Kind);
+        if (request.Kind == DecodeHostRequestKind.SlideRegion)
+        {
+            var region = request.Region ?? throw new ArgumentException("A slide request needs a region.", nameof(request));
+            writer.Write(region.X);
+            writer.Write(region.Y);
+            writer.Write(region.Width);
+            writer.Write(region.Height);
+            writer.Write(region.OutputWidth);
+            writer.Write(region.OutputHeight);
+        }
+
         writer.Flush();
     }
 
@@ -179,7 +220,11 @@ internal static class DecodeHostProtocol
 
         var maxSize = reader.ReadInt32();
         var frame = reader.ReadInt32();
-        return new DecodeHostRequest(path, maxSize, frame);
+        var kind = (DecodeHostRequestKind)reader.ReadByte();
+        SlideRegion? region = kind == DecodeHostRequestKind.SlideRegion
+            ? new SlideRegion(reader.ReadInt64(), reader.ReadInt64(), reader.ReadInt64(), reader.ReadInt64(), reader.ReadInt32(), reader.ReadInt32())
+            : null;
+        return new DecodeHostRequest(path, maxSize, frame) { Kind = kind, Region = region };
     }
 
     public static void WritePixels(BinaryWriter writer, int width, int height, byte[] pixels)
@@ -189,6 +234,12 @@ internal static class DecodeHostProtocol
         writer.Write(height);
         writer.Write(pixels.Length);
         writer.Write(pixels);
+    }
+
+    public static void WriteText(BinaryWriter writer, string text)
+    {
+        writer.Write(Text);
+        writer.Write(text);
     }
 
     public static void WriteError(BinaryWriter writer, string kind, string message)
@@ -207,6 +258,8 @@ internal static class DecodeHostProtocol
         var status = reader.ReadByte();
         if (status == Error)
             return new DecodeHostReply(null, ReadShortString(reader), ReadShortString(reader));
+        if (status == Text)
+            return new DecodeHostReply(null, null, null) { Text = ReadShortString(reader) };
         if (status != Pixels)
             throw new InvalidDataException($"The decoder sent an unknown reply ({status}).");
 
@@ -237,7 +290,10 @@ internal static class DecodeHostProtocol
     }
 }
 
-internal sealed record DecodeHostReply(DecodedPixels? Pixels, string? ErrorKind, string? ErrorMessage);
+internal sealed record DecodeHostReply(DecodedPixels? Pixels, string? ErrorKind, string? ErrorMessage)
+{
+    public string? Text { get; init; }
+}
 
 /// <summary>Straight (not premultiplied) 8-bit BGRA, top row first.</summary>
 public sealed record DecodedPixels(int Width, int Height, byte[] Bgra);

@@ -125,13 +125,21 @@ public static class ImageLoader
         if (SupportedImageFormats.RequiresGhostscript(path))
             return WithMismatch(LoadDocumentPreview(path, pageIndex), mismatch);
 
+        if (WholeSlideService.Enabled && WholeSlideService.IsSlideExtension(Path.GetExtension(path)))
+            return LoadWholeSlide(path) ?? throw new InvalidOperationException(
+                $"'{Path.GetFileName(path)}' could not be opened as a whole-slide image.");
+
         var preflight = TileService.Preflight(path);
         switch (preflight.Status)
         {
             case ImagePreflightStatus.Small:
                 break;
             case ImagePreflightStatus.Large:
-                return WithColorManagementNote(WithMismatch(LoadTilePyramid(path, pageIndex), mismatch));
+                return WithColorManagementNote(WithMismatch(LoadWholeSlide(path) ?? LoadTilePyramid(path, pageIndex), mismatch));
+            // ImageMagick refuses edges past 32,768 pixels, which many slides have, so the Lab Pack
+            // gets a TIFF the dimension check turned away.
+            case ImagePreflightStatus.Rejected when LoadWholeSlide(path) is { } slide:
+                return WithMismatch(slide, mismatch);
             case ImagePreflightStatus.Rejected:
                 throw new InvalidOperationException(
                     $"Images refused to decode '{Path.GetFileName(path)}' because its dimensions could not be read safely. The file may be corrupt or unsupported.");
@@ -637,6 +645,13 @@ public static class ImageLoader
             return null;
         }
     }
+
+    // The OpenSlide Lab Pack: null unless the setting is on, the bundle is staged and OpenSlide
+    // recognizes the file, so with the setting off a large picture opens exactly as before.
+    private static LoadResult? LoadWholeSlide(string path)
+        => WholeSlideService.TryOpen(path) is { } slide
+            ? new LoadResult(TilePlaceholder, slide.Pyramid.SourceWidth, slide.Pyramid.SourceHeight, slide.DecoderUsed, TilePyramid: slide.Pyramid)
+            : null;
 
     private static LoadResult LoadTilePyramid(string path, int requestedPageIndex)
     {
