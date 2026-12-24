@@ -1441,7 +1441,6 @@ public sealed class MainViewModelStateTests
 
             viewModel.OpenFile(path);
             Assert.True(viewModel.CanUseCrop);
-            Assert.False(viewModel.CanUseInpaint);
             Assert.Null(viewModel.InPlaceEditBlockedText);
 
             viewModel.StripLocationCommand.Execute(null);
@@ -1472,7 +1471,6 @@ public sealed class MainViewModelStateTests
 
             Assert.False(viewModel.CanUseCrop);
             Assert.False(viewModel.IsCropMode);
-            Assert.False(viewModel.CanUseInpaint);
             Assert.Equal(Images.Localization.Strings.InPlaceEditPages, viewModel.CropStatusText);
             Assert.Equal(Images.Localization.Strings.InPlaceEditPages, viewModel.CropModeHelpText);
             Assert.True(viewModel.StripLocationCommand.CanExecute(null));
@@ -1487,7 +1485,6 @@ public sealed class MainViewModelStateTests
 
             viewModel.OpenFile(WritePng(temp.Path, "photo.png"));
             Assert.True(viewModel.CanUseCrop);
-            Assert.True(viewModel.CanUseInpaint);
             Assert.Null(viewModel.CropBlockedText);
         });
     }
@@ -1507,7 +1504,6 @@ public sealed class MainViewModelStateTests
             Assert.True(viewModel.HasDisplayImage);
             Assert.Equal(Images.Localization.Strings.InPlaceEditFrames, viewModel.InPlaceEditBlockedText);
             Assert.False(viewModel.CanUseCrop);
-            Assert.False(viewModel.CanUseInpaint);
             Assert.False(viewModel.CanApplyRotationToFile);
             Assert.False(viewModel.StripLocationCommand.CanExecute(null));
             Assert.False(viewModel.StripAllMetadataCommand.CanExecute(null));

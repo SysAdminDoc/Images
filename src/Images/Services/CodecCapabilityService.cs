@@ -369,7 +369,7 @@ public static class CodecCapabilityService
             new(
                 Name: "Local model registry",
                 Kind: "Model",
-                Source: "Approved sources include https://huggingface.co/opencv/inpainting_lama and https://huggingface.co/Carve/LaMa-ONNX; no automatic downloads.",
+                Source: "Approved sources include https://huggingface.co/Qdrant/clip-ViT-B-32-vision and https://huggingface.co/opencv/face_detection_yunet; no automatic downloads.",
                 Version: modelSnapshot.RegistrySummary,
                 Path: modelSnapshot.ModelRoot ?? BuildAppDataPath("models"),
                 Sha256: null,

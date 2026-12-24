@@ -220,23 +220,6 @@ public static class ImageExportService
                CanWrite(format);
     }
 
-    /// <summary>
-    /// Replaces a one-picture file with a finished picture, such as the result of an AI repair.
-    /// </summary>
-    internal static void Overwrite(string sourcePath, MagickImage replacement)
-    {
-        var path = Path.GetFullPath(sourcePath);
-        var layout = InPlaceImageFile.Inspect(path);
-        if (InPlaceImageFile.GetCropBlockReason(path, layout) is { } reason)
-            throw new InPlaceEditRefusedException(reason);
-        if (layout != FrameLayout.Single)
-            throw new InPlaceEditRefusedException(Strings.InPlaceEditFrames);
-
-        PrepareForWrite(replacement, ResolveMagickFormat(Path.GetExtension(path).ToLowerInvariant())!.Value, 92);
-        WriteAtomically(path, replacement);
-        File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
-    }
-
     public static string Overwrite(string sourcePath, IReadOnlyList<EditOperation> operations)
         => Overwrite(sourcePath, operations, jpegTranRuntime: null, jpegTranProcessRunner: null);
 

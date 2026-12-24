@@ -18,8 +18,6 @@ public sealed class ModelManagerServiceTests
 
         Assert.Equal(temp.Path, snapshot.ModelRoot);
         Assert.True(snapshot.Runtime.WindowsMlOsCandidate);
-        Assert.Contains(snapshot.Models, model => model.Definition.Id == "opencv-inpainting-lama-2025jan");
-        Assert.Contains(snapshot.Models, model => model.Definition.Id == "carve-lama-fp32");
         Assert.Contains(snapshot.Models, model => model.Definition.Id == "opencv-face-detection-yunet-2023mar");
         Assert.Contains(snapshot.Models, model => model.Definition.Id == "opencv-face-recognition-sface-2021dec");
         Assert.Contains(snapshot.Models, model => model.Definition.Id == "opencv-object-detection-yolox-2022nov");
@@ -28,6 +26,81 @@ public sealed class ModelManagerServiceTests
         Assert.Contains(snapshot.Models, model => model.Definition.Id == "csail-places365-resnet18");
         Assert.Contains(snapshot.Models, model => model.Definition.Id == SafetyClassificationService.ModelId);
         Assert.All(snapshot.Models, model => Assert.Equal(LocalModelAvailability.Missing, model.Availability));
+    }
+
+    /// <summary>
+    /// The route from something a user can start (a menu command or a command-line switch) to each
+    /// approved model: every file must contain its text. A model that nothing reaches has no route
+    /// to write down, so it can't be offered.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, (string File, string Text)[]> ModelFeatureRoutes =
+        new Dictionary<string, (string File, string Text)[]>(StringComparer.Ordinal)
+        {
+            ["qdrant-clip-vit-b32-text"] = SemanticSearchRoute(nameof(ClipEmbeddingProvider.TextModelId)),
+            ["qdrant-clip-vit-b32-vision"] = SemanticSearchRoute(nameof(ClipEmbeddingProvider.VisionModelId)),
+            ["qdrant-clip-vit-b32-tokenizer"] = SemanticSearchRoute(nameof(ClipEmbeddingProvider.TokenizerId)),
+            ["qdrant-clip-vit-b32-preprocessor"] = SemanticSearchRoute(nameof(ClipEmbeddingProvider.PreprocessorId)),
+            ["opencv-face-detection-yunet-2023mar"] = FaceReviewRoute("FaceDetectionService", nameof(FaceDetectionService.YuNetModelId)),
+            ["opencv-face-recognition-sface-2021dec"] = FaceReviewRoute("FaceRecognitionService", nameof(FaceRecognitionService.SFaceModelId)),
+            ["opencv-object-detection-yolox-2022nov"] = CommandLineRoute("ObjectCli", "ObjectDetectionService"),
+            ["fachuan-orientation-convnextv2-2026jun"] = CommandLineRoute("OrientationCli", "OrientationSuggestionService"),
+            ["idealo-nima-mobilenet-aesthetic"] = CommandLineRoute("AestheticCli", "AestheticScoringService"),
+            ["csail-places365-resnet18"] = CommandLineRoute("SceneCli", "SceneClassificationService"),
+            ["marqo-nsfw-image-detection-384"] = CommandLineRoute("SafetyCli", "SafetyClassificationService"),
+        };
+
+    private static (string File, string Text)[] SemanticSearchRoute(string idConstant) =>
+    [
+        ("MainWindow.xaml", "{Binding OpenSemanticSearchCommand}"),
+        ("ViewModels/MainViewModel.cs", "new Images.SemanticSearchWindow"),
+        ("SemanticSearchWindow.xaml.cs", "new SemanticSearchService("),
+        ("Services/SemanticSearchService.cs", "ClipEmbeddingProvider."),
+        ("Services/ClipEmbeddingProvider.cs", $"m.Definition.Id == {idConstant}"),
+    ];
+
+    private static (string File, string Text)[] FaceReviewRoute(string service, string idConstant) =>
+    [
+        ("MainWindow.xaml", "{Binding OpenFaceReviewCommand}"),
+        ("ViewModels/MainViewModel.cs", "new Images.FaceReviewWindow"),
+        ("FaceReviewWindow.xaml.cs", "FaceReviewService"),
+        ("Services/FaceReviewService.cs", "FaceRecognitionService"),
+        ($"Services/{service}.cs", $"item.Definition.Id == {idConstant}"),
+    ];
+
+    private static (string File, string Text)[] CommandLineRoute(string cli, string service) =>
+    [
+        ("App.xaml.cs", $"{cli}.Run(e.Args)"),
+        ($"Services/{cli}.cs", service),
+        ($"Services/{service}.cs", "item.Definition.Id == ModelId"),
+    ];
+
+    [Fact]
+    public void EveryApprovedModel_IsUsedByAFeatureAUserCanReach()
+    {
+        Assert.Equal(
+            ModelFeatureRoutes.Keys.Order(StringComparer.Ordinal),
+            ModelManagerService.ApprovedModels.Select(model => model.Id).Order(StringComparer.Ordinal));
+
+        var sourceRoot = Path.Combine(RepositoryRoot(), "src", "Images");
+        foreach (var (modelId, route) in ModelFeatureRoutes)
+        {
+            foreach (var (file, text) in route)
+            {
+                Assert.True(
+                    File.ReadAllText(Path.Combine(sourceRoot, file)).Contains(text, StringComparison.Ordinal),
+                    $"{modelId} is no longer reachable: {file} doesn't contain '{text}'.");
+            }
+        }
+    }
+
+    private static string RepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Images.sln")))
+            directory = directory.Parent;
+
+        return directory?.FullName
+               ?? throw new DirectoryNotFoundException("Could not locate the Images repository root.");
     }
 
     [Fact]

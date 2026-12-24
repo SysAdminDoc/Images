@@ -1271,8 +1271,6 @@ public static class Strings
     public static string MainRetouchHealInactive => Get(nameof(MainRetouchHealInactive));
     public static string MainRetouchCloneActive => Get(nameof(MainRetouchCloneActive));
     public static string MainRetouchCloneInactive => Get(nameof(MainRetouchCloneInactive));
-    public static string MainInpaintActiveWithMask => Get(nameof(MainInpaintActiveWithMask));
-    public static string MainInpaintActiveNoMask => Get(nameof(MainInpaintActiveNoMask));
     public static string MainRenameUnsaved => Get(nameof(MainRenameUnsaved));
     public static string MainRenameSaved => Get(nameof(MainRenameSaved));
     public static string MainRenameConflict => Get(nameof(MainRenameConflict));
@@ -1389,11 +1387,6 @@ public static class Strings
     public static string MainToastRetouchStrokesCleared => Get(nameof(MainToastRetouchStrokesCleared));
     public static string MainToastRetouchSourceCleared => Get(nameof(MainToastRetouchSourceCleared));
     public static string MainToastRetouchCleared => Get(nameof(MainToastRetouchCleared));
-    public static string MainToastNoLamaModel => Get(nameof(MainToastNoLamaModel));
-    public static string MainToastAiRepaintMode => Get(nameof(MainToastAiRepaintMode));
-    public static string MainToastAiRepairRunning => Get(nameof(MainToastAiRepairRunning));
-    public static string MainToastAiRepairApplied => Get(nameof(MainToastAiRepairApplied));
-    public static string MainToastAiRepairCanceled => Get(nameof(MainToastAiRepairCanceled));
     public static string MainToastSelectionCanceled => Get(nameof(MainToastSelectionCanceled));
     public static string MainToastSelectionCopyFailed => Get(nameof(MainToastSelectionCopyFailed));
     public static string MainFailureSeeDiagnostics => Get(nameof(MainFailureSeeDiagnostics));
@@ -1455,7 +1448,6 @@ public static class Strings
     public static string MainToastEffectsAdded => Get(nameof(MainToastEffectsAdded));
     public static string MainToastAnnotationsAdded => Get(nameof(MainToastAnnotationsAdded));
     public static string MainToastPerspectiveAdded => Get(nameof(MainToastPerspectiveAdded));
-    public static string MainToastRepairFailed => Get(nameof(MainToastRepairFailed));
     public static string MainDialogOpenImage => Get(nameof(MainDialogOpenImage));
     public static string MainDialogCompareWith => Get(nameof(MainDialogCompareWith));
     public static string MainDialogExportFrame => Get(nameof(MainDialogExportFrame));
@@ -1733,10 +1725,6 @@ public static class Strings
     public static string MetadataShutterSecondsFormat => Get(nameof(MetadataShutterSecondsFormat));
     public static string MetadataUnknownUseFormat => Get(nameof(MetadataUnknownUseFormat));
     public static string MetadataUnknownValueFormat => Get(nameof(MetadataUnknownValueFormat));
-    public static string ModelCarveLicense => Get(nameof(ModelCarveLicense));
-    public static string ModelCarveNotes => Get(nameof(ModelCarveNotes));
-    public static string ModelCarvePurpose => Get(nameof(ModelCarvePurpose));
-    public static string ModelCarveRuntime => Get(nameof(ModelCarveRuntime));
     public static string ModelChooseExistingFile => Get(nameof(ModelChooseExistingFile));
     public static string ModelClipDefinitionsMissing => Get(nameof(ModelClipDefinitionsMissing));
     public static string ModelClipPreprocessorNotes => Get(nameof(ModelClipPreprocessorNotes));
@@ -1773,9 +1761,6 @@ public static class Strings
     public static string ModelMitLicense => Get(nameof(ModelMitLicense));
     public static string ModelNotImportedStatus => Get(nameof(ModelNotImportedStatus));
     public static string ModelOpenCvLicense => Get(nameof(ModelOpenCvLicense));
-    public static string ModelOpenCvNotes => Get(nameof(ModelOpenCvNotes));
-    public static string ModelOpenCvPurpose => Get(nameof(ModelOpenCvPurpose));
-    public static string ModelOpenCvRuntime => Get(nameof(ModelOpenCvRuntime));
     public static string ModelObjectDetectionNotes => Get(nameof(ModelObjectDetectionNotes));
     public static string ModelObjectDetectionPurpose => Get(nameof(ModelObjectDetectionPurpose));
     public static string ModelObjectDetectionRuntime => Get(nameof(ModelObjectDetectionRuntime));

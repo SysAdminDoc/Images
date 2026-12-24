@@ -3990,12 +3990,6 @@ Details written to:
   <data name="MainRetouchCloneInactive" xml:space="preserve">
     <value>[!!!!!!!!!!!! Clone stamp selected. Turn on retouch to paint. !!!!!!!!!!!!]</value>
   </data>
-  <data name="MainInpaintActiveWithMask" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Paint to add mask regions. Enter or Apply runs AI repair; Esc cancels. !!!!!!!!!!!!]</value>
-  </data>
-  <data name="MainInpaintActiveNoMask" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Paint over areas to repair. The AI model fills painted regions from surrounding content. !!!!!!!!!!!!]</value>
-  </data>
   <data name="MainRenameUnsaved" xml:space="preserve">
     <value>[!!!! Unsaved changes !!!!]</value>
   </data>
@@ -4323,21 +4317,6 @@ Details written to:
   <data name="MainToastRetouchCleared" xml:space="preserve">
     <value>[!!!! Retouch cleared !!!!]</value>
   </data>
-  <data name="MainToastNoLamaModel" xml:space="preserve">
-    <value>[!!!!!!!!!!!! No LaMa model imported — open Model Manager first !!!!!!!!!!!!]</value>
-  </data>
-  <data name="MainToastAiRepaintMode" xml:space="preserve">
-    <value>[!!!!!!!!! AI repair mode — paint areas to fill !!!!!!!!!]</value>
-  </data>
-  <data name="MainToastAiRepairRunning" xml:space="preserve">
-    <value>[!!!!! Running AI repair... !!!!!]</value>
-  </data>
-  <data name="MainToastAiRepairApplied" xml:space="preserve">
-    <value>[!!!!! AI repair applied !!!!!]</value>
-  </data>
-  <data name="MainToastAiRepairCanceled" xml:space="preserve">
-    <value>[!!!!! AI repair canceled !!!!!]</value>
-  </data>
   <data name="MainToastSelectionCanceled" xml:space="preserve">
     <value>[!!!!! Selection canceled !!!!!]</value>
   </data>
@@ -4439,9 +4418,6 @@ Details written to:
   </data>
   <data name="MainToastPerspectiveAdded" xml:space="preserve">
     <value>[!!!!!!!!!!! Perspective correction added to edit history !!!!!!!!!!!]</value>
-  </data>
-  <data name="MainToastRepairFailed" xml:space="preserve">
-    <value>[!!!! Repair failed !!!!]</value>
   </data>
   <data name="MainDialogOpenImage" xml:space="preserve">
     <value>[!!!!!! Open image or preview !!!!!!]</value>
@@ -6862,18 +6838,6 @@ Details written to:
   <data name="DiagnosticsWritableStorageReady" xml:space="preserve">
     <value>[!!!!!! Writable storage ready !!!!!!]</value>
   </data>
-  <data name="ModelCarveLicense" xml:space="preserve">
-    <value>[!!!!!!! Apache-2.0 per model card !!!!!!!]</value>
-  </data>
-  <data name="ModelCarveNotes" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Fallback validation candidate. The alternate Carve lama.onnx export is intentionally not approved because the model card marks it slower/not recommended. !!!!!!!!!!!!]</value>
-  </data>
-  <data name="ModelCarvePurpose" xml:space="preserve">
-    <value>[!!!!!!!! Content-aware repair fallback !!!!!!!!]</value>
-  </data>
-  <data name="ModelCarveRuntime" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Fixed 512x512 input, opset 17; Windows ML NPU/GPU first, DirectML and CPU fallback. !!!!!!!!!!!!]</value>
-  </data>
   <data name="ModelChooseExistingFile" xml:space="preserve">
     <value>[!!!!!!!!!!! Choose an existing local ONNX model file. !!!!!!!!!!!]</value>
   </data>
@@ -6981,15 +6945,6 @@ Details written to:
   </data>
   <data name="ModelOpenCvLicense" xml:space="preserve">
     <value>[!!!!!!!!!!! Apache-2.0 / Apache License per model card !!!!!!!!!!!]</value>
-  </data>
-  <data name="ModelOpenCvNotes" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Primary LaMa candidate from docs/inpaint-runtime-decision.md. No automatic download; import the exact ONNX file and verify SHA-256. !!!!!!!!!!!!]</value>
-  </data>
-  <data name="ModelOpenCvPurpose" xml:space="preserve">
-    <value>[!!!!! Content-aware repair !!!!!]</value>
-  </data>
-  <data name="ModelOpenCvRuntime" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Windows ML NPU/GPU first; DirectML and CPU fallback with visible hardware status. !!!!!!!!!!!!]</value>
   </data>
   <data name="ModelObjectDetectionNotes" xml:space="preserve">
     <value>[!!!!!!!!!!!! Official Apache-2.0 OpenCV Zoo YOLOX-S artifact pinned to repository revision 78c368f. Import is manual and SHA-256 gated; object suggestions remain local until reviewed. !!!!!!!!!!!!]</value>

@@ -251,19 +251,14 @@ public sealed class InPlaceImageFileTests
         using var temp = TestDirectory.Create();
         var path = MultiFrameSamples.WriteAnimatedPng(temp.Path, "moving.png");
         var before = File.ReadAllBytes(path);
-        using var repaired = new MagickImage(MagickColors.Red, 60, 40);
 
         Assert.Equal(
             Strings.InPlaceEditFrames,
             Assert.Throws<InPlaceEditRefusedException>(() => ImageExportService.Overwrite(path, [Rotate(90)])).Message);
-        Assert.Throws<InPlaceEditRefusedException>(() => ImageExportService.Overwrite(path, repaired));
         Assert.Throws<InPlaceEditRefusedException>(() => MetadataEditService.StripMetadata(path, MetadataStripCategory.Gps));
         // No camera data in there, and saying so doesn't need a rewrite.
         Assert.Equal(0, MetadataEditService.StripMetadata(path, MetadataStripCategory.DeviceInfo).RemovedCount);
         Assert.Equal(before, File.ReadAllBytes(path));
-
-        var gif = MultiFrameSamples.Write(temp.Path, "a.gif");
-        Assert.Throws<InPlaceEditRefusedException>(() => ImageExportService.Overwrite(gif, repaired));
     }
 
     [Theory]

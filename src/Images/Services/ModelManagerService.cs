@@ -150,32 +150,6 @@ public sealed class ModelManagerService
     public static IReadOnlyList<LocalModelDefinition> ApprovedModels =>
     [
         new(
-            Id: "opencv-inpainting-lama-2025jan",
-            DisplayName: "OpenCV LaMa ONNX",
-            Purpose: Strings.ModelOpenCvPurpose,
-            StorageGroup: "inpaint",
-            SourceUrl: "https://huggingface.co/opencv/inpainting_lama",
-            DownloadUrl: "https://huggingface.co/opencv/inpainting_lama/resolve/main/inpainting_lama_2025jan.onnx",
-            License: Strings.ModelOpenCvLicense,
-            FileName: "inpainting_lama_2025jan.onnx",
-            ExpectedSha256: "7df918ac3921d3daf0aae1d219776cf0dc4e4935f035af81841b40adcf74fdf2",
-            ExpectedSizeBytes: 92_600_000,
-            RuntimeContract: Strings.ModelOpenCvRuntime,
-            Notes: Strings.ModelOpenCvNotes),
-        new(
-            Id: "carve-lama-fp32",
-            DisplayName: "Carve LaMa FP32 ONNX",
-            Purpose: Strings.ModelCarvePurpose,
-            StorageGroup: "inpaint",
-            SourceUrl: "https://huggingface.co/Carve/LaMa-ONNX",
-            DownloadUrl: "https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx",
-            License: Strings.ModelCarveLicense,
-            FileName: "lama_fp32.onnx",
-            ExpectedSha256: "1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6",
-            ExpectedSizeBytes: 208_000_000,
-            RuntimeContract: Strings.ModelCarveRuntime,
-            Notes: Strings.ModelCarveNotes),
-        new(
             Id: "qdrant-clip-vit-b32-text",
             DisplayName: "Qdrant CLIP ViT-B/32 Text ONNX",
             Purpose: Strings.ModelClipTextPurpose,

@@ -30,7 +30,7 @@ public sealed class PicasaImportServiceTests
 
         var result = new PicasaImportService().ImportFolder(temp.Path, contacts);
         var sidecar = XDocument.Load(photo + ".xmp");
-        var imported = new XmpSidecarImportService().ImportForImage(photo);
+        var imported = ReadSidecar(photo);
 
         Assert.True(result.Success, result.Message);
         Assert.Equal(2, result.SidecarsWritten);
@@ -41,7 +41,6 @@ public sealed class PicasaImportServiceTests
         Assert.Equal("original image bytes", File.ReadAllText(photo));
         Assert.Equal("second image bytes", File.ReadAllText(second));
 
-        Assert.True(imported.Success, imported.Message);
         Assert.Equal(5, imported.Rating);
         Assert.Contains("album:Trip", imported.FlatKeywords);
         Assert.Contains("album:Family", imported.FlatKeywords);
@@ -82,7 +81,7 @@ public sealed class PicasaImportServiceTests
         """);
 
         var result = new PicasaImportService().ImportFolder(temp.Path);
-        var imported = new XmpSidecarImportService().ImportForImage(photo);
+        var imported = ReadSidecar(photo);
 
         Assert.True(result.Success, result.Message);
         // Only the real image row is imported; structural sections are not
@@ -120,7 +119,7 @@ public sealed class PicasaImportServiceTests
         """);
         Assert.True(new PicasaImportService().ImportFolder(temp.Path).Success);
 
-        var imported = new XmpSidecarImportService().ImportForImage(photo);
+        var imported = ReadSidecar(photo);
         Assert.Contains("album:Vacation", imported.FlatKeywords);
         Assert.DoesNotContain("album:Trip", imported.FlatKeywords);
         Assert.Contains("manual:keep", imported.FlatKeywords);
@@ -204,5 +203,21 @@ public sealed class PicasaImportServiceTests
         Assert.Equal(0.5, face.Y, precision: 3);
         Assert.Equal(1, face.Width, precision: 3);
         Assert.Equal(1, face.Height, precision: 3);
+    }
+
+    private static (int? Rating, string[] FlatKeywords, string[] HierarchicalKeywords) ReadSidecar(string imagePath)
+    {
+        XNamespace rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+        XNamespace dc = "http://purl.org/dc/elements/1.1/";
+        XNamespace lr = "http://ns.adobe.com/lightroom/1.0/";
+        XNamespace xmp = "http://ns.adobe.com/xap/1.0/";
+        var document = XDocument.Load(imagePath + ".xmp");
+        var rating = document.Descendants(rdf + "Description").Attributes(xmp + "Rating").Select(value => value.Value)
+            .Concat(document.Descendants(xmp + "Rating").Select(value => value.Value))
+            .FirstOrDefault();
+        return (rating is null ? null : int.Parse(rating, System.Globalization.CultureInfo.InvariantCulture), Items(dc + "subject"), Items(lr + "hierarchicalSubject"));
+
+        string[] Items(XName name)
+            => document.Descendants(name).Descendants(rdf + "li").Select(item => item.Value).ToArray();
     }
 }

@@ -241,10 +241,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ClearRetouchCommand = new RelayCommand(ClearRetouchStrokes, () => HasRetouchStrokes);
         SetRetouchModeCommand = new RelayCommand(SetRetouchMode, parameter => parameter is string);
         ClearRetouchSourceCommand = new RelayCommand(ClearRetouchSource, () => HasRetouchSource);
-        ToggleInpaintModeCommand = new RelayCommand(ToggleInpaintMode, () => CanUseInpaint);
-        ApplyInpaintCommand = new AsyncRelayCommand(ApplyInpaintAsync, () => CanUseInpaint && HasInpaintMaskRegions && !IsOperationBusy);
-        CancelInpaintCommand = new RelayCommand(CancelInpaintMode, () => IsInpaintMode || HasInpaintMaskRegions);
-        ClearInpaintMaskCommand = new RelayCommand(ClearInpaintMask, () => HasInpaintMaskRegions);
         CopyInspectorHexCommand = new RelayCommand(() => CopyInspectorValue(s => s.Hex, "HEX"), () => HasInspectorSample);
         CopyInspectorRgbCommand = new RelayCommand(() => CopyInspectorValue(s => s.Rgb, "RGB"), () => HasInspectorSample);
         CopyInspectorHsvCommand = new RelayCommand(() => CopyInspectorValue(s => s.Hsv, "HSV"), () => HasInspectorSample);
@@ -867,7 +863,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Raise(nameof(InPlaceEditBlockedText));
         Raise(nameof(CropBlockedText));
         Raise(nameof(CropModeHelpText));
-        Raise(nameof(CanUseInpaint));
         RaiseImageToolState();
     }
 
@@ -4234,10 +4229,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand ClearRetouchCommand { get; }
     public ICommand SetRetouchModeCommand { get; }
     public ICommand ClearRetouchSourceCommand { get; }
-    public ICommand ToggleInpaintModeCommand { get; }
-    public ICommand ApplyInpaintCommand { get; }
-    public ICommand CancelInpaintCommand { get; }
-    public ICommand ClearInpaintMaskCommand { get; }
     public ICommand CopyInspectorHexCommand { get; }
     public ICommand CopyInspectorRgbCommand { get; }
     public ICommand CopyInspectorHsvCommand { get; }
@@ -5085,7 +5076,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 ClearRedEyeCorrectionMarks(showToast: false);
                 IsRetouchMode = false;
                 ClearRetouchState(showToast: false);
-                ResetInpaintState();
                 Rotation = 0;
                 FlipHorizontal = false;
                 FlipVertical = false;
@@ -5259,7 +5249,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ClearRedEyeCorrectionMarks(showToast: false);
         IsRetouchMode = false;
         ClearRetouchState(showToast: false);
-        ResetInpaintState();
         ResetPageState();
         StopMotionVideo();
         _motionPhoto = null;
@@ -7048,149 +7037,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             Toast(Strings.MainToastRetouchCleared);
     }
 
-    // -------------------- AI content-aware repair (LaMa inpaint) --------------------
-
-    private readonly System.Collections.ObjectModel.ObservableCollection<InpaintMaskRegion> _inpaintMaskRegions = new();
-    private bool _isInpaintMode;
-    private double _inpaintBrushRadius = 30;
-
-    public bool IsInpaintMode
-    {
-        get => _isInpaintMode;
-        set { if (Set(ref _isInpaintMode, value)) Raise(nameof(InpaintStatusText)); }
-    }
-
-    public double InpaintBrushRadius
-    {
-        get => _inpaintBrushRadius;
-        set { var clamped = Math.Clamp(value, LaMaInpaintService.MinBrushRadius, LaMaInpaintService.MaxBrushRadius); Set(ref _inpaintBrushRadius, clamped); }
-    }
-
-    public System.Collections.ObjectModel.ObservableCollection<InpaintMaskRegion> InpaintMaskRegions => _inpaintMaskRegions;
-
-    public bool HasInpaintMaskRegions => _inpaintMaskRegions.Count > 0;
-
-    public bool CanUseInpaint => HasImage && !IsArchiveBook && CurrentFormatSupportsCrop && _frameLayout == FrameLayout.Single;
-
-    public string InpaintStatusText => IsInpaintMode
-        ? HasInpaintMaskRegions
-            ? Strings.MainInpaintActiveWithMask
-            : Strings.MainInpaintActiveNoMask
-        : "";
-
-    public void AddInpaintMaskRegion(double x, double y)
-    {
-        _inpaintMaskRegions.Add(new InpaintMaskRegion(x, y, InpaintBrushRadius));
-        Raise(nameof(HasInpaintMaskRegions));
-    }
-
-    private void ToggleInpaintMode()
-    {
-        if (IsInpaintMode)
-        {
-            CancelInpaintMode();
-            return;
-        }
-
-        if (!LaMaInpaintService.IsAvailable())
-        {
-            Toast(Strings.MainToastNoLamaModel);
-            return;
-        }
-
-        IsCropMode = false;
-        IsSelectionMode = false;
-        IsInspectorMode = false;
-        IsExposureBrushMode = false;
-        IsRedEyeCorrectionMode = false;
-        IsRetouchMode = false;
-        ClearCropSelection();
-
-        IsInpaintMode = true;
-        Toast(Strings.MainToastAiRepaintMode);
-    }
-
-    private async Task ApplyInpaintAsync()
-    {
-        if (!CanUseInpaint || !HasInpaintMaskRegions || CurrentPath is null || IsOperationBusy) return;
-
-        var path = CurrentPath;
-        var regions = _inpaintMaskRegions.ToList();
-        var width = PixelWidth;
-        var height = PixelHeight;
-        if (width <= 0 || height <= 0) return;
-
-        BeginOperationStatus(Strings.MainToastAiRepairRunning, $"Overwriting {Path.GetFileName(path)}.");
-        try
-        {
-            await YieldForOperationStatusAsync();
-
-            InpaintResult result;
-            try
-            {
-                result = await Task.Run(() =>
-                    LaMaInpaintService.Inpaint(path, regions, width, height));
-            }
-            catch (Exception ex)
-            {
-                ReportOperationFailure(ex, "Run AI repair", Strings.MainToastRepairFailed);
-                return;
-            }
-
-            if (!result.Success || result.RepairedImage is null)
-            {
-                _log.LogWarning("AI repair failed: {Message}", result.ErrorMessage);
-                Toast(Strings.MainToastRepairFailed);
-                return;
-            }
-
-            try
-            {
-                using var repaired = result.RepairedImage;
-                var backupPath = await Task.Run(() => WritebackGuardService.EnsureBackup(path, _settings));
-                ImageExportService.Overwrite(path, repaired);
-                _recoveryCenter.RecordWriteback(
-                    path,
-                    Strings.MainToastAiRepairApplied,
-                    $"Overwrote {Path.GetFileName(path)} with an AI repair.",
-                    backupPath);
-                _preload.Reset();
-                ShellChangeNotificationService.NotifyFileUpdated(path);
-                ReloadCurrentPreservingViewState(resetPreload: false);
-                ClearInpaintMask();
-                Toast(Strings.MainToastAiRepairApplied);
-            }
-            catch (Exception ex)
-            {
-                ReportOperationFailure(ex, "Save AI repair", Strings.MainToastRepairFailed);
-            }
-        }
-        finally
-        {
-            EndOperationStatus();
-        }
-    }
-
-    private void CancelInpaintMode()
-    {
-        IsInpaintMode = false;
-        ClearInpaintMask();
-        Toast(Strings.MainToastAiRepairCanceled);
-    }
-
-    private void ClearInpaintMask()
-    {
-        _inpaintMaskRegions.Clear();
-        Raise(nameof(HasInpaintMaskRegions));
-    }
-
-    private void ResetInpaintState()
-    {
-        IsInpaintMode = false;
-        ClearInpaintMask();
-        Raise(nameof(CanUseInpaint));
-    }
-
     private void CancelCropMode()
     {
         IsCropMode = false;
@@ -8474,7 +8320,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ClearRedEyeCorrectionMarks(showToast: false);
         IsRetouchMode = false;
         ClearRetouchState(showToast: false);
-        ResetInpaintState();
         ResetPageState();
         StopMotionVideo();
         _motionPhoto = null;
