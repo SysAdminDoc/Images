@@ -81,7 +81,13 @@ powershell -NoProfile -File scripts/Prepare-JpegTranBundle.ps1 -Force
 dotnet publish src/Images -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish
 ```
 
-The project copies `src/Images/Codecs/Ghostscript/**` and `src/Images/Codecs/JpegTran/**` into build and publish output. The installer packages the self-contained published output, so app-local runtimes are included automatically once present during publish. Run the staging scripts locally before `dotnet publish`; for Ghostscript, unpack an approved runtime zip locally, locate `gsdll64.dll` or `gsdll32.dll`, and pass that folder to `Prepare-GhostscriptBundle.ps1`.
+Stage c2patool:
+
+```powershell
+powershell -NoProfile -File scripts/Prepare-C2paToolBundle.ps1 -Force
+```
+
+The project copies `src/Images/Codecs/Ghostscript/**`, `src/Images/Codecs/JpegTran/**` and `src/Images/Codecs/C2paTool/**` into build and publish output. The installer packages the self-contained published output, so app-local runtimes are included automatically once present during publish. Run the staging scripts locally before `dotnet publish`; for Ghostscript, unpack an approved runtime zip locally, locate `gsdll64.dll` or `gsdll32.dll`, and pass that folder to `Prepare-GhostscriptBundle.ps1`.
 
 ## Source-control policy
 
