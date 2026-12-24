@@ -195,6 +195,15 @@ public static class ImageLoader
         // multi-frame GIF / animated WebP / APNG / AVIF, return the full sequence so the canvas can play it.
         if (ShouldProbeForAnimation(bytes, extension))
         {
+            // ImageMagick sees only the first frame of an APNG, so those are read here.
+            if (ApngReader.IsAnimated(bytes))
+            {
+                var apng = TryLoadApng(bytes, out var unplayedApngFrames);
+                if (apng is not null) return apng;
+                if (unplayedApngFrames > 0)
+                    return LoadStillRasterBytes(bytes, displayName, extension, wicSecurityStatus) with { UnplayedFrameCount = unplayedApngFrames };
+            }
+
             var animated = TryLoadAnimated(bytes, out var unplayedFrameCount);
             if (animated is not null) return animated;
             if (unplayedFrameCount > 0)
@@ -803,6 +812,72 @@ public static class ImageLoader
         return read == header.Length ? header : header[..read];
     }
 
+    private static TimeSpan ClampFrameDelay(long milliseconds)
+        => TimeSpan.FromMilliseconds(milliseconds < 20 ? 100 : Math.Min(milliseconds, 60_000));
+
+    /// <summary>
+    /// Plays an animated PNG. Each frame goes through the ordinary PNG decoder and
+    /// <see cref="ApngReader"/> lays it on the canvas. Null when the file isn't a playable APNG;
+    /// <paramref name="unplayedFrameCount"/> is set when its frames don't fit in memory.
+    /// </summary>
+    private static LoadResult? TryLoadApng(byte[] bytes, out int unplayedFrameCount)
+    {
+        unplayedFrameCount = 0;
+        try
+        {
+            var animation = ApngReader.Split(bytes);
+            if (animation is null)
+                return null;
+
+            var canvas = (ulong)animation.Width * (ulong)animation.Height * 4;
+            if (canvas * (ulong)animation.Frames.Count > MagickSecurityPolicy.MemoryLimitBytes ||
+                animation.Frames.Count > MagickSecurityPolicy.ListLengthLimit)
+            {
+                unplayedFrameCount = animation.Frames.Count;
+                return null;
+            }
+
+            IColorProfile? profile = null;
+            var frames = new List<BitmapSource>(animation.Frames.Count);
+            string? colorTarget = null;
+            foreach (var pixels in ApngReader.Compose(animation, png =>
+            {
+                using var decoded = MagickSafeReader.Read(png, ".png");
+                profile ??= decoded.GetColorProfile();
+                decoded.Alpha(AlphaAction.Set);
+                return ((int)decoded.Width, (int)decoded.Height, decoded.GetPixels().ToByteArray(PixelMapping.BGRA)!);
+            }))
+            {
+                if (!ColorManagedDisplay)
+                {
+                    var bitmap = BitmapSource.Create(animation.Width, animation.Height, 96, 96, PixelFormats.Bgra32, null, pixels, animation.Width * 4);
+                    bitmap.Freeze();
+                    frames.Add(bitmap);
+                    continue;
+                }
+
+                using var frame = new MagickImage();
+                frame.ReadPixels(pixels, new PixelReadSettings((uint)animation.Width, (uint)animation.Height, StorageType.Char, PixelMapping.BGRA));
+                if (profile is not null)
+                    frame.SetProfile(profile);
+                colorTarget ??= TransformForDisplayIfProfiled(frame);
+                frames.Add(MagickToBitmap(frame));
+            }
+
+            var delays = animation.Frames.Select(frame => ClampFrameDelay((long)frame.Delay.TotalMilliseconds)).ToList();
+            return new LoadResult(
+                frames[0],
+                animation.Width,
+                animation.Height,
+                WithColorManagementStatus($"APNG ({frames.Count} frames)", colorTarget),
+                new AnimationSequence(frames, delays, animation.LoopCount));
+        }
+        catch (Exception ex) when (ex is MagickException or InvalidDataException or InvalidOperationException or ArgumentException or OverflowException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// Attempts to decode a multi-frame animation from <paramref name="bytes"/> using
     /// <see cref="MagickImageCollection"/>. Returns null on any failure or when the collection
@@ -869,10 +944,7 @@ public static class ImageLoader
                 // compute in long so a large/malformed field cannot overflow int into a negative
                 // delay, and cap absurd values at 60 s.
                 var ticksPerSecond = Math.Max(1L, frame.AnimationTicksPerSecond);
-                var ms = frame.AnimationDelay * 1000L / ticksPerSecond;
-                if (ms < 20) ms = 100;
-                else if (ms > 60_000) ms = 60_000;
-                delays.Add(TimeSpan.FromMilliseconds(ms));
+                delays.Add(ClampFrameDelay(frame.AnimationDelay * 1000L / ticksPerSecond));
             }
 
             if (frames.Count < 2) return null;

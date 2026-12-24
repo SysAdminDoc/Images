@@ -208,6 +208,18 @@ public static class ExportCapabilityWarningService
     {
         try
         {
+            if (Path.GetExtension(path) is { } extension &&
+                (extension.Equals(".png", StringComparison.OrdinalIgnoreCase) || extension.Equals(".apng", StringComparison.OrdinalIgnoreCase)))
+            {
+                // ImageMagick counts one frame in an APNG. The animation chunk sits near the start.
+                var head = new byte[64 * 1024];
+                int read;
+                using (var stream = MagickSafeReader.OpenSharedRead(path))
+                    read = stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
+                if (ApngReader.IsAnimated(head.AsSpan(0, read)) && ApngReader.Split(File.ReadAllBytes(path)) is { } animation)
+                    return animation.Frames.Count;
+            }
+
             CodecRuntime.Configure();
 
             return MagickSafeReader.CountFrames(
@@ -216,6 +228,7 @@ public static class ExportCapabilityWarningService
         }
         catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
         {
+            // InvalidDataException is an IOException: a damaged APNG counts as one frame.
             Log.LogDebug(ex, "Could not count export source frames for {Path}", path);
             return 1;
         }
