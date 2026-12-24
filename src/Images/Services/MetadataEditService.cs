@@ -33,8 +33,8 @@ public sealed record MetadataStripResult(int RemovedCount, IReadOnlyList<string>
 /// then swapped on success, so a crash mid-write leaves the original
 /// file untouched.
 /// GPS strips cover EXIF GPS tags, XMP GPS/location properties, and IPTC
-/// location records; "All" removes the XMP, IPTC, and Photoshop (8BIM)
-/// profiles wholesale.
+/// location records; "All" removes every profile but the color one, and
+/// comments and other text too.
 /// </summary>
 public static class MetadataEditService
 {
@@ -76,25 +76,34 @@ public static class MetadataEditService
     private static readonly HashSet<string> SoftwareTags = new(StringComparer.OrdinalIgnoreCase)
     {
         "Software", "ProcessingSoftware", "HostComputer",
-        "ImageDescription", "UserComment"
+        "ImageDescription", "UserComment", "Comment", "Description"
     };
+
+    // The TIFF codec keeps these next to the EXIF data and writes them back from here.
+    private static readonly string[] TiffTextAttributes =
+    [
+        "tiff:artist", "tiff:copyright", "tiff:document", "tiff:hostcomputer", "tiff:make",
+        "tiff:model", "tiff:software", "tiff:timestamp", "label"
+    ];
 
     /// <summary>
     /// Removes all GPS EXIF values from <paramref name="path"/> and
     /// writes the result back in-place.  Returns the number of GPS
     /// fields that were removed; returns 0 if no GPS data was present.
     /// </summary>
-    public static int StripGpsMetadata(string path)
+    public static int StripGpsMetadata(string path, Action? beforeWrite = null)
     {
-        var result = StripMetadata(path, MetadataStripCategory.Gps);
+        var result = StripMetadata(path, MetadataStripCategory.Gps, beforeWrite);
         return result.RemovedCount;
     }
 
     /// <summary>
     /// Removes EXIF tags matching the specified categories from <paramref name="path"/>
     /// and writes the result back in-place. Returns details about what was removed.
+    /// <paramref name="beforeWrite"/> runs only when there is something to write, right before the
+    /// file changes. An exception from it leaves the file alone.
     /// </summary>
-    public static MetadataStripResult StripMetadata(string path, MetadataStripCategory categories)
+    public static MetadataStripResult StripMetadata(string path, MetadataStripCategory categories, Action? beforeWrite = null)
     {
         if (categories == MetadataStripCategory.None)
             return new MetadataStripResult(0, []);
@@ -125,6 +134,7 @@ public static class MetadataEditService
         {
             using (var stream = new FileStream(tmp, FileMode.CreateNew, FileAccess.ReadWrite))
                 InPlaceImageFile.Write(frames, stream);
+            beforeWrite?.Invoke();
             File.Replace(tmp, path, null);
         }
         catch
@@ -236,6 +246,12 @@ public static class MetadataEditService
 
     private static MetadataStripResult StripCore(IMagickImage<float> image, MetadataStripCategory categories)
     {
+        if (categories.HasFlag(MetadataStripCategory.All))
+        {
+            var everything = RemoveEverything(image);
+            return new MetadataStripResult(everything.Count, everything);
+        }
+
         var removedNames = new List<string>();
 
         // First, since setting this profile also replaces the ones stored inside it.
@@ -260,10 +276,14 @@ public static class MetadataEditService
 
         removedNames.AddRange(photoshopNames.Except(removedNames).Select(name => $"Photoshop:{name}"));
 
-        if (categories.HasFlag(MetadataStripCategory.All))
-            removedNames.AddRange(RemoveSidecarProfiles(image));
-        else if (categories.HasFlag(MetadataStripCategory.Gps))
+        if (categories.HasFlag(MetadataStripCategory.Gps))
             removedNames.AddRange(StripLocationData(image));
+
+        foreach (var name in FindStoredText(image).Where(name => ShouldRemoveTag(name, categories) || IsLocationText(name, categories)))
+        {
+            image.RemoveAttribute(name);
+            removedNames.Add($"Text:{name}");
+        }
 
         // Some programs store the tags of a PNG only as text. That text is never written back, so it
         // just has to count as something to remove.
@@ -313,31 +333,58 @@ public static class MetadataEditService
         var name = attribute[(colon + 1)..];
         return ShouldRemoveTag(name, categories)
             ? name is not ("GPSInfo" or "GPSVersionID")
-            : categories.HasFlag(MetadataStripCategory.Gps) && XmpLocationLocalNames.Contains(name);
+            : IsLocationText(name, categories);
     }
 
+    private static bool IsLocationText(string name, MetadataStripCategory categories)
+        => categories.HasFlag(MetadataStripCategory.Gps) && XmpLocationLocalNames.Contains(name);
+
     /// <summary>
-    /// Removes the XMP, IPTC, and Photoshop resource profiles entirely.
-    /// Used by the "All metadata" category, where partial preservation
-    /// would leak fields the EXIF tag lists don't cover.
+    /// The comment of the file, and in a PNG every text entry. Names with a colon are the reader's
+    /// own notes, and "signature" is a checksum it adds.
     /// </summary>
-    private static List<string> RemoveSidecarProfiles(IMagickImage<float> image)
+    private static List<string> FindStoredText(IMagickImage<float> image)
+        => image.AttributeNames
+            .Where(name => image.Format == MagickFormat.Png
+                ? !name.Contains(':') && name != "signature"
+                : name.Equals("comment", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+    /// <summary>
+    /// Leaves nothing but the picture and its color profile. Picking tags one by one would miss the
+    /// author, the maker notes, the thumbnail and whatever a newer camera adds.
+    /// </summary>
+    private static List<string> RemoveEverything(IMagickImage<float> image)
     {
         var removed = new List<string>();
-        foreach (var name in new[] { "xmp", "iptc", "8bim" })
+        if (image.GetExifProfile() is { } exif)
         {
-            if (image.HasProfile(name))
-            {
-                image.RemoveProfile(name);
-                removed.Add($"Profile:{name}");
-            }
+            removed.AddRange(exif.Values.Select(value => value.Tag.ToString()).Distinct());
+            if (exif.ThumbnailLength > 0)
+                removed.Add("Thumbnail");
         }
 
-        if (JpegMetadataSegments.GetExtendedXmp(image) is not null)
+        foreach (var name in image.ProfileNames.Where(name => name is not ("icc" or "icm")).ToList())
         {
-            JpegMetadataSegments.SetExtendedXmp(image, null);
-            removed.Add("Profile:xmp-extended");
+            image.RemoveProfile(name);
+            if (name != "exif" || removed.Count == 0)
+                removed.Add($"Profile:{name}");
         }
+
+        foreach (var name in FindStoredText(image))
+        {
+            image.RemoveAttribute(name);
+
+            // A TIFF keeps its description as the comment too.
+            if (!removed.Contains("ImageDescription"))
+                removed.Add($"Text:{name}");
+        }
+
+        foreach (var name in TiffTextAttributes)
+            image.RemoveAttribute(name);
+
+        if (removed.Count == 0 && image.Format == MagickFormat.Png)
+            removed.AddRange(image.AttributeNames.Where(name => name.StartsWith("exif:", StringComparison.OrdinalIgnoreCase)).Select(name => $"Text:{name}"));
 
         return removed;
     }
@@ -405,6 +452,30 @@ public static class MetadataEditService
             return null;
         }
 
+        return RemoveLocation(doc, removed) ? SerializeXmp(doc) : packet;
+    }
+
+    /// <summary>Removes location data from an XMP sidecar file. Throws when the file can't be read.</summary>
+    internal static void StripSidecarLocation(string sidecarPath)
+    {
+        var document = BoundedXmlReader.Load(sidecarPath, LoadOptions.PreserveWhitespace);
+        if (!RemoveLocation(document, []))
+            return;
+
+        var temporaryPath = sidecarPath + $".{Guid.NewGuid():N}.tmp";
+        try
+        {
+            document.Save(temporaryPath);
+            File.Move(temporaryPath, sidecarPath, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temporaryPath);
+        }
+    }
+
+    private static bool RemoveLocation(XDocument doc, List<string> removed)
+    {
         var elements = doc.Descendants().Where(e => IsLocationName(e.Name)).ToList();
         var elementSet = new HashSet<XElement>(elements);
         var changed = false;
@@ -428,7 +499,7 @@ public static class MetadataEditService
             changed = true;
         }
 
-        return changed ? SerializeXmp(doc) : packet;
+        return changed;
     }
 
     /// <summary>Writes an XMP packet the way image files store it: UTF-8 without a declaration.</summary>

@@ -186,4 +186,45 @@ public sealed class MetadataEditServiceTests
         image.Write(path);
         return path;
     }
+
+    [Fact]
+    public void StripMetadata_All_LeavesOnlyThePictureAndItsColorProfile()
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "posted.jpg");
+        using (var image = new MagickImage(MagickColors.Teal, 64, 48))
+        {
+            var exif = new ExifProfile();
+            exif.SetValue(ExifTag.Artist, "Jane Doe");
+            exif.SetValue(ExifTag.Copyright, "Jane Doe 2026");
+            exif.SetValue(ExifTag.Make, "Canon");
+            exif.SetValue(ExifTag.Orientation, (ushort)6);
+            image.SetProfile(exif);
+            image.SetProfile(new XmpProfile(System.Text.Encoding.UTF8.GetBytes(XmpWithLocation)));
+            var iptc = new IptcProfile();
+            iptc.SetValue(IptcTag.Byline, "Jane Doe");
+            image.SetProfile(iptc);
+            image.SetProfile(ColorProfiles.AppleRGB);
+            image.SetAttribute("comment", "shot at home");
+            image.Orientation = Orientation.RightTop;
+            image.Write(path);
+        }
+
+        using (var stored = new MagickImage(path))
+            Assert.Equal(Orientation.RightTop, stored.Orientation);
+
+        var preview = MetadataEditService.PreviewStrip(path, MetadataStripCategory.All);
+        var result = MetadataEditService.StripMetadata(path, MetadataStripCategory.All);
+
+        Assert.Equal(preview.RemovedTagNames, result.RemovedTagNames);
+        Assert.Contains("Artist", result.RemovedTagNames);
+        using var reloaded = new MagickImage(path);
+        Assert.Null(reloaded.GetExifProfile());
+        Assert.Null(reloaded.GetXmpProfile());
+        Assert.Null(reloaded.GetIptcProfile());
+        Assert.False(reloaded.HasProfile("8bim"));
+        Assert.Null(reloaded.GetAttribute("comment"));
+        Assert.True(reloaded.HasProfile("icc"));
+        Assert.Equal((48u, 64u), (reloaded.Width, reloaded.Height));
+    }
 }
