@@ -220,7 +220,7 @@ public static class CodecCapabilityService
                 Path: System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(),
                 Sha256: null,
                 AdvisoryStatus: ".NET servicing comes from Microsoft; release builds must use a current supported SDK/runtime.",
-                Action: "Update the build image/runtime when Microsoft ships .NET 9 servicing releases."),
+                Action: "Update the build image/runtime when Microsoft ships .NET servicing releases."),
 
             new(
                 Name: "Magick.NET-Q16-HDRI-AnyCPU / Magick.NET.Core",
