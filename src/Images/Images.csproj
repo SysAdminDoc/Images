@@ -90,6 +90,24 @@
     <RemoveDir Directories="$(_DecodeHostPublishDir)" />
   </Target>
 
+  <!-- 8BF filters run in Images.FilterHost.exe (.NET Framework 4.8, x64, PSFilterHost). Its exe,
+       config and PSFilterHost.dll are copied beside Images.exe. -->
+  <Target Name="PublishFilterHost" AfterTargets="Publish">
+    <PropertyGroup>
+      <_FilterHostPublishDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\$(IntermediateOutputPath)filter-host-publish\'))</_FilterHostPublishDir>
+    </PropertyGroup>
+    <RemoveDir Directories="$(_FilterHostPublishDir)" />
+    <MSBuild Projects="..\Images.FilterHost\Images.FilterHost.csproj"
+             Targets="Publish"
+             Properties="Configuration=$(Configuration);PublishDir=$(_FilterHostPublishDir)" />
+    <ItemGroup>
+      <_FilterHostFile Include="$(_FilterHostPublishDir)Images.FilterHost.exe;$(_FilterHostPublishDir)Images.FilterHost.exe.config;$(_FilterHostPublishDir)PSFilterHost.dll" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(_FilterHostPublishDir)Images.FilterHost.exe')" Text="Images.FilterHost was not published." />
+    <Copy SourceFiles="@(_FilterHostFile)" DestinationFolder="$(PublishDir)" />
+    <RemoveDir Directories="$(_FilterHostPublishDir)" />
+  </Target>
+
   <!-- C# script actions compile and run in Images.ScriptHost.exe, which carries the Roslyn
        compiler. It is published the same way, and only its own files and the compiler's are copied
        beside Images.exe. -->

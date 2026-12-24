@@ -35,6 +35,7 @@ public sealed class SecondaryWindowXamlTests
             ["ExportPreviewWindow.xaml"] = ["C2paStatusText", "StatusText"],
             ["FileHealthScanWindow.xaml"] = ["StatusText"],
             ["FaceReviewWindow.xaml"] = ["StatusValueText"],
+            ["FilterPluginsWindow.xaml"] = ["StatusText"],
             ["GpxMatchWindow.xaml"] = ["StatusText"],
             ["ImportInboxWindow.xaml"] = ["StatusText"],
             ["LightTableWindow.xaml"] = ["StatusText"],
@@ -424,6 +425,16 @@ public sealed class SecondaryWindowXamlTests
                 Strings.GpxMatchOffset,
                 Strings.GpxMatchMaxGap,
                 Strings.GpxMatchApply
+            ]),
+        new(
+            Strings.FilterPluginsWindowTitle,
+            static () => new Images.FilterPluginsWindow(static (_, _, _) => Task.FromResult(new Images.Services.FilterRunResult(Images.Services.FilterRunStatus.Canceled))),
+            [
+                Strings.FilterPluginsFolder,
+                Strings.FilterPluginsChooseFolder,
+                Strings.FilterPluginsList,
+                Strings.FilterPluginsApply,
+                Strings.FilterPluginsCancel
             ]),
         new(
             Strings.ScanWindowTitle,

@@ -398,6 +398,9 @@ public sealed class NonDestructiveEditService
                     image.Flip();
                     regions.FlipVertical();
                     break;
+                case FilterPluginService.OperationKind:
+                    FilterPluginService.Apply(image, operation.Parameters);
+                    break;
                 default:
                     Log.LogDebug("Skipping unsupported non-destructive edit operation {Kind}", operation.Kind);
                     break;
@@ -976,7 +979,7 @@ public sealed class NonDestructiveEditService
             return false;
         }
 
-        if (normalized is RawDevelopService.OperationKind or "crop" or "resize" or "adjust" or "effects" or "auto-enhance" or "annotation" or "perspective" or "local-exposure" or "red-eye" or "retouch" or "rotate" or "flip-horizontal" or "flip-vertical")
+        if (normalized is RawDevelopService.OperationKind or "crop" or "resize" or "adjust" or "effects" or "auto-enhance" or "annotation" or "perspective" or "local-exposure" or "red-eye" or "retouch" or "rotate" or "flip-horizontal" or "flip-vertical" or FilterPluginService.OperationKind)
             return true;
 
         error = $"Unsupported edit operation: {kind}.";
@@ -1003,6 +1006,7 @@ public sealed class NonDestructiveEditService
             "rotate" => "Rotate",
             "flip-horizontal" => "Flip horizontal",
             "flip-vertical" => "Flip vertical",
+            FilterPluginService.OperationKind => "8BF filter",
             _ => kind
         };
 

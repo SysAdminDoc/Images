@@ -427,6 +427,7 @@
                             <Separator />
                             <MenuItem Header="{loc:Loc MainUiAdjustments}" Command="{Binding OpenAdjustmentsCommand}" InputGestureText="{Binding ShortcutTexts[adjustments]}" />
                             <MenuItem Header="{loc:Loc MainUiEffects}" Command="{Binding OpenEffectsCommand}" InputGestureText="{Binding ShortcutTexts[effects]}" />
+                            <MenuItem Header="{loc:Loc MainFilterPlugins}" Command="{Binding OpenFilterPluginsCommand}" AutomationProperties.AutomationId="ViewportContextMenuFilterPlugins" />
                             <MenuItem Header="{loc:Loc CommandPalette_AutoEnhance}" Command="{Binding AutoEnhanceCommand}" InputGestureText="{Binding ShortcutTexts[auto-enhance]}" />
                             <MenuItem Header="{loc:Loc MainUiAnnotations}" Command="{Binding OpenAnnotationsCommand}" />
                             <Separator />

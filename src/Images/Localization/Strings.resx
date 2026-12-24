@@ -3573,6 +3573,84 @@ Details written to:
   <data name="ScanFailedFormat" xml:space="preserve">
     <value>The scan did not finish: {0}</value>
   </data>
+  <data name="MainFilterPlugins" xml:space="preserve">
+    <value>8BF filters...</value>
+  </data>
+  <data name="FilterPluginsWindowTitle" xml:space="preserve">
+    <value>8BF filters</value>
+  </data>
+  <data name="FilterPluginsHeading" xml:space="preserve">
+    <value>Photoshop-compatible filters</value>
+  </data>
+  <data name="FilterPluginsSubtitle" xml:space="preserve">
+    <value>Each filter runs in its own process with its own dialog. The result goes on the picture's edit stack, so you can turn it off later.</value>
+  </data>
+  <data name="FilterPluginsFolder" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="FilterPluginsChooseFolder" xml:space="preserve">
+    <value>Choose folder...</value>
+  </data>
+  <data name="FilterPluginsChooseFolderTitle" xml:space="preserve">
+    <value>Choose the folder that holds your .8bf filters</value>
+  </data>
+  <data name="FilterPluginsList" xml:space="preserve">
+    <value>Filters</value>
+  </data>
+  <data name="FilterPluginsColumnFilter" xml:space="preserve">
+    <value>Filter</value>
+  </data>
+  <data name="FilterPluginsColumnCategory" xml:space="preserve">
+    <value>Category</value>
+  </data>
+  <data name="FilterPluginsColumnStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="FilterPluginsApply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="FilterPluginsCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="FilterPluginsNoFolder" xml:space="preserve">
+    <value>Choose the folder that holds your .8bf filters.</value>
+  </data>
+  <data name="FilterPluginsLooking" xml:space="preserve">
+    <value>Looking for filters...</value>
+  </data>
+  <data name="FilterPluginsNoneFound" xml:space="preserve">
+    <value>No .8bf filters were found in this folder.</value>
+  </data>
+  <data name="FilterPluginsFoundFormat" xml:space="preserve">
+    <value>Ready: {0}. Not supported: {1}.</value>
+  </data>
+  <data name="FilterPluginsReady" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="FilterPluginsThirtyTwoBit" xml:space="preserve">
+    <value>32-bit filter, not supported</value>
+  </data>
+  <data name="FilterPluginsNotAFilter" xml:space="preserve">
+    <value>No filter found in this file</value>
+  </data>
+  <data name="FilterPluginsRunningFormat" xml:space="preserve">
+    <value>Running {0}...</value>
+  </data>
+  <data name="FilterPluginsAppliedFormat" xml:space="preserve">
+    <value>{0} was added to the edit stack.</value>
+  </data>
+  <data name="FilterPluginsCanceled" xml:space="preserve">
+    <value>The filter was canceled.</value>
+  </data>
+  <data name="FilterPluginsNoHostFormat" xml:space="preserve">
+    <value>{0} is missing from the Images folder. Reinstall Images to run filters.</value>
+  </data>
+  <data name="FilterPluginsFailedFormat" xml:space="preserve">
+    <value>{0} did not finish: {1}</value>
+  </data>
+  <data name="FilterPluginsStepLabelFormat" xml:space="preserve">
+    <value>8BF: {0}</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

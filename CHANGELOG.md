@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Photoshop-compatible 8BF filters: point Edit > 8BF filters... at the folder that holds them, pick one and its own dialog opens over the window. Each filter runs in a separate 64-bit helper, so one that crashes or hangs never takes the viewer down, and Cancel ends it. The result goes on the edit stack, where you can turn it off again. 32-bit filters are listed as not supported. Filters are hosted through PSFilterHost by Nicholas Hayes (MS-PL).
 - Scan a page from a TWAIN scanner with Scan... in the viewer menu or the command palette. Pick the scanner, use its own settings dialog or skip it, and the page is saved as a PNG in Pictures\Scans (or a folder you choose) and opens right away. Without scanner software installed, the window says so. Scanning goes through soukoku's NTwain (MIT).
 - "Sync view with other windows" in the viewer's View menu keeps zoom and pan in step between Images windows on one PC, say one per monitor. Windows of different sizes show the same part of the photo, and turning sync off in one window turns it off in all of them. The windows talk over a pipe only your account can open, never a network port.
 - Export a set of photos as a web gallery from the batch window: one `index.html` with a lightbox (click, arrow keys or swipe) plus thumbnail and large copies. It opens straight from a folder with no network access, captions come from each title or file name, GPS is stripped from the copies, and exporting to the same folder again only replaces its own files.

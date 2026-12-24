@@ -259,6 +259,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OpenResizeDialogCommand = new RelayCommand(OpenResizeDialog, () => CanUseResize);
         OpenAdjustmentsCommand = new RelayCommand(OpenAdjustments, () => CanUseAdjustments);
         OpenEffectsCommand = new RelayCommand(OpenEffects, () => CanUseEffects);
+        OpenFilterPluginsCommand = new RelayCommand(OpenFilterPlugins, () => CanUseEffects);
         AutoEnhanceCommand = new RelayCommand(ApplyAutoEnhance, () => CanUseAutoEnhance);
         OpenAnnotationsCommand = new RelayCommand(OpenAnnotations, () => CanUseAnnotations);
         OpenPerspectiveCommand = new RelayCommand(OpenPerspective, () => CanUsePerspective);
@@ -1571,6 +1572,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             new() { Name = Strings.FindSimilarPhotos, Category = advancedTools, Priority = 80, SearchText = "similar look alike reverse image search more like this", Command = FindSimilarPhotosCommand },
             new() { Name = Strings.CommandPalette_SmartCollections, Category = advancedTools, Priority = 80, SearchText = "saved search rules rating tag folder filter", Command = OpenSmartCollectionsCommand },
             new() { Name = Strings.MainRenameFromPattern, Category = advancedTools, Priority = 80, SearchText = "rename batch pattern counter date camera tokens files", Command = OpenRenamePatternCommand },
+            new() { Name = Strings.MainFilterPlugins, Category = advancedTools, Priority = 79, SearchText = "8bf photoshop plugin filter nik topaz plug-in", Command = OpenFilterPluginsCommand },
             new() { Name = Strings.MainMatchGpxTrack, Category = advancedTools, Priority = 80, SearchText = "gpx track geotag location gps phone watch logger match time offset", Command = OpenGpxMatchCommand },
             PaletteCommand(CommandIds.TagGraph, OpenTagGraphCommand, priority: 80, category: advancedTools, searchText: "advanced tool tags relationships taxonomy sidecar"),
             PaletteCommand(CommandIds.ImportInbox, OpenImportInboxCommand, priority: 80, category: advancedTools, searchText: "advanced tool import ingest stage sidecar"),
@@ -4755,6 +4757,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand OpenResizeDialogCommand { get; }
     public ICommand OpenAdjustmentsCommand { get; }
     public ICommand OpenEffectsCommand { get; }
+    public ICommand OpenFilterPluginsCommand { get; }
     public ICommand AutoEnhanceCommand { get; }
     public ICommand OpenAnnotationsCommand { get; }
     public ICommand OpenPerspectiveCommand { get; }
@@ -7674,6 +7677,69 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         };
 
         window.Show();
+    }
+
+    // V70-03: an 8BF filter runs on the picture with its edits; the result is kept and added as a "filter" step.
+    private void OpenFilterPlugins()
+    {
+        if (!CanUseEffects || CurrentPath is null)
+            return;
+
+        var imagePath = CurrentPath;
+        var window = new Images.FilterPluginsWindow((filter, owner, token) => ApplyFilterPluginAsync(imagePath, filter, owner, token))
+        {
+            Owner = TryGetApplicationMainWindow()
+        };
+        window.Show();
+    }
+
+    private async Task<FilterRunResult> ApplyFilterPluginAsync(string imagePath, FilterPlugin filter, IntPtr owner, CancellationToken cancellationToken)
+    {
+        if (!File.Exists(imagePath) || FilterPluginService.ResultFolder is not { } results)
+            return new FilterRunResult(FilterRunStatus.Failed, Strings.MainToastEffectsUnavailable);
+
+        var work = Path.Combine(Path.GetTempPath(), "Images", "filter-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(work);
+        try
+        {
+            var export = await Task.Run(() => _editStack.Export(imagePath, Path.Combine(work, "input.png"), cancellationToken: cancellationToken), cancellationToken);
+            if (!export.Success)
+                return new FilterRunResult(FilterRunStatus.Failed, export.Message);
+
+            var output = Path.Combine(work, "output.png");
+            var result = await Task.Run(() => FilterPluginService.Run(filter, export.OutputPath, output, owner, cancellationToken: cancellationToken), cancellationToken);
+            if (result.Status != FilterRunStatus.Applied)
+                return result;
+
+            var name = Guid.NewGuid().ToString("N") + ".png";
+            File.Move(output, Path.Combine(results, name));
+            var added = _editStack.AppendOperation(
+                imagePath,
+                FilterPluginService.OperationKind,
+                FilterPluginService.ToEditParameters(filter, name),
+                Strings.Format(nameof(Strings.FilterPluginsStepLabelFormat), filter.Title));
+            if (!added.Success)
+                return new FilterRunResult(FilterRunStatus.Failed, added.Message);
+
+            ShowEdits(imagePath);
+            return result;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.LogWarning(ex, "The 8BF filter {Filter} could not be applied to {Path}", filter.Title, imagePath);
+            return new FilterRunResult(FilterRunStatus.Failed, ex.Message);
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(work, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _log.LogDebug(ex, "Could not remove the filter work folder {Folder}", work);
+            }
+        }
     }
 
     private void ApplyAutoEnhance()

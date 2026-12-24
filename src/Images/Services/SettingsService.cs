@@ -623,6 +623,7 @@ public static class Keys
     public const string WholeSlideImages = "viewer.whole-slide-lab-pack";
     public const string BioFormatsTools = "viewer.bioformats-tools";
     public const string BioFormatsJava = "viewer.bioformats-java";
+    public const string FilterPluginFolder = "plugins.8bf-folder";
     public const string OiioSidecar = "viewer.oiio-sidecar";
     public const string WasmWebpSandbox = "viewer.wasm-webp-sandbox";
     public const string Locale = "locale";

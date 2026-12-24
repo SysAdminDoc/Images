@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Runs Photoshop-compatible 8BF filters for the viewer in a separate 64-bit process, so a
+       filter that crashes or hangs takes down only this host. PSFilterHost (MS-PL) needs the
+       .NET Framework. It does not reference Images: the viewer hands it a PNG and reads a PNG
+       back. Publishing Images copies this host's files into the same folder. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Images.FilterHost</RootNamespace>
+    <AssemblyName>Images.FilterHost</AssemblyName>
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\Images\Images.csproj')), '&lt;Version&gt;([^&lt;]+)&lt;/Version&gt;').Groups[1].Value)</Version>
+    <FileVersion>$(Version).0</FileVersion>
+    <AssemblyVersion>$(Version).0</AssemblyVersion>
+    <DebugType>embedded</DebugType>
+    <Deterministic>true</Deterministic>
+    <Product>Images</Product>
+    <Company>SysAdminDoc</Company>
+    <Copyright>Copyright (c) 2026 SysAdminDoc</Copyright>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="PSFilterHost" Version="1.4.0" />
+  </ItemGroup>
+
+</Project>
