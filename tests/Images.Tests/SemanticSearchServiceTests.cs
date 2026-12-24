@@ -186,6 +186,58 @@ public sealed class SemanticSearchServiceTests
         Assert.Equal(SqliteCacheMode.Private, builder.Cache);
     }
 
+    [Fact]
+    public void SearchSimilar_UsesTheStoredVectorAndEmbedsAnUnindexedPhotoOnce()
+    {
+        using var temp = TestDirectory.Create();
+        var photos = Directory.CreateDirectory(Path.Combine(temp.Path, "photos")).FullName;
+        var other = Directory.CreateDirectory(Path.Combine(temp.Path, "other")).FullName;
+        var sunset = WriteImage(photos, "sunset-over-water.png", 16, 8);
+        var sunsetAgain = WriteImage(photos, "sunset-over-water-again.png", 16, 8);
+        WriteImage(photos, "receipt-paper-scan.png", 8, 16);
+        var unindexed = WriteImage(other, "sunset-over-water-later.png", 16, 8);
+        var embedder = new CountingImageEmbedder();
+        var service = new SemanticSearchService(
+            Path.Combine(temp.Path, "semantic-index.db"),
+            new CatalogService(Path.Combine(temp.Path, "catalog.db")),
+            embedder);
+        service.Rebuild([photos]);
+        embedder.ImageCalls = 0;
+
+        var indexed = service.SearchSimilar(sunset, limit: 5);
+        Assert.NotNull(indexed);
+        Assert.Equal(0, embedder.ImageCalls);
+        Assert.DoesNotContain(indexed, match => match.SourcePath == Path.GetFullPath(sunset));
+        Assert.Equal(Path.GetFullPath(sunsetAgain), indexed[0].SourcePath);
+        Assert.Single(service.SearchSimilar(sunset, limit: 5, maxCandidates: 1)!);
+
+        var first = service.SearchSimilar(unindexed, limit: 5);
+        var second = service.SearchSimilar(unindexed, limit: 5);
+        Assert.Equal(1, embedder.ImageCalls);
+        Assert.NotNull(first);
+        Assert.DoesNotContain(first, match => match.SourcePath == Path.GetFullPath(unindexed));
+        Assert.Equal(first.Select(match => match.SourcePath), second!.Select(match => match.SourcePath));
+
+        Assert.Null(service.SearchSimilar(Path.Combine(other, "missing.png")));
+    }
+
+    private sealed class CountingImageEmbedder : ISemanticEmbeddingProvider
+    {
+        private readonly DeterministicSemanticEmbeddingProvider _inner = new();
+        public int ImageCalls { get; set; }
+        public string ProviderId => _inner.ProviderId;
+        public string ModelId => _inner.ModelId;
+        public int Dimensions => _inner.Dimensions;
+        public string StatusText => _inner.StatusText;
+        public IReadOnlyList<float> EmbedImage(SemanticAssetEmbeddingInput input)
+        {
+            ImageCalls++;
+            return _inner.EmbedImage(input);
+        }
+        public IReadOnlyList<float> EmbedText(string query) => _inner.EmbedText(query);
+        public string DescribeAsset(CatalogAssetRecord asset) => _inner.DescribeAsset(asset);
+    }
+
     private static SemanticSearchService CreateService(string root)
     {
         var catalog = new CatalogService(Path.Combine(root, "catalog.db"));

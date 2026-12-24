@@ -1515,6 +1515,10 @@ public sealed class CatalogService
         return normalized - 180d;
     }
 
+    /// <summary>Reads one file the way a scan would, without adding it to the catalog.</summary>
+    internal CatalogAssetRecord ReadFileAsset(string path, CancellationToken cancellationToken = default)
+        => BuildAsset(path, DateTimeOffset.UtcNow, cancellationToken);
+
     private CatalogAssetRecord BuildAsset(
         string path,
         DateTimeOffset scannedUtc,

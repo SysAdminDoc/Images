@@ -218,6 +218,14 @@
                                         AutomationProperties.Name="{x:Static loc:Strings.SemanticSearchReveal}">
                                     <TextBlock Text="{x:Static loc:Strings.SemanticSearchReveal}" />
                                 </Button>
+                                <Button x:Name="MoreLikeThisButton"
+                                        Style="{StaticResource ChromeButton}"
+                                        Margin="8,0,0,0"
+                                        IsEnabled="False"
+                                        Click="MoreLikeThisButton_Click"
+                                        AutomationProperties.Name="{x:Static loc:Strings.SemanticSearchMoreLikeThis}">
+                                    <TextBlock Text="{x:Static loc:Strings.SemanticSearchMoreLikeThis}" />
+                                </Button>
                             </WrapPanel>
 
                             <TextBlock x:Name="IndexStatusText"

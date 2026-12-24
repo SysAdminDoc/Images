@@ -955,6 +955,11 @@ public static class Strings
     public static string SettingsWheelNavigationDescription => Get(nameof(SettingsWheelNavigationDescription));
     public static string SettingsWheelNavigationOnStatus => Get(nameof(SettingsWheelNavigationOnStatus));
     public static string SettingsWheelNavigationOffStatus => Get(nameof(SettingsWheelNavigationOffStatus));
+    public static string FindSimilarPhotos => Get(nameof(FindSimilarPhotos));
+    public static string SemanticSearchMoreLikeThis => Get(nameof(SemanticSearchMoreLikeThis));
+    public static string SemanticSearchSimilarSearchingFormat => Get(nameof(SemanticSearchSimilarSearchingFormat));
+    public static string SemanticSearchSimilarFoundFormat => Get(nameof(SemanticSearchSimilarFoundFormat));
+    public static string SemanticSearchSimilarUnreadable => Get(nameof(SemanticSearchSimilarUnreadable));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string SmartRuleKind => Get(nameof(SmartRuleKind));
     public static string SmartRuleKindScreenshots => Get(nameof(SmartRuleKindScreenshots));

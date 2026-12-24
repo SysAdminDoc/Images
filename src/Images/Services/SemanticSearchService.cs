@@ -233,6 +233,86 @@ public sealed class SemanticSearchService : IDisposable
             if (queryVector.Length != _provider.Dimensions || IsZeroVector(queryVector))
                 return [];
 
+            return Rank(queryVector, limit, folderFilter, cancellationToken, maxCandidates, excludePath: null);
+        }
+        catch (Exception ex) when (IsRecoverableSemanticFailure(ex))
+        {
+            Log.LogWarning(ex, "Semantic search failed");
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// Photos that look like the one at <paramref name="sourcePath"/>, best first, without the photo
+    /// itself. An indexed photo uses its stored vector, so the model doesn't run again. Any other
+    /// photo is embedded once and kept in the index. Null when the photo can't be read.
+    /// </summary>
+    public IReadOnlyList<SemanticSearchResult>? SearchSimilar(
+        string sourcePath,
+        int limit = 50,
+        string? folderFilter = null,
+        CancellationToken cancellationToken = default,
+        int maxCandidates = 0)
+    {
+        if (!_isAvailable || string.IsNullOrWhiteSpace(sourcePath))
+            return null;
+
+        try
+        {
+            var fullPath = Path.GetFullPath(sourcePath);
+            var vector = FindIndexedVector(fullPath) ?? EmbedAndKeep(fullPath, cancellationToken);
+            return vector is null
+                ? null
+                : Rank(vector, limit, folderFilter, cancellationToken, maxCandidates, excludePath: fullPath);
+        }
+        catch (Exception ex) when (IsRecoverableSemanticFailure(ex))
+        {
+            Log.LogWarning(ex, "Similar-photo search failed for {Path}", sourcePath);
+            return null;
+        }
+    }
+
+    private float[]? FindIndexedVector(string fullPath)
+        => EnsureVectorCache().FirstOrDefault(entry => string.Equals(entry.SourcePath, fullPath, StringComparison.OrdinalIgnoreCase))?.Vector;
+
+    private float[]? EmbedAndKeep(string fullPath, CancellationToken cancellationToken)
+    {
+        if (!File.Exists(fullPath))
+            return null;
+
+        var asset = _catalog.GetByPath(fullPath) ?? _catalog.ReadFileAsset(fullPath, cancellationToken);
+        var vector = Normalize(_provider.EmbedImage(new SemanticAssetEmbeddingInput(asset)));
+        if (vector.Length != _provider.Dimensions || IsZeroVector(vector))
+            return null;
+
+        using (var conn = Open())
+        using (var tx = conn.BeginTransaction())
+        {
+            UpsertRow(conn, tx, new SemanticIndexRow(
+                fullPath,
+                asset.Fingerprint,
+                _provider.ModelId,
+                _provider.ProviderId,
+                _provider.Dimensions,
+                vector,
+                _provider.DescribeAsset(asset),
+                _clock()));
+            tx.Commit();
+        }
+
+        Interlocked.Increment(ref _generation);
+        return vector;
+    }
+
+    private IReadOnlyList<SemanticSearchResult> Rank(
+        float[] queryVector,
+        int limit,
+        string? folderFilter,
+        CancellationToken cancellationToken,
+        int maxCandidates,
+        string? excludePath)
+    {
+        {
             var normalizedFilter = NormalizeFolderFilter(folderFilter);
             limit = Math.Clamp(limit, 1, 500);
             var ceiling = maxCandidates > 0 ? maxCandidates : GetMaxSearchCandidates(_settings);
@@ -247,6 +327,9 @@ public sealed class SemanticSearchService : IDisposable
                     continue;
 
                 if (entry.Vector.Length != queryVector.Length)
+                    continue;
+
+                if (excludePath is not null && string.Equals(entry.SourcePath, excludePath, StringComparison.OrdinalIgnoreCase))
                     continue;
 
                 // Dependency-free early-out: bound the number of cosine products a single query
@@ -286,11 +369,6 @@ public sealed class SemanticSearchService : IDisposable
                 .ThenBy(result => result.FileName, StringComparer.OrdinalIgnoreCase)
                 .Take(limit)
                 .ToArray();
-        }
-        catch (Exception ex) when (IsRecoverableSemanticFailure(ex))
-        {
-            Log.LogWarning(ex, "Semantic search failed");
-            return [];
         }
     }
 

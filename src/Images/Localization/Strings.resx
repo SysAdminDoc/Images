@@ -2991,6 +2991,21 @@ Details written to:
   <data name="SettingsWheelNavigationOffStatus" xml:space="preserve">
     <value>The mouse wheel zooms again.</value>
   </data>
+  <data name="FindSimilarPhotos" xml:space="preserve">
+    <value>Find similar photos</value>
+  </data>
+  <data name="SemanticSearchMoreLikeThis" xml:space="preserve">
+    <value>More like this</value>
+  </data>
+  <data name="SemanticSearchSimilarSearchingFormat" xml:space="preserve">
+    <value>Looking for photos similar to {0}...</value>
+  </data>
+  <data name="SemanticSearchSimilarFoundFormat" xml:space="preserve">
+    <value>Found {0} result{1} similar to {2}.</value>
+  </data>
+  <data name="SemanticSearchSimilarUnreadable" xml:space="preserve">
+    <value>This photo couldn't be read, so there's nothing to compare it with.</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

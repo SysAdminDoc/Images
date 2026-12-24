@@ -319,6 +319,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OpenModelManagerCommand = new RelayCommand(OpenModelManager);
         OpenFaceReviewCommand = new RelayCommand(OpenFaceReview);
         OpenSemanticSearchCommand = new RelayCommand(OpenSemanticSearch);
+        FindSimilarPhotosCommand = new RelayCommand(FindSimilarPhotos, () => HasImage && !IsArchiveBook && File.Exists(CurrentPath));
         OpenSmartCollectionsCommand = new RelayCommand(OpenSmartCollections);
         OpenTagGraphCommand = new RelayCommand(OpenTagGraph);
         OpenImportInboxCommand = new RelayCommand(OpenImportInbox);
@@ -1529,6 +1530,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             new() { Name = Strings.CommandPalette_ModelManager, Category = advancedTools, Priority = 80, SearchText = "local model onnx inference ai", Command = OpenModelManagerCommand },
             new() { Name = Strings.Get("FaceReviewHeading"), Category = advancedTools, Priority = 80, SearchText = "faces people regions clusters review MWG XMP", Command = OpenFaceReviewCommand },
             new() { Name = Strings.CommandPalette_SemanticSearch, Category = advancedTools, Priority = 80, SearchText = "search ai clip text embedding find", Command = OpenSemanticSearchCommand },
+            new() { Name = Strings.FindSimilarPhotos, Category = advancedTools, Priority = 80, SearchText = "similar look alike reverse image search more like this", Command = FindSimilarPhotosCommand },
             new() { Name = Strings.CommandPalette_SmartCollections, Category = advancedTools, Priority = 80, SearchText = "saved search rules rating tag folder filter", Command = OpenSmartCollectionsCommand },
             PaletteCommand(CommandIds.TagGraph, OpenTagGraphCommand, priority: 80, category: advancedTools, searchText: "advanced tool tags relationships taxonomy sidecar"),
             PaletteCommand(CommandIds.ImportInbox, OpenImportInboxCommand, priority: 80, category: advancedTools, searchText: "advanced tool import ingest stage sidecar"),
@@ -4567,6 +4569,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand OpenModelManagerCommand { get; }
     public ICommand OpenFaceReviewCommand { get; }
     public ICommand OpenSemanticSearchCommand { get; }
+    public ICommand FindSimilarPhotosCommand { get; }
     public ICommand OpenSmartCollectionsCommand { get; }
     public ICommand OpenTagGraphCommand { get; }
     public ICommand OpenImportInboxCommand { get; }
@@ -8545,6 +8548,20 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         semanticSearch.OpenRequested += (_, args) => OpenFile(args.Path);
         semanticSearch.Show();
+    }
+
+    private void FindSimilarPhotos()
+    {
+        if (CurrentPath is not { } path || !File.Exists(path))
+            return;
+
+        var semanticSearch = new Images.SemanticSearchWindow
+        {
+            Owner = TryGetApplicationMainWindow()
+        };
+        semanticSearch.OpenRequested += (_, args) => OpenFile(args.Path);
+        semanticSearch.Show();
+        _ = semanticSearch.FindSimilarToAsync(path);
     }
 
     private void OpenSmartCollections()

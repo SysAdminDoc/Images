@@ -281,6 +281,56 @@ public partial class SemanticSearchWindow : Window
     {
         OpenResultButton.IsEnabled = SelectedResult is not null;
         RevealResultButton.IsEnabled = SelectedResult is not null;
+        MoreLikeThisButton.IsEnabled = SelectedResult is not null;
+    }
+
+    private async void MoreLikeThisButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedResult is { } result)
+            await FindSimilarToAsync(result.SourcePath);
+    }
+
+    /// <summary>Lists the indexed photos that look like <paramref name="path"/>.</summary>
+    internal async Task FindSimilarToAsync(string path)
+    {
+        var fileName = Path.GetFileName(path);
+        var folderFilter = FolderFilterTextBox.Text;
+        SetStatus(Strings.Format(nameof(Strings.SemanticSearchSimilarSearchingFormat), fileName), SearchStatus.Busy);
+        SetBusy(true);
+        IReadOnlyList<SemanticSearchResult>? matches;
+        try
+        {
+            // An unindexed photo runs the image model once, which shouldn't hold up the window.
+            matches = await Task.Run(() => _semanticSearch.SearchSimilar(path, folderFilter: folderFilter));
+        }
+        catch (Exception ex) when (IsSemanticOperationFailure(ex))
+        {
+            _results.Clear();
+            UpdateResultState();
+            SetStatus(Strings.Format(nameof(Strings.SemanticSearchOperationFailedFormat), ex.Message), SearchStatus.Error);
+            return;
+        }
+        finally
+        {
+            if (!_isClosed)
+                SetBusy(false);
+        }
+
+        if (_isClosed)
+            return;
+
+        RefreshStatus();
+        if (matches is null)
+        {
+            _results.Clear();
+            UpdateResultState();
+            SetStatus(Strings.SemanticSearchSimilarUnreadable, SearchStatus.Warning);
+            return;
+        }
+
+        ShowResults(matches);
+        if (_results.Count > 0)
+            SetStatus(Strings.Format(nameof(Strings.SemanticSearchSimilarFoundFormat), _results.Count, Plural(_results.Count), fileName), SearchStatus.Ready);
     }
 
     private void RunSearch()
@@ -487,6 +537,7 @@ public partial class SemanticSearchWindow : Window
         ResultsList.Visibility = _results.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         OpenResultButton.IsEnabled = SelectedResult is not null;
         RevealResultButton.IsEnabled = SelectedResult is not null;
+        MoreLikeThisButton.IsEnabled = SelectedResult is not null;
     }
 
     private void SetStatus(string message, SearchStatus status)
