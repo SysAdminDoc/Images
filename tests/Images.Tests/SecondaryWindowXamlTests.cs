@@ -320,8 +320,7 @@ public sealed class SecondaryWindowXamlTests
             var application = Application.Current!;
             foreach (var themeFile in ThemeFiles)
             {
-                application.Resources.MergedDictionaries.Clear();
-                application.Resources.MergedDictionaries.Add(LoadThemeDictionary(themeFile));
+                ApplyTheme(application, themeFile);
 
                 foreach (var testCase in CreateWindowContractCases())
                     AssertWindowContract(testCase);
@@ -352,8 +351,7 @@ public sealed class SecondaryWindowXamlTests
                 var application = Application.Current!;
                 foreach (var themeFile in ThemeFiles)
                 {
-                    application.Resources.MergedDictionaries.Clear();
-                    application.Resources.MergedDictionaries.Add(LoadThemeDictionary(themeFile));
+                    ApplyTheme(application, themeFile);
 
                     foreach (var testCase in CreateWindowContractCases())
                         AssertPseudoWindowContract(testCase);
@@ -429,7 +427,7 @@ public sealed class SecondaryWindowXamlTests
             [
                 Strings.ModelManagerRevealStorageAutomationName,
                 Strings.ModelManagerImportAutomationName,
-                "Validate CLIP pipeline runtime",
+                Strings.Get("AutomationModelManagerWindowValidateCLIPPipelineRuntime"),
                 Strings.ModelManagerApprovedLocalModelsAutomationName
             ]),
         new(
@@ -555,6 +553,16 @@ public sealed class SecondaryWindowXamlTests
             $"{themeFileName} {foregroundKey} contrast {contrast:0.##}:1 is below {minimumRatio:0.##}:1.");
     }
 
+    // Latte and High Contrast are overlays: the app keeps the Dark dictionary, which holds the
+    // shared styles, and merges the overlay on top (ThemeService.SetLatteOverlay).
+    private static void ApplyTheme(Application application, string themeFile)
+    {
+        application.Resources.MergedDictionaries.Clear();
+        application.Resources.MergedDictionaries.Add(LoadThemeDictionary("DarkTheme.xaml"));
+        if (themeFile != "DarkTheme.xaml")
+            application.Resources.MergedDictionaries.Add(LoadThemeDictionary(themeFile));
+    }
+
     private static ResourceDictionary LoadThemeDictionary(string themeFileName)
         => (ResourceDictionary)Application.LoadComponent(
             new Uri($"/Images;component/Themes/{themeFileName}", UriKind.Relative));
@@ -607,7 +615,7 @@ public sealed class SecondaryWindowXamlTests
                         automationName,
                         StringComparison.Ordinal));
 
-                Assert.NotNull(matchingElement);
+                Assert.True(matchingElement is not null, $"{testCase.ExpectedTitle}: no element named \"{automationName}\".");
             }
 
             var namedFocusableControls = descendants
@@ -618,7 +626,9 @@ public sealed class SecondaryWindowXamlTests
                     control.IsVisible &&
                     !string.IsNullOrWhiteSpace(AutomationProperties.GetName(control)))
                 .ToArray();
-            Assert.NotEmpty(namedFocusableControls);
+            var controls = descendants.OfType<Control>().ToArray();
+            Assert.True(namedFocusableControls.Length > 0,
+                $"{testCase.ExpectedTitle}: no named focusable control among {controls.Length} controls ({controls.Count(c => c.IsVisible)} visible, {controls.Count(c => c.IsEnabled)} enabled, {controls.Count(c => c.Focusable)} focusable).");
 
             Keyboard.Focus(namedFocusableControls[0]);
             Assert.NotNull(Keyboard.FocusedElement);
@@ -657,7 +667,7 @@ public sealed class SecondaryWindowXamlTests
                         automationName,
                         StringComparison.Ordinal));
 
-                Assert.NotNull(matchingElement);
+                Assert.True(matchingElement is not null, $"{testCase.ExpectedTitle}: no element named \"{automationName}\".");
                 var failures = FindCriticalTextFitFailures(matchingElement!).ToArray();
                 Assert.Empty(failures);
             }

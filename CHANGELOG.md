@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- The batch processor opens again. Its quality slider reported a change while the window was still loading, before the controls it updates existed, and the window failed to open.
 - Right-to-left languages now mirror every window (menus, panels, tabs and the nav rail) while the photo, its overlays and thumbnails stay the right way round. Arabic and Hebrew file names open, page and rename normally.
 - A Paranoid Mode prototype, off by default: still WebP pictures can be decoded by libwebp compiled to WebAssembly, which can't reach files, the network or anything else on the PC. It needs a locally built module and isn't part of the download yet.
 - DPX, Cineon, and EXR files with several parts or deep samples can open through OpenImageIO once its tools are staged and the setting is on. Every EXR part becomes a page, DPX and Cineon files show OpenImageIO's full header listing, and the Compare menu can measure the pixel difference to another file.

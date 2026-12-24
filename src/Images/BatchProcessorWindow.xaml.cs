@@ -143,7 +143,9 @@ public partial class BatchProcessorWindow : Window
 
     private void SettingsChanged(object sender, RoutedEventArgs e)
     {
-        if (_loadingPreset)
+        // XAML wires events before it sets properties, so the quality slider's Minimum="1"
+        // raises ValueChanged while the controls further down the window don't exist yet.
+        if (_loadingPreset || !IsInitialized)
             return;
         SyncLegacyControlsToOperations();
         PreviewSummaryText.Text = Strings.BatchSettingsChanged;
