@@ -363,6 +363,108 @@ public sealed class WpfSmokeTests : IDisposable
         CloseApp(app, window);
     }
 
+    // The manual smoke pass (V02-05), driven through UI Automation on the background desktop.
+    // Drag and drop can't be driven there (no mouse reaches that desktop), so
+    // MainWindowDropTests covers the drop handler's routing instead.
+    [Fact]
+    [Trait("Category", "BackgroundSmoke")]
+    public void CoreViewerLoop_NavigatesRenamesUndoesWatchesAndDeletes()
+    {
+        SkipUnlessBackgroundSmoke();
+        if (!File.Exists(FixtureImage))
+            throw new FileNotFoundException($"Fixture image missing: {FixtureImage}");
+
+        var folder = CreateSmokeFolder(3);
+        var (app, window) = LaunchApp(Path.Combine(folder, "smoke-1.png"));
+        var filmstrip = WaitForElement(
+            () => window.FindFirstDescendant(cf => cf.ByAutomationId("FolderFilmstrip")),
+            "folder filmstrip");
+        WaitForFilmstripCount(filmstrip, 3);
+        WaitForTitle(window, "smoke-1");
+
+        Press(window, "Previous image");
+        WaitForTitle(window, "smoke-3");
+        Press(window, "Next image");
+        WaitForTitle(window, "smoke-1");
+        Press(window, "Next image");
+        WaitForTitle(window, "smoke-2");
+
+        var stem = WaitForElement(
+            () => window.FindFirstDescendant(cf => cf.ByAutomationId("StemEditor")),
+            "file name box").AsTextBox();
+        stem.Text = "renamed";
+        // The Undo toast lasts 10 seconds and a tree search can take seconds on a loaded
+        // host, so take the button as soon as the rename shows it and check the rename then.
+        var undo = FindEnabledButton(window, "Undo");
+        Assert.True(File.Exists(Path.Combine(folder, "renamed.png")));
+        Assert.False(File.Exists(Path.Combine(folder, "smoke-2.png")));
+        Assert.Contains("renamed", window.Title, StringComparison.OrdinalIgnoreCase);
+        undo.Invoke();
+        WaitForTitle(window, "smoke-2");
+        WaitUntil(
+            () => File.Exists(Path.Combine(folder, "smoke-2.png")) && !File.Exists(Path.Combine(folder, "renamed.png")),
+            "the undone rename on disk");
+
+        // The folder watcher waits 250 ms after the last change (DirectoryNavigatorTests);
+        // the deadline here leaves room for a loaded host.
+        File.Copy(FixtureImage, Path.Combine(folder, "smoke-4.png"));
+        WaitForFilmstripCount(filmstrip, 4);
+        File.Delete(Path.Combine(folder, "smoke-4.png"));
+        WaitForFilmstripCount(filmstrip, 3);
+
+        Press(window, "Send image to Recycle Bin");
+        var confirm = WaitForElement(
+            () => app.GetAllTopLevelWindows(_automation!)
+                .Concat(window.ModalWindows)
+                .Select(w => w.FindFirstDescendant(cf => cf.ByAutomationId("ConfirmButton")))
+                .FirstOrDefault(button => button is not null),
+            "Recycle Bin confirmation");
+        confirm.AsButton().Invoke();
+        WaitUntil(() => !File.Exists(Path.Combine(folder, "smoke-2.png")), "the Recycle Bin move");
+        WaitForFilmstripCount(filmstrip, 2);
+        WaitUntil(
+            () => !window.Title.Contains("smoke-2", StringComparison.OrdinalIgnoreCase) &&
+                  window.Title.Contains("smoke-", StringComparison.OrdinalIgnoreCase),
+            "the next image after the delete");
+
+        CloseApp(app, window);
+    }
+
+    // Commands turn off while an image loads, so wait for the button before pressing it.
+    private static void Press(Window window, string name)
+        => FindEnabledButton(window, name).Invoke();
+
+    private static Button FindEnabledButton(Window window, string name)
+    {
+        Button? button = null;
+        WaitUntil(
+            () => (button = window.FindFirstDescendant(cf => cf.ByName(name).And(cf.ByControlType(ControlType.Button)))?.AsButton()) is { IsEnabled: true },
+            $"an enabled {name} button");
+        return button!;
+    }
+
+    private static void WaitForTitle(Window window, string text)
+        => WaitUntil(
+            () => window.Title.Contains(text, StringComparison.OrdinalIgnoreCase),
+            $"a title with {text} (it reads \"{window.Title}\")");
+
+    private static void WaitForFilmstripCount(AutomationElement filmstrip, int count)
+        => WaitUntil(
+            () => filmstrip.FindAllChildren(cf => cf.ByControlType(ControlType.ListItem)).Length == count,
+            $"{count} filmstrip items");
+
+    private static void WaitUntil(Func<bool> condition, string description)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (!condition())
+        {
+            if (DateTime.UtcNow >= deadline)
+                throw new TimeoutException($"Timed out waiting for {description}.");
+
+            System.Threading.Thread.Sleep(100);
+        }
+    }
+
     [Fact]
     [Trait("Category", "SmokeGate")]
     public void ViewportContextMenuIsBoundedAndKeyboardReachable()
