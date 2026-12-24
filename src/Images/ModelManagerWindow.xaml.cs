@@ -14,6 +14,7 @@ public partial class ModelManagerWindow : Window
     private readonly ModelManagerService _modelManager;
     private readonly ObservableCollection<LocalModelStatus> _models = [];
     private LocalModelManagerSnapshot? _snapshot;
+    private CancellationTokenSource? _importCts;
 
     public ModelManagerWindow()
         : this(null)
@@ -33,6 +34,7 @@ public partial class ModelManagerWindow : Window
             var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
             WindowChrome.ApplyDarkCaption(hwnd);
         };
+        Closed += (_, _) => _importCts?.Cancel();
     }
 
     private LocalModelStatus? SelectedModel => ModelsList.SelectedItem as LocalModelStatus;
@@ -43,8 +45,15 @@ public partial class ModelManagerWindow : Window
     private void ModelsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
         => RenderSelectedModel();
 
-    private void ImportButton_Click(object sender, RoutedEventArgs e)
+    private async void ImportButton_Click(object sender, RoutedEventArgs e)
     {
+        // While an import runs, this button is its Cancel.
+        if (_importCts is not null)
+        {
+            _importCts.Cancel();
+            return;
+        }
+
         var model = SelectedModel;
         if (model is null)
         {
@@ -63,15 +72,53 @@ public partial class ModelManagerWindow : Window
         if (dialog.ShowDialog(this) != true)
             return;
 
-        var result = _modelManager.ImportLocalModel(model.Definition.Id, dialog.FileName);
-        RefreshModels(result.Model?.Definition.Id ?? model.Definition.Id);
+        var modelId = model.Definition.Id;
+        var displayName = model.DisplayName;
+        var sourcePath = dialog.FileName;
+        var cts = new CancellationTokenSource();
+        _importCts = cts;
+        SetImporting(true);
+        var progress = new Progress<double>(fraction =>
+        {
+            // Progress posts can land after the import ends; only the running import may write.
+            if (ReferenceEquals(_importCts, cts))
+                SetStatus(Strings.Format(nameof(Strings.ModelImportProgressFormat), displayName, (int)(fraction * 100)), ModelStatusTone.Ready);
+        });
+        SetStatus(Strings.Format(nameof(Strings.ModelImportProgressFormat), displayName, 0), ModelStatusTone.Ready);
+
+        LocalModelImportResult result;
+        try
+        {
+            result = await Task.Run(() => _modelManager.ImportLocalModel(modelId, sourcePath, progress, cts.Token));
+        }
+        finally
+        {
+            _importCts = null;
+            cts.Dispose();
+            SetImporting(false);
+        }
+
+        if (!IsLoaded)
+            return;
+
+        RefreshModels(result.Model?.Definition.Id ?? modelId);
         SetStatus(
             result.Message,
-            result.Status == LocalModelImportStatus.Imported
-                ? ModelStatusTone.Ready
-                : result.Status == LocalModelImportStatus.HashMismatch
-                    ? ModelStatusTone.Warning
-                    : ModelStatusTone.Error);
+            result.Status switch
+            {
+                LocalModelImportStatus.Imported => ModelStatusTone.Ready,
+                LocalModelImportStatus.HashMismatch or LocalModelImportStatus.Cancelled => ModelStatusTone.Warning,
+                _ => ModelStatusTone.Error
+            });
+    }
+
+    private void SetImporting(bool importing)
+    {
+        ImportButtonText.Text = importing ? Strings.ModelManagerCancelImport : Strings.ModelManagerImportFile;
+        ModelsList.IsEnabled = !importing;
+        RefreshButton.IsEnabled = !importing;
+        ValidateButton.IsEnabled = !importing;
+        DeleteButton.IsEnabled = !importing && SelectedModel?.CanDelete == true;
     }
 
     private void DeleteButton_Click(object sender, RoutedEventArgs e)

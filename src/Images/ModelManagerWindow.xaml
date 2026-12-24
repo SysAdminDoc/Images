@@ -32,7 +32,8 @@
                 </StackPanel>
 
                 <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Button Style="{StaticResource ChromeButton}"
+                    <Button x:Name="RefreshButton"
+                            Style="{StaticResource ChromeButton}"
                             Margin="8,0,0,0"
                             Click="RefreshButton_Click"
                             AutomationProperties.Name="{x:Static loc:Strings.ModelManagerRefreshAutomationName}">
@@ -70,7 +71,7 @@
                                        FontSize="13"
                                        Margin="0,0,8,0"
                                        VerticalAlignment="Center" />
-                            <TextBlock Text="{x:Static loc:Strings.ModelManagerImportFile}" />
+                            <TextBlock x:Name="ImportButtonText" Text="{x:Static loc:Strings.ModelManagerImportFile}" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="ValidateButton"

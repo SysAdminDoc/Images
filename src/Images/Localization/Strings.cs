@@ -1667,6 +1667,9 @@ public static class Strings
     public static string ModelImportedVerifiedFormat => Get(nameof(ModelImportedVerifiedFormat));
     public static string ModelImportedVerifiedStatus => Get(nameof(ModelImportedVerifiedStatus));
     public static string ModelImportFailedFormat => Get(nameof(ModelImportFailedFormat));
+    public static string ModelImportCancelled => Get(nameof(ModelImportCancelled));
+    public static string ModelImportProgressFormat => Get(nameof(ModelImportProgressFormat));
+    public static string ModelManagerCancelImport => Get(nameof(ModelManagerCancelImport));
     public static string ModelMetadataUnreadable => Get(nameof(ModelMetadataUnreadable));
     public static string ModelMitLicense => Get(nameof(ModelMitLicense));
     public static string ModelNotImportedStatus => Get(nameof(ModelNotImportedStatus));

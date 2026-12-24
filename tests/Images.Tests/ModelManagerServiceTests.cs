@@ -124,21 +124,53 @@ public sealed class ModelManagerServiceTests
     }
 
     [Fact]
-    public void ImportLocalModel_WhenHashDiffersKeepsFileButBlocksReadiness()
+    public void ImportLocalModel_WhenHashDiffers_LeavesTheReadyModelAndManifestAlone()
+    {
+        // Replaces the old "keeps the mismatched file" test: a wrong pick must no longer replace a working model.
+        using var temp = TestDirectory.Create();
+        var good = Path.Combine(temp.Path, "good.onnx");
+        var wrong = Path.Combine(temp.Path, "wrong.onnx");
+        File.WriteAllText(good, "model-data");
+        File.WriteAllText(wrong, "different-model-data");
+        var definition = TestDefinition(expectedSha256: Sha256(good));
+        var service = CreateService(temp.Path, definition);
+        var installed = service.ImportLocalModel(definition.Id, good).Model!.InstalledPath!;
+        var manifestPath = Path.Combine(temp.Path, "test", definition.Id, "model-manifest.json");
+        var manifestBefore = File.ReadAllBytes(manifestPath);
+
+        var result = service.ImportLocalModel(definition.Id, wrong);
+
+        Assert.Equal(LocalModelImportStatus.HashMismatch, result.Status);
+        Assert.Contains(Sha256(good), result.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(Sha256(wrong), result.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.True(result.Model!.IsReady);
+        Assert.Equal("model-data", File.ReadAllText(installed));
+        Assert.Equal(manifestBefore, File.ReadAllBytes(manifestPath));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(installed)!, ".import-*"));
+    }
+
+    [Fact]
+    public void ImportLocalModel_CancelDuringCopy_KeepsTheModelAndLeavesNoTempFile()
     {
         using var temp = TestDirectory.Create();
         var source = Path.Combine(temp.Path, "source.onnx");
-        File.WriteAllText(source, "different-model-data");
-        var definition = TestDefinition(expectedSha256: new string('a', 64));
+        File.WriteAllText(source, "model-data");
+        var definition = TestDefinition(expectedSha256: Sha256(source));
         var service = CreateService(temp.Path, definition);
+        var installed = service.ImportLocalModel(definition.Id, source).Model!.InstalledPath!;
+        using var cts = new CancellationTokenSource();
 
-        var result = service.ImportLocalModel(definition.Id, source);
+        var result = service.ImportLocalModel(definition.Id, source, new CancelOnReport(cts), cts.Token);
 
-        Assert.Equal(LocalModelImportStatus.HashMismatch, result.Status);
-        Assert.NotNull(result.Model);
-        Assert.False(result.Model.IsReady);
-        Assert.Equal(LocalModelAvailability.HashMismatch, result.Model.Availability);
-        Assert.True(File.Exists(result.Model.InstalledPath));
+        Assert.Equal(LocalModelImportStatus.Cancelled, result.Status);
+        Assert.True(result.Model!.IsReady);
+        Assert.Equal("model-data", File.ReadAllText(installed));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(installed)!, ".import-*"));
+    }
+
+    private sealed class CancelOnReport(CancellationTokenSource cts) : IProgress<double>
+    {
+        public void Report(double value) => cts.Cancel();
     }
 
     [Fact]

@@ -24,7 +24,8 @@ public enum LocalModelImportStatus
     UnknownModel,
     SourceMissing,
     StorageUnavailable,
-    Failed
+    Failed,
+    Cancelled
 }
 
 public sealed record LocalModelDefinition(
@@ -328,7 +329,16 @@ public sealed class ModelManagerService
         return new LocalModelManagerSnapshot(root, runtime, models);
     }
 
-    public LocalModelImportResult ImportLocalModel(string modelId, string sourcePath)
+    /// <summary>
+    /// Copies <paramref name="sourcePath"/> next to the installed model while hashing it, and
+    /// swaps it in with one move only when the hash matches. A mismatch, a cancel or an IO error
+    /// leaves the installed model and its manifest as they were.
+    /// </summary>
+    public LocalModelImportResult ImportLocalModel(
+        string modelId,
+        string sourcePath,
+        IProgress<double>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         var definition = _definitions.FirstOrDefault(item => item.Id.Equals(modelId, StringComparison.OrdinalIgnoreCase));
         if (definition is null)
@@ -356,53 +366,58 @@ public sealed class ModelManagerService
                 Strings.ModelManagerStorageNotAvailable);
         }
 
+        string? temp = null;
         try
         {
             var directory = ModelDirectory(root, definition);
             Directory.CreateDirectory(directory);
             var destination = Path.Combine(directory, definition.FileName);
-            var temp = Path.Combine(directory, ".import-" + Guid.NewGuid().ToString("N") + ".tmp");
+            if (!SamePath(sourcePath, destination))
+                temp = Path.Combine(directory, ".import-" + Guid.NewGuid().ToString("N") + ".tmp");
 
-            try
+            // The bytes that are hashed are the bytes that get installed.
+            var sha256 = CopyAndHash(sourcePath, temp, progress, cancellationToken);
+            if (!sha256.Equals(definition.ExpectedSha256, StringComparison.OrdinalIgnoreCase))
             {
-                if (!SamePath(sourcePath, destination))
-                {
-                    File.Copy(sourcePath, temp, overwrite: false);
-                    if (File.Exists(destination))
-                        File.Delete(destination);
-                    File.Move(temp, destination);
-                }
-
-                var sha256 = ComputeSha256(destination);
-                var info = new FileInfo(destination);
-                var modifiedUtc = ToOffset(info.LastWriteTimeUtc);
-                var availability = sha256.Equals(definition.ExpectedSha256, StringComparison.OrdinalIgnoreCase)
-                    ? LocalModelAvailability.Ready
-                    : LocalModelAvailability.HashMismatch;
-                WriteManifest(directory, new LocalModelManifest(
-                    definition.Id,
-                    definition.FileName,
-                    destination,
-                    sha256,
-                    info.Length,
-                    _clock(),
-                    availability,
-                    modifiedUtc));
-
-                var status = InspectModel(root, definition);
                 return new LocalModelImportResult(
-                    availability == LocalModelAvailability.Ready
-                        ? LocalModelImportStatus.Imported
-                        : LocalModelImportStatus.HashMismatch,
-                    status,
-                    availability == LocalModelAvailability.Ready
-                        ? Strings.Format(nameof(Strings.ModelImportedVerifiedFormat), definition.DisplayName)
-                        : Strings.Format(nameof(Strings.ModelImportedHashMismatchFormat), definition.DisplayName));
+                    LocalModelImportStatus.HashMismatch,
+                    InspectModel(root, definition),
+                    Strings.Format(
+                        nameof(Strings.ModelImportedHashMismatchFormat),
+                        definition.DisplayName,
+                        definition.ExpectedSha256.ToLowerInvariant(),
+                        sha256));
             }
-            finally
+
+            cancellationToken.ThrowIfCancellationRequested();
+            if (temp is not null)
             {
-                TryDelete(temp);
+                File.Move(temp, destination, overwrite: true);
+                temp = null;
             }
+
+            var info = new FileInfo(destination);
+            WriteManifest(directory, new LocalModelManifest(
+                definition.Id,
+                definition.FileName,
+                destination,
+                sha256,
+                info.Length,
+                _clock(),
+                LocalModelAvailability.Ready,
+                ToOffset(info.LastWriteTimeUtc)));
+
+            return new LocalModelImportResult(
+                LocalModelImportStatus.Imported,
+                InspectModel(root, definition),
+                Strings.Format(nameof(Strings.ModelImportedVerifiedFormat), definition.DisplayName));
+        }
+        catch (OperationCanceledException)
+        {
+            return new LocalModelImportResult(
+                LocalModelImportStatus.Cancelled,
+                InspectModel(root, definition),
+                Strings.ModelImportCancelled);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
         {
@@ -411,6 +426,49 @@ public sealed class ModelManagerService
                 InspectModel(root, definition),
                 Strings.Format(nameof(Strings.ModelImportFailedFormat), ex.Message));
         }
+        finally
+        {
+            if (temp is not null)
+                TryDelete(temp);
+        }
+    }
+
+    private static string CopyAndHash(
+        string sourcePath,
+        string? destinationPath,
+        IProgress<double>? progress,
+        CancellationToken cancellationToken)
+    {
+        const int BufferSize = 1 << 20;
+        using var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, BufferSize, FileOptions.SequentialScan);
+        using var target = destinationPath is null
+            ? null
+            : new FileStream(destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, BufferSize);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[BufferSize];
+        var total = Math.Max(1L, source.Length);
+        long done = 0;
+        var lastPercent = -1;
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var read = source.Read(buffer, 0, buffer.Length);
+            if (read == 0)
+                break;
+
+            target?.Write(buffer, 0, read);
+            hash.AppendData(buffer, 0, read);
+            done += read;
+            var percent = (int)(done * 100 / total);
+            if (percent != lastPercent)
+            {
+                lastPercent = percent;
+                progress?.Report(Math.Min(1d, done / (double)total));
+            }
+        }
+
+        target?.Flush(flushToDisk: true);
+        return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
     }
 
     public bool DeleteLocalModel(string modelId, out string message)

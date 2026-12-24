@@ -6219,7 +6219,7 @@ Details written to:
     <value>Download manually from the approved source, then import the local ONNX file.</value>
   </data>
   <data name="ModelImportedHashMismatchFormat" xml:space="preserve">
-    <value>{0} was copied but its SHA-256 does not match the approved model.</value>
+    <value>{0} wasn't imported because its SHA-256 doesn't match the approved model. Expected {1}, got {2}. The model you had is unchanged.</value>
   </data>
   <data name="ModelImportedHashMismatchStatus" xml:space="preserve">
     <value>Imported file does not match the approved SHA-256.</value>
@@ -6232,6 +6232,15 @@ Details written to:
   </data>
   <data name="ModelImportFailedFormat" xml:space="preserve">
     <value>Model import failed: {0}</value>
+  </data>
+  <data name="ModelImportCancelled" xml:space="preserve">
+    <value>Import canceled. The model you had is unchanged.</value>
+  </data>
+  <data name="ModelImportProgressFormat" xml:space="preserve">
+    <value>Copying and checking {0}: {1}%</value>
+  </data>
+  <data name="ModelManagerCancelImport" xml:space="preserve">
+    <value>Cancel import</value>
   </data>
   <data name="ModelMetadataUnreadable" xml:space="preserve">
     <value>Local model metadata could not be read.</value>
