@@ -425,16 +425,17 @@ public sealed class ZoomPanImageTests
         {
             var loaded = LoadEdgeDrawing();
             var control = new ZoomPanImage { Source = loaded.Image, Drawing = loaded.Drawing };
-            Arrange(control, 400, 300);
-            WaitForRedraw(control, 400);
+            Arrange(control, 200, 150);
+            WaitForRedraw(control, 200);
 
-            // 40 pixels in a 400 pixel wide view.
+            // The redraw counts device pixels: 10 percent of a 200 pixel view stays at or
+            // under the 40 pixel source up to 200 percent DPI (400 pixels failed at 125).
             control.SetViewState(new ZoomPanViewState(0.1, 0, 0));
             Assert.Null(control.RedrawnImage);
             Assert.True(control.IsSkiaStaticRendererActive);
 
             control.SetViewState(new ZoomPanViewState(1, 0, 0));
-            WaitForRedraw(control, 400);
+            WaitForRedraw(control, 200);
 
             control.Source = MakeBitmap();
             Assert.Null(control.RedrawnImage);
