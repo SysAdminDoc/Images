@@ -15,6 +15,9 @@ public sealed class SmartCollectionItem : ObservableObject
     public string Name { get => _name; internal set => Set(ref _name, value); }
 
     public string Summary { get => _summary; internal set => Set(ref _summary, value); }
+
+    /// <summary>Screenshots, Receipts and Documents: shown and opened, never edited or deleted.</summary>
+    public bool IsBuiltIn { get; init; }
 }
 
 /// <summary>One rule in the editor. The value is stored as soon as it changes.</summary>
@@ -104,7 +107,7 @@ public sealed class SmartCollectionsViewModel : ObservableObject
         _pickFolder = pickFolder;
 
         NewCommand = new RelayCommand(Create, () => IsIdle);
-        DeleteCommand = new RelayCommand(Delete, () => IsIdle && HasSelection);
+        DeleteCommand = new RelayCommand(Delete, () => IsIdle && IsSelectedEditable);
         UndoDeleteCommand = new RelayCommand(UndoDelete, () => IsIdle && CanUndoDelete);
         AddFolderCommand = new RelayCommand(row => AddFolder(row as SmartRuleRow), _ => IsIdle);
         ClearRuleCommand = new RelayCommand(row => ClearRule(row as SmartRuleRow), _ => IsIdle);
@@ -113,8 +116,10 @@ public sealed class SmartCollectionsViewModel : ObservableObject
 
         foreach (var collection in service.Collections)
             Collections.Add(ToItem(collection));
+        foreach (var collection in service.BuiltInCollections)
+            Collections.Add(ToItem(collection, isBuiltIn: true));
 
-        Selected = Collections.FirstOrDefault();
+        Selected = Collections.FirstOrDefault(item => !item.IsBuiltIn);
         SetStatus(Strings.SmartCollectionsReady);
     }
 
@@ -138,12 +143,15 @@ public sealed class SmartCollectionsViewModel : ObservableObject
             _criteria = value is null ? new SmartCollectionCriteria() : Find(value.Name)?.Criteria ?? new SmartCollectionCriteria();
             Rules = value is null ? [] : _fields.Select(rule => new SmartRuleRow(rule, _criteria, SaveRule)).ToArray();
             Raise(nameof(HasSelection));
+            Raise(nameof(IsSelectedEditable));
             Raise(nameof(Name));
             CommandManager.InvalidateRequerySuggested();
         }
     }
 
     public bool HasSelection => _selected is not null;
+
+    public bool IsSelectedEditable => _selected is { IsBuiltIn: false };
 
     public string Name
     {
@@ -190,8 +198,10 @@ public sealed class SmartCollectionsViewModel : ObservableObject
     {
         if (!_service.Add(collection.Name, collection.Criteria)) return;
 
+        // Your own collections stay above the built-in ones.
         var item = ToItem(collection);
-        Collections.Add(item);
+        var firstBuiltIn = Collections.TakeWhile(existing => !existing.IsBuiltIn).Count();
+        Collections.Insert(firstBuiltIn, item);
         Selected = item;
         ReportSaved(Strings.Format(statusFormat, collection.Name));
     }
@@ -199,7 +209,7 @@ public sealed class SmartCollectionsViewModel : ObservableObject
     private void Rename(string? value)
     {
         var name = value?.Trim() ?? "";
-        if (_selected is not { } item || name == item.Name) return;
+        if (_selected is not { IsBuiltIn: false } item || name == item.Name) return;
 
         if (name.Length == 0)
         {
@@ -219,7 +229,7 @@ public sealed class SmartCollectionsViewModel : ObservableObject
 
     private void SaveRule(SmartRuleRow row)
     {
-        if (_selected is not { } item) return;
+        if (_selected is not { IsBuiltIn: false } item) return;
 
         _criteria = row.WriteTo(_criteria);
         _service.Update(item.Name, item.Name, _criteria);
@@ -229,12 +239,13 @@ public sealed class SmartCollectionsViewModel : ObservableObject
 
     private void Delete()
     {
-        if (_selected is not { } item) return;
+        if (_selected is not { IsBuiltIn: false } item) return;
 
         _deleted = Find(item.Name);
         var index = Collections.IndexOf(item);
         _service.Remove(item.Name);
-        Selected = Collections.ElementAtOrDefault(index + 1) ?? Collections.ElementAtOrDefault(index - 1);
+        var neighbours = new[] { Collections.ElementAtOrDefault(index + 1), Collections.ElementAtOrDefault(index - 1) };
+        Selected = neighbours.FirstOrDefault(next => next is { IsBuiltIn: false }) ?? neighbours.FirstOrDefault(next => next is not null);
         Collections.Remove(item);
         Raise(nameof(CanUndoDelete));
         ReportSaved(Strings.Format(nameof(Strings.SmartCollectionsDeletedFormat), item.Name));
@@ -331,7 +342,8 @@ public sealed class SmartCollectionsViewModel : ObservableObject
     }
 
     private SmartCollectionDefinition? Find(string name)
-        => _service.Collections.FirstOrDefault(collection => collection.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        => _service.Collections.Concat(_service.BuiltInCollections)
+            .FirstOrDefault(collection => collection.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     private string FreeName(string name)
     {
@@ -341,8 +353,8 @@ public sealed class SmartCollectionsViewModel : ObservableObject
         return candidate;
     }
 
-    private SmartCollectionItem ToItem(SmartCollectionDefinition collection)
-        => new() { Name = collection.Name, Summary = SmartCollectionRules.Describe(collection.Criteria, _fields) };
+    private SmartCollectionItem ToItem(SmartCollectionDefinition collection, bool isBuiltIn = false)
+        => new() { Name = collection.Name, Summary = SmartCollectionRules.Describe(collection.Criteria, _fields), IsBuiltIn = isBuiltIn };
 
     private void ReportSaved(string message)
     {

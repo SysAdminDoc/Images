@@ -29,6 +29,9 @@ public sealed record AssetSmartFilterItem(
 
     public string? CameraMake { get; init; }
 
+    /// <summary>"screenshot", "receipt", "document" or null (V40-41).</summary>
+    public string? ContentKind { get; init; }
+
     public string? CameraModel { get; init; }
 
     public string? LensModel { get; init; }
@@ -64,7 +67,8 @@ public static class AssetSmartFilterService
         bool readPalette = true,
         bool findDuplicates = true,
         IProgress<int>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IReadOnlyDictionary<string, CatalogContentKindState>? contentKinds = null)
     {
         ArgumentNullException.ThrowIfNull(paths);
 
@@ -88,7 +92,7 @@ public static class AssetSmartFilterService
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 progress?.Report(index + 1);
-                return BuildItem(snapshot, duplicatePaths.Contains(snapshot.Path), timestamp, readPalette);
+                return BuildItem(snapshot, duplicatePaths.Contains(snapshot.Path), timestamp, readPalette, contentKinds);
             })
             .ToList();
     }
@@ -141,10 +145,17 @@ public static class AssetSmartFilterService
         FileSnapshot snapshot,
         bool isDuplicate,
         DateTimeOffset now,
-        bool readPalette)
+        bool readPalette,
+        IReadOnlyDictionary<string, CatalogContentKindState>? contentKinds = null)
     {
         var signals = TryReadImageSignals(snapshot.Path, readPalette);
         var sidecar = ReadSidecarFacts(snapshot.Path);
+        // The catalog's guess wins, a cleared one included; a file it hasn't seen can still be a screenshot.
+        var contentKind = contentKinds is not null && contentKinds.TryGetValue(snapshot.Path, out var known)
+            ? known.Kind
+            : signals.Width is { } width && signals.Height is { } height
+                ? ContentKindClassifier.Classify(snapshot.Path, width, height, FormatForExtension(snapshot.Extension), signals.Exif.CameraMake is not null, palette: null, readText: null)
+                : null;
 
         return new AssetSmartFilterItem(
             snapshot.Path,
@@ -171,7 +182,8 @@ public static class AssetSmartFilterService
             Latitude = signals.Exif.Latitude,
             Longitude = signals.Exif.Longitude,
             ColorLabel = sidecar.Label,
-            FaceCount = sidecar.FaceCount
+            FaceCount = sidecar.FaceCount,
+            ContentKind = contentKind
         };
     }
 

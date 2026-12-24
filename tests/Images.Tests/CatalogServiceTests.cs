@@ -119,7 +119,7 @@ public sealed class CatalogServiceTests
 
         var service = new CatalogService(dbPath);
         Assert.True(service.IsAvailable);
-        Assert.Equal(5, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(6, ReadInt(dbPath, "PRAGMA user_version;"));
 
         // A file that can't be read keeps its place in line.
         CatalogRebuildResult locked;
@@ -331,8 +331,8 @@ public sealed class CatalogServiceTests
         var service = new CatalogService(dbPath);
 
         Assert.True(service.IsAvailable);
-        Assert.Equal(5, ReadInt(dbPath, "PRAGMA user_version;"));
-        Assert.Equal(5, ReadInt(dbPath, "SELECT schema_version FROM catalog_schema_canary WHERE id = 1;"));
+        Assert.Equal(6, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(6, ReadInt(dbPath, "SELECT schema_version FROM catalog_schema_canary WHERE id = 1;"));
         Assert.Equal(1, ReadInt(dbPath, "SELECT COUNT(*) FROM pragma_table_info('catalog_assets') WHERE name = 'perceptual_hash';"));
         var backupPath = dbPath + ".bak.v0-1";
         Assert.True(File.Exists(backupPath));
@@ -514,6 +514,44 @@ public sealed class CatalogServiceTests
         Assert.Equal(5, stored.Rating);
         Assert.Equal(photo + ".xmp", stored.SidecarPath);
         Assert.False(service.RefreshSidecar(Path.Combine(temp.Path, "never-scanned.png")));
+    }
+
+    [Fact]
+    public void Rebuild_SortsScreenshotsAndPaperAndKeepsAClearedGuessCleared()
+    {
+        using var temp = TestDirectory.Create();
+        var screenshot = WriteImage(temp.Path, "Screenshot 2026-12-24 101500.png", 40, 30);
+        var photo = WriteImage(temp.Path, "beach.png", 40, 30);
+        var receipt = WritePaper(temp.Path, "IMG_0001.jpg", 300, 700);
+        var ocr = new List<string>();
+        var service = new CatalogService(Path.Combine(temp.Path, "catalog.db"), path =>
+        {
+            ocr.Add(Path.GetFileName(path));
+            return new OcrTextStats(Words: 30, Lines: 12, PriceLines: 6);
+        });
+
+        service.Rebuild([temp.Path]);
+
+        Assert.Equal(ContentKinds.Screenshot, service.GetContentKind(screenshot));
+        Assert.Equal(ContentKinds.Receipt, service.GetContentKind(receipt));
+        Assert.Null(service.GetContentKind(photo));
+        Assert.Equal(["IMG_0001.jpg"], ocr); // the red photo never goes to OCR
+
+        Assert.True(service.ClearContentKind(receipt));
+        WritePaper(temp.Path, "IMG_0001.jpg", 320, 700); // a changed file is read again
+        service.Rebuild([temp.Path]);
+
+        Assert.Null(service.GetContentKind(receipt));
+        Assert.True(service.GetContentKindStates()[Path.GetFullPath(receipt)].Cleared);
+        Assert.Equal(ContentKinds.Screenshot, service.GetContentKind(screenshot));
+    }
+
+    private static string WritePaper(string folder, string name, uint width, uint height)
+    {
+        var path = Path.Combine(folder, name);
+        using var image = new MagickImage(MagickColors.White, width, height) { Format = MagickFormat.Jpeg };
+        image.Write(path);
+        return path;
     }
 
     private static string WriteImage(string folder, string name, uint width, uint height)

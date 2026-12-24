@@ -184,7 +184,8 @@
                 <Grid>
                     <ScrollViewer VerticalScrollBarVisibility="Auto"
                                   Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
-                        <StackPanel Margin="0,0,12,0">
+                        <StackPanel Margin="0,0,12,0"
+                                    IsEnabled="{Binding IsSelectedEditable}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="170" />

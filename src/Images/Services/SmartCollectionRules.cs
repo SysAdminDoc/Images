@@ -173,6 +173,18 @@ public static class SmartCollectionRules
                 (criteria, value) => criteria with { MaxFaces = ParseCount(value) })
             {
                 Hint = Strings.SmartRuleFacesHint
+            },
+            new("kind", Strings.SmartRuleKind, SmartRuleInput.Choice,
+                criteria => criteria.ContentKind ?? "",
+                (criteria, value) => criteria with { ContentKind = NullIfEmpty(value) })
+            {
+                Choices =
+                [
+                    Any(),
+                    new(ContentKinds.Screenshot, Strings.SmartRuleKindScreenshots),
+                    new(ContentKinds.Receipt, Strings.SmartRuleKindReceipts),
+                    new(ContentKinds.Document, Strings.SmartRuleKindDocuments)
+                ]
             }
         ];
     }

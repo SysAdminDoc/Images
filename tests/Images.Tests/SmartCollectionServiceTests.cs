@@ -1,5 +1,6 @@
 using System.IO;
 using ImageMagick;
+using Images.Localization;
 using Images.Services;
 
 namespace Images.Tests;
@@ -372,6 +373,27 @@ public sealed class SmartCollectionServiceTests
         Assert.Equal(3, matches.SearchedCount);
         Assert.Equal([Path.Combine(temp.Path, "gone")], matches.UnreadFolders);
         Assert.Empty(service.Find("No such collection", [temp.Path]).Paths);
+    }
+
+    [Fact]
+    public void Find_BuiltInScreenshotsUsesTheCatalogAndLeavesClearedGuessesOut()
+    {
+        using var temp = TestDirectory.Create();
+        var named = WriteImage(temp.Path, "Screenshot_20261224-101500.png", 40, 20);
+        var sorted = WriteImage(temp.Path, "capture.png", 40, 20);
+        var cleared = WriteImage(temp.Path, "Screenshot 2026-12-24.png", 40, 20);
+        WriteImage(temp.Path, "beach.png", 40, 20);
+        var service = new SmartCollectionService(Path.Combine(temp.Path, "c.json"))
+        {
+            ContentKindSource = () => new Dictionary<string, CatalogContentKindState>(StringComparer.OrdinalIgnoreCase)
+            {
+                [sorted] = new(ContentKinds.Screenshot, Cleared: false),
+                [cleared] = new(null, Cleared: true),
+            }
+        };
+
+        Assert.True(service.IsBuiltIn(Strings.SmartRuleKindScreenshots));
+        Assert.Equal([sorted, named], service.Find(Strings.SmartRuleKindScreenshots, [temp.Path]).Paths);
     }
 
     [Fact]

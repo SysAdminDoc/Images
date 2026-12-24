@@ -30,6 +30,9 @@ public sealed record CatalogAssetRecord(
 {
     public string FileName => Path.GetFileName(SourcePath);
     public string Folder => Path.GetDirectoryName(SourcePath) ?? "";
+
+    /// <summary>"screenshot", "receipt", "document" or null (V40-41).</summary>
+    public string? ContentKind { get; init; }
     public string DimensionsText => Width > 0 && Height > 0 ? $"{Width} x {Height}" : "Unknown";
 
     /// <summary>Geo/time/camera EXIF facts, never null in practice (defaults to Empty).</summary>
@@ -63,7 +66,7 @@ public sealed record CatalogAssetPage(
 
 public sealed class CatalogService
 {
-    private const int CurrentSchemaVersion = 5;
+    private const int CurrentSchemaVersion = 6;
     private const int SchemaCanaryId = 1;
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(CatalogService));
     private readonly string? _dbPath;
@@ -71,6 +74,7 @@ public sealed class CatalogService
     private readonly bool _isAvailable;
     private readonly Func<string, CatalogSidecarFileSummary> _readSidecarFileSummary;
     private readonly Func<string, CancellationToken, string> _computeSha256;
+    private readonly Func<string, OcrTextStats?> _readTextStats;
 
     public static event EventHandler<string>? RootRegistryChanged;
 
@@ -84,13 +88,21 @@ public sealed class CatalogService
     {
     }
 
+    /// <param name="readTextStats">OCR for the receipt and document guess; tests pass their own.</param>
+    internal CatalogService(string? dbPath, Func<string, OcrTextStats?> readTextStats)
+        : this(dbPath, ReadSidecarFileSummary, ComputeSha256, readTextStats)
+    {
+    }
+
     internal CatalogService(
         string? dbPath,
         Func<string, CatalogSidecarFileSummary> readSidecarFileSummary,
-        Func<string, CancellationToken, string> computeSha256)
+        Func<string, CancellationToken, string> computeSha256,
+        Func<string, OcrTextStats?>? readTextStats = null)
     {
         _readSidecarFileSummary = readSidecarFileSummary ?? throw new ArgumentNullException(nameof(readSidecarFileSummary));
         _computeSha256 = computeSha256 ?? throw new ArgumentNullException(nameof(computeSha256));
+        _readTextStats = readTextStats ?? ContentKindClassifier.ReadTextStats;
 
         if (string.IsNullOrWhiteSpace(dbPath))
         {
@@ -212,6 +224,8 @@ public sealed class CatalogService
             EnsureRoot(conn, tx, root);
         tx.Commit();
 
+        SortUnsortedContentKinds(conn, cancellationToken);
+
         var allAssets = LoadAllAssets(conn);
 
         return new CatalogRebuildResult(_dbPath, normalizedRoots, allAssets, failed, scannedUtc)
@@ -221,6 +235,101 @@ public sealed class CatalogService
             RemovedCount = removed,
             OfflineRoots = offlineRoots
         };
+    }
+
+    // Files catalogued before version 6, or added by a path that doesn't classify, get sorted
+    // once from what the catalog already holds; only paper-colored pictures are opened for OCR.
+    private void SortUnsortedContentKinds(SqliteConnection conn, CancellationToken cancellationToken)
+    {
+        var pending = new List<(string Path, int Width, int Height, string Format, bool HasCamera, string? Palette)>();
+        using (var read = conn.CreateCommand())
+        {
+            read.CommandText = "SELECT source_path, width, height, format, camera_make, palette FROM catalog_assets WHERE content_kind_state = 0;";
+            using var reader = read.ExecuteReader();
+            while (reader.Read())
+            {
+                pending.Add((reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetString(3),
+                    !reader.IsDBNull(4), reader.IsDBNull(5) ? null : reader.GetString(5)));
+            }
+        }
+
+        foreach (var file in pending)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var kind = ContentKindClassifier.Classify(file.Path, file.Width, file.Height, file.Format, file.HasCamera, file.Palette,
+                File.Exists(file.Path) ? () => _readTextStats(file.Path) : null);
+            using var write = conn.CreateCommand();
+            write.CommandText = "UPDATE catalog_assets SET content_kind = $kind, content_kind_state = 1 WHERE source_path = $path AND content_kind_state = 0;";
+            write.Parameters.AddWithValue("$kind", kind is null ? DBNull.Value : kind);
+            write.Parameters.AddWithValue("$path", file.Path);
+            write.ExecuteNonQuery();
+        }
+    }
+
+    /// <summary>The screenshot, receipt or document guess for a catalogued file, or null.</summary>
+    public string? GetContentKind(string path)
+    {
+        if (!_isAvailable || string.IsNullOrWhiteSpace(path))
+            return null;
+
+        try
+        {
+            using var conn = Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT content_kind FROM catalog_assets WHERE source_path = $path AND content_kind_state = 1 LIMIT 1;";
+            cmd.Parameters.AddWithValue("$path", Path.GetFullPath(path));
+            return cmd.ExecuteScalar() as string;
+        }
+        catch (Exception ex) when (ex is SqliteException or IOException or ArgumentException)
+        {
+            Log.LogDebug(ex, "Could not read the content kind of {Path}", path);
+            return null;
+        }
+    }
+
+    /// <summary>Every sorted file's kind, cleared guesses included so they stay out of the albums.</summary>
+    public IReadOnlyDictionary<string, CatalogContentKindState> GetContentKindStates()
+    {
+        var states = new Dictionary<string, CatalogContentKindState>(StringComparer.OrdinalIgnoreCase);
+        if (!_isAvailable)
+            return states;
+
+        try
+        {
+            using var conn = Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT source_path, content_kind, content_kind_state FROM catalog_assets WHERE content_kind_state <> 0;";
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+                states[reader.GetString(0)] = new CatalogContentKindState(reader.IsDBNull(1) ? null : reader.GetString(1), reader.GetInt32(2) == 2);
+        }
+        catch (Exception ex) when (ex is SqliteException or IOException)
+        {
+            Log.LogDebug(ex, "Could not read catalog content kinds");
+        }
+
+        return states;
+    }
+
+    /// <summary>Takes a file out of its screenshot, receipt or document album for good.</summary>
+    public bool ClearContentKind(string path)
+    {
+        if (!_isAvailable || string.IsNullOrWhiteSpace(path))
+            return false;
+
+        try
+        {
+            using var conn = Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "UPDATE catalog_assets SET content_kind = NULL, content_kind_state = 2 WHERE source_path = $path;";
+            cmd.Parameters.AddWithValue("$path", Path.GetFullPath(path));
+            return cmd.ExecuteNonQuery() > 0;
+        }
+        catch (Exception ex) when (ex is SqliteException or IOException or ArgumentException)
+        {
+            Log.LogWarning(ex, "Could not clear the content kind of {Path}", path);
+            return false;
+        }
     }
 
     public IReadOnlyList<CatalogRootRecord> GetRoots()
@@ -967,6 +1076,12 @@ public sealed class CatalogService
             return;
         }
 
+        if (fromVersion == 5 && toVersion == 6)
+        {
+            Migrate_5_to_6(conn, tx);
+            return;
+        }
+
         throw new InvalidOperationException($"No catalog migration exists for v{fromVersion} to v{toVersion}.");
     }
 
@@ -1007,6 +1122,25 @@ public sealed class CatalogService
             ALTER TABLE catalog_assets ADD COLUMN perceptual_hash BLOB NULL;
             ALTER TABLE catalog_assets ADD COLUMN perceptual_hash_state INTEGER NOT NULL DEFAULT 0;
             """;
+        cmd.ExecuteNonQuery();
+    }
+
+    // V40-41: content_kind_state is 0 until a file has been sorted, 1 after, and 2 once someone
+    // has cleared a wrong guess, which keeps it cleared through later scans.
+    private static void Migrate_5_to_6(SqliteConnection conn, SqliteTransaction tx)
+    {
+        // A catalog whose version number was set back by hand already has the columns.
+        using var check = conn.CreateCommand();
+        check.Transaction = tx;
+        check.CommandText = "SELECT COUNT(*) FROM pragma_table_info('catalog_assets') WHERE name = 'content_kind';";
+        var hasColumns = Convert.ToInt32(check.ExecuteScalar(), CultureInfo.InvariantCulture) > 0;
+
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = (hasColumns ? "" : """
+            ALTER TABLE catalog_assets ADD COLUMN content_kind TEXT NULL;
+            ALTER TABLE catalog_assets ADD COLUMN content_kind_state INTEGER NOT NULL DEFAULT 0;
+            """) + "CREATE INDEX IF NOT EXISTS ix_catalog_assets_content_kind ON catalog_assets(content_kind);";
         cmd.ExecuteNonQuery();
     }
 
@@ -1322,6 +1456,10 @@ public sealed class CatalogService
 
         var palette = image is null ? null : TryExtractPalette(info.FullName);
         var exif = CatalogExifExtractor.Extract(image);
+        var format = Path.GetExtension(info.Name).TrimStart('.').ToUpperInvariant();
+        var contentKind = image is null
+            ? null
+            : ContentKindClassifier.Classify(info.FullName, width, height, format, exif.CameraMake is not null, palette, () => _readTextStats(info.FullName));
         Span<double> luminance = stackalloc double[PerceptualHashService.SampleCount];
         var perceptualHash = image is null
             ? null
@@ -1335,7 +1473,7 @@ public sealed class CatalogService
             ToOffset(info.LastWriteTimeUtc),
             width,
             height,
-            Path.GetExtension(info.Name).TrimStart('.').ToUpperInvariant(),
+            format,
             heldType ?? image!.Format.ToString(),
             sidecar.Rating,
             sidecar.Tags,
@@ -1344,7 +1482,10 @@ public sealed class CatalogService
             scannedUtc,
             palette,
             exif,
-            perceptualHash);
+            perceptualHash)
+        {
+            ContentKind = contentKind
+        };
     }
 
     // Scans run on their own at startup and on folder changes, so a document is listed by name,
@@ -1550,12 +1691,14 @@ public sealed class CatalogService
             INSERT INTO catalog_assets (
                 source_path, fingerprint, size_bytes, created_utc, modified_utc,
                 width, height, format, codec, rating, sidecar_path, sidecar_modified_utc, scanned_utc, palette,
-                gps_lat, gps_lon, captured_utc, camera_make, camera_model, lens_model, iso, focal_length, f_number, exposure_seconds, perceptual_hash, perceptual_hash_state
+                gps_lat, gps_lon, captured_utc, camera_make, camera_model, lens_model, iso, focal_length, f_number, exposure_seconds, perceptual_hash, perceptual_hash_state,
+                content_kind, content_kind_state
             )
             VALUES (
                 $path, $fingerprint, $size, $created, $modified,
                 $width, $height, $format, $codec, $rating, $sidecar, $sidecarModified, $scanned, $palette,
-                $gpsLat, $gpsLon, $captured, $cameraMake, $cameraModel, $lensModel, $iso, $focalLength, $fNumber, $exposureSeconds, $perceptualHash, 1
+                $gpsLat, $gpsLon, $captured, $cameraMake, $cameraModel, $lensModel, $iso, $focalLength, $fNumber, $exposureSeconds, $perceptualHash, 1,
+                $contentKind, 1
             )
             ON CONFLICT(source_path) DO UPDATE SET
                 fingerprint = excluded.fingerprint,
@@ -1582,7 +1725,9 @@ public sealed class CatalogService
                 f_number = excluded.f_number,
                 exposure_seconds = excluded.exposure_seconds,
                 perceptual_hash = excluded.perceptual_hash,
-                perceptual_hash_state = excluded.perceptual_hash_state;
+                perceptual_hash_state = excluded.perceptual_hash_state,
+                content_kind = CASE WHEN catalog_assets.content_kind_state = 2 THEN NULL ELSE excluded.content_kind END,
+                content_kind_state = CASE WHEN catalog_assets.content_kind_state = 2 THEN 2 ELSE 1 END;
             """;
         AddAssetParameters(cmd, asset);
         cmd.ExecuteNonQuery();
@@ -1682,6 +1827,7 @@ public sealed class CatalogService
         cmd.Parameters.AddWithValue("$sidecarModified", asset.SidecarModifiedUtc is null ? DBNull.Value : asset.SidecarModifiedUtc.Value.ToUnixTimeSeconds());
         cmd.Parameters.AddWithValue("$scanned", asset.ScannedUtc.ToUnixTimeSeconds());
         cmd.Parameters.AddWithValue("$palette", asset.Palette is null ? DBNull.Value : asset.Palette);
+        cmd.Parameters.AddWithValue("$contentKind", asset.ContentKind is null ? DBNull.Value : asset.ContentKind);
 
         var exif = asset.ExifFacts;
         cmd.Parameters.AddWithValue("$gpsLat", exif.Latitude is null ? DBNull.Value : exif.Latitude.Value);

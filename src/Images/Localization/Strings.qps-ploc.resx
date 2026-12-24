@@ -2757,6 +2757,24 @@ Details written to:
   <data name="MainUiHideGainMap" xml:space="preserve">
     <value>[!!!!! Hide HDR gain map !!!!!]</value>
   </data>
+  <data name="SmartRuleKind" xml:space="preserve">
+    <value>[!! Kind !!]</value>
+  </data>
+  <data name="SmartRuleKindScreenshots" xml:space="preserve">
+    <value>[!!! Screenshots !!!]</value>
+  </data>
+  <data name="SmartRuleKindReceipts" xml:space="preserve">
+    <value>[!! Receipts !!]</value>
+  </data>
+  <data name="SmartRuleKindDocuments" xml:space="preserve">
+    <value>[!!! Documents !!!]</value>
+  </data>
+  <data name="ContentKindClear" xml:space="preserve">
+    <value>[!!!!!!!!!! Not a screenshot, receipt or document !!!!!!!!!!]</value>
+  </data>
+  <data name="MainToastContentKindClearedFormat" xml:space="preserve">
+    <value>[!!!! Taken out of {0} !!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

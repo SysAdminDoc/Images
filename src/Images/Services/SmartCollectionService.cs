@@ -29,7 +29,8 @@ public sealed record SmartCollectionCriteria(
     SmartCollectionMapArea? MapArea = null,
     string? ColorLabel = null,
     int? MinFaces = null,
-    int? MaxFaces = null)
+    int? MaxFaces = null,
+    string? ContentKind = null)
 {
     public bool IsEmpty =>
         (FolderRoots is null || FolderRoots.Count == 0) &&
@@ -40,7 +41,8 @@ public sealed record SmartCollectionCriteria(
         DuplicatesOnly is null &&
         string.IsNullOrWhiteSpace(Camera) && string.IsNullOrWhiteSpace(Lens) &&
         MinIso is null && MaxIso is null && MapArea is null &&
-        string.IsNullOrWhiteSpace(ColorLabel) && MinFaces is null && MaxFaces is null;
+        string.IsNullOrWhiteSpace(ColorLabel) && MinFaces is null && MaxFaces is null &&
+        string.IsNullOrWhiteSpace(ContentKind);
 
     public string ToSummary()
     {
@@ -62,6 +64,7 @@ public sealed record SmartCollectionCriteria(
         if (!string.IsNullOrWhiteSpace(ColorLabel)) parts.Add(ColorLabel);
         if (MinFaces is not null || MaxFaces is not null)
             parts.Add(MaxFaces is null ? $"{MinFaces}+ faces" : $"{MinFaces ?? 0}-{MaxFaces} faces");
+        if (!string.IsNullOrWhiteSpace(ContentKind)) parts.Add(ContentKinds.Label(ContentKind));
         return parts.Count == 0 ? "All images" : string.Join(", ", parts);
     }
 
@@ -124,6 +127,10 @@ public sealed record SmartCollectionCriteria(
         if (MinFaces is not null && item.FaceCount < MinFaces.Value) return false;
         if (MaxFaces is not null && item.FaceCount > MaxFaces.Value) return false;
 
+        if (!string.IsNullOrWhiteSpace(ContentKind) &&
+            !ContentKind.Equals(item.ContentKind, StringComparison.OrdinalIgnoreCase))
+            return false;
+
         return true;
     }
 }
@@ -173,6 +180,23 @@ public sealed class SmartCollectionService
     }
 
     public IReadOnlyList<SmartCollectionDefinition> Collections => _collections;
+
+    /// <summary>Screenshots, Receipts and Documents (V40-41): always listed, never stored or edited.</summary>
+    public IReadOnlyList<SmartCollectionDefinition> BuiltInCollections { get; } = ContentKindClassifier.BuiltInCollections();
+
+    /// <summary>The catalog's sorted kinds; read only when a collection asks for a kind.</summary>
+    internal Func<IReadOnlyDictionary<string, CatalogContentKindState>> ContentKindSource { get; init; } = ReadCatalogContentKinds;
+
+    public bool IsBuiltIn(string name)
+        => BuiltInCollections.Any(collection => collection.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    private static IReadOnlyDictionary<string, CatalogContentKindState> ReadCatalogContentKinds()
+    {
+        var path = CatalogService.DefaultCatalogPath;
+        return path is not null && File.Exists(path)
+            ? new CatalogService(path).GetContentKindStates()
+            : new Dictionary<string, CatalogContentKindState>();
+    }
 
     /// <summary>True when the last change could not be written, so only this instance knows about it.</summary>
     public bool SaveFailed { get; private set; }
@@ -258,7 +282,8 @@ public sealed class SmartCollectionService
         IProgress<int>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        var definition = _collections.FirstOrDefault(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        var definition = _collections.Concat(BuiltInCollections)
+            .FirstOrDefault(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
         if (definition is null) return new SmartCollectionMatches([], 0, []);
 
         var sources = WorkflowSourceCollector.Collect(folders);
@@ -267,7 +292,8 @@ public sealed class SmartCollectionService
             readPalette: false,
             findDuplicates: definition.Criteria.DuplicatesOnly == true,
             progress: progress,
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken,
+            contentKinds: string.IsNullOrWhiteSpace(definition.Criteria.ContentKind) ? null : ContentKindSource());
         return new SmartCollectionMatches(
             index.Where(definition.Criteria.Matches).Select(item => item.Path).ToList(),
             sources.Files.Count,

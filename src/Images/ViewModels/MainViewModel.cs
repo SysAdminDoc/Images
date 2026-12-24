@@ -300,6 +300,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         SetColorLabelCommand = new RelayCommand(p => SetColorLabel(p as string), p => CanSetPhotoFlags && PhotoFlagSidecar.TryNormalizeLabel(p as string, out _));
         TogglePickCommand = new RelayCommand(TogglePick, () => CanSetPhotoFlags);
         ToggleRejectCommand = new RelayCommand(ToggleReject, () => CanSetPhotoFlags);
+        ClearContentKindCommand = new RelayCommand(ClearContentKind, () => CanClearContentKind);
         OpenDuplicateCleanupCommand = new RelayCommand(OpenDuplicateCleanup);
         OpenFileHealthScanCommand = new RelayCommand(OpenFileHealthScan);
         OpenRecoveryCenterCommand = new RelayCommand(OpenRecoveryCenter);
@@ -1594,6 +1595,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         yield return new CommandPaletteItem { Name = Strings.CommandPalette_TogglePick, Category = category, SearchText = "pick flag keeper cull select", Command = TogglePickCommand };
         yield return new CommandPaletteItem { Name = Strings.CommandPalette_ToggleReject, Category = category, SearchText = "reject flag cull discard", Command = ToggleRejectCommand };
+        yield return new CommandPaletteItem { Name = Strings.ContentKindClear, Category = category, SearchText = "screenshot receipt document album wrong", Command = ClearContentKindCommand };
     }
 
     // V20-27: delegate set by MainWindow after construction so the VM can request a window move
@@ -4385,6 +4387,63 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Writes ratings, labels, picks and rejects to the shared XMP sidecar; tests swap it.</summary>
     internal PhotoFlagService PhotoFlagWriter { get; set; } = new();
+
+    public ICommand ClearContentKindCommand { get; }
+
+    private Lazy<CatalogService?> _contentKindCatalog = new(OpenExistingCatalogForContentKind);
+    private string? _contentKindLookupPath;
+    private string? _contentKindLookup;
+
+    /// <summary>V40-41: the catalog that holds the screenshot, receipt and document guesses. Never creates one; tests swap it.</summary>
+    internal Func<CatalogService?> ContentKindCatalog
+    {
+        set
+        {
+            _contentKindCatalog = new Lazy<CatalogService?>(value);
+            _contentKindLookupPath = null;
+        }
+    }
+
+    /// <summary>The catalog's screenshot, receipt or document guess for the open file, or null.</summary>
+    internal string? CurrentContentKind
+    {
+        get
+        {
+            var path = CanSetPhotoFlags ? CurrentPath : null;
+            if (!string.Equals(path, _contentKindLookupPath, StringComparison.OrdinalIgnoreCase))
+            {
+                // Cached per file: command requeries run on every input event.
+                _contentKindLookupPath = path;
+                _contentKindLookup = path is null ? null : _contentKindCatalog.Value?.GetContentKind(path);
+            }
+
+            return _contentKindLookup;
+        }
+    }
+
+    public bool CanClearContentKind => CurrentContentKind is not null;
+
+    private static CatalogService? OpenExistingCatalogForContentKind()
+    {
+        var path = CatalogService.DefaultCatalogPath;
+        return path is not null && File.Exists(path) ? new CatalogService(path) : null;
+    }
+
+    private void ClearContentKind()
+    {
+        var path = CurrentPath;
+        if (CurrentContentKind is not { } kind || path is null)
+            return;
+
+        if (_contentKindCatalog.Value?.ClearContentKind(path) != true)
+        {
+            Toast(Strings.MainToastSaveFailed);
+            return;
+        }
+
+        _contentKindLookupPath = null;
+        Toast(Strings.Format(nameof(Strings.MainToastContentKindClearedFormat), ContentKinds.Label(kind)));
+    }
     public ICommand OpenDuplicateCleanupCommand { get; }
     public ICommand OpenFileHealthScanCommand { get; }
     public ICommand OpenRecoveryCenterCommand { get; }

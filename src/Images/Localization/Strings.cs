@@ -847,6 +847,12 @@ public static class Strings
     public static string CommandPalette_GainMap => Get(nameof(CommandPalette_GainMap));
     public static string MainUiHideGainMap => Get(nameof(MainUiHideGainMap));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
+    public static string SmartRuleKind => Get(nameof(SmartRuleKind));
+    public static string SmartRuleKindScreenshots => Get(nameof(SmartRuleKindScreenshots));
+    public static string SmartRuleKindReceipts => Get(nameof(SmartRuleKindReceipts));
+    public static string SmartRuleKindDocuments => Get(nameof(SmartRuleKindDocuments));
+    public static string ContentKindClear => Get(nameof(ContentKindClear));
+    public static string MainToastContentKindClearedFormat => Get(nameof(MainToastContentKindClearedFormat));
     public static string MainToastGainMapOn => Get(nameof(MainToastGainMapOn));
     public static string MainToastGainMapOff => Get(nameof(MainToastGainMapOff));
     public static string MainToastGainMapUnreadable => Get(nameof(MainToastGainMapUnreadable));

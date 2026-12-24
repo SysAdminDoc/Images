@@ -267,6 +267,18 @@
                             <MenuItem Header="{loc:Loc CommandPalette_TogglePick}" Command="{Binding TogglePickCommand}" />
                             <MenuItem Header="{loc:Loc CommandPalette_ToggleReject}" Command="{Binding ToggleRejectCommand}" />
                         </MenuItem>
+                        <MenuItem Header="{loc:Loc ContentKindClear}" Command="{Binding ClearContentKindCommand}"
+                                  AutomationProperties.AutomationId="ViewportContextMenuClearContentKind">
+                            <MenuItem.Style>
+                                <Style TargetType="{x:Type MenuItem}" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                    <Style.Triggers>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </MenuItem.Style>
+                        </MenuItem>
                         <MenuItem Header="{loc:Loc AboutViewUpdate}">
                             <MenuItem.Icon>
                                 <TextBlock Style="{StaticResource MenuItemIcon}" Text="&#xE890;" />
