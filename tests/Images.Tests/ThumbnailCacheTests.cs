@@ -22,6 +22,34 @@ public sealed class ThumbnailCacheTests
     }
 
     [Fact]
+    public void GetOrCreateImageSource_SoftTransparency_KeepsItsAlpha()
+    {
+        using var temp = TestDirectory.Create();
+        CodecRuntime.Configure();
+        var source = Path.Combine(temp.Path, "soft.png");
+        using (var canvas = new MagickImage(MagickColors.Transparent, 64, 64))
+        using (var halfRed = new MagickImage(new MagickColor("#FF000080"), 32, 64))
+        {
+            canvas.Composite(halfRed, 0, 0, CompositeOperator.Copy);
+            canvas.Write(source, MagickFormat.Png);
+        }
+        var cache = new ThumbnailCache(Path.Combine(temp.Path, "thumbs"), path => MagickSafeReader.Read(path));
+
+        var thumb = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(
+            cache.GetOrCreateImageSource(source, TestContext.Current.CancellationToken));
+
+        Assert.Equal(System.Windows.Media.PixelFormats.Bgra32, thumb.Format);
+        var stride = thumb.PixelWidth * 4;
+        var pixels = new byte[stride * thumb.PixelHeight];
+        thumb.CopyPixels(pixels, stride, 0);
+        var soft = 32 * stride + 8 * 4;
+        Assert.InRange(pixels[soft + 3], 120, 136);
+        Assert.InRange(pixels[soft + 2], 240, 255);
+        Assert.InRange(pixels[soft + 1], 0, 12);
+        Assert.Equal(0, pixels[32 * stride + 56 * 4 + 3]);
+    }
+
+    [Fact]
     public void GenerateAndCache_DecodesABrokenFileAgainOnlyAfterItChanges()
     {
         using var temp = TestDirectory.Create();

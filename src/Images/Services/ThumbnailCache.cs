@@ -190,7 +190,7 @@ public sealed class ThumbnailCache
                 cachePath = Store(image, cachePath, sourcePath, CancellationToken.None);
             }
 
-            return ImageLoader.Load(cachePath).Image;
+            return LoadCachedThumbnail(cachePath);
         }
         catch (Exception ex)
         {
@@ -216,6 +216,10 @@ public sealed class ThumbnailCache
         image.Strip(); // drop EXIF + XMP — thumbs don't need it, reduces bytes
         image.Quality = 80;
         image.Format = MagickFormat.WebP;
+        // Lossy WebP smears soft edges and leaves colour under transparent pixels, so pictures
+        // with transparency are stored exactly. Opaque photos keep the smaller lossy file.
+        if (image.HasAlpha && !image.IsOpaque)
+            image.Settings.SetDefine(MagickFormat.WebP, "lossless", true);
         ct.ThrowIfCancellationRequested();
         cachePath = WriteAtomically(image, cachePath);
 
@@ -272,6 +276,24 @@ public sealed class ThumbnailCache
         return (MagickImage)frames[0].Clone();
     }
 
+    /// <summary>
+    /// Decodes a cached thumbnail into plain BGRA. The Windows WebP decoder can return a pixel
+    /// format WPF doesn't know, which drew transparent thumbnails on black with streaks.
+    /// </summary>
+    internal static BitmapSource LoadCachedThumbnail(string cachePath)
+    {
+        using var image = MagickSafeReader.Read(cachePath);
+        var width = (int)image.Width;
+        var height = (int)image.Height;
+        // Straight from the pixel buffer: the raw BGRA coder is outside the security policy.
+        using var pixelCollection = image.GetPixels();
+        var pixels = pixelCollection.ToByteArray(PixelMapping.BGRA)
+            ?? throw new InvalidDataException("The cached thumbnail has no pixels.");
+        var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
     private void ScheduleEvictionSweep()
     {
         lock (_evictionSync)
@@ -305,7 +327,7 @@ public sealed class ThumbnailCache
             ct.ThrowIfCancellationRequested();
             if (cachePath is null || !File.Exists(cachePath)) return null;
 
-            return ImageLoader.Load(cachePath).Image;
+            return LoadCachedThumbnail(cachePath);
         }
         catch (OperationCanceledException)
         {
@@ -571,8 +593,9 @@ public sealed class ThumbnailCache
 
     private static string ComputeKey(string sourcePath, long mtimeTicks, long sizeBytes)
     {
-        // Up to 0.2.32 a turned photo was cached the way it's stored, so older entries don't count.
-        var raw = sourcePath.ToLowerInvariant() + "|" + mtimeTicks + "|" + sizeBytes + "|upright";
+        // Up to 0.2.32 a turned photo was cached the way it's stored, and up to 0.2.33 transparency
+        // was stored lossy, so older entries don't count.
+        var raw = sourcePath.ToLowerInvariant() + "|" + mtimeTicks + "|" + sizeBytes + "|upright|exact-alpha";
         var bytes = Encoding.UTF8.GetBytes(raw);
         var hash = SHA1.HashData(bytes);
         return Convert.ToHexString(hash).ToLowerInvariant();

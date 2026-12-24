@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Thumbnails of PNG and WebP images with soft transparency no longer show a black background, jagged edges or white streaks in the gallery and filmstrip. Thumbnails cached by earlier versions are rebuilt once.
 - Support bundles now remove folder and file names that contain spaces, which used to leave part of the path behind. The crash dialog's Open GitHub issue button no longer puts your log path, Windows user name or error text in the web address. It copies the details to your clipboard so you can choose what to paste.
 - Renaming a photo to a name Windows keeps for a device, such as NUL, CON or COM1, is refused with a reason. On Windows 10 a rename like that made the photo vanish with nothing to undo. Macro renames and batch output names get the same check.
 - Thumbnails, previews and the catalog no longer decode FITS, HDR, VICAR, PICT or SVG files on their own, including ones renamed to look like a photo. Crafted files of those kinds can hang the bundled decoder. They still open when you click them, and their thumbnails come back once a decoder update with the fix ships.
