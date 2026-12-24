@@ -193,7 +193,7 @@ public static class ImageLoader
     {
         // Animation probe first — only for formats that actually support it. If the file is a
         // multi-frame GIF / animated WebP / APNG / AVIF, return the full sequence so the canvas can play it.
-        if (AnimatedExtensions.Contains(extension) && !IsAvifPicture(bytes))
+        if (ShouldProbeForAnimation(bytes, extension))
         {
             var animated = TryLoadAnimated(bytes, out var unplayedFrameCount);
             if (animated is not null) return animated;
@@ -203,6 +203,52 @@ public static class ImageLoader
 
         var still = LoadStillRasterBytes(bytes, displayName, extension, wicSecurityStatus);
         return still with { Drawing = ScalableDrawing.From(bytes, extension, still.PixelWidth) };
+    }
+
+    internal static bool ShouldProbeForAnimation(ReadOnlySpan<byte> bytes, string extension)
+        => AnimatedExtensions.Contains(extension) &&
+           !IsAvifPicture(bytes) &&
+           ReadWebPLayout(bytes) is not (WebPLayout.Still or WebPLayout.StillWithExif);
+
+    private enum WebPLayout
+    {
+        NotWebP,
+        Still,
+        StillWithExif,
+        Animated
+    }
+
+    // A WebP's first chunk says whether it's a still picture: VP8 (lossy) and VP8L (lossless) always
+    // are, and VP8X carries an animation flag. A still one goes to the Windows decoder, which Windows
+    // Update patches, before the libwebp inside ImageMagick parses it.
+    private static WebPLayout ReadWebPLayout(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.Length < 16 || !bytes[..4].SequenceEqual("RIFF"u8) || !bytes[8..12].SequenceEqual("WEBP"u8))
+            return WebPLayout.NotWebP;
+
+        var chunk = bytes[12..16];
+        if (chunk.SequenceEqual("VP8 "u8) || chunk.SequenceEqual("VP8L"u8))
+            return WebPLayout.Still;
+        if (!chunk.SequenceEqual("VP8X"u8) || bytes.Length < 21)
+            return WebPLayout.NotWebP;
+
+        const byte animationFlag = 0x02, exifFlag = 0x08;
+        var flags = bytes[20];
+        if ((flags & animationFlag) != 0)
+            return WebPLayout.Animated;
+        return (flags & exifFlag) != 0 ? WebPLayout.StillWithExif : WebPLayout.Still;
+    }
+
+    private static WebPLayout PeekWebPLayout(Stream stream)
+    {
+        if (!stream.CanSeek)
+            return WebPLayout.NotWebP;
+
+        Span<byte> head = stackalloc byte[21];
+        var start = stream.Position;
+        var read = stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
+        stream.Position = start;
+        return ReadWebPLayout(head[..read]);
     }
 
     // The first brand of an AVIF says whether it's a picture or a sequence, so a picture isn't
@@ -1031,7 +1077,9 @@ public static class ImageLoader
     private static BitmapSource? DecodeWithWic(Stream stream, string extension, int decodeWidth = 0, int decodeHeight = 0)
     {
         var turn = Matrix.Identity;
-        if (ReadHeader(stream, extension) is { } header)
+        // Only EXIF can turn a WebP, and a still one without EXIF has none, so ImageMagick doesn't
+        // have to read its header first.
+        if (PeekWebPLayout(stream) != WebPLayout.Still && ReadHeader(stream, extension) is { } header)
         {
             using (header)
             {
@@ -1063,10 +1111,16 @@ public static class ImageLoader
     }
 
     /// <summary>Returns null when only WIC may be able to read the file. Leaves the stream at its start.</summary>
+    /// <summary>Counts header reads by ImageMagick on this thread, so tests can see which decoder looked first.</summary>
+    [ThreadStatic]
+    internal static int MagickHeaderReads;
+
     private static MagickImage? ReadHeader(Stream stream, string extension)
     {
         if (MagickSafeReader.IsSvg(extension))
             return null;
+
+        MagickHeaderReads++;
 
         try
         {

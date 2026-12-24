@@ -84,6 +84,83 @@ public sealed class ImageLoaderTests
     }
 
     [Theory]
+    [InlineData("VP8 ", 0x00, false)]
+    [InlineData("VP8L", 0x00, false)]
+    [InlineData("VP8X", 0x00, false)]
+    [InlineData("VP8X", 0x10, false)] // alpha
+    [InlineData("VP8X", 0x08, false)] // EXIF
+    [InlineData("VP8X", 0x02, true)]  // animation
+    [InlineData("VP8X", 0x1A, true)]  // animation, alpha and EXIF
+    public void ShouldProbeForAnimation_ReadsTheWebPHeader(string firstChunk, byte flags, bool expected)
+    {
+        Assert.Equal(expected, ImageLoader.ShouldProbeForAnimation(WebPHeader(firstChunk, flags), ".webp"));
+    }
+
+    [Fact]
+    public void ShouldProbeForAnimation_StillProbesOtherFilesNamedWebP()
+    {
+        Assert.True(ImageLoader.ShouldProbeForAnimation("GIF89a\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0"u8.ToArray(), ".webp"));
+        Assert.True(ImageLoader.ShouldProbeForAnimation(WebPHeader("VP8 ", 0)[..15], ".webp"));
+        Assert.False(ImageLoader.ShouldProbeForAnimation(WebPHeader("VP8 ", 0), ".jpg"));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void LoadRasterBytes_StillWebP_ReachesWicBeforeImageMagick(bool lossless, bool alpha)
+    {
+        var bytes = WriteStillWebP(lossless, alpha);
+        Assert.False(ImageLoader.ShouldProbeForAnimation(bytes, ".webp"));
+
+        ImageLoader.MagickHeaderReads = 0;
+        var result = ImageLoader.LoadRasterBytes(bytes, "still.webp", ".webp");
+
+        Assert.Equal((8, 6), (result.PixelWidth, result.PixelHeight));
+        Assert.Null(result.Animation);
+        if (WicDecodesWebP(bytes))
+        {
+            Assert.Equal("WIC", result.DecoderUsed);
+            Assert.Equal(0, ImageLoader.MagickHeaderReads);
+        }
+    }
+
+    private static byte[] WebPHeader(string firstChunk, byte flags)
+    {
+        var bytes = new byte[32];
+        "RIFF"u8.CopyTo(bytes);
+        BitConverter.GetBytes(24).CopyTo(bytes, 4);
+        "WEBP"u8.CopyTo(bytes.AsSpan(8));
+        System.Text.Encoding.ASCII.GetBytes(firstChunk).CopyTo(bytes, 12);
+        BitConverter.GetBytes(10).CopyTo(bytes, 16);
+        bytes[20] = flags;
+        return bytes;
+    }
+
+    private static byte[] WriteStillWebP(bool lossless, bool alpha)
+    {
+        using var image = new MagickImage(alpha ? MagickColors.Transparent : MagickColors.Teal, 8, 6) { Format = MagickFormat.WebP };
+        if (alpha)
+            image.Draw(new ImageMagick.Drawing.DrawableFillColor(MagickColors.Red), new ImageMagick.Drawing.DrawableRectangle(0, 0, 3, 3));
+        if (lossless)
+            image.Settings.SetDefine(MagickFormat.WebP, "lossless", true);
+        return image.ToByteArray();
+    }
+
+    private static bool WicDecodesWebP(byte[] bytes)
+    {
+        try
+        {
+            using var stream = new MemoryStream(bytes, writable: false);
+            return BitmapDecoder.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.Count == 1;
+        }
+        catch (Exception ex) when (ex is NotSupportedException or System.Runtime.InteropServices.COMException or FileFormatException)
+        {
+            return false;
+        }
+    }
+
+    [Theory]
     [InlineData("a.pdf", "%PDF-1.4 ")]
     [InlineData("b.jpg", "%!PS-Adobe-3.0 ")]
     public void LoadListPreview_LeavesDocumentsOut(string name, string content)

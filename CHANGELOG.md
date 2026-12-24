@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Still WebP pictures now go straight to the Windows WebP decoder, which Windows Update keeps patched, instead of first being read by the WebP library bundled inside ImageMagick. Animated WebP files still play, and a file Windows can't decode still opens through ImageMagick.
 - Thumbnails are now made by a separate, locked-down helper process, so a damaged or hostile picture in a folder can no longer freeze the viewer or take it over. If the helper fails on a file, only that thumbnail is missing and the rest of the folder still loads.
 - The test suite now passes in a fresh copy of the code on any drive, and tests that need an optional tool now say how to add it when they skip.
 - The release check now refuses a release that includes the Ghostscript runtime without the matching Ghostscript source archive, so each such download comes with the source code its AGPL licence requires. The software bill of materials and provenance file name that archive.
