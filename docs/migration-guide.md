@@ -2,7 +2,7 @@
 
 How to bring metadata (tags, ratings, labels, keywords) from other photo tools into Images.
 
-Images reads standard **XMP sidecar** files (`.xmp` alongside your images). The strategy for every source app is the same: export your metadata to XMP sidecars, then open the folder in Images. The `XmpSidecarImportService` picks up `dc:subject`, `xmp:Rating`, `xmp:Label`, `digiKam:TagsList`, `lr:hierarchicalSubject`, and IPTC location fields automatically.
+Images reads standard **XMP sidecar** files (`.xmp` alongside your images). The strategy for every source app is the same: export your metadata to XMP sidecars, then open the folder in Images. When the library indexes a folder it reads each photo's sidecar (`photo.jpg.xmp`, then `photo.xmp`): the star rating from `xmp:Rating`, and keywords from `dc:subject`, `lr:hierarchicalSubject` and `digiKam:TagsList`, where each level of a hierarchical keyword becomes its own tag. The rating and culling controls also read the colour label from `xmp:Label` and digiKam's pick flag from `digiKam:PickLabel`. IPTC location fields in a sidecar are not read.
 
 ---
 

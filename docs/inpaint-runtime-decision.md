@@ -1,6 +1,6 @@
 # Content-aware inpaint runtime decision
 
-Status: implemented for V60-08; approved local model import, hash validation, LaMa inference, and the shared Windows ML / DirectML / CPU runtime are shipped.
+Status: withdrawn 2026-12-24. The V60-08 repair code was built but no button, menu or command ever reached it, so it was deleted together with both LaMa entries in Model Manager. The shared Windows ML / DirectML / CPU runtime stays for the other models. The record below is kept for whoever brings repair back.
 Date: 2026-05-17
 
 ## Decision

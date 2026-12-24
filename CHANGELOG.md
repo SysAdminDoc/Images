@@ -5,6 +5,7 @@ All notable changes to **Images** are documented here.
 ## Unreleased
 
 - A new Show HDR gain map toggle (viewer menu and command palette) lays the gain map of an Ultra HDR, Apple or ISO 21496-1 JPEG over the photo in grayscale, so you can see where an HDR screen adds brightness. It's off for photos without one and turns off when you move to the next photo.
+- The migration guide now lists exactly which sidecar fields the library reads (rating, keywords, colour label and pick flag), and the docs no longer describe the removed photo repair feature as shipped.
 - Rate a photo 0 to 5 stars, give it a color label, or mark it as a pick or a reject, from the viewer's right-click menu, the command palette or any Light Table tile. The marks go into the photo's XMP sidecar the way Lightroom, Bridge, darktable and digiKam read them, and the catalog shows the change right away. Rotating one linked Light Table tile now rotates the others too.
 - Contact sheets and smart collections open from the menu. A contact sheet lays out the photos you are looking at, and a smart collection saves a search and opens its matches in the gallery.
 - Model Manager no longer offers the two large photo repair models, which no part of the app could use.
