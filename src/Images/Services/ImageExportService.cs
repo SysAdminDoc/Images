@@ -73,16 +73,55 @@ public static class ImageExportService
         => Save(source, path, quality, maxWidth: 0, maxHeight: 0);
 
     public static string Save(BitmapSource source, string path, uint quality, int maxWidth, int maxHeight)
+        => Save(source, path, quality, maxWidth, maxHeight, encoderSettings: null);
+
+    /// <summary>
+    /// With <paramref name="encoderSettings"/> and a staged, hash-good encoder for the target format,
+    /// the bundled encoder writes the file; otherwise Magick.NET does, exactly as without settings.
+    /// </summary>
+    internal static string Save(
+        BitmapSource source,
+        string path,
+        uint quality,
+        int maxWidth,
+        int maxHeight,
+        ExportEncoderSettings? encoderSettings,
+        Func<ExportEncoderKind, ExportEncoderStatus>? inspectEncoder = null,
+        ExportEncoderProcessRunner? encoderRunner = null)
     {
         var target = ResolveWritableTarget(path);
 
         using var image = ToMagickImage(source);
         ApplyResize(image, Math.Max(0, maxWidth), Math.Max(0, maxHeight));
 
-        PrepareForWrite(image, target.Format, Math.Clamp(quality, 1, 100));
+        var clampedQuality = Math.Clamp(quality, 1, 100);
+        PrepareForWrite(image, target.Format, clampedQuality);
 
-        WriteAtomically(target.Path, image);
+        var encoder = ChooseEncoder(Path.GetExtension(target.Path), encoderSettings, inspectEncoder);
+        if (encoder is null)
+        {
+            WriteAtomically(target.Path, image);
+        }
+        else
+        {
+            var encoded = ExportEncoderService.Encode(image, encoder, encoderSettings!, (int)clampedQuality, encoderRunner);
+            WriteAtomically(target.Path, stream => stream.Write(encoded));
+        }
+
         return target.Path;
+    }
+
+    /// <summary>The staged encoder to use for this extension, or null to stay on Magick.NET.</summary>
+    internal static ExportEncoderStatus? ChooseEncoder(
+        string extension,
+        ExportEncoderSettings? encoderSettings,
+        Func<ExportEncoderKind, ExportEncoderStatus>? inspectEncoder = null)
+    {
+        if (encoderSettings is null || ExportEncoderRuntime.KindForExtension(extension) is not { } kind)
+            return null;
+
+        var status = (inspectEncoder ?? ExportEncoderRuntime.Inspect)(kind);
+        return status.Available ? status : null;
     }
 
     public static ImageExportResult SaveWithC2paHandoff(
@@ -101,6 +140,25 @@ public static class ImageExportService
             maxHeight,
             planC2paExport: null);
 
+    /// <summary>Export copy with the per-format controls of the bundled encoders.</summary>
+    public static ImageExportResult SaveWithC2paHandoff(
+        BitmapSource source,
+        string? sourcePath,
+        string path,
+        uint quality,
+        int maxWidth,
+        int maxHeight,
+        ExportEncoderSettings encoderSettings)
+        => SaveWithC2paHandoff(
+            source,
+            sourcePath,
+            path,
+            quality,
+            maxWidth,
+            maxHeight,
+            planC2paExport: null,
+            encoderSettings);
+
     internal static ImageExportResult SaveWithC2paHandoff(
         BitmapSource source,
         string? sourcePath,
@@ -108,13 +166,16 @@ public static class ImageExportService
         uint quality,
         int maxWidth,
         int maxHeight,
-        Func<string?, string, C2paExportHandoff>? planC2paExport)
+        Func<string?, string, C2paExportHandoff>? planC2paExport,
+        ExportEncoderSettings? encoderSettings = null,
+        Func<ExportEncoderKind, ExportEncoderStatus>? inspectEncoder = null,
+        ExportEncoderProcessRunner? encoderRunner = null)
     {
         var target = ResolveWritableTarget(path);
         var c2pa = (planC2paExport ?? C2paManifestService.PlanExportHandoff)(
             sourcePath,
             Path.GetExtension(target.Path));
-        var savedPath = Save(source, target.Path, quality, maxWidth, maxHeight);
+        var savedPath = Save(source, target.Path, quality, maxWidth, maxHeight, encoderSettings, inspectEncoder, encoderRunner);
         return new ImageExportResult(savedPath, c2pa);
     }
 

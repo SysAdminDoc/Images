@@ -14,8 +14,10 @@ namespace Images;
 
 public partial class ExportPreviewWindow : Window
 {
-    private readonly ExportPreviewService _previewService = new();
+    private readonly ExportPreviewService _previewService;
     private readonly Func<BitmapSource, string?, ExportPreviewRequest, CancellationToken, ExportPreviewResult> _buildPreview;
+    private readonly Func<ExportEncoderKind, ExportEncoderStatus> _inspectEncoder;
+    private ExportEncoderStatus? _activeEncoder;
     private readonly BitmapSource _source;
     private readonly string? _sourcePath;
     private readonly ObservableCollection<string> _warnings = [];
@@ -36,9 +38,12 @@ public partial class ExportPreviewWindow : Window
         BitmapSource source,
         string? sourcePath,
         string initialExtension,
-        Func<BitmapSource, string?, ExportPreviewRequest, CancellationToken, ExportPreviewResult>? buildPreview)
+        Func<BitmapSource, string?, ExportPreviewRequest, CancellationToken, ExportPreviewResult>? buildPreview,
+        Func<ExportEncoderKind, ExportEncoderStatus>? inspectEncoder = null)
     {
         _loadingPreset = true;
+        _inspectEncoder = inspectEncoder ?? ExportEncoderRuntime.Inspect;
+        _previewService = new ExportPreviewService(planC2paExport: null, _inspectEncoder, encoderRunner: null);
         InitializeComponent();
 
         _source = source ?? throw new ArgumentNullException(nameof(source));
@@ -111,13 +116,22 @@ public partial class ExportPreviewWindow : Window
 
             SetBusy(true);
             SetStatus(Strings.Format(nameof(Strings.ExportPreviewSavingFormat), Path.GetFileName(targetPath)), ExportPreviewStatus.Busy);
-            var result = await Task.Run(() => ImageExportService.SaveWithC2paHandoff(
-                _source,
-                _sourcePath,
-                targetPath,
-                (uint)request.Quality,
-                request.MaxWidth,
-                request.MaxHeight));
+            var result = await Task.Run(() => request.Encoder is { } encoderSettings
+                ? ImageExportService.SaveWithC2paHandoff(
+                    _source,
+                    _sourcePath,
+                    targetPath,
+                    (uint)request.Quality,
+                    request.MaxWidth,
+                    request.MaxHeight,
+                    encoderSettings)
+                : ImageExportService.SaveWithC2paHandoff(
+                    _source,
+                    _sourcePath,
+                    targetPath,
+                    (uint)request.Quality,
+                    request.MaxWidth,
+                    request.MaxHeight));
             SetStatus(
                 Strings.Format(nameof(Strings.ExportPreviewSavedWithC2paFormat), result.OutputPath, result.C2paHandoff.Summary),
                 result.C2paHandoff.RequiresAttention ? ExportPreviewStatus.Warning : ExportPreviewStatus.Ready);
@@ -148,6 +162,71 @@ public partial class ExportPreviewWindow : Window
         SettingsChanged(sender, e);
     }
 
+    private void EncoderSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        var valueText = ReferenceEquals(sender, PngLevelSlider) ? PngLevelText
+            : ReferenceEquals(sender, WebPEffortSlider) ? WebPEffortText
+            : ReferenceEquals(sender, AvifSpeedSlider) ? AvifSpeedText
+            : ReferenceEquals(sender, JxlEffortSlider) ? JxlEffortText
+            : null;
+        if (valueText is not null)
+            valueText.Text = ((int)Math.Round(e.NewValue)).ToString(CultureInfo.InvariantCulture);
+        SettingsChanged(sender, e);
+    }
+
+    private void ExtensionBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        UpdateEncoderControls(ExtensionBox.Text);
+        SettingsChanged(sender, e);
+    }
+
+    /// <summary>Shows the controls of the chosen format's encoder, or nothing when it isn't staged.</summary>
+    private void UpdateEncoderControls(string extension)
+    {
+        var kind = ExportEncoderRuntime.KindForExtension(RenameService.NormalizeExtension(extension));
+        var status = kind is null ? null : _inspectEncoder(kind.Value);
+        _activeEncoder = status is { Available: true } ? status : null;
+
+        EncoderControls.Visibility = _activeEncoder is null ? Visibility.Collapsed : Visibility.Visible;
+        PngEncoderControls.Visibility = VisibleFor(ExportEncoderKind.Oxipng);
+        WebPEncoderControls.Visibility = VisibleFor(ExportEncoderKind.Cwebp);
+        AvifEncoderControls.Visibility = VisibleFor(ExportEncoderKind.Avifenc);
+        JxlEncoderControls.Visibility = VisibleFor(ExportEncoderKind.Cjxl);
+        EncoderText.Text = _activeEncoder is null
+            ? ""
+            : Strings.Format(nameof(Strings.ExportPreviewEncoderFormat), _activeEncoder.Pin.Name, _activeEncoder.Pin.Version);
+    }
+
+    private Visibility VisibleFor(ExportEncoderKind kind)
+        => _activeEncoder?.Pin.Kind == kind ? Visibility.Visible : Visibility.Collapsed;
+
+    private void ApplyEncoderSettings(ExportEncoderSettings settings)
+    {
+        PngLevelSlider.Value = settings.PngOptimizationLevel;
+        PngLevelText.Text = settings.PngOptimizationLevel.ToString(CultureInfo.InvariantCulture);
+        WebPLosslessCheck.IsChecked = settings.WebPLossless;
+        WebPEffortSlider.Value = settings.WebPEffort;
+        WebPEffortText.Text = settings.WebPEffort.ToString(CultureInfo.InvariantCulture);
+        AvifLosslessCheck.IsChecked = settings.AvifLossless;
+        AvifSpeedSlider.Value = settings.AvifSpeed;
+        AvifSpeedText.Text = settings.AvifSpeed.ToString(CultureInfo.InvariantCulture);
+        AvifChromaCombo.SelectedIndex = settings.AvifChroma == AvifChromaSubsampling.Yuv444 ? 1 : 0;
+        JxlLosslessCheck.IsChecked = settings.JxlLossless;
+        JxlEffortSlider.Value = settings.JxlEffort;
+        JxlEffortText.Text = settings.JxlEffort.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private ExportEncoderSettings ReadEncoderSettings()
+        => new ExportEncoderSettings(
+            PngOptimizationLevel: (int)Math.Round(PngLevelSlider.Value),
+            WebPLossless: WebPLosslessCheck.IsChecked == true,
+            WebPEffort: (int)Math.Round(WebPEffortSlider.Value),
+            AvifLossless: AvifLosslessCheck.IsChecked == true,
+            AvifSpeed: (int)Math.Round(AvifSpeedSlider.Value),
+            AvifChroma: AvifChromaCombo.SelectedIndex == 1 ? AvifChromaSubsampling.Yuv444 : AvifChromaSubsampling.Yuv420,
+            JxlLossless: JxlLosslessCheck.IsChecked == true,
+            JxlEffort: (int)Math.Round(JxlEffortSlider.Value)).Normalize();
+
     private void SettingsChanged(object sender, RoutedEventArgs e)
     {
         if (_loadingPreset)
@@ -169,6 +248,8 @@ public partial class ExportPreviewWindow : Window
         QualityText.Text = request.Quality.ToString(CultureInfo.InvariantCulture);
         MaxWidthBox.Text = request.MaxWidth.ToString(CultureInfo.InvariantCulture);
         MaxHeightBox.Text = request.MaxHeight.ToString(CultureInfo.InvariantCulture);
+        ApplyEncoderSettings(ExportEncoderSettings.Default);
+        UpdateEncoderControls(request.Extension);
         _loadingPreset = false;
         _hasPreview = false;
         _previewImage = null;
@@ -340,7 +421,10 @@ public partial class ExportPreviewWindow : Window
         if (!ExtensionBox.Text.Equals(request.Extension, StringComparison.OrdinalIgnoreCase))
             ExtensionBox.Text = request.Extension;
 
-        return request;
+        return _activeEncoder is not null &&
+               ExportEncoderRuntime.KindForExtension(request.Extension) == _activeEncoder.Pin.Kind
+            ? request with { Encoder = ReadEncoderSettings() }
+            : request;
     }
 
     private void ApplySummary(ExportPreviewSummary summary)
@@ -370,6 +454,7 @@ public partial class ExportPreviewWindow : Window
         QualitySlider.IsEnabled = !busy;
         MaxWidthBox.IsEnabled = !busy;
         MaxHeightBox.IsEnabled = !busy;
+        EncoderControls.IsEnabled = !busy;
     }
 
     private void SetStatus(string message, ExportPreviewStatus status)

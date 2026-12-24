@@ -996,6 +996,14 @@ public static class Strings
     public static string ExportPreviewPreset => Get(nameof(ExportPreviewPreset));
     public static string ExportPreviewExtension => Get(nameof(ExportPreviewExtension));
     public static string ExportPreviewQuality => Get(nameof(ExportPreviewQuality));
+    public static string ExportPreviewPngLevel => Get(nameof(ExportPreviewPngLevel));
+    public static string ExportPreviewLossless => Get(nameof(ExportPreviewLossless));
+    public static string ExportPreviewEffort => Get(nameof(ExportPreviewEffort));
+    public static string ExportPreviewSpeed => Get(nameof(ExportPreviewSpeed));
+    public static string ExportPreviewChroma => Get(nameof(ExportPreviewChroma));
+    public static string ExportPreviewChroma420 => Get(nameof(ExportPreviewChroma420));
+    public static string ExportPreviewChroma444 => Get(nameof(ExportPreviewChroma444));
+    public static string ExportPreviewEncoderFormat => Get(nameof(ExportPreviewEncoderFormat));
     public static string ExportPreviewMaxDimensions => Get(nameof(ExportPreviewMaxDimensions));
     public static string ExportPreviewMaxWidthAutomationName => Get(nameof(ExportPreviewMaxWidthAutomationName));
     public static string ExportPreviewMaxHeightAutomationName => Get(nameof(ExportPreviewMaxHeightAutomationName));

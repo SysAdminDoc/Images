@@ -23,11 +23,13 @@ public sealed record ExportPreviewPreset(
     public override string ToString() => Name;
 }
 
+/// <param name="Encoder">Per-format controls for a staged encoder; null keeps Magick.NET.</param>
 public sealed record ExportPreviewRequest(
     string Extension,
     int Quality,
     int MaxWidth = 0,
-    int MaxHeight = 0);
+    int MaxHeight = 0,
+    ExportEncoderSettings? Encoder = null);
 
 public sealed record ExportPreviewSummary(
     long SourceBytes,
@@ -53,10 +55,22 @@ public sealed record ExportPreviewResult(
 public sealed class ExportPreviewService
 {
     private readonly Func<string?, string, C2paExportHandoff> _planC2paExport;
+    private readonly Func<ExportEncoderKind, ExportEncoderStatus>? _inspectEncoder;
+    private readonly ExportEncoderProcessRunner? _encoderRunner;
 
     public ExportPreviewService(Func<string?, string, C2paExportHandoff>? planC2paExport = null)
+        : this(planC2paExport, inspectEncoder: null, encoderRunner: null)
+    {
+    }
+
+    internal ExportPreviewService(
+        Func<string?, string, C2paExportHandoff>? planC2paExport,
+        Func<ExportEncoderKind, ExportEncoderStatus>? inspectEncoder,
+        ExportEncoderProcessRunner? encoderRunner)
     {
         _planC2paExport = planC2paExport ?? C2paManifestService.PlanExportHandoff;
+        _inspectEncoder = inspectEncoder;
+        _encoderRunner = encoderRunner;
     }
 
     public ExportPreviewResult BuildPreview(
@@ -136,7 +150,8 @@ public sealed class ExportPreviewService
             Extension = extension,
             Quality = Math.Clamp(request.Quality, 1, 100),
             MaxWidth = Math.Max(0, request.MaxWidth),
-            MaxHeight = Math.Max(0, request.MaxHeight)
+            MaxHeight = Math.Max(0, request.MaxHeight),
+            Encoder = request.Encoder?.Normalize()
         };
     }
 
@@ -166,7 +181,7 @@ public sealed class ExportPreviewService
             _planC2paExport(sourcePath, request.Extension));
     }
 
-    private static EncodedPreview Encode(MagickImage image, ExportPreviewRequest request, CancellationToken cancellationToken)
+    private EncodedPreview Encode(MagickImage image, ExportPreviewRequest request, CancellationToken cancellationToken)
     {
         var format = ImageExportService.TryResolveFormat(request.Extension) ?? MagickFormat.Png;
         cancellationToken.ThrowIfCancellationRequested();
@@ -178,7 +193,11 @@ public sealed class ExportPreviewService
         cancellationToken.ThrowIfCancellationRequested();
 
         PrepareForPreview(copy, format, (uint)request.Quality);
-        var bytes = copy.ToByteArray(format);
+        // The preview and the size estimate come from the encoder that Save copy will run.
+        var encoder = ImageExportService.ChooseEncoder(request.Extension, request.Encoder, _inspectEncoder);
+        var bytes = encoder is null
+            ? copy.ToByteArray(format)
+            : ExportEncoderService.Encode(copy, encoder, request.Encoder!, request.Quality, _encoderRunner);
         cancellationToken.ThrowIfCancellationRequested();
 
         return new EncodedPreview(bytes, copy.Width, copy.Height);

@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Export can use bundled encoders for PNG, WebP, AVIF and JPEG XL, which often make smaller files, with settings for each format such as effort, speed and lossless mode. Without the encoders, export works exactly as before.
 - Content Credentials can now be checked without installing anything: release builds carry the official c2patool (0.27.23, pinned by hash) next to the C2PA trust lists, so a signed photo shows whether its signer is trusted.
 - A folder no longer shows every thumbnail as failed when the thumbnail helper beside the app is incomplete. Without all of its files, thumbnails decode inside the viewer as before.
 - A new setting, off by default, shows a RAW file and a JPEG with the same name as one photo, with a RAW+JPEG badge and a button to switch between them. Deleting, moving or renaming that photo acts on both files and their sidecars, and one undo brings them all back.

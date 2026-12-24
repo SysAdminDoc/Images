@@ -3189,6 +3189,30 @@ Details written to:
   <data name="ExportPreviewQuality" xml:space="preserve">
     <value>[!! Quality !!]</value>
   </data>
+  <data name="ExportPreviewPngLevel" xml:space="preserve">
+    <value>[!!!!! Optimization level !!!!!]</value>
+  </data>
+  <data name="ExportPreviewLossless" xml:space="preserve">
+    <value>[!! Lossless !!]</value>
+  </data>
+  <data name="ExportPreviewEffort" xml:space="preserve">
+    <value>[!! Effort !!]</value>
+  </data>
+  <data name="ExportPreviewSpeed" xml:space="preserve">
+    <value>[!! Speed !!]</value>
+  </data>
+  <data name="ExportPreviewChroma" xml:space="preserve">
+    <value>[!!!!! Chroma subsampling !!!!!]</value>
+  </data>
+  <data name="ExportPreviewChroma420" xml:space="preserve">
+    <value>[!!!!!! 4:2:0 (smaller files) !!!!!!]</value>
+  </data>
+  <data name="ExportPreviewChroma444" xml:space="preserve">
+    <value>[!!!!!!! 4:4:4 (full color detail) !!!!!!!]</value>
+  </data>
+  <data name="ExportPreviewEncoderFormat" xml:space="preserve">
+    <value>[!!!! Encoder: {0} {1} !!!!]</value>
+  </data>
   <data name="ExportPreviewMaxDimensions" xml:space="preserve">
     <value>[!!!! Max dimensions !!!!]</value>
   </data>
