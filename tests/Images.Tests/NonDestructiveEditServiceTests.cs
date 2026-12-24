@@ -441,4 +441,42 @@ public sealed class NonDestructiveEditServiceTests
         image.Write(path);
         return path;
     }
+
+    [Theory]
+    [InlineData("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF")]
+    [InlineData("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description><images:EditStack xmlns:images=\"https://github.com/SysAdminDoc/Images/ns/edit/1.0/\">{\"SchemaVersion\":2,\"Operations\":[</images:EditStack></rdf:Description></rdf:RDF></x:xmpmeta>")]
+    public void AppendOperation_KeepsADamagedSidecarBeforeStartingANewOne(string damaged)
+    {
+        using var temp = TestDirectory.Create();
+        var source = WriteImage(temp.Path, "source.png", 8, 4);
+        File.WriteAllText(source + ".xmp", damaged);
+        var service = new NonDestructiveEditService();
+        var kept = new List<string>();
+        service.DamagedSidecarKept += kept.Add;
+
+        var result = service.AppendOperation(source, "rotate", new Dictionary<string, string> { ["degrees"] = "90" });
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(damaged, File.ReadAllText(source + ".xmp.bak"));
+        Assert.Equal("source.png.xmp.bak", Assert.Single(kept));
+        Assert.Single(service.LoadSnapshot(source).Operations);
+    }
+
+    [Fact]
+    public void AppendOperation_LeavesALockedSidecarAlone()
+    {
+        using var temp = TestDirectory.Create();
+        var source = WriteImage(temp.Path, "source.png", 8, 4);
+        var service = new NonDestructiveEditService();
+        Assert.True(service.AppendOperation(source, "rotate", new Dictionary<string, string> { ["degrees"] = "90" }).Success);
+        var before = File.ReadAllBytes(source + ".xmp");
+
+        EditStackMutationResult result;
+        using (new FileStream(source + ".xmp", FileMode.Open, FileAccess.Read, FileShare.None))
+            result = service.AppendOperation(source, "rotate", new Dictionary<string, string> { ["degrees"] = "180" });
+
+        Assert.False(result.Success);
+        Assert.Equal(before, File.ReadAllBytes(source + ".xmp"));
+        Assert.False(File.Exists(source + ".xmp.bak"));
+    }
 }

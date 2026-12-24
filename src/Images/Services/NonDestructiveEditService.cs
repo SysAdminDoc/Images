@@ -68,6 +68,9 @@ public sealed class NonDestructiveEditService
     private static readonly XNamespace Rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
     private static readonly XNamespace ImagesEdit = "https://github.com/SysAdminDoc/Images/ns/edit/1.0/";
 
+    /// <summary>Raised with the name a damaged sidecar was kept under when a new one took its place.</summary>
+    public event Action<string>? DamagedSidecarKept;
+
     public EditStackSnapshot LoadSnapshot(string imagePath)
     {
         var normalizedPath = NormalizeImagePath(imagePath, requireExistingImage: false);
@@ -103,7 +106,7 @@ public sealed class NonDestructiveEditService
                 NormalizeParameters(parameters),
                 string.IsNullOrWhiteSpace(label) ? DefaultOperationLabel(normalizedKind) : label.Trim());
 
-            var document = LoadDocumentOrDefault(normalizedPath);
+            var document = LoadDocumentForEdit(normalizedPath);
             if (IsMasterCopy(virtualCopyId))
             {
                 document.Operations.Add(ToDocument(operation));
@@ -117,11 +120,11 @@ public sealed class NonDestructiveEditService
                 return new EditStackMutationResult(false, PrimarySidecarPath(normalizedPath), "Virtual copy was not found.");
             }
 
-            Persist(normalizedPath, document);
+            var kept = Persist(normalizedPath, document);
             return new EditStackMutationResult(
                 true,
                 PrimarySidecarPath(normalizedPath),
-                $"Added {operation.Kind} to the non-destructive edit stack.",
+                $"Added {operation.Kind} to the non-destructive edit stack." + DescribeKeptSidecar(kept),
                 operation);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or System.Xml.XmlException)
@@ -143,7 +146,7 @@ public sealed class NonDestructiveEditService
         try
         {
             var normalizedPath = NormalizeImagePath(imagePath, requireExistingImage: true);
-            var document = LoadDocumentOrDefault(normalizedPath);
+            var document = LoadDocumentForEdit(normalizedPath);
             var operations = IsMasterCopy(virtualCopyId)
                 ? document.Operations
                 : FindVirtualCopy(document, virtualCopyId!)?.Operations;
@@ -154,11 +157,11 @@ public sealed class NonDestructiveEditService
                 return new EditStackMutationResult(false, PrimarySidecarPath(normalizedPath), "Edit operation was not found.");
 
             operation.Enabled = enabled;
-            Persist(normalizedPath, document);
+            var kept = Persist(normalizedPath, document);
             return new EditStackMutationResult(
                 true,
                 PrimarySidecarPath(normalizedPath),
-                enabled ? "Edit operation enabled." : "Edit operation disabled.",
+                (enabled ? "Edit operation enabled." : "Edit operation disabled.") + DescribeKeptSidecar(kept),
                 FromDocument(operation));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or System.Xml.XmlException)
@@ -173,7 +176,7 @@ public sealed class NonDestructiveEditService
         try
         {
             var normalizedPath = NormalizeImagePath(imagePath, requireExistingImage: true);
-            var document = LoadDocumentOrDefault(normalizedPath);
+            var document = LoadDocumentForEdit(normalizedPath);
             var sourceOperations = GetOperationDocuments(document, seedCopyId).Select(CloneOperation).ToList();
             var copyName = string.IsNullOrWhiteSpace(name)
                 ? $"Virtual copy {document.VirtualCopies.Count + 1}"
@@ -187,11 +190,11 @@ public sealed class NonDestructiveEditService
             };
 
             document.VirtualCopies.Add(copy);
-            Persist(normalizedPath, document);
+            var kept = Persist(normalizedPath, document);
             return new EditStackMutationResult(
                 true,
                 PrimarySidecarPath(normalizedPath),
-                $"Created {copyName} without duplicating pixels.",
+                $"Created {copyName} without duplicating pixels." + DescribeKeptSidecar(kept),
                 VirtualCopy: FromDocument(copy));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or System.Xml.XmlException)
@@ -206,17 +209,17 @@ public sealed class NonDestructiveEditService
         try
         {
             var normalizedPath = NormalizeImagePath(imagePath, requireExistingImage: true);
-            var document = LoadDocumentOrDefault(normalizedPath);
+            var document = LoadDocumentForEdit(normalizedPath);
             var removedCount = document.Operations.Count;
             if (removedCount == 0)
                 return new EditStackMutationResult(true, PrimarySidecarPath(normalizedPath), "No edit operations to clear.");
 
             document.Operations.Clear();
-            Persist(normalizedPath, document);
+            var kept = Persist(normalizedPath, document);
             return new EditStackMutationResult(
                 true,
                 PrimarySidecarPath(normalizedPath),
-                $"Cleared {removedCount} baked edit operation{Plural(removedCount)}.");
+                $"Cleared {removedCount} baked edit operation{Plural(removedCount)}." + DescribeKeptSidecar(kept));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or System.Xml.XmlException)
         {
@@ -473,7 +476,25 @@ public sealed class NonDestructiveEditService
             Parameters = new Dictionary<string, string>(operation.Parameters, StringComparer.OrdinalIgnoreCase)
         };
 
+    /// <summary>For showing edits. A sidecar that can't be read right now counts as having none.</summary>
     private static EditStackDocument LoadDocumentOrDefault(string imagePath)
+    {
+        try
+        {
+            return LoadDocumentForEdit(imagePath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            Log.LogWarning(ex, "Could not open the edit sidecar of {Path}", imagePath);
+            return CreateEmptyDocument(imagePath);
+        }
+    }
+
+    /// <summary>
+    /// For changing edits. Throws when the sidecar is locked, since saving over it would lose the
+    /// edits in it. A damaged one counts as empty and is copied aside by <see cref="Persist"/>.
+    /// </summary>
+    private static EditStackDocument LoadDocumentForEdit(string imagePath)
     {
         foreach (var sidecarPath in SidecarPaths(imagePath))
         {
@@ -482,7 +503,7 @@ public sealed class NonDestructiveEditService
 
             try
             {
-                var xmpDocument = BoundedXmlReader.Load(sidecarPath, LoadOptions.PreserveWhitespace);
+                var xmpDocument = LoadSidecar(sidecarPath);
                 var stackJson = FindJsonElement(xmpDocument, "EditStack")?.Value;
                 if (string.IsNullOrWhiteSpace(stackJson))
                     return CreateEmptyDocument(imagePath);
@@ -495,7 +516,7 @@ public sealed class NonDestructiveEditService
                 NormalizeDocument(loaded, imagePath);
                 return loaded;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.Xml.XmlException or JsonException or NotSupportedException)
+            catch (Exception ex) when (IsDamage(ex))
             {
                 Log.LogWarning(ex, "Could not read edit sidecar {Path}", sidecarPath);
                 return CreateEmptyDocument(imagePath);
@@ -591,7 +612,8 @@ public sealed class NonDestructiveEditService
             _ => false
         };
 
-    private static void Persist(string imagePath, EditStackDocument editDocument)
+    /// <summary>Returns where a damaged sidecar was kept, or null.</summary>
+    private string? Persist(string imagePath, EditStackDocument editDocument)
     {
         if (editDocument.SchemaVersion < CurrentSchemaVersion)
             throw new IOException("The image can't be read right now, so its earlier edits can't be updated.");
@@ -600,24 +622,64 @@ public sealed class NonDestructiveEditService
         editDocument.UpdatedUtc = DateTimeOffset.UtcNow;
 
         var sidecarPath = PrimarySidecarPath(imagePath);
-        XDocument xmpDocument;
-        try
+        var xmpDocument = CreateEmptySidecar();
+        string? keptPath = null;
+        if (File.Exists(sidecarPath))
         {
-            xmpDocument = File.Exists(sidecarPath)
-                ? BoundedXmlReader.Load(sidecarPath, LoadOptions.PreserveWhitespace)
-                : CreateEmptySidecar();
-        }
-        catch (System.Xml.XmlException ex)
-        {
-            // The read path already treats a malformed sidecar as an empty
-            // stack; writing must not crash where reading recovered.
-            Log.LogWarning(ex, "Replacing malformed edit sidecar {Path}", sidecarPath);
-            xmpDocument = CreateEmptySidecar();
+            try
+            {
+                xmpDocument = LoadSidecar(sidecarPath);
+                if (FindJsonElement(xmpDocument, "EditStack")?.Value is { } stackJson && !string.IsNullOrWhiteSpace(stackJson))
+                    _ = JsonSerializer.Deserialize<EditStackDocument>(stackJson, JsonOptions);
+            }
+            catch (Exception ex) when (IsDamage(ex))
+            {
+                keptPath = KeepDamagedSidecar(sidecarPath);
+                Log.LogWarning(ex, "Kept the damaged edit sidecar {Path} as {KeptPath}", sidecarPath, keptPath);
+            }
         }
 
         ReplaceJsonElement(xmpDocument, "EditStack", editDocument);
         SaveAtomically(xmpDocument, sidecarPath);
+        if (keptPath is not null)
+            DamagedSidecarKept?.Invoke(Path.GetFileName(keptPath));
+        return keptPath;
     }
+
+    private static bool IsDamage(Exception ex)
+        => ex is System.Xml.XmlException or JsonException or NotSupportedException or InvalidDataException;
+
+    /// <summary>Sync clients and virus scanners hold a file for a moment, so this tries again before it gives up.</summary>
+    private static XDocument LoadSidecar(string sidecarPath)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return BoundedXmlReader.Load(sidecarPath, LoadOptions.PreserveWhitespace);
+            }
+            catch (IOException ex) when (attempt < 3 && !IsDamage(ex))
+            {
+                Thread.Sleep(100);
+            }
+        }
+    }
+
+    private static string KeepDamagedSidecar(string sidecarPath)
+    {
+        for (var number = 1; ; number++)
+        {
+            var keptPath = sidecarPath + (number == 1 ? ".bak" : $".{number}.bak");
+            if (File.Exists(keptPath))
+                continue;
+
+            File.Copy(sidecarPath, keptPath);
+            return keptPath;
+        }
+    }
+
+    private static string DescribeKeptSidecar(string? keptPath)
+        => keptPath is null ? "" : $" The old sidecar was damaged and is kept as {Path.GetFileName(keptPath)}.";
 
     private static void ReplaceJsonElement<T>(XDocument document, string localName, T value)
     {
