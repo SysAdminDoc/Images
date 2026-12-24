@@ -1,0 +1,19 @@
+<Project>
+  <!-- Builds the native Explorer thumbnail handler with build.cmd (MSVC x64). Imported by
+       Images.csproj, which copies it into the publish folder, and by the tests. -->
+  <PropertyGroup>
+    <ThumbnailProviderSourceDir>$(MSBuildThisFileDirectory)</ThumbnailProviderSourceDir>
+    <ThumbnailProviderBuildDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\$(BaseIntermediateOutputPath)thumbnail-provider\'))</ThumbnailProviderBuildDir>
+    <ThumbnailProviderDll>$(ThumbnailProviderBuildDir)Images.ThumbnailProvider.dll</ThumbnailProviderDll>
+    <ThumbnailProviderOptional Condition="'$(ThumbnailProviderOptional)' == ''">false</ThumbnailProviderOptional>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <_ThumbnailProviderInput Include="$(ThumbnailProviderSourceDir)ThumbnailProvider.cpp;$(ThumbnailProviderSourceDir)Images.ThumbnailProvider.def;$(ThumbnailProviderSourceDir)build.cmd" />
+  </ItemGroup>
+
+  <Target Name="BuildThumbnailProvider" Inputs="@(_ThumbnailProviderInput)" Outputs="$(ThumbnailProviderDll)">
+    <Exec Command="&quot;$(ThumbnailProviderSourceDir)build.cmd&quot; &quot;$(ThumbnailProviderBuildDir)&quot;"
+          ContinueOnError="$(ThumbnailProviderOptional)" />
+  </Target>
+</Project>

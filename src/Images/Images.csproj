@@ -128,6 +128,15 @@
     <RemoveDir Directories="$(_ScriptHostPublishDir)" />
   </Target>
 
+  <!-- The Explorer thumbnail handler is native code (MSVC x64), built by its build.cmd and copied
+       beside Images.exe, where it finds Images.DecodeHost.exe. The installer registers it only when
+       its task is ticked. -->
+  <Import Project="..\Images.ThumbnailProvider\ThumbnailProvider.targets" />
+  <Target Name="PublishThumbnailProvider" AfterTargets="Publish" DependsOnTargets="BuildThumbnailProvider">
+    <Error Condition="!Exists('$(ThumbnailProviderDll)')" Text="Images.ThumbnailProvider.dll was not built." />
+    <Copy SourceFiles="$(ThumbnailProviderDll)" DestinationFolder="$(PublishDir)" />
+  </Target>
+
   <ItemGroup>
     <PackageReference Include="Magick.NET-Q16-HDRI-AnyCPU" Version="15.1.2" />
     <PackageReference Include="Magick.NET.Core" Version="15.1.2" />

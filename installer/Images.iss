@@ -133,12 +133,18 @@ Name: "fileassoc"; Description: "Add to ""Open with"" menu for supported image, 
 ; Off by default, so a default install makes no network request. Silent installs
 ; opt in with /MERGETASKS="windowsocr".
 Name: "windowsocr"; Description: "Download Windows OCR language data from Windows Update (needs internet)"; GroupDescription: "Optional downloads:"; Flags: unchecked
+; Off by default. Claims only the formats nothing else on the PC previews (PSD, and RAW, JPEG XL or
+; AVIF when Windows has no codec for them); unticking it on a reinstall takes them back.
+Name: "explorerthumbnails"; Description: "Show Images thumbnails in Explorer for formats Windows can't preview, such as PSD"; GroupDescription: "Explorer:"; Flags: unchecked
 
 [Files]
 ; ..\publish is the self-contained dotnet publish output the workflow generates
 ; right before invoking ISCC. A local compile needs to run
 ; `dotnet publish ... --self-contained true -o publish` from the repo root first.
-Source: "..\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\publish\*"; DestDir: "{app}"; Excludes: "Images.ThumbnailProvider.dll"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Explorer's thumbnail surrogate can hold the handler open, so when it's in use an upgrade replaces
+; it, and an uninstall removes it, at the next restart.
+Source: "..\publish\Images.ThumbnailProvider.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete
 Source: "Install-OcrCapability.ps1"; DestDir: "{tmp}"; Flags: deleteafterinstall
 
 [Icons]
@@ -200,7 +206,14 @@ Root: HKA; Subkey: "Software\Classes\{#Ext}\OpenWithProgids"; ValueType: none; V
 #for {Rest = StaleExtensions; Rest != ""; Rest = OtherWords(Rest)} ForgetGenericType
 
 [Run]
+; The Explorer thumbnail handler registers itself machine-wide for the formats it finds unclaimed,
+; and unregistering removes only the keys that still point at it.
+Filename: "{sys}\regsvr32.exe"; Parameters: "/s /n /i:machine ""{app}\Images.ThumbnailProvider.dll"""; Flags: runhidden waituntilterminated; Tasks: explorerthumbnails
+Filename: "{sys}\regsvr32.exe"; Parameters: "/s /u /n /i:machine ""{app}\Images.ThumbnailProvider.dll"""; Flags: runhidden waituntilterminated; Tasks: not explorerthumbnails
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "{sys}\regsvr32.exe"; Parameters: "/s /u /n /i:machine ""{app}\Images.ThumbnailProvider.dll"""; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterThumbnailProvider"
 
 [UninstallDelete]
 Type: files; Name: "{app}\Images-OCR-capability.log"

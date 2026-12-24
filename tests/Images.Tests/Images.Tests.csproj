@@ -43,4 +43,14 @@
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The native Explorer thumbnail handler, built and copied beside Images.DecodeHost.exe. Without
+       the MSVC x64 tools the build warns and its tests skip. -->
+  <PropertyGroup>
+    <ThumbnailProviderOptional>WarnAndContinue</ThumbnailProviderOptional>
+  </PropertyGroup>
+  <Import Project="..\..\src\Images.ThumbnailProvider\ThumbnailProvider.targets" />
+  <Target Name="CopyThumbnailProvider" AfterTargets="Build" DependsOnTargets="BuildThumbnailProvider">
+    <Copy SourceFiles="$(ThumbnailProviderDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="Exists('$(ThumbnailProviderDll)')" />
+  </Target>
+
 </Project>

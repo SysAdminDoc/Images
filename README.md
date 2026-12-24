@@ -83,11 +83,13 @@ PDF, EPS, PS, and AI previews use the Ghostscript runtime included in official b
 
 A third box, unticked by default, downloads Windows OCR language data from Windows Update. Leave it off and setup makes no network request. For a silent install that includes it, run the setup with `/VERYSILENT /MERGETASKS="windowsocr"`. If Windows Update can't be reached, setup still finishes and Images works without OCR.
 
+Another unticked box, **Show Images thumbnails in Explorer**, gives Explorer thumbnails for PSD files, plus RAW, JPEG XL, AVIF and HEIC photos when Windows has no codec for them on that PC. Formats that Windows or another app already previews are left alone. Nothing is decoded inside Explorer, because each thumbnail comes from the same low-integrity decoder Images uses, and a file it can't read just keeps its generic icon. Untick the box on a later install, or uninstall, and every key it added goes away.
+
 Uninstalling keeps your data in `%LOCALAPPDATA%\Images`, since it can hold quarantined originals, unsent email drafts and writeback backups. The [privacy policy](docs/privacy-policy.md#uninstalling) says what's in there and when it's safe to delete.
 
 ### Portable
 
-[Download `Images-v0.2.32-win-x64.zip`](https://github.com/SysAdminDoc/Images/releases/latest/download/Images-v0.2.32-win-x64.zip), extract it anywhere, and run `Images.exe`. The portable build does not register file associations or write an installer record.
+[Download `Images-v0.2.32-win-x64.zip`](https://github.com/SysAdminDoc/Images/releases/latest/download/Images-v0.2.32-win-x64.zip), extract it anywhere, and run `Images.exe`. The portable build does not register file associations or write an installer record. To get the Explorer thumbnails anyway, run `regsvr32 Images.ThumbnailProvider.dll` in that folder (it registers for your account only, no administrator needed), and `regsvr32 /u Images.ThumbnailProvider.dll` to take them back.
 
 Official packages are self-contained. They include the .NET Desktop runtime, Magick.NET, Ghostscript, SharpCompress, the Roslyn C# scripting compiler for script actions, the approved `jpegtran` sidecar, and a table of town names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 
@@ -111,7 +113,7 @@ See the [privacy policy](docs/privacy-policy.md) for exact paths and a verificat
 
 ## Build from source
 
-You need the .NET 10 SDK selected by `global.json`.
+You need the .NET 10 SDK selected by `global.json`. Publishing also builds the native Explorer thumbnail handler, which needs Visual Studio 2022 or its Build Tools with the C++ x64 tools. Without them a test build just warns and skips the handler's tests.
 
 ```powershell
 git clone https://github.com/SysAdminDoc/Images.git

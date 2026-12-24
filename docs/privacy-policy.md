@@ -82,6 +82,8 @@ All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\I
 
 Thumbnails are decoded by `Images.DecodeHost.exe`, a helper that runs at low integrity and can write only to `%LOCALAPPDATA%Low\Images\DecodeHost\`. That folder holds the decoders' temporary files; leftovers older than a day are deleted the next time the helper starts.
 
+When Explorer thumbnails are turned on, Explorer hands the thumbnail handler each file it wants a picture for. The handler copies it to `%LOCALAPPDATA%Low\Images\ThumbnailTemp\` so the same low-integrity helper can read it, and deletes the copy as soon as the thumbnail is back. A copy left behind when Explorer stops mid-thumbnail is deleted after an hour. Nothing leaves the PC.
+
 The confirmed privacy reset clears every registry entry marked for reset. It preserves settings, imported models, plugins, scripts, smart collections, keyword sets, metadata templates, tag aliases and parent tags, wallpaper, email drafts, writeback backups, and quarantined originals. Original image files outside app data are not removed by this action.
 
 ## Uninstalling

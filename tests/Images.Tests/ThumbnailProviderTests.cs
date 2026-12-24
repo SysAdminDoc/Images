@@ -1,0 +1,245 @@
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using Images.Services;
+using Microsoft.Win32;
+
+namespace Images.Tests;
+
+/// <summary>Points the process's HKEY_CURRENT_USER at a scratch key, so nothing else may run alongside.</summary>
+[CollectionDefinition("ThumbnailProviderRegistry", DisableParallelization = true)]
+public sealed class ThumbnailProviderRegistryCollection;
+
+[Collection("ThumbnailProviderRegistry")]
+public sealed class ThumbnailProviderTests
+{
+    private const string ClsidText = "{D9F3348D-983A-41F2-9EF7-5EF418A4D2A4}";
+    private const string HandlerKey = @"ShellEx\{e357fccd-a995-4576-b01f-234630154e96}";
+    private const string ForeignHandler = "{11111111-2222-3333-4444-555555555555}";
+    private static readonly IntPtr HkeyCurrentUser = unchecked((IntPtr)(int)0x80000001);
+
+    // The handler starts the Images.DecodeHost.exe in its own folder, as it does in an install, so
+    // the copy built beside the tests is run from the decode host's build folder.
+    private static readonly Lazy<string?> ProviderBesideHost = new(() =>
+    {
+        var built = Path.Combine(AppContext.BaseDirectory, "Images.ThumbnailProvider.dll");
+        if (!File.Exists(built))
+            return null;
+        var configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent?.Name ?? "Release";
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "Images.sln")))
+            root = root.Parent;
+        var hostDirectory = Path.Combine(
+            root?.FullName ?? throw new DirectoryNotFoundException("Could not locate the Images repository root."),
+            "src", "Images.DecodeHost", "bin", configuration, "net10.0-windows10.0.22621.0");
+        Assert.True(File.Exists(Path.Combine(hostDirectory, DecodeHostPool.HostFileName)), $"The decode host was not built in {hostDirectory}.");
+        var target = Path.Combine(hostDirectory, "Images.ThumbnailProvider.dll");
+        File.Copy(built, target, overwrite: true);
+        return target;
+    });
+
+    private static string DllPath => ProviderBesideHost.Value
+        ?? throw new InvalidOperationException("Images.ThumbnailProvider.dll wasn't built.");
+
+    [Fact]
+    public void RegistrationClaimsOnlyUnhandledExtensionsAndRemovalPutsTheRegistryBack()
+    {
+        var install = Export<DllInstallFunction>("DllInstall");
+        var scratchName = @"Software\Images.Tests\" + Guid.NewGuid().ToString("N");
+        try
+        {
+            using var scratch = Registry.CurrentUser.CreateSubKey(scratchName);
+            // Another program already makes .psd thumbnails here, so both steps must leave it alone.
+            using (var foreign = scratch.CreateSubKey(@"Software\Classes\.psd\" + HandlerKey))
+                foreign.SetValue("", ForeignHandler);
+            var before = Snapshot(scratch);
+
+            Assert.Equal(0, RegOverridePredefKey(HkeyCurrentUser, scratch.Handle.DangerousGetHandle()));
+            List<string> claimed;
+            try
+            {
+                Assert.Equal(0, install(1, "user"));
+
+                using var classes = scratch.OpenSubKey(@"Software\Classes")!;
+                claimed = classes.GetSubKeyNames()
+                    .Where(name => name.StartsWith('.') &&
+                        string.Equals(classes.OpenSubKey($@"{name}\{HandlerKey}")?.GetValue("") as string, ClsidText, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                Assert.Equal(ForeignHandler, classes.OpenSubKey($@".psd\{HandlerKey}")?.GetValue(""));
+                Assert.Equal(DllPath, classes.OpenSubKey($@"CLSID\{ClsidText}\InprocServer32")?.GetValue("") as string, ignoreCase: true);
+                Assert.Equal("Apartment", classes.OpenSubKey($@"CLSID\{ClsidText}\InprocServer32")?.GetValue("ThreadingModel"));
+
+                Assert.Equal(0, install(0, "user"));
+            }
+            finally
+            {
+                RegOverridePredefKey(HkeyCurrentUser, IntPtr.Zero);
+            }
+
+            // .psb has no codec or handler on a stock Windows, so it is always one of them.
+            Assert.Contains(".psb", claimed);
+            Assert.DoesNotContain(".psd", claimed);
+            Assert.Equal(before, Snapshot(scratch));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(scratchName, throwOnMissingSubKey: false);
+        }
+    }
+
+    [Fact]
+    public void ThumbnailIsTheDecodeHostsPictureAndABrokenFileFailsWithoutStallingTheNext()
+    {
+        var psd = Path.Combine(AppContext.BaseDirectory, "Fixtures", "codec-corpus", "20110626_213900.psd");
+        var expected = DecodeHostServer.Decode(new DecodeHostRequest(psd, 256, 0));
+
+        var first = GetThumbnail(psd, 256);
+        Assert.Equal(0, first.Result);
+        Assert.Equal((expected.Width, expected.Height), (first.Width, first.Height));
+        Assert.Equal(expected.Pixels, first.Pixels);
+
+        var broken = Path.Combine(Path.GetTempPath(), $"images-thumb-{Guid.NewGuid():N}.psd");
+        File.WriteAllBytes(broken, Enumerable.Range(0, 4096).Select(i => (byte)(i * 37)).ToArray());
+        try
+        {
+            var watch = Stopwatch.StartNew();
+            var failed = GetThumbnail(broken, 256);
+            Assert.True(failed.Result < 0, $"A broken file gave 0x{failed.Result:X8}.");
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"A broken file took {watch.Elapsed}.");
+        }
+        finally
+        {
+            File.Delete(broken);
+        }
+
+        var again = GetThumbnail(psd, 128);
+        Assert.Equal(0, again.Result);
+        Assert.Equal(128, Math.Max(again.Width, again.Height));
+    }
+
+    private static (int Result, int Width, int Height, byte[] Pixels) GetThumbnail(string path, uint size)
+    {
+        var getClassObject = Export<DllGetClassObjectFunction>("DllGetClassObject");
+        var clsid = new Guid(ClsidText);
+        var factoryId = typeof(IClassFactory).GUID;
+        Assert.Equal(0, getClassObject(ref clsid, ref factoryId, out var factoryPointer));
+        var factory = (IClassFactory)Marshal.GetObjectForIUnknown(factoryPointer);
+        Marshal.Release(factoryPointer);
+
+        var initializeId = typeof(IInitializeWithStream).GUID;
+        Assert.Equal(0, factory.CreateInstance(IntPtr.Zero, ref initializeId, out var providerPointer));
+        var provider = Marshal.GetObjectForIUnknown(providerPointer);
+        Marshal.Release(providerPointer);
+
+        Assert.Equal(0, SHCreateStreamOnFileEx(path, StgmReadDenyWrite, 0, false, IntPtr.Zero, out var stream));
+        try
+        {
+            Assert.Equal(0, ((IInitializeWithStream)provider).Initialize(stream, 0));
+        }
+        finally
+        {
+            Marshal.Release(stream);
+        }
+
+        var result = ((IThumbnailProvider)provider).GetThumbnail(size, out var bitmap, out _);
+        Marshal.ReleaseComObject(provider);
+        if (result < 0)
+            return (result, 0, 0, []);
+
+        try
+        {
+            var info = new BitmapInfo();
+            Assert.NotEqual(0, GetObject(bitmap, Marshal.SizeOf<BitmapInfo>(), ref info));
+            var height = Math.Abs(info.Height);
+            var pixels = new byte[info.WidthBytes * height];
+            Marshal.Copy(info.Bits, pixels, 0, pixels.Length);
+            return (result, info.Width, height, pixels);
+        }
+        finally
+        {
+            DeleteObject(bitmap);
+        }
+    }
+
+    private static T Export<T>(string name) where T : Delegate
+    {
+        if (ProviderBesideHost.Value is null)
+            Assert.Skip("Images.ThumbnailProvider.dll wasn't built; it needs the MSVC x64 tools.");
+        return Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(NativeLibrary.Load(DllPath), name));
+    }
+
+    private static List<string> Snapshot(RegistryKey key)
+    {
+        var lines = new List<string>();
+        void Walk(RegistryKey current, string path)
+        {
+            foreach (var value in current.GetValueNames().Order(StringComparer.OrdinalIgnoreCase))
+                lines.Add($"{path}|{value}={current.GetValue(value)}");
+            foreach (var name in current.GetSubKeyNames().Order(StringComparer.OrdinalIgnoreCase))
+            {
+                lines.Add($"{path}\\{name}");
+                using var child = current.OpenSubKey(name)!;
+                Walk(child, $"{path}\\{name}");
+            }
+        }
+
+        Walk(key, "");
+        return lines;
+    }
+
+    private const uint StgmReadDenyWrite = 0x20;
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    private delegate int DllInstallFunction(int install, [MarshalAs(UnmanagedType.LPWStr)] string commandLine);
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    private delegate int DllGetClassObjectFunction(ref Guid clsid, ref Guid iid, out IntPtr factory);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BitmapInfo
+    {
+        public int Type;
+        public int Width;
+        public int Height;
+        public int WidthBytes;
+        public ushort Planes;
+        public ushort BitsPixel;
+        public IntPtr Bits;
+    }
+
+    [DllImport("advapi32.dll")]
+    private static extern int RegOverridePredefKey(IntPtr key, IntPtr newKey);
+
+    [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHCreateStreamOnFileEx(string file, uint mode, uint attributes, bool create, IntPtr template, out IntPtr stream);
+
+    [DllImport("gdi32.dll", EntryPoint = "GetObjectW")]
+    private static extern int GetObject(IntPtr handle, int size, ref BitmapInfo info);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteObject(IntPtr handle);
+
+    [ComImport, Guid("00000001-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IClassFactory
+    {
+        [PreserveSig]
+        int CreateInstance(IntPtr outer, ref Guid iid, out IntPtr instance);
+
+        [PreserveSig]
+        int LockServer(bool lockServer);
+    }
+
+    [ComImport, Guid("b824b49d-22ac-4161-ac8a-9916e8fa3f7f"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IInitializeWithStream
+    {
+        [PreserveSig]
+        int Initialize(IntPtr stream, uint mode);
+    }
+
+    [ComImport, Guid("e357fccd-a995-4576-b01f-234630154e96"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IThumbnailProvider
+    {
+        [PreserveSig]
+        int GetThumbnail(uint size, out IntPtr bitmap, out int alphaType);
+    }
+}
