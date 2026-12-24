@@ -30,10 +30,20 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="Codecs\Ghostscript\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The manuals in doc are 23 MB; COPYING is the AGPL text and has to ship with the binaries. -->
+    <None Include="Codecs\Ghostscript\**\*" Exclude="Codecs\Ghostscript\doc\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="Codecs\Ghostscript\doc\COPYING" Condition="Exists('Codecs\Ghostscript\doc\COPYING')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="Codecs\JpegTran\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="Codecs\C2paTrust\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!-- Images embeds its own symbols, so every .pdb left in the publish list is a third-party
+       native one, such as the 89 MB libSkiaSharp.pdb. -->
+  <Target Name="LeaveNativeSymbolsOutOfPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="Magick.NET-Q16-HDRI-AnyCPU" Version="15.1.2" />
