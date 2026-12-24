@@ -83,6 +83,27 @@ This policy applies to:
 - Test corpus: ONNX upstream `test_add` model, 129 bytes, SHA-256 `93CF0438706CDDABF683ADC8B13C8A17C4B8B12D8BCCB1B041268E1F4DFF0A2D`, sourced from `onnx/backend/test/data/node/test_add/model.onnx`; tests require 60 exact Add outputs through every detected path.
 - Release impact: about 41-48 MB of self-contained Windows ML/ONNX/DirectML runtime files, replacing the previous standalone ONNX Runtime DirectML package rather than adding a second ORT copy.
 
+## Integration Review: C2PA trust lists
+
+- Version: three PEM certificate lists in `src/Images/Codecs/C2paTrust/`, each pinned to the last upstream commit that changed it. Fetched 2026-12-24 from `raw.githubusercontent.com` at those commits.
+- Source and pins:
+
+| Shipped as | Upstream repository, path | Commit (date) | Bytes | SHA-256 |
+| --- | --- | --- | --- | --- |
+| `C2PA-TRUST-LIST.pem` | `c2pa-org/conformance-public`, `trust-list/C2PA-TRUST-LIST.pem` | `0b7dcb2b5cfaa8e45a15eaab5dc7328ad2c13bf0` (2026-12-21) | 48,995 | `95df1be27ad4a45f498855baadd2050de1e3e0aa04ed2a23fc3ff79c60fa4ca3` |
+| `interim-anchors.pem` | `contentauth/verify-site`, `static/trust/anchors.pem` | `c2bf16d559ea4a70cb20d44cd1caee6c3bac9ec0` (2026-01-08) | 44,078 | `db57e50b9bd4e4c786cbb91f38fd85e2af6a9d5412438a8cddcc42688df07ae5` |
+| `interim-allowed.pem` | `contentauth/verify-site`, `static/trust/allowed.pem` | `83b2e30684086a62e132f5d4c148abd0151e9486` (2026-04-21) | 241,866 | `dfe328032e56f98b83f27f48a3642314124568b9f71ff471dffabf9b307c65d5` |
+
+- Content: public X.509 certificates only (38, 27 and 115 `CERTIFICATE` blocks) with plain-text labels between them; no key material. The files are byte-identical to upstream; the interim lists are renamed only.
+- License: `conformance-public` states CC-BY-4.0 for the repository. `verify-site` states Apache-2.0 (`LICENSE-APACHE`) and has no NOTICE file. Attribution ships beside the lists in `Codecs\C2paTrust\NOTICE`.
+- Redistribution permission: both licences allow redistribution with attribution. `Images.csproj` copies the folder unchanged to the build and publish output.
+- Status: the header of both interim lists says they were frozen once the C2PA list was published, so a signer found only there shows "Trusted (interim list)".
+- Process boundary: data read by the c2patool child process (`trust --trust_anchors`, `--allowed_list`). The lists are named relative to the working directory, because c2patool reads a path that starts with a drive letter as a URL.
+- Network behavior: none. The lists are local files, and the no-network settings file turns off remote manifest and OCSP fetches.
+- Update cadence: upstream syncs the C2PA list every few weeks. At each release, fetch the newest commit of each path, check it holds certificates only, and update this table and the pins in `C2paTrustListTests` together.
+- Failure mode: a missing list is skipped, so no signer can show Trusted against it; the badge falls back to "Signed" or "Signed, signer not on a trust list".
+- Test corpus: `C2paTrustListTests` pins each list's length and SHA-256, checks that the folder holds only these three PEM files and only certificates, that they reach the build output, and that inspection names them relative to the working directory.
+
 ## Process Isolation Rules
 
 | Risk level | Examples | Required boundary |
@@ -128,6 +149,7 @@ Copy this block into a new design or decision document before adding the integra
 | Microsoft.Data.Sqlite 10.0.16 + SQLitePCLRaw.bundle_e_sqlite3 3.0.5 + SourceGear.sqlite3 3.55.0 | Accepted | App-local catalog, settings, and semantic index storage use managed ADO.NET over the bundled SQLitePCLRaw e_sqlite3 runtime; release readiness keeps package and vulnerability gates local. |
 | Microsoft.Windows.AI.MachineLearning 2.6.93 | Accepted for self-contained Windows-only inference | NuGet-binplaced Windows ML, ONNX Runtime, and DirectML files are redistributable under the included Microsoft Windows ML Runtime terms. Images disables ORT telemetry, never calls provider acquisition, registers only already-ready certified catalog providers, and falls back to bundled DirectML/CPU. The pinned ONNX Add fixture validates every detected path. |
 | Windows.Media.Ocr | Accepted | In-box Windows API; no bundled runtime. |
+| C2PA trust lists | Accepted | `C2PA-TRUST-LIST.pem` (CC-BY-4.0) and the frozen interim `anchors.pem` / `allowed.pem` (Apache-2.0) ship unchanged in `Codecs\C2paTrust`, pinned by commit, length and SHA-256. See *Integration Review: C2PA trust lists* above. |
 | 7-Zip/UnRAR native archive readers | Not reviewed | Native sidecars remain unapproved; ZIP/CBZ use .NET built-in APIs and RAR/7z use the reviewed managed SharpCompress path. |
 | jpegtran.exe | Accepted for release staging through reviewed libjpeg-turbo 3.2.2 artifact | Lossless JPEG crop/rotation planning, runtime diagnostics, exact MCU-aligned writeback, right-angle rotation writeback, confirmed-trim UI, exact artifact URL, license files, `jpegtran.exe` plus `jpeg62.dll` SHA-256 provenance, staging script, and release diagnostics smoke are documented in `docs/lossless-jpeg-transform-policy.md` and `src/Images/Codecs/JpegTran/PROVENANCE.md`. Runtime binaries remain ignored by git and are staged only for build/publish output. |
 | LaMa inpainting ONNX | Removed 2026-12-24 | Content-aware repair was never reachable from a window or command, so the repair code and both LaMa model entries were deleted. See `docs/inpaint-runtime-decision.md`. |

@@ -1,0 +1,31 @@
+Content Credentials trust lists
+===============================
+
+The .pem files in this folder are public X.509 certificate lists. c2patool
+checks the signer of a file's Content Credentials against them. They hold
+certificates only, no keys, and are byte-for-byte copies of the upstream
+files at the commits below. The two interim lists are renamed, not changed.
+The certificates belong to the organisations that issued them.
+
+C2PA-TRUST-LIST.pem
+  From:    c2pa-org/conformance-public, trust-list/C2PA-TRUST-LIST.pem
+           https://github.com/c2pa-org/conformance-public/blob/0b7dcb2b5cfaa8e45a15eaab5dc7328ad2c13bf0/trust-list/C2PA-TRUST-LIST.pem
+  By:      the Coalition for Content Provenance and Authenticity (C2PA)
+  License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+           https://creativecommons.org/licenses/by/4.0/
+  Changes: none
+
+interim-anchors.pem (upstream name anchors.pem)
+  From:    contentauth/verify-site, static/trust/anchors.pem
+           https://github.com/contentauth/verify-site/blob/c2bf16d559ea4a70cb20d44cd1caee6c3bac9ec0/static/trust/anchors.pem
+interim-allowed.pem (upstream name allowed.pem)
+  From:    contentauth/verify-site, static/trust/allowed.pem
+           https://github.com/contentauth/verify-site/blob/83b2e30684086a62e132f5d4c148abd0151e9486/static/trust/allowed.pem
+  By:      the contentauth project
+  License: Apache License 2.0
+           https://www.apache.org/licenses/LICENSE-2.0
+  Changes: renamed only
+
+The upstream header of both interim lists says they were frozen once the C2PA
+list was published. Images shows a signer found only on them as
+"Trusted (interim list)".

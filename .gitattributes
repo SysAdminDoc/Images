@@ -5,3 +5,4 @@ src/Images/packages.lock.json text eol=lf
 src/Images.DecodeHost/packages.lock.json text eol=lf
 tests/Images.CodecProbe/packages.lock.json text eol=lf
 tests/Images.Tests/packages.lock.json text eol=lf
+src/Images/Codecs/C2paTrust/*.pem text eol=lf

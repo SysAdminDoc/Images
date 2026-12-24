@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Images now ships the C2PA trust lists, so once the Content Credentials reader is installed it can tell a known signer from an unknown one without going online.
 - A window test that fails or hangs now ends after a time limit and no longer holds up the tests after it.
 - Zooming in past the fitted view shows the photo's real pixels again, so a large photo is sharp at 100% and above instead of showing an enlarged copy of the fitted view.
 - Wheel zoom, dragging, double-click and the middle-button magnifier work on still photos again. The empty bands around a photo still leave the pointer to the window behind it.
