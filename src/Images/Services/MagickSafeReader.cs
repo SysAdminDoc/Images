@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.IO;
 using System.IO.Compression;
 using ImageMagick;
+using ImageMagick.Formats;
 
 namespace Images.Services;
 
@@ -60,6 +61,30 @@ public static class MagickSafeReader
             throw;
         }
     }
+
+    /// <summary>
+    /// Reads a camera RAW for developing. LibRaw demosaics it with the white balance asked for, in
+    /// sRGB primaries and its usual 16-bit output curve, but without the brightening it does by
+    /// default, which clips the brightest 1 % to white: the develop step brightens in linear light
+    /// itself and keeps that detail. Without these options a RAW reads as it always has.
+    /// </summary>
+    internal static MagickImage ReadRawForDevelop(string path, RawWhiteBalance whiteBalance)
+    {
+        var settings = new MagickReadSettings();
+        settings.SetDefines(new DngReadDefines
+        {
+            UseCameraWhiteBalance = whiteBalance == RawWhiteBalance.AsShot,
+            UseAutoWhiteBalance = whiteBalance == RawWhiteBalance.Auto,
+            DisableAutoBrightness = true,
+            OutputColor = DngOutputColor.SRGB
+        });
+        return Read(path, settings);
+    }
+
+    /// <summary>True when the picture came out of LibRaw, not a JPEG or TIFF with a RAW name.</summary>
+    internal static bool IsCameraRaw(IMagickImage<float> image)
+        => image.Format != MagickFormat.Unknown &&
+           MagickFormatInfo.Create(image.Format)?.ModuleFormat == MagickFormat.Dng;
 
     /// <summary>
     /// Draws an SVG with <paramref name="scale"/> times the pixels it has at its own size.

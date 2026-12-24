@@ -837,6 +837,30 @@ Details written to:
   <data name="AdjustmentsLightness" xml:space="preserve">
     <value>[!!! Lightness !!!]</value>
   </data>
+  <data name="AdjustmentsDevelopHeading" xml:space="preserve">
+    <value>[!!! RAW develop !!!]</value>
+  </data>
+  <data name="AdjustmentsAutoWhiteBalance" xml:space="preserve">
+    <value>[!!!!! Auto white balance !!!!!]</value>
+  </data>
+  <data name="AdjustmentsTemperature" xml:space="preserve">
+    <value>[!!! Temperature !!!]</value>
+  </data>
+  <data name="AdjustmentsTint" xml:space="preserve">
+    <value>[!! Tint !!]</value>
+  </data>
+  <data name="AdjustmentsExposure" xml:space="preserve">
+    <value>[!! Exposure !!]</value>
+  </data>
+  <data name="AdjustmentsHighlights" xml:space="preserve">
+    <value>[!!! Highlights !!!]</value>
+  </data>
+  <data name="AdjustmentsShadows" xml:space="preserve">
+    <value>[!! Shadows !!]</value>
+  </data>
+  <data name="AdjustmentsDevelopHint" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Worked out from the RAW data each time the photo opens or is exported. The RAW file itself never changes. !!!!!!!!!!!!]</value>
+  </data>
   <data name="AdjustmentsEditNotice" xml:space="preserve">
     <value>[!!!!!!!!!!!! This records an edit operation only. Use Save a copy to export pixels with the adjustment applied. !!!!!!!!!!!!]</value>
   </data>
@@ -884,6 +908,9 @@ Details written to:
   </data>
   <data name="AdjustmentsDegreeSuffix" xml:space="preserve">
     <value>[!!  deg !!]</value>
+  </data>
+  <data name="AdjustmentsExposureSuffix" xml:space="preserve">
+    <value>[!!  EV !!]</value>
   </data>
   <data name="ModelManagerWindowTitle" xml:space="preserve">
     <value>[!!!!!! Images - Model manager !!!!!!]</value>
@@ -5229,6 +5256,9 @@ Details written to:
   <data name="MainToastAdjustmentAdded" xml:space="preserve">
     <value>[!!!!!!!! Adjustment added to edit history !!!!!!!!]</value>
   </data>
+  <data name="MainToastDevelopSaved" xml:space="preserve">
+    <value>[!!!!!!!!! RAW develop saved to edit history !!!!!!!!!]</value>
+  </data>
   <data name="MainToastEffectsAdded" xml:space="preserve">
     <value>[!!!!!!!! Effects added to edit history !!!!!!!!]</value>
   </data>
@@ -7143,6 +7173,9 @@ Details written to:
   </data>
   <data name="MainToastAdjustmentFailed" xml:space="preserve">
     <value>[!!!!!!!! Adjustment could not be added !!!!!!!!]</value>
+  </data>
+  <data name="MainToastDevelopFailed" xml:space="preserve">
+    <value>[!!!!!!!! RAW develop could not be saved !!!!!!!!]</value>
   </data>
   <data name="MainToastEffectsFailed" xml:space="preserve">
     <value>[!!!!!!! Effects could not be added !!!!!!!]</value>

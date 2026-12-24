@@ -94,6 +94,13 @@ public sealed class NonDestructiveEditService
     {
         if (!TryNormalizeKind(kind, out var normalizedKind, out var kindError))
             return new EditStackMutationResult(false, "", kindError);
+        if (RawDevelopService.IsDevelopKind(normalizedKind))
+        {
+            return SetDevelopStep(
+                imagePath,
+                ImageAdjustmentService.DevelopFromParameters(parameters ?? new Dictionary<string, string>()),
+                virtualCopyId);
+        }
 
         try
         {
@@ -130,6 +137,63 @@ public sealed class NonDestructiveEditService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or System.Xml.XmlException)
         {
             Log.LogWarning(ex, "Could not append edit operation for {Path}", imagePath);
+            return new EditStackMutationResult(false, "", ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Sets how a camera RAW is developed. A RAW has one develop step, first in the stack, and it
+    /// replaces the one before it; the neutral plan removes it, so the RAW decodes as it always has.
+    /// Only the sidecar is written, never the RAW.
+    /// </summary>
+    public EditStackMutationResult SetDevelopStep(
+        string imagePath,
+        RawDevelopPlan plan,
+        string? virtualCopyId = null)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        try
+        {
+            var normalizedPath = NormalizeImagePath(imagePath, requireExistingImage: true);
+            if (!RawDevelopService.CanDevelop(normalizedPath))
+                return new EditStackMutationResult(false, PrimarySidecarPath(normalizedPath), "RAW develop works on camera RAW files only.");
+
+            var document = LoadDocumentForEdit(normalizedPath);
+            var operations = IsMasterCopy(virtualCopyId)
+                ? document.Operations
+                : FindVirtualCopy(document, virtualCopyId!)?.Operations;
+            if (operations is null)
+                return new EditStackMutationResult(false, PrimarySidecarPath(normalizedPath), "Virtual copy was not found.");
+
+            var normalizedPlan = ImageAdjustmentService.Normalize(plan);
+            var removed = operations.RemoveAll(operation => RawDevelopService.IsDevelopKind(operation.Kind));
+            EditOperation? develop = null;
+            if (!normalizedPlan.IsIdentity)
+            {
+                develop = new EditOperation(
+                    Guid.NewGuid().ToString("N"),
+                    RawDevelopService.OperationKind,
+                    DateTimeOffset.UtcNow,
+                    Enabled: true,
+                    NormalizeParameters(normalizedPlan.ToEditParameters()),
+                    normalizedPlan.Label);
+                operations.Insert(0, ToDocument(develop));
+            }
+            else if (removed == 0)
+            {
+                return new EditStackMutationResult(true, PrimarySidecarPath(normalizedPath), "The RAW is developed as shot.");
+            }
+
+            var kept = Persist(normalizedPath, document);
+            return new EditStackMutationResult(
+                true,
+                PrimarySidecarPath(normalizedPath),
+                (develop is null ? "Removed the RAW develop step." : $"Set {develop.Label}.") + DescribeKeptSidecar(kept),
+                develop);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or System.Xml.XmlException)
+        {
+            Log.LogWarning(ex, "Could not set the RAW develop step for {Path}", imagePath);
             return new EditStackMutationResult(false, "", ex.Message);
         }
     }
@@ -284,6 +348,9 @@ public sealed class NonDestructiveEditService
 
             switch (NormalizeKind(operation.Kind))
             {
+                case RawDevelopService.OperationKind:
+                    // Applied while the RAW is decoded: see RawDevelopService.ReadDeveloped.
+                    continue;
                 case "crop":
                     var (cropX, cropY) = ApplyCrop(image, operation.Parameters);
                     regions.Crop(cropX, cropY, (int)image.Width, (int)image.Height);
@@ -909,7 +976,7 @@ public sealed class NonDestructiveEditService
             return false;
         }
 
-        if (normalized is "crop" or "resize" or "adjust" or "effects" or "auto-enhance" or "annotation" or "perspective" or "local-exposure" or "red-eye" or "retouch" or "rotate" or "flip-horizontal" or "flip-vertical")
+        if (normalized is RawDevelopService.OperationKind or "crop" or "resize" or "adjust" or "effects" or "auto-enhance" or "annotation" or "perspective" or "local-exposure" or "red-eye" or "retouch" or "rotate" or "flip-horizontal" or "flip-vertical")
             return true;
 
         error = $"Unsupported edit operation: {kind}.";
@@ -922,6 +989,7 @@ public sealed class NonDestructiveEditService
     private static string DefaultOperationLabel(string kind)
         => kind switch
         {
+            RawDevelopService.OperationKind => "RAW develop",
             "crop" => "Crop",
             "resize" => "Resize",
             "adjust" => "Adjust",

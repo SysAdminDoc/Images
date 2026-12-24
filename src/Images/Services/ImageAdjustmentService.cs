@@ -61,8 +61,189 @@ public sealed record ImageAdjustmentPlan(
         => Math.Abs(left - right) < 0.001;
 }
 
+public enum RawWhiteBalance
+{
+    AsShot,
+    Auto
+}
+
+/// <summary>
+/// How a camera RAW is developed: white balance, exposure and tone, worked out from the sensor
+/// data. Stored as the "develop" step of the edit stack. <see cref="StoredVersion"/> is written
+/// with it, so a later version can add fields and still read the steps saved by this one.
+/// </summary>
+public sealed record RawDevelopPlan(
+    RawWhiteBalance WhiteBalance,
+    double Temperature,
+    double Tint,
+    double Exposure,
+    double Highlights,
+    double Shadows)
+{
+    public const int StoredVersion = 1;
+
+    public static RawDevelopPlan Default { get; } = new(RawWhiteBalance.AsShot, 0, 0, 0, 0, 0);
+
+    public bool IsIdentity =>
+        WhiteBalance == RawWhiteBalance.AsShot &&
+        Near(Temperature, 0) &&
+        Near(Tint, 0) &&
+        Near(Exposure, 0) &&
+        Near(Highlights, 0) &&
+        Near(Shadows, 0);
+
+    public string Label => $"RAW develop ({Summary})";
+
+    public string Summary
+    {
+        get
+        {
+            var parts = new List<string>(6);
+            if (WhiteBalance == RawWhiteBalance.Auto) parts.Add("auto white balance");
+            if (!Near(Temperature, 0)) parts.Add($"temperature {Temperature:+0;-0;0}");
+            if (!Near(Tint, 0)) parts.Add($"tint {Tint:+0;-0;0}");
+            if (!Near(Exposure, 0)) parts.Add($"exposure {Exposure:+0.0#;-0.0#;0} EV");
+            if (!Near(Highlights, 0)) parts.Add($"highlights {Highlights:+0;-0;0}");
+            if (!Near(Shadows, 0)) parts.Add($"shadows {Shadows:+0;-0;0}");
+            return parts.Count == 0 ? "as shot" : string.Join(", ", parts);
+        }
+    }
+
+    public IReadOnlyDictionary<string, string> ToEditParameters()
+        => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["version"] = StoredVersion.ToString(CultureInfo.InvariantCulture),
+            ["whiteBalance"] = WhiteBalance == RawWhiteBalance.Auto ? "auto" : "as-shot",
+            ["temperature"] = Temperature.ToString("0.###", CultureInfo.InvariantCulture),
+            ["tint"] = Tint.ToString("0.###", CultureInfo.InvariantCulture),
+            ["exposure"] = Exposure.ToString("0.###", CultureInfo.InvariantCulture),
+            ["highlights"] = Highlights.ToString("0.###", CultureInfo.InvariantCulture),
+            ["shadows"] = Shadows.ToString("0.###", CultureInfo.InvariantCulture)
+        };
+
+    private static bool Near(double left, double right)
+        => Math.Abs(left - right) < 0.001;
+}
+
+/// <summary>
+/// The develop step's arithmetic, in linear light where 1 is white: white balance and exposure
+/// are gains on each channel, highlights and shadows a curve on brightness that keeps the
+/// colour. Nothing is clipped here, so detail above white can still be brought back.
+/// </summary>
+public readonly struct RawDevelopTone
+{
+    // Highlights and shadows move brightness by up to this many stops, in log2 space where white
+    // is 0 and middle grey about -2.5. The weights are smooth steps that are wide enough for the
+    // curve to keep rising: brighter in stays brighter out at any slider setting.
+    private const double ToneStops = 1.5;
+    private const double ShadowCenter = -3.5, ShadowWidth = 0.7;
+    private const double HighlightCenter = -1.0, HighlightWidth = 0.6;
+
+    private readonly float _red, _green, _blue;
+    private readonly double _highlights, _shadows;
+
+    public RawDevelopTone(RawDevelopPlan plan, double baselineGain)
+    {
+        var normalized = ImageAdjustmentService.Normalize(plan);
+        var (red, green, blue) = ImageAdjustmentService.WhiteBalanceGains(normalized.Temperature, normalized.Tint);
+        var gain = baselineGain * Math.Pow(2, normalized.Exposure);
+        _red = (float)(red * gain);
+        _green = (float)(green * gain);
+        _blue = (float)(blue * gain);
+        _highlights = normalized.Highlights / 100 * ToneStops;
+        _shadows = normalized.Shadows / 100 * ToneStops;
+    }
+
+    public bool ChangesTone => _highlights != 0 || _shadows != 0;
+
+    public void Apply(ref float red, ref float green, ref float blue)
+    {
+        red *= _red;
+        green *= _green;
+        blue *= _blue;
+        if (!ChangesTone)
+            return;
+
+        var luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+        if (luminance <= 1e-7)
+            return;
+
+        var stops = Math.Log2(luminance);
+        var shadowWeight = 1 / (1 + Math.Exp((stops - ShadowCenter) / ShadowWidth));
+        var highlightWeight = 1 / (1 + Math.Exp(-(stops - HighlightCenter) / HighlightWidth));
+        var scale = (float)Math.Pow(2, _shadows * shadowWeight + _highlights * highlightWeight);
+        red *= scale;
+        green *= scale;
+        blue *= scale;
+    }
+}
+
 public static class ImageAdjustmentService
 {
+    // The white sRGB is built on, as a colour temperature on the Planckian locus.
+    private const double ReferenceKelvin = 6504;
+
+    public static RawDevelopPlan Normalize(RawDevelopPlan plan)
+        => new(
+            plan.WhiteBalance,
+            Math.Clamp(plan.Temperature, -100, 100),
+            Math.Clamp(plan.Tint, -100, 100),
+            Math.Clamp(plan.Exposure, -3, 3),
+            Math.Clamp(plan.Highlights, -100, 100),
+            Math.Clamp(plan.Shadows, -100, 100));
+
+    public static RawDevelopPlan DevelopFromParameters(IReadOnlyDictionary<string, string> parameters)
+        => Normalize(new RawDevelopPlan(
+            parameters.TryGetValue("whiteBalance", out var whiteBalance) &&
+            string.Equals(whiteBalance?.Trim(), "auto", StringComparison.OrdinalIgnoreCase)
+                ? RawWhiteBalance.Auto
+                : RawWhiteBalance.AsShot,
+            ParseDouble(parameters, "temperature", 0),
+            ParseDouble(parameters, "tint", 0),
+            ParseDouble(parameters, "exposure", 0),
+            ParseDouble(parameters, "highlights", 0),
+            ParseDouble(parameters, "shadows", 0)));
+
+    /// <summary>
+    /// Channel gains for a warmer or cooler, greener or more magenta picture, relative to the
+    /// white balance it was decoded with. Temperature +100 treats the light as about 13,000 K
+    /// rather than 6,500 K and -100 as about 3,250 K (an octave of mired each way); tint moves
+    /// green by up to half a stop. The gains keep the brightness of white.
+    /// </summary>
+    public static (double Red, double Green, double Blue) WhiteBalanceGains(double temperature, double tint)
+    {
+        var referenceMired = 1e6 / ReferenceKelvin;
+        var kelvin = Math.Clamp(1e6 / (referenceMired * Math.Pow(2, -temperature / 100)), 1667, 25000);
+        var reference = PlanckianWhite(ReferenceKelvin);
+        var light = PlanckianWhite(kelvin);
+        var red = reference.Red / light.Red;
+        var green = reference.Green / light.Green * Math.Pow(2, -tint / 200);
+        var blue = reference.Blue / light.Blue;
+        var white = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+        return (red / white, green / white, blue / white);
+    }
+
+    // Kim et al.'s cubic fit of the Planckian locus (1,667 K to 25,000 K), then XYZ to linear sRGB.
+    private static (double Red, double Green, double Blue) PlanckianWhite(double kelvin)
+    {
+        var t = kelvin;
+        var x = t <= 4000
+            ? -0.2661239e9 / (t * t * t) - 0.2343589e6 / (t * t) + 0.8776956e3 / t + 0.179910
+            : -3.0258469e9 / (t * t * t) + 2.1070379e6 / (t * t) + 0.2226347e3 / t + 0.240390;
+        var y = t <= 2222
+            ? -1.1063814 * x * x * x - 1.34811020 * x * x + 2.18555832 * x - 0.20219683
+            : t <= 4000
+                ? -0.9549476 * x * x * x - 1.37418593 * x * x + 2.09137015 * x - 0.16748867
+                : 3.0817580 * x * x * x - 5.87338670 * x * x + 3.75112997 * x - 0.37001483;
+        var bigX = x / y;
+        var bigZ = (1 - x - y) / y;
+        return (
+            3.2404542 * bigX - 1.5371385 - 0.4985314 * bigZ,
+            -0.9692660 * bigX + 1.8760108 + 0.0415560 * bigZ,
+            0.0556434 * bigX - 0.2040259 + 1.0572252 * bigZ);
+    }
+
+
     public static ImageAdjustmentPlan Normalize(ImageAdjustmentPlan plan)
     {
         var black = Math.Clamp(plan.BlackPoint, 0, 99);

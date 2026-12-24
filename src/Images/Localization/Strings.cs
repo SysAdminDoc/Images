@@ -115,6 +115,14 @@ public static class Strings
     public static string AdjustmentsHue => Get(nameof(AdjustmentsHue));
     public static string AdjustmentsSaturation => Get(nameof(AdjustmentsSaturation));
     public static string AdjustmentsLightness => Get(nameof(AdjustmentsLightness));
+    public static string AdjustmentsDevelopHeading => Get(nameof(AdjustmentsDevelopHeading));
+    public static string AdjustmentsAutoWhiteBalance => Get(nameof(AdjustmentsAutoWhiteBalance));
+    public static string AdjustmentsTemperature => Get(nameof(AdjustmentsTemperature));
+    public static string AdjustmentsTint => Get(nameof(AdjustmentsTint));
+    public static string AdjustmentsExposure => Get(nameof(AdjustmentsExposure));
+    public static string AdjustmentsHighlights => Get(nameof(AdjustmentsHighlights));
+    public static string AdjustmentsShadows => Get(nameof(AdjustmentsShadows));
+    public static string AdjustmentsDevelopHint => Get(nameof(AdjustmentsDevelopHint));
     public static string AdjustmentsEditNotice => Get(nameof(AdjustmentsEditNotice));
     public static string AdjustmentsReset => Get(nameof(AdjustmentsReset));
     public static string AdjustmentsApply => Get(nameof(AdjustmentsApply));
@@ -130,6 +138,7 @@ public static class Strings
     public static string AdjustmentsMoveSliderBeforeApplying => Get(nameof(AdjustmentsMoveSliderBeforeApplying));
     public static string AdjustmentsPreviewQueued => Get(nameof(AdjustmentsPreviewQueued));
     public static string AdjustmentsDegreeSuffix => Get(nameof(AdjustmentsDegreeSuffix));
+    public static string AdjustmentsExposureSuffix => Get(nameof(AdjustmentsExposureSuffix));
     public static string ModelManagerWindowTitle => Get(nameof(ModelManagerWindowTitle));
     public static string ModelManagerHeading => Get(nameof(ModelManagerHeading));
     public static string ModelManagerSubtitle => Get(nameof(ModelManagerSubtitle));
@@ -1724,6 +1733,7 @@ public static class Strings
     public static string MainToastFrameDragFailed => Get(nameof(MainToastFrameDragFailed));
     public static string MainToastResizeFailed => Get(nameof(MainToastResizeFailed));
     public static string MainToastAdjustmentFailed => Get(nameof(MainToastAdjustmentFailed));
+    public static string MainToastDevelopFailed => Get(nameof(MainToastDevelopFailed));
     public static string MainToastEffectsFailed => Get(nameof(MainToastEffectsFailed));
     public static string MainToastAutoEnhanceFailed => Get(nameof(MainToastAutoEnhanceFailed));
     public static string MainToastAnnotationsFailed => Get(nameof(MainToastAnnotationsFailed));
@@ -1763,6 +1773,7 @@ public static class Strings
     public static string MainToastTransferFolderGone => Get(nameof(MainToastTransferFolderGone));
     public static string MainToastAutoEnhanceAdded => Get(nameof(MainToastAutoEnhanceAdded));
     public static string MainToastAdjustmentAdded => Get(nameof(MainToastAdjustmentAdded));
+    public static string MainToastDevelopSaved => Get(nameof(MainToastDevelopSaved));
     public static string MainToastEffectsAdded => Get(nameof(MainToastEffectsAdded));
     public static string MainToastAnnotationsAdded => Get(nameof(MainToastAnnotationsAdded));
     public static string MainToastPerspectiveAdded => Get(nameof(MainToastPerspectiveAdded));

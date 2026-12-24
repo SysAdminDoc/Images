@@ -121,7 +121,7 @@ public sealed class MagickSafeReaderTests
     /// A DNG laid out the way cameras do it: the first TIFF directory is a small RGB preview and
     /// the sensor data sits in a sub-directory.
     /// </summary>
-    private static byte[] BuildDngWithPreview(int previewSize, int rawWidth, int rawHeight)
+    internal static byte[] BuildDngWithPreview(int previewSize, int rawWidth, int rawHeight)
     {
         const ushort Byte = 1, Ascii = 2, Short = 3, Long = 4, SRational = 10, Rational = 5;
         var preview = Enumerable.Repeat((byte)90, previewSize * previewSize * 3).ToArray();

@@ -5257,7 +5257,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         try
         {
-            return CompleteCurrentLoad(path!, DecodeCurrentPath(path!), startCropMode: startCropMode);
+            var diskState = ReadCurrentLoadDiskState(path!, SupportedImageFormats.IsArchive(path!));
+            return CompleteCurrentLoad(
+                path!,
+                RawDevelopService.TryLoad(path!, diskState.EditOperations) ?? DecodeCurrentPath(path!),
+                startCropMode: startCropMode,
+                diskState: diskState);
         }
         catch (Exception ex)
         {
@@ -5290,8 +5295,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 }
             }
 
-            var result = await DecodeCurrentPathAsync(path!);
             var diskState = await diskStateTask;
+            var result = await DecodeDevelopedRawAsync(path!, diskState.EditOperations)
+                ?? await DecodeCurrentPathAsync(path!);
             if (!string.Equals(_nav.CurrentPath, path, StringComparison.OrdinalIgnoreCase))
             {
                 IsImageLoading = false;
@@ -5356,6 +5362,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             return ImageLoader.Load(path, PageIndex, ArchiveSpreadModeEnabled, ArchiveRightToLeft, password);
         }
     }
+
+    // A RAW with a develop step opens developed from its sensor data, the same way export reads it.
+    private static Task<ImageLoader.LoadResult?> DecodeDevelopedRawAsync(string path, IReadOnlyList<EditOperation> operations)
+        => RawDevelopService.CanDevelop(path) && RawDevelopService.FindPlan(operations) is not null
+            ? BackgroundTaskTracker.Run($"raw-develop:{Path.GetFileName(path)}", () => RawDevelopService.TryLoad(path, operations))
+            : Task.FromResult<ImageLoader.LoadResult?>(null);
 
     private async Task<ImageLoader.LoadResult> DecodeCurrentPathAsync(string path)
     {
@@ -7210,6 +7222,24 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 {
                     _log.LogWarning("Adjustment edit-stack update failed: {Message}", result.Message);
                     Toast(Strings.MainToastAdjustmentFailed);
+                }
+            },
+            RawDevelopService.FindPlan(GetEnabledDisplayEditOperations(imagePath, isArchiveBookPage: false)),
+            develop =>
+            {
+                if (!File.Exists(imagePath))
+                {
+                    Toast(Strings.MainToastAdjustmentUnavailable);
+                    return;
+                }
+
+                var result = _editStack.SetDevelopStep(imagePath, develop);
+                if (result.Success)
+                    Toast(Strings.MainToastDevelopSaved);
+                else
+                {
+                    _log.LogWarning("RAW develop edit-stack update failed: {Message}", result.Message);
+                    Toast(Strings.MainToastDevelopFailed);
                 }
             })
         {

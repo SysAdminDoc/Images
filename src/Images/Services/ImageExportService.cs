@@ -224,9 +224,13 @@ public static class ImageExportService
         return new ImageExportResult(savedPath, c2pa);
     }
 
+    /// <summary>
+    /// The edits on a decoded picture. A RAW develop step works on the RAW data instead, so it is
+    /// left to <see cref="RawDevelopService"/> and <paramref name="source"/> should already show it.
+    /// </summary>
     public static BitmapSource RenderPreview(BitmapSource source, IReadOnlyList<EditOperation> operations)
     {
-        if (operations.Count == 0)
+        if (!operations.Any(operation => operation.Enabled && !RawDevelopService.IsDevelopKind(operation.Kind)))
             return source;
 
         using var image = ToMagickImage(source);
@@ -245,7 +249,7 @@ public static class ImageExportService
 
         var target = ResolveWritableTarget(path);
 
-        using var image = MagickSafeReader.Read(
+        using var image = ReadDevelopedRaw(normalizedSourcePath, operations, pageIndex) ?? MagickSafeReader.Read(
             normalizedSourcePath,
             pageIndex > 0 ? new MagickReadSettings { FrameIndex = (uint)pageIndex, FrameCount = 1 } : null);
         CodecMetadata.Restore(normalizedSourcePath, [image], pageIndex);
@@ -255,6 +259,14 @@ public static class ImageExportService
         WriteAtomically(target.Path, image);
         return target.Path;
     }
+
+    // A develop step starts from the RAW data, not from a picture LibRaw already rendered.
+    private static MagickImage? ReadDevelopedRaw(string sourcePath, IReadOnlyList<EditOperation> operations, int pageIndex)
+        => pageIndex == 0 &&
+           RawDevelopService.CanDevelop(sourcePath) &&
+           RawDevelopService.FindPlan(operations) is { } develop
+            ? RawDevelopService.ReadDeveloped(sourcePath, develop)
+            : null;
 
     public static ImageExportResult SaveWithC2paHandoff(
         string sourcePath,

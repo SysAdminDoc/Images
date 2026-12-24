@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Images.Localization;
 using Images.Services;
@@ -10,16 +11,29 @@ namespace Images;
 
 public partial class AdjustmentsWindow : Window
 {
+    private const int PreviewEdge = 820;
+
     private readonly string _imagePath;
     private readonly Action<ImageAdjustmentPlan> _apply;
+    private readonly Action<RawDevelopPlan>? _applyDevelop;
+    private readonly RawDevelopPlan _initialDevelop;
     private readonly DispatcherTimer _previewTimer;
     private int _previewVersion;
     private bool _isReady;
 
-    public AdjustmentsWindow(string imagePath, Action<ImageAdjustmentPlan> apply)
+    /// <param name="develop">The RAW's develop step today, or null when it has none.</param>
+    /// <param name="applyDevelop">Saves a changed develop step. The develop controls show only
+    /// when this is given and the file is a camera RAW.</param>
+    public AdjustmentsWindow(
+        string imagePath,
+        Action<ImageAdjustmentPlan> apply,
+        RawDevelopPlan? develop = null,
+        Action<RawDevelopPlan>? applyDevelop = null)
     {
         _imagePath = imagePath;
         _apply = apply;
+        _applyDevelop = RawDevelopService.CanDevelop(imagePath) ? applyDevelop : null;
+        _initialDevelop = ImageAdjustmentService.Normalize(develop ?? RawDevelopPlan.Default);
         _previewTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(160) };
         _previewTimer.Tick += PreviewTimer_Tick;
 
@@ -33,7 +47,9 @@ public partial class AdjustmentsWindow : Window
 
         Closed += (_, _) => _previewTimer.Stop();
 
+        DevelopPanel.Visibility = _applyDevelop is null ? Visibility.Collapsed : Visibility.Visible;
         ResetSliders();
+        SetDevelop(_initialDevelop);
         _isReady = true;
         SchedulePreview(immediate: true);
     }
@@ -47,6 +63,12 @@ public partial class AdjustmentsWindow : Window
         SchedulePreview();
     }
 
+    private void DevelopWhiteBalance_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isReady)
+            SchedulePreview();
+    }
+
     private void PreviewTimer_Tick(object? sender, EventArgs e)
     {
         _previewTimer.Stop();
@@ -56,11 +78,10 @@ public partial class AdjustmentsWindow : Window
     private async Task RefreshPreviewAsync()
     {
         var plan = CurrentPlan();
+        var develop = CurrentDevelop();
         var version = ++_previewVersion;
-        ApplyButton.IsEnabled = !plan.IsIdentity;
-        SummaryText.Text = plan.IsIdentity
-            ? Strings.AdjustmentsNoAdjustmentActive
-            : plan.Summary;
+        ApplyButton.IsEnabled = !plan.IsIdentity || IsChanged(develop);
+        SummaryText.Text = Summary(plan, develop);
 
         if (!File.Exists(_imagePath))
         {
@@ -72,12 +93,14 @@ public partial class AdjustmentsWindow : Window
         try
         {
             StatusText.Text = Strings.AdjustmentsUpdatingPreview;
-            var preview = await Task.Run(() => ImageAdjustmentService.CreatePreview(_imagePath, plan));
+            var preview = await Task.Run(() => develop is null
+                ? ImageAdjustmentService.CreatePreview(_imagePath, plan, PreviewEdge)
+                : DevelopedPreview(_imagePath, develop, plan));
             if (version != _previewVersion)
                 return;
 
             PreviewImage.Source = preview;
-            StatusText.Text = plan.IsIdentity
+            StatusText.Text = plan.IsIdentity && !IsChanged(develop)
                 ? Strings.AdjustmentsMoveSliderToPreview
                 : Strings.AdjustmentsPreviewReadyEnter;
         }
@@ -96,7 +119,7 @@ public partial class AdjustmentsWindow : Window
     private void ResetButton_Click(object sender, RoutedEventArgs e)
     {
         ResetSliders();
-        UpdateText();
+        SetDevelop(RawDevelopPlan.Default);
         SchedulePreview();
     }
 
@@ -119,13 +142,18 @@ public partial class AdjustmentsWindow : Window
     private void ApplyAndClose()
     {
         var plan = CurrentPlan();
-        if (plan.IsIdentity)
+        var develop = CurrentDevelop();
+        if (plan.IsIdentity && !IsChanged(develop))
         {
             StatusText.Text = Strings.AdjustmentsMoveSliderBeforeApplying;
             return;
         }
 
-        _apply(plan);
+        // The develop step is saved first: it comes first in the edit stack.
+        if (develop is not null && IsChanged(develop))
+            _applyDevelop?.Invoke(develop);
+        if (!plan.IsIdentity)
+            _apply(plan);
         Close();
     }
 
@@ -166,6 +194,51 @@ public partial class AdjustmentsWindow : Window
             SaturationSlider.Value,
             LightnessSlider.Value));
 
+    private void SetDevelop(RawDevelopPlan plan)
+    {
+        AutoWhiteBalanceCheckBox.IsChecked = plan.WhiteBalance == RawWhiteBalance.Auto;
+        TemperatureSlider.Value = plan.Temperature;
+        TintSlider.Value = plan.Tint;
+        ExposureSlider.Value = plan.Exposure;
+        HighlightsSlider.Value = plan.Highlights;
+        ShadowsSlider.Value = plan.Shadows;
+        UpdateText();
+    }
+
+    private RawDevelopPlan? CurrentDevelop()
+        => _applyDevelop is null
+            ? null
+            : ImageAdjustmentService.Normalize(new RawDevelopPlan(
+                AutoWhiteBalanceCheckBox.IsChecked == true ? RawWhiteBalance.Auto : RawWhiteBalance.AsShot,
+                TemperatureSlider.Value,
+                TintSlider.Value,
+                ExposureSlider.Value,
+                HighlightsSlider.Value,
+                ShadowsSlider.Value));
+
+    private bool IsChanged(RawDevelopPlan? develop) => develop is not null && develop != _initialDevelop;
+
+    // The develop step comes first in the edit stack, so the adjustment is previewed on top of it.
+    private static BitmapSource DevelopedPreview(string path, RawDevelopPlan develop, ImageAdjustmentPlan plan)
+    {
+        var developed = RawDevelopService.RenderPreview(path, develop, PreviewEdge);
+        return plan.IsIdentity
+            ? developed
+            : ImageExportService.RenderPreview(
+                developed,
+                [new EditOperation("preview", "adjust", DateTimeOffset.UtcNow, true, plan.ToEditParameters())]);
+    }
+
+    private static string Summary(ImageAdjustmentPlan plan, RawDevelopPlan? develop)
+    {
+        var parts = new List<string>(2);
+        if (develop is { IsIdentity: false })
+            parts.Add(develop.Label);
+        if (!plan.IsIdentity)
+            parts.Add(plan.Summary);
+        return parts.Count == 0 ? Strings.AdjustmentsNoAdjustmentActive : string.Join(Environment.NewLine, parts);
+    }
+
     private void UpdateText()
     {
         BlackPointText.Text = Percent(BlackPointSlider.Value);
@@ -175,6 +248,11 @@ public partial class AdjustmentsWindow : Window
         HueText.Text = Signed(HueSlider.Value) + Strings.AdjustmentsDegreeSuffix;
         SaturationText.Text = Percent(SaturationSlider.Value);
         LightnessText.Text = Percent(LightnessSlider.Value);
+        TemperatureText.Text = Signed(TemperatureSlider.Value);
+        TintText.Text = Signed(TintSlider.Value);
+        ExposureText.Text = ExposureSlider.Value.ToString("+0.0#;-0.0#;0", CultureInfo.InvariantCulture) + Strings.AdjustmentsExposureSuffix;
+        HighlightsText.Text = Signed(HighlightsSlider.Value);
+        ShadowsText.Text = Signed(ShadowsSlider.Value);
     }
 
     private static string Percent(double value)
