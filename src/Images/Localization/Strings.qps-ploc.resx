@@ -1143,6 +1143,12 @@ Details written to:
   <data name="RecoveryCenterRefreshed" xml:space="preserve">
     <value>[!!!!!!! Recovery records refreshed. !!!!!!!]</value>
   </data>
+  <data name="RecoveryCenterFileChangedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!!!!!!!!!!!!!!! Not restored. The file at {0} is not the one this record moved: its size or date has changed since. !!!!!!!!!!!!!!!!!!!!!!!!!]</value>
+  </data>
+  <data name="RecoveryCenterRecordRetentionFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! This record is kept for {0} days, or until it is restored. Files remain until restored, manually deleted, or app data is cleared. !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!]</value>
+  </data>
   <data name="BatchTitle" xml:space="preserve">
     <value>[!!!!!! Images - Batch processor !!!!!!]</value>
   </data>
@@ -3779,6 +3785,9 @@ Details written to:
   </data>
   <data name="MainRenameUndoFailed" xml:space="preserve">
     <value>[!!!!!!!!!!!! Cannot undo — file no longer exists at that path !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MainRenameUndoFileChangedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!!!!!!!!!!!! Not undone. {0} is not the file that was renamed: its size or date has changed since. !!!!!!!!!!!!!!!!!!!!!!]</value>
   </data>
   <data name="MainGalleryCloseTooltip" xml:space="preserve">
     <value>[!!!!! Close gallery (G) !!!!!]</value>

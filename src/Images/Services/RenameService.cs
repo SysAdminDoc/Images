@@ -1,6 +1,7 @@
 using System.IO;
 using System.Security;
 using System.Text;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -10,7 +11,7 @@ namespace Images.Services;
 /// </summary>
 public sealed class RenameService
 {
-    public sealed record UndoEntry(string FromPath, string ToPath, DateTime At);
+    public sealed record UndoEntry(string FromPath, string ToPath, DateTime At, RecoveryActionRecord? RecoveryRecord = null);
 
     public enum MoveStatus
     {
@@ -48,6 +49,9 @@ public sealed class RenameService
         public CommitResult Result { get; }
         public bool IsPartialState { get; }
     }
+
+    /// <summary>The undo would have moved a file other than the one that was renamed.</summary>
+    public sealed class RenameUndoRefusedException(string message) : IOException(message);
 
     private static readonly char[] _invalid = Path.GetInvalidFileNameChars();
     private readonly LinkedList<UndoEntry> _undo = new();
@@ -262,7 +266,7 @@ public sealed class RenameService
             try
             {
                 var result = MoveTransaction(currentPath, target, "Renamed image");
-                var entry = new UndoEntry(currentPath, target, DateTime.Now);
+                var entry = new UndoEntry(currentPath, target, DateTime.Now, result.RecoveryRecord);
                 _undo.AddFirst(entry);
                 while (_undo.Count > MaxUndo) _undo.RemoveLast();
                 Renamed?.Invoke(this, entry);
@@ -282,24 +286,27 @@ public sealed class RenameService
     /// <summary>
     /// Revert a specific undo entry. Tries to put the file back at FromPath; if that path is now occupied
     /// by something else, it picks a safe alternative and records the actual restored path in the returned entry.
+    /// Throws <see cref="RenameUndoRefusedException"/> when another file has taken the renamed file's place.
     /// </summary>
     public UndoEntry? Revert(UndoEntry entry)
     {
         if (!File.Exists(entry.ToPath)) return null;
+        if (entry.RecoveryRecord is { } recorded && !_recoveryCenter.IsRecordedFileInPlace(recorded))
+            throw new RenameUndoRefusedException(
+                Strings.Format(nameof(Strings.MainRenameUndoFileChangedFormat), Path.GetFileName(entry.ToPath)));
 
         var folder = Path.GetDirectoryName(entry.FromPath)!;
         var originalStem = Path.GetFileNameWithoutExtension(entry.FromPath);
         var originalExt = Path.GetExtension(entry.FromPath);
 
         string restoreTo = entry.ToPath;
-        var moved = false;
+        CommitResult? moved = null;
         for (var attempt = 0; attempt < 100; attempt++)
         {
             restoreTo = ResolveTargetPath(folder, originalStem, originalExt, entry.ToPath);
             try
             {
-                MoveTransaction(entry.ToPath, restoreTo, "Reverted rename");
-                moved = true;
+                moved = MoveTransaction(entry.ToPath, restoreTo, "Reverted rename");
                 break;
             }
             catch (IOException) when (File.Exists(restoreTo) && !IsSame(restoreTo, entry.ToPath))
@@ -308,11 +315,17 @@ public sealed class RenameService
             }
         }
 
-        if (!moved || !File.Exists(restoreTo))
+        if (moved is null || !File.Exists(restoreTo))
             throw new IOException("Undo did not produce the expected target file.");
 
         _undo.Remove(entry);
-        var reverted = entry with { FromPath = entry.ToPath, ToPath = restoreTo, At = DateTime.Now };
+        var reverted = entry with
+        {
+            FromPath = entry.ToPath,
+            ToPath = restoreTo,
+            At = DateTime.Now,
+            RecoveryRecord = moved.RecoveryRecord,
+        };
         Undone?.Invoke(this, reverted);
         return reverted;
     }

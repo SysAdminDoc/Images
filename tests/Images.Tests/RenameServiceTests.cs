@@ -287,6 +287,41 @@ public sealed class RenameServiceTests
         Assert.False(File.Exists(commit.FinalPath));
     }
 
+    [Fact]
+    public void Revert_WhenAnotherFileTookThePath_RefusesAndLeavesIt()
+    {
+        using var temp = TestDirectory.Create();
+        var source = temp.WriteFile("photo.jpg", "source");
+        var service = CreateService(temp.Path);
+        var renamed = service.Commit(source, "renamed", ".jpg").FinalPath;
+        File.WriteAllText(renamed, "a different picture");
+
+        var refused = Assert.Throws<RenameService.RenameUndoRefusedException>(
+            () => service.Revert(Assert.Single(service.UndoHistory)));
+
+        Assert.Contains("renamed.jpg", refused.Message, StringComparison.Ordinal);
+        Assert.Equal("a different picture", File.ReadAllText(renamed));
+        Assert.False(File.Exists(source));
+        Assert.Single(service.UndoHistory);
+    }
+
+    [Fact]
+    public void Revert_WhenImagesChangedTheFileItself_StillRestoresTheName()
+    {
+        using var temp = TestDirectory.Create();
+        var source = temp.WriteFile("photo.jpg", "source");
+        var recovery = new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery"));
+        var service = new RenameService(recovery);
+        var renamed = service.Commit(source, "renamed", ".jpg").FinalPath;
+        File.WriteAllText(renamed, "source, rotated here");
+        recovery.RecordWriteback(renamed, "Rotation", "Rotated.");
+
+        var reverted = service.Revert(Assert.Single(service.UndoHistory));
+
+        Assert.Equal(source, reverted!.ToPath);
+        Assert.Equal("source, rotated here", File.ReadAllText(source));
+    }
+
     private static RenameService CreateService(string root)
         => new(new RecoveryCenterService(() => Path.Combine(root, "recovery")));
 

@@ -3,6 +3,7 @@ using System.IO;
 using System.Security;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -22,10 +23,38 @@ public enum RecoveryRestoreStatus
     MissingCurrentPath,
     NotRestorable,
     NotFound,
-    Failed
+    Failed,
+
+    /// <summary>Another file has taken the recorded path, so nothing was moved.</summary>
+    FileChanged
 }
 
 public sealed record RecoverySidecarMove(string OriginalPath, string CurrentPath);
+
+/// <summary>What a file looked like when it was recorded, to tell it from one that took its path later.</summary>
+public sealed record RecoveryFileIdentity(long SizeBytes, DateTimeOffset ModifiedUtc)
+{
+    // FAT drives and some network shares keep times to the nearest two seconds.
+    private static readonly TimeSpan ModifiedTolerance = TimeSpan.FromSeconds(2);
+
+    public static RecoveryFileIdentity? TryRead(string path)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            return info.Exists
+                ? new RecoveryFileIdentity(info.Length, new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero))
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    public bool Matches(RecoveryFileIdentity other)
+        => SizeBytes == other.SizeBytes && (ModifiedUtc - other.ModifiedUtc).Duration() <= ModifiedTolerance;
+}
 
 public sealed record RecoveryActionRecord(
     string Id,
@@ -41,7 +70,9 @@ public sealed record RecoveryActionRecord(
     string RestoreHint,
     string Status,
     DateTimeOffset? RestoredUtc = null,
-    string? RestoredPath = null)
+    string? RestoredPath = null,
+    RecoveryFileIdentity? CurrentFile = null,
+    RecoveryFileIdentity? OriginalFile = null)
 {
     [JsonIgnore]
     public string KindText => Kind switch
@@ -83,7 +114,7 @@ public sealed record RecoveryActionRecord(
 
     [JsonIgnore]
     public string ExpirationText => ExpiresUtc is null
-        ? "No automatic expiry. Files remain until restored, manually deleted, or app data is cleared."
+        ? Strings.Format(nameof(Strings.RecoveryCenterRecordRetentionFormat), RecoveryCenterService.MaxRecordAge.Days)
         : "Expires " + ExpiresUtc.Value.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
 
     public const string StatusOpen = "Open";
@@ -101,9 +132,21 @@ public sealed record RecoveryRestoreResult(
 public sealed class RecoveryCenterService
 {
     private const string LogFileName = "recovery-log.jsonl";
-    private const int CompactAfterLineCount = 512;
-    private const int CompactExcessLineCount = 128;
+
+    // Appending looks only at the log's size, and reads the log once it has grown past this. That is
+    // around 200 records.
+    internal const long CompactAfterBytes = 128 * 1024;
+
+    // Compaction drops records older than one year, and records that were restored. The files they
+    // name are left alone.
+    internal static readonly TimeSpan MaxRecordAge = TimeSpan.FromDays(365);
+
     private static readonly object PersistenceGate = new();
+
+    // The size each log has to reach before it's worth reading again. Without it, a log that is still
+    // large after compaction would be read on every append.
+    private static readonly Dictionary<string, long> NextCompactionBytes = new(StringComparer.OrdinalIgnoreCase);
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.General)
     {
         WriteIndented = false,
@@ -112,13 +155,23 @@ public sealed class RecoveryCenterService
 
     private readonly Func<string?> _getStorageRoot;
     private readonly Func<DateTimeOffset> _clock;
+    private readonly Func<string, string[]> _readLines;
 
     public RecoveryCenterService(
         Func<string?>? getStorageRoot = null,
         Func<DateTimeOffset>? clock = null)
+        : this(getStorageRoot, clock, File.ReadAllLines)
+    {
+    }
+
+    internal RecoveryCenterService(
+        Func<string?>? getStorageRoot,
+        Func<DateTimeOffset>? clock,
+        Func<string, string[]> readLines)
     {
         _getStorageRoot = getStorageRoot ?? (() => AppStorage.TryGetAppDirectory("recovery"));
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
+        _readLines = readLines;
     }
 
     public string CleanupRulesText =>
@@ -304,6 +357,15 @@ public sealed class RecoveryCenterService
                 null);
         }
 
+        if (!IsRecordedFileInPlace(record))
+        {
+            return new RecoveryRestoreResult(
+                RecoveryRestoreStatus.FileChanged,
+                record,
+                Strings.Format(nameof(Strings.RecoveryCenterFileChangedFormat), record.CurrentPath),
+                null);
+        }
+
         if (record.Kind == RecoveryOperationKind.Writeback)
             return RestoreWriteback(record);
 
@@ -343,6 +405,26 @@ public sealed class RecoveryCenterService
                 "Restore failed: " + ex.Message,
                 null);
         }
+    }
+
+    /// <summary>
+    /// False when the file at the record's current path isn't the one that was recorded. A file Images
+    /// changed itself since then still counts, and so does one from a log that didn't store this yet.
+    /// </summary>
+    internal bool IsRecordedFileInPlace(RecoveryActionRecord record)
+    {
+        if (record.CurrentFile is null || RecoveryFileIdentity.TryRead(record.CurrentPath) is not { } current)
+            return true;
+
+        if (record.CurrentFile.Matches(current))
+            return true;
+
+        var path = TryGetLogPath();
+        return path is not null && File.Exists(path) &&
+            LoadLatestRecords(path).Values.Any(later =>
+                later.Kind == RecoveryOperationKind.Writeback &&
+                later.CreatedUtc >= record.CreatedUtc &&
+                later.OriginalFile?.Matches(current) == true);
     }
 
     /// <summary>
@@ -413,19 +495,23 @@ public sealed class RecoveryCenterService
         bool requirePersistence = false)
     {
         var created = _clock();
+        var originalPath = NormalizePathForStorage(sourcePath);
+        var currentPath = NormalizePathForStorage(destinationPath);
         var record = new RecoveryActionRecord(
             Guid.NewGuid().ToString("N"),
             kind,
             title,
             description,
-            NormalizePathForStorage(sourcePath),
-            NormalizePathForStorage(destinationPath),
+            originalPath,
+            currentPath,
             sidecars?.Select(NormalizeSidecar).ToArray() ?? [],
             created,
             ExpiresUtc: null,
             isRestorable,
             restoreHint,
-            status);
+            status,
+            CurrentFile: RecoveryFileIdentity.TryRead(currentPath),
+            OriginalFile: kind == RecoveryOperationKind.Writeback ? RecoveryFileIdentity.TryRead(originalPath) : null);
         if (!AppendRecord(record) && requirePersistence)
             throw new IOException("A durable Recovery Center record could not be written.");
         return record;
@@ -466,7 +552,7 @@ public sealed class RecoveryCenterService
         return LoadLatestRecords(path).GetValueOrDefault(id);
     }
 
-    private static Dictionary<string, RecoveryActionRecord> LoadLatestRecords(string path)
+    private Dictionary<string, RecoveryActionRecord> LoadLatestRecords(string path)
     {
         lock (PersistenceGate)
         {
@@ -492,25 +578,30 @@ public sealed class RecoveryCenterService
         }
     }
 
-    private static void CompactLogIfNeeded(string path)
+    private void CompactLogIfNeeded(string path)
     {
-        var lines = ReadLines(path).ToArray();
-        if (lines.Length < CompactAfterLineCount)
+        var length = new FileInfo(path).Length;
+        if (length < NextCompactionBytes.GetValueOrDefault(path, CompactAfterBytes))
             return;
 
         var records = LoadLatestRecords(path);
-        if (records.Count == 0 || lines.Length <= records.Count + CompactExcessLineCount)
+        if (records.Count == 0)
             return;
 
+        var oldest = _clock() - MaxRecordAge;
         var tempPath = path + ".compact-" + Guid.NewGuid().ToString("N");
         try
         {
             var compacted = records.Values
+                .Where(record =>
+                    record.CreatedUtc >= oldest &&
+                    !record.Status.Equals(RecoveryActionRecord.StatusRestored, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(record => record.CreatedUtc)
                 .ThenBy(record => record.Id, StringComparer.OrdinalIgnoreCase)
                 .Select(record => JsonSerializer.Serialize(record, JsonOptions));
             File.WriteAllLines(tempPath, compacted);
             File.Move(tempPath, path, overwrite: true);
+            length = new FileInfo(path).Length;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
         {
@@ -523,6 +614,8 @@ public sealed class RecoveryCenterService
             {
             }
         }
+
+        NextCompactionBytes[path] = length + CompactAfterBytes;
     }
 
     private int RestoreSidecars(RecoveryActionRecord record, string restoredImagePath)
@@ -633,11 +726,11 @@ public sealed class RecoveryCenterService
         return string.IsNullOrWhiteSpace(root) ? null : Path.Combine(root, LogFileName);
     }
 
-    private static IEnumerable<string> ReadLines(string path)
+    private string[] ReadLines(string path)
     {
         try
         {
-            return File.ReadLines(path).ToArray();
+            return _readLines(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
         {

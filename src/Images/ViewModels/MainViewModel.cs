@@ -3979,6 +3979,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             }
             Toast($"Reverted to {Path.GetFileName(result.ToPath)}");
         }
+        catch (RenameService.RenameUndoRefusedException ex)
+        {
+            Toast(ex.Message);
+        }
         catch (Exception ex)
         {
             ReportOperationFailure(ex, "Undo rename", Strings.MainToastUndoFailed);
@@ -5520,7 +5524,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (restored.Status != RecoveryRestoreStatus.Restored || restored.RestoredPath is null)
         {
             _log.LogWarning("Could not restore {File} from quarantine: {Message}", deleted.FileName, restored.Message);
-            Toast(Strings.Format(nameof(Strings.MainToastDeleteUndoFailedFormat), deleted.FileName));
+            Toast(restored.Status == RecoveryRestoreStatus.FileChanged
+                ? restored.Message
+                : Strings.Format(nameof(Strings.MainToastDeleteUndoFailedFormat), deleted.FileName));
             return;
         }
 

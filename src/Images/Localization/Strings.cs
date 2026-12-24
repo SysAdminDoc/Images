@@ -215,6 +215,8 @@ public static class Strings
     public static string RecoveryCenterNotRecorded => Get(nameof(RecoveryCenterNotRecorded));
     public static string RecoveryCenterNoRecordsYet => Get(nameof(RecoveryCenterNoRecordsYet));
     public static string RecoveryCenterRefreshed => Get(nameof(RecoveryCenterRefreshed));
+    public static string RecoveryCenterFileChangedFormat => Get(nameof(RecoveryCenterFileChangedFormat));
+    public static string RecoveryCenterRecordRetentionFormat => Get(nameof(RecoveryCenterRecordRetentionFormat));
 
     public static string BatchTitle => Get(nameof(BatchTitle));
     public static string BatchHeading => Get(nameof(BatchHeading));
@@ -1201,6 +1203,7 @@ public static class Strings
     public static string MainExtensionLockedHelp => Get(nameof(MainExtensionLockedHelp));
     public static string MainRenameUnsupportedExt => Get(nameof(MainRenameUnsupportedExt));
     public static string MainRenameUndoFailed => Get(nameof(MainRenameUndoFailed));
+    public static string MainRenameUndoFileChangedFormat => Get(nameof(MainRenameUndoFileChangedFormat));
     public static string MainGalleryCloseTooltip => Get(nameof(MainGalleryCloseTooltip));
     public static string MainGalleryOpenTooltip => Get(nameof(MainGalleryOpenTooltip));
     public static string MainGalleryFilterTooltip => Get(nameof(MainGalleryFilterTooltip));

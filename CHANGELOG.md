@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Undo and Recovery Center now check that the file at the recorded place is still the one they recorded, by size and modified time, and refuse with a message when another program has put a different file there. Recovery records that were restored or are more than a year old are dropped from the log. The files they name are left alone.
 - `--system-info`, the codec report and About now list the Windows build and the installed versions of the Raw Image, HEIF, HEVC, AV1, WebP and JPEG XL extensions. A Raw Image Extension older than 2.5.35.0 is flagged with a note to update it from the Microsoft Store. The versions are read from Windows itself, with no network request.
 - Importing a model in Model Manager now checks the new file before it touches the one you have. A wrong pick leaves your working model in place and shows the expected and actual SHA-256. The copy runs in the background with a progress readout, so large models no longer freeze the window, and the Import button turns into Cancel while it runs.
 - The position counter no longer shows the wrong number for a moment when another program adds, deletes or renames files in the open folder. If a big copy overflows the folder watcher, or a network folder drops and comes back, the list now rescans and keeps watching instead of going stale until you reopen the folder.
