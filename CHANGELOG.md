@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- `--system-info` lists the versions of the image libraries built into Magick.NET (libheif, libwebp, libjxl, libjpeg-turbo, libpng, libtiff, OpenJPEG, LibRaw and OpenEXR) and flags any that fall below the reviewed minimum.
 - Macro renames work like renaming by hand now. Each one shows up in Recovery Center, a new Undo renames button puts a whole run back in one step, and when a photo's XMP sidecar can't be moved the photo keeps its old name instead of getting separated from its edits.
 - The installer and portable download are a lot smaller. They no longer carry third-party debug symbols (libSkiaSharp.pdb alone was 89 MB) or Ghostscript's 23 MB of manuals. Ghostscript's license file still ships with it.
 - Precision mouse wheels and touchpads zoom, pan and scroll smoothly now. Each scroll step moves in proportion to how far you actually scrolled, instead of counting every tiny step as a full notch. That covers the viewer, Shift+wheel panning, the gallery and the reference board's Ctrl+wheel zoom.

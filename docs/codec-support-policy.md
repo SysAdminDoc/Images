@@ -28,6 +28,22 @@ Images applies an app-level Magick.NET gate before the GUI or CLI diagnostics to
 - PDF, PDF/A, EPS, SVG/SVGZ, MVG/MSVG/MSL, PS/AI, and URL-style write targets are blocked for Save a copy and batch export. If a user requests one of those extensions, the writer falls back to PNG instead of invoking a high-risk Magick delegate.
 - About â†’ Runtime provenance, `Images.exe --system-info`, `Images.exe --codec-report`, and the local release diagnostics gate report the active policy and fail release readiness if the policy is not enforced.
 
+## Decoders inside Magick.NET
+
+Magick.NET carries its own copies of the image libraries, so a Windows update doesn't patch them. `--system-info` reads the version each one reports at runtime and flags any that fall below these floors. Magick.NET's release notes only name the libraries a release changed, so the floors are what Magick.NET 15.1.2 loads. Raise a floor whenever an update moves a library.
+
+| Library | Floor | Formats |
+|---|---|---|
+| libheif | 1.23.7 (the first without GHSA-35mc-3887-rr37) | HEIC, HEIF, AVIF; it also reaches libde265 |
+| libwebp | 1.6.0 | WebP |
+| libjxl | 0.13.0 | JPEG XL |
+| libjpeg-turbo | 3.2.1 | JPEG |
+| libpng | 1.6.59 | PNG, APNG |
+| libtiff | 4.7.2 | TIFF |
+| OpenJPEG | 2.5.4 | JPEG 2000 |
+| LibRaw | 0.22.3 | Camera RAW |
+| OpenEXR | 3.5.5 | EXR |
+
 ## C2PA export handoff
 
 Images currently treats C2PA writing as an explicit handoff decision, not an implicit metadata copy:

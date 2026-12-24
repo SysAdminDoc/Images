@@ -5,6 +5,28 @@ namespace Images.Tests;
 public sealed class NativeRuntimeVersionServiceTests
 {
     [Theory]
+    [InlineData("libwebp 1.6.0 [0210]", "1.6.0", true)]
+    [InlineData("LIBTIFF, Version 4.7.2", "4.7.2", true)]
+    [InlineData("0.22.3-Release", "0.22.3", true)]
+    [InlineData("1.23.6", "1.23.7", false)]
+    [InlineData("libpng 1.6.9", "1.6.59", false)]
+    [InlineData("unknown", "1.0.0", false)]
+    public void IsLibraryVersionAtLeast_ComparesTheNumberInTheCoderText(string reported, string minimum, bool expected)
+        => Assert.Equal(expected, NativeRuntimeVersionService.IsLibraryVersionAtLeast(reported, minimum));
+
+    [Fact]
+    public void LoadedDecoders_AreAtOrAboveTheirFloors()
+    {
+        var decoders = NativeRuntimeVersionService.Decoders;
+
+        Assert.Equal(NativeRuntimeVersionService.DecoderFloors.Count, decoders.Count);
+        Assert.All(decoders, decoder => Assert.True(decoder.Supported, $"{decoder.Library} {decoder.Reported} is below {decoder.Minimum}"));
+        Assert.Equal(
+            "OK: every decoder is at or above its reviewed floor.",
+            CodecCapabilityService.DecoderAdvisoryStatus(decoders));
+    }
+
+    [Theory]
     [InlineData("ImageMagick 7.1.2-27 Q16-HDRI x64", true)]
     [InlineData("7.1.2-2", true)]
     [InlineData("7.1.2-1", false)]

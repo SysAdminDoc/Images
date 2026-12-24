@@ -82,6 +82,9 @@ public static class CodecCapabilityService
     {
         /// <summary>Why one or more Ghostscript copies were passed over, or null when none were.</summary>
         public string? GhostscriptRejection { get; init; }
+
+        /// <summary>Decoders compiled into Magick.Native and their reviewed floors.</summary>
+        public IReadOnlyList<DecoderVersion> Decoders { get; init; } = [];
     }
 
     public static string BuildOverviewText()
@@ -158,7 +161,19 @@ public static class CodecCapabilityService
             C2paToolStatus: c2paTool.StatusText)
         {
             GhostscriptRejection = status.GhostscriptRejection,
+            Decoders = NativeRuntimeVersionService.Decoders,
         };
+    }
+
+    internal static string DecoderAdvisoryStatus(IReadOnlyList<DecoderVersion> decoders)
+    {
+        if (decoders.Count == 0)
+            return "Needs review: the decoder versions could not be read.";
+
+        var below = decoders.Where(decoder => !decoder.Supported).ToArray();
+        return below.Length == 0
+            ? "OK: every decoder is at or above its reviewed floor."
+            : "Needs review: " + string.Join(", ", below.Select(decoder => $"{decoder.Library} {decoder.DisplayVersion} is below {decoder.Minimum}")) + ".";
     }
 
     public static IReadOnlyList<DependencyProvenanceRow> BuildDependencyProvenanceRows()
@@ -217,6 +232,18 @@ public static class CodecCapabilityService
                     ? $"OK: ImageMagick is at or above {NativeRuntimeVersionService.MinimumImageMagickVersion} and SQLite is at or above {SqliteConnectionPolicy.MinimumRuntimeVersion}."
                     : $"Needs review: require ImageMagick {NativeRuntimeVersionService.MinimumImageMagickVersion}+ and SQLite {SqliteConnectionPolicy.MinimumRuntimeVersion}+.",
                 Action: "Keep native payloads aligned with their managed package pins and treat startup version warnings as release blockers."),
+
+            new(
+                Name: "Decoders inside Magick.NET",
+                Kind: "Native runtime",
+                Source: "Loaded runtime API: MagickFormatInfo.Version of the coder each library serves; floors in docs/codec-support-policy.md",
+                Version: provenance.Decoders.Count == 0
+                    ? "not probed"
+                    : string.Join("; ", provenance.Decoders.Select(decoder => $"{decoder.Library} {decoder.DisplayVersion}")),
+                Path: null,
+                Sha256: null,
+                AdvisoryStatus: DecoderAdvisoryStatus(provenance.Decoders),
+                Action: "Raise a floor whenever a Magick.NET update moves a library, and check its advisories at each release."),
 
             new(
                 Name: "SharpCompress",
