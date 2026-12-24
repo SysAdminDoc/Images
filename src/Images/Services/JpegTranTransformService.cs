@@ -125,6 +125,9 @@ internal static class JpegTranTransformService
         [
             "-copy",
             "all",
+            // The plan already sits on whole blocks. A crop that touches the right or bottom edge keeps
+            // the partial blocks there, so nothing is trimmed and anything else is an error.
+            "-perfect",
             "-crop",
             FormattableString.Invariant($"{crop.Width}x{crop.Height}+{crop.X}+{crop.Y}"),
             "-outfile",
@@ -218,25 +221,17 @@ internal static class JpegTranTransformService
         string sourcePath,
         bool trimIncompleteEdgeBlocks = false)
     {
-        var args = new List<string>
-        {
-            "-copy",
-            "all"
-        };
-
-        if (trimIncompleteEdgeBlocks)
-            args.Add("-trim");
-
-        args.AddRange(
+        return
         [
+            "-copy",
+            "all",
+            trimIncompleteEdgeBlocks ? "-trim" : "-perfect",
             "-rotate",
             ((int)rotation).ToString(CultureInfo.InvariantCulture),
             "-outfile",
             outputPath,
             sourcePath
-        ]);
-
-        return args;
+        ];
     }
 
     private static JpegTranProcessResult RunProcess(

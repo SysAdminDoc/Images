@@ -18,6 +18,7 @@ public sealed class JpegTranTransformServiceTests
             [
                 "-copy",
                 "all",
+                "-perfect",
                 "-crop",
                 "48x64+16+32",
                 "-outfile",
@@ -39,6 +40,7 @@ public sealed class JpegTranTransformServiceTests
             [
                 "-copy",
                 "all",
+                "-perfect",
                 "-rotate",
                 "90",
                 "-outfile",
@@ -46,6 +48,31 @@ public sealed class JpegTranTransformServiceTests
                 @"C:\temp\source.jpg"
             ],
             args);
+    }
+
+    [Theory]
+    [InlineData("crop", 0, 0, 16, 16, "-perfect")]
+    [InlineData("crop", 1, 1, 40, 40, "-perfect")]
+    [InlineData("rotate", 0, 0, 48, 32, "-perfect")]
+    [InlineData("rotate", 0, 0, 48, 33, "-trim")]
+    public void EveryCall_SaysWhatToDoWithPartialEdgeBlocks(string kind, int x, int y, int width, int height, string expected)
+    {
+        using var temp = TestDirectory.Create();
+        var (imageWidth, imageHeight) = kind == "crop" ? (64, 64) : (width, height);
+        var source = WriteJpeg(temp.Path, "source.jpg", (uint)imageWidth, (uint)imageHeight, MagickColors.Red);
+        IReadOnlyList<string> captured = [];
+        JpegTranProcessResult Capture(string executable, IReadOnlyList<string> arguments, int timeout)
+        {
+            captured = arguments;
+            return new JpegTranProcessResult(1, "", "stopped after reading the arguments");
+        }
+
+        _ = kind == "crop"
+            ? JpegTranTransformService.TryApplyExactCrop(source, new PixelSelection(x, y, width, height), imageWidth, imageHeight, RuntimeFor(temp), Capture, allowTrim: true)
+            : JpegTranTransformService.TryApplyExactRotation(source, LosslessJpegRotation.Rotate90, imageWidth, imageHeight, RuntimeFor(temp), Capture, allowTrim: true);
+
+        Assert.Equal(expected, Assert.Single(captured, argument => argument is "-trim" or "-perfect"));
+        Assert.True(captured.ToList().IndexOf(expected) < captured.ToList().IndexOf($"-{kind}"));
     }
 
     [Fact]
@@ -542,6 +569,20 @@ public sealed class JpegTranTransformServiceTests
         ImageExportService.Overwrite(wide, [new EditOperation("crop", "crop", DateTimeOffset.UtcNow, true, CropSelectionService.ToEditParameters(selection), "Crop")], runtime, null, allowLosslessJpegTrim: true);
 
         Assert.Equal((64, 40), ReadImageSize(wide));
+    }
+
+    [Fact]
+    public void Crop_KeepsThePartialBlocksAtTheRightAndBottomEdge()
+    {
+        var runtime = JpegTranRuntime.Inspect();
+        Assert.SkipUnless(runtime.Available, "jpegtran isn't staged in this checkout.");
+        using var temp = TestDirectory.Create();
+        var path = WritePhoto(Path.Combine(temp.Path, "source.jpg"), "4:2:0", 107, 77);
+
+        var result = JpegTranTransformService.TryApplyExactCrop(path, new PixelSelection(32, 16, 75, 61), 107, 77, runtime);
+
+        Assert.True(result.Applied, result.Message);
+        Assert.Equal((75, 61), ReadImageSize(path));
     }
 
     [Fact]

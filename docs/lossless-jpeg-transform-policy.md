@@ -36,13 +36,13 @@ Required before enabling the feature:
 
 ## Integration review: libjpeg-turbo jpegtran
 
-- Version: libjpeg-turbo 3.1.4.1.
+- Version: libjpeg-turbo 3.2.2.
 - Source: https://github.com/libjpeg-turbo/libjpeg-turbo
-- Release artifact: `libjpeg-turbo-3.1.4.1-vc-x64.exe` from https://github.com/libjpeg-turbo/libjpeg-turbo/releases/tag/3.1.4.1
-- Release artifact SHA-256: `2bb347f106473c12635bdd414b1f289de9f4d6dea4a496d3f9dd212db9eda0dc`.
-- Extracted `jpegtran.exe` SHA-256: `2000c205ed99fe2409e42a6cb87c19d88e33e516d5d40ff11bb19b7830e3ee33`.
-- Extracted `jpeg62.dll` SHA-256: `fc55317c9dee01f0f04a2a669824429086c5d55aa13ad901e2a3bbab33c80853`.
-- Source archive: `libjpeg-turbo-3.1.4.1.tar.gz`, SHA-256 `ecae8008e2cc9ade2f2c1bb9d5e6d4fb73e7c433866a056bd82980741571a022`.
+- Release artifact: `libjpeg-turbo-3.2.2-vc-x64.exe` from https://github.com/libjpeg-turbo/libjpeg-turbo/releases/tag/3.2.2
+- Release artifact SHA-256: `840e57bcadd672694fdd7e5c1dee92b46a388a5c07d86cdd7189353ed1f4d702`.
+- Extracted `jpegtran.exe` SHA-256: `2e096e7606b0d66f5ca520e20e136d778f747e17bcdddedf6518ac44a59d2eca`.
+- Extracted `jpeg62.dll` SHA-256: `4babc77702147038a39d0538581aa1b86052a938e6c05e1308750feae3fc9b37`.
+- Source archive: `libjpeg-turbo-3.2.2.tar.gz`, SHA-256 `6d47c2b56790451c118a7a5d6a905c7a0f0ca51ba7adeaf5321f576d95ed385a`.
 - Official binaries documentation: https://libjpeg-turbo.org/Documentation/OfficialBinaries
 - License: BSD-style libjpeg-turbo license, with license text from https://github.com/libjpeg-turbo/libjpeg-turbo/blob/main/LICENSE.md.
 - Redistribution permission: approved for release staging under the tracked `LICENSE.md` and `README.ijg` files in `Codecs\JpegTran`.
@@ -65,7 +65,7 @@ Required before enabling the feature:
 - If `IMAGES_JPEGTRAN_EXE` is set but invalid, report the override as unavailable instead of silently falling back to an app-local binary.
 - Use a temp output file in the same volume as the target when replacing originals.
 - Pass arguments through `ProcessStartInfo.ArgumentList`; never build a shell string.
-- Current exact-crop command shape is `jpegtran -copy all -crop WxH+X+Y -outfile <temp.jpg> <source.jpg>`. Confirmed trimmed crops use the inward-aligned `WxH+X+Y` shown to the user. Current exact-rotation command shape is `jpegtran -copy all -rotate 90|180|270 -outfile <temp.jpg> <source.jpg>`, and confirmed trimmed rotations add `-trim` before `-rotate`. libjpeg-turbo documents `-copy all` as preserving embedded thumbnails as-is, so `JpegMetadataSegments` rewrites the temporary file's metadata before it replaces the original. It keeps the JFIF, EXIF, XMP, ICC, Photoshop, Adobe and comment segments, updates the pixel size, and removes thumbnails and previews wherever they sit (EXIF, maker notes, XMP, Photoshop resources). Other segments are dropped, since they describe pictures that jpegtran leaves behind or signatures the edit invalidates. See libjpeg-turbo `doc/usage.txt`: https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/main/doc/usage.txt.
+- Every call names what to do with partial edge blocks. Current crop command shape is `jpegtran -copy all -perfect -crop WxH+X+Y -outfile <temp.jpg> <source.jpg>`. Confirmed trimmed crops use the inward-aligned `WxH+X+Y` shown to the user. Current exact-rotation command shape is `jpegtran -copy all -perfect -rotate 90|180|270 -outfile <temp.jpg> <source.jpg>`, and confirmed trimmed rotations pass `-trim` instead of `-perfect`. libjpeg-turbo documents `-copy all` as preserving embedded thumbnails as-is, so `JpegMetadataSegments` rewrites the temporary file's metadata before it replaces the original. It keeps the JFIF, EXIF, XMP, ICC, Photoshop, Adobe and comment segments, updates the pixel size, and removes thumbnails and previews wherever they sit (EXIF, maker notes, XMP, Photoshop resources). Other segments are dropped, since they describe pictures that jpegtran leaves behind or signatures the edit invalidates. See libjpeg-turbo `doc/usage.txt`: https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/main/doc/usage.txt.
 - Time out and kill the process tree if the transform stalls.
 - Treat non-zero exit codes, missing output, empty output, invalid JPEG output, or dimension mismatches as failures.
 - Replace originals atomically only after the output validates as JPEG and rollback data exists.

@@ -77,13 +77,13 @@ if (Test-Path -LiteralPath $jpegTranProvPath) {
     $nativeComponents += @{
         type = "library"
         name = "jpegtran"
-        version = "3.1.4.1"
+        version = "3.2.2"
         group = "libjpeg-turbo"
         description = "Lossless JPEG crop and rotation runtime"
         hashes = @(
             @{
                 alg = "SHA-256"
-                content = "2000c205ed99fe2409e42a6cb87c19d88e33e516d5d40ff11bb19b7830e3ee33"
+                content = "2e096e7606b0d66f5ca520e20e136d778f747e17bcdddedf6518ac44a59d2eca"
             }
         )
         licenses = @(
@@ -97,11 +97,11 @@ if (Test-Path -LiteralPath $jpegTranProvPath) {
         externalReferences = @(
             @{
                 type = "distribution"
-                url = "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.4.1/libjpeg-turbo-3.1.4.1-vc-x64.exe"
+                url = "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.2/libjpeg-turbo-3.2.2-vc-x64.exe"
             }
         )
         scope = "optional"
-        purl = "pkg:github/libjpeg-turbo/libjpeg-turbo@3.1.4.1"
+        purl = "pkg:github/libjpeg-turbo/libjpeg-turbo@3.2.2"
     }
 }
 
@@ -220,8 +220,8 @@ $provenanceLines += ""
 $provenanceLines += "== Native Runtimes =="
 
 if (Test-Path -LiteralPath $jpegTranProvPath) {
-    $provenanceLines += "  jpegtran 3.1.4.1 (libjpeg-turbo) - optional, lossless JPEG writeback"
-    $provenanceLines += "    SHA-256: 2000c205ed99fe2409e42a6cb87c19d88e33e516d5d40ff11bb19b7830e3ee33"
+    $provenanceLines += "  jpegtran 3.2.2 (libjpeg-turbo) - optional, lossless JPEG writeback"
+    $provenanceLines += "    SHA-256: 2e096e7606b0d66f5ca520e20e136d778f747e17bcdddedf6518ac44a59d2eca"
 }
 if (Test-Path -LiteralPath $gsDir) {
     $provenanceLines += "  Ghostscript 10.08.1 (Artifex) - optional, PDF/EPS/PS/AI preview"

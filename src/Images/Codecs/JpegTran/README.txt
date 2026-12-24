@@ -19,7 +19,7 @@ The runtime detector also accepts an explicit developer override via:
   IMAGES_JPEGTRAN_EXE=C:\path\to\jpegtran.exe
 
 Do not commit third-party jpegtran binaries. The approved libjpeg-turbo
-3.1.4.1 artifact, installer SHA-256, extracted executable SHA-256, source
+3.2.2 artifact, installer SHA-256, extracted executable SHA-256, source
 archive SHA-256, required jpeg62.dll SHA-256, and license file requirements are
 recorded in PROVENANCE.md. Use scripts\Prepare-JpegTranBundle.ps1 to stage the
 complete jpegtran runtime for release packaging after verifying those hashes.

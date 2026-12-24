@@ -2,10 +2,10 @@
 param(
     [string] $Source,
     [string] $Destination = "",
-    [string] $ArtifactUrl = "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.4.1/libjpeg-turbo-3.1.4.1-vc-x64.exe",
-    [string] $ArtifactSha256 = "2bb347f106473c12635bdd414b1f289de9f4d6dea4a496d3f9dd212db9eda0dc",
-    [string] $ExpectedJpegTranSha256 = "2000c205ed99fe2409e42a6cb87c19d88e33e516d5d40ff11bb19b7830e3ee33",
-    [string] $ExpectedJpeg62Sha256 = "fc55317c9dee01f0f04a2a669824429086c5d55aa13ad901e2a3bbab33c80853",
+    [string] $ArtifactUrl = "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.2/libjpeg-turbo-3.2.2-vc-x64.exe",
+    [string] $ArtifactSha256 = "840e57bcadd672694fdd7e5c1dee92b46a388a5c07d86cdd7189353ed1f4d702",
+    [string] $ExpectedJpegTranSha256 = "2e096e7606b0d66f5ca520e20e136d778f747e17bcdddedf6518ac44a59d2eca",
+    [string] $ExpectedJpeg62Sha256 = "4babc77702147038a39d0538581aa1b86052a938e6c05e1308750feae3fc9b37",
     [switch] $Force
 )
 
