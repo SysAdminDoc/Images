@@ -116,6 +116,20 @@ This policy applies to:
 - Failure mode: without the staged exe or an `IMAGES_C2PATOOL_EXE` override, the Content Credentials badge reports c2patool unavailable and nothing else changes.
 - Test corpus: `C2paToolRuntimeTests` runs the staged exe, when present, on the c2patool sample `C.jpg` (an unknown signer, so untrusted) and on a copy with one changed byte (invalid).
 
+## Integration Review: Bio-Formats (bftools)
+
+- Version: Bio-Formats 8.0.0 (`bioformats_package.jar`, built 2024-10-24 from commit `b28636177d456992bf1b7199a7ce61d8af7c020b`), the bftools build checked on 2026-12-24. Images doesn't stage or ship it. The user names the bftools folder and a Java runtime in Settings > Advanced > Microscopy files.
+- Source and pins: OME's own download servers (`downloads.openmicroscopy.org`, `artifacts.openmicroscopy.org`) didn't answer on 2026-12-24, so the build checked came from the bioconda mirror: `https://conda.anaconda.org/bioconda/noarch/bftools-8.0.0-hdfd78af_0.tar.bz2`, 43,193,734 bytes, SHA-256 `a774743df5b3127c482b446d388a1ad689d5318d9df11c1fd177e1144067e2ca` (the digest anaconda.org lists). The jar sits in its `bin` folder, and the bridge looks there as well as at the top of the folder, which is where OME's own `bftools.zip` puts it.
+- License: GPL-2.0 or later. That's why it runs as a separate Java process and never loads into the viewer.
+- Signing: none. The jar is unsigned, and the Java runtime is whatever the user installed.
+- Process boundary: one `java -cp bioformats_package.jar loci.formats.tools.ImageConverter -no-upgrade` child per file, inside a job object with a 2 GB memory cap, a 1.5 GB Java heap, a 3 minute limit and a 4 MiB output cap. It writes an OME-TIFF to `%LOCALAPPDATA%\Images\bioformats`, and the viewer opens that copy through its normal TIFF path. Only one conversion runs at a time. Copies older than 7 days are pruned and a privacy reset clears the rest.
+- Network behavior: `-no-upgrade` turns off Bio-Formats' own update check. Images never looks on PATH for Java or the jar and never downloads either one.
+- Measured on this PC (JDK 21.0.13, outside the test runner's CPU cap): starting the JVM for `-version` took 0.8 s. A one-plane CZI (`s_1_t_1_c_1_z_1.czi`, 1,000,800 bytes) converted in 2.7 s to a 1,303,268-byte OME-TIFF. A 30-plane CZI (`CD_s_1_t_3_c_2_z_5.czi`, 3,017,120 bytes, 3 time points by 2 channels by 5 slices) converted in 3.8 s to 15,291,101 bytes. Converted copies are cached, so only the first open pays this.
+- Update cadence: none on our side, since nothing ships. When OME's servers answer again, check `bftools.zip` against this section.
+- Failure mode: with either path unset or wrong, opening a microscopy file says Bio-Formats tools are needed and nothing starts. A conversion that fails or runs past the limit is stopped and reported in the status bar, and no partial file is kept. DeltaVision `.dv` and `.r3d` aren't listed, because DV video and RED camera footage use the same names.
+- Test corpus: `BioFormatsBridgeTests` checks the no-tools message and the time limit. Its CZI test runs when `IMAGES_TEST_BFTOOLS`, `IMAGES_TEST_JAVA` and `IMAGES_TEST_CZI` point at a bftools folder, `java.exe` and a sample. The two samples above come from the aicspylibczi test resources (`bioio-devs/aicspylibczi` on GitHub).
+- Bundling: not bundled. The jar alone is about 44 MB, it needs a Java runtime that would add far more, and GPL code inside the installer would change what the download has to carry. Whether to bundle is the owner's decision, tracked in `Roadmap_Blocked.md`.
+
 ## Process Isolation Rules
 
 | Risk level | Examples | Required boundary |
@@ -170,7 +184,8 @@ Copy this block into a new design or decision document before adding the integra
 | OpenCV YOLOX-S ONNX | Accepted, opt-in model not bundled | The official OpenCV Zoo Apache-2.0 COCO detector is pinned by repository revision, byte length, and SHA-256. Object labels are local review suggestions; Images does not automatically modify source metadata. |
 | ExifTool | Not reviewed | Required before sidecar or metadata write workflows. |
 | Other ONNX models | Not reviewed | Required before additional AI tagging or classification workflows. |
-| OpenSlide/Bio-Formats | Not reviewed | Required before lab/scientific image packs. |
+| OpenSlide | Not reviewed | Required before lab/scientific image packs. |
+| Bio-Formats (bftools) 8.0.0 | Accepted as a user-installed tool, not bundled | GPL-2.0+ Java tools the user points Settings at. Each microscopy file is converted once to an OME-TIFF in a job-capped child process. See *Integration Review: Bio-Formats (bftools)* above. |
 | Plugin host | Accepted for external export actions, off by default | Separate programs the user installs and turns on, pinned by SHA-256 and run in a job object with time and memory limits. No network restriction is enforced. See Plugin Boundary below. |
 | Microsoft.CodeAnalysis.CSharp.Scripting 5.13.0 | Accepted for C# script actions, off by default | Roslyn (MIT). Loaded only by `Images.ScriptHost.exe`, never by the viewer, and adds about 10.1 MiB to the publish folder (`Microsoft.CodeAnalysis.dll`, `Microsoft.CodeAnalysis.CSharp.dll` and the two scripting assemblies). Scripts run with the user's rights at normal integrity; no network restriction is enforced. See Script actions under Plugin Boundary below. |
 

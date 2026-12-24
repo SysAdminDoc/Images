@@ -118,6 +118,17 @@ public static class ImageLoader
         if (fi.Length == 0)
             throw new InvalidOperationException($"'{Path.GetFileName(path)}' is empty.");
 
+        if (BioFormatsBridge.IsBioFormatsExtension(fi.Extension))
+        {
+            // Opened from the OME-TIFF Bio-Formats writes; the microscope file itself is never edited.
+            var converted = LoadFile(BioFormatsBridge.ConvertToOmeTiff(path), pageIndex, false, false, null);
+            return converted with
+            {
+                DecoderUsed = $"Bio-Formats (OME-TIFF) · {converted.DecoderUsed}",
+                FrameLayout = FrameLayout.Single,
+            };
+        }
+
         var mismatch = DetectFormatMismatch(path);
 
         if (SupportedImageFormats.IsArchive(path))

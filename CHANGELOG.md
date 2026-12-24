@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Microscopy files (Zeiss CZI, Leica LIF, Nikon ND2, Olympus OIB/OIF/VSI, Imaris and others) open once you point Settings at a Bio-Formats tools folder and Java. Each file is converted once to an OME-TIFF in a separate process with time and memory limits, then opens with all its pages. Without the tools, opening one says what's missing.
 - Model Manager now says which models only the command line uses so far (object detection, orientation, aesthetic, scene and safety) and names the switch for each, so importing one no longer looks like it should change something in the app.
 - The release diagnostics check with the jpegtran requirement no longer fails a correct build: it expected an older jpegtran than the one the bundle script stages.
 - A photo's coordinates now have a copy button, an Open in OpenStreetMap link that opens your browser only when you click it, and Strip location beside them, in the details panel and the HUD. Stripping the location of a JPEG whose camera data held nothing else now really removes it.

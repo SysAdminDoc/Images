@@ -204,6 +204,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ImageLoader.HdrToneMapOperator = ToneMapService.ParseOperator(
             _settings.GetString(Keys.HdrToneMapOperator, ToneMapOperator.Reinhard.ToString()));
         WholeSlideService.Enabled = _wholeSlidesListed = _settings.GetBool(Keys.WholeSlideImages, false);
+        BioFormatsBridge.Configure(_settings.GetString(Keys.BioFormatsTools), _settings.GetString(Keys.BioFormatsJava));
         ToneMapService.ViewTransformEnabled = _hdrOcioViewApplied = _settings.GetBool(Keys.HdrOcioView, false);
         _archiveRightToLeft = _settings.GetBool(Keys.ArchiveRightToLeft, false);
         _archiveOldScanFilterEnabled = _settings.GetBool(Keys.ArchiveOldScanFilter, false);
@@ -9098,6 +9099,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _nav.SetPairRawAndJpeg(_settings.GetBool(Keys.PairRawAndJpeg, false));
         _nav.StopAtEnds = _settings.GetBool(Keys.StopAtEnds, false);
         WheelNavigation = _settings.GetBool(Keys.WheelNavigation, false);
+
+        BioFormatsBridge.Configure(_settings.GetString(Keys.BioFormatsTools), _settings.GetString(Keys.BioFormatsJava));
 
         // The Lab Pack lists slide files, so turning it on or off rescans the folder.
         WholeSlideService.Enabled = _settings.GetBool(Keys.WholeSlideImages, false);

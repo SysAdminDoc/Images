@@ -772,6 +772,42 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    public string BioFormatsToolsFolder
+    {
+        get => _settings.GetString(Keys.BioFormatsTools) ?? string.Empty;
+        set
+        {
+            _settings.SetString(Keys.BioFormatsTools, value.Trim());
+            ApplyBioFormats();
+            Raise(nameof(BioFormatsToolsFolder));
+        }
+    }
+
+    public string BioFormatsJava
+    {
+        get => _settings.GetString(Keys.BioFormatsJava) ?? string.Empty;
+        set
+        {
+            _settings.SetString(Keys.BioFormatsJava, value.Trim());
+            ApplyBioFormats();
+            Raise(nameof(BioFormatsJava));
+        }
+    }
+
+    public string BioFormatsStateText => BioFormatsBridge.State switch
+    {
+        BioFormatsToolsState.Ready => Strings.SettingsBioFormatsStateReady,
+        BioFormatsToolsState.JarMissing => Strings.SettingsBioFormatsStateJarMissing,
+        BioFormatsToolsState.JavaMissing => Strings.SettingsBioFormatsStateJavaMissing,
+        _ => Strings.SettingsBioFormatsStateNotSet,
+    };
+
+    private void ApplyBioFormats()
+    {
+        BioFormatsBridge.Configure(_settings.GetString(Keys.BioFormatsTools), _settings.GetString(Keys.BioFormatsJava));
+        Raise(nameof(BioFormatsStateText));
+    }
+
     // ---- Privacy ----
 
     public bool UpdateCheckEnabled
@@ -1014,6 +1050,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Raise(nameof(ArchiveContinuousMode));
         WholeSlideService.Enabled = _settings.GetBool(Keys.WholeSlideImages, false);
         Raise(nameof(WholeSlideImages));
+        ApplyBioFormats();
+        Raise(nameof(BioFormatsToolsFolder));
+        Raise(nameof(BioFormatsJava));
         ToneMapService.ViewTransformEnabled = _settings.GetBool(Keys.HdrOcioView, false);
         Raise(nameof(HdrOcioView));
         RefreshShortcutRows();

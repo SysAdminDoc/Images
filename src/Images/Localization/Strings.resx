@@ -3228,6 +3228,48 @@ Details written to:
   <data name="ModelManagerCommandLineOnlyFormat" xml:space="preserve">
     <value>Only the command line uses this model so far: Images.exe {0} &lt;picture&gt;</value>
   </data>
+  <data name="BioFormatsNeedsToolsFormat" xml:space="preserve">
+    <value>'{0}' needs Bio-Formats tools. Set the bftools folder and Java under Microscopy files in Settings to open it.</value>
+  </data>
+  <data name="BioFormatsTimedOutFormat" xml:space="preserve">
+    <value>Bio-Formats was still converting '{0}' after {1} seconds, so it was stopped.</value>
+  </data>
+  <data name="BioFormatsFailedFormat" xml:space="preserve">
+    <value>Bio-Formats couldn't convert '{0}': {1}</value>
+  </data>
+  <data name="SettingsBioFormatsTitle" xml:space="preserve">
+    <value>Microscopy files (Bio-Formats)</value>
+  </data>
+  <data name="SettingsBioFormatsDescription" xml:space="preserve">
+    <value>Opens Zeiss CZI, Leica LIF, Nikon ND2, Olympus and Imaris files with Bio-Formats tools you install yourself. Each file is converted once to an OME-TIFF in its own process, with time and memory limits. Images never downloads Bio-Formats or looks for Java on its own.</value>
+  </data>
+  <data name="SettingsBioFormatsToolsLabel" xml:space="preserve">
+    <value>bftools folder</value>
+  </data>
+  <data name="SettingsBioFormatsJavaLabel" xml:space="preserve">
+    <value>Java (java.exe or its folder)</value>
+  </data>
+  <data name="SettingsBioFormatsBrowse" xml:space="preserve">
+    <value>Browse</value>
+  </data>
+  <data name="SettingsBioFormatsToolsDialogTitle" xml:space="preserve">
+    <value>Choose the bftools folder</value>
+  </data>
+  <data name="SettingsBioFormatsJavaDialogTitle" xml:space="preserve">
+    <value>Choose java.exe</value>
+  </data>
+  <data name="SettingsBioFormatsStateNotSet" xml:space="preserve">
+    <value>Not set up. Opening a microscopy file says what's missing.</value>
+  </data>
+  <data name="SettingsBioFormatsStateJarMissing" xml:space="preserve">
+    <value>bioformats_package.jar isn't in that folder or its bin folder.</value>
+  </data>
+  <data name="SettingsBioFormatsStateJavaMissing" xml:space="preserve">
+    <value>java.exe wasn't found at that path.</value>
+  </data>
+  <data name="SettingsBioFormatsStateReady" xml:space="preserve">
+    <value>Ready. Converted files are kept for 7 days.</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

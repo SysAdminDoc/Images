@@ -51,6 +51,32 @@ public partial class SettingsWindow : Window
             viewModel.ExportPortableSettings(dialog.FileName);
     }
 
+    private void BrowseBioFormatsTools_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not SettingsViewModel viewModel)
+            return;
+
+        var dialog = new OpenFolderDialog { Title = Strings.SettingsBioFormatsToolsDialogTitle, Multiselect = false };
+        if (dialog.ShowDialog(this) == true)
+            viewModel.BioFormatsToolsFolder = dialog.FolderName;
+    }
+
+    private void BrowseBioFormatsJava_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not SettingsViewModel viewModel)
+            return;
+
+        var dialog = new OpenFileDialog
+        {
+            Title = Strings.SettingsBioFormatsJavaDialogTitle,
+            Filter = "java.exe|java.exe",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) == true)
+            viewModel.BioFormatsJava = dialog.FileName;
+    }
+
     private void ImportSettings_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is not SettingsViewModel viewModel)

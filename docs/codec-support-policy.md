@@ -83,6 +83,10 @@ A prototype, off by default: Settings > Advanced > "Open whole-slide images (Lab
 - **Limits of the prototype:** tiles are read one at a time through the decode pool's two hosts, which thumbnails share; a gap of more than 16 times between two stored levels leaves error tiles at some zooms; the slide's ICC profile isn't applied; label, macro and thumbnail images aren't shown; gallery and filmstrip thumbnails of slide files still go to ImageMagick, which refuses an edge past 32,768 px; tiles aren't kept on disk, so a slide opened again is read again.
 - **Recommendation: keep, as an opt-in download, not in the installer.** The read path holds up: tiles arrive in milliseconds, memory stays flat and a crash costs one tile. But the pack adds 6.7% to every install for a small audience, and shipping it brings an LGPL source obligation. Before it is offered to users: real scanner files from each vendor, the slide's ICC profile, the label and macro images, and tile reads spread over more than one host.
 
+## Microscopy files (Bio-Formats)
+
+Zeiss CZI, Leica LIF and LEI, Nikon ND2, Olympus OIB, OIF and VSI, Zeiss ZVI and LSM, and Imaris IMS files are listed in folders. They open only after Settings > Advanced > Microscopy files names a bftools folder and a Java runtime the user installed. Images never downloads either one. Each file is converted once to an OME-TIFF by Bio-Formats in a separate Java process with time and memory limits, and that copy opens like any multi-page TIFF. Without the tools, opening one says what's missing and nothing runs. The review, timings and bundling recommendation are in `docs/integration-policy.md` under *Integration Review: Bio-Formats (bftools)*.
+
 ## Color Pipeline
 
 What the viewer does with colour today, the OpenColorIO view prototype for scene-linear files, and the steps still to come. Measured on XRAY-PC on 2026-12-24.

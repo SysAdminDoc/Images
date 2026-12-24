@@ -79,6 +79,7 @@ public sealed class LocalDataStoreRegistry
         File("crash-log", "Crash log", "crash.log", LocalDataSensitivity.Diagnostics, true, LocalDataClearAction.ClearOnPrivacyReset, "Plain-text fatal exception details."),
         Directory("thumbnails", "Thumbnail cache", "thumbs", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Rebuildable image thumbnails."),
         Directory("tiles", "Tile cache", "tiles", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Rebuildable pyramids for very large images."),
+        Directory("bioformats", "Microscopy conversions", "bioformats", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "OME-TIFF copies Bio-Formats made of microscopy files, pruned after 7 days."),
         Directory("models", "Local models", "models", LocalDataSensitivity.LocalModel, false, LocalDataClearAction.UserManaged, "Models explicitly imported by the user and their manifest."),
         Directory("plugins", "Plugins", "plugins", LocalDataSensitivity.UserContent, false, LocalDataClearAction.UserManaged, "Plugin folders the user copied in; each stays off until turned on in Settings."),
         Directory("plugin-runs", "Plugin run copies", "plugin-runs", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Temporary picture copies handed to export actions while they run."),

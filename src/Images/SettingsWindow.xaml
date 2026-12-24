@@ -815,6 +815,70 @@
                                               IsChecked="{Binding WholeSlideImages}"
                                               AutomationProperties.Name="{x:Static loc:Strings.SettingsWholeSlideTitle}" />
                                 </Grid>
+
+                                <Border Style="{StaticResource SettingsDivider}" />
+
+                                <StackPanel>
+                                    <TextBlock Text="{x:Static loc:Strings.SettingsBioFormatsTitle}"
+                                               Style="{StaticResource Text.Body}"
+                                               FontWeight="SemiBold" />
+                                    <TextBlock Text="{x:Static loc:Strings.SettingsBioFormatsDescription}"
+                                               Style="{StaticResource Text.Hint}"
+                                               Margin="0,3,0,8"
+                                               TextWrapping="Wrap" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Grid.Row="0" Grid.Column="0"
+                                                   Text="{x:Static loc:Strings.SettingsBioFormatsToolsLabel}"
+                                                   Style="{StaticResource Text.Hint}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,12,6" />
+                                        <TextBox Grid.Row="0" Grid.Column="1"
+                                                 x:Name="BioFormatsToolsBox"
+                                                 Text="{Binding BioFormatsToolsFolder}"
+                                                 MinHeight="30"
+                                                 Padding="8,4"
+                                                 Margin="0,0,8,6"
+                                                 AutomationProperties.Name="{x:Static loc:Strings.SettingsBioFormatsToolsLabel}" />
+                                        <Button Grid.Row="0" Grid.Column="2"
+                                                Content="{x:Static loc:Strings.SettingsBioFormatsBrowse}"
+                                                Style="{StaticResource ChromeButton}"
+                                                Padding="14,5"
+                                                Margin="0,0,0,6"
+                                                Click="BrowseBioFormatsTools_Click"
+                                                AutomationProperties.Name="{x:Static loc:Strings.SettingsBioFormatsToolsDialogTitle}" />
+                                        <TextBlock Grid.Row="1" Grid.Column="0"
+                                                   Text="{x:Static loc:Strings.SettingsBioFormatsJavaLabel}"
+                                                   Style="{StaticResource Text.Hint}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,12,0" />
+                                        <TextBox Grid.Row="1" Grid.Column="1"
+                                                 x:Name="BioFormatsJavaBox"
+                                                 Text="{Binding BioFormatsJava}"
+                                                 MinHeight="30"
+                                                 Padding="8,4"
+                                                 Margin="0,0,8,0"
+                                                 AutomationProperties.Name="{x:Static loc:Strings.SettingsBioFormatsJavaLabel}" />
+                                        <Button Grid.Row="1" Grid.Column="2"
+                                                Content="{x:Static loc:Strings.SettingsBioFormatsBrowse}"
+                                                Style="{StaticResource ChromeButton}"
+                                                Padding="14,5"
+                                                Click="BrowseBioFormatsJava_Click"
+                                                AutomationProperties.Name="{x:Static loc:Strings.SettingsBioFormatsJavaDialogTitle}" />
+                                    </Grid>
+                                    <TextBlock Text="{Binding BioFormatsStateText}"
+                                               Style="{StaticResource Text.Hint}"
+                                               Margin="0,8,0,0"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
                             </StackPanel>
                         </Border>
 
