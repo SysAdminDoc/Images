@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- With color management on, a photo without an embedded profile is now read as sRGB and converted for a calibrated monitor like any other. The decoder line in the status bar says when a photo was untagged, and when a wide-gamut photo (Display P3, Adobe RGB, ProPhoto and the like) had colors clipped to fit sRGB.
 - `--system-info` lists the versions of the image libraries built into Magick.NET (libheif, libwebp, libjxl, libjpeg-turbo, libpng, libtiff, OpenJPEG, LibRaw and OpenEXR) and flags any that fall below the reviewed minimum.
 - Macro renames work like renaming by hand now. Each one shows up in Recovery Center, a new Undo renames button puts a whole run back in one step, and when a photo's XMP sidecar can't be moved the photo keeps its old name instead of getting separated from its edits.
 - The installer and portable download are a lot smaller. They no longer carry third-party debug symbols (libSkiaSharp.pdb alone was 89 MB) or Ghostscript's 23 MB of manuals. Ghostscript's license file still ships with it.

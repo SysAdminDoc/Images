@@ -898,29 +898,54 @@ public static class ImageLoader
     }
 
     /// <summary>
-    /// Transforms an embedded source profile to the effective display destination. Legacy SDR
-    /// monitors use their validated ICC profile; Advanced Color and uncertain display states use
-    /// sRGB so Windows can perform (or safely assume) the desktop conversion. Returns the target
-    /// label for decoder diagnostics, or null when the image was untagged.
+    /// Transforms the image to the effective display destination. Legacy SDR monitors use their
+    /// validated ICC profile; Advanced Color and uncertain display states use sRGB so Windows can
+    /// perform (or safely assume) the desktop conversion. An untagged image is read as sRGB, the
+    /// web convention, so on a profiled monitor it still gets the sRGB-to-monitor step. Returns the
+    /// label the decoder status shows, which says when the image was untagged and when a
+    /// wide-gamut source had to be clipped to sRGB.
     /// </summary>
-    internal static string? TransformForDisplayIfProfiled(
+    internal static string TransformForDisplayIfProfiled(
         IMagickImage<float> image,
         DisplayColorState? display = null)
     {
-        if (image.GetColorProfile() is null)
-            return null;
-
         display ??= DisplayColorService.Current;
-        if (display.UseLegacyMonitorProfile && display.ProfileData is { Length: > 0 } profileData)
+        var embedded = image.GetColorProfile();
+        var monitorProfile = display.UseLegacyMonitorProfile && display.ProfileData is { Length: > 0 }
+            ? display.ProfileData
+            : null;
+
+        if (embedded is null)
         {
-            var destination = new ColorProfile(profileData);
-            image.TransformColorSpace(ColorProfiles.SRGB, destination);
+            if (monitorProfile is null)
+                return "sRGB (untagged)";
+
+            // The first profile stands in for the missing embedded one.
+            image.TransformColorSpace(ColorProfiles.SRGB, new ColorProfile(monitorProfile));
+            return $"{display.DestinationLabel} (untagged, read as sRGB)";
+        }
+
+        if (monitorProfile is not null)
+        {
+            image.TransformColorSpace(ColorProfiles.SRGB, new ColorProfile(monitorProfile));
             return display.DestinationLabel;
         }
 
         image.TransformColorSpace(ColorProfiles.SRGB, ColorProfiles.SRGB);
-        return "sRGB";
+        return IsWideGamut(embedded) ? "sRGB, wider colors clipped" : "sRGB";
     }
+
+    /// <summary>
+    /// True for the common profiles whose gamut reaches past sRGB (Display P3, Adobe RGB, ProPhoto,
+    /// BT.2020 and the like), judged from the profile's description.
+    /// </summary>
+    internal static bool IsWideGamut(IColorProfile profile)
+        => !string.IsNullOrWhiteSpace(profile.Description) &&
+           WideGamutDescription.IsMatch(profile.Description);
+
+    private static readonly System.Text.RegularExpressions.Regex WideGamutDescription = new(
+        @"\bP3\b|adobe\s*rgb|prophoto|romm|2020|2100|wide\s*gamut|eci\s*rgb",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     private static string WithColorManagementStatus(string decoder, string? target)
         => target is null ? decoder : $"{decoder} · color-managed → {target}";

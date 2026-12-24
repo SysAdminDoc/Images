@@ -230,9 +230,38 @@ public sealed class ImageLoaderTests
 
         var target = ImageLoader.TransformForDisplayIfProfiled(image, display);
 
-        Assert.Equal("sRGB", target);
+        Assert.Equal("sRGB, wider colors clipped", target);
         var embedded = Assert.IsAssignableFrom<IColorProfile>(image.GetColorProfile());
         Assert.False(embedded.ToByteArray().AsSpan().SequenceEqual(sourceBytes));
+    }
+
+    [Fact]
+    public void TransformForDisplayIfProfiled_UntaggedImage_IsReadAsSrgbAndSaysSo()
+    {
+        var monitor = DisplayColorService.CreateStateForTest(
+            @"\\.\DISPLAY2",
+            advancedColorKnown: true,
+            advancedColorEnabled: false,
+            profilePath: @"C:\Color\WideGamut.icc",
+            profileData: ColorProfiles.AdobeRGB1998.ToByteArray());
+        var advancedColor = DisplayColorService.CreateStateForTest(
+            @"\\.\DISPLAY1",
+            advancedColorKnown: true,
+            advancedColorEnabled: true,
+            profilePath: null,
+            profileData: null,
+            bitsPerColorChannel: 10);
+        using var onMonitor = new MagickImage(MagickColors.Red, 4, 4);
+        using var onAdvancedColor = new MagickImage(MagickColors.Red, 4, 4);
+
+        var monitorTarget = ImageLoader.TransformForDisplayIfProfiled(onMonitor, monitor);
+        var advancedTarget = ImageLoader.TransformForDisplayIfProfiled(onAdvancedColor, advancedColor);
+
+        // sRGB red is less saturated than Adobe RGB red, so the monitor step has to move it.
+        Assert.EndsWith("(untagged, read as sRGB)", monitorTarget, StringComparison.Ordinal);
+        Assert.NotEqual(MagickColors.Red, onMonitor.GetPixels().GetPixel(0, 0).ToColor()!);
+        Assert.Equal("sRGB (untagged)", advancedTarget);
+        Assert.Equal(MagickColors.Red, onAdvancedColor.GetPixels().GetPixel(0, 0).ToColor()!);
     }
 
     [Fact]
