@@ -479,6 +479,22 @@ if (-not $SkipPackageManifestValidation) {
     }
 }
 
+if (-not [string]::IsNullOrWhiteSpace($ReleaseAssetsDir)) {
+    Write-Host "Checking the Ghostscript source archive..."
+    $sourceArgs = @{
+        ReleaseAssetsDir = $ReleaseAssetsDir
+        RepositoryRoot = $RepositoryRoot
+    }
+    if (-not [string]::IsNullOrWhiteSpace($PortableDir)) {
+        $sourceArgs["PortableDir"] = $PortableDir
+    }
+    $global:LASTEXITCODE = 0
+    & (Join-Path $PSScriptRoot "Test-GhostscriptSourceArchive.ps1") @sourceArgs
+    if ($LASTEXITCODE -ne 0) {
+        throw "This release ships Ghostscript without its pinned source archive."
+    }
+}
+
 Write-Host "Generating SBOM and provenance bundle..."
 $sbomScript = Join-Path $PSScriptRoot "New-Sbom.ps1"
 $sbomOutputDir = Resolve-RepoPath "artifacts\release-readiness"

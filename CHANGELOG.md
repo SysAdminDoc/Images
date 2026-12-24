@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- The release check now refuses a release that includes the Ghostscript runtime without the matching Ghostscript source archive, so each such download comes with the source code its AGPL licence requires. The software bill of materials and provenance file name that archive.
 - Smart collections can now require a camera, a lens, an ISO range, a map area (south, west, north and east edges, which may cross the date line), a color label and a range of face counts. Faces are the regions saved in a photo's XMP sidecar. Collections saved by earlier builds load and match the same photos.
 - Holding Next or Previous now scrubs through a folder. After the key has been down for a moment, the viewer steps through the folder thumbnails, faster the longer you hold, and decodes the full picture only when you let go. A single press works as before.
 - Reading a comic series no longer stops at the end of each volume. Next on the last page of a CBZ, CBR or other archive book opens the next one in the folder at its first page, and Previous on the first page goes back to the end of the one before. Right-to-left and continuous reading roll over the same way, and a folder with a single book behaves as before.

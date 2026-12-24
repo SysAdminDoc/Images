@@ -43,7 +43,7 @@ Approved upstream artifacts:
 
 - Staged `bin\gsdll64.dll` SHA-256: `5e9c29df83628ed199a8fd9d69baeb89eed8cc793c6d0eababb89b8b2dfd1e52`
 
-Attach the source archive above to the GitHub release that ships this runtime. That covers the AGPL corresponding-source duty.
+Attach the source archive above to the GitHub release that ships this runtime. That covers the AGPL corresponding-source duty. `scripts\Test-GhostscriptSourceArchive.ps1` (run by the release readiness gate) fails a release folder whose ZIP or portable output holds `Codecs\Ghostscript` when this archive is missing or its SHA-256 differs.
 
 Extract the runtime installer without installing it globally, then stage the extracted runtime. `-Force` removes the previously staged runtime first:
 

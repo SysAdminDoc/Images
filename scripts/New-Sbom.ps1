@@ -125,6 +125,11 @@ if (Test-Path -LiteralPath $gsDir) {
             @{
                 type = "distribution"
                 url = "https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs10081/gs10081w64.exe"
+            },
+            @{
+                type = "source-distribution"
+                url = "https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs10081/ghostscript-10.08.1.tar.xz"
+                comment = "Also attached to the Images release that ships this runtime."
             }
         )
         scope = "optional"
@@ -223,6 +228,7 @@ if (Test-Path -LiteralPath $jpegTranProvPath) {
 }
 if (Test-Path -LiteralPath $gsDir) {
     $provenanceLines += "  Ghostscript 10.08.1 (Artifex) - optional, PDF/EPS/PS/AI preview"
+    $provenanceLines += "    Source: ghostscript-10.08.1.tar.xz, attached to this release (AGPL-3.0)"
 }
 
 $provenanceLines += ""
