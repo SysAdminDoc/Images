@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows.Media.Imaging;
 using ImageMagick;
+using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
 
@@ -58,13 +59,19 @@ public sealed record ExportPreviewSummary(
 
 public sealed record ExportPreviewResult(
     BitmapSource PreviewImage,
-    ExportPreviewSummary Summary);
+    ExportPreviewSummary Summary)
+{
+    /// <summary>V50-23: the files to score, when the score tools are staged. The caller disposes it.</summary>
+    public PerceptualScorePair? ScorePair { get; init; }
+}
 
 public sealed class ExportPreviewService
 {
+    private static readonly ILogger Log = Images.Services.Log.Get(nameof(ExportPreviewService));
     private readonly Func<string?, string, C2paExportHandoff> _planC2paExport;
     private readonly Func<ExportEncoderKind, ExportEncoderStatus>? _inspectEncoder;
     private readonly ExportEncoderProcessRunner? _encoderRunner;
+    private readonly Func<bool> _scoringAvailable;
 
     public ExportPreviewService(Func<string?, string, C2paExportHandoff>? planC2paExport = null)
         : this(planC2paExport, inspectEncoder: null, encoderRunner: null)
@@ -74,11 +81,13 @@ public sealed class ExportPreviewService
     internal ExportPreviewService(
         Func<string?, string, C2paExportHandoff>? planC2paExport,
         Func<ExportEncoderKind, ExportEncoderStatus>? inspectEncoder,
-        ExportEncoderProcessRunner? encoderRunner)
+        ExportEncoderProcessRunner? encoderRunner,
+        Func<bool>? scoringAvailable = null)
     {
         _planC2paExport = planC2paExport ?? C2paManifestService.PlanExportHandoff;
         _inspectEncoder = inspectEncoder;
         _encoderRunner = encoderRunner;
+        _scoringAvailable = scoringAvailable ?? (() => PerceptualScoreService.IsAvailable());
     }
 
     public ExportPreviewResult BuildPreview(
@@ -106,15 +115,43 @@ public sealed class ExportPreviewService
         cancellationToken.ThrowIfCancellationRequested();
 
         var sourceBytes = TryGetSourceBytes(sourcePath) ?? EstimateDecodedBytes(source.PixelWidth, source.PixelHeight);
-        var encoded = Encode(image, request, cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
+        var encoded = Encode(image, request, cancellationToken, score: _scoringAvailable());
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
 
-        var summary = CreateSummary(image, encoded, sourceBytes, request, sourcePath, originalImage is null ? null : request.KeepMetadata)
-            with { FromOriginal = originalImage is not null };
-        cancellationToken.ThrowIfCancellationRequested();
+            var summary = CreateSummary(image, encoded, sourceBytes, request, sourcePath, originalImage is null ? null : request.KeepMetadata)
+                with { FromOriginal = originalImage is not null };
+            cancellationToken.ThrowIfCancellationRequested();
 
-        using var preview = new MagickImage(encoded.Bytes);
-        return new ExportPreviewResult(ImageExportService.CreateBitmapSource(preview), summary);
+            using var preview = new MagickImage(encoded.Bytes);
+            var pair = CompleteScorePair(encoded.ScorePair, preview);
+            encoded = encoded with { ScorePair = null };
+            return new ExportPreviewResult(ImageExportService.CreateBitmapSource(preview), summary) { ScorePair = pair };
+        }
+        finally
+        {
+            encoded.ScorePair?.Dispose();
+        }
+    }
+
+    // A score is extra: when the decoded preview can't be written, the preview still shows.
+    private static PerceptualScorePair? CompleteScorePair(PerceptualScorePair? pair, MagickImage preview)
+    {
+        if (pair is null)
+            return null;
+
+        try
+        {
+            pair.WriteEncoded(preview);
+            return pair;
+        }
+        catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Log.LogInformation(ex, "Export preview scores skipped");
+            pair.Dispose();
+            return null;
+        }
     }
 
     public ExportPreviewSummary EstimateFile(string sourcePath, ExportPreviewRequest request)
@@ -129,7 +166,7 @@ public sealed class ExportPreviewService
         request = NormalizeRequest(request);
         using var image = MagickSafeReader.Read(normalizedPath);
         var sourceBytes = TryGetSourceBytes(normalizedPath) ?? 0;
-        var encoded = Encode(image, request, CancellationToken.None);
+        var encoded = Encode(image, request, CancellationToken.None, score: false);
         return CreateSummary(image, encoded, sourceBytes, request, normalizedPath, keepsMetadata: null);
     }
 
@@ -202,7 +239,7 @@ public sealed class ExportPreviewService
             _planC2paExport(sourcePath, request.Extension));
     }
 
-    private EncodedPreview Encode(MagickImage image, ExportPreviewRequest request, CancellationToken cancellationToken)
+    private EncodedPreview Encode(MagickImage image, ExportPreviewRequest request, CancellationToken cancellationToken, bool score)
     {
         var format = ImageExportService.TryResolveFormat(request.Extension) ?? MagickFormat.Png;
         cancellationToken.ThrowIfCancellationRequested();
@@ -216,14 +253,42 @@ public sealed class ExportPreviewService
         PrepareForPreview(copy, format, (uint)request.Quality);
         if (!request.KeepMetadata)
             ImageExportService.StripPhotoMetadata(copy);
+        var scorePair = score ? StartScorePair(copy) : null;
         // The preview and the size estimate come from the encoder that Save copy will run.
         var encoder = ImageExportService.ChooseEncoder(request.Extension, request.Encoder, _inspectEncoder);
-        var bytes = encoder is null
-            ? copy.ToByteArray(format)
-            : ExportEncoderService.Encode(copy, encoder, request.Encoder!, request.Quality, _encoderRunner);
-        cancellationToken.ThrowIfCancellationRequested();
+        byte[] bytes;
+        try
+        {
+            bytes = encoder is null
+                ? copy.ToByteArray(format)
+                : ExportEncoderService.Encode(copy, encoder, request.Encoder!, request.Quality, _encoderRunner);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        catch
+        {
+            scorePair?.Dispose();
+            throw;
+        }
 
-        return new EncodedPreview(bytes, copy.Width, copy.Height);
+        return new EncodedPreview(bytes, copy.Width, copy.Height) { ScorePair = scorePair };
+    }
+
+    // The reference is the picture the encoder is given: resized, flattened and stripped the same way.
+    private static PerceptualScorePair? StartScorePair(IMagickImage<float> reference)
+    {
+        PerceptualScorePair? pair = null;
+        try
+        {
+            pair = PerceptualScoreService.StartPair(reference.Width, reference.Height);
+            pair.WriteReference(reference);
+            return pair;
+        }
+        catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException)
+        {
+            Log.LogInformation(ex, "Export preview scores skipped");
+            pair?.Dispose();
+            return null;
+        }
     }
 
     private static void ApplyResize(IMagickImage<float> image, ExportPreviewRequest request)
@@ -281,5 +346,8 @@ public sealed class ExportPreviewService
         return sign + ImageExportService.FormatBytes(Math.Abs(bytes));
     }
 
-    private sealed record EncodedPreview(byte[] Bytes, uint Width, uint Height);
+    private sealed record EncodedPreview(byte[] Bytes, uint Width, uint Height)
+    {
+        public PerceptualScorePair? ScorePair { get; init; }
+    }
 }

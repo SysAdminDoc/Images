@@ -62,6 +62,9 @@ public sealed record ExportEncoderStatus(
     }
 }
 
+/// <summary>A pinned quality-score tool from the "metrics" list of <c>encoders.json</c>.</summary>
+public sealed record ExportMetricPin(string Name, string Executable, string ExecutableSha256);
+
 /// <summary>
 /// Finds the optional export encoders staged under <c>Codecs\Encoders</c> next to the app. An
 /// encoder counts only when its SHA-256 matches the pin embedded in this assembly; PATH is never
@@ -75,6 +78,8 @@ public static class ExportEncoderRuntime
     private const int VersionTimeoutMilliseconds = 1500;
 
     private static readonly Lazy<IReadOnlyList<ExportEncoderPin>> EmbeddedPins = new(LoadEmbeddedPins);
+    private static readonly Lazy<IReadOnlyDictionary<string, ExportMetricPin>> EmbeddedMetricPins =
+        new(() => ParseMetricPins(ReadEmbeddedPinsJson()));
     private static readonly ConcurrentDictionary<string, CachedHash> HashCache = new(StringComparer.OrdinalIgnoreCase);
 
     public static IReadOnlyList<ExportEncoderPin> Pins => EmbeddedPins.Value;
@@ -165,12 +170,49 @@ public static class ExportEncoderRuntime
             _ => throw new InvalidDataException($"encoders.json pins an unknown encoder '{name}'."),
         };
 
-    private static IReadOnlyList<ExportEncoderPin> LoadEmbeddedPins()
+    private static IReadOnlyList<ExportEncoderPin> LoadEmbeddedPins() => ParsePins(ReadEmbeddedPinsJson());
+
+    private static string ReadEmbeddedPinsJson()
     {
         using var stream = typeof(ExportEncoderRuntime).Assembly.GetManifestResourceStream(PinsResourceName)
             ?? throw new InvalidOperationException($"Embedded resource {PinsResourceName} is missing.");
         using var reader = new StreamReader(stream);
-        return ParsePins(reader.ReadToEnd());
+        return reader.ReadToEnd();
+    }
+
+    /// <summary>
+    /// V50-23: the path of a staged quality-score tool (the "metrics" pins), only when its SHA-256
+    /// matches the pin. Like the encoders, a binary that isn't the pinned one is never started.
+    /// </summary>
+    internal static string? FindPinnedMetric(string name, string? baseDirectory = null)
+    {
+        if (!EmbeddedMetricPins.Value.TryGetValue(name, out var pin))
+            return null;
+
+        var root = string.IsNullOrWhiteSpace(baseDirectory) ? AppContext.BaseDirectory : baseDirectory;
+        var path = Path.Combine(root, "Codecs", "Encoders", pin.Executable);
+        return File.Exists(path) && string.Equals(GetCachedSha256(path), pin.ExecutableSha256, StringComparison.OrdinalIgnoreCase)
+            ? path
+            : null;
+    }
+
+    internal static IReadOnlyDictionary<string, ExportMetricPin> ParseMetricPins(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var pins = new Dictionary<string, ExportMetricPin>(StringComparer.Ordinal);
+        if (!document.RootElement.TryGetProperty("metrics", out var metrics))
+            return pins;
+
+        foreach (var metric in metrics.EnumerateArray())
+        {
+            var name = metric.GetProperty("name").GetString() ?? "";
+            pins[name] = new ExportMetricPin(
+                name,
+                metric.GetProperty("executable").GetString() ?? "",
+                (metric.GetProperty("executableSha256").GetString() ?? "").ToLowerInvariant());
+        }
+
+        return pins;
     }
 
     // The export window asks on every extension change; hash each staged file once per size and time.

@@ -119,5 +119,59 @@
         { "artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.zlib", "stagedAs": "LICENSE.cjxl.zlib.txt", "sha256": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243" }
       ]
     }
+  ],
+  "metrics": [
+    {
+      "name": "ssimulacra2",
+      "format": "Quality score",
+      "description": "SSIMULACRA2 perceptual quality score shown in export preview",
+      "version": "0.13.0",
+      "license": "BSD-3-Clause",
+      "release": "https://github.com/libjxl/libjxl/releases/tag/v0.13.0",
+      "artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip",
+      "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7",
+      "executable": "ssimulacra2.exe",
+      "executableInArtifact": "x64-windows-static/bin/ssimulacra2.exe",
+      "executableSha256": "6992794debd26006dfd38b5a1d55e8b540da445d56113ad377b6443f7c97db20",
+      "purl": "pkg:github/libjxl/libjxl@v0.13.0",
+      "links": "Static build from the same libjxl release as cjxl, with the same linked libraries, so it ships with cjxl's licence files.",
+      "licenseFiles": [
+        {"artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.libjxl", "stagedAs": "LICENSE.libjxl.txt", "sha256": "2c783d8d5d952bd0726292e56ad1f3f247f370667809497a8020b8c2915ba470"},
+        {"artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.brotli", "stagedAs": "LICENSE.cjxl.brotli.txt", "sha256": "60ae0f13e76cc2eaaa108677eefa4ce16b647f6bbe8cf0a1ac9429d82eca7248"},
+        {"artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.giflib", "stagedAs": "LICENSE.cjxl.giflib.txt", "sha256": "0c9b7990ecdca88b676db232c226548ac408b279f550d424d996f0d83591dd8e"},
+        {"artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.highway", "stagedAs": "LICENSE.cjxl.highway.txt", "sha256": "5ad8c213095c573921d7388edf93f6a9f54490b8ebf3b165ae8ef1947cf70846"},
+        {"artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.libjpeg-turbo", "stagedAs": "LICENSE.cjxl.libjpeg-turbo.txt", "sha256": "2189dc45a8fe96204069f8124caa53a148dfdc193f50f584c6ca7849a6072872"},
+        {"artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.libpng", "stagedAs": "LICENSE.cjxl.libpng.txt", "sha256": "16d9daaafbf63a31a5bdc91d4600972548fef5aaa1244202393288dbd079c49a"},
+        {"artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.sjpeg", "stagedAs": "LICENSE.cjxl.sjpeg.txt", "sha256": "3ddf9be5c28fe27dad143a5dc76eea25222ad1dd68934a047064e56ed2fa40c5"},
+        {"artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.skcms", "stagedAs": "LICENSE.cjxl.skcms.txt", "sha256": "5fad7f1a5143034fc76c976e9d34694663764808df7b777943048674a4c87ff1"},
+        {"artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.zlib", "stagedAs": "LICENSE.cjxl.zlib.txt", "sha256": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243"}
+      ]
+    },
+    {
+      "name": "butteraugli_main",
+      "format": "Quality score",
+      "description": "Butteraugli perceptual distance shown in export preview",
+      "version": "0.13.0",
+      "license": "BSD-3-Clause",
+      "release": "https://github.com/libjxl/libjxl/releases/tag/v0.13.0",
+      "artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip",
+      "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7",
+      "executable": "butteraugli_main.exe",
+      "executableInArtifact": "x64-windows-static/bin/butteraugli_main.exe",
+      "executableSha256": "29f2f121148ac205097e25756d6181c082662770b610e2779279ce07cf20261c",
+      "purl": "pkg:github/libjxl/libjxl@v0.13.0",
+      "links": "Static build from the same libjxl release as cjxl, with the same linked libraries, so it ships with cjxl's licence files.",
+      "licenseFiles": [
+        {"artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.libjxl", "stagedAs": "LICENSE.libjxl.txt", "sha256": "2c783d8d5d952bd0726292e56ad1f3f247f370667809497a8020b8c2915ba470"},
+        {"artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.brotli", "stagedAs": "LICENSE.cjxl.brotli.txt", "sha256": "60ae0f13e76cc2eaaa108677eefa4ce16b647f6bbe8cf0a1ac9429d82eca7248"},
+        {"artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.giflib", "stagedAs": "LICENSE.cjxl.giflib.txt", "sha256": "0c9b7990ecdca88b676db232c226548ac408b279f550d424d996f0d83591dd8e"},
+        {"artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.highway", "stagedAs": "LICENSE.cjxl.highway.txt", "sha256": "5ad8c213095c573921d7388edf93f6a9f54490b8ebf3b165ae8ef1947cf70846"},
+        {"artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.libjpeg-turbo", "stagedAs": "LICENSE.cjxl.libjpeg-turbo.txt", "sha256": "2189dc45a8fe96204069f8124caa53a148dfdc193f50f584c6ca7849a6072872"},
+        {"artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.libpng", "stagedAs": "LICENSE.cjxl.libpng.txt", "sha256": "16d9daaafbf63a31a5bdc91d4600972548fef5aaa1244202393288dbd079c49a"},
+        {"artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.sjpeg", "stagedAs": "LICENSE.cjxl.sjpeg.txt", "sha256": "3ddf9be5c28fe27dad143a5dc76eea25222ad1dd68934a047064e56ed2fa40c5"},
+        {"artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.skcms", "stagedAs": "LICENSE.cjxl.skcms.txt", "sha256": "5fad7f1a5143034fc76c976e9d34694663764808df7b777943048674a4c87ff1"},
+        {"artifact": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows-static.zip", "artifactSha256": "e394519c05ea9e5b83947f89b40afbf1ea7c631a608406c5de945a4c5bdcdcb7", "pathInArtifact": "x64-windows-static/licenses/LICENSE.zlib", "stagedAs": "LICENSE.cjxl.zlib.txt", "sha256": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243"}
+      ]
+    }
   ]
 }

@@ -105,6 +105,13 @@
                                         ValueChanged="QualitySlider_ValueChanged"
                                         AutomationProperties.LabeledBy="{Binding ElementName=QualityLabel}" />
                                 <TextBlock x:Name="QualityText" Style="{StaticResource Text.Caption}" />
+                                <!-- V50-23: shown only when ssimulacra2 and butteraugli_main are staged. -->
+                                <TextBlock x:Name="ScoreText"
+                                           Style="{StaticResource Text.Caption}"
+                                           TextWrapping="Wrap"
+                                           Visibility="Collapsed"
+                                           AutomationProperties.Name="{x:Static loc:Strings.ExportPreviewScoresAutomationName}"
+                                           AutomationProperties.LiveSetting="Polite" />
                                 <!-- Shown only when the chosen format's bundled encoder is staged. -->
                                 <StackPanel x:Name="EncoderControls" Visibility="Collapsed">
                                     <TextBlock x:Name="EncoderText"

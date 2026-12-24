@@ -8,6 +8,7 @@ using System.Windows.Media.Imaging;
 using Images.Controls;
 using Images.Localization;
 using Images.Services;
+using System.Windows.Threading;
 using Microsoft.Win32;
 
 namespace Images;
@@ -28,6 +29,9 @@ public partial class ExportPreviewWindow : Window
     private bool _hasPreview;
     private bool _syncingCanvases;
     private bool _differenceMode;
+    private readonly bool _scoringAvailable;
+    private readonly DispatcherTimer? _qualityPreviewDelay;
+    private CancellationTokenSource? _scoreCts;
     private BitmapSource? _previewImage;
 
     /// <param name="original">The file to export from, with its saved edits. Null exports the picture on screen.</param>
@@ -72,7 +76,26 @@ public partial class ExportPreviewWindow : Window
         };
 
         Loaded += async (_, _) => await BuildPreviewAsync();
-        Closed += (_, _) => CancelActivePreview();
+        Closed += (_, _) =>
+        {
+            CancelActivePreview();
+            CancelScoring();
+        };
+
+        // V50-23: with the score tools staged, a quality change builds and scores a new preview on
+        // its own once the slider settles; without them the window works as before.
+        _scoringAvailable = buildPreview is null && PerceptualScoreService.IsAvailable();
+        if (_scoringAvailable)
+        {
+            ScoreText.Visibility = Visibility.Visible;
+            ScoreText.ToolTip = Strings.ExportPreviewScoresHint;
+            _qualityPreviewDelay = new DispatcherTimer(TimeSpan.FromMilliseconds(350), DispatcherPriority.Background, async (_, _) =>
+            {
+                _qualityPreviewDelay!.Stop();
+                await BuildPreviewAsync();
+            }, Dispatcher);
+            _qualityPreviewDelay.Stop();
+        }
     }
 
     private ExportPreviewPreset PickInitialPreset(string initialExtension)
@@ -237,6 +260,70 @@ public partial class ExportPreviewWindow : Window
         _differenceMode = false;
         ApplyInspectionMode();
         SetStatus(Strings.ExportPreviewSettingsChanged, ExportPreviewStatus.Warning);
+
+        CancelScoring();
+        if (_scoringAvailable)
+            ScoreText.Text = "";
+        if (_qualityPreviewDelay is not null && ReferenceEquals(sender, QualitySlider))
+        {
+            _qualityPreviewDelay.Stop();
+            _qualityPreviewDelay.Start();
+        }
+    }
+
+    /// <summary>
+    /// Scores the preview off the window's thread. A newer preview or a settings change cancels
+    /// it, which ends both tools; the pair's files are deleted either way.
+    /// </summary>
+    internal async Task ScoreAsync(PerceptualScorePair? pair)
+    {
+        CancelScoring();
+        if (pair is null)
+            return;
+
+        using (pair)
+        {
+            if (!_scoringAvailable || !pair.IsComplete)
+                return;
+
+            var cts = new CancellationTokenSource();
+            _scoreCts = cts;
+            ScoreText.Text = Strings.ExportPreviewScoresScoring;
+            try
+            {
+                var scores = await Task.Run(() => PerceptualScoreService.Score(pair, cts.Token), cts.Token);
+                if (!ReferenceEquals(_scoreCts, cts))
+                    return;
+
+                ScoreText.Text = FormatScores(scores);
+                ScoreText.ToolTip = scores.Cropped
+                    ? Strings.ExportPreviewScoresHint + Environment.NewLine + Strings.Format(nameof(Strings.ExportPreviewScoresCroppedHintFormat), PerceptualScoreService.CropSide)
+                    : Strings.ExportPreviewScoresHint;
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            finally
+            {
+                if (ReferenceEquals(_scoreCts, cts))
+                    _scoreCts = null;
+                cts.Dispose();
+            }
+        }
+    }
+
+    internal static string FormatScores(PerceptualScores scores)
+        => scores.Ssimulacra2 is null && scores.Butteraugli is null
+            ? Strings.ExportPreviewScoresFailed
+            : Strings.Format(
+                nameof(Strings.ExportPreviewScoresFormat),
+                scores.Ssimulacra2?.ToString("0.0", CultureInfo.CurrentCulture) ?? "-",
+                scores.Butteraugli?.ToString("0.00", CultureInfo.CurrentCulture) ?? "-");
+
+    private void CancelScoring()
+    {
+        _scoreCts?.Cancel();
+        _scoreCts = null;
     }
 
     private void ApplyPreset(ExportPreviewPreset preset)
@@ -270,7 +357,10 @@ public partial class ExportPreviewWindow : Window
                 () => _buildPreview(_source, _sourcePath, request, previewOperation.Token),
                 previewOperation.Token);
             if (!IsCurrentPreview(previewOperation))
+            {
+                result.ScorePair?.Dispose();
                 return;
+            }
 
             _previewImage = result.PreviewImage;
             PreviewCanvas.Source = _previewImage;
@@ -282,6 +372,7 @@ public partial class ExportPreviewWindow : Window
             ApplyInspectionMode();
 
             SetStatus(Strings.ExportPreviewReady, ExportPreviewStatus.Ready);
+            _ = ScoreAsync(result.ScorePair);
         }
         catch (OperationCanceledException) when (!IsCurrentPreview(previewOperation))
         {

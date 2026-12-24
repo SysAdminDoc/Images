@@ -111,7 +111,7 @@ $encoderPinsPath = Join-Path $RepositoryRoot "src\Images\Codecs\Encoders\encoder
 $stagedEncoders = @()
 if (Test-Path -LiteralPath $encoderPinsPath) {
     $encoderPins = ConvertFrom-JsonCompat -Json (Get-Content -Raw -LiteralPath $encoderPinsPath)
-    $stagedEncoders = @($encoderPins.encoders | Where-Object {
+    $stagedEncoders = @(@($encoderPins.encoders) + @($encoderPins.metrics | Where-Object { $_ }) | Where-Object {
         Test-Path -LiteralPath (Join-Path $encoderDir $_.executable)
     })
 }
@@ -121,7 +121,7 @@ foreach ($encoder in $stagedEncoders) {
         type = "application"
         name = $encoder.name
         version = $encoder.version
-        description = "$($encoder.format) export encoder"
+        description = $(if ($encoder.description) { $encoder.description } else { "$($encoder.format) export encoder" })
         hashes = @(
             @{
                 alg = "SHA-256"

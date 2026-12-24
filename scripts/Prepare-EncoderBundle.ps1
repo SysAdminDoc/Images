@@ -5,7 +5,8 @@ param(
     [string] $Source,
     [string] $Destination = "",
     [string] $PinsPath = "",
-    # Stage or check only these encoders (oxipng, cwebp, avifenc, cjxl). Default: all of them.
+    # Stage or check only these tools (oxipng, cwebp, avifenc, cjxl, and the ssimulacra2 and
+    # butteraugli_main quality scores). Default: all of them.
     [string[]] $Encoder = @(),
     # Check what is already staged against the pins instead of staging.
     [switch] $VerifyOnly,
@@ -52,7 +53,8 @@ function Assert-Sha256 {
 function Read-Pins {
     $resolved = (Resolve-Path -LiteralPath $PinsPath).Path
     $pins = Get-Content -Raw -LiteralPath $resolved | ConvertFrom-Json
-    $all = @($pins.encoders)
+    # The quality-score tools stage the same way; the app reads only "encoders" as export encoders.
+    $all = @($pins.encoders) + @($pins.metrics | Where-Object { $_ })
     if ($all.Count -eq 0) {
         throw "No encoders are pinned in $resolved."
     }
@@ -336,7 +338,8 @@ foreach ($pin in $pins) {
     Write-Host "$($pin.name) $($pin.version) staged ($($pin.license)); SHA-256 $($pin.executableSha256.ToLowerInvariant())"
 }
 
-$allPins = @((Get-Content -Raw -LiteralPath (Resolve-Path -LiteralPath $PinsPath).Path | ConvertFrom-Json).encoders)
+$pinsDocument = Get-Content -Raw -LiteralPath (Resolve-Path -LiteralPath $PinsPath).Path | ConvertFrom-Json
+$allPins = @($pinsDocument.encoders) + @($pinsDocument.metrics | Where-Object { $_ })
 Write-Provenance -Folder $destinationFull -AllPins $allPins
 
 Write-Host "Destination: $destinationFull"

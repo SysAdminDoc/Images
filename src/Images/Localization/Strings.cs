@@ -1114,6 +1114,12 @@ public static class Strings
     public static string MetadataGpxWriteTitle => Get(nameof(MetadataGpxWriteTitle));
     public static string MetadataGpxAppliedFormat => Get(nameof(MetadataGpxAppliedFormat));
     public static string MetadataGpxAppliedPartialFormat => Get(nameof(MetadataGpxAppliedPartialFormat));
+    public static string ExportPreviewScoresAutomationName => Get(nameof(ExportPreviewScoresAutomationName));
+    public static string ExportPreviewScoresScoring => Get(nameof(ExportPreviewScoresScoring));
+    public static string ExportPreviewScoresFormat => Get(nameof(ExportPreviewScoresFormat));
+    public static string ExportPreviewScoresFailed => Get(nameof(ExportPreviewScoresFailed));
+    public static string ExportPreviewScoresHint => Get(nameof(ExportPreviewScoresHint));
+    public static string ExportPreviewScoresCroppedHintFormat => Get(nameof(ExportPreviewScoresCroppedHintFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

@@ -3468,6 +3468,24 @@ Details written to:
   <data name="MetadataGpxAppliedPartialFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!! Wrote locations to {0} photo{1}. {2} could not be written: {3} !!!!!!!!!!!!]</value>
   </data>
+  <data name="ExportPreviewScoresAutomationName" xml:space="preserve">
+    <value>[!!!! Quality scores !!!!]</value>
+  </data>
+  <data name="ExportPreviewScoresScoring" xml:space="preserve">
+    <value>[!!! Scoring... !!!]</value>
+  </data>
+  <data name="ExportPreviewScoresFormat" xml:space="preserve">
+    <value>[!!!!!!!! SSIMULACRA2 {0}, Butteraugli {1} !!!!!!!!]</value>
+  </data>
+  <data name="ExportPreviewScoresFailed" xml:space="preserve">
+    <value>[!!!!!!! Couldn't score this preview. !!!!!!!]</value>
+  </data>
+  <data name="ExportPreviewScoresHint" xml:space="preserve">
+    <value>[!!!!!!!!!!!! SSIMULACRA2: 100 is identical, 90 and up looks the same, under 50 is poor. Butteraugli: 0 is identical, under 1 is hard to see. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ExportPreviewScoresCroppedHintFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Large pictures are scored on the center {0} x {0} pixels at full size. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>
