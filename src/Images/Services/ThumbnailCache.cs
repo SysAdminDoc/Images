@@ -320,7 +320,17 @@ public sealed class ThumbnailCache
     /// </summary>
     internal static MagickImage ReadFirstFrameInHost(DecodeHostPool hostPool, string sourcePath, int thumbSize)
     {
-        var decoded = hostPool.Decode(sourcePath, thumbSize);
+        // A whole-slide image comes from its smallest stored level, not the picture decoder.
+        DecodedPixels decoded;
+        try
+        {
+            decoded = WholeSlideService.TryReadThumbnail(hostPool, sourcePath, thumbSize) ?? hostPool.Decode(sourcePath, thumbSize);
+        }
+        catch (DecodeHostException) when (WholeSlideService.TryReadTiledTiffThumbnail(hostPool, sourcePath, thumbSize) is { } tiled)
+        {
+            decoded = tiled;
+        }
+
         var image = new MagickImage();
         try
         {

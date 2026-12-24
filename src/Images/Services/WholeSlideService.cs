@@ -91,6 +91,54 @@ public static class WholeSlideService
             $"OpenSlide Lab Pack ({description.Vendor}, {description.Levels.Count} stored levels, tiles read in the decode host)");
     }
 
+    /// <summary>
+    /// The whole slide at no more than <paramref name="maxEdge"/> pixels, read in the decode host from
+    /// the smallest stored level that covers it, or null when the file isn't a slide-only format or
+    /// the Lab Pack is off or not staged. A slide never goes to the picture decoder for a thumbnail:
+    /// ImageMagick refuses an edge past 32,768 pixels.
+    /// </summary>
+    internal static DecodedPixels? TryReadThumbnail(DecodeHostPool pool, string path, int maxEdge)
+        => Enabled && IsSlideExtension(Path.GetExtension(path)) && IsStaged(pool)
+            ? ReadThumbnail(pool, path, maxEdge)
+            : null;
+
+    /// <summary>
+    /// A thumbnail for a .tif or .tiff that the picture decoder couldn't read, if OpenSlide reads it
+    /// as a tiled slide; otherwise null, and the decoder's error stands.
+    /// </summary>
+    internal static DecodedPixels? TryReadTiledTiffThumbnail(DecodeHostPool pool, string path, int maxEdge)
+    {
+        if (!Enabled || !TiledTiffExtensionSet.Contains(Path.GetExtension(path)) || !IsStaged(pool))
+            return null;
+
+        try
+        {
+            return ReadThumbnail(pool, path, maxEdge);
+        }
+        catch (Exception ex) when (ex is DecodeHostException or IOException or JsonException or InvalidDataException)
+        {
+            LogSink.LogDebug(ex, "whole-slide: no slide thumbnail for {Path}", path);
+            return null;
+        }
+    }
+
+    private static DecodedPixels ReadThumbnail(DecodeHostPool pool, string path, int maxEdge)
+    {
+        var description = JsonSerializer.Deserialize<SlideDescription>(pool.ReadSlideInfo(path))
+            ?? throw new InvalidDataException("The decode host sent an empty slide description.");
+        if (description.Width < 1 || description.Height < 1)
+            throw new InvalidDataException($"The slide reports {description.Width} x {description.Height} pixels.");
+
+        var scale = Math.Min(1.0, (double)Math.Max(1, maxEdge) / Math.Max(description.Width, description.Height));
+        return pool.ReadSlideRegion(path, new SlideRegion(
+            0,
+            0,
+            description.Width,
+            description.Height,
+            Math.Max(1, (int)Math.Round(description.Width * scale)),
+            Math.Max(1, (int)Math.Round(description.Height * scale))));
+    }
+
     internal static TilePyramidInfo ToPyramid(string path, SlideDescription description)
     {
         if (description.Width is < 1 or > int.MaxValue || description.Height is < 1 or > int.MaxValue || description.Levels.Count == 0)

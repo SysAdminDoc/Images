@@ -4,10 +4,12 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using ImageMagick;
 using Images.Controls;
 using Images.Services;
 
@@ -200,6 +202,29 @@ public sealed class WholeSlideTests
     }
 
     [Fact]
+    public void A100000PixelSlide_GetsAThumbnailFromItsSmallestStoredLevel()
+    {
+        using var host = SlideHost.StartOrSkip();
+        using var temp = TestDirectory.Create();
+        var path = SlideTiff.Write(
+            temp.Path, "huge.svs", 100_000, 80_000, [1, 4, 16, 64], SlideTiff.AperioDescription(100_000, 80_000), shareFinerTiles: true);
+
+        using var thumbnail = ThumbnailCache.ReadFirstFrameInHost(host.Pool, path, 256);
+
+        Assert.Equal((256u, 205u), (thumbnail.Width, thumbnail.Height));
+        // The smallest stored level, 1,562 x 1,250, shrunk the same way; the grey finer levels were never read.
+        using var smallest = new MagickImage();
+        smallest.ReadPixels(SlideTiff.ExpectedBgra(0, 0, 1562, 1250, 64), new PixelReadSettings(1562, 1250, StorageType.Char, PixelMapping.BGRA));
+        smallest.Resize(new MagickGeometry(256, 205) { IgnoreAspectRatio = true });
+        using var expectedPixels = smallest.GetPixels();
+        using var actualPixels = thumbnail.GetPixels();
+        var expected = expectedPixels.ToByteArray(PixelMapping.BGR)!;
+        var actual = actualPixels.ToByteArray(PixelMapping.BGR)!;
+        var meanDifference = Enumerable.Range(0, actual.Length).Average(i => Math.Abs(actual[i] - expected[i]));
+        Assert.True(meanDifference < 4, $"The thumbnail differs from the smallest level by {meanDifference:0.0} on average.");
+    }
+
+    [Fact]
     public void KilledChild_GivesAnErrorTile_AndTheNextTileComesFromANewChild()
     {
         using var host = SlideHost.StartOrSkip();
@@ -226,6 +251,41 @@ public sealed class WholeSlideTests
         Assert.False(next.Failed, next.Error);
         Assert.Equal(2, children.Count);
         Assert.NotEqual(children[0], children[1]);
+    }
+
+    // One real scan per vendor format from the OpenSlide test data (scripts\Get-SlideFixtures.ps1):
+    // it opens as that vendor, and the middle full-size tile the viewer shows is OpenSlide's own read
+    // of that stored level 0 region (slidetool), up to rounding in the white composite.
+    [Theory]
+    [InlineData("CMU-1-Small-Region.svs", "aperio", "ed92d5a9f2e86df67640d6f92ce3e231419ce127131697fbbce42ad5e002c8a7")]
+    [InlineData("CMU-1.ndpi", "hamamatsu", "edf4a1ccf395c7000ae93ad3b44c07d97043810e00be0c1d167dd09bbe436e46")]
+    [InlineData("CMU-1.vms", "hamamatsu", null)]
+    [InlineData("Leica-Fluorescence-1.scn", "leica", "a9037f7d683dc0a95e2e5f33bceee71f0449042e70e6d1421ca580bcd97a023a")]
+    [InlineData("CMU-1-Saved-1_16.mrxs", "mirax", null)]
+    [InlineData("OS-2.bif", "ventana", "8c0bcfe258574e1ec5640d280f9c5b664b76840f52b9cdcd321ec690c113dbd2")]
+    public void RealSlide_OpensAsItsVendor_AndATileIsOpenSlidesOwnRead(string file, string vendor, string? sha256)
+    {
+        using var host = SlideHost.StartOrSkip();
+        var path = SlideSamples.PathOrSkip(file, sha256);
+        var slidetool = SlideSamples.ToolOrSkip();
+
+        var opened = WholeSlideService.TryOpen(path);
+
+        Assert.NotNull(opened);
+        var pyramid = opened.Value.Pyramid;
+        Assert.Equal(vendor, pyramid.SlideVendor);
+        var (columns, rows) = TileService.GetLevelDimensions(pyramid, pyramid.MaxLevel);
+        var key = new TileKey(pyramid.MaxLevel, columns / 2, rows / 2);
+        var region = TileService.GetSourceRegion(pyramid, key);
+        var tile = TileService.LoadTileForDisplay(pyramid, key);
+        Assert.False(tile.Failed, tile.Error);
+        Assert.Equal((region.Width, region.Height), ((long)tile.Bitmap!.PixelWidth, (long)tile.Bitmap.PixelHeight));
+        var expected = SlideSamples.ReadWithSlidetool(slidetool, path, region);
+        var actual = CopyPixels(tile.Bitmap);
+        Assert.True(expected.Distinct().Count() > 8, "The middle tile is blank, so it proves nothing.");
+        Assert.Equal(expected.Length, actual.Length);
+        var worst = Enumerable.Range(0, actual.Length).Max(i => Math.Abs(actual[i] - expected[i]));
+        Assert.True(worst <= 2, $"A channel differs from OpenSlide's read by {worst}.");
     }
 
     private static byte[] CopyPixels(System.Windows.Media.Imaging.BitmapSource bitmap)
@@ -356,7 +416,11 @@ internal static class SlideTiff
         return pixels;
     }
 
-    public static string Write(string directory, string name, int width, int height, int[] downsamples, string? description = null)
+    /// <param name="shareFinerTiles">
+    /// Compute only the coarsest level; every tile of the finer levels points at one grey tile, so a
+    /// slide of any size is quick to write.
+    /// </param>
+    public static string Write(string directory, string name, int width, int height, int[] downsamples, string? description = null, bool shareFinerTiles = false)
     {
         var path = Path.Combine(directory, name);
         using var file = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite);
@@ -375,6 +439,20 @@ internal static class SlideTiff
             var offsets = new uint[columns * rows];
             var counts = new uint[columns * rows];
             var raw = new byte[TileEdge * TileEdge * 3];
+            if (shareFinerTiles && downsample != downsamples.Max())
+            {
+                Array.Fill(raw, (byte)128);
+                using var grey = new MemoryStream();
+                using (var zlib = new ZLibStream(grey, CompressionLevel.Fastest, leaveOpen: true))
+                    zlib.Write(raw);
+                Array.Fill(offsets, (uint)file.Position);
+                Array.Fill(counts, (uint)grey.Length);
+                grey.Position = 0;
+                grey.CopyTo(file);
+                levels.Add((levelWidth, levelHeight, offsets, counts));
+                continue;
+            }
+
             for (var row = 0; row < rows; row++)
             for (var column = 0; column < columns; column++)
             {
@@ -472,5 +550,81 @@ internal static class SlideTiff
     {
         if ((stream.Position & 1) != 0)
             stream.WriteByte(0);
+    }
+}
+
+/// <summary>Real scans from the OpenSlide test data, fetched by scripts\Get-SlideFixtures.ps1.</summary>
+internal static class SlideSamples
+{
+    public static string PathOrSkip(string file, string? sha256)
+    {
+        var path = Folders()
+            .Where(Directory.Exists)
+            .SelectMany(folder => Directory.EnumerateFiles(folder, file, SearchOption.AllDirectories))
+            .FirstOrDefault();
+        Assert.SkipWhen(
+            path is null,
+            $"{file} isn't in this checkout. Run scripts\\Get-SlideFixtures.ps1 (-IncludeLarge for the VMS and BIF scans), or set IMAGES_SLIDE_SAMPLES to the folder that holds it.");
+        if (sha256 is not null)
+        {
+            using var stream = File.OpenRead(path!);
+            Assert.Equal(sha256, Convert.ToHexStringLower(SHA256.HashData(stream)));
+        }
+
+        return path!;
+    }
+
+    public static string ToolOrSkip()
+    {
+        var path = Folders().Select(folder => Path.Combine(folder, "slidetool", "slidetool.exe")).FirstOrDefault(File.Exists);
+        Assert.SkipWhen(path is null, "slidetool.exe isn't in this checkout; run scripts\\Get-SlideFixtures.ps1.");
+        return path!;
+    }
+
+    /// <summary>OpenSlide's own read of a level 0 region, laid over white, as BGRA.</summary>
+    public static byte[] ReadWithSlidetool(string slidetool, string slide, SlideRegion region)
+    {
+        using var temp = TestDirectory.Create();
+        var output = Path.Combine(temp.Path, "region.png");
+        var start = new ProcessStartInfo(slidetool)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        foreach (var argument in new object[] { "region", "read", slide, region.X, region.Y, 0, region.Width, region.Height, output })
+            start.ArgumentList.Add(Convert.ToString(argument, System.Globalization.CultureInfo.InvariantCulture)!);
+        using var process = Process.Start(start)!;
+        var error = process.StandardError.ReadToEndAsync();
+        process.StandardOutput.ReadToEnd();
+        Assert.True(process.WaitForExit(120_000), "slidetool didn't finish.");
+        Assert.True(process.ExitCode == 0, error.Result);
+
+        // slidetool writes straight alpha; the viewer lays premultiplied pixels over white.
+        using var image = new MagickImage(output);
+        using var pixels = image.GetPixels();
+        var bytes = pixels.ToByteArray(PixelMapping.BGRA)!;
+        for (var i = 0; i < bytes.Length; i += 4)
+        {
+            var alpha = bytes[i + 3];
+            for (var channel = 0; channel < 3; channel++)
+                bytes[i + channel] = (byte)Math.Round((bytes[i + channel] * alpha + 255.0 * (255 - alpha)) / 255);
+            bytes[i + 3] = 255;
+        }
+
+        return bytes;
+    }
+
+    private static IEnumerable<string> Folders()
+    {
+        if (Environment.GetEnvironmentVariable("IMAGES_SLIDE_SAMPLES") is { Length: > 0 } configured)
+            yield return configured;
+
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Images.sln")))
+            directory = directory.Parent;
+        if (directory is not null)
+            yield return Path.Combine(directory.FullName, "tests", "Images.Tests", "Fixtures", "slides");
     }
 }
