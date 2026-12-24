@@ -370,7 +370,8 @@
                                                    Style="{StaticResource Text.Hint}"
                                                    Margin="0,3,0,0"
                                                    TextWrapping="Wrap"
-                                                   AutomationProperties.LiveSetting="Polite" />
+                                                   AutomationProperties.LiveSetting="Polite"
+                                                   a11y:LiveRegionBehavior.AnnounceChanges="True" />
                                     </StackPanel>
                                     <Button Grid.Column="1"
                                             x:Name="PhotoTextIndexPauseButton"
