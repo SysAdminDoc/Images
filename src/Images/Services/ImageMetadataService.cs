@@ -90,7 +90,7 @@ public static class ImageMetadataService
             return new PhotoMetadata(rows.Count == 0 ? PhotoMetadata.Empty.Rows : rows)
             {
                 Description = PhotoDescriptionReader.Read(image),
-                GenerationRows = generation.Facts
+                GenerationRows = generation.Facts.Count == 0 ? PhotoMetadata.Empty.GenerationRows : generation.Facts
             };
         }
         catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidOperationException)
