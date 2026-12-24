@@ -50,8 +50,9 @@ public sealed class ThumbnailCache
     private readonly bool _isAvailable;
     private readonly Func<string, MagickImage> _readFirstFrame;
     private readonly Func<string, int, BitmapSource?> _decodeWithWindows;
-    // The bundled libheif 1.23.6 has a use-after-free in grid-tile decoding, so these go to the
-    // Windows codec first, as the viewer does. Without the codec the bundled decoder still runs.
+    // An 8-bit HEIF or AVIF decodes faster through the Windows codec and skips the HDR probe's
+    // second decode, so these go to Windows first, as the viewer does. Without the codec, or for a
+    // deeper file, the bundled libheif still runs.
     private static readonly HashSet<string> WindowsFirstExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".heic", ".heif", ".hif", ".avif"
