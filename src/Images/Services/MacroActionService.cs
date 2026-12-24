@@ -47,7 +47,12 @@ public sealed record MacroRunResult(
 {
     public int SuccessCount => Items.Count(item => item.Success);
     public int FailedCount => Items.Count - SuccessCount;
+
+    /// <summary>Every rename the run made, oldest first, so the run can be undone in one step.</summary>
+    public IReadOnlyList<RenameService.UndoEntry> Renames { get; init; } = [];
 }
+
+public sealed record MacroUndoResult(int Restored, int Failed);
 
 public sealed class MacroActionService
 {
@@ -133,14 +138,50 @@ public sealed class MacroActionService
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
+        // Renames go through the same transaction as a rename by hand: sidecars move with the
+        // photo, a sidecar that can't follow rolls the photo back, and Recovery Center records it.
+        var renames = new RenameService(_recoveryCenter);
+        var renamed = new List<RenameService.UndoEntry>();
+        renames.Renamed += (_, entry) => renamed.Add(entry);
+
         var results = new List<MacroRunItemResult>(paths.Count);
         for (var index = 0; index < paths.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            results.Add(RunOne(plan, paths[index], index + 1, options, cancellationToken));
+            results.Add(RunOne(plan, paths[index], index + 1, options, renames, cancellationToken));
         }
 
-        return new MacroRunResult(results);
+        return new MacroRunResult(results) { Renames = renamed };
+    }
+
+    /// <summary>
+    /// Puts back every rename a run made, newest first, so a file renamed twice ends up under its
+    /// first name. Each step is recorded in Recovery Center like any other undo.
+    /// </summary>
+    public MacroUndoResult UndoRenames(MacroRunResult run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+
+        var renames = new RenameService(_recoveryCenter);
+        var restored = 0;
+        var failed = 0;
+        for (var i = run.Renames.Count - 1; i >= 0; i--)
+        {
+            try
+            {
+                if (renames.Revert(run.Renames[i]) is null)
+                    failed++;
+                else
+                    restored++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
+            {
+                Log.LogWarning(ex, "Macro rename undo failed for {Extension}", Path.GetExtension(run.Renames[i].ToPath));
+                failed++;
+            }
+        }
+
+        return new MacroUndoResult(restored, failed);
     }
 
     private MacroRunItemResult RunOne(
@@ -148,6 +189,7 @@ public sealed class MacroActionService
         string sourcePath,
         int index,
         MacroRunOptions options,
+        RenameService renames,
         CancellationToken cancellationToken)
     {
         var messages = new List<string>();
@@ -178,7 +220,7 @@ public sealed class MacroActionService
                         isOwnExport = true;
                         break;
                     case "rename-pattern":
-                        currentPath = RenamePattern(currentPath, action.Parameters, index, options.DryRun, messages);
+                        currentPath = RenamePattern(currentPath, action.Parameters, index, options.DryRun, renames, messages);
                         break;
                     default:
                         messages.Add($"Skipped unknown action: {action.Kind}");
@@ -341,6 +383,7 @@ public sealed class MacroActionService
         IReadOnlyDictionary<string, string> parameters,
         int index,
         bool dryRun,
+        RenameService renames,
         List<string> messages)
     {
         var pattern = GetParameter(parameters, "pattern", "{name}-{index}");
@@ -361,12 +404,15 @@ public sealed class MacroActionService
             return target;
         }
 
-        File.Move(path, target);
-        if (!File.Exists(target))
-            throw new IOException($"Windows reported the rename as done, but {Path.GetFileName(target)} doesn't exist.");
-        SidecarCompanionFiles.TryMoveAlongside(path, target);
-        messages.Add($"Renamed to {Path.GetFileName(target)}.");
-        return target;
+        var result = renames.Commit(path, stem, extension);
+        if (!result.Changed)
+        {
+            messages.Add($"Rename skipped for {Path.GetFileName(path)}.");
+            return path;
+        }
+
+        messages.Add($"Renamed to {Path.GetFileName(result.FinalPath)}.");
+        return result.FinalPath;
     }
 
     private static void ApplyResize(MagickImage image, IReadOnlyDictionary<string, string> parameters)

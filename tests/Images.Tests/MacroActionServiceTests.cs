@@ -103,6 +103,63 @@ public sealed class MacroActionServiceTests
     }
 
     [Fact]
+    public void Run_RenamePattern_IsRecordedAndUndoneAsOneStep()
+    {
+        using var temp = TestDirectory.Create();
+        var first = WriteImage(temp.Path, "first.png", 4, 4);
+        var second = WriteImage(temp.Path, "second.png", 4, 4);
+        File.WriteAllText(Path.Combine(temp.Path, "first.xmp"), "<x:xmpmeta />");
+        var recovery = new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery"));
+        var macro = new MacroActionService(new SettingsService(Path.Combine(temp.Path, "settings.db")), recovery);
+
+        var run = macro.Run(RenamePlan("trip-{index}"), [first, second], new MacroRunOptions(null, DryRun: false));
+
+        Assert.All(run.Items, item => Assert.True(item.Success, item.Error));
+        Assert.Equal(2, run.Renames.Count);
+        Assert.True(File.Exists(Path.Combine(temp.Path, "trip-001.xmp")));
+        Assert.Equal(2, recovery.ListRecent().Count(record => record.Kind == RecoveryOperationKind.Rename));
+
+        var undo = macro.UndoRenames(run);
+
+        Assert.Equal(new MacroUndoResult(2, 0), undo);
+        Assert.True(File.Exists(first));
+        Assert.True(File.Exists(second));
+        Assert.True(File.Exists(Path.Combine(temp.Path, "first.xmp")));
+        Assert.False(File.Exists(Path.Combine(temp.Path, "trip-001.png")));
+    }
+
+    [Fact]
+    public void Run_RenamePattern_SidecarThatCannotMove_RollsThePhotoBack()
+    {
+        using var temp = TestDirectory.Create();
+        var photo = WriteImage(temp.Path, "photo.png", 4, 4);
+        var sidecar = Path.Combine(temp.Path, "photo.xmp");
+        File.WriteAllText(sidecar, "<x:xmpmeta />");
+        var recovery = new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery"));
+        var macro = new MacroActionService(new SettingsService(Path.Combine(temp.Path, "settings.db")), recovery);
+
+        MacroRunResult run;
+        using (File.Open(sidecar, FileMode.Open, FileAccess.Read, FileShare.Read))
+            run = macro.Run(RenamePlan("moved-{name}"), [photo], new MacroRunOptions(null, DryRun: false));
+
+        var item = Assert.Single(run.Items);
+        Assert.False(item.Success);
+        Assert.Empty(run.Renames);
+        Assert.True(File.Exists(photo));
+        Assert.True(File.Exists(sidecar));
+        Assert.False(File.Exists(Path.Combine(temp.Path, "moved-photo.png")));
+    }
+
+    private static MacroActionPlan RenamePlan(string pattern)
+        => new(
+            "Rename",
+            [
+                new MacroActionStep(
+                    "rename-pattern",
+                    new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["pattern"] = pattern })
+            ]);
+
+    [Fact]
     public void Run_DryRun_DoesNotWriteOutput()
     {
         using var temp = TestDirectory.Create();

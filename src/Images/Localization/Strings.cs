@@ -735,6 +735,9 @@ public static class Strings
     public static string MacroResultOkFormat => Get(nameof(MacroResultOkFormat));
     public static string MacroResultFailedFormat => Get(nameof(MacroResultFailedFormat));
     public static string MacroCompleteFormat => Get(nameof(MacroCompleteFormat));
+    public static string MacroUndoRenames => Get(nameof(MacroUndoRenames));
+    public static string MacroUndoRenamesTooltip => Get(nameof(MacroUndoRenamesTooltip));
+    public static string MacroUndoRenamesFormat => Get(nameof(MacroUndoRenamesFormat));
     public static string MacroAddedActionFormat => Get(nameof(MacroAddedActionFormat));
     public static string MacroPlanSummaryFormat => Get(nameof(MacroPlanSummaryFormat));
     public static string MacroSkippedSourceFormat => Get(nameof(MacroSkippedSourceFormat));

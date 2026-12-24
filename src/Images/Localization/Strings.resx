@@ -2433,6 +2433,15 @@ Details written to:
   <data name="MacroCompleteFormat" xml:space="preserve">
     <value>Macro complete: {0} succeeded, {1} failed.</value>
   </data>
+  <data name="MacroUndoRenames" xml:space="preserve">
+    <value>Undo renames</value>
+  </data>
+  <data name="MacroUndoRenamesTooltip" xml:space="preserve">
+    <value>Put every file this run renamed back under its old name</value>
+  </data>
+  <data name="MacroUndoRenamesFormat" xml:space="preserve">
+    <value>Undo complete: {0} renamed back, {1} failed.</value>
+  </data>
   <data name="MacroAddedActionFormat" xml:space="preserve">
     <value>Added {0} action.</value>
   </data>

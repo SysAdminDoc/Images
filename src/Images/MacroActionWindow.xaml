@@ -285,6 +285,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock x:Name="PlanSummaryText"
                                    Text="{x:Static loc:Strings.MacroDefaultSummary}"
@@ -315,6 +316,17 @@
                                 Click="RunButton_Click"
                                 AutomationProperties.Name="{x:Static loc:Strings.MacroRunButton}">
                             <TextBlock Text="{x:Static loc:Strings.MacroRunButton}" />
+                        </Button>
+                        <Button x:Name="UndoRenamesButton"
+                                Grid.Column="4"
+                                Style="{StaticResource ChromeButton}"
+                                Margin="8,0,0,0"
+                                Click="UndoRenamesButton_Click"
+                                Visibility="Collapsed"
+                                ToolTip="{x:Static loc:Strings.MacroUndoRenamesTooltip}"
+                                AutomationProperties.Name="{x:Static loc:Strings.MacroUndoRenames}"
+                                AutomationProperties.HelpText="{x:Static loc:Strings.MacroUndoRenamesTooltip}">
+                            <TextBlock Text="{x:Static loc:Strings.MacroUndoRenames}" />
                         </Button>
                     </Grid>
                 </Border>

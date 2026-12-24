@@ -17,6 +17,7 @@ public partial class MacroActionWindow : Window
     private readonly ObservableCollection<PipelineStepViewModel> _steps = [];
     private string? _outputFolder;
     private CancellationTokenSource? _cts;
+    private MacroRunResult? _lastRun;
 
     public MacroActionWindow()
     {
@@ -334,10 +335,12 @@ public partial class MacroActionWindow : Window
         SetStatus(Strings.Format(nameof(Strings.MacroRunningFormat), plan.Actions.Count, Plural(plan.Actions.Count), sources.Count, Plural(sources.Count)), MacroActionStatus.Busy);
         PreviewHeading.Text = Strings.MacroRunLog;
         _resultRows.Clear();
+        ShowUndo(null);
 
         try
         {
             var result = await Task.Run(() => _macro.Run(plan, sources, options, token), token);
+            ShowUndo(result);
             foreach (var item in result.Items)
             {
                 _resultRows.Add(item.Success
@@ -359,6 +362,34 @@ public partial class MacroActionWindow : Window
         {
             SetBusy(false);
         }
+    }
+
+    // ---- Undo ----
+
+    private async void UndoRenamesButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_lastRun is not { Renames.Count: > 0 } run)
+            return;
+
+        SetBusy(true);
+        try
+        {
+            var undo = await Task.Run(() => _macro.UndoRenames(run));
+            ShowUndo(null);
+            SetStatus(
+                Strings.Format(nameof(Strings.MacroUndoRenamesFormat), undo.Restored, undo.Failed),
+                undo.Failed == 0 ? MacroActionStatus.Ready : MacroActionStatus.Warning);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private void ShowUndo(MacroRunResult? run)
+    {
+        _lastRun = run is { Renames.Count: > 0 } ? run : null;
+        UndoRenamesButton.Visibility = _lastRun is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     // ---- Cancel ----
@@ -416,6 +447,7 @@ public partial class MacroActionWindow : Window
         RunButton.IsEnabled = !busy;
         PreviewButton.IsEnabled = !busy;
         DryRunCheckBox.IsEnabled = !busy;
+        UndoRenamesButton.IsEnabled = !busy;
         CancelButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
     }
 

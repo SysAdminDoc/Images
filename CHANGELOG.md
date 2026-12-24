@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Macro renames work like renaming by hand now. Each one shows up in Recovery Center, a new Undo renames button puts a whole run back in one step, and when a photo's XMP sidecar can't be moved the photo keeps its old name instead of getting separated from its edits.
 - The installer and portable download are a lot smaller. They no longer carry third-party debug symbols (libSkiaSharp.pdb alone was 89 MB) or Ghostscript's 23 MB of manuals. Ghostscript's license file still ships with it.
 - Precision mouse wheels and touchpads zoom, pan and scroll smoothly now. Each scroll step moves in proportion to how far you actually scrolled, instead of counting every tiny step as a full notch. That covers the viewer, Shift+wheel panning, the gallery and the reference board's Ctrl+wheel zoom.
 - The Content Credentials badge says Invalid when a photo was changed after signing or its signature is broken, Revoked when the signing certificate was revoked, and "Signed, signer not on a trust list" when nobody vouches for the signer. It used to say Signed for all three. Inspection also works with c2patool 0.29, which refused the settings file earlier builds wrote, and a c2patool older than 0.27.6 isn't run.
