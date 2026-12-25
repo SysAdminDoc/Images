@@ -1,6 +1,6 @@
 # DPI audit — v0.1.6 snapshot
 
-Audit produced by Factory iter-2 Phase 3 NEXT-12 (`docs/research/iter-2-scored.md`). Goal: document the state of hard-coded pixel literals in the XAML so the next UI-scale bug can be diagnosed in under five minutes instead of an archaeology dig.
+Audit produced by Factory iter-2 Phase 3 NEXT-12. Goal: document the state of hard-coded pixel literals in the XAML so the next UI-scale bug can be diagnosed in under five minutes instead of an archaeology dig.
 
 ## Headline
 

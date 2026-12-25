@@ -40,12 +40,14 @@ This exports all photos with their metadata (keywords, albums, favorites, locati
 
 ## Lightroom Classic
 
-Lightroom catalog import (`.lrcat`) is planned (M-02). In the meantime, Lightroom can write XMP sidecars natively:
+Images doesn't read the Lightroom catalog (`.lrcat`) directly. Lightroom can write XMP sidecars itself:
 
 1. In Lightroom, select all images.
 2. Run **Metadata > Save Metadata to Files** (Ctrl+S).
-3. Lightroom writes `.xmp` sidecar files with ratings, keywords, collections, and develop settings.
+3. Lightroom writes `.xmp` sidecar files with ratings, labels, keywords and develop settings.
 4. Open the folder in Images. Ratings, keywords, and labels are read automatically.
+
+Collections, smart collections, stacks and virtual copies aren't in the sidecars. They live only in the catalog, so they don't carry over. Develop settings are Adobe's own format and Images doesn't apply them.
 
 ## Picasa
 

@@ -18,7 +18,7 @@ The improvement-plan backlog is complete. Continue with the remaining roadmap by
 
 ## Research Inputs
 
-- `docs/research/open-source-viewer-scan-2026-05-05.md`: open-source viewer scan covering ImageGlass, nomacs, PicView, NeeView, QuickLook, Geeqie, gThumb, qView, JPEGView, Tacent View, Minimal Image Viewer, and LightningView. The scan confirms `IP-02` and `IP-03` as the safest next work, then recommends future design docs for local comparison, archive/book navigation, metadata culling, peek launch mode, viewer-side adjustments, technical image tools, cache health, and distribution trust.
+- `RESEARCH.md`: the current research, kept up to date in place. It replaced the dated scans that used to live under `docs/research/`, including the 2026-05-05 open-source viewer scan that picked `IP-02` and `IP-03`.
 
 ## Priority Backlog
 

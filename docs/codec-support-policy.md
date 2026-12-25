@@ -12,7 +12,7 @@ What "broad codec support" means for Images, what's bundled vs optional, and how
 
 ## What ships in the bundle
 
-- **WIC**: handles common Windows codecs. No version pinning needed; tracks the OS. About and `--system-info` list the installed Store codec extensions against the first fixed version on each branch Microsoft services (reviewed 2026-12-25 against the monthly security documents through December 2026): Raw Image Extension 2.4.43.0 on Windows 10 and 2.5.42.0 on Windows 11, HEIF Image Extensions 1.2.62.0, WebP Image Extensions 1.2.31.0, and HEVC Video Extensions 2.4.151.0 from the Store or 2.4.149.0 and 2.5.48.0 from the device maker. AV1 and JPEG XL have no reviewed floor, and the report says so. A Windows build below the update with its branch's newest Windows Imaging Component fix (17763.9623, 19045.7940, 22631.7711, 26100.10185, 26200.10185, 26300.10185, 28000.3779) gets one line naming the month. Raise these in `WindowsCodecInventory` at each release.
+- **WIC**: handles common Windows codecs. It tracks the OS, so there is nothing to pin, but `WicJpegSecurityPolicy` sends JPEGs to Magick.NET on a Windows build older than the August 2025 fix for CVE-2025-50165 (for example 26100.4946), and an unknown build fails closed. HEIC on this path decodes through the HEVC Video Extension, which carries the HEVC patent license. About and `--system-info` list the installed Store codec extensions against the first fixed version on each branch Microsoft services (reviewed 2026-12-25 against the monthly security documents through December 2026): Raw Image Extension 2.4.43.0 on Windows 10 and 2.5.42.0 on Windows 11, HEIF Image Extensions 1.2.62.0, WebP Image Extensions 1.2.31.0, and HEVC Video Extensions 2.4.151.0 from the Store or 2.4.149.0 and 2.5.48.0 from the device maker. AV1 and JPEG XL have no reviewed floor, and the report says so. A Windows build below the update with its branch's newest Windows Imaging Component fix (17763.9623, 19045.7940, 22631.7711, 26100.10185, 26200.10185, 26300.10185, 28000.3779) gets one line naming the month. Raise these in `WindowsCodecInventory` at each release.
 - **Magick.NET-Q16-AnyCPU + Magick.NET.Core**: pinned in [`Images.csproj`](../src/Images/Images.csproj). Native codec pack updates with the NuGet release. CVEs are checked through local release readiness with `dotnet list package --vulnerable --include-transitive` plus manual upstream advisory review for native runtime changes.
 - **Archive books**: ZIP/CBZ use `System.IO.Compression`; RAR/CBR and 7z/CB7 use `SharpCompress` pinned in [`Images.csproj`](../src/Images/Images.csproj). Archive support is read-only, never extracts entries to disk, skips nested archives and document-preview entries, rejects unsafe paths, and caps each buffered page.
 
@@ -26,7 +26,7 @@ Images applies an app-level Magick.NET gate before the GUI or CLI diagnostics to
 - PDF / EPS / PS / AI previews are routed only through a configured Ghostscript runtime. Without Ghostscript, these formats stay visible as supported preview formats but fail with an explicit setup message.
 - Thumbnails, preloads, duplicate scans and the indexers leave documents, archives and a few risky decoders alone until someone opens the file. The decoders are FITS, HDR, VICAR, PICT and SVG/SVGZ, because ImageMagick 7.1.2-37 (the build in Magick.NET 15.1.2) can loop forever or allocate without limit on crafted files of those kinds. The check reads the first bytes as well as the name, since ImageMagick picks its decoder from the bytes. The hold comes off once a Magick.NET release ships ImageMagick 7.1.2-38 or newer.
 - PDF, PDF/A, EPS, SVG/SVGZ, MVG/MSVG/MSL, PS/AI, and URL-style write targets are blocked for Save a copy and batch export. If a user requests one of those extensions, the writer falls back to PNG instead of invoking a high-risk Magick delegate.
-- About â†’ Runtime provenance, `Images.exe --system-info`, `Images.exe --codec-report`, and the local release diagnostics gate report the active policy and fail release readiness if the policy is not enforced.
+- About → Runtime provenance, `Images.exe --system-info`, `Images.exe --codec-report`, and the local release diagnostics gate report the active policy and fail release readiness if the policy is not enforced.
 
 ## Decoders inside Magick.NET
 
@@ -43,6 +43,10 @@ Magick.NET carries its own copies of the image libraries, so a Windows update do
 | OpenJPEG | 2.5.4 | JPEG 2000 |
 | LibRaw | 0.22.3 | Camera RAW |
 | OpenEXR | 3.5.5 | EXR |
+
+libde265, the HEVC decoder behind HEIC, has no row because nothing reports its version at runtime; it is reached only through libheif. It is the higher-risk of the two. Its own security fixes landed in 1.0.19, 1.1.0 and 1.1.1, and the newest release is 1.1.3 (2026-09-14). Which one Magick.NET 15.1.2 carries isn't published, so check Magick.NET's release notes for a libde265 move at each update.
+
+Licensing: the HEIF container is royalty-free, but HEVC decoding sits under patent pools (Access Advance, Via LA) and Nokia's own program. AVIF (AV1) has no such pool.
 
 ## C2PA export handoff
 
