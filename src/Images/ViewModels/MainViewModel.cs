@@ -3497,6 +3497,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             Toast(problem);
     }
 
+    /// <summary>V50-07: one watched file was done or failed, or a watched folder couldn't start.</summary>
+    internal void ShowWatchFolderReport(WatchFolderReport report)
+        => Toast(report.Outcome switch
+        {
+            WatchFolderOutcome.Processed => Strings.Format(nameof(Strings.MainWatchFolderProcessedFormat), Path.GetFileName(report.Path)),
+            WatchFolderOutcome.Failed => Strings.Format(nameof(Strings.MainWatchFolderFailedFormat), Path.GetFileName(report.Path), report.Detail ?? string.Empty),
+            _ => Strings.Format(nameof(Strings.MainWatchFolderRuleOffFormat), report.Path, report.Detail ?? string.Empty),
+        });
+
     /// <summary>The canvas couldn't make the proof; the picture stays as it is.</summary>
     internal void ReportSoftProofFailure(string reason)
         => Toast(Strings.Format(nameof(Strings.MainSoftProofFailedFormat), reason));
@@ -9634,6 +9643,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         RefreshSoftProof();
+        _ = Task.Run(() => WatchFolderHost.Apply(_settings));
 
         Raise(nameof(LoupeMagnification));
         Raise(nameof(FirstRunPrivacyText));

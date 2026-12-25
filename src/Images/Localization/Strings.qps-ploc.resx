@@ -5250,6 +5250,72 @@ Details written to:
   <data name="MainSoftProofChipTip" xml:space="preserve">
     <value>[!!!!!!!!!!!! The picture is shown the way the output profile would print it. Turn the proof off from the toolbar or the View menu. !!!!!!!!!!!!]</value>
   </data>
+  <data name="SettingsWatchFoldersTitle" xml:space="preserve">
+    <value>[!!!! Watch folders !!!!]</value>
+  </data>
+  <data name="SettingsWatchFoldersDescription" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Runs a saved batch preset on every new picture that lands in a folder, such as a scanner's or a tethered camera's. Each picture is handled once, after it has finished copying, and the original stays where it is. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsWatchFolderLabel" xml:space="preserve">
+    <value>[!!!! Folder to watch !!!!]</value>
+  </data>
+  <data name="SettingsWatchPresetLabel" xml:space="preserve">
+    <value>[!!! Batch preset !!!]</value>
+  </data>
+  <data name="SettingsWatchOutputLabel" xml:space="preserve">
+    <value>[!!!! Save output to !!!!]</value>
+  </data>
+  <data name="SettingsWatchBrowse" xml:space="preserve">
+    <value>[!! Browse !!]</value>
+  </data>
+  <data name="SettingsWatchAdd" xml:space="preserve">
+    <value>[!!! Add folder !!!]</value>
+  </data>
+  <data name="SettingsWatchRemove" xml:space="preserve">
+    <value>[!! Remove !!]</value>
+  </data>
+  <data name="SettingsWatchFolderDialogTitle" xml:space="preserve">
+    <value>[!!!!!! Choose a folder to watch !!!!!!]</value>
+  </data>
+  <data name="SettingsWatchPresetDialogTitle" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Choose a preset saved from the Batch processor !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsWatchOutputDialogTitle" xml:space="preserve">
+    <value>[!!!!!!! Choose where the output goes !!!!!!!]</value>
+  </data>
+  <data name="SettingsWatchFoldersEmpty" xml:space="preserve">
+    <value>[!!!!!!!!!!!! No folders are watched yet. Save a preset from the Batch processor, then add a folder here. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsWatchFolderDetailFormat" xml:space="preserve">
+    <value>[!!!!! {0}, saving to {1} !!!!!]</value>
+  </data>
+  <data name="SettingsWatchFolderAddedFormat" xml:space="preserve">
+    <value>[!!!! Watching {0}. !!!!]</value>
+  </data>
+  <data name="SettingsWatchFolderRemovedFormat" xml:space="preserve">
+    <value>[!!!!!! Stopped watching {0}. !!!!!!]</value>
+  </data>
+  <data name="SettingsWatchFolderProblemFormat" xml:space="preserve">
+    <value>[!!!!!!!!! That folder can't be watched. {0} !!!!!!!!!]</value>
+  </data>
+  <data name="SettingsWatchFolderDuplicate" xml:space="preserve">
+    <value>[!!!!!!!! That folder is already watched. !!!!!!!!]</value>
+  </data>
+  <data name="SettingsWatchFoldersOnStatus" xml:space="preserve">
+    <value>[!!!!!! Watch folders are on. !!!!!!]</value>
+  </data>
+  <data name="SettingsWatchFoldersOffStatus" xml:space="preserve">
+    <value>[!!!!!! Watch folders are off. !!!!!!]</value>
+  </data>
+  <data name="MainWatchFolderProcessedFormat" xml:space="preserve">
+    <value>[!!!!!!! Watch folder: {0} is done !!!!!!!]</value>
+  </data>
+  <data name="MainWatchFolderFailedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!! Watch folder couldn't process {0}. {1} !!!!!!!!!!]</value>
+  </data>
+  <data name="MainWatchFolderRuleOffFormat" xml:space="preserve">
+    <value>[!!!!!! Watching {0} is off. {1} !!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

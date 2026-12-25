@@ -94,6 +94,38 @@ public partial class SettingsWindow : Window
             viewModel.SoftProofProfile = dialog.FileName;
     }
 
+    private void BrowseWatchFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is SettingsViewModel viewModel &&
+            new OpenFolderDialog { Title = Strings.SettingsWatchFolderDialogTitle, Multiselect = false } is var dialog &&
+            dialog.ShowDialog(this) == true)
+            viewModel.NewWatchFolder = dialog.FolderName;
+    }
+
+    private void BrowseWatchOutput_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is SettingsViewModel viewModel &&
+            new OpenFolderDialog { Title = Strings.SettingsWatchOutputDialogTitle, Multiselect = false } is var dialog &&
+            dialog.ShowDialog(this) == true)
+            viewModel.NewWatchOutput = dialog.FolderName;
+    }
+
+    private void BrowseWatchPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not SettingsViewModel viewModel)
+            return;
+
+        var dialog = new OpenFileDialog
+        {
+            Title = Strings.SettingsWatchPresetDialogTitle,
+            Filter = $"{Strings.BatchPresetFilterLabel}|*.json",
+            CheckFileExists = true,
+            Multiselect = false,
+        };
+        if (dialog.ShowDialog(this) == true)
+            viewModel.NewWatchPreset = dialog.FileName;
+    }
+
     private void ImportSettings_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is not SettingsViewModel viewModel)

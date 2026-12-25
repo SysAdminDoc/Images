@@ -76,6 +76,7 @@ public sealed class LocalDataStoreRegistry
         File("metadata-templates", "Metadata templates", "metadata-templates.json", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, "User-authored creator, copyright and contact templates."),
         File("update-check", "Update-check state", "update-check.json", LocalDataSensitivity.ServiceMetadata, true, LocalDataClearAction.ClearOnPrivacyReset, "Last update check time and latest known release tag."),
         File("network-activity", "Network activity", "network-egress.jsonl", LocalDataSensitivity.Diagnostics, true, LocalDataClearAction.ClearOnPrivacyReset, "Local audit log of update-check requests."),
+        File("watch-folders-ledger", "Watch folder ledger", "watch-folders-ledger.txt", LocalDataSensitivity.ServiceMetadata, true, LocalDataClearAction.ClearOnPrivacyReset, "Files the watch folders already handled, so a restart doesn't redo them."),
         File("crash-log", "Crash log", "crash.log", LocalDataSensitivity.Diagnostics, true, LocalDataClearAction.ClearOnPrivacyReset, "Plain-text fatal exception details."),
         Directory("thumbnails", "Thumbnail cache", "thumbs", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Rebuildable image thumbnails."),
         Directory("tiles", "Tile cache", "tiles", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Rebuildable pyramids for very large images."),

@@ -63,6 +63,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         RefreshScriptsCommand = new RelayCommand(() => _ = RefreshScriptsAsync(showStatus: true));
         OpenScriptsFolderCommand = new RelayCommand(OpenScriptsFolder);
         AddSampleScriptsCommand = new RelayCommand(() => _ = AddSampleScriptsAsync());
+        AddWatchFolderCommand = new RelayCommand(AddWatchFolder);
+        RemoveWatchFolderCommand = new RelayCommand(RemoveWatchFolder, p => p is WatchFolderRow);
+        LoadWatchFolders();
         RefreshShortcutRows();
         RefreshStorageDetail();
         PluginsLoaded = RefreshPluginsAsync();
@@ -316,6 +319,94 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             Raise(nameof(SoftProofGamutWarning));
             SetStatus(Strings.SettingsSoftProofChangedStatus, SettingsStatusToneKind.Success);
         }
+    }
+
+    // ---- Watch folders (V50-07) ----
+
+    /// <summary>Off by default; the main window starts or stops the watch when Settings closes.</summary>
+    public bool WatchFoldersEnabled
+    {
+        get => _settings.GetBool(Keys.WatchFoldersEnabled, false);
+        set
+        {
+            _settings.SetBool(Keys.WatchFoldersEnabled, value);
+            Raise(nameof(WatchFoldersEnabled));
+            SetStatus(value ? Strings.SettingsWatchFoldersOnStatus : Strings.SettingsWatchFoldersOffStatus, SettingsStatusToneKind.Success);
+        }
+    }
+
+    public ObservableCollection<WatchFolderRow> WatchFolders { get; } = new();
+
+    public bool HasWatchFolders => WatchFolders.Count > 0;
+
+    private string _newWatchFolder = string.Empty;
+    private string _newWatchPreset = string.Empty;
+    private string _newWatchOutput = string.Empty;
+
+    public string NewWatchFolder
+    {
+        get => _newWatchFolder;
+        set { _newWatchFolder = value ?? string.Empty; Raise(nameof(NewWatchFolder)); }
+    }
+
+    public string NewWatchPreset
+    {
+        get => _newWatchPreset;
+        set { _newWatchPreset = value ?? string.Empty; Raise(nameof(NewWatchPreset)); }
+    }
+
+    public string NewWatchOutput
+    {
+        get => _newWatchOutput;
+        set { _newWatchOutput = value ?? string.Empty; Raise(nameof(NewWatchOutput)); }
+    }
+
+    public ICommand AddWatchFolderCommand { get; }
+    public ICommand RemoveWatchFolderCommand { get; }
+
+    private void LoadWatchFolders()
+    {
+        WatchFolders.Clear();
+        foreach (var rule in WatchFolderRule.ParseList(_settings.GetString(Keys.WatchFolders)))
+            WatchFolders.Add(new WatchFolderRow(rule));
+        Raise(nameof(HasWatchFolders));
+    }
+
+    private void SaveWatchFolders()
+    {
+        _settings.SetString(Keys.WatchFolders, WatchFolderRule.SerializeList(WatchFolders.Select(row => row.Rule)));
+        Raise(nameof(HasWatchFolders));
+    }
+
+    private void AddWatchFolder()
+    {
+        static string Clean(string value) => value.Trim().Trim('"');
+        var rule = new WatchFolderRule(Clean(NewWatchFolder), Clean(NewWatchPreset), Clean(NewWatchOutput));
+        if (rule.Problem() is { } problem)
+        {
+            SetStatus(Strings.Format(nameof(Strings.SettingsWatchFolderProblemFormat), problem), SettingsStatusToneKind.Warning);
+            return;
+        }
+
+        var folder = WatchFolderRule.Normalize(rule.Folder);
+        if (WatchFolders.Any(row => WatchFolderRule.Normalize(row.Rule.Folder).Equals(folder, StringComparison.OrdinalIgnoreCase)))
+        {
+            SetStatus(Strings.SettingsWatchFolderDuplicate, SettingsStatusToneKind.Warning);
+            return;
+        }
+
+        WatchFolders.Add(new WatchFolderRow(rule));
+        SaveWatchFolders();
+        NewWatchFolder = NewWatchPreset = NewWatchOutput = string.Empty;
+        SetStatus(Strings.Format(nameof(Strings.SettingsWatchFolderAddedFormat), rule.Folder), SettingsStatusToneKind.Success);
+    }
+
+    private void RemoveWatchFolder(object? parameter)
+    {
+        if (parameter is not WatchFolderRow row || !WatchFolders.Remove(row))
+            return;
+        SaveWatchFolders();
+        SetStatus(Strings.Format(nameof(Strings.SettingsWatchFolderRemovedFormat), row.Rule.Folder), SettingsStatusToneKind.Success);
     }
 
     // ---- File changes ----
@@ -1244,6 +1335,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Raise(nameof(SelectedSoftProofIntent));
         Raise(nameof(SoftProofBlackPoint));
         Raise(nameof(SoftProofGamutWarning));
+        Raise(nameof(WatchFoldersEnabled));
+        LoadWatchFolders();
         RefreshShortcutRows();
     }
 
@@ -1536,6 +1629,13 @@ public sealed record OcioDisplayOption(string DisplayName, OcioDisplay Display)
 public sealed record SoftProofIntentOption(string DisplayName, SoftProofIntent Intent)
 {
     public override string ToString() => DisplayName;
+}
+
+public sealed record WatchFolderRow(WatchFolderRule Rule)
+{
+    public string Detail => Strings.Format(nameof(Strings.SettingsWatchFolderDetailFormat), Path.GetFileName(Rule.PresetPath), Rule.OutputFolder);
+
+    public override string ToString() => Rule.Folder;
 }
 
 /// <summary>One plugin in Settings: what it is, whether it is on, and why not.</summary>

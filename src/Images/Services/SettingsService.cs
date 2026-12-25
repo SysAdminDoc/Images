@@ -650,6 +650,8 @@ public static class Keys
     public const string SoftProofIntent = "viewer.soft-proof-intent";
     public const string SoftProofBlackPoint = "viewer.soft-proof-black-point";
     public const string SoftProofGamutWarning = "viewer.soft-proof-gamut-warning";
+    public const string WatchFoldersEnabled = "batch.watch-folders-enabled";
+    public const string WatchFolders = "batch.watch-folders";
     public const string StopAtEnds = "viewer.stop-at-ends";
     /// <summary>No longer read: deletes happen at once and offer Undo. Kept so old files still import.</summary>
     public const string ConfirmRecycleBinDelete = "viewer.delete.confirm-recycle";

@@ -217,6 +217,7 @@ public partial class App : Application
         Exit += (_, _) =>
         {
             _catalogWatch?.Dispose();
+            WatchFolderHost.Stop();
             _singleInstance?.Dispose();
             _batchHost?.Dispose();
             _ = PhotoTextIndexer.Shared.Stop();
@@ -331,6 +332,7 @@ public partial class App : Application
             _ = BackgroundTaskTracker.Queue("catalog-scan-on-start", () => _catalogWatch.StartAsync());
             if (SettingsService.Instance.GetBool(Keys.PhotoTextIndex, false))
                 _ = PhotoTextIndexer.Shared.Start();
+            _ = BackgroundTaskTracker.Queue("watch-folders-on-start", () => Task.Run(() => WatchFolderHost.Apply(SettingsService.Instance)));
         }
 
         if (listenPort is not null)

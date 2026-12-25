@@ -35,6 +35,10 @@ public partial class MainWindow : Window
     }
 
     private MainViewModel Vm => (MainViewModel)DataContext;
+
+    // V50-07: the watch runs on its own thread; its toasts are shown here.
+    private void OnWatchFolderReported(WatchFolderReport report)
+        => Dispatcher.BeginInvoke(() => Vm.ShowWatchFolderReport(report));
     private PixelCoordinate? _inspectorSelectionStart;
     private PixelCoordinate? _canvasSelectionStart;
     private PixelCoordinate? _cropSelectionStart;
@@ -76,8 +80,10 @@ public partial class MainWindow : Window
         Vm.RequestArchivePassword = PromptArchivePassword;
         Vm.RequestToggleLoupe = ToggleKeyboardLoupeActiveCanvas;
         Vm.RefreshCommandPalette();
+        WatchFolderHost.Reported += OnWatchFolderReported;
         Closed += (_, _) =>
         {
+            WatchFolderHost.Reported -= OnWatchFolderReported;
             UnregisterOverlayExitHotKey();
             _hwndSource?.RemoveHook(WndProc);
             _viewSync?.Dispose();
