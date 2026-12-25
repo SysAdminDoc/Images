@@ -21,6 +21,8 @@ Images is a fast Windows viewer for people who work through real folders. Open a
 
 Your pictures stay on your computer. There is no account, no telemetry, and no automatic upload. Update checks are off until you enable them.
 
+Browsing never writes into your photo folders, since thumbnails, the catalog, settings and safety copies live in `%LOCALAPPDATA%\Images` (or a `Data` folder beside the portable exe). Ratings, labels, picks and edit history go in a standard `.xmp` sidecar next to the photo, which Lightroom and digiKam read too. Anything that changes the photo itself, like a caption typed into a JPEG or a stripped location, happens only when you ask and keeps a backup you can restore from Recovery Center.
+
 [**Download the Windows installer**](https://github.com/SysAdminDoc/Images/releases/latest/download/Images-v0.2.32-setup-win-x64.exe) · [Portable ZIP](https://github.com/SysAdminDoc/Images/releases/latest/download/Images-v0.2.32-win-x64.zip) · [All releases](https://github.com/SysAdminDoc/Images/releases)
 
 ## Why Images
@@ -49,6 +51,7 @@ The rest of the app follows the same idea. The image stays central while folder 
 - **Inspect the details that matter.** Read EXIF, ICC and HDR status, dimensions, alpha, histograms, pixel values, and available Content Credentials.
 - **Edit with a way back.** Add resize, levels, HSL, effects, annotations, dodge and burn, red-eye, or clone and heal operations to an XMP-backed history. Save a copy when you are ready.
 - **Clean up a library.** Find exact or similar duplicates, spot broken files and bad extensions, stage imports, manage tags, and restore supported file operations from Recovery Center. Save searches by folder, rating, tag, file type, camera, lens, ISO, map area, color label, or face count as smart collections. Screenshots, receipts and photographed documents sort themselves into albums of their own, and you can find a photo by painting its rough colors on a small grid.
+- **Handle the small jobs too.** Print or scan, paste a picture from the clipboard, share it, or make it your wallpaper. The command palette finds any action by name. The loupe magnifies what's under the cursor, and the reference board pins pictures side by side. Macros and plugins take care of repeat work. Privacy cleaning strips the location and camera details before you send a file. A second monitor can show the picture full screen while you work in the main window, and listen mode lets another program on your PC send pictures to open.
 
 ## The workspace
 
@@ -95,11 +98,11 @@ The ZIP keeps its settings, library and caches in a `Data` folder beside `Images
 
 Official packages are self-contained. They include the .NET Desktop runtime, Magick.NET, Ghostscript, SharpCompress, the Roslyn C# scripting compiler for script actions, the approved `jpegtran` sidecar, and a table of town names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 
-Images is not code signed yet. Windows SmartScreen may ask you to confirm the first launch. Every release includes SHA-256 checksums, a software bill of materials, and provenance notes so you can verify what you downloaded.
+Images is not code signed yet. Windows SmartScreen may ask you to confirm the first launch (More info, then Run anyway). Smart App Control is stricter. If it's on, Windows stops the installer or `Images.exe` from starting and Windows Security says Smart App Control blocked it, with no Run anyway button. There's no way to make an exception for one app. You can turn Smart App Control off under App & browser control in Windows Security, and recent Windows updates let you turn it back on later without reinstalling. Every release includes SHA-256 checksums, a software bill of materials, and provenance notes so you can verify what you downloaded.
 
 ### Requirements
 
-- Windows 11 or 64-bit Windows 10 version 1809 and newer
+- Windows 11. On Windows 10, .NET 10 supports only the Enterprise and IoT editions, so Home and Pro (64-bit, version 1809 and newer) are best effort
 - About 550 MB of free space for the installed build and bundled codecs
 - No separate .NET or Ghostscript installation
 

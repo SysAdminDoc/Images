@@ -19,7 +19,7 @@ Both artifacts are produced locally from the same source checkout. `scripts\Test
 - Keep GitHub Releases as the source of truth for bytes and checksums.
 - Add WinGet and Scoop only as install/update entry points that point back to official release artifacts.
 - Keep checksum validation in every release and every package-manager manifest.
-- State plainly that official artifacts are intentionally unsigned and may trigger SmartScreen reputation warnings.
+- State plainly that official artifacts are intentionally unsigned and may trigger SmartScreen reputation warnings, and that Smart App Control blocks unsigned apps outright with no per-app exception (Microsoft's FAQ says "There is currently no way to bypass Smart App Control protection for individual apps"). The README's install section says what that block looks like and how to turn Smart App Control off and back on.
 - Use GitHub release provenance plus SHA-256 continuity as the public verification contract.
 
 ## Release Artifact Requirements
