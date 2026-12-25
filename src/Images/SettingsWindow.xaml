@@ -541,6 +541,11 @@
                                                    Style="{StaticResource Text.Hint}"
                                                    Margin="0,3,0,0"
                                                    TextWrapping="Wrap" />
+                                        <TextBlock Text="{x:Static loc:Strings.SettingsThemeWindowsHighContrastNote}"
+                                                   Style="{StaticResource Text.Hint}"
+                                                   Margin="0,6,0,0"
+                                                   TextWrapping="Wrap"
+                                                   Visibility="{Binding ThemeLockedBySystem, Converter={StaticResource BoolToVis}}" />
                                     </StackPanel>
                                     <ComboBox Grid.Column="1"
                                               VerticalAlignment="Center"
@@ -698,28 +703,6 @@
                                           VerticalAlignment="Center"
                                           IsChecked="{Binding ReduceMotion}"
                                           AutomationProperties.Name="{x:Static loc:Strings.SettingsReduceMotionTitle}" />
-                            </Grid>
-
-                            <Border Style="{StaticResource SettingsDivider}" />
-
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Margin="0,0,18,0">
-                                    <TextBlock Text="{x:Static loc:Strings.SettingsHighContrastTitle}"
-                                               Style="{StaticResource Text.Body}"
-                                               FontWeight="SemiBold" />
-                                    <TextBlock Text="{x:Static loc:Strings.SettingsHighContrastDescription}"
-                                               Style="{StaticResource Text.Hint}"
-                                               Margin="0,3,0,0"
-                                               TextWrapping="Wrap" />
-                                </StackPanel>
-                                <CheckBox Grid.Column="1"
-                                          VerticalAlignment="Center"
-                                          IsChecked="{Binding HighContrastMode}"
-                                          AutomationProperties.Name="{x:Static loc:Strings.SettingsHighContrastTitle}" />
                             </Grid>
                         </StackPanel>
                     </Border>

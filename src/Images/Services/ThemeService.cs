@@ -51,15 +51,17 @@ public static class ThemeService
     public static void ApplyFromSettings(SettingsService settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        MigrateHighContrastPreference(settings);
         var application = Application.Current;
         if (application is null) return;
 
         var mode = ParseThemeMode(settings.GetString(Keys.ThemeMode, "dark"));
         var resolvedMode = ResolveMode(mode, SystemParameters.HighContrast, IsSystemLightTheme());
 
+        // The theme list is the app's one High Contrast control; Windows High Contrast still wins.
         var highContrast = ShouldUseHighContrast(
-            settings.GetBool(Keys.AccessibilityHighContrast, false),
-            SystemParameters.HighContrast) || resolvedMode == AppThemeMode.HighContrast;
+            resolvedMode == AppThemeMode.HighContrast,
+            SystemParameters.HighContrast);
         var effectiveMode = ResolveEffectiveMode(resolvedMode, highContrast);
 
         // refresh: true recreates the dictionary when HC is already active —
@@ -146,6 +148,20 @@ public static class ThemeService
 
     internal static bool ShouldUseHighContrast(bool appPreference, bool systemHighContrast)
         => appPreference || systemHighContrast;
+
+    /// <summary>
+    /// V140-87: the old "Prefer high-contrast surfaces" switch forced High Contrast whatever the
+    /// theme list said. The list is now the one control, so a tick saved by that switch (or carried
+    /// in an imported settings file) becomes the High Contrast theme, once.
+    /// </summary>
+    internal static void MigrateHighContrastPreference(SettingsService settings)
+    {
+        if (!settings.GetBool(Keys.AccessibilityHighContrast, false))
+            return;
+
+        settings.SetString(Keys.ThemeMode, "high-contrast");
+        settings.SetBool(Keys.AccessibilityHighContrast, false);
+    }
 
     internal static void SetHighContrastDictionary(
         ResourceDictionary resources,

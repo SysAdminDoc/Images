@@ -130,7 +130,7 @@ All secondary windows use `AutomationProperties.Name` on interactive controls:
 
 **About window:** Diagnostics section with "Copy system info", "Copy codec report", "Open logs", "Open data folder", "Open thumbnail cache", "Clear thumbnails". Codec capability matrix, update check controls, GitHub/crash-log links.
 
-**Settings window:** Each toggle is named (e.g. "Remember window position", "Filmstrip", "Metadata HUD", "Confirm recycle bin", "Reduce motion", "High contrast", "Archive RTL", "Update check"). OCR language list, "Open app data", "Open logs" buttons.
+**Settings window:** Each toggle is named (e.g. "Remember window position", "Filmstrip", "Metadata HUD", "Confirm recycle bin", "Reduce motion", "Archive RTL", "Update check"). High Contrast is one of the themes in the Theme list, and while Windows High Contrast is on, the list says that Windows decides. OCR language list, "Open app data", "Open logs" buttons.
 
 **Batch processor:** Source list, preset selector, dimension limits, preview items list, run log.
 

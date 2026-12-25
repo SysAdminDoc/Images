@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -10,6 +11,28 @@ namespace Images.Tests;
 
 public sealed class ThemeServiceTests
 {
+    // V140-87: the theme list is the one High Contrast control. A tick saved by the old switch
+    // becomes the High Contrast theme once; after that, picking another theme sticks.
+    [Fact]
+    public void ASavedHighContrastTick_BecomesTheHighContrastTheme_ThenTheListDecides()
+    {
+        using var temp = TestDirectory.Create();
+        var settings = new SettingsService(Path.Combine(temp.Path, "settings.db"));
+        settings.SetString(Keys.ThemeMode, "latte");
+        settings.SetBool(Keys.AccessibilityHighContrast, true);
+
+        ThemeService.MigrateHighContrastPreference(settings);
+
+        Assert.Equal("high-contrast", settings.GetString(Keys.ThemeMode, "dark"));
+        Assert.False(settings.GetBool(Keys.AccessibilityHighContrast, true));
+        var viewModel = new SettingsViewModel(settings);
+        Assert.Equal("high-contrast", viewModel.SelectedTheme.Key);
+
+        settings.SetString(Keys.ThemeMode, "dark");
+        ThemeService.MigrateHighContrastPreference(settings);
+        Assert.Equal("dark", settings.GetString(Keys.ThemeMode, "latte"));
+    }
+
     [Theory]
     [InlineData(false, false, false)]
     [InlineData(true, false, true)]

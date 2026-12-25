@@ -123,6 +123,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <summary>True while Windows High Contrast is on; it overrides the theme list, which says so.</summary>
+    public bool ThemeLockedBySystem => System.Windows.SystemParameters.HighContrast;
+
     public ThemeOption SelectedTheme
     {
         get
@@ -551,20 +554,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             Raise(nameof(ReduceMotion));
             SetStatus(
                 value ? Strings.SettingsReduceMotionOnStatus : Strings.SettingsReduceMotionOffStatus,
-                SettingsStatusToneKind.Success);
-        }
-    }
-
-    public bool HighContrastMode
-    {
-        get => _settings.GetBool(Keys.AccessibilityHighContrast, false);
-        set
-        {
-            _settings.SetBool(Keys.AccessibilityHighContrast, value);
-            ThemeService.ApplyFromSettings(_settings);
-            Raise(nameof(HighContrastMode));
-            SetStatus(
-                value ? Strings.SettingsHighContrastOnStatus : Strings.SettingsHighContrastOffStatus,
                 SettingsStatusToneKind.Success);
         }
     }
@@ -1116,7 +1105,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Raise(nameof(StopAtEnds));
         Raise(nameof(SelectedSemanticSearchLimit));
         Raise(nameof(ReduceMotion));
-        Raise(nameof(HighContrastMode));
         Raise(nameof(ArchiveRightToLeft));
         Raise(nameof(ArchiveOldScanFilter));
         Raise(nameof(ArchiveSpreadMode));

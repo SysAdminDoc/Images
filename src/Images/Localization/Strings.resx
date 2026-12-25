@@ -2028,12 +2028,6 @@ Details written to:
   <data name="SettingsReduceMotionDescription" xml:space="preserve">
     <value>Reduces nonessential fades, pulses, and transform animations throughout the viewer.</value>
   </data>
-  <data name="SettingsHighContrastTitle" xml:space="preserve">
-    <value>Prefer high-contrast surfaces</value>
-  </data>
-  <data name="SettingsHighContrastDescription" xml:space="preserve">
-    <value>Uses stronger system-derived colors and borders throughout the app.</value>
-  </data>
   <data name="SettingsSectionAdvanced" xml:space="preserve">
     <value>Advanced</value>
   </data>
@@ -2270,12 +2264,6 @@ Details written to:
   </data>
   <data name="SettingsReduceMotionOffStatus" xml:space="preserve">
     <value>Viewer chrome animations enabled.</value>
-  </data>
-  <data name="SettingsHighContrastOnStatus" xml:space="preserve">
-    <value>High-contrast surfaces enabled.</value>
-  </data>
-  <data name="SettingsHighContrastOffStatus" xml:space="preserve">
-    <value>High-contrast preference disabled.</value>
   </data>
   <data name="SettingsArchiveRtlOnStatus" xml:space="preserve">
     <value>Archive books will use right-to-left page turns.</value>
@@ -4325,6 +4313,9 @@ Details written to:
   </data>
   <data name="RecoveryCenterBatchMissingMoreFormat" xml:space="preserve">
     <value>{0} and {1} more</value>
+  </data>
+  <data name="SettingsThemeWindowsHighContrastNote" xml:space="preserve">
+    <value>Windows High Contrast is on, so Images uses its High Contrast theme whatever you pick here.</value>
   </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>

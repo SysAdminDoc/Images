@@ -36,7 +36,6 @@ public sealed class SettingsViewModelTests
         viewModel.RememberWindowPlacement = false;
         viewModel.SelectedTheme = Assert.Single(viewModel.AvailableThemes, theme => theme.Key == "latte");
         viewModel.ReduceMotion = true;
-        viewModel.HighContrastMode = true;
         viewModel.ArchiveRightToLeft = true;
         viewModel.ArchiveOldScanFilter = true;
         viewModel.ArchiveSpreadMode = true;
@@ -45,7 +44,6 @@ public sealed class SettingsViewModelTests
         Assert.False(settings.GetBool(Keys.RememberWindowPlacement, true));
         Assert.Equal("latte", settings.GetString(Keys.ThemeMode, "dark"));
         Assert.True(settings.GetBool(Keys.AccessibilityReduceMotion, false));
-        Assert.True(settings.GetBool(Keys.AccessibilityHighContrast, false));
         Assert.True(settings.GetBool(Keys.ArchiveRightToLeft, false));
         Assert.True(settings.GetBool(Keys.ArchiveOldScanFilter, false));
         Assert.False(settings.GetBool(Keys.ArchiveSpreadMode, true));

@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- High Contrast now has one control, the Theme list. The separate "Prefer high-contrast surfaces" switch is gone, so picking another theme always takes effect; if you had it ticked, your theme becomes High Contrast. While Windows High Contrast is on, the Theme list says that Windows decides.
 - Undo after a duplicate cleanup or another grouped change now names any file it couldn't bring back because it had already been emptied from the Recycle Bin or quarantine.
 - Export slideshow as a player (Workflow tools menu and the command palette) saves the pictures you're looking at as one .exe that plays them full screen on any Windows 10 or 11 PC, with your timing and start-over choice. Nothing gets installed, the player never goes online, and location and camera details stay out of the pictures.
 - A reference board group can be resized without dragging its corner grip: pick the group, press Resize, then click where its bottom-right corner should go.

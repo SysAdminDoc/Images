@@ -496,8 +496,6 @@ public static class Strings
     public static string SettingsSectionAccessibility => Get(nameof(SettingsSectionAccessibility));
     public static string SettingsReduceMotionTitle => Get(nameof(SettingsReduceMotionTitle));
     public static string SettingsReduceMotionDescription => Get(nameof(SettingsReduceMotionDescription));
-    public static string SettingsHighContrastTitle => Get(nameof(SettingsHighContrastTitle));
-    public static string SettingsHighContrastDescription => Get(nameof(SettingsHighContrastDescription));
     public static string SettingsSectionAdvanced => Get(nameof(SettingsSectionAdvanced));
     public static string SettingsArchiveRtlTitle => Get(nameof(SettingsArchiveRtlTitle));
     public static string SettingsArchiveRtlDescription => Get(nameof(SettingsArchiveRtlDescription));
@@ -623,8 +621,6 @@ public static class Strings
     public static string SettingsRawJpegPairOffStatus => Get(nameof(SettingsRawJpegPairOffStatus));
     public static string SettingsReduceMotionOnStatus => Get(nameof(SettingsReduceMotionOnStatus));
     public static string SettingsReduceMotionOffStatus => Get(nameof(SettingsReduceMotionOffStatus));
-    public static string SettingsHighContrastOnStatus => Get(nameof(SettingsHighContrastOnStatus));
-    public static string SettingsHighContrastOffStatus => Get(nameof(SettingsHighContrastOffStatus));
     public static string SettingsArchiveRtlOnStatus => Get(nameof(SettingsArchiveRtlOnStatus));
     public static string SettingsArchiveRtlOffStatus => Get(nameof(SettingsArchiveRtlOffStatus));
     public static string SettingsArchiveCleanScanOnStatus => Get(nameof(SettingsArchiveCleanScanOnStatus));
@@ -1407,6 +1403,7 @@ public static class Strings
     public static string CommandPalette_ExportSlideshowPlayer => Get(nameof(CommandPalette_ExportSlideshowPlayer));
     public static string RecoveryCenterBatchMissingFormat => Get(nameof(RecoveryCenterBatchMissingFormat));
     public static string RecoveryCenterBatchMissingMoreFormat => Get(nameof(RecoveryCenterBatchMissingMoreFormat));
+    public static string SettingsThemeWindowsHighContrastNote => Get(nameof(SettingsThemeWindowsHighContrastNote));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));
