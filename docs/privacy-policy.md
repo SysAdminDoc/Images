@@ -27,11 +27,11 @@ That's the whole network surface. Opening images, decoding RAW files, finding co
 
 ### Plugins you turn on
 
-An export action is a program you copied into `%LOCALAPPDATA%\Images\plugins\` yourself, and it stays off until you turn it on in Settings. Once on, it runs with your rights. Images gives it only a copy of the picture and sends nothing on its behalf, but it can't stop the program from using the network. Turning it on records the SHA-256 of its files, and a change to any of them turns it off again. See "Plugin Boundary" in `docs/integration-policy.md`.
+An export action is a program you copied into `%LOCALAPPDATA%\Images\plugins\` yourself, and it stays off until you turn it on in Settings. Once on, it runs in a Windows AppContainer that has no network access, loopback included. Of your files it can reach only its own folder and the copy of the picture Images hands it, and Images sends nothing on its behalf. Turning it on records the SHA-256 of its files, and a change to any of them turns it off again. See "Plugin Boundary" in `docs/integration-policy.md`.
 
 ### Scripts you turn on
 
-A script action is a C# file (`.csx`) in `%LOCALAPPDATA%\Images\scripts\`, copied in by you or by **Add samples** in Settings, and it stays off until you turn it on there. It runs as a step of a macro, in `Images.ScriptHost.exe`, a separate program that ships with Images. Once on, a script runs with your rights at your normal integrity level: Images doesn't lower it the way it lowers the thumbnail decoder, and it doesn't keep it off the network. Images saves what a script makes as a copy and never over the original, but the script itself can read and change any file you can and can use the network. Images sends nothing on its behalf. Turning it on records the SHA-256 of the file, and a change to the file turns it off again. See "Script actions" under "Plugin Boundary" in `docs/integration-policy.md`.
+A script action is a C# file (`.csx`) in `%LOCALAPPDATA%\Images\scripts\`, copied in by you or by **Add samples** in Settings, and it stays off until you turn it on there. It runs as a step of a macro, in `Images.ScriptHost.exe`, a separate program that ships with Images. Once on, a script runs in the same AppContainer as export actions: it has no network access, loopback included, and of your files it reaches only the copy of the picture and the pixels Images hands it. Images saves what a script makes as a copy and never over the original, and sends nothing on its behalf. Turning it on records the SHA-256 of the file, and a change to the file turns it off again. See "Script actions" under "Plugin Boundary" in `docs/integration-policy.md`.
 
 ### Map link beside a photo's coordinates
 
