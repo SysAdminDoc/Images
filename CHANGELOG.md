@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- View has Show on another monitor. Pick a display and the picture fills it on its own, with no controls, while you keep working in the main window. It follows the next and previous picture, zoom and pan, keeps that screen awake, and closes from the same menu or with Escape.
 - Share... opens the Windows share sheet (Nearby Share, Phone Link, Mail and other apps) with the photo on screen or the photos picked in the gallery. Photos that carry a location are shared as copies without it, the same as email drafts, and those copies are cleared after a week.
 - File actions has an Open with menu. Add the programs you use (an editor, say) and send the photo on screen, or up to 25 photos picked in the gallery, to one of them in a single launch. Programs can be removed from the same menu, and one that's been uninstalled gives a message instead of failing quietly.
 - The update check, the batch window's list of operations, and messages from moving and copying files, Picasa import, renaming, Recovery Center, archive books, wallpaper and email drafts can now be translated like the rest of the app.

@@ -4884,6 +4884,21 @@ Details written to:
   <data name="MainToastShareFailed" xml:space="preserve">
     <value>[!!!!!!!!!! Couldn't open the Windows share window. !!!!!!!!!!]</value>
   </data>
+  <data name="MainShowOnAnotherMonitor" xml:space="preserve">
+    <value>[!!!!!! Show on another monitor !!!!!!]</value>
+  </data>
+  <data name="MainShowOnAnotherMonitorOnlyOne" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Connect another monitor to show the picture there. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MainShowOnDisplayFormat" xml:space="preserve">
+    <value>[!!! Display {0} !!!]</value>
+  </data>
+  <data name="MainStopShowingOnDisplayFormat" xml:space="preserve">
+    <value>[!!!!!!! Stop showing on display {0} !!!!!!!]</value>
+  </data>
+  <data name="ProjectorWindowTitleFormat" xml:space="preserve">
+    <value>[!!!!!! Images on display {0} !!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

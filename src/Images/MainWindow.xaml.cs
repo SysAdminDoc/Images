@@ -873,6 +873,81 @@ public partial class MainWindow : Window
     // Built when the menu opens, so a monitor plugged in since is listed.
     private const string WallpaperMonitorItemTag = "wallpaper-monitor";
 
+    private ProjectorWindow? _projector;
+
+    // V140-187: with one monitor there's nowhere to send the picture, so the entry says why.
+    private void ViewMenu_SubmenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem menu || !ReferenceEquals(e.OriginalSource, menu))
+            return;
+
+        var usable = _projector is not null || ProjectorTargets().Count > 0;
+        ProjectorMenuItem.IsEnabled = usable;
+        ProjectorMenuItem.ToolTip = usable ? null : Localization.Strings.MainShowOnAnotherMonitorOnlyOne;
+    }
+
+    private IReadOnlyList<MonitorService.MonitorInfo> ProjectorTargets()
+        => ProjectorWindow.OtherMonitors(MonitorService.GetAllMonitors(), MonitorService.GetCurrentMonitorDeviceName(this));
+
+    private void ProjectorMenu_SubmenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem menu || !ReferenceEquals(e.OriginalSource, menu))
+            return;
+
+        menu.Items.Clear();
+        if (_projector is { } open)
+        {
+            var stop = new MenuItem
+            {
+                Header = Localization.Strings.Format(nameof(Localization.Strings.MainStopShowingOnDisplayFormat), open.Monitor.DisplayNumber)
+            };
+            stop.Click += (_, _) => _projector?.Close();
+            menu.Items.Add(stop);
+            menu.Items.Add(new Separator());
+        }
+
+        foreach (var monitor in ProjectorTargets())
+        {
+            var item = new MenuItem
+            {
+                Header = Localization.Strings.Format(nameof(Localization.Strings.MainShowOnDisplayFormat), monitor.DisplayNumber),
+                IsChecked = string.Equals(_projector?.Monitor.DeviceName, monitor.DeviceName, StringComparison.OrdinalIgnoreCase)
+            };
+            item.Click += (_, _) => ShowProjector(monitor);
+            menu.Items.Add(item);
+        }
+
+        if (menu.Items.Count == 0)
+            menu.Items.Add(new MenuItem { Header = Localization.Strings.MainShowOnAnotherMonitorOnlyOne, IsEnabled = false });
+    }
+
+    private void ShowProjector(MonitorService.MonitorInfo monitor)
+    {
+        _projector?.Close();
+        var projector = new ProjectorWindow(monitor, Vm) { Owner = this };
+        projector.Closed += (_, _) =>
+        {
+            if (!ReferenceEquals(_projector, projector))
+                return;
+            _projector = null;
+            Canvas.ViewChanged -= Canvas_ViewChangedForProjector;
+        };
+        _projector = projector;
+        Canvas.ViewChanged -= Canvas_ViewChangedForProjector;
+        Canvas.ViewChanged += Canvas_ViewChangedForProjector;
+        projector.Show();
+        projector.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, SendViewToProjector);
+    }
+
+    private void Canvas_ViewChangedForProjector(object? sender, EventArgs e)
+        => Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, SendViewToProjector);
+
+    private void SendViewToProjector()
+    {
+        if (_projector is not null && Canvas.GetSyncedView() is { } view)
+            _projector.ApplyView(view);
+    }
+
     private const string OpenWithItemTag = "open-with-program";
 
     // V140-230: the chosen programs first, then Add a program, then a Remove list.

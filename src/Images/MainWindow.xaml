@@ -382,7 +382,7 @@
                                 </Style>
                             </MenuItem.Style>
                         </MenuItem>
-                        <MenuItem Header="{loc:Loc AboutViewUpdate}">
+                        <MenuItem Header="{loc:Loc AboutViewUpdate}" SubmenuOpened="ViewMenu_SubmenuOpened">
                             <MenuItem.Icon>
                                 <TextBlock Style="{StaticResource MenuItemIcon}" Text="&#xE890;" />
                             </MenuItem.Icon>
@@ -417,6 +417,13 @@
                                       AutomationProperties.HelpText="{loc:Loc MainSyncViewWithOtherWindowsHelp}"
                                       IsCheckable="True"
                                       Click="SyncViewMenuItem_Click" />
+                            <MenuItem x:Name="ProjectorMenuItem"
+                                      Header="{loc:Loc MainShowOnAnotherMonitor}"
+                                      AutomationProperties.AutomationId="ViewportContextMenuProjector"
+                                      ToolTipService.ShowOnDisabled="True"
+                                      SubmenuOpened="ProjectorMenu_SubmenuOpened">
+                                <MenuItem Header="{loc:Loc MainShowOnAnotherMonitorOnlyOne}" IsEnabled="False" />
+                            </MenuItem>
                         </MenuItem>
                         <Separator />
                         <MenuItem Header="{loc:Loc CommandPalette_Category_Edit}">

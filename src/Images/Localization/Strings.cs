@@ -1593,6 +1593,11 @@ public static class Strings
     public static string ShareWindowNotReady => Get(nameof(ShareWindowNotReady));
     public static string MainToastShareWithoutLocation => Get(nameof(MainToastShareWithoutLocation));
     public static string MainToastShareFailed => Get(nameof(MainToastShareFailed));
+    public static string MainShowOnAnotherMonitor => Get(nameof(MainShowOnAnotherMonitor));
+    public static string MainShowOnAnotherMonitorOnlyOne => Get(nameof(MainShowOnAnotherMonitorOnlyOne));
+    public static string MainShowOnDisplayFormat => Get(nameof(MainShowOnDisplayFormat));
+    public static string MainStopShowingOnDisplayFormat => Get(nameof(MainStopShowingOnDisplayFormat));
+    public static string ProjectorWindowTitleFormat => Get(nameof(ProjectorWindowTitleFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));
