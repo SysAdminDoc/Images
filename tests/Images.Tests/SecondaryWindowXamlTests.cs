@@ -48,6 +48,7 @@ public sealed class SecondaryWindowXamlTests
             ["ScanWindow.xaml"] = ["StatusText"],
             ["RenamePatternWindow.xaml"] = ["StatusText"],
             ["SemanticSearchWindow.xaml"] = ["IndexStatusText", "ProviderStatusText", "StatusText"],
+            ["ShiftCaptureTimeWindow.xaml"] = ["StatusText"],
             ["SlideshowExportWindow.xaml"] = ["StatusText"],
             ["SmartCollectionsWindow.xaml"] = ["StatusText"],
             ["TagGraphWindow.xaml"] = ["StatusText"],
