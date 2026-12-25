@@ -59,6 +59,39 @@ public sealed class DirectoryNavigatorTests
         Assert.EndsWith("image1500.jpg", nav.Files[^1], StringComparison.OrdinalIgnoreCase);
     }
 
+    // V140-216: a folder tree opens in the order the Sort menu shows. Name order counts numbers the
+    // way Explorer does and keeps each folder's photos together.
+    [Fact]
+    public void Sort_OrdersAFolderTreeByTheChosenMode()
+    {
+        using var temp = TestDirectory.Create();
+        var june = Directory.CreateDirectory(Path.Combine(temp.Path, "trip", "june")).FullName;
+        var may = Directory.CreateDirectory(Path.Combine(temp.Path, "trip", "may")).FullName;
+        var juneTen = Path.Combine(june, "IMG_10.jpg");
+        var juneTwo = Path.Combine(june, "IMG_2.jpg");
+        var mayOne = Path.Combine(may, "IMG_1.jpg");
+        foreach (var file in new[] { juneTen, juneTwo, mayOne })
+            File.WriteAllText(file, "x");
+        File.SetLastWriteTimeUtc(juneTen, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        File.SetLastWriteTimeUtc(juneTwo, new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc));
+        File.SetLastWriteTimeUtc(mayOne, new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        var byName = new List<string> { mayOne, juneTen, juneTwo };
+        DirectoryNavigator.Sort(byName, DirectorySortMode.NaturalName);
+        Assert.Equal([juneTwo, juneTen, mayOne], byName);
+
+        var newestFirst = new List<string> { mayOne, juneTen, juneTwo };
+        DirectoryNavigator.Sort(newestFirst, DirectorySortMode.ModifiedNewest);
+        Assert.Equal([juneTwo, mayOne, juneTen], newestFirst);
+
+        // Dropped files keep their own order until a sort is picked, even the one already shown.
+        using var nav = new DirectoryNavigator();
+        Assert.True(nav.OpenExplicitList([mayOne, juneTen, juneTwo]));
+        Assert.False(nav.SetSortMode(DirectorySortMode.NaturalName));
+        Assert.True(nav.SetSortMode(DirectorySortMode.NaturalName, resortExplicitList: true));
+        Assert.Equal([juneTwo, juneTen, mayOne], nav.Files);
+    }
+
     [Fact]
     public void SetSortMode_ModifiedNewest_PreservesCurrentFileAndReorders()
     {

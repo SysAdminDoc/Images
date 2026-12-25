@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Open folder now lists the tree in the order the Sort menu shows. Name order counts numbers the way Explorer does, so IMG_2 comes before IMG_10, and each folder's photos stay together. Picking the sort the menu already shows now sorts a set of dropped files too.
 - A scanner driver that fails no longer closes Images. The Scan window says no scanners were found, or that the scan failed, and stays open.
 - Folder walks skip the Recycle Bin, System Volume Information and the `._` files macOS leaves on cards and shares. Opening a drive used to fill the gallery with broken tiles, File Health flagged them as damaged, and a duplicate scan could pair a photo with its own deleted copy.
 - If another program deletes the open photo while Images is busy with an export or a batch, the name no longer jumps to the next file while the old picture is still on screen. The next photo loads when the work ends.

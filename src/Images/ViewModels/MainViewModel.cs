@@ -3903,7 +3903,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void SetFolderSort(object? parameter)
     {
         if (!DirectorySortModeInfo.TryParseCommandParameter(parameter, out var mode)) return;
-        if (!_nav.SetSortMode(mode)) return;
+        if (!_nav.SetSortMode(mode, resortExplicitList: true)) return;
 
         _settings.SetString(Keys.ViewerSortMode, mode.ToString());
         RaiseFolderPreviewState();
@@ -5104,6 +5104,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             await YieldForOperationStatusAsync();
 
+            var sortMode = _nav.SortMode;
             var files = await Task.Run(() =>
             {
                 var found = new List<string>();
@@ -5112,7 +5113,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     if (DirectoryNavigator.SupportedExtensions.Contains(Path.GetExtension(f)))
                         found.Add(f);
                 }
-                found.Sort(StringComparer.OrdinalIgnoreCase);
+                // The sorter the Sort menu uses, so the tree opens in the order the menu shows.
+                DirectoryNavigator.Sort(found, sortMode);
                 return found;
             });
 

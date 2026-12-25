@@ -380,9 +380,16 @@ public sealed class DirectoryNavigator : IDisposable
         return false;
     }
 
-    public bool SetSortMode(DirectorySortMode mode)
+    /// <summary>Sorts a list the way the navigator would under <paramref name="mode"/>.</summary>
+    public static void Sort(List<string> files, DirectorySortMode mode) => SortFiles(files, mode);
+
+    /// <param name="resortExplicitList">
+    /// A list handed over as it is (dropped files, search results) keeps its own order until a
+    /// sort is picked, so picking the mode the menu already shows still has to sort it.
+    /// </param>
+    public bool SetSortMode(DirectorySortMode mode, bool resortExplicitList = false)
     {
-        if (SortMode == mode) return false;
+        if (SortMode == mode && !(resortExplicitList && _folder is null && _files.Count > 1)) return false;
 
         SortMode = mode;
         var keep = CurrentPath;
@@ -911,17 +918,36 @@ public sealed class DirectoryNavigator : IDisposable
 
     private static int CompareNaturalName(string a, string b)
     {
+        var folders = CompareFolders(a, b);
+        if (folders != 0)
+            return folders;
+
         var result = CompareLogicalText(Path.GetFileName(a), Path.GetFileName(b));
         return result != 0
             ? result
             : StringComparer.OrdinalIgnoreCase.Compare(a, b);
     }
 
+    // A list can span folders (a folder tree, dropped files). Name order keeps each folder's
+    // files together, in the order Explorer lists the folders, instead of mixing them by name.
+    // Inside one folder this is always 0.
+    private static int CompareFolders(string a, string b)
+    {
+        var aFolder = Path.GetDirectoryName(a.AsSpan());
+        var bFolder = Path.GetDirectoryName(b.AsSpan());
+        return aFolder.Equals(bFolder, StringComparison.OrdinalIgnoreCase)
+            ? 0
+            : CompareLogicalText(aFolder.ToString(), bFolder.ToString());
+    }
+
     // Read once: when policy turns off Explorer's numeric name order, "img10" comes before "img2".
     private static readonly bool ExplorerNumbersSortAsText = ExplorerViewOrderService.ReadNumbersSortAsText();
 
     private static int CompareExplorerLikeName(string a, string b)
-        => CompareExplorerLikeName(a, b, ExplorerNumbersSortAsText);
+    {
+        var folders = CompareFolders(a, b);
+        return folders != 0 ? folders : CompareExplorerLikeName(a, b, ExplorerNumbersSortAsText);
+    }
 
     internal static int CompareExplorerLikeName(string a, string b, bool numbersAsText)
     {
