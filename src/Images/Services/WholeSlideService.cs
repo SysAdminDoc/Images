@@ -66,6 +66,12 @@ public static class WholeSlideService
 
     public static bool IsSlideExtension(string extension) => SlideExtensionSet.Contains(extension);
 
+    /// <summary>
+    /// True for a .dcm or .dicom file whose header says it is a whole-slide image, while the setting
+    /// is on. Any one file of the series opens the whole slide; other DICOM stays with the picture decoder.
+    /// </summary>
+    internal static bool IsDicomSlide(string path) => Enabled && DicomSlide.IsWholeSlide(path);
+
     /// <summary>Whether the bundle sits beside the decode host the pool starts.</summary>
     public static bool IsStaged(DecodeHostPool? pool = null)
         => (pool ?? Pool) is { } host && File.Exists(OpenSlideLibrary.BundledPath(host.HostDirectory));
@@ -79,7 +85,7 @@ public static class WholeSlideService
     {
         var extension = Path.GetExtension(path);
         var slideOnly = IsSlideExtension(extension);
-        if (!Enabled || (!slideOnly && !TiledTiffExtensionSet.Contains(extension)))
+        if (!Enabled || (!slideOnly && !TiledTiffExtensionSet.Contains(extension) && !DicomSlide.IsWholeSlide(path)))
             return null;
 
         Interlocked.Increment(ref _openAttempts);
@@ -193,9 +199,17 @@ public static class WholeSlideService
     /// ImageMagick refuses an edge past 32,768 pixels.
     /// </summary>
     internal static DecodedPixels? TryReadThumbnail(DecodeHostPool pool, string path, int maxEdge)
-        => Enabled && IsSlideExtension(Path.GetExtension(path)) && IsStaged(pool)
-            ? ReadThumbnail(pool, path, maxEdge)
-            : null;
+    {
+        if (!Enabled)
+            return null;
+
+        var slideOnly = IsSlideExtension(Path.GetExtension(path));
+        if ((!slideOnly && !DicomSlide.IsWholeSlide(path)) || !IsStaged(pool))
+            return null;
+
+        // A DICOM slide OpenSlide turns away still gets the picture decoder's try.
+        return slideOnly ? ReadThumbnail(pool, path, maxEdge) : TryReadOptionalThumbnail(pool, path, maxEdge);
+    }
 
     /// <summary>
     /// A thumbnail for a .tif or .tiff that the picture decoder couldn't read, if OpenSlide reads it
@@ -206,6 +220,11 @@ public static class WholeSlideService
         if (!Enabled || !TiledTiffExtensionSet.Contains(Path.GetExtension(path)) || !IsStaged(pool))
             return null;
 
+        return TryReadOptionalThumbnail(pool, path, maxEdge);
+    }
+
+    private static DecodedPixels? TryReadOptionalThumbnail(DecodeHostPool pool, string path, int maxEdge)
+    {
         try
         {
             return ReadThumbnail(pool, path, maxEdge);

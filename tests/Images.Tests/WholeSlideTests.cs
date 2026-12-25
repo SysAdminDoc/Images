@@ -467,6 +467,60 @@ public sealed class WholeSlideTests
         public ulong OtherTransferCount;
     }
 
+    [Fact]
+    public void DicomSeries_OpensAsOneSlideFromAnyOfItsFiles_AndOtherDicomIsLeftAlone()
+    {
+        using var host = SlideHost.StartOrSkip();
+        using var temp = TestDirectory.Create();
+        var (level0, level1) = SlideDicom.WriteSeries(temp.Path, "scan", "1.2.826.0.1.3680043.10.999.1", 96, 64);
+        var plain = SlideDicom.WritePlain(temp.Path, "xray.dcm");
+        var before = WholeSlideService.OpenAttempts;
+
+        var opened = WholeSlideService.TryOpen(level1);
+        var loaded = ImageLoader.Load(level0);
+        var whole = host.Pool.ReadSlideRegion(level1, new SlideRegion(0, 0, 96, 64, 96, 64));
+        var thumbnail = WholeSlideService.TryReadThumbnail(host.Pool, level1, 48);
+
+        Assert.NotNull(opened);
+        var pyramid = opened.Value.Pyramid;
+        Assert.Equal(("dicom", 96, 64), (pyramid.SlideVendor, pyramid.SourceWidth, pyramid.SourceHeight));
+        Assert.Contains("OpenSlide Lab Pack (dicom, 2 stored levels", opened.Value.DecoderUsed, StringComparison.Ordinal);
+        Assert.Equal(("dicom", 96, 64), (loaded.TilePyramid?.SlideVendor, loaded.TilePyramid?.SourceWidth, loaded.TilePyramid?.SourceHeight));
+        Assert.Equal(SlideDicom.ExpectedBgra(96, 64, 1), whole.Bgra);
+        Assert.Equal((48, 32), (thumbnail?.Width, thumbnail?.Height));
+        // Another kind of DICOM never reaches the slide reader.
+        Assert.Null(WholeSlideService.TryOpen(plain));
+        Assert.Null(WholeSlideService.TryReadThumbnail(host.Pool, plain, 48));
+        Assert.Equal(before + 2, WholeSlideService.OpenAttempts);
+    }
+
+    [Fact]
+    public void Folder_ListsADicomSlideOnce_AndOpensItFromAFileThatIsNotListed()
+    {
+        using var temp = TestDirectory.Create();
+        var (first0, first1) = SlideDicom.WriteSeries(temp.Path, "a", "1.2.826.0.1.3680043.10.999.1", 96, 64);
+        var (second0, _) = SlideDicom.WriteSeries(temp.Path, "b", "1.2.826.0.1.3680043.10.999.2", 64, 64);
+        var plain = SlideDicom.WritePlain(temp.Path, "c-xray.dcm");
+        using var navigator = new DirectoryNavigator();
+        try
+        {
+            WholeSlideService.Enabled = true;
+
+            Assert.True(navigator.Open(first1));
+
+            Assert.Equal([first0, second0, plain], navigator.Files);
+            Assert.Equal(first0, navigator.CurrentPath);
+        }
+        finally
+        {
+            WholeSlideService.Enabled = false;
+        }
+
+        // With the setting off every file is listed, as before.
+        navigator.Refresh();
+        Assert.Equal(5, navigator.Count);
+    }
+
     /// <summary>The Lab Pack turned on against a decode host built beside this test project.</summary>
     private sealed class SlideHost : IDisposable
     {
@@ -695,6 +749,153 @@ internal static class SlideTiff
     {
         if ((stream.Position & 1) != 0)
             stream.WriteByte(0);
+    }
+}
+
+/// <summary>
+/// Writes an uncompressed DICOM whole-slide series the way a scanner export lays it out: one file
+/// per zoom level, every tile stored, with a referenced-image sequence ahead of the series number.
+/// </summary>
+internal static class SlideDicom
+{
+    private const int TileEdge = 32;
+    private const string WholeSlideClass = "1.2.840.10008.5.1.4.1.1.77.1.6";
+
+    public static (string Level0, string Level1) WriteSeries(string directory, string stem, string series, int width, int height)
+        => (WriteLevel(Path.Combine(directory, stem + "-1.dcm"), series, series + ".1", @"ORIGINAL\PRIMARY\VOLUME\NONE", width, height, 1),
+            WriteLevel(Path.Combine(directory, stem + "-2.dcm"), series, series + ".2", @"DERIVED\PRIMARY\VOLUME\RESAMPLED", width / 2, height / 2, 2));
+
+    /// <summary>The header of another kind of DICOM image (computed radiography), with no pixels.</summary>
+    public static string WritePlain(string directory, string name)
+    {
+        var path = Path.Combine(directory, name);
+        using var output = new BinaryWriter(File.Create(path));
+        WriteFileMeta(output, "1.2.840.10008.5.1.4.1.1.1", "1.2.826.0.1.3680043.10.999.9");
+        return path;
+    }
+
+    public static (byte R, byte G, byte B) Pixel(int x, int y, int downsample)
+        => ((byte)(x * downsample * 7), (byte)(y * downsample * 5), (byte)((x + y) * downsample * 3));
+
+    public static byte[] ExpectedBgra(int width, int height, int downsample)
+    {
+        var pixels = new byte[width * height * 4];
+        for (var y = 0; y < height; y++)
+        for (var x = 0; x < width; x++)
+        {
+            var (r, g, b) = Pixel(x, y, downsample);
+            var i = (y * width + x) * 4;
+            (pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]) = (b, g, r, 255);
+        }
+
+        return pixels;
+    }
+
+    private static string WriteLevel(string path, string series, string instance, string imageType, int width, int height, int downsample)
+    {
+        var columns = (width + TileEdge - 1) / TileEdge;
+        var rows = (height + TileEdge - 1) / TileEdge;
+        var frames = new byte[rows * columns * TileEdge * TileEdge * 3];
+        var at = 0;
+        for (var row = 0; row < rows; row++)
+        for (var column = 0; column < columns; column++)
+        for (var y = 0; y < TileEdge; y++)
+        for (var x = 0; x < TileEdge; x++)
+        {
+            var (px, py) = (column * TileEdge + x, row * TileEdge + y);
+            var (r, g, b) = px < width && py < height ? Pixel(px, py, downsample) : ((byte)255, (byte)255, (byte)255);
+            (frames[at], frames[at + 1], frames[at + 2]) = (r, g, b);
+            at += 3;
+        }
+
+        using var output = new BinaryWriter(File.Create(path));
+        WriteFileMeta(output, WholeSlideClass, instance);
+        Text(output, 0x0008, 0x0008, "CS", imageType);
+        Text(output, 0x0008, 0x0016, "UI", WholeSlideClass);
+        Text(output, 0x0008, 0x0018, "UI", instance);
+        Text(output, 0x0008, 0x0060, "CS", "SM");
+        // A sequence and an item of unknown length, closed by their end markers.
+        output.Write((ushort)0x0008);
+        output.Write((ushort)0x1140);
+        output.Write("SQ"u8);
+        output.Write((ushort)0);
+        output.Write(uint.MaxValue);
+        Marker(output, 0xE000, uint.MaxValue);
+        Text(output, 0x0008, 0x1150, "UI", WholeSlideClass);
+        Text(output, 0x0008, 0x1155, "UI", instance + ".9");
+        Marker(output, 0xE00D, 0);
+        Marker(output, 0xE0DD, 0);
+        Text(output, 0x0020, 0x000D, "UI", series + ".0");
+        Text(output, 0x0020, 0x000E, "UI", series);
+        Text(output, 0x0020, 0x9311, "CS", "TILED_FULL");
+        Short(output, 0x0028, 0x0002, 3);
+        Text(output, 0x0028, 0x0004, "CS", "RGB");
+        Short(output, 0x0028, 0x0006, 0);
+        Text(output, 0x0028, 0x0008, "IS", (rows * columns).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Short(output, 0x0028, 0x0010, TileEdge);
+        Short(output, 0x0028, 0x0011, TileEdge);
+        Short(output, 0x0028, 0x0100, 8);
+        Short(output, 0x0028, 0x0101, 8);
+        Short(output, 0x0028, 0x0102, 7);
+        Short(output, 0x0028, 0x0103, 0);
+        Element(output, 0x0048, 0x0006, "UL", BitConverter.GetBytes((uint)width));
+        Element(output, 0x0048, 0x0007, "UL", BitConverter.GetBytes((uint)height));
+        Element(output, 0x0048, 0x0303, "UL", BitConverter.GetBytes(1u));
+        Element(output, 0x7FE0, 0x0010, "OB", frames);
+        return path;
+    }
+
+    private static void WriteFileMeta(BinaryWriter output, string storageClass, string instance)
+    {
+        using var meta = new MemoryStream();
+        using (var writer = new BinaryWriter(meta, Encoding.ASCII, leaveOpen: true))
+        {
+            Element(writer, 0x0002, 0x0001, "OB", [0, 1]);
+            Text(writer, 0x0002, 0x0002, "UI", storageClass);
+            Text(writer, 0x0002, 0x0003, "UI", instance);
+            Text(writer, 0x0002, 0x0010, "UI", "1.2.840.10008.1.2.1");
+            Text(writer, 0x0002, 0x0012, "UI", "1.2.826.0.1.3680043.10.999");
+        }
+
+        output.Write(new byte[128]);
+        output.Write("DICM"u8);
+        Element(output, 0x0002, 0x0000, "UL", BitConverter.GetBytes((uint)meta.Length));
+        output.Write(meta.ToArray());
+    }
+
+    private static void Marker(BinaryWriter output, ushort element, uint length)
+    {
+        output.Write((ushort)0xFFFE);
+        output.Write(element);
+        output.Write(length);
+    }
+
+    private static void Text(BinaryWriter output, ushort group, ushort element, string type, string text)
+        => Element(output, group, element, type, Encoding.ASCII.GetBytes(text));
+
+    private static void Short(BinaryWriter output, ushort group, ushort element, int value)
+        => Element(output, group, element, "US", BitConverter.GetBytes((ushort)value));
+
+    // Explicit little-endian: tag, two-letter type, then a 2-byte length, or 4 bytes after two spare ones.
+    private static void Element(BinaryWriter output, ushort group, ushort element, string type, byte[] value)
+    {
+        if (value.Length % 2 != 0)
+            value = [.. value, type is "UI" or "OB" ? (byte)0 : (byte)' '];
+
+        output.Write(group);
+        output.Write(element);
+        output.Write(Encoding.ASCII.GetBytes(type));
+        if (type is "OB" or "OW" or "SQ" or "UN" or "UT")
+        {
+            output.Write((ushort)0);
+            output.Write((uint)value.Length);
+        }
+        else
+        {
+            output.Write((ushort)value.Length);
+        }
+
+        output.Write(value);
     }
 }
 

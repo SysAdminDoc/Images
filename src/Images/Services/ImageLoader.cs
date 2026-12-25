@@ -162,6 +162,11 @@ public static class ImageLoader
             return LoadWholeSlide(path) ?? throw new InvalidOperationException(
                 $"'{Path.GetFileName(path)}' could not be opened as a whole-slide image.");
 
+        // Any one file of a DICOM whole-slide series opens the series. Other DICOM, and a series
+        // OpenSlide turns away, stay with the picture decoder.
+        if (WholeSlideService.IsDicomSlide(path) && LoadWholeSlide(path) is { } dicomSlide)
+            return dicomSlide;
+
         var preflight = TileService.Preflight(path);
         switch (preflight.Status)
         {

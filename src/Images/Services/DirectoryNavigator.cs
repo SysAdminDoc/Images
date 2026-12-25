@@ -57,11 +57,13 @@ public sealed class DirectoryNavigator : IDisposable
     private int _scanGeneration;
     private bool _disposed;
 
-    private sealed record FolderScan(List<string> Files, Dictionary<string, string> Pairs);
+    private sealed record FolderScan(List<string> Files, Dictionary<string, string> Pairs, Dictionary<string, string> SeriesMembers);
 
     // With pairing on, a RAW file and a JPEG that share a folder and a stem are one entry. The list
     // holds the file on screen, and this maps it to the other one.
     private Dictionary<string, string> _pairCompanions = new(StringComparer.OrdinalIgnoreCase);
+    // Files of a DICOM whole-slide series that are left out of the list, each with the file listed for its slide.
+    private Dictionary<string, string> _seriesMembers = new(StringComparer.OrdinalIgnoreCase);
     private static readonly string[] PairJpegExtensions = [".jpg", ".jpeg"];
 
     public IReadOnlyList<string> Files => _files;
@@ -141,6 +143,7 @@ public sealed class DirectoryNavigator : IDisposable
         _folder = null;
         _files = resolved;
         _pairCompanions = new(StringComparer.OrdinalIgnoreCase);
+        _seriesMembers = new(StringComparer.OrdinalIgnoreCase);
         CurrentIndex = Math.Clamp(startIndex, 0, _files.Count - 1);
         _backStack.Clear();
         _forwardStack.Clear();
@@ -187,6 +190,7 @@ public sealed class DirectoryNavigator : IDisposable
         var previousFolder = _folder;
         var previousFiles = _files;
         var previousPairs = _pairCompanions;
+        var previousSeries = _seriesMembers;
         var previousIndex = CurrentIndex;
 
         if (!Rescan(folder) || !TrySetCurrentIndex(full))
@@ -194,6 +198,7 @@ public sealed class DirectoryNavigator : IDisposable
             _folder = previousFolder;
             _files = previousFiles;
             _pairCompanions = previousPairs;
+            _seriesMembers = previousSeries;
             CurrentIndex = previousIndex;
             RaiseListChanged();
             return false;
@@ -216,6 +221,9 @@ public sealed class DirectoryNavigator : IDisposable
         var idx = _files.FindIndex(f => string.Equals(f, full, StringComparison.OrdinalIgnoreCase));
         if (idx < 0)
             idx = ShowPairMember(full);
+        // A file of a whole-slide series that isn't listed opens the slide through the one that is.
+        if (idx < 0 && _seriesMembers.TryGetValue(full, out var listed))
+            idx = _files.FindIndex(f => string.Equals(f, listed, StringComparison.OrdinalIgnoreCase));
         if (idx < 0 && allowFileNameFallback)
         {
             // Fallback match on filename only — handles case where normalization differs on
@@ -549,7 +557,7 @@ public sealed class DirectoryNavigator : IDisposable
     private FolderScan? Scan(string folder, DirectorySortMode mode, bool pair)
     {
         if (!Directory.Exists(folder))
-            return new FolderScan(new List<string>(), new(StringComparer.OrdinalIgnoreCase));
+            return new FolderScan(new List<string>(), new(StringComparer.OrdinalIgnoreCase), new(StringComparer.OrdinalIgnoreCase));
 
         List<string> found;
         try
@@ -567,7 +575,11 @@ public sealed class DirectoryNavigator : IDisposable
         }
 
         SortFiles(found, mode);
-        return new FolderScan(found, pair ? CollapsePairs(found) : new(StringComparer.OrdinalIgnoreCase));
+        // A DICOM whole-slide image is one file per zoom level; the slide is listed once.
+        var series = WholeSlideService.Enabled
+            ? DicomSlide.CollapseSeries(found)
+            : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        return new FolderScan(found, pair ? CollapsePairs(found) : new(StringComparer.OrdinalIgnoreCase), series);
     }
 
     private bool ApplyScan(FolderScan? scan)
@@ -575,6 +587,7 @@ public sealed class DirectoryNavigator : IDisposable
         if (scan is null) return false;
         _files = scan.Files;
         _pairCompanions = scan.Pairs;
+        _seriesMembers = scan.SeriesMembers;
         CurrentIndex = ClampIndex(CurrentIndex);
         return true;
     }
