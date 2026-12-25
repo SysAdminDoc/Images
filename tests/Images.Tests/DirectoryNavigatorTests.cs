@@ -721,6 +721,77 @@ public sealed class DirectoryNavigatorTests
             throw new Xunit.Sdk.XunitException(failure.ToString());
     }
 
+    [Fact]
+    public void ADroppedShare_KeepsTheListAndReconnects_ButAFolderReallyEmptiedStillClears()
+    {
+        using var temp = TestDirectory.Create();
+        using var quiet = TestDirectory.Create();
+        var first = temp.WriteFile("a.jpg");
+        temp.WriteFile("b.jpg");
+        var reachable = true;
+        var watchers = new List<ErrorRaisingWatcher>();
+        Exception? failure = null;
+
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                using var nav = new DirectoryNavigator(
+                    null,
+                    _ =>
+                    {
+                        if (!reachable)
+                            throw new ArgumentException("The network path was not found.");
+                        var watcher = new ErrorRaisingWatcher(quiet.Path);
+                        watchers.Add(watcher);
+                        return watcher;
+                    },
+                    folderExists: path => reachable && Directory.Exists(path))
+                {
+                    WatchRetryDelay = TimeSpan.FromMilliseconds(50)
+                };
+                Assert.True(nav.Open(first));
+                var changes = 0;
+                nav.ListChanged += (_, _) => changes++;
+
+                reachable = false;
+                watchers[0].Fail(new IOException("The specified network name is no longer available."));
+                PumpUntil(() => changes > 0, TimeSpan.FromSeconds(15));
+
+                Assert.True(nav.FolderUnreachable);
+                Assert.Equal(2, nav.Count);
+                Assert.Equal(first, nav.CurrentPath);
+
+                reachable = true;
+                PumpUntil(() => !nav.FolderUnreachable, TimeSpan.FromSeconds(15));
+                Assert.Equal(2, watchers.Count);
+                Assert.Equal(2, nav.Count);
+
+                foreach (var file in Directory.GetFiles(temp.Path))
+                    File.Delete(file);
+                watchers[1].Fail(new InternalBufferOverflowException());
+                PumpUntil(() => nav.Count == 0, TimeSpan.FromSeconds(15));
+                Assert.False(nav.FolderUnreachable);
+                Assert.Null(nav.CurrentPath);
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+            finally
+            {
+                WindowThread.EndDispatcher();
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        foreach (var watcher in watchers) watcher.Dispose();
+
+        if (failure is not null)
+            throw new Xunit.Sdk.XunitException(failure.ToString());
+    }
+
     private static void PumpUntil(Func<bool> done, TimeSpan timeout)
     {
         var frame = new System.Windows.Threading.DispatcherFrame();

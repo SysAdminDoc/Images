@@ -43,10 +43,22 @@ public sealed class DirectoryNavigator : IDisposable
     private string? _folder;
     private FileSystemWatcher? _watcher;
     private DispatcherTimer? _watchDebounce;
+    private DispatcherTimer? _watchRetry;
     private bool _reattachWatcher;
     private readonly Dispatcher _dispatcher;
     private readonly Func<string, IEnumerable<string>> _enumerateFiles;
     private readonly Func<string, FileSystemWatcher> _createWatcher;
+    private readonly Func<string, bool> _folderExists;
+    private static readonly TimeSpan MaxWatchRetryDelay = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// The folder on screen can't be read right now: its share dropped or its drive was unplugged.
+    /// The last list stays, and the folder is tried again until it answers.
+    /// </summary>
+    public bool FolderUnreachable { get; private set; }
+
+    /// <summary>The first wait before trying an unreachable folder again; it doubles up to a minute.</summary>
+    internal TimeSpan WatchRetryDelay { get; set; } = TimeSpan.FromSeconds(2);
     private readonly ILogger _log = Log.For<DirectoryNavigator>();
     private readonly LinkedList<string> _backStack = new();
     private readonly LinkedList<string> _forwardStack = new();
@@ -90,12 +102,14 @@ public sealed class DirectoryNavigator : IDisposable
 
     internal DirectoryNavigator(
         Func<string, IEnumerable<string>>? enumerateFiles,
-        Func<string, FileSystemWatcher>? createWatcher = null)
+        Func<string, FileSystemWatcher>? createWatcher = null,
+        Func<string, bool>? folderExists = null)
     {
         // Captured so FSW event callbacks (raised on a ThreadPool thread) can marshal back.
         _dispatcher = Dispatcher.CurrentDispatcher;
         _enumerateFiles = enumerateFiles ?? DefaultEnumerateFiles;
         _createWatcher = createWatcher ?? (folder => new FileSystemWatcher(folder));
+        _folderExists = folderExists ?? Directory.Exists;
     }
 
     public static string? FirstSupportedImageInFolder(string folder)
@@ -554,7 +568,18 @@ public sealed class DirectoryNavigator : IDisposable
     {
         _folder = folder;
         _scanGeneration++;
+        FolderUnreachable = false;
+        ResetWatchRetry();
         return ApplyScan(Scan(folder, SortMode, PairRawAndJpeg));
+    }
+
+    // Not there, and the drive or share it was on doesn't answer either: unreachable, not emptied.
+    private bool IsUnreachable(string folder)
+    {
+        if (_folderExists(folder))
+            return false;
+        var root = Path.GetPathRoot(folder);
+        return string.IsNullOrEmpty(root) || !_folderExists(root);
     }
 
     /// <summary>
@@ -563,7 +588,7 @@ public sealed class DirectoryNavigator : IDisposable
     /// </summary>
     private FolderScan? Scan(string folder, DirectorySortMode mode, bool pair)
     {
-        if (!Directory.Exists(folder))
+        if (!_folderExists(folder))
             return new FolderScan(new List<string>(), new(StringComparer.OrdinalIgnoreCase), new(StringComparer.OrdinalIgnoreCase));
 
         List<string> found;
@@ -611,7 +636,7 @@ public sealed class DirectoryNavigator : IDisposable
         var mode = SortMode;
         var pair = PairRawAndJpeg;
         var generation = ++_scanGeneration;
-        Task.Run(() => Scan(folder, mode, pair)).ContinueWith(task =>
+        Task.Run(() => IsUnreachable(folder) ? null : Scan(folder, mode, pair)).ContinueWith(task =>
         {
             var scan = task.IsCompletedSuccessfully ? task.Result : null;
             if (task.Exception is { } failure)
@@ -639,10 +664,58 @@ public sealed class DirectoryNavigator : IDisposable
             return;
         }
 
+        // A folder that can't be read keeps its last list, so the picture stays up, and is tried
+        // again until it answers.
+        FolderUnreachable = scan is null;
+        if (scan is null)
+            ScheduleWatchRetry();
+        else
+            ResetWatchRetry();
+
         var keep = CurrentPath;
         if (ApplyScan(scan))
             RestoreCurrentPathOrClamp(keep);
         RaiseListChanged();
+    }
+
+    // Waits longer each time, up to a minute, so a share that stays down costs next to nothing.
+    private void ScheduleWatchRetry()
+    {
+        if (_disposed)
+            return;
+        if (_watchRetry is null)
+        {
+            _watchRetry = new DispatcherTimer(DispatcherPriority.Background, _dispatcher) { Interval = WatchRetryDelay };
+            _watchRetry.Tick += WatchRetry_Tick;
+        }
+        else if (_watchRetry.IsEnabled)
+        {
+            return;
+        }
+        else
+        {
+            _watchRetry.Interval = TimeSpan.FromTicks(Math.Min(_watchRetry.Interval.Ticks * 2, MaxWatchRetryDelay.Ticks));
+        }
+
+        _watchRetry.Start();
+    }
+
+    private void ResetWatchRetry()
+    {
+        if (_watchRetry is null)
+            return;
+        _watchRetry.Stop();
+        _watchRetry.Interval = WatchRetryDelay;
+    }
+
+    private void WatchRetry_Tick(object? sender, EventArgs e)
+    {
+        _watchRetry?.Stop();
+        if (_folder is null || _disposed)
+            return;
+        if (_watcher is null)
+            AttachWatcher(_folder);
+        RefreshInBackground();
     }
 
     private string? FindSiblingFolder(bool forward)
@@ -972,6 +1045,12 @@ public sealed class DirectoryNavigator : IDisposable
     {
         _disposed = true;
         DetachWatcher();
+        if (_watchRetry is not null)
+        {
+            _watchRetry.Stop();
+            _watchRetry.Tick -= WatchRetry_Tick;
+            _watchRetry = null;
+        }
         if (_watchDebounce is not null)
         {
             _watchDebounce.Stop();

@@ -4416,6 +4416,12 @@ Details written to:
   <data name="BatchCanceledAfterFormat" xml:space="preserve">
     <value>Batch canceled: {0} written, {1} failed before it stopped. The files written are listed below.</value>
   </data>
+  <data name="MainSecondaryFolderUnavailable" xml:space="preserve">
+    <value>Folder not available right now</value>
+  </data>
+  <data name="MainSecondaryFolderUnavailableDetail" xml:space="preserve">
+    <value>The folder's drive or network share isn't answering. The last list stays up, and Images reconnects when it's back.</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

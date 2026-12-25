@@ -462,6 +462,20 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         if (_isDisposed) return;
 
+        // A dropped share or an unplugged drive: the last list and picture stay up with a note
+        // while the navigator keeps trying the folder. The files aren't gone, only out of reach.
+        if (_nav.FolderUnreachable)
+        {
+            ShowSecondaryStatus(
+                Strings.MainSecondaryFolderUnavailable,
+                Strings.MainSecondaryFolderUnavailableDetail,
+                SecondaryStatusToneKind.Warning,
+                "\uE783",
+                SecondaryStatusSource.FolderAvailability);
+            return;
+        }
+
+        ClearSecondaryStatus(SecondaryStatusSource.FolderAvailability);
         Raise(nameof(PositionText));
         RaiseRawJpegPairState();
         var currentAvailabilityChanged = RefreshCurrentPathExists();
@@ -1132,7 +1146,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             || !string.IsNullOrWhiteSpace(OperationStatusDetail));
 
     public enum SecondaryStatusToneKind { Info, Success, Warning, Error }
-    private enum SecondaryStatusSource { None, UserFlow, UpdateCheck, FolderPreview }
+    private enum SecondaryStatusSource { None, UserFlow, UpdateCheck, FolderPreview, FolderAvailability }
 
     private string _secondaryStatusTitle = "";
     private SecondaryStatusSource _secondaryStatusSource;
