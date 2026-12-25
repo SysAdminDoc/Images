@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Comic books and archives saved by 7-Zip at its Ultra setting open again. Images refused any whose pictures add up to more than 64 MB with a "dictionary history" error, because the archive library's memory limit sat below the dictionary Ultra writes.
 - Canceling an upgrade at the "programs in use" page no longer leaves you with no Images at all. The installer used to remove the old version before that page and before it copied anything. It now installs over the old version, and Explorer's thumbnail handler is no longer at risk of being deleted at the next restart after an upgrade.
 - Clicking a filmstrip thumbnail, dropping or pasting a file, opening one from Explorer or a search result, or opening a recent folder no longer freezes the window while a big photo decodes. The picture loads in the background the way the arrow keys already did. Opening a long list of files, like a folder tree or a collection, also checks the files in the background.
 - A RAW file Images can't decode, like a Nikon HE or HE* file or one whose sensor data is cut off, now shows the camera's own preview from inside the file with a "Camera preview" label instead of an error card. The quick first look at a RAW also uses the largest preview the camera stored, so Canon CR3 files get one at all, and other RAWs no longer start from a tiny thumbnail.

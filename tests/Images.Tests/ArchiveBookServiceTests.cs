@@ -246,6 +246,19 @@ public sealed class ArchiveBookServiceTests
     }
 
     [Fact]
+    public void LoadPage_OpensABookSavedWithSevenZipsUltraPreset()
+    {
+        // 7-Zip 26.06 "a -t7z -mx=9" of one 4800x4800 gray BMP (69,120,054 bytes); it wrote a
+        // 96 MiB LZMA2 dictionary, past SharpCompress's 64 MiB default.
+        var archivePath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "archives", "ultra-preset-book.cb7");
+
+        var page = ArchiveBookService.LoadPage(archivePath, 0);
+
+        Assert.Equal("page1.bmp", page.EntryName);
+        Assert.Equal(69_120_054, page.Bytes.Length);
+    }
+
+    [Fact]
     public async Task LoadPage_WhenSevenZipDataIsCutShort_FailsWithinTimeout()
     {
         using var temp = TestDirectory.Create();

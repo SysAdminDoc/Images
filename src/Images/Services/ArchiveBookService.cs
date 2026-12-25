@@ -15,6 +15,19 @@ public static class ArchiveBookService
 {
     private const long MaxArchivePageBytes = 256L * 1024 * 1024;
 
+    /// <summary>
+    /// The largest LZMA dictionary a 7z book may make the decoder hold, the same as the largest
+    /// page. SharpCompress 0.50 stops at 64 MiB by default, while 7-Zip 26's Ultra preset writes up
+    /// to 256 MiB (96 MiB for 69 MB of pages), so books past 64 MB failed to open.
+    /// </summary>
+    internal const long MaxLzmaDictionaryBytes = MaxArchivePageBytes + 1;
+
+    static ArchiveBookService()
+    {
+        DictionarySizeLimits.Lzma = Math.Max(DictionarySizeLimits.Lzma, MaxLzmaDictionaryBytes);
+        DictionarySizeLimits.Lzma2 = Math.Max(DictionarySizeLimits.Lzma2, MaxLzmaDictionaryBytes);
+    }
+
     public sealed record ArchivePage(
         string EntryName,
         byte[] Bytes,
