@@ -200,7 +200,7 @@ public sealed class ExportPreviewWindowEncoderTests
         {
             dispatcher = Dispatcher.CurrentDispatcher;
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            var createdApplication = Application.Current is null;
+            // Never shut down: later window tests share it, and Show() does nothing once it has been.
             var application = Application.Current ?? new Application
             {
                 ShutdownMode = ShutdownMode.OnExplicitShutdown
@@ -241,11 +241,6 @@ public sealed class ExportPreviewWindowEncoderTests
             catch (Exception ex)
             {
                 failure = ex;
-            }
-            finally
-            {
-                if (createdApplication)
-                    application.Shutdown();
             }
         });
         thread.SetApartmentState(ApartmentState.STA);
