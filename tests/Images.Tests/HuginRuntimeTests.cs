@@ -142,6 +142,99 @@ public sealed class HuginRuntimeTests
         }
     }
 
+    [Fact]
+    public void MergeExposures_AlignsThenFusesToSixteenBits_AndNeedsOnlyItsTwoTools()
+    {
+        using var temp = TestDirectory.Create();
+        var bin = Directory.CreateDirectory(Path.Combine(temp.Path, "bin")).FullName;
+        foreach (var tool in HuginRuntime.FusionTools)
+            File.WriteAllText(Path.Combine(bin, tool + ".exe"), "");
+        var photos = new[] { WriteJpeg(temp.Path, "dark.jpg"), WriteJpeg(temp.Path, "mid.jpg"), WriteJpeg(temp.Path, "bright.jpg") };
+        var calls = new List<(string Tool, string[] Arguments)>();
+        HuginRuntime.RunDirectory = Directory.CreateDirectory(Path.Combine(temp.Path, "runs")).FullName;
+        try
+        {
+            var result = HuginRuntime.MergeExposures(bin, photos, Path.Combine(temp.Path, "fused.tif"), null, TestContext.Current.CancellationToken,
+                (exe, arguments, folder, limit, token) =>
+                {
+                    var tool = Path.GetFileNameWithoutExtension(exe);
+                    calls.Add((tool, arguments.ToArray()));
+                    if (tool == "align_image_stack")
+                        foreach (var index in new[] { 0, 1, 2 })
+                            File.WriteAllText(Path.Combine(folder, $"aligned_000{index}.tif"), "");
+                    else
+                        File.WriteAllText(Path.Combine(folder, "fused.tif"), "fused");
+                    return new BoundedProcessResult(BoundedProcessStatus.Completed, 0, "", "");
+                });
+
+            Assert.Equal(HuginRunStatus.Done, result.Status);
+            Assert.Equal("fused", File.ReadAllText(Path.Combine(temp.Path, "fused.tif")));
+            Assert.Equal(["-a", "aligned_", "-C", "0000.jpg", "0001.jpg", "0002.jpg"], calls[0].Arguments);
+            Assert.Equal(["--depth=16", "--compression=LZW", "-o", "fused.tif", "aligned_0000.tif", "aligned_0001.tif", "aligned_0002.tif"], calls[1].Arguments);
+            Assert.Equal(HuginRunStatus.NotFound, HuginRuntime.StitchPanorama(bin, photos, Path.Combine(temp.Path, "p.tif"), null, TestContext.Current.CancellationToken).Status);
+        }
+        finally
+        {
+            HuginRuntime.RunDirectory = null;
+        }
+    }
+
+    [Fact]
+    public void MergeExposures_FusesAHandheldJpegBracketAndARawBracket_WithTheRealHugin()
+    {
+        var bin = Environment.GetEnvironmentVariable("IMAGES_TEST_HUGIN");
+        if (!HuginRuntime.HasTools(bin, HuginRuntime.FusionTools))
+            Assert.Skip("Set IMAGES_TEST_HUGIN to Hugin's bin folder to merge for real.");
+
+        using var temp = TestDirectory.Create();
+        HuginRuntime.RunDirectory = Directory.CreateDirectory(Path.Combine(temp.Path, "runs")).FullName;
+        try
+        {
+            var noise = new byte[640 * 400 * 3];
+            new Random(11).NextBytes(noise);
+            var bracket = new List<string>();
+            using (var scene = new MagickImage(noise, new PixelReadSettings(640, 400, StorageType.Char, PixelMapping.RGB)))
+            {
+                scene.Blur(0, 3);
+                scene.Normalize();
+                // Under, normal and over, the last two moved a few pixels as a hand would.
+                foreach (var (name, gain, dx, dy) in new[] { ("under", 0.4, 0, 0), ("normal", 1.0, 5, 3), ("over", 2.2, -4, 2) })
+                {
+                    using var shot = (MagickImage)scene.Clone();
+                    shot.Evaluate(Channels.RGB, EvaluateOperator.Multiply, gain);
+                    shot.Roll(dx, dy);
+                    var path = Path.Combine(temp.Path, name + ".jpg");
+                    shot.Write(path, MagickFormat.Jpeg);
+                    bracket.Add(path);
+                }
+            }
+
+            var dng = Path.Combine(AppContext.BaseDirectory, "Fixtures", "codec-corpus", "IMG_1361.dng");
+            var raw = new[] { 1, 2, 3 }.Select(index =>
+            {
+                var copy = Path.Combine(temp.Path, $"raw{index}.dng");
+                File.Copy(dng, copy);
+                return copy;
+            }).ToList();
+
+            foreach (var (photos, output) in new[] { (bracket, "jpeg-fused.tif"), (raw, "raw-fused.tif") })
+            {
+                var result = HuginRuntime.MergeExposures(bin, photos, Path.Combine(temp.Path, output), null, TestContext.Current.CancellationToken);
+
+                Assert.True(result.Status == HuginRunStatus.Done, output + ": " + result.Status + " " + result.Message);
+                using var fused = new MagickImage(result.OutputPath!);
+                Assert.Equal(16u, fused.Depth);
+                Assert.True(fused.Width > 0 && fused.Height > 0);
+            }
+
+            Assert.Empty(Directory.EnumerateFileSystemEntries(HuginRuntime.RunDirectory));
+        }
+        finally
+        {
+            HuginRuntime.RunDirectory = null;
+        }
+    }
+
     internal static string FakeBin(string root)
     {
         var bin = Directory.CreateDirectory(Path.Combine(root, "bin")).FullName;

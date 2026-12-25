@@ -5751,6 +5751,33 @@ Details written to:
   <data name="HuginNoOutput" xml:space="preserve">
     <value>Hugin didn't make a picture.</value>
   </data>
+  <data name="MainMergeExposures" xml:space="preserve">
+    <value>Merge exposures...</value>
+  </data>
+  <data name="MainToastFusionSelect" xml:space="preserve">
+    <value>Select the bracketed photos in the gallery first.</value>
+  </data>
+  <data name="HuginFusionTitle" xml:space="preserve">
+    <value>Merge exposures</value>
+  </data>
+  <data name="HuginFusionSubtitle" xml:space="preserve">
+    <value>Hugin lines up a bracketed set, even one shot by hand, and blends the best-exposed parts of each into one 16-bit TIFF beside the first photo. RAW files are developed first.</value>
+  </data>
+  <data name="HuginFusionSuffix" xml:space="preserve">
+    <value>fused</value>
+  </data>
+  <data name="HuginStartFusion" xml:space="preserve">
+    <value>Merge</value>
+  </data>
+  <data name="HuginStepAligningStack" xml:space="preserve">
+    <value>Lining up the exposures</value>
+  </data>
+  <data name="HuginStepFusing" xml:space="preserve">
+    <value>Blending the exposures</value>
+  </data>
+  <data name="HuginNotAligned" xml:space="preserve">
+    <value>The shots couldn't be lined up, so they were merged as they were.</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

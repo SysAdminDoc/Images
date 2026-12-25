@@ -27,6 +27,15 @@ public sealed record HuginJob(
         HuginRuntime.PanoramaTools,
         (bin, photos, progress, token) => HuginRuntime.StitchPanorama(
             bin, photos, HuginRuntime.OutputPathFor(photos[0], Strings.HuginPanoramaSuffix), progress, token));
+
+    /// <summary>V100-04: merge a bracketed set into one 16-bit TIFF saved beside the first photo.</summary>
+    public static HuginJob Fusion() => new(
+        Strings.HuginFusionTitle,
+        Strings.HuginFusionSubtitle,
+        Strings.HuginStartFusion,
+        HuginRuntime.FusionTools,
+        (bin, photos, progress, token) => HuginRuntime.MergeExposures(
+            bin, photos, HuginRuntime.OutputPathFor(photos[0], Strings.HuginFusionSuffix), progress, token));
 }
 
 /// <summary>
@@ -92,7 +101,8 @@ public partial class HuginWindow : Window
             var result = await Task.Run(() => _job.Run(folder, _photos, progress, cts.Token), cts.Token);
             StatusText.Text = result.Status switch
             {
-                HuginRunStatus.Done => Strings.Format(nameof(Strings.HuginSavedFormat), Path.GetFileName(result.OutputPath)),
+                HuginRunStatus.Done => Strings.Format(nameof(Strings.HuginSavedFormat), Path.GetFileName(result.OutputPath))
+                                       + (result.Message is { Length: > 0 } note ? " " + note : ""),
                 HuginRunStatus.NoOverlap => Strings.HuginNoOverlap,
                 HuginRunStatus.NotFound => Strings.Format(nameof(Strings.HuginNotFoundFormat), HuginRuntime.DownloadPage),
                 HuginRunStatus.TimedOut => Strings.Format(nameof(Strings.HuginTimedOutFormat), result.Message ?? ""),

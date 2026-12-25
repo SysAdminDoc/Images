@@ -20,7 +20,7 @@ public sealed record HuginProgress(int Number, int Count, string Label);
 internal delegate BoundedProcessResult HuginToolRunner(string executable, IReadOnlyList<string> arguments, string workingDirectory, TimeSpan limit, CancellationToken cancellationToken);
 
 /// <summary>
-/// V100-03: panorama stitching through a Hugin the user installed (2026.0.0 tested). Images never
+/// V100-03 and V100-04: panorama stitching and exposure fusion through a Hugin the user installed (2026.0.0 tested). Images never
 /// downloads or bundles it; it looks in the folder Settings names, else <c>%ProgramFiles%\Hugin\bin</c>.
 /// Each tool of the chain (pto_gen, cpfind, cpclean, autooptimiser, pano_modify, nona, enblend)
 /// is its own process in a job object with a memory cap and a time limit, started with an
@@ -32,6 +32,7 @@ public static class HuginRuntime
     public const string TestedVersion = "2026.0.0";
     public const string DownloadPage = "https://hugin.sourceforge.io/download/";
     internal static readonly string[] PanoramaTools = ["pto_gen", "cpfind", "cpclean", "autooptimiser", "pano_modify", "nona", "enblend"];
+    internal static readonly string[] FusionTools = ["align_image_stack", "enfuse"];
     private const long MemoryLimitBytes = 6L * 1024 * 1024 * 1024;
     private const string RunPrefix = "run-";
     private const string Project = "project.pto";
@@ -148,6 +149,72 @@ public static class HuginRuntime
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or MagickException or InvalidOperationException or Win32Exception)
         {
             LogSink.LogWarning(ex, "The panorama could not be stitched");
+            return new HuginRunResult(HuginRunStatus.Failed, ex.Message);
+        }
+        finally
+        {
+            TryDelete(run);
+        }
+    }
+
+    /// <summary>
+    /// V100-04: lines up a bracketed set (handheld shots too) with align_image_stack, then blends
+    /// the best-exposed parts with enfuse into a 16-bit TIFF at <paramref name="outputPath"/>.
+    /// RAW and other formats Hugin can't read are developed to 16-bit TIFFs first.
+    /// </summary>
+    internal static HuginRunResult MergeExposures(
+        string? binFolder,
+        IReadOnlyList<string> photos,
+        string outputPath,
+        IProgress<HuginProgress>? progress,
+        CancellationToken cancellationToken,
+        HuginToolRunner? runner = null)
+    {
+        ArgumentNullException.ThrowIfNull(photos);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!HasTools(binFolder, FusionTools))
+            return new HuginRunResult(HuginRunStatus.NotFound);
+        if (photos.Count < 2)
+            return new HuginRunResult(HuginRunStatus.Failed, Strings.HuginNeedTwo);
+        if (RunRoot is not { } runs)
+            return new HuginRunResult(HuginRunStatus.Failed, Strings.MainToastEffectsUnavailable);
+
+        runner ??= RunTool;
+        PruneRunFolders(runs);
+        var run = Path.Combine(runs, RunPrefix + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(run);
+        try
+        {
+            const int steps = 3;
+            progress?.Report(new HuginProgress(1, steps, Strings.HuginStepCopying));
+            var inputs = BringPhotos(photos, run, cancellationToken);
+
+            progress?.Report(new HuginProgress(2, steps, Strings.HuginStepAligningStack));
+            var failed = Step(runner, binFolder!, "align_image_stack", ["-a", "aligned_", "-C", .. inputs], run, cancellationToken);
+            var aligned = Directory.EnumerateFiles(run, "aligned_*.tif").Order(StringComparer.Ordinal).Select(Path.GetFileName).ToArray();
+            // A tripod shot of a plain scene can have nothing to line up on; then the shots are
+            // merged as they are, and the result says so.
+            var lined = failed is null && aligned.Length == inputs.Count;
+            if (failed is { Status: HuginRunStatus.TimedOut })
+                return failed;
+            if (!lined)
+                LogSink.LogInformation("The exposures couldn't be lined up ({Message}); merging them as they are", failed?.Message ?? "missing aligned files");
+
+            progress?.Report(new HuginProgress(3, steps, Strings.HuginStepFusing));
+            string[] fuseInputs = lined ? aligned! : [.. inputs];
+            failed = Step(runner, binFolder!, "enfuse", ["--depth=16", "--compression=LZW", "-o", "fused.tif", .. fuseInputs], run, cancellationToken);
+            if (failed is not null)
+                return failed;
+
+            var made = Path.Combine(run, "fused.tif");
+            if (!File.Exists(made))
+                return new HuginRunResult(HuginRunStatus.Failed, Strings.HuginNoOutput);
+            File.Copy(made, outputPath, overwrite: false);
+            return new HuginRunResult(HuginRunStatus.Done, outputPath, lined ? null : Strings.HuginNotAligned);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or MagickException or InvalidOperationException or Win32Exception)
+        {
+            LogSink.LogWarning(ex, "The exposures could not be merged");
             return new HuginRunResult(HuginRunStatus.Failed, ex.Message);
         }
         finally

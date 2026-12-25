@@ -1882,6 +1882,15 @@ public static class Strings
     public static string HuginCanceled => Get(nameof(HuginCanceled));
     public static string HuginNeedTwo => Get(nameof(HuginNeedTwo));
     public static string HuginNoOutput => Get(nameof(HuginNoOutput));
+    public static string MainMergeExposures => Get(nameof(MainMergeExposures));
+    public static string MainToastFusionSelect => Get(nameof(MainToastFusionSelect));
+    public static string HuginFusionTitle => Get(nameof(HuginFusionTitle));
+    public static string HuginFusionSubtitle => Get(nameof(HuginFusionSubtitle));
+    public static string HuginFusionSuffix => Get(nameof(HuginFusionSuffix));
+    public static string HuginStartFusion => Get(nameof(HuginStartFusion));
+    public static string HuginStepAligningStack => Get(nameof(HuginStepAligningStack));
+    public static string HuginStepFusing => Get(nameof(HuginStepFusing));
+    public static string HuginNotAligned => Get(nameof(HuginNotAligned));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

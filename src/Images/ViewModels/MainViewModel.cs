@@ -286,6 +286,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OpenFilterPluginsCommand = new RelayCommand(OpenFilterPlugins, () => CanUseEffects);
         OpenGmicFiltersCommand = new RelayCommand(OpenGmicFilters, () => CanUseEffects);
         StitchPanoramaCommand = new RelayCommand(StitchPanorama, () => !IsOperationBusy);
+        MergeExposuresCommand = new RelayCommand(MergeExposures, () => !IsOperationBusy);
         AutoEnhanceCommand = new RelayCommand(ApplyAutoEnhance, () => CanUseAutoEnhance);
         OpenAnnotationsCommand = new RelayCommand(OpenAnnotations, () => CanUseAnnotations);
         OpenPerspectiveCommand = new RelayCommand(OpenPerspective, () => CanUsePerspective);
@@ -1652,6 +1653,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             new() { Name = Strings.CommandPalette_SmartCollections, Category = advancedTools, Priority = 80, SearchText = "saved search rules rating tag folder filter", Command = OpenSmartCollectionsCommand },
             new() { Name = Strings.MainRenameFromPattern, Category = advancedTools, Priority = 80, SearchText = "rename batch pattern counter date camera tokens files", Command = OpenRenamePatternCommand },
             new() { Name = Strings.MainFilterPlugins, Category = advancedTools, Priority = 79, SearchText = "8bf photoshop plugin filter nik topaz plug-in", Command = OpenFilterPluginsCommand },
+            new() { Name = Strings.MainMergeExposures, Category = advancedTools, Priority = 78, SearchText = "exposure fusion enfuse bracket hdr merge hugin", Command = MergeExposuresCommand },
             new() { Name = Strings.MainStitchPanorama, Category = advancedTools, Priority = 78, SearchText = "panorama stitch hugin merge overlapping photos wide", Command = StitchPanoramaCommand },
             new() { Name = Strings.MainGmicFilters, Category = advancedTools, Priority = 79, SearchText = "gmic g'mic filter denoise smooth local contrast sharpen painting cartoon pencil sketch glow old photo", Command = OpenGmicFiltersCommand },
             new() { Name = Strings.MainMatchGpxTrack, Category = advancedTools, Priority = 80, SearchText = "gpx track geotag location gps phone watch logger match time offset", Command = OpenGpxMatchCommand },
@@ -4716,6 +4718,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand OpenFilterPluginsCommand { get; }
     public ICommand OpenGmicFiltersCommand { get; }
     public ICommand StitchPanoramaCommand { get; }
+    public ICommand MergeExposuresCommand { get; }
     public ICommand AutoEnhanceCommand { get; }
     public ICommand OpenAnnotationsCommand { get; }
     public ICommand OpenPerspectiveCommand { get; }
@@ -7956,18 +7959,23 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     // V100-03: the gallery's selected photos go to Hugin; the panorama is saved beside the first and opened.
-    private void StitchPanorama()
+    private void StitchPanorama() => OpenHuginJob(Images.HuginJob.Panorama(), Strings.MainToastPanoramaSelect);
+
+    // V100-04: a bracketed set from the gallery's selection is aligned and fused into one 16-bit TIFF.
+    private void MergeExposures() => OpenHuginJob(Images.HuginJob.Fusion(), Strings.MainToastFusionSelect);
+
+    private void OpenHuginJob(Images.HuginJob job, string selectFirst)
     {
         var picked = (SelectedGalleryPaths?.Invoke() ?? [])
             .Where(path => !SupportedImageFormats.IsArchive(path))
             .ToList();
         if (picked.Count < 2)
         {
-            Toast(Strings.MainToastPanoramaSelect);
+            Toast(selectFirst);
             return;
         }
 
-        var window = new Images.HuginWindow(Images.HuginJob.Panorama(), picked, OpenFile)
+        var window = new Images.HuginWindow(job, picked, OpenFile)
         {
             Owner = TryGetApplicationMainWindow()
         };
