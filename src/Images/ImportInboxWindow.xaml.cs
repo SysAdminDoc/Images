@@ -15,6 +15,7 @@ public partial class ImportInboxWindow : Window
 {
     private readonly ImportInboxService _inbox = new();
     private readonly PicasaImportService _picasaImport;
+    private readonly GoogleTakeoutImportService _takeoutImport;
     private readonly RecycleBinDeleteService _deleteService;
     private readonly RecoveryCenterService _recoveryCenter;
     private readonly TimedUndo _statusUndo = new();
@@ -35,6 +36,7 @@ public partial class ImportInboxWindow : Window
         _deleteService = deleteService ?? new RecycleBinDeleteService();
         _recoveryCenter = recoveryCenter ?? new RecoveryCenterService();
         _picasaImport = new PicasaImportService(_recoveryCenter);
+        _takeoutImport = new GoogleTakeoutImportService(_recoveryCenter);
         StatusUndoButton.DataContext = _statusUndo;
         InboxList.ItemsSource = _rows;
         UpdateCounts();
@@ -214,6 +216,92 @@ public partial class ImportInboxWindow : Window
             undone.Failed == 0
                 ? Strings.Format(nameof(Strings.ImportInboxPicasaUndoneFormat), undone.Restored, Plural(undone.Restored))
                 : Strings.Format(nameof(Strings.ImportInboxPicasaUndonePartialFormat), undone.Restored, Plural(undone.Restored), undone.Failed),
+            undone.Failed == 0 ? ImportInboxStatus.Ready : ImportInboxStatus.Warning);
+    }
+
+    private async void ImportTakeoutButton_Click(object sender, RoutedEventArgs e)
+    {
+        var folder = PickFolder(Strings.ImportInboxImportTakeoutDialogTitle);
+        if (folder is null)
+            return;
+
+        SetBusy(true);
+        SetStatus(Strings.ImportInboxReadingTakeout, ImportInboxStatus.Busy);
+        TakeoutPlan plan;
+        try
+        {
+            plan = await Task.Run(() => GoogleTakeoutImportService.Plan(folder));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException)
+        {
+            SetStatus(ex.Message, ImportInboxStatus.Error);
+            return;
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+
+        if (plan.Rows.Count == 0)
+        {
+            SetStatus(Strings.TakeoutNothingFound, ImportInboxStatus.Warning);
+            return;
+        }
+
+        if (new TakeoutImportWindow(plan) { Owner = this }.ShowDialog() != true)
+        {
+            SetStatus(Strings.TakeoutImportCanceled, ImportInboxStatus.Ready);
+            return;
+        }
+
+        await ApplyTakeoutAsync(plan, folder);
+    }
+
+    internal async Task ApplyTakeoutAsync(TakeoutPlan plan, string folder)
+    {
+        SetBusy(true);
+        SetStatus(Strings.ImportInboxImportingTakeout, ImportInboxStatus.Busy);
+        TakeoutImportResult result;
+        try
+        {
+            result = await Task.Run(() => _takeoutImport.Apply(plan));
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+
+        if (result.Written > 0)
+        {
+            AddSource(folder);
+            await ReloadAsync();
+        }
+
+        SetStatus(
+            result.BackupNote is { } note ? result.Message + " " + note : result.Message,
+            result.Failed == 0 && result.Written > 0 ? ImportInboxStatus.Ready : ImportInboxStatus.Warning);
+        if (result.BatchId is { } batchId)
+            _statusUndo.Offer(() => _ = UndoTakeoutImportAsync(batchId));
+    }
+
+    private async Task UndoTakeoutImportAsync(string batchId)
+    {
+        SetBusy(true);
+        (int Restored, int Failed) undone;
+        try
+        {
+            undone = await Task.Run(() => _takeoutImport.Undo(batchId));
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+
+        await ReloadAsync();
+        SetStatus(
+            undone.Failed == 0
+                ? Strings.Format(nameof(Strings.TakeoutUndoneFormat), undone.Restored, Plural(undone.Restored))
+                : Strings.Format(nameof(Strings.TakeoutUndonePartialFormat), undone.Restored, Plural(undone.Restored), undone.Failed),
             undone.Failed == 0 ? ImportInboxStatus.Ready : ImportInboxStatus.Warning);
     }
 
@@ -481,6 +569,7 @@ public partial class ImportInboxWindow : Window
         AddFilesButton.IsEnabled = !busy;
         AddFolderButton.IsEnabled = !busy;
         ImportPicasaButton.IsEnabled = !busy;
+        ImportTakeoutButton.IsEnabled = !busy;
         ChooseDestinationButton.IsEnabled = !busy;
         RefreshButton.IsEnabled = !busy;
         InboxList.IsEnabled = !busy;

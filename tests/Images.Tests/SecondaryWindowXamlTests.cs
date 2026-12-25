@@ -52,6 +52,7 @@ public sealed class SecondaryWindowXamlTests
             ["SlideshowExportWindow.xaml"] = ["StatusText"],
             ["SmartCollectionsWindow.xaml"] = ["StatusText"],
             ["TagGraphWindow.xaml"] = ["StatusText"],
+            ["TakeoutImportWindow.xaml"] = ["StatusText"],
         };
 
     private sealed record WindowContractCase(

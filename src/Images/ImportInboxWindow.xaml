@@ -51,6 +51,13 @@
                             AutomationProperties.Name="{x:Static loc:Strings.ImportInboxImportPicasa}">
                         <TextBlock Text="{x:Static loc:Strings.ImportInboxImportPicasa}" />
                     </Button>
+                    <Button x:Name="ImportTakeoutButton"
+                            Style="{StaticResource ChromeButton}"
+                            Margin="8,0,0,0"
+                            Click="ImportTakeoutButton_Click"
+                            AutomationProperties.Name="{x:Static loc:Strings.ImportInboxImportTakeout}">
+                        <TextBlock Text="{x:Static loc:Strings.ImportInboxImportTakeout}" />
+                    </Button>
                     <Button x:Name="RefreshButton"
                             Style="{StaticResource ChromeButton}"
                             Margin="8,0,0,0"

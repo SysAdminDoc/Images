@@ -1,0 +1,70 @@
+<Window x:Class="Images.TakeoutImportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:Images.Localization"
+        xmlns:a11y="clr-namespace:Images.Services"
+        Title="{loc:Loc TakeoutImportTitle}"
+        Width="940"
+        Height="600"
+        MinWidth="640"
+        MinHeight="440"
+        WindowStartupLocation="CenterOwner">
+    <Grid Background="{DynamicResource BaseBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Style="{StaticResource ToolWindowHeader}">
+            <StackPanel>
+                <TextBlock Text="{loc:Loc TakeoutImportTitle}" Style="{StaticResource Text.Title}" />
+                <TextBlock x:Name="SubtitleText"
+                           Style="{StaticResource Text.Caption}"
+                           TextWrapping="Wrap"
+                           Margin="0,3,0,0" />
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="1" Style="{StaticResource ToolWindowWorkspace}">
+            <ListView x:Name="PreviewList"
+                      VirtualizingPanel.IsVirtualizing="True"
+                      AutomationProperties.Name="{loc:Loc TakeoutImportTitle}">
+                <ListView.View>
+                    <GridView>
+                        <GridViewColumn Header="{loc:Loc TakeoutColumnPhoto}" Width="220" DisplayMemberBinding="{Binding Photo}" />
+                        <GridViewColumn Header="{loc:Loc TakeoutColumnTaken}" Width="160" DisplayMemberBinding="{Binding Taken}" />
+                        <GridViewColumn Header="{loc:Loc TakeoutColumnPlace}" Width="150" DisplayMemberBinding="{Binding Place}" />
+                        <GridViewColumn Header="{loc:Loc TakeoutColumnDescription}" Width="200" DisplayMemberBinding="{Binding Description}" />
+                        <GridViewColumn Header="{loc:Loc TakeoutColumnNote}" Width="160" DisplayMemberBinding="{Binding Note}" />
+                    </GridView>
+                </ListView.View>
+            </ListView>
+        </Border>
+
+        <Border Grid.Row="2" Style="{StaticResource WindowStatusBar}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="ImportButton"
+                            Style="{StaticResource PrimaryButton}"
+                            Click="ImportButton_Click"
+                            AutomationProperties.Name="{loc:Loc TakeoutImportButton}">
+                        <TextBlock Text="{loc:Loc TakeoutImportButton}" />
+                    </Button>
+                    <Button Style="{StaticResource ChromeButton}"
+                            Margin="8,0,0,0"
+                            IsCancel="True"
+                            AutomationProperties.Name="{loc:Loc GpxMatchClose}">
+                        <TextBlock Text="{loc:Loc GpxMatchClose}" />
+                    </Button>
+                </StackPanel>
+                <TextBlock x:Name="StatusText"
+                           Style="{StaticResource Text.Caption}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center"
+                           AutomationProperties.LiveSetting="Polite"
+                           a11y:LiveRegionBehavior.AnnounceChanges="True" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

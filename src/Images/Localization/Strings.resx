@@ -5040,6 +5040,90 @@ Details written to:
   <data name="AnnotationListTextItemFormat" xml:space="preserve">
     <value>{0}. {1}: {2}</value>
   </data>
+  <data name="ImportInboxImportTakeout" xml:space="preserve">
+    <value>Import Google Takeout</value>
+  </data>
+  <data name="ImportInboxImportTakeoutDialogTitle" xml:space="preserve">
+    <value>Choose the Google Takeout folder</value>
+  </data>
+  <data name="ImportInboxReadingTakeout" xml:space="preserve">
+    <value>Reading the Google Takeout export...</value>
+  </data>
+  <data name="ImportInboxImportingTakeout" xml:space="preserve">
+    <value>Importing Google Takeout details...</value>
+  </data>
+  <data name="TakeoutNothingFound" xml:space="preserve">
+    <value>No Google Photos details files were found in that folder.</value>
+  </data>
+  <data name="TakeoutImportCanceled" xml:space="preserve">
+    <value>Google Takeout import canceled. Nothing was written.</value>
+  </data>
+  <data name="TakeoutUndoneFormat" xml:space="preserve">
+    <value>Put back {0} sidecar{1} the Google Takeout import changed.</value>
+  </data>
+  <data name="TakeoutUndonePartialFormat" xml:space="preserve">
+    <value>Put back {0} sidecar{1} the Google Takeout import changed. {2} couldn't be put back.</value>
+  </data>
+  <data name="TakeoutImportTitle" xml:space="preserve">
+    <value>Import Google Takeout</value>
+  </data>
+  <data name="TakeoutImportSubtitleFormat" xml:space="preserve">
+    <value>From {0}. Dates, places, descriptions and people go in an .xmp sidecar beside each photo. The photos themselves aren't changed, and a value a sidecar already has is kept.</value>
+  </data>
+  <data name="TakeoutColumnPhoto" xml:space="preserve">
+    <value>Photo</value>
+  </data>
+  <data name="TakeoutColumnTaken" xml:space="preserve">
+    <value>Date taken</value>
+  </data>
+  <data name="TakeoutColumnPlace" xml:space="preserve">
+    <value>Place</value>
+  </data>
+  <data name="TakeoutColumnDescription" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="TakeoutColumnNote" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="TakeoutImportButton" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="TakeoutSummaryFormat" xml:space="preserve">
+    <value>Photos ready to import: {0}. Details files with no photo: {1}.</value>
+  </data>
+  <data name="TakeoutNoteReady" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="TakeoutNotePeopleFormat" xml:space="preserve">
+    <value>Ready, with {0}</value>
+  </data>
+  <data name="TakeoutNoteNothing" xml:space="preserve">
+    <value>Nothing to import</value>
+  </data>
+  <data name="TakeoutNotePhotoMissing" xml:space="preserve">
+    <value>No photo found</value>
+  </data>
+  <data name="TakeoutNoteUnreadable" xml:space="preserve">
+    <value>Couldn't read this file</value>
+  </data>
+  <data name="TakeoutNothingWritten" xml:space="preserve">
+    <value>Nothing new to write. Every sidecar already had these details.</value>
+  </data>
+  <data name="TakeoutImportedOne" xml:space="preserve">
+    <value>Imported Google Photos details for 1 photo.</value>
+  </data>
+  <data name="TakeoutImportedManyFormat" xml:space="preserve">
+    <value>Imported Google Photos details for {0} photos.</value>
+  </data>
+  <data name="TakeoutImportFailedFormat" xml:space="preserve">
+    <value>{0} couldn't be written. The log has the details.</value>
+  </data>
+  <data name="TakeoutRecoveryTitle" xml:space="preserve">
+    <value>Google Takeout import</value>
+  </data>
+  <data name="TakeoutRecoveryDetailFormat" xml:space="preserve">
+    <value>Wrote Google Photos details to the sidecar of {0}.</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

@@ -2237,7 +2237,7 @@ public sealed class CatalogService
         var tags = WithPeople(sidecar.Tags, PeopleRegions.FromProfile(image));
 
         var palette = image is null ? null : TryExtractPalette(info.FullName);
-        var exif = WithFileNameDate(WithSidecarLocation(CatalogExifExtractor.Extract(image), sidecar, info.FullName), info.FullName);
+        var exif = WithFileNameDate(WithSidecarDate(WithSidecarLocation(CatalogExifExtractor.Extract(image), sidecar, info.FullName), sidecar), info.FullName);
         var format = Path.GetExtension(info.Name).TrimStart('.').ToUpperInvariant();
         var contentKind = image is null
             ? null
@@ -2269,6 +2269,15 @@ public sealed class CatalogService
             ContentKind = contentKind
         };
     }
+
+    /// <summary>
+    /// A photo with no date of its own is filed under the one its sidecar holds, such as a Google
+    /// Takeout import wrote (V140-191).
+    /// </summary>
+    private static CatalogExifFacts WithSidecarDate(CatalogExifFacts exif, SidecarState sidecar)
+        => exif.CapturedUtc is null && sidecar.Taken is { } taken
+            ? exif with { CapturedUtc = taken.ToUniversalTime() }
+            : exif;
 
     /// <summary>A photo with no EXIF date is filed under a date its name holds (V140-235).</summary>
     private static CatalogExifFacts WithFileNameDate(CatalogExifFacts exif, string path)
@@ -2810,14 +2819,20 @@ public sealed class CatalogService
             {
                 var info = new FileInfo(sidecarPath);
                 var document = BoundedXmlReader.Load(sidecarPath, LoadOptions.None);
+                var fields = XmpFieldEditor.Read(document);
                 return new SidecarState(
                     sidecarPath,
                     ToOffset(info.LastWriteTimeUtc),
                     ReadRating(document),
                     ReadTags(document))
                 {
-                    Location = XmpFieldEditor.Read(document).TryGetValue(MetadataField.Location, out var text) && GpsText.TryParse(text, out var place)
+                    Location = fields.TryGetValue(MetadataField.Location, out var text) && GpsText.TryParse(text, out var place)
                         ? (place.Latitude, place.Longitude)
+                        : null,
+                    Taken = fields.TryGetValue(MetadataField.CaptureDate, out var dateText) && CaptureDateText.TryParse(dateText, out var date)
+                        ? date.Offset is { } offset
+                            ? new DateTimeOffset(date.Local, offset)
+                            : new DateTimeOffset(DateTime.SpecifyKind(date.Local, DateTimeKind.Local))
                         : null
                 };
             }
@@ -3045,5 +3060,7 @@ public sealed class CatalogService
         IReadOnlyList<string> Tags)
     {
         public (double Latitude, double Longitude)? Location { get; init; }
+
+        public DateTimeOffset? Taken { get; init; }
     }
 }
