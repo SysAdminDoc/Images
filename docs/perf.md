@@ -151,3 +151,16 @@ and, for very large TIFFs, a pyramid built a strip at a time in the decode
 host instead of from one decoded copy per level. Thumbnails now use the size hint, reading a JPEG at no less than twice the thumbnail size, the setting measured above.
 
 The band-at-a-time pyramid is in too, behind Settings > Advanced > "Build huge TIFF tiles a band at a time", which is off by default. It runs in the viewer rather than the decode host, because the host runs at low integrity and can't write the user's tile cache, and it reads the TIFF with the Windows decoder, which the viewer already tries first. Each level keeps only the rows its next tiles need and averages every 2 x 2 block into the level below, so the smaller levels are box filtered and look a little softer than the Magick.NET build. A 30,000 x 1,200 TIFF built 865 tiles with the process growing 72 MB, and a 30,000 x 30,000 TIFF (2 GB uncompressed) built 18,623 tiles with it growing 105 MB, where one decoded copy of that picture alone would need about 7 GB. TIFFs Windows can't read, floating point ones and turned ones still take the Magick.NET path.
+
+# RAW Develop Preview Timing
+
+The adjustments window re-renders a RAW from a cached working copy, and every slider move has to come back in under a second. `RawDevelopTimingTests` holds that limit on two 24 MP files: a synthetic DNG it builds itself, and a camera's own file, a Canon EOS M50 C-RAW (6000 x 4000, 14 MB, CC0, from raw.pixls.us). The camera test is skipped unless `canon-eos-m50-craw.cr3` is in `tests\Images.Tests\Fixtures\raw-samples\` or in the folder `IMAGES_RAW_SAMPLES` names. Set `IMAGES_RAW_DEVELOP_TIMINGS` to a file path and each test appends its timings there, with how busy the PC was just before.
+
+Measured 2026-12-24 on this PC, the test process held to 4 cores, five different develop settings after the first render:
+
+| File | First render | Re-render, fastest | Re-render, slowest | PC busy before the run |
+| --- | --- | --- | --- | --- |
+| Synthetic DNG, 24 MP | 1,845 ms | 7.6 ms | 57.2 ms | 14% |
+| Canon EOS M50 C-RAW, 24 MP | 2,030 ms | 4.3 ms | 35.2 ms | 9% |
+
+The first render demosaics the file and is the only slow step. The camera file behaves like the synthetic one, so the 1 s limit has a wide margin on real sensor data.

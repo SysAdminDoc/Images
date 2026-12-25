@@ -528,7 +528,31 @@ public sealed class RawDevelopTimingTests
         using var temp = TestDirectory.Create();
         var raw = Path.Combine(temp.Path, "24mp.dng");
         File.WriteAllBytes(raw, MagickSafeReaderTests.BuildDngWithPreview(previewSize: 16, rawWidth: 6000, rawHeight: 4000));
+
+        AssertRerendersInUnderASecond(raw, "24 MP synthetic DNG");
+    }
+
+    /// <summary>
+    /// The same limit on a camera's own file: a Canon EOS M50 C-RAW, 24 MP in 14 MB. Skipped when
+    /// the sample isn't in the checkout. A re-render uses every core, so the report line says how
+    /// busy the PC was just before.
+    /// </summary>
+    [Fact]
+    [Trait("Category", "Performance")]
+    public void Preview_OfA24MegapixelCameraRaw_RerendersInUnderASecond()
+    {
+        var raw = RawSamples.PathOrSkip("canon24");
+        Assert.InRange(new FileInfo(raw).Length, 1, 15 * 1024 * 1024);
+        using (var sensor = RawDevelopService.ReadDeveloped(raw, RawDevelopPlan.Default))
+            Assert.True((long)sensor!.Width * sensor.Height >= 24_000_000, $"{sensor.Width} x {sensor.Height}");
+
+        AssertRerendersInUnderASecond(raw, "24 MP Canon EOS M50 C-RAW");
+    }
+
+    private static void AssertRerendersInUnderASecond(string raw, string label)
+    {
         RawDevelopService.ClearCache();
+        var load = SystemLoad.Measure(TimeSpan.FromMilliseconds(500));
 
         var clock = Stopwatch.StartNew();
         var first = RawDevelopService.RenderPreview(raw, RawDevelopPlan.Default);
@@ -551,12 +575,34 @@ public sealed class RawDevelopTimingTests
         if (Environment.GetEnvironmentVariable("IMAGES_RAW_DEVELOP_TIMINGS") is { Length: > 0 } report)
         {
             File.AppendAllText(report,
-                $"{DateTimeOffset.Now:O} 24 MP preview {first.PixelWidth}x{first.PixelHeight}: first {firstMs:0} ms, " +
-                $"re-render min {rerenders.Min():0.0} ms, max {rerenders.Max():0.0} ms ({string.Join(", ", rerenders.Select(ms => ms.ToString("0.0")))}){Environment.NewLine}");
+                $"{DateTimeOffset.Now:O} {label} preview {first.PixelWidth}x{first.PixelHeight}: first {firstMs:0} ms, " +
+                $"re-render min {rerenders.Min():0.0} ms, max {rerenders.Max():0.0} ms ({string.Join(", ", rerenders.Select(ms => ms.ToString("0.0")))}), " +
+                $"PC {load:P0} busy on {Environment.ProcessorCount} cores before the run{Environment.NewLine}");
         }
 
         Assert.True(Math.Max(first.PixelWidth, first.PixelHeight) <= RawDevelopService.DefaultPreviewEdge);
-        Assert.True(rerenders.Min() < 1000, $"fastest re-render took {rerenders.Min():0} ms");
+        Assert.True(rerenders.Min() < 1000, $"fastest re-render took {rerenders.Min():0} ms with the PC {load:P0} busy");
+    }
+
+    /// <summary>How busy all cores were over a short while, from the system's own idle time.</summary>
+    private static class SystemLoad
+    {
+        public static double Measure(TimeSpan window)
+        {
+            var before = Read();
+            Thread.Sleep(window);
+            var after = Read();
+            // Kernel time includes idle time.
+            var total = (after.Kernel - before.Kernel) + (after.User - before.User);
+            return total <= 0 ? 0 : Math.Clamp(1 - (double)(after.Idle - before.Idle) / total, 0, 1);
+        }
+
+        private static (long Idle, long Kernel, long User) Read()
+            => GetSystemTimes(out var idle, out var kernel, out var user) ? (idle, kernel, user) : (0, 0, 0);
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+        [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+        private static extern bool GetSystemTimes(out long idleTime, out long kernelTime, out long userTime);
     }
 }
 
@@ -800,7 +846,10 @@ internal static class RawSamples
         ["nikon"] = ("nikon-d2h.nef", "155EDB938F884EA7372CE98D4FF5F965C3E413B43B95BC9923DA6E92082CF914",
             "https://raw.pixls.us/getfile.php/5227/nice/Nikon - D2H - 12bit 12bit compressed (Lossy (type 1)) (3:2).NEF"),
         ["sony"] = ("sony-ilce-7s.arw", "A35EBB2FBEC929DAA5BEB20D1CE5C15A8AAC7B1A7A231455387F3DF8A7442E07",
-            "https://raw.pixls.us/getfile.php/1582/nice/Sony - ILCE-7S - 14bit 14bit compressed (3:2).ARW")
+            "https://raw.pixls.us/getfile.php/1582/nice/Sony - ILCE-7S - 14bit 14bit compressed (3:2).ARW"),
+        // 24 MP in 14 MB, for the timing test.
+        ["canon24"] = ("canon-eos-m50-craw.cr3", "27A88FDAE82516BA136E12C2CC9B934F25DBAAAC24D64AB4E5517F8524463594",
+            "https://raw.pixls.us/getfile.php/4656/nice/Canon - EOS M50 - 3:2.CR3")
     };
 
     public static string Sha256(string maker) => Samples[maker].Sha256;
