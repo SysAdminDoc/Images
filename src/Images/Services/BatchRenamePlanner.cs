@@ -46,13 +46,22 @@ public static class BatchRenamePlanner
                 moving.Add(partner);
         }
 
+        // The sidecars that travel with the photos free their names too.
+        var movingSidecars = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in moving)
+        {
+            movingSidecars.Add(path + ".xmp");
+            if (SidecarCompanionFiles.FindStemSidecar(path) is { } stemSidecar)
+                movingSidecars.Add(stemSidecar);
+        }
+
         var taken = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         HashSet<string> TakenIn(string folder)
         {
             if (!taken.TryGetValue(folder, out var names))
             {
                 names = new HashSet<string>(
-                    Directory.EnumerateFiles(folder).Where(file => !moving.Contains(file)).Select(Path.GetFileName)!,
+                    Directory.EnumerateFiles(folder).Where(file => !moving.Contains(file) && !movingSidecars.Contains(file)).Select(Path.GetFileName)!,
                     StringComparer.OrdinalIgnoreCase);
                 taken[folder] = names;
             }
@@ -83,6 +92,13 @@ public static class BatchRenamePlanner
             names.Add(chosen + extension);
             if (partnerExtension is not null)
                 names.Add(chosen + partnerExtension);
+            if (File.Exists(source + ".xmp"))
+                names.Add(chosen + extension + ".xmp");
+            if (partner is not null && File.Exists(partner + ".xmp"))
+                names.Add(chosen + partnerExtension + ".xmp");
+            if (SidecarCompanionFiles.FindStemSidecar(source) is not null ||
+                partner is not null && SidecarCompanionFiles.FindStemSidecar(partner) is not null)
+                names.Add(chosen + ".xmp");
 
             planned.Add(new BatchRenameRow(
                 source,
@@ -112,8 +128,15 @@ public static class BatchRenamePlanner
         return moves;
     }
 
+    // A sidecar left at a name counts as taken too: moving a photo's sidecar onto it would throw and
+    // roll the whole run back, and a photo renamed beside it would pick up its metadata.
     private static bool IsTaken(HashSet<string> names, string stem, string extension, string? partnerExtension)
-        => names.Contains(stem + extension) || partnerExtension is not null && names.Contains(stem + partnerExtension);
+        => IsTaken(names, stem + extension) ||
+           partnerExtension is not null && IsTaken(names, stem + partnerExtension) ||
+           names.Contains(stem + ".xmp");
+
+    private static bool IsTaken(HashSet<string> names, string fileName)
+        => names.Contains(fileName) || names.Contains(fileName + ".xmp");
 
     // Each photo's RAW or JPEG partner in its folder, both ways round.
     private static Dictionary<string, string> FindPartners(IEnumerable<string> sources)

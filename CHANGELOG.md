@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Batch rename goes around a sidecar left behind at a new name, adding the next free number, instead of failing and rolling every rename back.
 - Moving photos to another drive with Move to or an import that moves the originals no longer reports a move when Windows left the original behind. The original stays put and the move is reported as failed.
 - A GPX track point with a bad latitude or longitude no longer takes the next good point down with it when matching photos to a track.
 - Library folders that moved or got renamed can be pointed at their new place with Locate folder in Search by meaning. Ratings, keywords, faces, text read from photos and search data stay attached with no rescan, and a folder holding different photos is refused with nothing changed. `--catalog-root-relink <old folder> <new folder>` does the same from the command line and exits 2 on a refusal.

@@ -52,6 +52,27 @@ public sealed class BatchRenameTests
         Assert.Empty(renames.UndoHistory);
     }
 
+    // V140-169: a sidecar left behind at a target name is a taken name, so the run goes around it
+    // instead of throwing on the sidecar move and rolling every rename back.
+    [Fact]
+    public void PatternRun_PlansAroundALeftoverSidecar_AndCompletes()
+    {
+        using var temp = TestDirectory.Create();
+        var photo = WriteJpeg(temp.Path, "a.jpg");
+        File.WriteAllText(photo + ".xmp", "<x:xmpmeta>mine</x:xmpmeta>");
+        var leftover = Path.Combine(temp.Path, "trip_001.jpg.xmp");
+        File.WriteAllText(leftover, "<x:xmpmeta>someone else's</x:xmpmeta>");
+        var renames = new RenameService(new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery")));
+
+        var plan = BatchRenamePlanner.Plan([photo], "trip_{counter}", new RenameCounter(1, 3), RenamePattern.ReadFacts);
+
+        Assert.Equal("trip_001 (2).jpg", Assert.Single(plan).NewName);
+        Assert.True(plan[0].Collision);
+        Assert.NotNull(renames.CommitBatch(BatchRenamePlanner.Moves(plan)));
+        Assert.Equal("<x:xmpmeta>mine</x:xmpmeta>", File.ReadAllText(Path.Combine(temp.Path, "trip_001 (2).jpg.xmp")));
+        Assert.Equal("<x:xmpmeta>someone else's</x:xmpmeta>", File.ReadAllText(leftover));
+    }
+
     [Fact]
     public void PatternRun_SwapsTwoNamesThroughATemporaryName()
     {
