@@ -55,7 +55,8 @@ The tests read the installer script; they don't run it. Before publishing, insta
 
 1. Tick the "Open with" task on a clean PC, then make Images the default for one file of each type in Settings > Default Apps. Explorer's Type column should name each format, and each should have its own icon: JPEG, PNG, GIF, WebP, HEIC, AVIF, JPEG XL, TIFF, RAW, Photoshop, SVG, comic archives and documents.
 2. Install v0.2.32 with the same task ticked, make Images the default for `.jpg` and `.png`, then upgrade. Both files should still open in Images without Windows asking, and "Open with" should list Images once. They keep the plain "Image" type until the user picks Images as the default again, because Windows stores the choice as `Images.File` and setup can't rewrite it.
-3. Uninstall and confirm the keys are gone. These should all print nothing:
+3. Upgrade from v0.2.32 again and cancel at the "programs in use" page with Images open. The old version should still start. Then upgrade with an Explorer window showing PSD thumbnails and the "Explorer" task ticked, restart, and check that `Images.ThumbnailProvider.dll` is in the install folder and the thumbnails still draw.
+4. Uninstall and confirm the keys are gone. These should all print nothing:
 
 ```powershell
 Get-ChildItem HKLM:\Software\Classes -Name | Where-Object { $_ -like 'Images.*' }

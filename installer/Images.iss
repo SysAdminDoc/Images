@@ -153,6 +153,8 @@ Name: "explorerthumbnails"; Description: "Show Images thumbnails in Explorer for
 Source: "..\publish\*"; DestDir: "{app}"; Excludes: "Images.ThumbnailProvider.dll,\portable.txt,\Data"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Explorer's thumbnail surrogate can hold the handler open, so when it's in use an upgrade replaces
 ; it, and an uninstall removes it, at the next restart.
+; An upgrade installs over the old version, so a file a release stops shipping stays behind until
+; it gets an [InstallDelete] entry.
 Source: "..\publish\Images.ThumbnailProvider.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete
 Source: "Install-OcrCapability.ps1"; DestDir: "{tmp}"; Flags: deleteafterinstall
 
@@ -410,13 +412,20 @@ begin
   Result := True;
 end;
 
-function PrepareToInstall(var NeedsRestart: Boolean): String;
+// Runs at ssInstall, once Setup is past its files-in-use page and about to copy, so canceling
+// before then leaves the old version working. An upgrade into the same folder installs over it:
+// Setup replaces each file, adds to the same uninstall log, and swaps an in-use thumbnail handler
+// at the next restart. Running the old uninstaller first would queue that handler for deletion at
+// restart, at the path the new one lands on. Only a copy in another folder is uninstalled.
+procedure RemoveOldCopies;
+var
+  PreviousDir: String;
 begin
-  Result := '';
-  if not RunMachineUninstallerFromKey(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{C6B0A2A4-4F3E-4F6B-8F9A-1A2B3C4D5E6F}_is1') then
+  if RegQueryStringValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{C6B0A2A4-4F3E-4F6B-8F9A-1A2B3C4D5E6F}_is1', 'Inno Setup: App Path', PreviousDir) and
+     (CompareText(RemoveBackslashUnlessRoot(PreviousDir), RemoveBackslashUnlessRoot(ExpandConstant('{app}'))) <> 0) then
   begin
-    Result := 'Could not uninstall the existing machine-wide Images installation.';
-    Exit;
+    if not RunMachineUninstallerFromKey(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{C6B0A2A4-4F3E-4F6B-8F9A-1A2B3C4D5E6F}_is1') then
+      Log('The earlier copy in ' + PreviousDir + ' stays; its uninstaller did not finish.');
   end;
 
   RemovePerUserInstallShadow;
@@ -523,6 +532,11 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if CurStep = ssInstall then
+  begin
+    RemoveOldCopies;
+  end;
+
   if CurStep = ssPostInstall then
   begin
     InstallOcrCapability;

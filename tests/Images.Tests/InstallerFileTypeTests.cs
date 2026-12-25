@@ -132,6 +132,20 @@ public sealed class InstallerFileTypeTests
     }
 
     [Fact]
+    public void Upgrade_InstallsOverTheOldVersion_AndRemovesNothingBeforeTheFilesInUsePage()
+    {
+        // Setup calls PrepareToInstall before its files-in-use page, where the user can still cancel.
+        Assert.DoesNotMatch(@"(?m)^function PrepareToInstall\b", Script.Text);
+        var step = Script.Routine("CurStepChanged");
+        Assert.Matches(@"CurStep = ssInstall then\s+begin\s+RemoveOldCopies;", step);
+
+        // The old uninstaller runs only for a copy in another folder; in the same folder it would
+        // queue the in-use thumbnail handler for deletion where the new one lands.
+        var remove = Script.Routine("RemoveOldCopies");
+        Assert.Matches(@"CompareText\(RemoveBackslashUnlessRoot\(PreviousDir\), RemoveBackslashUnlessRoot\(ExpandConstant\('\{app\}'\)\)\) <> 0\) then\s+begin\s+if not RunMachineUninstallerFromKey", remove);
+    }
+
+    [Fact]
     public void Upgrade_CarriesAssociationsOverForEveryType()
     {
         var progIdCheck = Script.Routine("IsImagesProgId");
