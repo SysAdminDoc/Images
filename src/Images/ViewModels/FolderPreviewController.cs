@@ -148,6 +148,29 @@ public sealed class FolderPreviewController : IDisposable
         });
     }
 
+    /// <summary>
+    /// Brings a tile in line with the picture's saved edits. <paramref name="edited"/> is the open
+    /// picture as shown with them, which becomes the tile. Null means the edits are gone, and the
+    /// tile goes back to the thumbnail of the file as it is.
+    /// </summary>
+    public void UseEditedPicture(string path, BitmapSource? edited)
+    {
+        if (_isDisposed() || edited is { IsFrozen: false } || FindItem(path) is null) return;
+
+        _ = BackgroundTaskTracker.Queue("folder-preview-edited-picture", () =>
+        {
+            var thumbnail = edited is null ? _loadThumbnail(path, CancellationToken.None) : _storeThumbnail(path, edited);
+            if (thumbnail is null) return;
+
+            _ = _uiDispatcher.InvokeAsync(() =>
+            {
+                if (_isDisposed() || FindItem(path) is not { } item) return;
+                ForgetThumbnailFailure(item);
+                item.Thumbnail = thumbnail;
+            });
+        });
+    }
+
     private FolderPreviewItem? FindItem(string path)
         => _byPath.GetValueOrDefault(path);
 

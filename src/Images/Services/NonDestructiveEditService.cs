@@ -79,6 +79,43 @@ public sealed class NonDestructiveEditService
         return ToSnapshot(document, sidecarPath, normalizedPath);
     }
 
+    /// <summary>
+    /// A short token for the enabled edits a picture is shown with, or "" when it has none. A
+    /// thumbnail is keyed on it, so an edited picture never shares one with its plain file, and the
+    /// plain one is there again the moment the edits are gone.
+    /// </summary>
+    public static string DisplayToken(string imagePath)
+    {
+        try
+        {
+            var normalizedPath = NormalizeImagePath(imagePath, requireExistingImage: false);
+            // Most pictures have no sidecar, and they cost two file checks here.
+            if (!SidecarPaths(normalizedPath).Any(File.Exists))
+                return "";
+
+            var operations = ToSnapshot(LoadDocumentOrDefault(normalizedPath), "", normalizedPath).Operations
+                .Where(operation => operation.Enabled)
+                .ToList();
+            if (operations.Count == 0)
+                return "";
+
+            var text = new StringBuilder();
+            foreach (var operation in operations)
+            {
+                text.Append(NormalizeKind(operation.Kind)).Append('\n');
+                foreach (var parameter in operation.Parameters.OrderBy(parameter => parameter.Key, StringComparer.OrdinalIgnoreCase))
+                    text.Append(parameter.Key.ToLowerInvariant()).Append('=').Append(parameter.Value).Append('\n');
+            }
+
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16].ToLowerInvariant();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or NotSupportedException or JsonException or System.Xml.XmlException)
+        {
+            Log.LogDebug(ex, "Could not read the edits of {Path} for its thumbnail", imagePath);
+            return "";
+        }
+    }
+
     public bool HasEnabledOperations(string imagePath, string? virtualCopyId = null)
     {
         var snapshot = LoadSnapshot(imagePath);

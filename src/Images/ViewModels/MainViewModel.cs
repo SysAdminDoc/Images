@@ -5640,6 +5640,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         RefreshFolderPreview();
         if (loaded && PageIndex == 0 && result is { TilePyramid: null, Image: BitmapSource openedPage })
             _folderPreview.UseOpenedPage(path, openedPage);
+        if (loaded)
+            ShowEditsOnTile(path, diskState.EditOperations.Count > 0);
         if (!HasDisplayImage)
         {
             ClearPhotoMetadata();
@@ -7364,7 +7366,27 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void ShowEdits(string? imagePath)
     {
         if (imagePath is not null && string.Equals(imagePath, CurrentPath, StringComparison.OrdinalIgnoreCase))
+        {
+            _editsChangedPath = imagePath;
             _ = ReloadCurrentPreservingViewStateAsync(resetPreload: false);
+        }
+    }
+
+    // The picture whose saved edits just changed. Its tile follows once it has loaded again.
+    private string? _editsChangedPath;
+
+    /// <summary>
+    /// A picture's tile shows it the way the viewer does. With saved edits that is the open picture,
+    /// which becomes the tile; once the edits are gone the tile goes back to the file's thumbnail.
+    /// </summary>
+    private void ShowEditsOnTile(string path, bool hasEdits)
+    {
+        var editsChanged = string.Equals(_editsChangedPath, path, StringComparison.OrdinalIgnoreCase);
+        _editsChangedPath = null;
+        if (hasEdits && PageIndex == 0 && CurrentTilePyramid is null && _rawImage is BitmapSource { IsFrozen: true } edited)
+            _folderPreview.UseEditedPicture(path, edited);
+        else if (editsChanged)
+            _folderPreview.UseEditedPicture(path, null);
     }
 
     private void OpenEffects()

@@ -213,6 +213,41 @@ public sealed class FolderPreviewControllerTests
     }
 
     [Fact]
+    public void UseEditedPicture_PutsTheEditedPictureOnItsTile_AndTheFilesOwnThumbnailOnceTheEditsAreGone()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            string[] files = [temp.WriteFile("a.jpg", "a"), temp.WriteFile("b.jpg", "b")];
+            var plain = CreateThumbnail();
+            var withEdits = CreateThumbnail();
+            BitmapSource? stored = null;
+            using var controller = new FolderPreviewController(
+                Dispatcher.CurrentDispatcher,
+                isDisposed: () => false,
+                loadThumbnail: (_, _) => plain,
+                storeThumbnail: (_, picture) =>
+                {
+                    Volatile.Write(ref stored, picture);
+                    return withEdits;
+                });
+            controller.Refresh(files, currentIndex: 0);
+            PumpUntil(() => controller.Items.All(item => item.HasThumbnail));
+            var opened = (BitmapSource)CreateThumbnail();
+
+            controller.UseEditedPicture(files[0], opened);
+            PumpUntil(() => ReferenceEquals(controller.Items[0].Thumbnail, withEdits));
+
+            Assert.Same(opened, Volatile.Read(ref stored));
+            Assert.Same(plain, controller.Items[1].Thumbnail);
+
+            controller.UseEditedPicture(files[0], null);
+            PumpUntil(() => ReferenceEquals(controller.Items[0].Thumbnail, plain));
+            Assert.Same(plain, controller.Items[0].Thumbnail);
+        });
+    }
+
+    [Fact]
     public void Refresh_WhenAFileCannotBeDecoded_MarksTheTileOnceAndClearsItAfterARetry()
     {
         RunOnSta(() =>

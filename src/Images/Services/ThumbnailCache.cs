@@ -127,11 +127,18 @@ public sealed class ThumbnailCache
     /// <see cref="GenerateAndCache"/> for that.
     /// </summary>
     public string GetCachePath(string sourcePath, long mtimeTicks, long sizeBytes)
+        => GetCachePath(sourcePath, mtimeTicks, sizeBytes, NonDestructiveEditService.DisplayToken(sourcePath));
+
+    /// <summary>
+    /// <paramref name="editToken"/> is "" for the thumbnail of the file as it is, and the token of
+    /// its saved edits for the thumbnail that shows them.
+    /// </summary>
+    private string GetCachePath(string sourcePath, long mtimeTicks, long sizeBytes, string editToken)
     {
         if (!_isAvailable)
             throw new InvalidOperationException("Thumbnail cache storage is not available.");
 
-        var key = ComputeKey(sourcePath, mtimeTicks, sizeBytes);
+        var key = ComputeKey(sourcePath, mtimeTicks, sizeBytes, editToken);
         var partition = key[..2];
         var dir = Path.Combine(_root, partition);
         Directory.CreateDirectory(dir);
@@ -150,6 +157,8 @@ public sealed class ThumbnailCache
             var fi = new FileInfo(sourcePath);
             if (!fi.Exists) return null;
             var cachePath = GetCachePath(sourcePath, fi.LastWriteTimeUtc.Ticks, fi.Length);
+            if (!File.Exists(cachePath))
+                cachePath = GetCachePath(sourcePath, fi.LastWriteTimeUtc.Ticks, fi.Length, editToken: "");
             return File.Exists(cachePath) ? File.ReadAllBytes(cachePath) : null;
         }
         catch (IOException ex)
@@ -163,7 +172,8 @@ public sealed class ThumbnailCache
     /// Decode <paramref name="sourcePath"/> via Magick.NET, resize to the cache thumb size with
     /// aspect ratio preserved (longest edge = <see cref="_thumbSize"/>), re-encode as WebP, write
     /// to the cache path. Returns the cache path on success, null on any failure. Documents and
-    /// archives are never decoded here; see <see cref="StoreRendered"/>.
+    /// archives are never decoded here; see <see cref="StoreRendered"/>. This is always the file as
+    /// it is: a thumbnail that shows saved edits comes from <see cref="StoreRendered"/> too.
     /// </summary>
     public string? GenerateAndCache(string sourcePath, CancellationToken ct = default)
     {
@@ -175,7 +185,7 @@ public sealed class ThumbnailCache
             ct.ThrowIfCancellationRequested();
             var fi = new FileInfo(sourcePath);
             if (!fi.Exists) return null;
-            cachePath = GetCachePath(sourcePath, fi.LastWriteTimeUtc.Ticks, fi.Length);
+            cachePath = GetCachePath(sourcePath, fi.LastWriteTimeUtc.Ticks, fi.Length, editToken: "");
             if (File.Exists(cachePath)) return cachePath;
             if (_failedKeys.ContainsKey(cachePath)) return null;
             if (BackgroundDecodePolicy.GetHeldType(sourcePath) is not null) return null;
@@ -204,8 +214,10 @@ public sealed class ThumbnailCache
     }
 
     /// <summary>
-    /// Caches the page someone just opened as the thumbnail of <paramref name="sourcePath"/>, so a
-    /// document gets one without being rendered a second time. Returns null on any failure.
+    /// Caches the picture someone just opened as the thumbnail of <paramref name="sourcePath"/>. A
+    /// document gets one that way without being rendered a second time, and a picture with saved
+    /// edits gets one that shows them, kept apart from the thumbnail of the file as it is. Returns
+    /// null on any failure.
     /// </summary>
     public ImageSource? StoreRendered(string sourcePath, BitmapSource rendered)
     {
@@ -429,7 +441,11 @@ public sealed class ThumbnailCache
 
             var cachePath = GetCachePath(sourcePath, fi.LastWriteTimeUtc.Ticks, fi.Length);
             if (!File.Exists(cachePath))
+            {
+                // Edits are drawn when the picture is opened, and its thumbnail is stored then.
+                // Until that has happened the tile shows the file as it is.
                 cachePath = GenerateAndCache(sourcePath, ct);
+            }
 
             ct.ThrowIfCancellationRequested();
             if (cachePath is null || !File.Exists(cachePath)) return null;
@@ -815,11 +831,12 @@ public sealed class ThumbnailCache
         }
     }
 
-    private static string ComputeKey(string sourcePath, long mtimeTicks, long sizeBytes)
+    private static string ComputeKey(string sourcePath, long mtimeTicks, long sizeBytes, string editToken)
     {
         // Up to 0.2.32 a turned photo was cached the way it's stored, and up to 0.2.33 transparency
-        // was stored lossy, so older entries don't count.
-        var raw = sourcePath.ToLowerInvariant() + "|" + mtimeTicks + "|" + sizeBytes + "|upright|exact-alpha";
+        // was stored lossy, so older entries don't count. A picture without edits keeps the key it had.
+        var raw = sourcePath.ToLowerInvariant() + "|" + mtimeTicks + "|" + sizeBytes + "|upright|exact-alpha"
+            + (editToken.Length == 0 ? "" : "|edits:" + editToken);
         var bytes = Encoding.UTF8.GetBytes(raw);
         var hash = SHA1.HashData(bytes);
         return Convert.ToHexString(hash).ToLowerInvariant();

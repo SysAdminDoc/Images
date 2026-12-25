@@ -90,6 +90,60 @@ public sealed class ThumbnailCacheTests
     }
 
     [Fact]
+    public void APictureWithSavedEdits_GetsAThumbnailThatShowsThem_AndThePlainOneBackOnceTheyAreGone()
+    {
+        using var temp = TestDirectory.Create();
+        CodecRuntime.Configure();
+        var source = Path.Combine(temp.Path, "halves.png");
+        using (var canvas = new MagickImage(MagickColors.Red, 64, 32))
+        using (var right = new MagickImage(MagickColors.Blue, 32, 32))
+        {
+            canvas.Composite(right, 32, 0, CompositeOperator.Copy);
+            canvas.Write(source, MagickFormat.Png);
+        }
+
+        var info = new FileInfo(source);
+        var decodes = 0;
+        var cache = new ThumbnailCache(Path.Combine(temp.Path, "thumbs"), path =>
+        {
+            decodes++;
+            return MagickSafeReader.Read(path);
+        });
+        var cancel = TestContext.Current.CancellationToken;
+
+        // A picture without edits keeps the name earlier versions cached it under.
+        var plainName = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(
+            $"{source.ToLowerInvariant()}|{info.LastWriteTimeUtc.Ticks}|{info.Length}|upright|exact-alpha"))).ToLowerInvariant();
+        Assert.Equal(plainName, Path.GetFileNameWithoutExtension(cache.GetCachePath(source, info.LastWriteTimeUtc.Ticks, info.Length)));
+        Assert.Equal("red", LeftHalfOf(cache.GetOrCreateImageSource(source, cancel)));
+
+        var edits = new NonDestructiveEditService();
+        Assert.True(edits.AppendOperation(source, "flip-horizontal").Success);
+
+        // Edits are drawn when the picture is opened. Until then its tile shows the file.
+        Assert.Equal("red", LeftHalfOf(cache.GetOrCreateImageSource(source, cancel)));
+        var opened = ImageExportService.RenderPreview(
+            Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(ImageLoader.Load(source).Image),
+            NonDestructiveEditService.GetOperations(edits.LoadSnapshot(source)));
+        Assert.Equal("blue", LeftHalfOf(cache.StoreRendered(source, opened)));
+        Assert.Equal("blue", LeftHalfOf(cache.GetOrCreateImageSource(source, cancel)));
+
+        Assert.True(edits.ClearMasterOperations(source).Success);
+
+        Assert.Equal("red", LeftHalfOf(cache.GetOrCreateImageSource(source, cancel)));
+        Assert.Equal(1, decodes);
+    }
+
+    private static string LeftHalfOf(System.Windows.Media.ImageSource? thumbnail)
+    {
+        var bitmap = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(thumbnail);
+        var converted = new System.Windows.Media.Imaging.FormatConvertedBitmap(bitmap, System.Windows.Media.PixelFormats.Bgra32, null, 0);
+        var pixel = new byte[4];
+        converted.CopyPixels(new System.Windows.Int32Rect(bitmap.PixelWidth / 4, bitmap.PixelHeight / 2, 1, 1), pixel, 4, 0);
+        return pixel[2] > 200 && pixel[0] < 60 ? "red" : pixel[0] > 200 && pixel[2] < 60 ? "blue" : $"{pixel[2]},{pixel[1]},{pixel[0]}";
+    }
+
+    [Fact]
     public void GetOrCreateImageSource_SoftTransparency_KeepsItsAlpha()
     {
         using var temp = TestDirectory.Create();

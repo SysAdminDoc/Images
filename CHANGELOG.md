@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Gallery and filmstrip thumbnails show a picture's saved edits and RAW develop settings. The thumbnail changes as soon as an edit is saved and goes back to the plain one when the edit is removed. Pictures without edits keep the thumbnails they already had.
 - The Batch processor can run a C# script as a step. Pick "C# script" in the operation list and name a script you've turned on in Settings. It gets the picture as the steps above it left it and hands its result to the steps below, with the same time and memory limits and the same offline sandbox as in a macro. Preview and dry runs never run it.
 - A fax TIFF that stores different resolutions across and down keeps one shape at every zoom. It used to change proportions as zoom crossed fit, and the loupe and overlays sat off the picture past fit.
 - A very large picture shown from zoom tiles takes the mouse over the whole picture. On a wide panorama the wheel and drag used to work only in a square in the middle, which also swallowed clicks above and below the picture.
