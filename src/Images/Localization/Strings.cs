@@ -1419,6 +1419,7 @@ public static class Strings
     public static string MainToastDeletedCloudFile => Get(nameof(MainToastDeletedCloudFile));
     public static string MainPreviewTileOnlineOnlyName => Get(nameof(MainPreviewTileOnlineOnlyName));
     public static string MainPreviewTileOnlineOnlyStatus => Get(nameof(MainPreviewTileOnlineOnlyStatus));
+    public static string RecentFolderUnavailableFormat => Get(nameof(RecentFolderUnavailableFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

@@ -845,18 +845,63 @@ public sealed class MainViewModelStateTests
             var settings = CreateSettings(temp);
             settings.TouchRecentFolder(staleFolder);
             using var viewModel = new MainViewModel(settings);
-            Assert.Contains(staleFolder, viewModel.RecentFolders);
+            Assert.Contains(staleFolder, viewModel.RecentFolders.Select(entry => entry.Folder));
             Directory.Delete(staleFolder);
 
+            // The folder is looked for on a worker thread now, so the answer arrives a moment later.
             viewModel.OpenRecentFolderCommand.Execute(staleFolder);
+            PumpUntil(() => viewModel.HasSecondaryStatus);
 
             Assert.True(viewModel.HasSecondaryStatus);
             Assert.Equal("Recent folder removed", viewModel.SecondaryStatusTitle);
             Assert.Contains("folder no longer exists", viewModel.SecondaryStatusDetail);
             Assert.Equal(MainViewModel.SecondaryStatusToneKind.Warning, viewModel.SecondaryStatusTone);
-            Assert.DoesNotContain(staleFolder, viewModel.RecentFolders);
+            Assert.DoesNotContain(staleFolder, viewModel.RecentFolders.Select(entry => entry.Folder));
             Assert.Equal("Folder no longer exists", viewModel.ToastMessage);
         });
+    }
+
+    // V140-213: asking a share that is switched off whether a folder exists can take many seconds.
+    // The list has to show without waiting for the answer, and the folder keeps its place, marked.
+    [Fact]
+    public void RecentFolders_NeverWaitOnAFolderThatDoesNotAnswer_AndKeepItMarked()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var photos = Directory.CreateDirectory(Path.Combine(temp.Path, "photos")).FullName;
+            var first = WritePng(photos, "a.png");
+            var share = Directory.CreateDirectory(Path.Combine(temp.Path, "share")).FullName;
+            var settings = CreateSettings(temp);
+            settings.TouchRecentFolder(share);
+            using var answer = new ManualResetEventSlim();
+            bool Exists(string folder)
+            {
+                if (!string.Equals(folder, share, StringComparison.OrdinalIgnoreCase))
+                    return Directory.Exists(folder);
+                answer.Wait(TimeSpan.FromSeconds(30));
+                return false;
+            }
+
+            using var viewModel = new MainViewModel(settings, null, null, null, null, null, null, null, null, folderExists: Exists);
+            viewModel.OpenFile(first);
+            PumpUntil(() => !viewModel.IsOperationBusy && viewModel.HasImage, timeoutSeconds: 15);
+
+            // The share still hasn't answered. The picture is open and the folder is listed.
+            Assert.False(answer.IsSet);
+            Assert.True(viewModel.HasImage);
+            Assert.Contains(viewModel.RecentFolders, entry => IsFolder(entry, share) && entry.IsAvailable);
+
+            answer.Set();
+            PumpUntil(() => viewModel.RecentFolders.Any(entry => IsFolder(entry, share) && !entry.IsAvailable), timeoutSeconds: 15);
+
+            var marked = Assert.Single(viewModel.RecentFolders, entry => IsFolder(entry, share));
+            Assert.False(marked.IsAvailable);
+            Assert.Contains("not available right now", marked.Description);
+        });
+
+        static bool IsFolder(RecentFolderEntry entry, string folder)
+            => string.Equals(entry.Folder, folder, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -870,6 +915,7 @@ public sealed class MainViewModelStateTests
             using var viewModel = CreateViewModelWithFastPreview(temp);
 
             viewModel.OpenRecentFolderCommand.Execute(emptyFolder);
+            PumpUntil(() => viewModel.HasSecondaryStatus);
 
             Assert.True(viewModel.HasSecondaryStatus);
             Assert.Equal("No supported images in this folder", viewModel.SecondaryStatusTitle);

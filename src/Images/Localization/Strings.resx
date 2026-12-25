@@ -4362,6 +4362,9 @@ Details written to:
   <data name="MainPreviewTileOnlineOnlyStatus" xml:space="preserve">
     <value>Online only, preview appears after you open it</value>
   </data>
+  <data name="RecentFolderUnavailableFormat" xml:space="preserve">
+    <value>{0} (not available right now)</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

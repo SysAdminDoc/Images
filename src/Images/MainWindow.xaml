@@ -1274,18 +1274,26 @@
                             <ItemsControl ItemsSource="{Binding RecentFolders}" MaxHeight="120">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Style="{StaticResource ChromeButton}"
-                                                Command="{Binding DataContext.OpenRecentFolderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                CommandParameter="{Binding}"
+                                        <Button Command="{Binding DataContext.OpenRecentFolderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding Folder}"
                                                 Padding="8,4"
                                                 Margin="0,0,0,2"
                                                 HorizontalAlignment="Stretch"
                                                 HorizontalContentAlignment="Left"
-                                                AutomationProperties.Name="{Binding}">
-                                            <TextBlock Text="{Binding Converter={StaticResource PathToFileNameConverter}}"
+                                                AutomationProperties.Name="{Binding Description}">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource ChromeButton}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsAvailable}" Value="False">
+                                                            <Setter Property="Opacity" Value="0.55" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                            <TextBlock Text="{Binding Folder, Converter={StaticResource PathToFileNameConverter}}"
                                                        Style="{StaticResource Text.Caption}"
                                                        TextTrimming="CharacterEllipsis"
-                                                       ToolTip="{Binding}" />
+                                                       ToolTip="{Binding Description}" />
                                         </Button>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -4348,9 +4356,9 @@
                                             Padding="13,10"
                                             Margin="0,0,0,8"
                                             Command="{Binding DataContext.OpenRecentFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                            CommandParameter="{Binding}"
-                                            ToolTip="{Binding}"
-                                            AutomationProperties.Name="{Binding}">
+                                            CommandParameter="{Binding Folder}"
+                                            ToolTip="{Binding Description}"
+                                            AutomationProperties.Name="{Binding Description}">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto" />
@@ -4363,12 +4371,12 @@
                                                        VerticalAlignment="Center"
                                                        Margin="0,0,10,0" />
                                             <StackPanel Grid.Column="1">
-                                                <TextBlock Text="{Binding Converter={x:Static vm:PathToFileNameConverter.Instance}, Mode=OneWay}"
+                                                <TextBlock Text="{Binding Folder, Converter={x:Static vm:PathToFileNameConverter.Instance}, Mode=OneWay}"
                                                            FontSize="13.5"
                                                            FontWeight="SemiBold"
                                                            TextTrimming="CharacterEllipsis"
                                                            Foreground="{DynamicResource TextBrush}" />
-                                                <TextBlock Text="{Binding Converter={x:Static vm:PathToParentConverter.Instance}, Mode=OneWay}"
+                                                <TextBlock Text="{Binding Folder, Converter={x:Static vm:PathToParentConverter.Instance}, Mode=OneWay}"
                                                            FontSize="13"
                                                            Margin="0,2,0,0"
                                                            TextTrimming="CharacterEllipsis"

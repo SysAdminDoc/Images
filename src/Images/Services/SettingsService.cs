@@ -475,6 +475,26 @@ public sealed class SettingsService
         }
     }
 
+    /// <summary>Drops a folder the user tried to open and that is gone for good.</summary>
+    public void RemoveRecentFolder(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return;
+        if (!_isAvailable) return;
+
+        try
+        {
+            using var conn = Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "DELETE FROM recent_folders WHERE lower(path) = lower($p);";
+            cmd.Parameters.AddWithValue("$p", path);
+            cmd.ExecuteNonQuery();
+        }
+        catch (Exception ex) when (IsRecoverableStorageFailure(ex))
+        {
+            _log.LogWarning(ex, "RemoveRecentFolder failed");
+        }
+    }
+
     public IReadOnlyList<string> GetRecentFolders(int max = 10)
     {
         var result = new List<string>();
@@ -491,9 +511,10 @@ public sealed class SettingsService
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
-                var path = reader.GetString(0);
-                // Skip folders that no longer exist — users rearrange drives, USB sticks come and go.
-                if (Directory.Exists(path)) result.Add(path);
+                // The stored list as it is. Asking the disk whether each folder is still there
+                // can take seconds on a share that is asleep, so the caller does that off the UI
+                // thread and marks the ones that don't answer.
+                result.Add(reader.GetString(0));
             }
         }
         catch (Exception ex) when (IsRecoverableStorageFailure(ex))

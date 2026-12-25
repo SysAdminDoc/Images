@@ -39,6 +39,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly JpegTranRuntimeStatus? _jpegTranRuntime;
     private readonly JpegTranProcessRunner? _jpegTranProcessRunner;
     private readonly Func<string, string?> _pickFolder;
+    private readonly Func<string, bool> _folderExists;
     private readonly Func<string, WallpaperLayout, string> _setWallpaper;
     private readonly Action<BitmapSource> _copyImageToClipboard;
     private readonly Action<BitmapSource, string> _copyImageAndPathToClipboard;
@@ -108,9 +109,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Action<BitmapSource, string>? printDefault = null,
         Func<string?>? pickCompareFile = null,
         Action<IReadOnlyList<string>>? showContactSheet = null,
-        Action<string?, Func<string, IReadOnlyList<string>, Task>>? showSmartCollections = null)
+        Action<string?, Func<string, IReadOnlyList<string>, Task>>? showSmartCollections = null,
+        Func<string, bool>? folderExists = null)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        _folderExists = folderExists ?? Directory.Exists;
         _rename = new RenameService(_recoveryCenter);
         _commandShortcuts = new CommandShortcutService(_settings);
         _plugins = new PluginService(_settings);
@@ -377,7 +380,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OpenContactSheetCommand = new RelayCommand(OpenContactSheet, () => CanOpenContactSheet);
         ExportSlideshowPlayerCommand = new RelayCommand(OpenSlideshowExport, () => CanOpenContactSheet);
         OpenEditStackCommand = new RelayCommand(OpenEditStack, () => HasImage);
-        OpenRecentFolderCommand = new RelayCommand(p => OpenRecentFolder(p as string), p => p is string);
+        OpenRecentFolderCommand = new AsyncRelayCommand(p => OpenRecentFolderAsync(p as string), p => p is string);
         OpenRecentArchiveCommand = new AsyncRelayCommand(
             p => OpenRecentArchiveAsync(p as ArchiveReadPositionService.ArchiveReadHistoryItem),
             p => p is ArchiveReadPositionService.ArchiveReadHistoryItem && !IsOperationBusy);
@@ -3024,16 +3027,75 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     // -------------------- Recent folders (V20-02 UI consumer) --------------------
 
-    // Mirror of SettingsService.GetRecentFolders() suitable for ItemsControl binding. Refreshed
-    // on construction + after every OpenFile. Stays a string collection; folder basename is
-    // resolved at render time via PathToFileNameConverter.
-    public ObservableCollection<string> RecentFolders { get; } = new();
+    // Mirror of SettingsService.GetRecentFolders() for ItemsControl binding. Refreshed on
+    // construction and after every OpenFile. A folder that doesn't answer keeps its place in the
+    // list, marked unavailable.
+    public ObservableCollection<RecentFolderEntry> RecentFolders { get; } = new();
+
+    private readonly Dictionary<string, bool> _recentFolderAnswers = new(StringComparer.OrdinalIgnoreCase);
+    private bool _recentFolderCheckRunning;
+    private bool _recentFolderCheckOwed;
 
     private void RefreshRecentFolders()
     {
-        var fresh = _settings.GetRecentFolders();
+        var stored = _settings.GetRecentFolders();
         RecentFolders.Clear();
-        foreach (var f in fresh) RecentFolders.Add(f);
+        foreach (var folder in stored)
+            RecentFolders.Add(new RecentFolderEntry(folder) { IsAvailable = _recentFolderAnswers.GetValueOrDefault(folder, true) });
+        _ = CheckRecentFoldersAsync();
+    }
+
+    // Asking whether a folder exists can take many seconds on a share that is switched off, once
+    // per folder. So the list shows straight away, and each folder is asked on a worker thread,
+    // one at a time, and marked when its answer comes back.
+    private async Task CheckRecentFoldersAsync()
+    {
+        if (_recentFolderCheckRunning)
+        {
+            _recentFolderCheckOwed = true;
+            return;
+        }
+
+        _recentFolderCheckRunning = true;
+        try
+        {
+            do
+            {
+                _recentFolderCheckOwed = false;
+                foreach (var folder in RecentFolders.Select(entry => entry.Folder).ToArray())
+                {
+                    var answers = await Task.Run(() => FolderAnswers(folder));
+                    MarkRecentFolder(folder, answers);
+                }
+            }
+            while (_recentFolderCheckOwed);
+        }
+        finally
+        {
+            _recentFolderCheckRunning = false;
+        }
+    }
+
+    private bool FolderAnswers(string folder)
+    {
+        try
+        {
+            return _folderExists(folder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
+        {
+            return false;
+        }
+    }
+
+    private void MarkRecentFolder(string folder, bool available)
+    {
+        _recentFolderAnswers[folder] = available;
+        foreach (var entry in RecentFolders)
+        {
+            if (string.Equals(entry.Folder, folder, StringComparison.OrdinalIgnoreCase))
+                entry.IsAvailable = available;
+        }
     }
 
     public ObservableCollection<string> RecentTransferFolders { get; } = new();
@@ -4892,28 +4954,31 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     // V20-02 UI consumer: open the first supported image in <folder>. Click handler for the
-    // side-panel "Recent folders" cards. EnumerateFiles avoids materializing a full list when
-    // the folder is huge (medium-DAM scenario — we only need the first match).
-    private void OpenRecentFolder(string? folder)
+    // "Recent folders" list. The folder is asked for on a worker thread, because a share that is
+    // asleep can take seconds to say whether it's there.
+    private async Task OpenRecentFolderAsync(string? folder)
     {
         if (string.IsNullOrWhiteSpace(folder)) return;
-        if (!Directory.Exists(folder))
-        {
-            ShowSecondaryStatus(
-                Strings.MainSecondaryRecentFolderRemoved,
-                Strings.MainSecondaryRecentFolderRemovedDetail,
-                SecondaryStatusToneKind.Warning,
-                "\uE8B7");
-            Toast(Strings.MainToastFolderNoLongerExists);
-            RefreshRecentFolders(); // GetRecentFolders filters missing folders — re-pull.
-            return;
-        }
 
-        try
+        var (state, first) = await Task.Run(() => ProbeRecentFolder(folder));
+        switch (state)
         {
-            var first = DirectoryNavigator.FirstSupportedImageInFolder(folder);
-            if (first is null)
-            {
+            case RecentFolderState.Gone:
+                ShowSecondaryStatus(
+                    Strings.MainSecondaryRecentFolderRemoved,
+                    Strings.MainSecondaryRecentFolderRemovedDetail,
+                    SecondaryStatusToneKind.Warning,
+                    "\uE8B7");
+                Toast(Strings.MainToastFolderNoLongerExists);
+                _settings.RemoveRecentFolder(folder);
+                _recentFolderAnswers.Remove(folder);
+                RefreshRecentFolders();
+                return;
+            case RecentFolderState.Unreachable:
+                MarkRecentFolder(folder, available: false);
+                ShowFolderUnreachable();
+                return;
+            case RecentFolderState.Empty:
                 ShowSecondaryStatus(
                     Strings.MainSecondaryNoSupportedImages,
                     Strings.Format(nameof(Strings.MainSecondaryNoImagesInFolderFormat), DisplayFolderName(folder)),
@@ -4921,17 +4986,50 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     "\uE8B7");
                 Toast(Strings.Format(nameof(Strings.MainToastNoImagesInFormat), Path.GetFileName(folder)));
                 return;
-            }
-            OpenFile(first);
+        }
+
+        try
+        {
+            OpenFile(first!);
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
         {
-            ShowSecondaryStatus(
-                Strings.MainSecondaryFolderUnreachable,
-                Strings.MainSecondaryFolderUnreachableDetail,
-                SecondaryStatusToneKind.Warning,
-                "\uE783");
-            Toast(Strings.MainToastFolderUnreachable);
+            ShowFolderUnreachable();
+        }
+    }
+
+    private void ShowFolderUnreachable()
+    {
+        ShowSecondaryStatus(
+            Strings.MainSecondaryFolderUnreachable,
+            Strings.MainSecondaryFolderUnreachableDetail,
+            SecondaryStatusToneKind.Warning,
+            "\uE783");
+        Toast(Strings.MainToastFolderUnreachable);
+    }
+
+    private enum RecentFolderState { Ready, Empty, Gone, Unreachable }
+
+    private (RecentFolderState State, string? First) ProbeRecentFolder(string folder)
+    {
+        try
+        {
+            if (!_folderExists(folder))
+            {
+                // Gone only when the drive or share it was on still answers. A share that is
+                // switched off, or a drive that isn't plugged in, keeps its place in the list.
+                var root = Path.GetPathRoot(folder);
+                return !string.IsNullOrEmpty(root) && _folderExists(root)
+                    ? (RecentFolderState.Gone, null)
+                    : (RecentFolderState.Unreachable, null);
+            }
+
+            var first = DirectoryNavigator.FirstSupportedImageInFolder(folder);
+            return first is null ? (RecentFolderState.Empty, null) : (RecentFolderState.Ready, first);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or ArgumentException or NotSupportedException or System.Security.SecurityException)
+        {
+            return (RecentFolderState.Unreachable, null);
         }
     }
 
