@@ -1098,6 +1098,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private bool _isOperationBusy;
     private bool _displayColorReloadPending;
+    private bool _removalLoadPending;
     public bool IsOperationBusy
     {
         get => _isOperationBusy;
@@ -6179,18 +6180,41 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void LoadNavigatorCurrentAfterRemoval()
     {
+        // The next picture can't be loaded while an export, batch or save is running. Moving the
+        // path now would leave the old picture on screen under the next file's name, with Delete,
+        // Rename and Rotate acting on a file nobody is looking at. So the whole step waits for
+        // the operation to end.
+        if (IsOperationBusy)
+        {
+            _removalLoadPending = true;
+            RaiseCurrentPathState();
+            return;
+        }
+
         var nextPath = _nav.CurrentPath;
         if (nextPath is null) { ClearCurrentState(); return; }
 
         ClearPhotoMetadataOfOtherFile(nextPath);
         CurrentPath = nextPath;
         ResetPageState();
-        if (IsOperationBusy)
-            return;
-
         _ = LoadCurrentWithOperationStatusAsync(
             Strings.MainOpLoadingNext,
             BuildDecodeOperationDetail(nextPath));
+    }
+
+    private void ApplyPendingRemovalLoad()
+    {
+        if (!_removalLoadPending)
+            return;
+
+        _removalLoadPending = false;
+        if (_isDisposed)
+            return;
+
+        // The operation that just ended may have moved to another picture by itself.
+        RefreshCurrentPathExists();
+        if (CurrentPath is not null && !HasImage)
+            LoadNavigatorCurrentAfterRemoval();
     }
 
     private void Rotate(double delta)
@@ -8395,6 +8419,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             {
                 IsOperationBusy = false;
                 ApplyPendingDisplayColorReload();
+                ApplyPendingRemovalLoad();
             }
         }
     }
@@ -8413,7 +8438,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             StartFreehandCropModeForCurrentImage();
         }
         ApplyPendingDisplayColorReload();
+        ApplyPendingRemovalLoad();
     }
+
+    /// <summary>Holds the busy state the way a running export or batch does. Tests only.</summary>
+    internal void BeginOperationForTests() => BeginOperationStatus("", "");
+
+    internal void EndOperationForTests() => EndOperationStatus();
 
     private void ApplyPendingDisplayColorReload()
     {

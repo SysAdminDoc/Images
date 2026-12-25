@@ -1250,6 +1250,38 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
+    public void AnOutsideDeleteDuringAnOperation_WaitsAndThenShowsTheNextPicture()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var first = WritePng(temp.Path, "a.png");
+            var second = WritePng(temp.Path, "b.png");
+            using var viewModel = new MainViewModel(CreateSettings(temp));
+            viewModel.OpenFile(first);
+            PumpUntil(() => !viewModel.IsOperationBusy && viewModel.PositionText == "1 / 2", timeoutSeconds: 15);
+
+            // An export or batch is running when another program deletes the open photo.
+            viewModel.BeginOperationForTests();
+            File.Delete(first);
+            PumpUntil(() => viewModel.PositionText == "1 / 1", timeoutSeconds: 15);
+
+            // The name must not move to b.png while a.png's picture is still on screen.
+            Assert.Equal(first, viewModel.CurrentPath);
+            Assert.False(viewModel.HasImage);
+
+            viewModel.EndOperationForTests();
+            PumpUntil(
+                () => !viewModel.IsOperationBusy && string.Equals(viewModel.CurrentPath, second, StringComparison.OrdinalIgnoreCase),
+                timeoutSeconds: 15);
+
+            Assert.Equal(second, viewModel.CurrentPath);
+            Assert.True(viewModel.HasImage);
+            Assert.NotNull(viewModel.CurrentImage);
+        });
+    }
+
+    [Fact]
     public void DeleteCommand_WhenNavigationChangesDuringTheSend_RemovesOriginalPath()
     {
         RunOnSta(() =>
