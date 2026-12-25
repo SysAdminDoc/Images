@@ -341,42 +341,14 @@ public sealed class FileHealthScanService
                 continue;
             }
 
-            var pending = new Stack<string>();
-            pending.Push(fullRoot);
-            while (pending.Count > 0)
+            var unreadable = 0;
+            foreach (var file in FolderWalker.EnumerateFiles(fullRoot, (_, _) => unreadable++))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var directory = pending.Pop();
-
-                try
-                {
-                    foreach (var file in Directory.EnumerateFiles(directory))
-                        AddFile(file, files, seen);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
-                {
-                    failures++;
-                }
-
-                try
-                {
-                    foreach (var child in Directory.EnumerateDirectories(directory))
-                    {
-                        // Skip junctions/symlinks: a reparse point that targets
-                        // an ancestor produces infinitely deepening paths that
-                        // the full-path dedup can't catch.
-                        var attributes = File.GetAttributes(child);
-                        if ((attributes & FileAttributes.ReparsePoint) != 0)
-                            continue;
-
-                        pending.Push(child);
-                    }
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
-                {
-                    failures++;
-                }
+                AddFile(file, files, seen);
             }
+
+            failures += unreadable;
         }
 
         return files;

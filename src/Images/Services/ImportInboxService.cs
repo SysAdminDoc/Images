@@ -500,56 +500,19 @@ public sealed class ImportInboxService
                     continue;
                 }
 
-                var pending = new Stack<string>();
-                pending.Push(fullRoot);
-
-                while (pending.Count > 0)
+                var unreadable = 0;
+                foreach (var file in FolderWalker.EnumerateFiles(fullRoot, (folder, ex) =>
+                {
+                    unreadable++;
+                    Log.LogDebug(ex, "Could not read import inbox folder {Path}", folder);
+                }))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var directory = pending.Pop();
-
-                    try
-                    {
-                        foreach (var file in Directory.EnumerateFiles(directory))
-                        {
-                            cancellationToken.ThrowIfCancellationRequested();
-                            if (SupportedImageFormats.IsSupported(file))
-                                files.Add(Path.GetFullPath(file));
-                        }
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
-                    {
-                        failed++;
-                        Log.LogDebug(ex, "Could not enumerate import inbox files under {Path}", directory);
-                    }
-
-                    try
-                    {
-                        foreach (var child in Directory.EnumerateDirectories(directory))
-                        {
-                            cancellationToken.ThrowIfCancellationRequested();
-                            try
-                            {
-                                var attributes = File.GetAttributes(child);
-                                if ((attributes & FileAttributes.ReparsePoint) != 0)
-                                    continue;
-                            }
-                            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
-                            {
-                                failed++;
-                                Log.LogDebug(ex, "Could not inspect import inbox child directory {Path}", child);
-                                continue;
-                            }
-
-                            pending.Push(child);
-                        }
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
-                    {
-                        failed++;
-                        Log.LogDebug(ex, "Could not enumerate import inbox directories under {Path}", directory);
-                    }
+                    if (SupportedImageFormats.IsSupported(file))
+                        files.Add(Path.GetFullPath(file));
                 }
+
+                failed += unreadable;
             }
             catch (OperationCanceledException)
             {
@@ -577,65 +540,25 @@ public sealed class ImportInboxService
             if (!Directory.Exists(folder))
                 return hashes;
 
-            var pending = new Stack<string>();
-            pending.Push(folder);
-
-            while (pending.Count > 0)
+            foreach (var file in FolderWalker.EnumerateFiles(folder, (unreadable, ex) =>
+                Log.LogDebug(ex, "Could not read destination library folder {Path}", unreadable)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var directory = pending.Pop();
-
-                try
+                if (!SupportedImageFormats.IsSupported(file))
+                    continue;
+                if (CloudFileState.IsOnlineOnly(file))
                 {
-                    foreach (var file in Directory.EnumerateFiles(directory))
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        if (!SupportedImageFormats.IsSupported(file))
-                            continue;
-                        if (CloudFileState.IsOnlineOnly(file))
-                        {
-                            leftInCloud++;
-                            continue;
-                        }
-
-                        try
-                        {
-                            hashes.Add(ComputeSha256(file, cancellationToken));
-                        }
-                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
-                        {
-                            Log.LogDebug(ex, "Could not hash destination library file {Path}", file);
-                        }
-                    }
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
-                {
-                    Log.LogDebug(ex, "Could not enumerate destination library files under {Path}", directory);
+                    leftInCloud++;
+                    continue;
                 }
 
                 try
                 {
-                    foreach (var child in Directory.EnumerateDirectories(directory))
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        try
-                        {
-                            var attributes = File.GetAttributes(child);
-                            if ((attributes & FileAttributes.ReparsePoint) != 0)
-                                continue;
-                        }
-                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
-                        {
-                            Log.LogDebug(ex, "Could not inspect destination library child directory {Path}", child);
-                            continue;
-                        }
-
-                        pending.Push(child);
-                    }
+                    hashes.Add(ComputeSha256(file, cancellationToken));
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
                 {
-                    Log.LogDebug(ex, "Could not enumerate destination library directories under {Path}", directory);
+                    Log.LogDebug(ex, "Could not hash destination library file {Path}", file);
                 }
             }
         }

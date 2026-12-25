@@ -2109,23 +2109,7 @@ public sealed class CatalogService
             if (!Directory.Exists(root))
                 continue;
 
-            IEnumerable<string> files;
-            try
-            {
-                files = Directory.EnumerateFiles(root, "*",
-                    new EnumerationOptions
-                    {
-                        RecurseSubdirectories = true,
-                        IgnoreInaccessible = true,
-                        AttributesToSkip = FileAttributes.ReparsePoint
-                    });
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
-            {
-                continue;
-            }
-
-            foreach (var file in files)
+            foreach (var file in FolderWalker.EnumerateFiles(root))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (SupportedImageFormats.IsSupported(file) && seen.Add(file))

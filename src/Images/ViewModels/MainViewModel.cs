@@ -5105,14 +5105,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
             var files = await Task.Run(() =>
             {
-                var options = new EnumerationOptions
-                {
-                    RecurseSubdirectories = true,
-                    IgnoreInaccessible = true,
-                    AttributesToSkip = FileAttributes.ReparsePoint
-                };
                 var found = new List<string>();
-                foreach (var f in Directory.EnumerateFiles(folder, "*.*", options))
+                foreach (var f in FolderWalker.EnumerateFiles(folder))
                 {
                     if (DirectoryNavigator.SupportedExtensions.Contains(Path.GetExtension(f)))
                         found.Add(f);

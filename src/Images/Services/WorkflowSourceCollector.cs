@@ -9,18 +9,10 @@ public sealed record WorkflowSourceCollection(
 
 /// <summary>
 /// Resolves files and folders selected for batch workflows without following nested junctions
-/// or symbolic links into unrelated trees.
+/// or symbolic links into unrelated trees. Cloud-synced folders are walked like any other.
 /// </summary>
 public static class WorkflowSourceCollector
 {
-    private static readonly EnumerationOptions RecursiveOptions = new()
-    {
-        RecurseSubdirectories = true,
-        IgnoreInaccessible = true,
-        ReturnSpecialDirectories = false,
-        AttributesToSkip = FileAttributes.ReparsePoint
-    };
-
     public static WorkflowSourceCollection Collect(IEnumerable<string> sourceRows)
     {
         ArgumentNullException.ThrowIfNull(sourceRows);
@@ -43,7 +35,7 @@ public static class WorkflowSourceCollector
                     continue;
                 }
 
-                foreach (var file in Directory.EnumerateFiles(source, "*", RecursiveOptions))
+                foreach (var file in FolderWalker.EnumerateFiles(source))
                     AddIfSupported(files, file);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)

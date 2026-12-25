@@ -685,48 +685,14 @@ public sealed class DuplicateCleanupService
         ref int failures,
         CancellationToken cancellationToken)
     {
-        var pending = new Stack<string>();
-        pending.Push(root);
-
-        while (pending.Count > 0)
+        var unreadable = 0;
+        foreach (var file in FolderWalker.EnumerateFiles(root, (_, _) => unreadable++))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var directory = pending.Pop();
-
-            try
-            {
-                foreach (var file in Directory.EnumerateFiles(directory))
-                    AddCandidateFile(file, files, seen);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
-            {
-                failures++;
-            }
-
-            try
-            {
-                foreach (var child in Directory.EnumerateDirectories(directory))
-                {
-                    try
-                    {
-                        var attributes = File.GetAttributes(child);
-                        if ((attributes & FileAttributes.ReparsePoint) != 0)
-                            continue;
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
-                    {
-                        failures++;
-                        continue;
-                    }
-
-                    pending.Push(child);
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
-            {
-                failures++;
-            }
+            AddCandidateFile(file, files, seen);
         }
+
+        failures += unreadable;
     }
 
     private static void AddCandidateFile(string path, List<string> files, HashSet<string> seen)
