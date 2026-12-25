@@ -2,14 +2,74 @@ using System.IO;
 
 namespace Images.Services;
 
+/// <summary>What a portable.txt beside Images.exe did to where the data lives.</summary>
+public enum PortableDataState
+{
+    /// <summary>No marker: data lives in %LOCALAPPDATA%\Images.</summary>
+    Off,
+    /// <summary>Data lives in the Data folder beside Images.exe.</summary>
+    Active,
+    /// <summary>The marker is there, but this copy already kept its data in the usual place.</summary>
+    KeptExistingData,
+    /// <summary>The marker is there, but the folder beside Images.exe can't be written.</summary>
+    FolderNotWritable,
+}
+
 /// <summary>
 /// Best-effort app-local storage roots. Persistent caches should prefer LocalAppData, then
-/// degrade to Temp instead of failing static initialization before the viewer can open.
+/// degrade to Temp instead of failing static initialization before the viewer can open. The
+/// portable ZIP carries a portable.txt beside Images.exe, which puts everything in a Data folder
+/// there instead; IMAGES_DATA_ROOT still wins over both.
 /// </summary>
 public static class AppStorage
 {
+    internal const string PortableMarkerName = "portable.txt";
+
+    private static readonly Lazy<PortableDataStatus> Portable = new(() => ResolvePortable(
+        AppContext.BaseDirectory,
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)));
+
+    internal readonly record struct PortableDataStatus(PortableDataState State, string? Root);
+
+    /// <summary>Whether this copy keeps its data beside the exe, and why not when it can't.</summary>
+    public static PortableDataState PortableState => Portable.Value.State;
+
     public static string? TryGetAppDirectory(params string[] relativeSegments)
         => TryCreateUnder(GetCandidateRoot(), relativeSegments);
+
+    /// <summary>The Images folder data goes to first, without creating it.</summary>
+    internal static string? PreferredAppDirectory()
+        => GetCandidateRoot().FirstOrDefault(root => !string.IsNullOrWhiteSpace(root)) is { } root
+            ? Path.Combine(root, "Images")
+            : null;
+
+    /// <summary>
+    /// Reads the marker once. A copy that already kept its data in the usual place carries on
+    /// there, so unzipping a new version over an old one never hides the settings and library
+    /// it had, and moving that data is left to the user.
+    /// </summary>
+    internal static PortableDataStatus ResolvePortable(string? exeDirectory, string? localAppData)
+    {
+        if (string.IsNullOrWhiteSpace(exeDirectory) || !File.Exists(Path.Combine(exeDirectory, PortableMarkerName)))
+            return new PortableDataStatus(PortableDataState.Off, null);
+
+        var root = Path.Combine(exeDirectory, "Data");
+        if (!Directory.Exists(root) && !string.IsNullOrWhiteSpace(localAppData) && Directory.Exists(Path.Combine(localAppData, "Images")))
+            return new PortableDataStatus(PortableDataState.KeptExistingData, null);
+
+        try
+        {
+            Directory.CreateDirectory(root);
+            var probe = Path.Combine(root, $".write-check-{Environment.ProcessId}");
+            File.WriteAllBytes(probe, []);
+            File.Delete(probe);
+            return new PortableDataStatus(PortableDataState.Active, root);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or NotSupportedException)
+        {
+            return new PortableDataStatus(PortableDataState.FolderNotWritable, null);
+        }
+    }
 
     internal static string? TryGetAppDirectoryForRoots(
         IEnumerable<string> candidateRoots,
@@ -71,6 +131,9 @@ public static class AppStorage
         var overrideRoot = Environment.GetEnvironmentVariable("IMAGES_DATA_ROOT");
         if (!string.IsNullOrWhiteSpace(overrideRoot))
             yield return overrideRoot;
+
+        if (Portable.Value.Root is { } portable)
+            yield return portable;
 
         yield return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         yield return Path.GetTempPath();

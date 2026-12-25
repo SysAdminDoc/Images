@@ -91,6 +91,8 @@ Uninstalling keeps your data in `%LOCALAPPDATA%\Images`, since it can hold quara
 
 [Download `Images-v0.2.32-win-x64.zip`](https://github.com/SysAdminDoc/Images/releases/latest/download/Images-v0.2.32-win-x64.zip), extract it anywhere, and run `Images.exe`. The portable build does not register file associations or write an installer record. To get the Explorer thumbnails anyway, run `regsvr32 Images.ThumbnailProvider.dll` in that folder (it registers for your account only, no administrator needed), and `regsvr32 /u Images.ThumbnailProvider.dll` to take them back.
 
+The ZIP keeps its settings, library and caches in a `Data` folder beside `Images.exe`, so the whole folder can go on a USB drive. The `portable.txt` file next to the exe is what does that. Delete it and the data goes to `%LOCALAPPDATA%\Images`, the same place the installer uses. A copy that already kept its data there (an older ZIP, or the installed app) carries on there, and About shows which folder is in use. To start fresh beside the exe instead, make an empty `Data` folder next to it. Temporary files still go to Windows' temp folders.
+
 Official packages are self-contained. They include the .NET Desktop runtime, Magick.NET, Ghostscript, SharpCompress, the Roslyn C# scripting compiler for script actions, the approved `jpegtran` sidecar, and a table of town names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 
 Images is not code signed yet. Windows SmartScreen may ask you to confirm the first launch. Every release includes SHA-256 checksums, a software bill of materials, and provenance notes so you can verify what you downloaded.

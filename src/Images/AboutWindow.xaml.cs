@@ -20,6 +20,15 @@ public partial class AboutWindow : Window
     {
     }
 
+    /// <summary>Where the data is, and what a portable.txt did about it.</summary>
+    internal static string DescribeDataFolder(PortableDataState state, string folder) => state switch
+    {
+        PortableDataState.Active => Strings.Format(nameof(Strings.AboutDataPortableFormat), folder),
+        PortableDataState.KeptExistingData => Strings.Format(nameof(Strings.AboutDataPortableKeptFormat), folder),
+        PortableDataState.FolderNotWritable => Strings.Format(nameof(Strings.AboutDataPortableNotWritableFormat), folder),
+        _ => folder,
+    };
+
     internal AboutWindow(ThumbnailCache? thumbnailCache)
     {
         InitializeComponent();
@@ -32,6 +41,7 @@ public partial class AboutWindow : Window
         BuildText.Text   = info.ProductVersion;
         RuntimeText.Text = info.RuntimeDescription;
         OsText.Text      = info.OsDescription;
+        DataFolderText.Text = DescribeDataFolder(AppStorage.PortableState, AppStorage.PreferredAppDirectory() ?? "");
 
         CodecText.Text = CodecCapabilityService.BuildOverviewText();
         DocumentCodecText.Text = CodecCapabilityService.BuildDocumentStatusText();

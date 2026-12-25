@@ -45,7 +45,7 @@ The installer has one optional task that uses the internet: **Download Windows O
 
 ## Files written to disk
 
-All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\Images\` when LocalAppData is unwritable). Settings uses the same `LocalDataStoreRegistry` as `--system-info`, support bundles, and the confirmed privacy reset. “Rebuildable” stores can be deleted safely; preserved stores contain preferences, user-authored data, imported models, originals, drafts, or safety copies.
+All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\Images\` when LocalAppData is unwritable). The portable ZIP puts them under `Data\Images\` beside `Images.exe` instead, unless that folder can't be written or the copy already kept its data in LocalAppData. About shows which folder is in use. Settings uses the same `LocalDataStoreRegistry` as `--system-info`, support bundles, and the confirmed privacy reset. “Rebuildable” stores can be deleted safely; preserved stores contain preferences, user-authored data, imported models, originals, drafts, or safety copies.
 
 | Path | Class | Contains / clear behavior |
 |---|---|---|

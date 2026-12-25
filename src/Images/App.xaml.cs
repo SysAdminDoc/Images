@@ -96,6 +96,9 @@ public partial class App : Application
         var info = AppInfo.Current;
         _log.LogInformation("Images {Version} starting — {Runtime} on {Os}",
             info.DisplayVersion, info.RuntimeDescription, info.OsDescription);
+        if (AppStorage.PortableState == PortableDataState.FolderNotWritable)
+            _log.LogWarning("portable.txt is beside Images.exe but {Folder} can't be written; using the usual data folder",
+                System.IO.Path.Combine(AppContext.BaseDirectory, "Data"));
 
         // V15-09 + V02-06 + V02-07: fatal-exception channels go through both the structured
         // logger (for day-to-day diagnostics via Serilog rolling file) AND CrashLog (for the

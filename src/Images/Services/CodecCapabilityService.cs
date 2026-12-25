@@ -738,18 +738,9 @@ public static class CodecCapabilityService
         }
     }
 
+    // Where the folder would be (the portable Data folder included), without creating it.
     private static string? BuildAppDataPath(params string[] relativeSegments)
-    {
-        var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (string.IsNullOrWhiteSpace(root))
-            return null;
-
-        var parts = new string[relativeSegments.Length + 2];
-        parts[0] = root;
-        parts[1] = "Images";
-        for (var i = 0; i < relativeSegments.Length; i++)
-            parts[i + 2] = relativeSegments[i];
-
-        return Path.Combine(parts);
-    }
+        => AppStorage.PreferredAppDirectory() is { } root
+            ? Path.Combine([root, .. relativeSegments])
+            : null;
 }

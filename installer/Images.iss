@@ -148,7 +148,9 @@ Name: "explorerthumbnails"; Description: "Show Images thumbnails in Explorer for
 ; ..\publish is the self-contained dotnet publish output the workflow generates
 ; right before invoking ISCC. A local compile needs to run
 ; `dotnet publish ... --self-contained true -o publish` from the repo root first.
-Source: "..\publish\*"; DestDir: "{app}"; Excludes: "Images.ThumbnailProvider.dll"; Flags: ignoreversion recursesubdirs createallsubdirs
+; portable.txt is what makes the ZIP keep its data beside the exe, so the installed app never
+; gets it, and never gets a Data folder a test run left in publish either.
+Source: "..\publish\*"; DestDir: "{app}"; Excludes: "Images.ThumbnailProvider.dll,\portable.txt,\Data"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Explorer's thumbnail surrogate can hold the handler open, so when it's in use an upgrade replaces
 ; it, and an uninstall removes it, at the next restart.
 Source: "..\publish\Images.ThumbnailProvider.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete

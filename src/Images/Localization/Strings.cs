@@ -1423,6 +1423,10 @@ public static class Strings
     public static string SettingsBioFormatsStateJarTooOldFormat => Get(nameof(SettingsBioFormatsStateJarTooOldFormat));
     public static string SettingsBioFormatsStateJarVersionUnknown => Get(nameof(SettingsBioFormatsStateJarVersionUnknown));
     public static string BioFormatsTooOldFormat => Get(nameof(BioFormatsTooOldFormat));
+    public static string AboutDataLabel => Get(nameof(AboutDataLabel));
+    public static string AboutDataPortableFormat => Get(nameof(AboutDataPortableFormat));
+    public static string AboutDataPortableKeptFormat => Get(nameof(AboutDataPortableKeptFormat));
+    public static string AboutDataPortableNotWritableFormat => Get(nameof(AboutDataPortableNotWritableFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

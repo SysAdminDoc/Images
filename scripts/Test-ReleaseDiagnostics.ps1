@@ -42,14 +42,23 @@ function Invoke-DiagnosticReport {
     )
 
     $errorPath = "$OutputPath.err"
-    $process = Start-Process `
-        -FilePath $ExePath `
-        -ArgumentList $Argument `
-        -RedirectStandardOutput $OutputPath `
-        -RedirectStandardError $errorPath `
-        -WindowStyle Hidden `
-        -Wait `
-        -PassThru
+    # The published folder carries portable.txt, so without this the run would leave a Data
+    # folder in it, and that would end up in the ZIP.
+    $previousDataRoot = $env:IMAGES_DATA_ROOT
+    $env:IMAGES_DATA_ROOT = Join-Path $LogDir "data"
+    try {
+        $process = Start-Process `
+            -FilePath $ExePath `
+            -ArgumentList $Argument `
+            -RedirectStandardOutput $OutputPath `
+            -RedirectStandardError $errorPath `
+            -WindowStyle Hidden `
+            -Wait `
+            -PassThru
+    }
+    finally {
+        $env:IMAGES_DATA_ROOT = $previousDataRoot
+    }
 
     if ($process.ExitCode -ne 0) {
         throw "$ExePath $Argument failed with exit code $($process.ExitCode). See $OutputPath and $errorPath."

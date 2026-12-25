@@ -1,0 +1,3 @@
+This file makes Images keep its settings, library and caches in the Data folder beside
+Images.exe, so the whole folder can move to another PC or a USB drive. Delete it to keep them in
+%LOCALAPPDATA%\Images instead, the way the installed app does.

@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- The portable ZIP now keeps its settings, library and caches in a Data folder beside Images.exe, so the whole folder can travel on a USB drive. A copy that already kept its data in the usual place carries on there, a read-only folder falls back to it, and About shows which folder is in use.
 - The installer is built with Inno Setup 6.7.4 or newer. Older 6.7 builds handed Setup's redirection guard on to Images when the installer started it at the end, so that first run could fail to open some folders.
 - Animated GIF, WebP and PNG files play at the speed the file sets. Each frame used to wait for the previous one to finish drawing, so fast animations ran about half again as long as they should. A slow draw now skips a frame instead of stretching the whole animation.
 - Photos a camera saved in its Adobe RGB mode without an embedded profile now show their real colors, in the viewer and in thumbnails. They used to be read as sRGB and looked pale.

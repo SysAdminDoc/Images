@@ -54,6 +54,9 @@
     <None Include="Codecs\Ghostscript\**\*" Exclude="Codecs\Ghostscript\doc\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="Codecs\Ghostscript\doc\COPYING" Condition="Exists('Codecs\Ghostscript\doc\COPYING')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="Codecs\JpegTran\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Published only, so the portable ZIP keeps its data beside the exe. Builds and tests never
+         see it, and installer\Images.iss leaves it out. -->
+    <None Include="portable.txt" CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" />
     <None Include="Codecs\GeoNames\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Optional export encoders. The pins are embedded too, so a swapped encoders.json next to the exe changes nothing. -->
     <None Include="Codecs\Encoders\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

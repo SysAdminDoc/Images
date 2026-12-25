@@ -4374,6 +4374,18 @@ Details written to:
   <data name="BioFormatsTooOldFormat" xml:space="preserve">
     <value>'{0}' wasn't opened because the Bio-Formats tools set in Settings are older than 8.5.0. Get a newer bftools to open it.</value>
   </data>
+  <data name="AboutDataLabel" xml:space="preserve">
+    <value>Data</value>
+  </data>
+  <data name="AboutDataPortableFormat" xml:space="preserve">
+    <value>{0} (portable)</value>
+  </data>
+  <data name="AboutDataPortableKeptFormat" xml:space="preserve">
+    <value>{0}. This copy kept its data here before portable.txt was added, so it stays here. Move it into a Data folder beside Images.exe to go portable.</value>
+  </data>
+  <data name="AboutDataPortableNotWritableFormat" xml:space="preserve">
+    <value>{0}. The folder beside Images.exe can't be written to, so the data stays in the usual place.</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>
