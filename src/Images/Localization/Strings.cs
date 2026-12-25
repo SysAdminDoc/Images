@@ -1364,6 +1364,10 @@ public static class Strings
     public static string SettingsOcioDisplaySrgb => Get(nameof(SettingsOcioDisplaySrgb));
     public static string SettingsOcioDisplayP3 => Get(nameof(SettingsOcioDisplayP3));
     public static string SettingsOcioDisplayChangedStatusFormat => Get(nameof(SettingsOcioDisplayChangedStatusFormat));
+    public static string MainColorManagedChip => Get(nameof(MainColorManagedChip));
+    public static string MainColorUnmanagedChip => Get(nameof(MainColorUnmanagedChip));
+    public static string MainColorManagedChipTip => Get(nameof(MainColorManagedChipTip));
+    public static string MainColorUnmanagedChipTip => Get(nameof(MainColorUnmanagedChipTip));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));
@@ -2284,8 +2288,8 @@ public static class Strings
     public static string MainOpSavingCopy => Get(nameof(MainOpSavingCopy));
     public static string MainDecoderUnavailable => Get(nameof(MainDecoderUnavailable));
     public static string MainHdrDisplayTonemappedStatus => Get(nameof(MainHdrDisplayTonemappedStatus));
-    public static string MainToneMapViewManagedStatusFormat => Get(nameof(MainToneMapViewManagedStatusFormat));
-    public static string MainToneMapCurveUnmanagedStatusFormat => Get(nameof(MainToneMapCurveUnmanagedStatusFormat));
+    public static string MainToneMapViewStatusFormat => Get(nameof(MainToneMapViewStatusFormat));
+    public static string MainToneMapCurveStatusFormat => Get(nameof(MainToneMapCurveStatusFormat));
     public static string MainUnexpectedError => Get(nameof(MainUnexpectedError));
     public static string MainMovedImage => Get(nameof(MainMovedImage));
     public static string MainSentToRecycleBin => Get(nameof(MainSentToRecycleBin));

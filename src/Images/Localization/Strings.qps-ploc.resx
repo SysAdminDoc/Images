@@ -4197,6 +4197,18 @@ Details written to:
   <data name="SettingsOcioDisplayChangedStatusFormat" xml:space="preserve">
     <value>[!!!!!!!!!!! The OpenColorIO view will be made for {0}. !!!!!!!!!!!]</value>
   </data>
+  <data name="MainColorManagedChip" xml:space="preserve">
+    <value>[!!!! Color managed !!!!]</value>
+  </data>
+  <data name="MainColorUnmanagedChip" xml:space="preserve">
+    <value>[!!!!! Not color managed !!!!!]</value>
+  </data>
+  <data name="MainColorManagedChipTip" xml:space="preserve">
+    <value>[!!!!!!!!! Drawn through the OpenColorIO view. !!!!!!!!!]</value>
+  </data>
+  <data name="MainColorUnmanagedChipTip" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Drawn with the tone-map curve, because the OpenColorIO view isn't installed or doesn't cover this kind of file. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>
@@ -6766,13 +6778,13 @@ Details written to:
     <value>[!!! Unavailable !!!]</value>
   </data>
   <data name="MainHdrDisplayTonemappedStatus" xml:space="preserve">
-    <value>[!!!!!!!!!!!! HDR display detected — this image is shown tonemapped to SDR !!!!!!!!!!!!]</value>
+    <value>[!!!!!!!!!!!! HDR display detected. This picture is shown tonemapped to SDR. !!!!!!!!!!!!]</value>
   </data>
-  <data name="MainToneMapViewManagedStatusFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! {0} · {1} view (OpenColorIO) tonemapped to SDR · color managed !!!!!!!!!!!!]</value>
+  <data name="MainToneMapViewStatusFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} · {1} view (OpenColorIO) tonemapped to SDR !!!!!!!!!!!!]</value>
   </data>
-  <data name="MainToneMapCurveUnmanagedStatusFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! {0} · {1} tonemapped to SDR · not color managed !!!!!!!!!!!!]</value>
+  <data name="MainToneMapCurveStatusFormat" xml:space="preserve">
+    <value>[!!!!!!! {0} · {1} tonemapped to SDR !!!!!!!]</value>
   </data>
   <data name="MainUnexpectedError" xml:space="preserve">
     <value>[!!!! Unexpected error !!!!]</value>

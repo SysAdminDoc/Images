@@ -161,10 +161,11 @@ public sealed class DisplayColorServiceTests
             hdrColorSpace: "sRGB (BT.709)");
 
         Assert.Equal(
-            "HDR display detected — this image is shown tonemapped to SDR",
-            MainViewModel.BuildHdrDisplayStatus("Magick.NET · Reinhard tonemapped to SDR", hdr));
-        Assert.Null(MainViewModel.BuildHdrDisplayStatus("Magick.NET", hdr));
-        Assert.Null(MainViewModel.BuildHdrDisplayStatus("Magick.NET · Reinhard tonemapped to SDR", sdr));
+            "HDR display detected. This picture is shown tonemapped to SDR.",
+            MainViewModel.BuildHdrDisplayStatus(ToneMapping.Curve, hdr));
+        Assert.NotNull(MainViewModel.BuildHdrDisplayStatus(ToneMapping.View, hdr));
+        Assert.Null(MainViewModel.BuildHdrDisplayStatus(ToneMapping.None, hdr));
+        Assert.Null(MainViewModel.BuildHdrDisplayStatus(ToneMapping.Curve, sdr));
     }
 
     [Fact]

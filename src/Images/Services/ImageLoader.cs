@@ -41,6 +41,9 @@ public static class ImageLoader
         /// <summary>What the file holds, for the formats that can be edited in place.</summary>
         public FrameLayout FrameLayout { get; init; } = FrameLayout.Single;
 
+        /// <summary>Whether the picture was tone-mapped, and by the curve or the OpenColorIO view.</summary>
+        public ToneMapping ToneMapping { get; init; }
+
         /// <summary>How many frames an animation has that's too large to play, or 0.</summary>
         public int UnplayedFrameCount { get; init; }
 
@@ -382,7 +385,8 @@ public static class ImageLoader
                 wb.PixelWidth,
                 wb.PixelHeight,
                 decoder,
-                WicJpegSecurityFallback: bypassWicJpeg);
+                WicJpegSecurityFallback: bypassWicJpeg)
+            { ToneMapping = ToneMappingOf(toneMapped, extension) };
         }
         catch (Exception ex)
         {
@@ -412,7 +416,7 @@ public static class ImageLoader
             evtSrc.RecordDecodeDuration(sw.Elapsed.TotalMilliseconds);
             var decoder = WithToneMapStatus(WithColorManagementStatus("Magick.NET", colorTarget), true, extension);
             evtSrc.DecodeCompleted(displayName, decoder, (long)sw.Elapsed.TotalMilliseconds);
-            return new LoadResult(wb, wb.PixelWidth, wb.PixelHeight, decoder);
+            return new LoadResult(wb, wb.PixelWidth, wb.PixelHeight, decoder) { ToneMapping = ToneMappingOf(true, extension) };
         }
         catch (Exception ex) when (ex is MagickException or NotSupportedException or InvalidOperationException or ArgumentException)
         {
@@ -425,15 +429,16 @@ public static class ImageLoader
         if (!toneMapped)
             return decoder;
 
-        // With the OpenColorIO view setting off, the text is what it has always been.
-        if (!ToneMapService.ViewTransformEnabled)
-            return $"{decoder} · {HdrToneMapOperator} tonemapped to SDR";
-
-        // With it on, the status bar also says whether the picture was colour managed.
-        return ToneMapService.UsesViewTransform(extension) && ToneMapService.ViewTransform is { } view
-            ? Strings.Format(nameof(Strings.MainToneMapViewManagedStatusFormat), decoder, view.View)
-            : Strings.Format(nameof(Strings.MainToneMapCurveUnmanagedStatusFormat), decoder, HdrToneMapOperator);
+        // Whether that made it color managed is a chip of its own, from ToneMappingOf.
+        return ToneMappingOf(true, extension) == ToneMapping.View && ToneMapService.ViewTransform is { } view
+            ? Strings.Format(nameof(Strings.MainToneMapViewStatusFormat), decoder, view.View)
+            : Strings.Format(nameof(Strings.MainToneMapCurveStatusFormat), decoder, HdrToneMapOperator);
     }
+
+    private static ToneMapping ToneMappingOf(bool toneMapped, string extension)
+        => !toneMapped ? ToneMapping.None
+            : ToneMapService.UsesViewTransform(extension) ? ToneMapping.View
+            : ToneMapping.Curve;
 
     private static LoadResult LoadArchivePreview(
         string path,
@@ -676,7 +681,8 @@ public static class ImageLoader
                         colorTarget),
                     toneMapped,
                     Path.GetExtension(path)),
-                Pages: new PageSequence(pageIndex, pageCount, label));
+                Pages: new PageSequence(pageIndex, pageCount, label))
+            { ToneMapping = ToneMappingOf(toneMapped, Path.GetExtension(path)) };
         }
         catch (MagickException)
         {
@@ -731,7 +737,8 @@ public static class ImageLoader
             pyramid.SourceHeight,
             WithToneMapStatus($"Magick.NET tile pyramid (DZI/WebP, {pyramid.TotalTiles} tiles{pageSuffix})", pyramid.ToneMappedToSdr, Path.GetExtension(path)),
             Pages: pageCount > 1 ? new PageSequence(pageIndex, pageCount, PageLabelFor(path)) : null,
-            TilePyramid: pyramid);
+            TilePyramid: pyramid)
+        { ToneMapping = ToneMappingOf(pyramid.ToneMappedToSdr, Path.GetExtension(path)) };
     }
 
     private static MagickReadSettings CreateDocumentReadSettings(bool countOnly)
@@ -865,7 +872,8 @@ public static class ImageLoader
                     wb.PixelWidth,
                     wb.PixelHeight,
                     decoder,
-                    WicJpegSecurityFallback: bypassWicJpeg);
+                    WicJpegSecurityFallback: bypassWicJpeg)
+                { ToneMapping = ToneMappingOf(toneMapped, Path.GetExtension(path)) };
             }
             catch (Exception ex)
             {
@@ -1074,7 +1082,7 @@ public static class ImageLoader
             evtSrc.RecordDecodeDuration(sw.Elapsed.TotalMilliseconds);
             var decoder = WithToneMapStatus(WithColorManagementStatus("Magick.NET", colorTarget), toneMapped, extension);
             evtSrc.DecodeCompleted(displayName, decoder, (long)sw.Elapsed.TotalMilliseconds);
-            return new LoadResult(wb, wb.PixelWidth, wb.PixelHeight, decoder);
+            return new LoadResult(wb, wb.PixelWidth, wb.PixelHeight, decoder) { ToneMapping = ToneMappingOf(toneMapped, extension) };
         }
         catch (Exception ex) when (
             ex is MagickException or

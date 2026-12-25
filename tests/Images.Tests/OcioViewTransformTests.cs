@@ -5,7 +5,9 @@ using System.Text;
 using System.Text.Json;
 using System.Windows.Media.Imaging;
 using ImageMagick;
+using Images.Localization;
 using Images.Services;
+using Images.ViewModels;
 
 namespace Images.Tests;
 
@@ -114,6 +116,7 @@ public sealed class OcioViewTransformTests : IDisposable
         var staged = ImageLoader.Load(path);
 
         Assert.Equal("Magick.NET · Reinhard tonemapped to SDR", staged.DecoderUsed);
+        Assert.Equal(ToneMapping.Curve, staged.ToneMapping);
         Assert.Equal(unstaged.DecoderUsed, staged.DecoderUsed);
         Assert.Equal(Bgra(unstaged), Bgra(staged));
         Assert.False(ToneMapService.UsesViewTransform(".exr"));
@@ -131,7 +134,8 @@ public sealed class OcioViewTransformTests : IDisposable
 
         ToneMapService.OverrideViewTransformForTests(FlatView());
         var viewed = ImageLoader.Load(exr);
-        Assert.Equal("Magick.NET · Flat view (OpenColorIO) tonemapped to SDR · color managed", viewed.DecoderUsed);
+        Assert.Equal("Magick.NET · Flat view (OpenColorIO) tonemapped to SDR", viewed.DecoderUsed);
+        Assert.Equal(ToneMapping.View, viewed.ToneMapping);
         var pixels = Bgra(viewed);
         for (var i = 0; i < pixels.Length; i += 4)
         {
@@ -140,14 +144,16 @@ public sealed class OcioViewTransformTests : IDisposable
             Assert.InRange(pixels[i + 2], 50, 52);   // red 0.2
         }
 
-        // A 16-bit TIFF is deep but not scene-linear, so it keeps the curve and says so.
+        // A 16-bit TIFF is deep but not scene-linear, so it keeps the curve, which the chip says.
         var curve = ImageLoader.Load(tiff);
-        Assert.EndsWith("Reinhard tonemapped to SDR · not color managed", curve.DecoderUsed, StringComparison.Ordinal);
+        Assert.EndsWith("Reinhard tonemapped to SDR", curve.DecoderUsed, StringComparison.Ordinal);
+        Assert.Equal(ToneMapping.Curve, curve.ToneMapping);
 
         // Without a staged view the EXR keeps the curve too.
         ToneMapService.OverrideViewTransformForTests(null);
         var unstaged = ImageLoader.Load(exr);
-        Assert.Equal("Magick.NET · Reinhard tonemapped to SDR · not color managed", unstaged.DecoderUsed);
+        Assert.Equal("Magick.NET · Reinhard tonemapped to SDR", unstaged.DecoderUsed);
+        Assert.Equal(ToneMapping.Curve, unstaged.ToneMapping);
     }
 
     [Fact]
@@ -178,7 +184,7 @@ public sealed class OcioViewTransformTests : IDisposable
             RunOcioconvert(ocioconvert, temp.Path, config, input, reference, display, view);
 
             var shown = ImageLoader.Load(input);
-            Assert.Contains("color managed", shown.DecoderUsed, StringComparison.Ordinal);
+            Assert.Equal(ToneMapping.View, shown.ToneMapping);
             worst = Math.Max(worst, Compare(name, picture, shown, reference, report));
         }
 
@@ -221,6 +227,38 @@ public sealed class OcioViewTransformTests : IDisposable
         }
 
         Assert.True(worst <= 1, report.ToString());
+    }
+
+    [Fact]
+    public void TheHdrNote_FollowsTheDecodersFlag_NotItsWords_UnderThePseudoLocale()
+    {
+        var previous = Strings.Culture;
+        try
+        {
+            Strings.Culture = CultureInfo.GetCultureInfo("qps-ploc");
+            using var temp = TestDirectory.Create();
+            var exr = WriteSceneLinearExr(Path.Combine(temp.Path, "scene.exr"), Ramp(16, 4));
+            var hdr = DisplayColorService.CreateStateForTest(
+                @"\\.\DISPLAY1", true, true, null, null,
+                hdrCapabilitiesKnown: true, hdrActive: true, hdrColorSpace: "RGB PQ (BT.2020)");
+            ToneMapService.ViewTransformEnabled = true;
+
+            ToneMapService.OverrideViewTransformForTests(FlatView());
+            var viewed = ImageLoader.Load(exr);
+            Assert.StartsWith("[!", viewed.DecoderUsed, StringComparison.Ordinal);
+            Assert.Equal(ToneMapping.View, viewed.ToneMapping);
+            Assert.StartsWith("[!", MainViewModel.BuildHdrDisplayStatus(viewed.ToneMapping, hdr), StringComparison.Ordinal);
+
+            ToneMapService.OverrideViewTransformForTests(null);
+            var curve = ImageLoader.Load(exr);
+            Assert.StartsWith("[!", curve.DecoderUsed, StringComparison.Ordinal);
+            Assert.Equal(ToneMapping.Curve, curve.ToneMapping);
+            Assert.Equal(Strings.MainHdrDisplayTonemappedStatus, MainViewModel.BuildHdrDisplayStatus(curve.ToneMapping, hdr));
+        }
+        finally
+        {
+            Strings.Culture = previous;
+        }
     }
 
     [Fact]

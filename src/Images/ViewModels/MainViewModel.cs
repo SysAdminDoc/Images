@@ -2167,13 +2167,34 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    public string? HdrDisplayStatus
-        => BuildHdrDisplayStatus(DecoderUsed, DisplayColorService.Current);
+    private ToneMapping _currentToneMapping;
 
-    internal static string? BuildHdrDisplayStatus(string? decoderUsed, DisplayColorState display)
-        => display.HdrCapabilitiesKnown &&
-           display.HdrActive &&
-           decoderUsed?.Contains("tonemapped to SDR", StringComparison.OrdinalIgnoreCase) == true
+    /// <summary>How the shown picture was brought into SDR, from the decoder rather than its status text.</summary>
+    public ToneMapping CurrentToneMapping
+    {
+        get => _currentToneMapping;
+        private set
+        {
+            // Raised every time: the chips also follow the OpenColorIO setting, which a re-decode applies.
+            _currentToneMapping = value;
+            Raise(nameof(CurrentToneMapping));
+            Raise(nameof(HdrDisplayStatus));
+            Raise(nameof(ShowColorManagedChip));
+            Raise(nameof(ShowColorUnmanagedChip));
+        }
+    }
+
+    /// <summary>With the OpenColorIO view on, a tone-mapped picture drawn through it.</summary>
+    public bool ShowColorManagedChip => ToneMapService.ViewTransformEnabled && CurrentToneMapping == ToneMapping.View;
+
+    /// <summary>With the OpenColorIO view on, a tone-mapped picture that still got the curve.</summary>
+    public bool ShowColorUnmanagedChip => ToneMapService.ViewTransformEnabled && CurrentToneMapping == ToneMapping.Curve;
+
+    public string? HdrDisplayStatus
+        => BuildHdrDisplayStatus(CurrentToneMapping, DisplayColorService.Current);
+
+    internal static string? BuildHdrDisplayStatus(ToneMapping toneMapping, DisplayColorState display)
+        => display.HdrCapabilitiesKnown && display.HdrActive && toneMapping != ToneMapping.None
             ? Strings.MainHdrDisplayTonemappedStatus
             : null;
 
@@ -5865,6 +5886,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 PixelWidth = tilePyramid?.SourceWidth ?? (image is BitmapSource displayedBitmap ? displayedBitmap.PixelWidth : result.PixelWidth);
                 PixelHeight = tilePyramid?.SourceHeight ?? (image is BitmapSource displayedBitmapHeight ? displayedBitmapHeight.PixelHeight : result.PixelHeight);
                 DecoderUsed = decoderUsed;
+                CurrentToneMapping = result.ToneMapping;
                 ClearInspectorState();
                 IsSelectionMode = false;
                 ClearCanvasSelection();
@@ -6042,6 +6064,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         CurrentAnimation = null;
         PixelWidth = PixelHeight = 0;
         DecoderUsed = Strings.MainDecoderUnavailable;
+        CurrentToneMapping = ToneMapping.None;
         ClearInspectorState();
         IsSelectionMode = false;
         ClearCanvasSelection();
@@ -9606,6 +9629,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         FlipVertical = false;
         ClearLoadError();
         DecoderUsed = null;
+        CurrentToneMapping = ToneMapping.None;
         ClearInspectorState();
         IsSelectionMode = false;
         ClearCanvasSelection();

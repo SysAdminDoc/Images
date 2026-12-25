@@ -13,6 +13,14 @@ public enum ToneMapOperator
     Aces
 }
 
+/// <summary>How a picture was brought into SDR, which the Details panel shows as a chip.</summary>
+public enum ToneMapping
+{
+    None,
+    Curve,
+    View
+}
+
 /// <summary>Which screen the OpenColorIO view is baked for.</summary>
 public enum OcioDisplay
 {
