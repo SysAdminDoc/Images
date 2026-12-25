@@ -55,7 +55,8 @@ public sealed class SettingsTransferService
                 [Keys.ThemeMode] = value => IsOneOf(value, "dark", "latte", "system", "high-contrast"),
                 [Keys.DuplicateKeepRules] = value => DuplicateKeepRules.Serialize(DuplicateKeepRules.Parse(value)) == value,
                 [Keys.SemanticSearchMaxCandidates] = value => SemanticSearchService.MaxSearchCandidateChoices
-                    .Any(choice => choice.ToString(CultureInfo.InvariantCulture) == value)
+                    .Any(choice => choice.ToString(CultureInfo.InvariantCulture) == value),
+                [Keys.SemanticSearchModel] = value => IsOneOf(value, SemanticSearchService.ClipModelChoice, SemanticSearchService.SigLipModelChoice)
             });
 
     private readonly SettingsService _settings;

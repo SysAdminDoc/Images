@@ -19,6 +19,9 @@ public interface ISemanticEmbeddingProvider
     IReadOnlyList<float> EmbedImage(SemanticAssetEmbeddingInput input);
     IReadOnlyList<float> EmbedText(string query);
     string DescribeAsset(CatalogAssetRecord asset);
+
+    /// <summary>The score a text match ranks and shows by, from the text-to-photo cosine.</summary>
+    double TextMatchScore(double cosine) => cosine;
 }
 
 public sealed record SemanticSearchIndexResult(
@@ -53,7 +56,11 @@ public sealed record SemanticSearchStatus(
     string ModelId,
     int Dimensions,
     string ProviderStatus,
-    string? ProviderFallbackReason);
+    string? ProviderFallbackReason)
+{
+    /// <summary>Rows another model made. They're never searched, and a rebuild replaces them.</summary>
+    public int OtherModelCount { get; init; }
+}
 
 public sealed class SemanticSearchService : IDisposable
 {
@@ -80,6 +87,10 @@ public sealed class SemanticSearchService : IDisposable
     private readonly Func<DateTimeOffset> _clock;
     private readonly SettingsService _settings;
     private readonly bool _isAvailable;
+    private readonly string? _modelFallbackReason;
+
+    public const string ClipModelChoice = "clip";
+    public const string SigLipModelChoice = "siglip2";
 
     // In-memory vector cache. Every query previously re-read and re-scored the whole embedding
     // table (up to ~100 MB of blob I/O per search); instead the normalized vectors are loaded once
@@ -120,8 +131,9 @@ public sealed class SemanticSearchService : IDisposable
             ? CreateDefaultPath()
             : Path.GetFullPath(dbPath);
         _catalog = catalog ?? new CatalogService();
+        _settings = settings ?? SettingsService.Instance;
         var clipProvider = provider is null
-            ? (clipProviderFactory?.Invoke() ?? TryCreateClipProvider())
+            ? (clipProviderFactory?.Invoke() ?? TryCreateChosenProvider(_settings, out _modelFallbackReason))
             : (provider, null);
         _provider = clipProvider.Provider ?? new DeterministicSemanticEmbeddingProvider();
         _ownsProvider = provider is null;
@@ -129,7 +141,6 @@ public sealed class SemanticSearchService : IDisposable
             ? (clipProvider.FallbackReason ?? "CLIP models not available; using deterministic metadata embeddings.")
             : null;
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
-        _settings = settings ?? SettingsService.Instance;
 
         if (string.IsNullOrWhiteSpace(_dbPath))
         {
@@ -155,6 +166,16 @@ public sealed class SemanticSearchService : IDisposable
     internal string ConnectionStringForTests => _connectionString;
 
     public string? ClipFallbackReason { get; }
+
+    /// <summary>Why the model in use isn't the one chosen in the Semantic Search window, or null.</summary>
+    public string? FallbackReason => _modelFallbackReason is null
+        ? ClipFallbackReason
+        : ClipFallbackReason is null ? _modelFallbackReason : $"{_modelFallbackReason} {ClipFallbackReason}";
+
+    public static string GetChosenModel(SettingsService settings)
+        => string.Equals(settings.GetString(Keys.SemanticSearchModel), SigLipModelChoice, StringComparison.Ordinal)
+            ? SigLipModelChoice
+            : ClipModelChoice;
 
     public static int GetMaxSearchCandidates(SettingsService settings)
         => settings.GetInt(Keys.SemanticSearchMaxCandidates, DefaultMaxSearchCandidates) is > 0 and var saved
@@ -366,7 +387,7 @@ public sealed class SemanticSearchService : IDisposable
             if (queryVector.Length != _provider.Dimensions || IsZeroVector(queryVector))
                 return [];
 
-            return Rank(queryVector, limit, folderFilter, cancellationToken, maxCandidates, excludePath: null);
+            return Rank(queryVector, limit, folderFilter, cancellationToken, maxCandidates, excludePath: null, _provider.TextMatchScore);
         }
         catch (Exception ex) when (IsRecoverableSemanticFailure(ex))
         {
@@ -443,7 +464,8 @@ public sealed class SemanticSearchService : IDisposable
         string? folderFilter,
         CancellationToken cancellationToken,
         int maxCandidates,
-        string? excludePath)
+        string? excludePath,
+        Func<double, double>? scoreFor = null)
     {
         {
             var normalizedFilter = NormalizeFolderFilter(folderFilter);
@@ -474,7 +496,8 @@ public sealed class SemanticSearchService : IDisposable
                 }
                 scored++;
 
-                var score = Dot(queryVector, entry.Vector);
+                var cosine = Dot(queryVector, entry.Vector);
+                var score = scoreFor is null ? cosine : scoreFor(cosine);
                 if (score <= 0)
                     continue;
 
@@ -571,24 +594,31 @@ public sealed class SemanticSearchService : IDisposable
                 _provider.ModelId,
                 _provider.Dimensions,
                 _provider.StatusText,
-                ClipFallbackReason);
+                FallbackReason);
         }
 
         try
         {
             using var conn = Open();
             using var cmd = conn.CreateCommand();
-            cmd.CommandText = "SELECT COUNT(*), MAX(indexed_utc) FROM semantic_assets WHERE model_id = $model AND provider_id = $provider;";
+            cmd.CommandText = """
+                SELECT SUM(model_id = $model AND provider_id = $provider),
+                       MAX(CASE WHEN model_id = $model AND provider_id = $provider THEN indexed_utc END),
+                       SUM(model_id <> $model OR provider_id <> $provider)
+                FROM semantic_assets;
+                """;
             cmd.Parameters.AddWithValue("$model", _provider.ModelId);
             cmd.Parameters.AddWithValue("$provider", _provider.ProviderId);
             using var reader = cmd.ExecuteReader();
             var count = 0;
+            var otherCount = 0;
             DateTimeOffset? indexedUtc = null;
             if (reader.Read())
             {
-                count = reader.GetInt32(0);
+                count = reader.IsDBNull(0) ? 0 : reader.GetInt32(0);
                 if (!reader.IsDBNull(1))
                     indexedUtc = FromUnix(reader.GetInt64(1));
+                otherCount = reader.IsDBNull(2) ? 0 : reader.GetInt32(2);
             }
 
             return new SemanticSearchStatus(
@@ -600,7 +630,10 @@ public sealed class SemanticSearchService : IDisposable
                 _provider.ModelId,
                 _provider.Dimensions,
                 _provider.StatusText,
-                ClipFallbackReason);
+                FallbackReason)
+            {
+                OtherModelCount = otherCount
+            };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or InvalidOperationException or NotSupportedException or SqliteException)
         {
@@ -983,6 +1016,24 @@ public sealed class SemanticSearchService : IDisposable
         IReadOnlyList<float> Vector,
         string MatchedText,
         DateTimeOffset IndexedUtc);
+
+    // SigLIP 2 when it's chosen and its files are ready, CLIP otherwise.
+    private static (ISemanticEmbeddingProvider? Provider, string? FallbackReason) TryCreateChosenProvider(
+        SettingsService settings,
+        out string? modelFallbackReason)
+    {
+        modelFallbackReason = null;
+        if (GetChosenModel(settings) == SigLipModelChoice)
+        {
+            if (SigLipEmbeddingProvider.TryCreate() is { } siglip)
+                return (siglip, null);
+
+            modelFallbackReason = Strings.SemanticSearchSigLipNotReady;
+            Log.LogWarning("SigLIP 2 is chosen for semantic search but isn't ready; trying CLIP");
+        }
+
+        return TryCreateClipProvider();
+    }
 
     private static (ISemanticEmbeddingProvider? Provider, string? FallbackReason) TryCreateClipProvider()
     {

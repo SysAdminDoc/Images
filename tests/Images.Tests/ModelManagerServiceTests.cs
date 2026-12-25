@@ -40,6 +40,9 @@ public sealed class ModelManagerServiceTests
             ["qdrant-clip-vit-b32-vision"] = SemanticSearchRoute(nameof(ClipEmbeddingProvider.VisionModelId)),
             ["qdrant-clip-vit-b32-tokenizer"] = SemanticSearchRoute(nameof(ClipEmbeddingProvider.TokenizerId)),
             ["qdrant-clip-vit-b32-preprocessor"] = SemanticSearchRoute(nameof(ClipEmbeddingProvider.PreprocessorId)),
+            ["siglip2-base-p16-224-text-int8"] = SigLipRoute(nameof(SigLipEmbeddingProvider.TextModelId)),
+            ["siglip2-base-p16-224-vision-fp16"] = SigLipRoute(nameof(SigLipEmbeddingProvider.VisionModelId)),
+            ["siglip2-base-p16-224-tokenizer"] = SigLipRoute(nameof(SigLipEmbeddingProvider.TokenizerId)),
             ["opencv-face-detection-yunet-2023mar"] = FaceReviewRoute("FaceDetectionService", nameof(FaceDetectionService.YuNetModelId)),
             ["opencv-face-recognition-sface-2021dec"] = FaceReviewRoute("FaceRecognitionService", nameof(FaceRecognitionService.SFaceModelId)),
             ["opencv-object-detection-yolox-2022nov"] = CommandLineRoute("ObjectCli", "ObjectDetectionService"),
@@ -56,6 +59,15 @@ public sealed class ModelManagerServiceTests
         ("SemanticSearchWindow.xaml.cs", "new SemanticSearchService("),
         ("Services/SemanticSearchService.cs", "ClipEmbeddingProvider."),
         ("Services/ClipEmbeddingProvider.cs", $"m.Definition.Id == {idConstant}"),
+    ];
+
+    private static (string File, string Text)[] SigLipRoute(string idConstant) =>
+    [
+        ("MainWindow.xaml", "{Binding OpenSemanticSearchCommand}"),
+        ("ViewModels/MainViewModel.cs", "new Images.SemanticSearchWindow"),
+        ("SemanticSearchWindow.xaml.cs", "SemanticSearchService.SigLipModelChoice"),
+        ("Services/SemanticSearchService.cs", "SigLipEmbeddingProvider.TryCreate()"),
+        ("Services/SigLipEmbeddingProvider.cs", $"m.Definition.Id == {idConstant}"),
     ];
 
     private static (string File, string Text)[] FaceReviewRoute(string service, string idConstant) =>

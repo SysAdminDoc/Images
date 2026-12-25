@@ -51,7 +51,7 @@ All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\I
 |---|---|---|
 | `settings.db` | Preserved preferences/history | Window state, recent paths, archive progress, shortcuts, and preferences. A damaged file set aside as `settings.db.corrupt-*` counts toward its size |
 | `catalog.db` | Rebuildable derived data | Folder catalog, extracted image metadata and, once you turn on "Make text in photos searchable", the words Windows OCR read in your photos. The copy made before a schema upgrade (`catalog.db.bak.v*`, only the newest is kept) and a damaged catalog set aside as `catalog.db.set-aside-*` count toward its size, and a privacy reset clears them with it |
-| `semantic-index.db` | Rebuildable derived data | Local CLIP embeddings and indexed source paths; cleared by privacy reset |
+| `semantic-index.db` | Rebuildable derived data | Local CLIP or SigLIP 2 embeddings and indexed source paths; cleared by privacy reset |
 | `tag-graph.json` | Preserved user content | Tag aliases and parent tags you entered; a privacy reset asks separately before deleting them |
 | `smart-collections.json` | Preserved user content | User-authored saved collection rules |
 | `keyword-sets.json` | Preserved user content | User-authored reusable keyword sets |

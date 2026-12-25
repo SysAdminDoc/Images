@@ -166,6 +166,7 @@
     <PackageReference Include="Wasmtime" Version="51.0.2" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.16" />
+    <PackageReference Include="Microsoft.ML.Tokenizers" Version="3.0.0" />
     <PackageReference Include="Microsoft.Windows.AI.MachineLearning" Version="2.6.93" />
     <PackageReference Include="NTwain" Version="3.7.6" />
     <PackageReference Include="Serilog" Version="4.4.2" />

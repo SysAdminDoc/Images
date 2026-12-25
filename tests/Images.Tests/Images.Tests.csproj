@@ -38,6 +38,7 @@
     <None Include="Fixtures\smoke-test.png" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\animated.avif" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\c2pa\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\semantic-labelled\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\archives\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\codec-corpus\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\render\**\*" Link="render\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

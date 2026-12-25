@@ -137,6 +137,66 @@ public sealed class SemanticSearchWindowTests
         });
     }
 
+    [Fact]
+    public void SwitchingModels_SavesTheChoiceAndRebuildsTheIndexWithoutTheOldModelsRows()
+    {
+        using var temp = TestDirectory.Create();
+        var settingsPath = System.IO.Path.Combine(temp.Path, "settings.db");
+        var indexPath = System.IO.Path.Combine(temp.Path, "semantic-index.db");
+        var catalogPath = System.IO.Path.Combine(temp.Path, "catalog.db");
+        var photos = System.IO.Path.Combine(temp.Path, "photos");
+        System.IO.Directory.CreateDirectory(photos);
+        foreach (var name in new[] { "dog-one.png", "dog-two.png", "dog-three.png" })
+        {
+            using var image = new ImageMagick.MagickImage(ImageMagick.MagickColors.Teal, 16, 8);
+            image.Write(System.IO.Path.Combine(photos, name));
+        }
+
+        var settings = new SettingsService(settingsPath);
+        SemanticSearchService Service(string modelId) => new(
+            indexPath,
+            new CatalogService(catalogPath),
+            new RenamedProvider(modelId),
+            settings: settings);
+
+        using var first = Service("model-a");
+        first.Catalog.RegisterRoot(photos);
+        first.Rebuild([photos]);
+        Assert.Equal(3, first.GetStatus().IndexedCount);
+
+        WindowThread.Run(async () =>
+        {
+            var window = new SemanticSearchWindow(first, createService: () => Service("model-b"), settings: settings);
+            try
+            {
+                await window.SwitchModelAsync(new SemanticModelOption(SemanticSearchService.SigLipModelChoice, "SigLIP 2 base"));
+                Assert.Equal(3, SearchForDogs(window));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        using var second = Service("model-b");
+        var status = second.GetStatus();
+        Assert.Equal(3, status.IndexedCount);
+        Assert.Equal(0, status.OtherModelCount);
+    }
+
+    // The metadata provider under another model id, standing in for two real models.
+    private sealed class RenamedProvider(string modelId) : ISemanticEmbeddingProvider
+    {
+        private readonly DeterministicSemanticEmbeddingProvider _inner = new();
+        public string ProviderId => _inner.ProviderId;
+        public string ModelId => modelId;
+        public int Dimensions => _inner.Dimensions;
+        public string StatusText => modelId;
+        public IReadOnlyList<float> EmbedImage(SemanticAssetEmbeddingInput input) => _inner.EmbedImage(input);
+        public IReadOnlyList<float> EmbedText(string query) => _inner.EmbedText(query);
+        public string DescribeAsset(CatalogAssetRecord asset) => _inner.DescribeAsset(asset);
+    }
+
     private static int SearchForDogs(SemanticSearchWindow window)
     {
         window.QueryTextBox.Text = "dog";

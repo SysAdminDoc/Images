@@ -11,6 +11,19 @@ town's name, first-level region, country and position by
 scripts/Prepare-GeoNamesBundle.ps1; PROVENANCE.txt beside it records the
 download date and the SHA-256 of every input.
 
+Search test photos (tests/Images.Tests/Fixtures/semantic-labelled)
+Twenty photos from Wikimedia Commons and Openverse, used only by the tests.
+All are CC0 or public domain except skyline.jpg, "Lower Manhattan from Staten
+Island Ferry" by Diliff, licensed under the Creative Commons Attribution 2.5
+Generic License (https://creativecommons.org/licenses/by/2.5/). credits.tsv
+beside them names each source, licence and author. Photos wider than 320 px
+were scaled down to 320 px.
+
+Optional search model (imported in Model Manager, not shipped)
+SigLIP 2 base (google/siglip2-base-patch16-224) by Google, in the ONNX export
+onnx-community/siglip2-base-patch16-224-ONNX, licensed under the Apache
+License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+
 Optional export encoders
 ========================
 

@@ -31,10 +31,18 @@ public sealed record SemanticSearchRootRow(string RootPath, bool IsOnline, strin
     public override string ToString() => $"{RootPath}, {StateText}";
 }
 
+public sealed record SemanticModelOption(string Id, string Label)
+{
+    public override string ToString() => Label;
+}
+
 public partial class SemanticSearchWindow : Window
 {
-    private readonly SemanticSearchService _semanticSearch;
-    private readonly bool _ownsSemanticSearch;
+    private SemanticSearchService _semanticSearch;
+    private bool _ownsSemanticSearch;
+    private readonly Func<SemanticSearchService> _createService;
+    private readonly SettingsService _settings;
+    private bool _fillingModels;
     private readonly Action<string> _revealPathInExplorer;
     private readonly ObservableCollection<SemanticSearchRootRow> _roots = [];
     private readonly ObservableCollection<SemanticSearchResultRow> _results = [];
@@ -49,12 +57,19 @@ public partial class SemanticSearchWindow : Window
     {
     }
 
-    internal SemanticSearchWindow(SemanticSearchService? semanticSearch, Action<string>? revealPathInExplorer = null)
+    internal SemanticSearchWindow(
+        SemanticSearchService? semanticSearch,
+        Action<string>? revealPathInExplorer = null,
+        Func<SemanticSearchService>? createService = null,
+        SettingsService? settings = null)
     {
-        _semanticSearch = semanticSearch ?? new SemanticSearchService();
+        _settings = settings ?? SettingsService.Instance;
+        _createService = createService ?? (() => new SemanticSearchService(null, settings: _settings));
+        _semanticSearch = semanticSearch ?? _createService();
         _ownsSemanticSearch = semanticSearch is null;
         _revealPathInExplorer = revealPathInExplorer ?? ShellIntegration.RevealPathInExplorer;
         InitializeComponent();
+        FillModels();
 
         RootsList.ItemsSource = _roots;
         ResultsList.ItemsSource = _results;
@@ -72,7 +87,86 @@ public partial class SemanticSearchWindow : Window
             var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
             WindowChrome.ApplyDarkCaption(hwnd);
         };
+        Loaded += (_, _) => RebuildIfModelChanged();
         Closed += (_, _) => CancelAndDisposeAfterIndexing();
+    }
+
+    private void FillModels()
+    {
+        _fillingModels = true;
+        ModelBox.ItemsSource = new[]
+        {
+            new SemanticModelOption(SemanticSearchService.ClipModelChoice, Strings.SemanticSearchModelClip),
+            new SemanticModelOption(SemanticSearchService.SigLipModelChoice, Strings.SemanticSearchModelSigLip)
+        };
+        var chosen = SemanticSearchService.GetChosenModel(_settings);
+        ModelBox.SelectedItem = ((SemanticModelOption[])ModelBox.ItemsSource).First(option => option.Id == chosen);
+        _fillingModels = false;
+    }
+
+    private async void ModelBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_fillingModels || ModelBox.SelectedItem is not SemanticModelOption option ||
+            option.Id == SemanticSearchService.GetChosenModel(_settings))
+            return;
+
+        _settings.SetString(Keys.SemanticSearchModel, option.Id);
+        await SwitchModelAsync(option);
+    }
+
+    /// <summary>Loads the chosen model in a new service, then rebuilds the index when it holds another model's rows.</summary>
+    internal async Task SwitchModelAsync(SemanticModelOption option)
+    {
+        SetBusy(true);
+        SetStatus(Strings.Format(nameof(Strings.SemanticSearchLoadingModelFormat), option.Label), SearchStatus.Busy);
+        SemanticSearchService next;
+        try
+        {
+            next = await Task.Run(_createService);
+        }
+        catch (Exception ex) when (IsSemanticOperationFailure(ex))
+        {
+            if (!_isClosed)
+            {
+                SetStatus(Strings.Format(nameof(Strings.SemanticSearchOperationFailedFormat), ex.Message), SearchStatus.Error);
+                SetBusy(false);
+            }
+            return;
+        }
+
+        if (_isClosed)
+        {
+            next.Dispose();
+            return;
+        }
+
+        var previous = _semanticSearch;
+        var ownedPrevious = _ownsSemanticSearch;
+        _semanticSearch = next;
+        _ownsSemanticSearch = true;
+        if (ownedPrevious)
+            previous.Dispose();
+
+        _results.Clear();
+        UpdateResultState();
+        SetBusy(false);
+        RefreshStatus();
+        SetStatus(next.Provider.StatusText, string.IsNullOrWhiteSpace(next.FallbackReason) ? SearchStatus.Ready : SearchStatus.Warning);
+        if (RebuildIfModelChanged() is { } rebuild)
+            await rebuild;
+    }
+
+    // A real model that finds another model's rows rebuilds the index with itself. A fallback
+    // model doesn't, so a missing file never throws away a good index.
+    internal Task? RebuildIfModelChanged()
+    {
+        var status = _semanticSearch.GetStatus();
+        if (_indexTask is not null || _roots.Count == 0 || status.OtherModelCount == 0 ||
+            !string.IsNullOrWhiteSpace(status.ProviderFallbackReason))
+            return null;
+
+        var label = (ModelBox.SelectedItem as SemanticModelOption)?.Label ?? status.ModelId;
+        return StartIndexingAsync(Strings.Format(nameof(Strings.SemanticSearchRebuildingForModelFormat), label));
     }
 
     public void AddSearchRoot(string folder)
@@ -119,6 +213,11 @@ public partial class SemanticSearchWindow : Window
             return;
         }
 
+        await StartIndexingAsync(Strings.SemanticSearchBuildingIndex);
+    }
+
+    private async Task StartIndexingAsync(string busyMessage)
+    {
         _indexCancellation?.Cancel();
         _indexCancellation?.Dispose();
         _indexCancellation = new CancellationTokenSource();
@@ -127,7 +226,7 @@ public partial class SemanticSearchWindow : Window
         var roots = _roots.Select(root => root.RootPath).ToArray();
 
         SetBusy(true);
-        SetStatus(Strings.SemanticSearchBuildingIndex, SearchStatus.Busy);
+        SetStatus(busyMessage, SearchStatus.Busy);
 
         Task<SemanticSearchIndexResult>? indexTask = null;
         try
@@ -604,6 +703,7 @@ public partial class SemanticSearchWindow : Window
     private void SetBusy(bool busy)
     {
         AddFolderButton.IsEnabled = !busy;
+        ModelBox.IsEnabled = !busy;
         IndexButton.IsEnabled = !busy;
         CancelButton.IsEnabled = busy;
         RootsList.IsEnabled = !busy;

@@ -5778,6 +5778,48 @@ Details written to:
   <data name="HuginNotAligned" xml:space="preserve">
     <value>The shots couldn't be lined up, so they were merged as they were.</value>
   </data>
+  <data name="ModelSigLipTextPurpose" xml:space="preserve">
+    <value>Semantic search text embeddings (SigLIP 2)</value>
+  </data>
+  <data name="ModelSigLipTextRuntime" xml:space="preserve">
+    <value>SigLIP 2 base text encoder, int8. It takes 64 tokens and returns a 768-value embedding.</value>
+  </data>
+  <data name="ModelSigLipVisionPurpose" xml:space="preserve">
+    <value>Semantic search image embeddings (SigLIP 2)</value>
+  </data>
+  <data name="ModelSigLipVisionRuntime" xml:space="preserve">
+    <value>SigLIP 2 base vision encoder, fp16. It takes a 224 px picture and returns a 768-value embedding.</value>
+  </data>
+  <data name="ModelSigLipTokenizerPurpose" xml:space="preserve">
+    <value>Semantic search text tokenization (SigLIP 2)</value>
+  </data>
+  <data name="ModelSigLipTokenizerRuntime" xml:space="preserve">
+    <value>Gemma SentencePiece model with a 256,000-token vocabulary.</value>
+  </data>
+  <data name="ModelSigLipNotes" xml:space="preserve">
+    <value>Pinned to the onnx-community commit dedd1e35. Choose SigLIP 2 in the Semantic Search window once all three SigLIP files are imported.</value>
+  </data>
+  <data name="SemanticSearchModelLabel" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="SemanticSearchModelHelp" xml:space="preserve">
+    <value>The model that reads your photos. Switching rebuilds the index with the new one.</value>
+  </data>
+  <data name="SemanticSearchModelClip" xml:space="preserve">
+    <value>CLIP ViT-B/32</value>
+  </data>
+  <data name="SemanticSearchModelSigLip" xml:space="preserve">
+    <value>SigLIP 2 base</value>
+  </data>
+  <data name="SemanticSearchLoadingModelFormat" xml:space="preserve">
+    <value>Loading {0}...</value>
+  </data>
+  <data name="SemanticSearchRebuildingForModelFormat" xml:space="preserve">
+    <value>The index was built with another model, so it's being rebuilt with {0}.</value>
+  </data>
+  <data name="SemanticSearchSigLipNotReady" xml:space="preserve">
+    <value>SigLIP 2 isn't set up yet. Import its three files in Model Manager to search with it.</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>
@@ -10343,40 +10385,40 @@ Details written to:
     <value>CLIP model definitions not found in approved registry.</value>
   </data>
   <data name="ModelClipPreprocessorNotes" xml:space="preserve">
-    <value>Approved preprocessor candidate only. The V7-31 provider must still validate resize/crop, RGB normalization, tensor layout, and output parity before runtime use.</value>
+    <value>Needed with the CLIP vision encoder to read your photos.</value>
   </data>
   <data name="ModelClipPreprocessorPurpose" xml:space="preserve">
     <value>Semantic search image preprocessing</value>
   </data>
   <data name="ModelClipPreprocessorRuntime" xml:space="preserve">
-    <value>Preprocessor metadata for the CLIP vision encoder; required before image embeddings can be generated from local files.</value>
+    <value>Color normalization values for the CLIP vision encoder.</value>
   </data>
   <data name="ModelClipTextNotes" xml:space="preserve">
-    <value>Approved file candidate only. The V7-31 provider must still validate tokenizer files, input names/shapes, normalization, and runtime output compatibility before enabling model-backed search.</value>
+    <value>Used for text search when CLIP is the model chosen in the Semantic Search window.</value>
   </data>
   <data name="ModelClipTextPurpose" xml:space="preserve">
     <value>Semantic search text embeddings</value>
   </data>
   <data name="ModelClipTextRuntime" xml:space="preserve">
-    <value>Text encoder for CLIP-style semantic search; requires tokenizer validation before runtime use.</value>
+    <value>CLIP ViT-B/32 text encoder. It takes 77 tokens and returns a 512-value embedding.</value>
   </data>
   <data name="ModelClipTokenizerNotes" xml:space="preserve">
-    <value>Approved tokenizer candidate only. The V7-31 provider must still validate BPE behavior, context length, truncation, and special-token parity before runtime use.</value>
+    <value>Needed with the CLIP text encoder for text search.</value>
   </data>
   <data name="ModelClipTokenizerPurpose" xml:space="preserve">
     <value>Semantic search text tokenization</value>
   </data>
   <data name="ModelClipTokenizerRuntime" xml:space="preserve">
-    <value>Tokenizer metadata for the CLIP text encoder; required before model-backed text search can replace deterministic metadata embeddings.</value>
+    <value>Vocabulary and merges for the CLIP text encoder.</value>
   </data>
   <data name="ModelClipVisionNotes" xml:space="preserve">
-    <value>Approved file candidate only. The V7-31 provider must still validate preprocessing, model output shape, and similarity parity before replacing deterministic metadata embeddings.</value>
+    <value>Reads your photos when CLIP is the model chosen in the Semantic Search window.</value>
   </data>
   <data name="ModelClipVisionPurpose" xml:space="preserve">
     <value>Semantic search image embeddings</value>
   </data>
   <data name="ModelClipVisionRuntime" xml:space="preserve">
-    <value>Vision encoder for CLIP-style semantic search; requires 224px CLIP preprocessing and runtime validation before use.</value>
+    <value>CLIP ViT-B/32 vision encoder. It takes a 224 px picture and returns a 512-value embedding.</value>
   </data>
   <data name="ModelDefinitionNotApproved" xml:space="preserve">
     <value>The selected model definition is not approved by Images.</value>

@@ -57,6 +57,17 @@
                                a11y:LiveRegionBehavior.AnnounceChanges="True" />
                 </StackPanel>
                 <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock x:Name="ModelLabel"
+                               Text="{x:Static loc:Strings.SemanticSearchModelLabel}"
+                               Style="{StaticResource Text.Caption}"
+                               VerticalAlignment="Center" />
+                    <ComboBox x:Name="ModelBox"
+                              MinWidth="140"
+                              Margin="6,0,0,0"
+                              SelectionChanged="ModelBox_SelectionChanged"
+                              ToolTip="{x:Static loc:Strings.SemanticSearchModelHelp}"
+                              AutomationProperties.LabeledBy="{Binding ElementName=ModelLabel}"
+                              AutomationProperties.HelpText="{x:Static loc:Strings.SemanticSearchModelHelp}" />
                     <Button x:Name="AddFolderButton"
                             Style="{StaticResource ChromeButton}"
                             Margin="8,0,0,0"

@@ -78,6 +78,11 @@
         "resolved": "10.0.16",
         "contentHash": "AsbSnJ2d+0jNwsFl5ifd1L69l0NHk7vyT7cE1nANIblfny2+RRftIoCGEQ7ZmPchgVWKgNbzPa1nPGXO5/AYGA=="
       },
+      "Microsoft.ML.Tokenizers": {
+        "type": "Transitive",
+        "resolved": "3.0.0",
+        "contentHash": "0fee9Ydsd6zmq2ofM5cKeV/CzvEjzPbgwuqWyU3+imlDgbGA6DjnxTK13Gb0IyS9PPYdGphq+mILBcQvF+Z95A=="
+      },
       "Microsoft.Windows.AI.MachineLearning": {
         "type": "Transitive",
         "resolved": "2.6.93",
@@ -303,6 +308,7 @@
           "Magick.NET.Core": "[15.1.2, )",
           "Microsoft.Data.Sqlite": "[10.0.16, )",
           "Microsoft.Extensions.Logging": "[10.0.16, )",
+          "Microsoft.ML.Tokenizers": "[3.0.0, )",
           "Microsoft.Windows.AI.MachineLearning": "[2.6.93, )",
           "NTwain": "[3.7.6, )",
           "SQLitePCLRaw.bundle_e_sqlite3": "[3.0.5, )",
