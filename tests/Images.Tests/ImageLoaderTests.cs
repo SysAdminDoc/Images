@@ -398,4 +398,32 @@ public sealed class ImageLoaderTests
         Assert.Equal(200, result.Animation?.Frames.Count);
         Assert.Equal(0, result.UnplayedFrameCount);
     }
+
+    [Theory]
+    [InlineData(204, 196)]
+    [InlineData(204, 98)]
+    public void Load_AFaxWithDifferentResolutionsAcrossAndDown_FitsTheSameBoxAtFitAndPastIt(double dpiX, double dpiY)
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "fax.tif");
+        var page = BitmapSource.Create(
+            216, 110, dpiX, dpiY, System.Windows.Media.PixelFormats.Gray8, null, new byte[216 * 110], 216);
+        var encoder = new TiffBitmapEncoder { Compression = TiffCompressOption.Lzw };
+        encoder.Frames.Add(BitmapFrame.Create(page));
+        using (var file = File.Create(path))
+            encoder.Save(file);
+
+        var result = ImageLoader.Load(path);
+        var loaded = Assert.IsAssignableFrom<BitmapSource>(result.Image);
+
+        // The Windows decoder is the one that hands the file's two resolutions on.
+        Assert.Equal("WIC", result.DecoderUsed);
+        Assert.Equal((216, 110), (loaded.PixelWidth, loaded.PixelHeight));
+        // Past fit a WPF Image draws the picture and fits it by its Width and Height. At fit the
+        // Skia presenter fits it by its pixels.
+        var pastFit = Math.Min(400 / loaded.Width, 300 / loaded.Height);
+        var atFit = Images.Controls.SkiaBitmapPresenter.FitPicture(400, 300, loaded.PixelWidth, loaded.PixelHeight);
+        Assert.Equal(atFit.Width, loaded.Width * pastFit, precision: 3);
+        Assert.Equal(atFit.Height, loaded.Height * pastFit, precision: 3);
+    }
 }

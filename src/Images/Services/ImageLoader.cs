@@ -1126,7 +1126,7 @@ public static class ImageLoader
         bmp.EndInit();
         bmp.Freeze();
         if (turn.IsIdentity)
-            return bmp;
+            return WithSquarePixels(bmp);
 
         // Copied, because the transform would otherwise run again on every draw.
         var turned = new CachedBitmap(
@@ -1134,7 +1134,27 @@ public static class ImageLoader
             BitmapCreateOptions.PreservePixelFormat,
             BitmapCacheOption.OnLoad);
         turned.Freeze();
-        return turned;
+        return WithSquarePixels(turned);
+    }
+
+    /// <summary>
+    /// A fax stores one resolution across and another down. WPF lays such a picture out by its
+    /// physical size, while the fitted view, the loupe and every overlay count pixels, so it changed
+    /// shape when zoom crossed fit. One pixel is one square on screen here, as everywhere else in the
+    /// viewer, so the picture comes back with the same resolution both ways and the same pixels.
+    /// </summary>
+    internal static BitmapSource WithSquarePixels(BitmapSource bitmap)
+    {
+        if (bitmap.DpiX <= 0 || bitmap.DpiY <= 0 || Math.Abs(bitmap.DpiX - bitmap.DpiY) < 0.5)
+            return bitmap;
+
+        var stride = checked((bitmap.PixelWidth * bitmap.Format.BitsPerPixel + 7) / 8);
+        var pixels = new byte[checked(stride * bitmap.PixelHeight)];
+        bitmap.CopyPixels(pixels, stride, 0);
+        var square = BitmapSource.Create(
+            bitmap.PixelWidth, bitmap.PixelHeight, bitmap.DpiX, bitmap.DpiX, bitmap.Format, bitmap.Palette, pixels, stride);
+        square.Freeze();
+        return square;
     }
 
     /// <summary>Returns null when only WIC may be able to read the file. Leaves the stream at its start.</summary>
