@@ -57,6 +57,30 @@ public sealed class ArchiveBudgetPolicy
 
     internal void AccountPage(long declaredSize, long compressedSize)
     {
+        AddDeclaredBytes(declaredSize);
+
+        // Some archive formats do not expose a compressed size. Enforce the ratio whenever both
+        // sides are known.
+        CheckRatio(declaredSize, compressedSize);
+    }
+
+    /// <summary>
+    /// One entry of a solid archive, picture or not. Reaching a page decompresses every entry
+    /// ahead of it in the block, so all of them count against the size budget, and against the
+    /// ratio as a share of the whole archive file, since solid formats report no packed size per
+    /// entry.
+    /// </summary>
+    internal void AccountSolidEntry(long declaredSize, long archiveBytes)
+    {
+        if (declaredSize <= 0)
+            return;
+
+        AddDeclaredBytes(declaredSize);
+        CheckRatio(_aggregatePageBytes, archiveBytes);
+    }
+
+    private void AddDeclaredBytes(long declaredSize)
+    {
         if (declaredSize > MaxAggregatePageBytes - _aggregatePageBytes)
         {
             throw new ArchiveBudgetExceededException(
@@ -65,9 +89,11 @@ public sealed class ArchiveBudgetPolicy
         }
 
         _aggregatePageBytes += declaredSize;
+    }
 
-        // Some archive formats do not expose a compressed size. Enforce the ratio whenever both
-        // sides are known, without multiplying attacker-controlled values and risking overflow.
+    // Without multiplying attacker-controlled values and risking overflow.
+    private static void CheckRatio(long declaredSize, long compressedSize)
+    {
         var wholeRatio = compressedSize > 0 ? declaredSize / compressedSize : 0;
         var ratioRemainder = compressedSize > 0 ? declaredSize % compressedSize : 0;
         if (declaredSize > 0 && compressedSize > 0 &&

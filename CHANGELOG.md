@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- A solid 7z or RAR book with a huge, highly compressed file ahead of its first page is now refused like an oversized page. Reaching that page meant unpacking the whole file first, with no limit, and the neighbor preload could do it just because the archive sat beside the photo you were viewing.
 - Comic books and archives saved by 7-Zip at its Ultra setting open again. Images refused any whose pictures add up to more than 64 MB with a "dictionary history" error, because the archive library's memory limit sat below the dictionary Ultra writes.
 - Canceling an upgrade at the "programs in use" page no longer leaves you with no Images at all. The installer used to remove the old version before that page and before it copied anything. It now installs over the old version, and Explorer's thumbnail handler is no longer at risk of being deleted at the next restart after an upgrade.
 - Clicking a filmstrip thumbnail, dropping or pasting a file, opening one from Explorer or a search result, or opening a recent folder no longer freezes the window while a big photo decodes. The picture loads in the background the way the arrow keys already did. Opening a long list of files, like a folder tree or a collection, also checks the files in the background.

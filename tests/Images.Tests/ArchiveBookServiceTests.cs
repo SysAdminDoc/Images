@@ -259,6 +259,25 @@ public sealed class ArchiveBookServiceTests
     }
 
     [Fact]
+    public async Task ASolidArchive_WithAHugeEntryAheadOfPageOne_IsRefusedLikeABombPage_AndAnOrdinaryOneOpens()
+    {
+        // Both made by 7-Zip 26.06 with -ms=on -mx=5. The bomb is 10 KB: 64 MiB of zeros named
+        // aaa-notes.txt, then page1.png, all in one block, so reading the page unpacks the zeros.
+        var archives = Path.Combine(AppContext.BaseDirectory, "Fixtures", "archives");
+
+        var operation = Task.Run(() => Record.Exception(() => ArchiveBookService.ListPageNames(Path.Combine(archives, "solid-ratio-bomb.cb7"))));
+        var error = await operation.WaitAsync(TimeSpan.FromSeconds(10));
+
+        var exceeded = Assert.IsType<ArchiveBudgetExceededException>(error);
+        Assert.Equal(ArchiveBudgetKind.CompressionRatio, exceeded.Budget);
+        Assert.DoesNotContain("notes", exceeded.Message, StringComparison.OrdinalIgnoreCase);
+
+        var book = Path.Combine(archives, "solid-book.cb7");
+        Assert.Equal(["page1.png", "page2.png"], ArchiveBookService.ListPageNames(book));
+        Assert.Equal("page2.png", ArchiveBookService.LoadPage(book, 1).EntryName);
+    }
+
+    [Fact]
     public async Task LoadPage_WhenSevenZipDataIsCutShort_FailsWithinTimeout()
     {
         using var temp = TestDirectory.Create();

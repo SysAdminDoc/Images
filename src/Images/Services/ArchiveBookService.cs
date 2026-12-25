@@ -362,10 +362,15 @@ public static class ArchiveBookService
         {
             var pages = new List<ArchiveEntrySource>();
             var budget = new ArchiveBudgetPolicy();
+            // In a solid 7z or RAR every entry ahead of a page is decompressed to reach it, so a
+            // tiny archive could hide gigabytes of text in front of page 1.
+            var solid = _archive.IsSolid;
             foreach (var entry in _archive.Entries)
             {
                 var entryName = entry.Key ?? string.Empty;
                 budget.AccountEntry(entryName);
+                if (solid && !entry.IsDirectory)
+                    budget.AccountSolidEntry(entry.Size, _stream.Length);
                 if (TryCreatePageEntry(
                         entryName,
                         entry.Size,
@@ -376,7 +381,8 @@ public static class ArchiveBookService
                         out var page) &&
                     page is not null)
                 {
-                    budget.AccountPage(entry.Size, entry.CompressedSize);
+                    if (!solid)
+                        budget.AccountPage(entry.Size, entry.CompressedSize);
                     pages.Add(page);
                 }
             }
