@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using ImageMagick;
@@ -19,13 +20,52 @@ namespace Images.Services;
 /// </summary>
 public static class MagickSafeReader
 {
+    /// <summary>
+    /// The most LibRaw may allocate for one RAW file's sensor data, in megabytes. ImageMagick's own
+    /// setting is 8 GB, past the decode host's 3 GB job limit, so a file that asked for a huge buffer
+    /// would end the host instead of failing as a damaged file. 2 GB still holds a 16-bit sensor of a
+    /// gigapixel. ImageMagick 7.1.2-37 hands the setting to LibRaw only after libraw_unpack, so it
+    /// takes effect once that order is fixed upstream.
+    /// </summary>
+    internal const int MaxRawMemoryMegabytes = 2048;
+
+    /// <summary>
+    /// Adds the LibRaw ceiling to the settings for one read, unless the caller set its own, and
+    /// takes it off again afterwards, so a caller's settings come back as they were. Only the RAW
+    /// coder reads it.
+    /// </summary>
+    internal sealed class RawMemoryCeiling : IDisposable
+    {
+        private const string Define = "max-raw-memory";
+        private readonly bool _added;
+
+        public RawMemoryCeiling(MagickReadSettings? settings)
+        {
+            Settings = settings ?? new MagickReadSettings();
+            if (Settings.GetDefine(MagickFormat.Dng, Define) is null)
+            {
+                Settings.SetDefine(MagickFormat.Dng, Define, MaxRawMemoryMegabytes.ToString(CultureInfo.InvariantCulture));
+                _added = true;
+            }
+        }
+
+        public MagickReadSettings Settings { get; }
+
+        public void Dispose()
+        {
+            if (_added)
+                Settings.RemoveDefine(MagickFormat.Dng, Define);
+        }
+    }
+
     public static MagickImage Read(string path, MagickReadSettings? settings = null)
     {
         CodecRuntime.Configure();
+        using var ceiling = new RawMemoryCeiling(settings);
         var image = new MagickImage();
         try
         {
-            ReadPath(image, path, settings);
+            ReadPath(image, path, ceiling.Settings);
             TurnUpright(image);
             return image;
         }
@@ -48,10 +88,11 @@ public static class MagickSafeReader
         ArgumentNullException.ThrowIfNull(stream);
         CodecRuntime.Configure();
 
+        using var ceiling = new RawMemoryCeiling(settings);
         var image = new MagickImage();
         try
         {
-            ReadStream(image, stream, extension, settings);
+            ReadStream(image, stream, extension, ceiling.Settings);
             TurnUpright(image);
             return image;
         }
@@ -170,7 +211,8 @@ public static class MagickSafeReader
         }
 
         using var stream = OpenSharedRead(path);
-        var frames = TurnUpright(Decode(stream, Path.GetExtension(path), settings, named => named is null
+        using var ceiling = new RawMemoryCeiling(settings);
+        var frames = TurnUpright(Decode(stream, Path.GetExtension(path), ceiling.Settings, named => named is null
             ? new MagickImageCollection(stream)
             : new MagickImageCollection(stream, named)));
         LabelExrChromaticities(frames, stream, 0);
@@ -205,9 +247,8 @@ public static class MagickSafeReader
         // of caller order. Animations are never SVG, so the MSVG special-casing does not apply.
         CodecRuntime.Configure();
         using var stream = new MemoryStream(bytes, writable: false);
-        return TurnUpright(settings is null
-            ? new MagickImageCollection(stream)
-            : new MagickImageCollection(stream, settings));
+        using var ceiling = new RawMemoryCeiling(settings);
+        return TurnUpright(new MagickImageCollection(stream, ceiling.Settings));
     }
 
     /// <summary>Reads the size of every frame without decoding the pictures.</summary>

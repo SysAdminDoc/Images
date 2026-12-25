@@ -6,6 +6,29 @@ namespace Images.Tests;
 
 public sealed class MagickSafeReaderTests
 {
+    // V140-179: every read carries a LibRaw ceiling under the decode host's job limit, a caller's own
+    // ceiling wins, the caller's settings come back unchanged and a camera's own RAW still decodes.
+    // ImageMagick 7.1.2-37 applies dng:max-raw-memory only after libraw_unpack, so whether LibRaw
+    // refuses a file over it can't be shown until that's fixed upstream (Roadmap_Blocked V140-179).
+    [Fact]
+    public void RawReads_CarryAMemoryCeilingBelowTheHostLimit()
+    {
+        Assert.True((long)MagickSafeReader.MaxRawMemoryMegabytes * 1024 * 1024 < DecodeHostPool.DefaultMemoryLimitBytes);
+        using (var ceiling = new MagickSafeReader.RawMemoryCeiling(null))
+            Assert.Equal("2048", ceiling.Settings.GetDefine(MagickFormat.Dng, "max-raw-memory"));
+        var callers = new MagickReadSettings();
+        callers.SetDefine(MagickFormat.Dng, "max-raw-memory", "1");
+        using (var ceiling = new MagickSafeReader.RawMemoryCeiling(callers))
+            Assert.Equal("1", ceiling.Settings.GetDefine(MagickFormat.Dng, "max-raw-memory"));
+
+        var raw = RawSamples.PathOrSkip("canon24");
+        var plain = new MagickReadSettings();
+        // The M50 is a 6000 x 4000 sensor; anything near that is the sensor image, not a preview.
+        using (var image = MagickSafeReader.Read(raw, plain))
+            Assert.InRange(Math.Max(image.Width, image.Height), 6000u, 6100u);
+        Assert.Null(plain.GetDefine(MagickFormat.Dng, "max-raw-memory"));
+    }
+
     [Fact]
     public void ReadCollection_Bytes_DecodesEveryFrameThroughTheConfiguredRuntime()
     {
