@@ -7,13 +7,25 @@ using Microsoft.Extensions.Logging;
 
 namespace Images.ViewModels;
 
-public sealed record ContactSheetSize(string Label, int Width, int Height);
+public sealed record ContactSheetSize(string Label, int Width, int Height)
+{
+    public override string ToString() => Label;
+}
 
-public sealed record ContactSheetOutput(string Label, bool IsPdf);
+public sealed record ContactSheetOutput(string Label, bool IsPdf)
+{
+    public override string ToString() => Label;
+}
 
-public sealed record ContactSheetPaperChoice(string Label, ContactSheetPaper Paper);
+public sealed record ContactSheetPaperChoice(string Label, ContactSheetPaper Paper)
+{
+    public override string ToString() => Label;
+}
 
-public sealed record ContactSheetMarginChoice(string Label, double Inches);
+public sealed record ContactSheetMarginChoice(string Label, double Inches)
+{
+    public override string ToString() => Label;
+}
 
 /// <summary>Draws the sheet. Runs off the UI thread and reports how many photos it has reached.</summary>
 internal delegate ContactSheetResult ContactSheetRenderer(

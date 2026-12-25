@@ -6,7 +6,10 @@ using Microsoft.Extensions.Logging;
 
 namespace Images.ViewModels;
 
-public sealed record SlideshowExportSize(string Label, int MaxEdge);
+public sealed record SlideshowExportSize(string Label, int MaxEdge)
+{
+    public override string ToString() => Label;
+}
 
 /// <summary>Packs the pictures into a player. Runs off the UI thread and reports how many it has reached.</summary>
 internal delegate SlideshowPlayerResult SlideshowPlayerExporter(
