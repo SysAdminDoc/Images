@@ -1455,6 +1455,7 @@ public static class Strings
     public static string SettingsTransferWeakenedFormat => Get(nameof(SettingsTransferWeakenedFormat));
     public static string SettingsTransferWeakenedBackups => Get(nameof(SettingsTransferWeakenedBackups));
     public static string SettingsTransferWeakenedConfirmFirst => Get(nameof(SettingsTransferWeakenedConfirmFirst));
+    public static string WholeSlideSakuraHeldFormat => Get(nameof(WholeSlideSakuraHeldFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

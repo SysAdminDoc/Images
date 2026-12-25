@@ -80,6 +80,33 @@ public sealed class WholeSlideTests
         Assert.Equal(new SlideRegion(7935, 0, 257, 257, 257, 257), lastColumn);
     }
 
+    // V140-178: with openslide-bin 4.0.1.2 staged (SQLite 3.53.2), a Sakura slide is refused with the
+    // reason before the host is asked, other slides still open, and a newer pack's list lifts the hold.
+    [Fact]
+    public void SakuraSlide_IsHeldUntilThePackCarriesAFixedSqlite()
+    {
+        using var temp = TestDirectory.Create();
+        var newer = Path.Combine(temp.Path, "host");
+        Directory.CreateDirectory(Path.GetDirectoryName(OpenSlideLibrary.BundledPath(newer))!);
+        File.WriteAllText(
+            Path.Combine(Path.GetDirectoryName(OpenSlideLibrary.BundledPath(newer))!, "versions.json"),
+            """{ "versions": [ { "id": "openslide", "version": "4.0.2" }, { "id": "sqlite3", "version": "3.54.1-1" } ] }""");
+        Assert.Equal(new Version(3, 54, 1), WholeSlideService.BundledSqliteVersion(newer));
+        Assert.Null(WholeSlideService.BundledSqliteVersion(Path.Combine(temp.Path, "nothing-staged")));
+
+        using var host = SlideHost.StartOrSkip();
+        Assert.True(WholeSlideService.BundledSqliteVersion(host.Pool.HostDirectory) < WholeSlideService.SakuraMinimumSqlite);
+        var sakura = SlideTiff.Write(temp.Path, "slide.svslide", 512, 384, [1]);
+        var svs = SlideTiff.Write(temp.Path, "slide.svs", 512, 384, [1], SlideTiff.AperioDescription(512, 384));
+        var asked = host.LastChild;
+
+        var held = Assert.Throws<InvalidOperationException>(() => WholeSlideService.TryOpen(sakura));
+        Assert.Contains("slide.svslide", held.Message, StringComparison.Ordinal);
+        Assert.Contains("newer OpenSlide pack", held.Message, StringComparison.Ordinal);
+        Assert.Equal(asked, host.LastChild);
+        Assert.NotNull(WholeSlideService.TryOpen(svs));
+    }
+
     [Fact]
     public void SettingOff_ListsNoSlides_AndOffersNothingToTheSlideReader()
     {

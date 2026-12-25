@@ -25,4 +25,9 @@ the DLL against pinned SHA-256 values, and copies the DLL, versions.json and the
 licence texts (OpenSlide is LGPL-2.1; the bundled libraries' licences are under
 licenses\).
 
+Sakura .svslide files stay closed with this pack: OpenSlide reads them
+through SQLite, and openslide-bin 4.0.1.2 bundles SQLite 3.53.2, older than
+the 3.54.0 that fixed flaws a crafted slide could reach. They open once a
+pack whose versions.json lists SQLite 3.54.0 or later is staged.
+
 Do not commit the staged binaries.

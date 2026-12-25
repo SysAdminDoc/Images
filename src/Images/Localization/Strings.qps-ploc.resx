@@ -4470,6 +4470,9 @@ Details written to:
   <data name="SettingsTransferWeakenedConfirmFirst" xml:space="preserve">
     <value>[!!!!!!!!!!! asking before the first write to an original !!!!!!!!!!!]</value>
   </data>
+  <data name="WholeSlideSakuraHeldFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! '{0}' is a Sakura slide. OpenSlide reads those through SQLite, and the OpenSlide pack staged here carries a SQLite older than {1}, which fixed flaws a crafted slide could reach. It opens once a newer OpenSlide pack is staged. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

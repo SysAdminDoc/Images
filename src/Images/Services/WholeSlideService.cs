@@ -22,6 +22,13 @@ public static class WholeSlideService
 
     private static readonly HashSet<string> SlideExtensionSet = new(SlideExtensions, StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> TiledTiffExtensionSet = new([".tif", ".tiff"], StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// OpenSlide reads Sakura slides through SQLite, and SQLite 3.54.0 fixed flaws a crafted database
+    /// file reaches (https://sqlite.org/cves.html). openslide-bin 4.0.1.2 bundles 3.53.2, so a
+    /// .svslide waits for a pack whose versions.json names this or later.
+    /// </summary>
+    internal static readonly Version SakuraMinimumSqlite = new(3, 54, 0);
     private static readonly ILogger LogSink = Log.Get("Images.WholeSlide");
     private static volatile bool _enabled;
     private static DecodeHostPool? _poolOverride;
@@ -97,6 +104,15 @@ public static class WholeSlideService
                 : null;
         }
 
+        if (string.Equals(extension, ".svslide", StringComparison.OrdinalIgnoreCase) &&
+            !(BundledSqliteVersion(pool.HostDirectory) >= SakuraMinimumSqlite))
+        {
+            throw new InvalidOperationException(Localization.Strings.Format(
+                nameof(Localization.Strings.WholeSlideSakuraHeldFormat),
+                Path.GetFileName(path),
+                SakuraMinimumSqlite.ToString(3)));
+        }
+
         SlideDescription description;
         try
         {
@@ -116,6 +132,35 @@ public static class WholeSlideService
 
         return (ToPyramid(path, description),
             $"OpenSlide Lab Pack ({description.Vendor}, {description.Levels.Count} stored levels, tiles read in the decode host){ColorStatus(description)}");
+    }
+
+    /// <summary>
+    /// The SQLite version the staged pack's versions.json lists, or null when there's no list or no
+    /// SQLite entry in it. "3.53.2-1" reads as 3.53.2.
+    /// </summary>
+    internal static Version? BundledSqliteVersion(string hostDirectory)
+    {
+        var folder = Path.GetDirectoryName(OpenSlideLibrary.BundledPath(hostDirectory));
+        if (folder is null)
+            return null;
+
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "versions.json")));
+            foreach (var entry in document.RootElement.GetProperty("versions").EnumerateArray())
+            {
+                if (entry.TryGetProperty("id", out var id) && id.GetString() == "sqlite3" &&
+                    entry.TryGetProperty("version", out var version) && version.GetString() is { } text &&
+                    Version.TryParse(text.Split('-')[0], out var parsed))
+                    return parsed;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            LogSink.LogDebug(ex, "whole-slide: no readable versions.json beside the OpenSlide pack");
+        }
+
+        return null;
     }
 
     /// <summary>
