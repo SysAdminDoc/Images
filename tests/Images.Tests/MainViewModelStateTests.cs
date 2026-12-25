@@ -305,6 +305,8 @@ public sealed class MainViewModelStateTests
 
             viewModel.SelectedGalleryItem = viewModel.FolderPreviewItems.Single(item => item.Path == third);
             viewModel.OpenSelectedGalleryItemCommand.Execute(null);
+            // Opening from the gallery decodes in the background since V140-208.
+            PumpUntil(() => viewModel.CurrentPath == third, timeoutSeconds: 15);
 
             Assert.Equal(third, viewModel.CurrentPath);
             Assert.False(viewModel.IsGalleryOpen);
