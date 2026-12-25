@@ -438,6 +438,8 @@ internal static class DecodeHostProtocol
         writer.Write(result.PageCount);
         writer.Write(result.LoopCount);
         writer.Write(result.UnplayedFrameCount);
+        writer.Write(result.DpiX);
+        writer.Write(result.DpiY);
         writer.Write(result.Frames.Count);
         foreach (var frame in result.Frames)
         {
@@ -501,9 +503,13 @@ internal static class DecodeHostProtocol
         var pageCount = reader.ReadInt32();
         var loopCount = reader.ReadInt32();
         var unplayed = reader.ReadInt32();
+        var dpiX = reader.ReadDouble();
+        var dpiY = reader.ReadDouble();
         var count = reader.ReadInt32();
         if (count < 0 || count > MagickSecurityPolicy.ListLengthLimit || pageCount < 1 || pageIndex < 0 || pageIndex >= pageCount)
             throw new InvalidDataException($"The decoder sent {count} frames for page {pageIndex} of {pageCount}.");
+        if (!(dpiX is >= 0 and <= 100_000) || !(dpiY is >= 0 and <= 100_000))
+            throw new InvalidDataException($"The decoder sent a resolution of {dpiX} x {dpiY}.");
 
         var frames = new List<ViewFrame>(count);
         var total = 0L;
@@ -533,6 +539,8 @@ internal static class DecodeHostProtocol
             PageCount = pageCount,
             LoopCount = loopCount,
             UnplayedFrameCount = unplayed,
+            DpiX = dpiX,
+            DpiY = dpiY,
         };
     }
 

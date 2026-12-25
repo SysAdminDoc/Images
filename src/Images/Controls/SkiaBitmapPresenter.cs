@@ -15,6 +15,7 @@ namespace Images.Controls;
 internal sealed class SkiaBitmapPresenter : SKElement
 {
     private SKBitmap? _bitmap;
+    private double _pixelAspect = 1;
     private bool _nearestNeighbor;
     private bool _paintPending;
 
@@ -32,6 +33,7 @@ internal sealed class SkiaBitmapPresenter : SKElement
         var replacement = source is null ? null : CopyToSkia(source);
         var previous = _bitmap;
         _bitmap = replacement;
+        _pixelAspect = source is null ? 1 : PixelAspectOf(source);
         previous?.Dispose();
         InvalidateVisual();
         return replacement is not null;
@@ -56,26 +58,36 @@ internal sealed class SkiaBitmapPresenter : SKElement
     }
 
     protected override void OnPaintSurface(SKPaintSurfaceEventArgs e)
-        => Draw(e.Surface.Canvas, e.Info, _bitmap, _nearestNeighbor);
+        => Draw(e.Surface.Canvas, e.Info, _bitmap, _nearestNeighbor, _pixelAspect);
 
     // The pointer belongs to the picture only. The letterbox around it stays with whatever is
     // behind the canvas, as it did when a WPF Image with uniform stretch drew every photo.
     protected override HitTestResult? HitTestCore(PointHitTestParameters hitTestParameters)
         => _bitmap is { Width: > 0, Height: > 0 } bitmap &&
-           FitPicture(RenderSize.Width, RenderSize.Height, bitmap.Width, bitmap.Height).Contains(hitTestParameters.HitPoint)
+           FitPicture(RenderSize.Width, RenderSize.Height, bitmap.Width, bitmap.Height, _pixelAspect).Contains(hitTestParameters.HitPoint)
             ? new PointHitTestResult(this, hitTestParameters.HitPoint)
             : null;
 
-    /// <summary>The centred box a picture of this many pixels fills, scaled uniformly, inside a box of this size.</summary>
-    internal static Rect FitPicture(double boxWidth, double boxHeight, int pixelWidth, int pixelHeight)
+    /// <summary>
+    /// How many times taller than wide one pixel of this bitmap is drawn: the ratio of its two
+    /// resolutions, which only a fax page keeps apart (<see cref="Services.ImageLoader.KeepsPixelShape"/>).
+    /// </summary>
+    internal static double PixelAspectOf(BitmapSource source)
+        => source.DpiX > 0 && source.DpiY > 0 && Math.Abs(source.DpiX - source.DpiY) >= 0.5 ? source.DpiX / source.DpiY : 1;
+
+    /// <summary>
+    /// The centred box a picture of this many pixels fills, scaled uniformly, inside a box of this
+    /// size, each pixel <paramref name="pixelAspect"/> times taller than wide.
+    /// </summary>
+    internal static Rect FitPicture(double boxWidth, double boxHeight, int pixelWidth, int pixelHeight, double pixelAspect = 1)
     {
-        var scale = Math.Min(boxWidth / pixelWidth, boxHeight / pixelHeight);
+        var scale = Math.Min(boxWidth / pixelWidth, boxHeight / (pixelHeight * pixelAspect));
         var width = pixelWidth * scale;
-        var height = pixelHeight * scale;
+        var height = pixelHeight * pixelAspect * scale;
         return new Rect((boxWidth - width) / 2, (boxHeight - height) / 2, width, height);
     }
 
-    internal static void Draw(SKCanvas canvas, SKImageInfo target, SKBitmap? bitmap, bool nearestNeighbor)
+    internal static void Draw(SKCanvas canvas, SKImageInfo target, SKBitmap? bitmap, bool nearestNeighbor, double pixelAspect = 1)
     {
         canvas.Clear(SKColors.Transparent);
 
@@ -85,7 +97,7 @@ internal sealed class SkiaBitmapPresenter : SKElement
             return;
         }
 
-        var picture = FitPicture(target.Width, target.Height, bitmap.Width, bitmap.Height);
+        var picture = FitPicture(target.Width, target.Height, bitmap.Width, bitmap.Height, pixelAspect);
         var destination = SKRect.Create((float)picture.X, (float)picture.Y, (float)picture.Width, (float)picture.Height);
         var sampling = nearestNeighbor
             ? new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None)

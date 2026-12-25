@@ -460,31 +460,49 @@ public sealed class ImageLoaderTests
         Assert.Equal(0, result.UnplayedFrameCount);
     }
 
+    // V140-140 changed this from square pixels to the paper's proportions, and added the two-page
+    // case, which goes through ImageMagick and the decode host rather than the Windows decoder.
     [Theory]
-    [InlineData(204, 196)]
-    [InlineData(204, 98)]
-    public void Load_AFaxWithDifferentResolutionsAcrossAndDown_FitsTheSameBoxAtFitAndPastIt(double dpiX, double dpiY)
+    [InlineData(204, 196, 1)]
+    [InlineData(204, 98, 1)]
+    [InlineData(204, 98, 2)]
+    public void Load_AFaxPage_ShowsAtThePapersProportions_AndOverlaysStillReachItsOwnPixels(double dpiX, double dpiY, int pages)
     {
         using var temp = TestDirectory.Create();
         var path = Path.Combine(temp.Path, "fax.tif");
-        var page = BitmapSource.Create(
-            216, 110, dpiX, dpiY, System.Windows.Media.PixelFormats.Gray8, null, new byte[216 * 110], 216);
         var encoder = new TiffBitmapEncoder { Compression = TiffCompressOption.Lzw };
-        encoder.Frames.Add(BitmapFrame.Create(page));
+        for (var i = 0; i < pages; i++)
+            encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(
+                216, 110, dpiX, dpiY, System.Windows.Media.PixelFormats.Gray8, null, new byte[216 * 110], 216)));
         using (var file = File.Create(path))
             encoder.Save(file);
 
         var result = ImageLoader.Load(path);
         var loaded = Assert.IsAssignableFrom<BitmapSource>(result.Image);
 
-        // The Windows decoder is the one that hands the file's two resolutions on.
-        Assert.Equal("WIC", result.DecoderUsed);
+        Assert.StartsWith(pages == 1 ? "WIC" : "Magick.NET", result.DecoderUsed);
         Assert.Equal((216, 110), (loaded.PixelWidth, loaded.PixelHeight));
-        // Past fit a WPF Image draws the picture and fits it by its Width and Height. At fit the
-        // Skia presenter fits it by its pixels.
+        Assert.Equal(dpiX / dpiY, Images.Controls.SkiaBitmapPresenter.PixelAspectOf(loaded), precision: 3);
+
+        // At fit the Skia presenter draws the page, past fit a WPF Image, which lays it out by its
+        // physical size. Both boxes have the paper's shape: 216 / dpiX inches by 110 / dpiY.
+        var aspect = Images.Controls.SkiaBitmapPresenter.PixelAspectOf(loaded);
+        var atFit = Images.Controls.SkiaBitmapPresenter.FitPicture(400, 300, loaded.PixelWidth, loaded.PixelHeight, aspect);
         var pastFit = Math.Min(400 / loaded.Width, 300 / loaded.Height);
-        var atFit = Images.Controls.SkiaBitmapPresenter.FitPicture(400, 300, loaded.PixelWidth, loaded.PixelHeight);
         Assert.Equal(atFit.Width, loaded.Width * pastFit, precision: 3);
         Assert.Equal(atFit.Height, loaded.Height * pastFit, precision: 3);
+        Assert.Equal((110 / dpiY) / (216 / dpiX), atFit.Height / atFit.Width, precision: 3);
+
+        // The pixel inspector, selection and crop map the viewport back through this matrix, so the
+        // box's far corner is still the file's own pixel 216 x 110 at fit and zoomed in.
+        foreach (var zoom in new[] { 1.0, 3.0 })
+        {
+            var matrix = Images.Controls.ImageViewportTransform.Calculate(216, 110, 400, 300, zoom, 0, 0, 0, false, false, aspect);
+            matrix.Invert();
+            var corner = matrix.Transform(new System.Windows.Point(
+                200 + (atFit.Right - 200) * zoom, 150 + (atFit.Bottom - 150) * zoom));
+            Assert.Equal(216, corner.X, precision: 3);
+            Assert.Equal(110, corner.Y, precision: 3);
+        }
     }
 }

@@ -386,7 +386,7 @@ public static class ImageLoader
         {
             var decoded = ViewDecoder.Run(ViewRequest(ViewDecodeMode.Still, extension) with { Bytes = bytes });
             var toneMapped = decoded.ToneMapped;
-            var wb = ToBitmap(decoded.Frames[0]);
+            var wb = ToBitmap(decoded.Frames[0], decoded);
 
             sw.Stop();
             evtSrc.RecordMagickFallbackDecode();
@@ -425,7 +425,7 @@ public static class ImageLoader
                 return null;
 
             var colorTarget = decoded.ColorTarget;
-            var wb = ToBitmap(decoded.Frames[0]);
+            var wb = ToBitmap(decoded.Frames[0], decoded);
             sw.Stop();
             evtSrc.RecordMagickFallbackDecode();
             evtSrc.RecordDecodeDuration(sw.Elapsed.TotalMilliseconds);
@@ -674,7 +674,7 @@ public static class ImageLoader
             var pageIndex = decoded.PageIndex;
             var toneMapped = decoded.ToneMapped;
             var colorTarget = decoded.ColorTarget;
-            var wb = ToBitmap(decoded.Frames[0]);
+            var wb = ToBitmap(decoded.Frames[0], decoded);
             var label = PageLabelFor(path);
             return new LoadResult(
                 wb,
@@ -852,7 +852,7 @@ public static class ImageLoader
                 // Too big to send, so the decoder reads the file itself.
                 var decoded = ViewDecoder.Run(ViewRequest(ViewDecodeMode.Still, Path.GetExtension(path)) with { Path = path });
                 var toneMapped = decoded.ToneMapped;
-                var wb = ToBitmap(decoded.Frames[0]);
+                var wb = ToBitmap(decoded.Frames[0], decoded);
 
                 sw.Stop();
                 evtSrc.RecordMagickFallbackDecode();
@@ -974,7 +974,7 @@ public static class ImageLoader
             var decoded = ViewDecoder.Run(ViewRequest(ViewDecodeMode.Still, extension, colorManaged: true) with { Bytes = bytes });
             var toneMapped = decoded.ToneMapped;
             var colorTarget = decoded.ColorTarget;
-            var wb = ToBitmap(decoded.Frames[0]);
+            var wb = ToBitmap(decoded.Frames[0], decoded);
 
             sw.Stop();
             evtSrc.RecordMagickFallbackDecode();
@@ -1117,13 +1117,17 @@ public static class ImageLoader
     internal static WriteableBitmap MagickToBitmap(IMagickImage<float> image)
         => ToBitmap(ViewDecoder.ToFrame(image));
 
+    /// <summary>A frozen BGRA32 bitmap of a decoded frame, keeping a fax page's two resolutions.</summary>
+    private static WriteableBitmap ToBitmap(ViewFrame frame, ViewDecodeResult decoded)
+        => decoded is { DpiX: > 0, DpiY: > 0 } ? ToBitmap(frame, decoded.DpiX, decoded.DpiY) : ToBitmap(frame);
+
     /// <summary>A frozen BGRA32 bitmap of a decoded frame.</summary>
-    private static WriteableBitmap ToBitmap(ViewFrame frame)
+    private static WriteableBitmap ToBitmap(ViewFrame frame, double dpiX = 96, double dpiY = 96)
     {
         if (frame.Bgra.LongLength != (long)frame.Width * frame.Height * 4)
             throw new InvalidOperationException("The decoded frame has an unexpected pixel buffer size.");
 
-        var wb = new WriteableBitmap(frame.Width, frame.Height, 96, 96, PixelFormats.Bgra32, null);
+        var wb = new WriteableBitmap(frame.Width, frame.Height, dpiX, dpiY, PixelFormats.Bgra32, null);
         wb.Lock();
         try
         {
@@ -1193,7 +1197,7 @@ public static class ImageLoader
             Math.Max(bmp.PixelWidth, bmp.PixelHeight) * 8L < headerLongEdge)
             return null;
         if (turn.IsIdentity)
-            return WithSquarePixels(bmp);
+            return WithSquarePixels(bmp, extension);
 
         // Copied, because the transform would otherwise run again on every draw.
         var turned = new CachedBitmap(
@@ -1201,18 +1205,25 @@ public static class ImageLoader
             BitmapCreateOptions.PreservePixelFormat,
             BitmapCacheOption.OnLoad);
         turned.Freeze();
-        return WithSquarePixels(turned);
+        return WithSquarePixels(turned, extension);
     }
 
     /// <summary>
-    /// A fax stores one resolution across and another down. WPF lays such a picture out by its
-    /// physical size, while the fitted view, the loupe and every overlay count pixels, so it changed
-    /// shape when zoom crossed fit. One pixel is one square on screen here, as everywhere else in the
-    /// viewer, so the picture comes back with the same resolution both ways and the same pixels.
+    /// V140-140: the formats a fax page comes in. A standard-resolution fax is 204 x 98 DPI, so its
+    /// pixels are about twice as tall as wide, and these keep both resolutions so the canvas draws the
+    /// page at the paper's proportions. Any other picture that claims two resolutions is drawn with
+    /// square pixels, as cameras and editors that write a stray pair mean it to be.
     /// </summary>
-    internal static BitmapSource WithSquarePixels(BitmapSource bitmap)
+    internal static bool KeepsPixelShape(string extension)
+        => extension.ToLowerInvariant() is ".tif" or ".tiff" or ".dcx" or ".fax" or ".g3";
+
+    /// <summary>
+    /// A picture with one resolution across and another down comes back with the same resolution
+    /// both ways and the same pixels, unless it's a fax page (<see cref="KeepsPixelShape"/>).
+    /// </summary>
+    internal static BitmapSource WithSquarePixels(BitmapSource bitmap, string extension)
     {
-        if (bitmap.DpiX <= 0 || bitmap.DpiY <= 0 || Math.Abs(bitmap.DpiX - bitmap.DpiY) < 0.5)
+        if (bitmap.DpiX <= 0 || bitmap.DpiY <= 0 || Math.Abs(bitmap.DpiX - bitmap.DpiY) < 0.5 || KeepsPixelShape(extension))
             return bitmap;
 
         var stride = checked((bitmap.PixelWidth * bitmap.Format.BitsPerPixel + 7) / 8);

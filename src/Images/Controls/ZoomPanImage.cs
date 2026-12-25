@@ -213,8 +213,8 @@ public sealed class ZoomPanImage : ContentControl
     private void ApplyStraighten()
     {
         var degrees = Straighten;
-        var scale = degrees != 0 && TryGetRenderedPixelSize(out var width, out var height)
-            ? 1 / StraightenGeometry.KeptScale(width, height, degrees)
+        var scale = degrees != 0 && TryGetDisplaySize(out var width, out var height)
+            ? 1 / StraightenGeometry.KeptScale((int)Math.Round(width), (int)Math.Round(height), degrees)
             : 1;
         _straightenTurn.Angle = degrees;
         _straightenScale.ScaleX = _straightenScale.ScaleY = scale;
@@ -717,7 +717,7 @@ public sealed class ZoomPanImage : ContentControl
     // lies, so it is 1 unless a quarter turn swaps the sides.
     private double FitScaleFor(double rotation)
     {
-        if (!IsQuarterTurn(rotation) || !TryGetRenderedPixelSize(out var pixelWidth, out var pixelHeight) ||
+        if (!IsQuarterTurn(rotation) || !TryGetDisplaySize(out var pixelWidth, out var pixelHeight) ||
             pixelWidth <= 0 || pixelHeight <= 0 || ActualWidth <= 0 || ActualHeight <= 0)
             return 1;
         var asItLies = Math.Min(ActualWidth / pixelWidth, ActualHeight / pixelHeight);
@@ -749,7 +749,7 @@ public sealed class ZoomPanImage : ContentControl
     private void UpdateTransparencyGrid()
     {
         if (!ShowTransparencyGrid || !SourceHasAlpha() ||
-            !TryGetRenderedPixelSize(out var pixelWidth, out var pixelHeight) ||
+            !TryGetDisplaySize(out var pixelWidth, out var pixelHeight) ||
             pixelWidth <= 0 || pixelHeight <= 0)
         {
             _transparencyGrid.Visibility = Visibility.Collapsed;
@@ -822,7 +822,8 @@ public sealed class ZoomPanImage : ContentControl
             _translate.Y,
             _rotate.Angle,
             FlipHorizontal,
-            FlipVertical);
+            FlipVertical,
+            PixelAspect);
     }
 
     public ZoomPanViewState GetViewState()
@@ -877,7 +878,7 @@ public sealed class ZoomPanImage : ContentControl
     private bool TryGetFittedSize(out double width, out double height)
     {
         width = height = 0;
-        if (!TryGetRenderedPixelSize(out var pixelWidth, out var pixelHeight) ||
+        if (!TryGetDisplaySize(out var pixelWidth, out var pixelHeight) ||
             pixelWidth <= 0 || pixelHeight <= 0 || ActualWidth <= 0 || ActualHeight <= 0)
             return false;
         var fit = Math.Min(ActualWidth / pixelWidth, ActualHeight / pixelHeight);
@@ -902,7 +903,7 @@ public sealed class ZoomPanImage : ContentControl
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
     {
         base.OnDpiChanged(oldDpi, newDpi);
-        if (!TryGetRenderedPixelSize(out var pixelWidth, out var pixelHeight) || ActualWidth <= 0 || ActualHeight <= 0)
+        if (!TryGetDisplaySize(out var pixelWidth, out var pixelHeight) || ActualWidth <= 0 || ActualHeight <= 0)
             return;
         var fit = Math.Min(ActualWidth / pixelWidth, ActualHeight / pixelHeight);
         if (fit > 0 && Math.Abs(_scale.ScaleX - 1.0 / (fit * oldDpi.DpiScaleX)) < 0.001)
@@ -915,7 +916,7 @@ public sealed class ZoomPanImage : ContentControl
 
     public void SetZoomMode(ZoomMode mode)
     {
-        if (!TryGetRenderedPixelSize(out var pixelWidth, out var pixelHeight)) return;
+        if (!TryGetDisplaySize(out var pixelWidth, out var pixelHeight)) return;
         var w = ActualWidth;
         var h = ActualHeight;
         if (w <= 0 || h <= 0) return;
@@ -943,7 +944,7 @@ public sealed class ZoomPanImage : ContentControl
 
     public void OneToOne()
     {
-        if (!TryGetRenderedPixelSize(out var pixelWidth, out var pixelHeight)) return;
+        if (!TryGetDisplaySize(out var pixelWidth, out var pixelHeight)) return;
         var w = ActualWidth;
         var h = ActualHeight;
         if (w <= 0 || h <= 0) return;
@@ -1158,7 +1159,7 @@ public sealed class ZoomPanImage : ContentControl
         // At the loupe factor, LoupeSize screen pixels show (LoupeSize / factor) source pixels.
         var region = LoupeSize / Math.Max(0.1, LoupeFactor);
         _loupeBrush.ImageSource = _redrawnImage.Source ?? _image.Source;
-        _loupeBrush.Viewbox = ComputeLoupeViewbox(src.X, src.Y, pixelWidth, pixelHeight, region, region);
+        _loupeBrush.Viewbox = ComputeLoupeViewbox(src.X, src.Y, pixelWidth, pixelHeight, region, region / PixelAspect);
         _loupe.Margin = new Thickness(cursor.X - LoupeSize / 2, cursor.Y - LoupeSize / 2, 0, 0);
     }
 
@@ -1459,6 +1460,24 @@ public sealed class ZoomPanImage : ContentControl
     /// <summary>The size of the picture as drawn, in its own pixels.</summary>
     internal bool TryGetImagePixelSize(out int pixelWidth, out int pixelHeight)
         => TryGetRenderedPixelSize(out pixelWidth, out pixelHeight);
+
+    /// <summary>
+    /// V140-140: how many times taller than wide one pixel is drawn. Only a fax page keeps its two
+    /// resolutions (about 2 for a 204 x 98 DPI page), so it shows at the paper's proportions. Every fit
+    /// here works on that shape, and overlays still reach the file's own pixels through
+    /// <see cref="GetImageToViewportMatrix"/>.
+    /// </summary>
+    internal double PixelAspect
+        => TilePyramid is null && _image.Source is BitmapSource source ? SkiaBitmapPresenter.PixelAspectOf(source) : 1;
+
+    // The picture's shape as drawn: its pixels, each PixelAspect times taller than wide.
+    private bool TryGetDisplaySize(out double width, out double height)
+    {
+        var known = TryGetRenderedPixelSize(out var pixelWidth, out var pixelHeight);
+        width = pixelWidth;
+        height = pixelHeight * PixelAspect;
+        return known;
+    }
 
     private bool TryGetRenderedPixelSize(out int pixelWidth, out int pixelHeight)
     {

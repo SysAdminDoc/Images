@@ -87,6 +87,14 @@ internal sealed record ViewDecodeResult(IReadOnlyList<ViewFrame> Frames)
 
     public int UnplayedFrameCount { get; init; }
 
+    /// <summary>
+    /// A fax page's two resolutions, across and down, in pixels per inch; 0 when the pixels are
+    /// square, which is every picture that isn't a fax page (see <see cref="ImageLoader.KeepsPixelShape"/>).
+    /// </summary>
+    public double DpiX { get; init; }
+
+    public double DpiY { get; init; }
+
     public static ViewDecodeResult None { get; } = new([]);
 }
 
@@ -164,7 +172,17 @@ internal static class ViewDecoder
             return ViewDecodeResult.None;
 
         var target = ColorTarget(image, request);
-        return new ViewDecodeResult([ToFrame(image)]) { ToneMapped = toneMapped, ColorTarget = target };
+        var (dpiX, dpiY) = FaxDensity(image, request.Extension);
+        return new ViewDecodeResult([ToFrame(image)]) { ToneMapped = toneMapped, ColorTarget = target, DpiX = dpiX, DpiY = dpiY };
+    }
+
+    // V140-140: a fax page keeps its two resolutions so the viewer draws each pixel at its true shape.
+    private static (double X, double Y) FaxDensity(IMagickImage image, string extension)
+    {
+        if (!ImageLoader.KeepsPixelShape(extension) || image.Density is not { X: > 0, Y: > 0 } density)
+            return (0, 0);
+        var inches = density.Units == DensityUnit.PixelsPerCentimeter ? density.ChangeUnits(DensityUnit.PixelsPerInch) : density;
+        return Math.Abs(inches.X - inches.Y) >= 0.5 ? (inches.X, inches.Y) : (0, 0);
     }
 
     private static ViewDecodeResult DecodePage(ViewDecodeRequest request)
@@ -189,12 +207,15 @@ internal static class ViewDecoder
         using var frame = collection[0].Clone();
         var toneMapped = ToneMapService.ApplyIfNeeded(frame, request.Extension, request.ToneMap);
         var target = ColorTarget(frame, request);
+        var (dpiX, dpiY) = FaxDensity(frame, request.Extension);
         return new ViewDecodeResult([ToFrame(frame)])
         {
             ToneMapped = toneMapped,
             ColorTarget = target,
             PageIndex = pageIndex,
             PageCount = pageCount,
+            DpiX = dpiX,
+            DpiY = dpiY,
         };
     }
 
