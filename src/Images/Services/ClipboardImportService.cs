@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Media.Imaging;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -14,7 +15,8 @@ public enum ClipboardImportStatus
     ImageUnavailable,
     StorageUnavailable,
     SaveFailed,
-    NothingImageLike
+    NothingImageLike,
+    ClipboardBusy
 }
 
 public sealed record ClipboardImportResult(
@@ -96,6 +98,21 @@ public sealed class ClipboardImportService
     }
 
     public ClipboardImportResult Import()
+    {
+        try
+        {
+            return ImportCore();
+        }
+        catch (System.Runtime.InteropServices.ExternalException ex)
+        {
+            // Another program has the clipboard open (a remote desktop session, a clipboard
+            // manager, Office). WPF throws once its own retries run out.
+            _log.LogInformation(ex, "The clipboard was busy");
+            return new ClipboardImportResult(ClipboardImportStatus.ClipboardBusy, null, Strings.ClipboardBusyRetry);
+        }
+    }
+
+    private ClipboardImportResult ImportCore()
     {
         if (_clipboard.ContainsFileDropList())
         {

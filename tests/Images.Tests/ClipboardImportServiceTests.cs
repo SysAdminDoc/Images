@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Images.Localization;
 using Images.Services;
 
 namespace Images.Tests;
@@ -128,6 +129,25 @@ public sealed class ClipboardImportServiceTests
     }
 
     [Fact]
+    public void Import_WhenAnotherProgramHoldsTheClipboard_ReportsBusyAndDoesNotThrow()
+    {
+        using var temp = TestDirectory.Create();
+        var service = CreateService(
+            new FakeClipboardDataSource
+            {
+                Failure = new System.Runtime.InteropServices.COMException("OpenClipboard Failed", unchecked((int)0x800401D0))
+            },
+            temp.Path);
+
+        var result = service.Import();
+
+        Assert.Equal(ClipboardImportStatus.ClipboardBusy, result.Status);
+        Assert.Null(result.Path);
+        Assert.Null(result.Exception);
+        Assert.Equal(Strings.ClipboardBusyRetry, result.Message);
+    }
+
+    [Fact]
     public void Import_EmptyClipboard_ReturnsNothingImageLikeMessage()
     {
         using var temp = TestDirectory.Create();
@@ -206,8 +226,9 @@ public sealed class ClipboardImportServiceTests
     {
         public IReadOnlyList<string>? FileDropList { get; init; }
         public BitmapSource? Image { get; init; }
+        public Exception? Failure { get; init; }
 
-        public bool ContainsFileDropList() => FileDropList is not null;
+        public bool ContainsFileDropList() => Failure is null ? FileDropList is not null : throw Failure;
 
         public IReadOnlyList<string> GetFileDropList() => FileDropList ?? [];
 
