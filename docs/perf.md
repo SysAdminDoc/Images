@@ -110,10 +110,38 @@ scaled: a 5,000 x 5,000 TIFF (1/36 of the pixels), 200 thumbnails (1/5) and
   measure there. Most of NetVips' lead is its JPEG shrink-on-load: the same
   hint in Magick.NET cut CPU time from 18.2 s to 7.7 s, within 1.3 times of
   NetVips, without a new engine.
-- Not measured at full size. Magick.NET's peak here was about 20 bytes per
-  pixel, so a 30,000 px TIFF (900 million pixels) would need about 18 GB and
-  spill past the app's 2 GiB Magick limit into its disk pixel cache; libvips
-  reads strips as it goes and should stay far smaller.
+- Magick.NET's peak here was about 20 bytes per pixel, so a 30,000 px TIFF
+  (900 million pixels) would need about 18 GB and spill past the app's 2 GiB
+  Magick limit into its disk pixel cache; libvips reads strips as it goes and
+  should stay far smaller. "Full size" below has the measurement.
+
+## Full size (2026-12-24 to 12-25)
+
+The same suite at the roadmap sizes, once the PC had the memory free: `prepare <inputDir> 1000 10000 30000`, then `suite <inputDir> <workDir> 3 4`.
+
+- Inputs: 1,000 of the synthetic 3,000 x 2,000 JPEGs (1,757 MB), a batch set of 10,000 copies of them (17,565 MB), and one 30,000 x 30,000 RGB stripped Deflate TIFF (1,369 MB).
+- Machine: the same Intel Core Ultra 5 235, with the whole suite held to 4 logical processors at below-normal priority. Inputs and outputs on the C: SATA SSD.
+- Load in the second before each run: available memory 9.0 to 13.8 GB, commit headroom 19.6 to 26.1 GB, processors 7 to 33% busy. Other work (builds, test runs) shared those 4 processors for parts of all three passes, so wall times swing widely: the Magick.NET batch took 1,457 s, 1,846 s and 982 s. CPU time moved by under 2% for Magick.NET and about 10% for NetVips, and is the figure to compare.
+- Engines: Magick.NET-Q16-HDRI-AnyCPU 15.1.2 and libvips 8.18.8 through NetVips with 4 threads. Magick.NET runs under the app's own limits (2 GiB of memory, 4 GiB of disk pixel cache).
+
+| Job | Engine and call | Wall (fastest of 3) | CPU (that run) | Peak private memory |
+|---|---|---:|---:|---:|
+| 1,000 JPEGs to 256 px WebP thumbnails, quality 80, one at a time | Magick.NET, `ThumbnailCache.GenerateAndCache` | 31.7 s | 28.5 s | 59 MB |
+| | Magick.NET with the read hint set by the benchmark | 30.1 s | 29.9 s | 42 MB |
+| | NetVips, `Image.Thumbnail` + `webpsave` | 21.3 s | 22.4 s | 29 MB |
+| 30,000 px TIFF to a 2,400 px JPEG, quality 88 | Magick.NET, `BatchProcessorService` "JPEG web copy" preset | failed, 3 of 3 | | |
+| | NetVips, `Image.Thumbnail` + `jpegsave` | 6.8 s | 6.7 s | 277 MB |
+| Same TIFF to a pyramid of 256 px WebP tiles, 1 px overlap (18,623 tiles, 141 MB) | Magick.NET, `TileService.BuildPyramid` | failed, 3 of 3 | | |
+| | NetVips, `dzsave` | 36.5 s | 106.2 s | 155 MB |
+| 10,000 JPEGs to "JPEG web copy" (2,400 px, quality 88), 4 files at a time | Magick.NET, `BatchProcessorService.RunAsync` | 982.4 s | 2,733.5 s | 729 MB |
+| | NetVips, `Parallel.ForEach` over `Image.Thumbnail` + `jpegsave` | 239.3 s | 655.2 s | 149 MB |
+
+- Magick.NET can't do either 30,000 px job under the app's limits. Both stop with "cache resources exhausted" while reading the TIFF, the resize as a failed batch item and the pyramid as a `MagickCacheErrorException` out of `TileService.BuildPyramid`. That's the prediction from the scaled run: 900 million pixels at about 20 bytes each is 18 GB, three times the 6 GiB of memory and disk cache the app allows. libvips read the same file in 277 MB. In the app, a TIFF this size opens through the Windows decoder, and the band-at-a-time pyramid (see Decision) is the path that builds its tiles.
+- The 10,000-file batch took 4.2 times less CPU time in NetVips and 4.9 times less memory. The fastest walls are 4.1 times apart. Output was 7,139 MB against 7,536 MB at the same quality setting. The scaled run's ratio was 2.8 on wall and 3.6 on CPU.
+- Thumbnails are now close. `ThumbnailCache` has used the JPEG size hint since the scaled run, so the first two rows are the same code path and both land within 1.3 times of NetVips on CPU, as that run predicted.
+- With the photos on an SSD and enough memory to keep them in the file cache, thumbnail wall and CPU times agree. The gap between them in the scaled run was the hard disk.
+
+The full-size run doesn't change the decision below. It does show that the 30,000 px case is out of Magick.NET's reach inside the app's limits, which is what the band-at-a-time pyramid is for.
 
 ## Output quality (2026-12-24)
 
