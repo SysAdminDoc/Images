@@ -54,6 +54,12 @@ public sealed record MacroRunResult(
 
     /// <summary>Set when the run's undo copies alone are larger than the size cap.</summary>
     public string? BackupNote { get; init; }
+
+    /// <summary>
+    /// The run was stopped partway. <see cref="Items"/> and <see cref="Renames"/> hold what was done
+    /// before it stopped, so it can still be listed and undone.
+    /// </summary>
+    public bool Canceled { get; init; }
 }
 
 public sealed record MacroUndoResult(int Restored, int Failed);
@@ -135,11 +141,17 @@ public sealed class MacroActionService
         }
     }
 
+    /// <param name="progress">Told how many files are done after each one.</param>
+    /// <param name="cancellationToken">
+    /// Stops the run between files, or between one file's actions. The result then says it was
+    /// canceled and keeps what was done, renames included, instead of throwing it away.
+    /// </param>
     public MacroRunResult Run(
         MacroActionPlan plan,
         IEnumerable<string> sourcePaths,
         MacroRunOptions options,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IProgress<int>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(sourcePaths);
@@ -162,13 +174,24 @@ public sealed class MacroActionService
 
         using var copies = WritebackGuardService.BeginBatch();
         var results = new List<MacroRunItemResult>(paths.Count);
-        for (var index = 0; index < paths.Count; index++)
+        var canceled = false;
+        for (var index = 0; index < paths.Count && !canceled; index++)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            results.Add(RunOne(plan, paths[index], index + 1, options, renames, scripts, cancellationToken));
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                results.Add(RunOne(plan, paths[index], index + 1, options, renames, scripts, cancellationToken));
+                progress?.Report(results.Count);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // A file stopped between its actions has no line of its own, but a rename it got
+                // is in the run's renames and its Undo.
+                canceled = true;
+            }
         }
 
-        return new MacroRunResult(results) { Renames = renamed, BackupNote = copies.OverCapNote };
+        return new MacroRunResult(results) { Renames = renamed, BackupNote = copies.OverCapNote, Canceled = canceled };
     }
 
     /// <summary>

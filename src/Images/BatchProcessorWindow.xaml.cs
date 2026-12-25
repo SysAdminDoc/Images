@@ -183,9 +183,16 @@ public partial class BatchProcessorWindow : Window
             foreach (var row in BuildResultRows(result.Items))
                 _resultRows.Add(row);
 
-            SetStatus(
-                Strings.Format("BatchCompleteFormat", result.SuccessCount, result.FailedCount),
-                result.FailedCount == 0 ? BatchProcessorStatus.Ready : BatchProcessorStatus.Warning);
+            if (result.Canceled)
+                SetStatus(
+                    result.Items.Count == 0
+                        ? Strings.BatchCanceled
+                        : Strings.Format(nameof(Strings.BatchCanceledAfterFormat), result.SuccessCount, result.FailedCount),
+                    BatchProcessorStatus.Warning);
+            else
+                SetStatus(
+                    Strings.Format("BatchCompleteFormat", result.SuccessCount, result.FailedCount),
+                    result.FailedCount == 0 ? BatchProcessorStatus.Ready : BatchProcessorStatus.Warning);
         }
         catch (OperationCanceledException)
         {

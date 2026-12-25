@@ -196,6 +196,33 @@ public sealed class BatchProcessorServiceTests
     }
 
     [Fact]
+    public async Task RunAsync_Canceled_ListsTheFilesAlreadyWritten()
+    {
+        using var temp = TestDirectory.Create();
+        var output = Directory.CreateDirectory(Path.Combine(temp.Path, "out")).FullName;
+        var sources = Enumerable.Range(0, 6).Select(i => WriteImage(temp.Path, $"source_{i}.png", 4, 4)).ToList();
+        using var cancel = new CancellationTokenSource();
+
+        var result = await new BatchProcessorService().RunAsync(
+            sources,
+            new BatchProcessorPreset("PNG", ".png", 92, 0, 0),
+            output,
+            dryRun: false,
+            maxConcurrency: 1,
+            progress: new SynchronousProgress(_ => cancel.Cancel()),
+            cancellationToken: cancel.Token);
+
+        Assert.True(result.Canceled);
+        Assert.InRange(result.Items.Count, 1, 5);
+        Assert.Equal(result.SuccessCount, Directory.EnumerateFiles(output).Count());
+    }
+
+    private sealed class SynchronousProgress(Action<BatchProgressUpdate> report) : IProgress<BatchProgressUpdate>
+    {
+        public void Report(BatchProgressUpdate value) => report(value);
+    }
+
+    [Fact]
     public async Task RunAsync_PreservesResultOrder()
     {
         using var temp = TestDirectory.Create();

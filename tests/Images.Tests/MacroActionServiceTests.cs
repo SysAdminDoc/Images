@@ -150,6 +150,34 @@ public sealed class MacroActionServiceTests
         Assert.False(File.Exists(Path.Combine(temp.Path, "moved-photo.png")));
     }
 
+    [Fact]
+    public void ACanceledRun_KeepsWhatItDid_AndItsUndoRevertsExactlyThat()
+    {
+        using var temp = TestDirectory.Create();
+        var sources = Enumerable.Range(0, 10).Select(i => WriteImage(temp.Path, $"p{i}.png", 4, 4)).ToArray();
+        var recovery = new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery"));
+        var macro = new MacroActionService(new SettingsService(Path.Combine(temp.Path, "settings.db")), recovery);
+        using var cancel = new CancellationTokenSource();
+
+        var run = macro.Run(
+            RenamePlan("trip-{index}"), sources, new MacroRunOptions(null, DryRun: false), cancel.Token,
+            new SynchronousProgress(done => { if (done == 3) cancel.Cancel(); }));
+
+        Assert.True(run.Canceled);
+        Assert.Equal(3, run.Items.Count);
+        Assert.Equal(3, run.Renames.Count);
+        Assert.True(File.Exists(Path.Combine(temp.Path, "trip-003.png")));
+        Assert.True(File.Exists(sources[3]));
+
+        Assert.Equal(new MacroUndoResult(3, 0), macro.UndoRenames(run));
+        Assert.All(sources, source => Assert.True(File.Exists(source)));
+    }
+
+    private sealed class SynchronousProgress(Action<int> report) : IProgress<int>
+    {
+        public void Report(int value) => report(value);
+    }
+
     private static MacroActionPlan RenamePlan(string pattern)
         => new(
             "Rename",

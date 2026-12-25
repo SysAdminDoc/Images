@@ -70,6 +70,9 @@ public sealed record BatchRunResult(
 {
     public int SuccessCount => Items.Count(item => item.Success);
     public int FailedCount => Items.Count - SuccessCount;
+
+    /// <summary>The run was stopped partway; <see cref="Items"/> lists the files finished before it stopped.</summary>
+    public bool Canceled { get; init; }
 }
 
 public sealed record BatchProgressUpdate(
@@ -244,7 +247,16 @@ public sealed class BatchProcessorService
             }, cancellationToken);
         }
 
-        await Task.WhenAll(tasks);
+        try
+        {
+            await Task.WhenAll(tasks);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Every task has ended by now. What finished is on disk, so it is listed, not dropped.
+            return new BatchRunResult(CompactResults(results)) { Canceled = true };
+        }
+
         return new BatchRunResult(CompactResults(results));
     }
 

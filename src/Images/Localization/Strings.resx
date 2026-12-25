@@ -4407,6 +4407,15 @@ Details written to:
   <data name="RecycleProgressFormat" xml:space="preserve">
     <value>Sending to the Recycle Bin: {0} of {1}</value>
   </data>
+  <data name="MacroProgressFormat" xml:space="preserve">
+    <value>Done {0} of {1} files...</value>
+  </data>
+  <data name="MacroCancelledAfterFormat" xml:space="preserve">
+    <value>Canceled after {0} of {1} files. What was done is listed below.</value>
+  </data>
+  <data name="BatchCanceledAfterFormat" xml:space="preserve">
+    <value>Batch canceled: {0} written, {1} failed before it stopped. The files written are listed below.</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

@@ -327,7 +327,10 @@ public partial class MacroActionWindow : Window
                     _resultRows.Add("  " + message);
             }
 
-            SetStatus(Strings.Format(nameof(Strings.MacroPreviewCompleteFormat), result.Items.Count, Plural(result.Items.Count)), MacroActionStatus.Ready);
+            if (result.Canceled)
+                SetStatus(Strings.MacroCancelled, MacroActionStatus.Warning);
+            else
+                SetStatus(Strings.Format(nameof(Strings.MacroPreviewCompleteFormat), result.Items.Count, Plural(result.Items.Count)), MacroActionStatus.Ready);
         }
         catch (OperationCanceledException)
         {
@@ -370,10 +373,18 @@ public partial class MacroActionWindow : Window
         _resultRows.Clear();
         ShowUndo(null);
 
+        var progress = new Progress<int>(done => SetStatus(
+            Strings.Format(nameof(Strings.MacroProgressFormat), done, sources.Count), MacroActionStatus.Busy));
         try
         {
-            var result = await Task.Run(() => _macro.Run(plan, sources, options, token), token);
+            var result = await Task.Run(() => _macro.Run(plan, sources, options, token, progress), token);
             ShowUndo(result);
+            if (result.Canceled && result.Items.Count == 0 && result.Renames.Count == 0)
+            {
+                SetStatus(Strings.MacroCancelled, MacroActionStatus.Warning);
+                return;
+            }
+
             foreach (var item in result.Items)
             {
                 _resultRows.Add(item.Success
@@ -386,9 +397,12 @@ public partial class MacroActionWindow : Window
             if (result.BackupNote is { } note)
                 _resultRows.Add(note);
 
-            SetStatus(
-                Strings.Format(nameof(Strings.MacroCompleteFormat), result.SuccessCount, result.FailedCount),
-                result.FailedCount == 0 ? MacroActionStatus.Ready : MacroActionStatus.Warning);
+            if (result.Canceled)
+                SetStatus(Strings.Format(nameof(Strings.MacroCancelledAfterFormat), result.Items.Count, sources.Count), MacroActionStatus.Warning);
+            else
+                SetStatus(
+                    Strings.Format(nameof(Strings.MacroCompleteFormat), result.SuccessCount, result.FailedCount),
+                    result.FailedCount == 0 ? MacroActionStatus.Ready : MacroActionStatus.Warning);
         }
         catch (OperationCanceledException)
         {
