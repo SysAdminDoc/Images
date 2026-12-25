@@ -166,6 +166,37 @@ public sealed class ZoomPanImageTests
     }
 
     [Fact]
+    public void ZoomLock_KeepsTheSpotOnTheNextPicture_AndHoldsAnotherSizeInsideItsEdges()
+    {
+        RunOnSta(() =>
+        {
+            var control = new ZoomPanImage { Source = MakeSolid(200, 100), PreserveViewOnSourceChange = true };
+            Hosted(control, (_, _) =>
+            {
+                // 200 x 100 fits 400 x 200 in the 400 x 300 view.
+                control.SetViewState(new ZoomPanViewState(2, 100, 40));
+                control.Source = MakeSolid(200, 100, blue: 0x90);
+                Assert.Equal(new ZoomPanViewState(2, 100, 40), control.GetViewState() with { Rotation = 0 });
+
+                // 100 x 100 fits 300 x 300; at 2x the view's center can go 100 px either side.
+                control.SetViewState(new ZoomPanViewState(2, 300, 0));
+                control.Source = MakeSolid(100, 100);
+                Assert.Equal(2, control.GetViewState().Scale);
+                Assert.Equal(100, control.GetViewState().TranslateX, precision: 6);
+
+                control.SetViewState(new ZoomPanViewState(2, 40, 30));
+                control.Source = MakeSolid(200, 200);
+                Assert.Equal(40, control.GetViewState().TranslateX, precision: 6);
+                Assert.Equal(30, control.GetViewState().TranslateY, precision: 6);
+
+                control.PreserveViewOnSourceChange = false;
+                control.Source = MakeSolid(200, 100);
+                Assert.Equal(0, control.GetViewState().TranslateX);
+            });
+        });
+    }
+
+    [Fact]
     public void HorizontalWheel_PansAZoomedPictureLikeAVerticalNotch_AndLeavesAFittedOneAlone()
     {
         RunOnSta(() =>

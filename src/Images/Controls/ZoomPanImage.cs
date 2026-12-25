@@ -516,9 +516,12 @@ public sealed class ZoomPanImage : ContentControl
         // new animation" rather than "new image, stale frames".
         _image.BeginAnimation(Image.SourceProperty, null);
         _redraw.Reset();
+        // Read before the swap: the old picture's size is what the pan was measured against.
+        var previousView = PreserveViewOnSourceChange ? GetSyncedView() : null;
+        var hadSize = TryGetRenderedPixelSize(out var previousWidth, out var previousHeight);
         SetStaticDisplaySource(src);
         if (PreserveViewOnSourceChange && src is not null)
-            RecenterPreservingZoom();
+            KeepPositionPreservingZoom(previousView, hadSize ? (previousWidth, previousHeight) : null);
         else
             ResetView();
         UpdateTransparencyGrid();
@@ -633,9 +636,29 @@ public sealed class ZoomPanImage : ContentControl
     }
 
     // RD-05: keep the current zoom scale but re-anchor the pan to center for the incoming image.
-    private void RecenterPreservingZoom()
+    /// <summary>
+    /// Zoom lock (V140-183): the next picture keeps the zoom and shows the same spot. A picture of
+    /// the same pixel size keeps the pan exactly; another size keeps the same relative center,
+    /// held inside the picture's edges so the view never drifts onto the background.
+    /// </summary>
+    private void KeepPositionPreservingZoom(SyncedView? previous, (int Width, int Height)? previousPixels)
     {
-        _translate.X = _translate.Y = 0;
+        if (previous is not { IsValid: true } view || !TryGetFittedSize(out var width, out var height))
+        {
+            _translate.X = _translate.Y = 0;
+            QueueTileRefresh();
+            return;
+        }
+
+        if (!TryGetRenderedPixelSize(out var pixelWidth, out var pixelHeight) ||
+            previousPixels != (pixelWidth, pixelHeight))
+        {
+            var maxX = Math.Max(0, (width * _scale.ScaleX - ActualWidth) / 2);
+            var maxY = Math.Max(0, (height * _scale.ScaleX - ActualHeight) / 2);
+            _translate.X = Math.Clamp(view.PanX * width, -maxX, maxX);
+            _translate.Y = Math.Clamp(view.PanY * height, -maxY, maxY);
+        }
+
         QueueTileRefresh();
     }
 
