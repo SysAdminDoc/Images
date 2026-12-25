@@ -65,6 +65,58 @@ public sealed class ScalableDrawingTests
     }
 
     [Fact]
+    public void ADocumentPage_IsDrawnAgainFromItsFile_SharperThanTheFirstPictureScaledUp()
+    {
+        Assert.SkipUnless(CodecRuntime.Configure().GhostscriptAvailable, "Ghostscript isn't staged in this checkout.");
+        using var temp = TestDirectory.Create();
+        // A black bar whose left edge falls partway into a pixel at both densities.
+        var path = temp.WriteFile("edge.pdf", EdgePdf);
+        var loaded = ImageLoader.Load(path);
+        var drawing = Assert.IsType<ScalableDrawing>(loaded.Drawing);
+
+        var drawn = drawing.Draw(loaded.PixelWidth * 4, invertColors: false);
+
+        // 100 points at 144 DPI is 200 pixels, and at four times the density 800.
+        Assert.Equal((200, 800, 800), (loaded.PixelWidth, drawn.PixelWidth, drawn.PixelHeight));
+        var first = (BitmapSource)loaded.Image;
+        using var upscaled = new ImageMagick.MagickImage(
+            Pixels(first),
+            new ImageMagick.PixelReadSettings((uint)first.PixelWidth, (uint)first.PixelHeight, ImageMagick.StorageType.Char, ImageMagick.PixelMapping.BGRA));
+        upscaled.FilterType = ImageMagick.FilterType.Triangle;
+        upscaled.Resize(800, 800);
+        var scaledUp = upscaled.GetPixelsUnsafe().ToByteArray(ImageMagick.PixelMapping.BGRA)!;
+        Assert.True(
+            SteepestStep(Pixels(drawn), 800) > SteepestStep(scaledUp, 800) + 40,
+            $"redrawn {SteepestStep(Pixels(drawn), 800)}, scaled up {SteepestStep(scaledUp, 800)}");
+
+        // A file changed since it opened isn't mixed into the picture on screen.
+        File.AppendAllText(path, "\n% edited\n");
+        Assert.Throws<InvalidOperationException>(() => drawing.Draw(400, invertColors: false));
+    }
+
+    // The biggest change between neighbors across the middle row, in the green channel.
+    private static int SteepestStep(byte[] bgra, int width)
+    {
+        var row = width / 2 * width * 4;
+        var steepest = 0;
+        for (var x = 0; x + 1 < width; x++)
+            steepest = Math.Max(steepest, Math.Abs(bgra[row + (x + 1) * 4 + 1] - bgra[row + x * 4 + 1]));
+        return steepest;
+    }
+
+    private const string EdgePdf = """
+        %PDF-1.4
+        1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+        2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+        3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 100 100]/Contents 4 0 R>>endobj
+        4 0 obj<</Length 22>>stream
+        0 g 30.3 0 40 100 re f
+        endstream endobj
+        trailer<</Root 1 0 R>>
+        %%EOF
+        """;
+
+    [Fact]
     public void Draw_InvertsTheColorsWhenAsked()
     {
         var drawing = ImageLoader.LoadRasterBytes(Svg("""width="48" height="24" """), "drawing.svg", ".svg").Drawing!;

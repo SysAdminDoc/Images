@@ -59,6 +59,9 @@ internal sealed record ViewDecodeRequest(ViewDecodeMode Mode, string Extension)
     public byte[]? MonitorProfile { get; init; }
 
     public string DestinationLabel { get; init; } = "";
+
+    /// <summary>The density a document page is drawn at; higher when the viewer draws it again at a zoom.</summary>
+    public double DocumentDpi { get; init; } = ViewDecoder.DocumentPreviewDpi;
 }
 
 /// <summary>Straight 8-bit BGRA, top row first, and how long it shows in an animation.</summary>
@@ -96,6 +99,9 @@ internal sealed record ViewDecodeResult(IReadOnlyList<ViewFrame> Frames)
 internal static class ViewDecoder
 {
     internal const int DocumentPreviewDpi = 144;
+
+    /// <summary>The densest a page may be asked for; a letter page is 40,800 pixels tall there.</summary>
+    internal const double MaxDocumentDpi = 4800;
 
     private static readonly AsyncLocal<PoolChoice?> ChosenPool = new();
     private static int _unavailableLogged;
@@ -199,7 +205,7 @@ internal static class ViewDecoder
         var pageIndex = ClampPageIndex(request.PageIndex, pageCount);
         var settings = new MagickReadSettings
         {
-            Density = new Density(DocumentPreviewDpi),
+            Density = new Density(request.DocumentDpi),
             FrameIndex = (uint)pageIndex,
             FrameCount = 1,
             BackgroundColor = MagickColors.White

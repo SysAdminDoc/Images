@@ -286,6 +286,7 @@ internal static class DecodeHostProtocol
             writer.Write((int)view.ToneMapOperator);
             writer.Write((byte)view.ToneMapView);
             writer.Write(view.DestinationLabel);
+            writer.Write(view.DocumentDpi);
             WriteProfile(writer, view.MonitorProfile);
             if (view.Bytes is { Length: > MaxViewBytes })
                 throw new ArgumentException("The file is too big to send to the decoder.", nameof(request));
@@ -357,6 +358,9 @@ internal static class DecodeHostProtocol
             var toneMap = (ToneMapOperator)reader.ReadInt32();
             var toneMapView = (ToneMapView)reader.ReadByte();
             var label = reader.ReadString();
+            var documentDpi = reader.ReadDouble();
+            if (!double.IsFinite(documentDpi) || documentDpi is < 1 or > ViewDecoder.MaxDocumentDpi)
+                throw new InvalidDataException($"A page at {documentDpi} DPI is out of range.");
             var monitorProfile = ReadProfile(reader);
             var length = reader.ReadInt32();
             if (length is < 0 or > MaxViewBytes)
@@ -375,6 +379,7 @@ internal static class DecodeHostProtocol
                 ToneMapView = toneMapView,
                 MonitorProfile = monitorProfile,
                 DestinationLabel = label,
+                DocumentDpi = documentDpi,
             };
         }
 

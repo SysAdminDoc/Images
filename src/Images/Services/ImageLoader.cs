@@ -596,13 +596,28 @@ public static class ImageLoader
                 wb.PixelWidth,
                 wb.PixelHeight,
                 $"Magick.NET + Ghostscript ({SupportedImageFormats.FormatFamily(path)} preview, {DocumentPreviewDpi} DPI{pageSuffix})",
-                Pages: pageCount > 1 ? new PageSequence(pageIndex, pageCount, "Page") : null);
+                Pages: pageCount > 1 ? new PageSequence(pageIndex, pageCount, "Page") : null)
+            {
+                Drawing = ScalableDrawing.FromDocumentPage(path, pageIndex, wb.PixelWidth, wb.PixelHeight),
+            };
         }
         catch (Exception ex) when (ex is MagickException or DecodeHostException)
         {
             throw new InvalidOperationException(
                 $"Could not render '{Path.GetFileName(path)}' with Ghostscript: {ReasonOf(ex)}", ex);
         }
+    }
+
+    /// <summary>One page of a PDF, PostScript, EPS or AI file at <paramref name="dpi"/>, for a redraw at a zoom.</summary>
+    internal static BitmapSource DrawDocumentPage(string path, int pageIndex, double dpi)
+    {
+        var decoded = ViewDecoder.Run(ViewRequest(ViewDecodeMode.Document, Path.GetExtension(path)) with
+        {
+            Path = path,
+            PageIndex = pageIndex,
+            DocumentDpi = Math.Clamp(dpi, 1, ViewDecoder.MaxDocumentDpi),
+        });
+        return ToBitmap(decoded.Frames[0]);
     }
 
     private static byte[] ReadStableFileBytes(string path)

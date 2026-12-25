@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- PDF, PostScript, EPS and Illustrator pages stay sharp when you zoom in. Once the zoom settles, the page is drawn again from the document at that size (up to 8,192 pixels on its long side), the way SVG drawings already were, so text and line art no longer go soft past 100%.
 - A solid 7z or RAR book with a huge, highly compressed file ahead of its first page is now refused like an oversized page. Reaching that page meant unpacking the whole file first, with no limit, and the neighbor preload could do it just because the archive sat beside the photo you were viewing.
 - Comic books and archives saved by 7-Zip at its Ultra setting open again. Images refused any whose pictures add up to more than 64 MB with a "dictionary history" error, because the archive library's memory limit sat below the dictionary Ultra writes.
 - Canceling an upgrade at the "programs in use" page no longer leaves you with no Images at all. The installer used to remove the old version before that page and before it copied anything. It now installs over the old version, and Explorer's thumbnail handler is no longer at risk of being deleted at the next restart after an upgrade.
