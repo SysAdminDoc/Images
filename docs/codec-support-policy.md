@@ -12,7 +12,7 @@ What "broad codec support" means for Images, what's bundled vs optional, and how
 
 ## What ships in the bundle
 
-- **WIC**: handles common Windows codecs. No version pinning needed; tracks the OS.
+- **WIC**: handles common Windows codecs. No version pinning needed; tracks the OS. About and `--system-info` list the installed Store codec extensions against the first fixed version on each branch Microsoft services (reviewed 2026-12-25 against the monthly security documents through December 2026): Raw Image Extension 2.4.43.0 on Windows 10 and 2.5.42.0 on Windows 11, HEIF Image Extensions 1.2.62.0, WebP Image Extensions 1.2.31.0, and HEVC Video Extensions 2.4.151.0 from the Store or 2.4.149.0 and 2.5.48.0 from the device maker. AV1 and JPEG XL have no reviewed floor, and the report says so. A Windows build below the update with its branch's newest Windows Imaging Component fix (17763.9623, 19045.7940, 22631.7711, 26100.10185, 26200.10185, 26300.10185, 28000.3779) gets one line naming the month. Raise these in `WindowsCodecInventory` at each release.
 - **Magick.NET-Q16-AnyCPU + Magick.NET.Core**: pinned in [`Images.csproj`](../src/Images/Images.csproj). Native codec pack updates with the NuGet release. CVEs are checked through local release readiness with `dotnet list package --vulnerable --include-transitive` plus manual upstream advisory review for native runtime changes.
 - **Archive books**: ZIP/CBZ use `System.IO.Compression`; RAR/CBR and 7z/CB7 use `SharpCompress` pinned in [`Images.csproj`](../src/Images/Images.csproj). Archive support is read-only, never extracts entries to disk, skips nested archives and document-preview entries, rejects unsafe paths, and caps each buffered page.
 

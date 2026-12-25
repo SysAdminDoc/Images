@@ -4335,6 +4335,9 @@ Details written to:
   <data name="ImportInboxPicasaUndonePartialFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!! Put back {0} sidecar{1} the Picasa import changed. {2} couldn't be put back. !!!!!!!!!!!!]</value>
   </data>
+  <data name="CodecWindowsMissingFixesFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Windows is missing codec fixes from {0}. Install the latest updates from Windows Update. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

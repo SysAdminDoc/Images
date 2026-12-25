@@ -293,7 +293,7 @@ public static class CodecCapabilityService
                 Version: WindowsCodecsVersionText(provenance),
                 Path: null,
                 Sha256: null,
-                AdvisoryStatus: WindowsCodecInventory.AdvisoryStatus(provenance.WindowsCodecPackages),
+                AdvisoryStatus: WindowsCodecInventory.AdvisoryStatus(provenance.WindowsCodecPackages, provenance.OsBuild),
                 Action: Strings.CodecKeepWindowsUpdateCurrentAnd),
 
             PlaceNamesRow(ReverseGeocodeService.Shared),

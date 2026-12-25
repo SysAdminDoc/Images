@@ -9,9 +9,10 @@ public sealed class CodecCapabilityServiceTests
     {
         var versions = new Dictionary<string, Version>
         {
-            ["Microsoft.RawImageExtension"] = new(2, 5, 34, 0),
-            ["Microsoft.HEVCVideoExtensions"] = new(2, 2, 9, 0),
+            ["Microsoft.RawImageExtension"] = new(2, 5, 41, 0),
+            ["Microsoft.HEVCVideoExtensions"] = new(2, 4, 149, 0),
             ["Microsoft.WebpImageExtension"] = new(1, 2, 47, 0),
+            ["Microsoft.JPEG-XLImageExtension"] = new(1, 2, 5, 0),
         };
 
         var packages = WindowsCodecInventory.Evaluate(name => versions.GetValueOrDefault(name));
@@ -20,12 +21,49 @@ public sealed class CodecCapabilityServiceTests
         var raw = Assert.Single(packages, package => package.DisplayName == "Raw Image Extension");
         Assert.True(raw.NeedsUpdate);
         Assert.Contains("Microsoft Store", raw.Summary, StringComparison.Ordinal);
-        Assert.StartsWith("Update needed: Raw Image Extension 2.5.34.0 is older than 2.5.35.0", advisory, StringComparison.Ordinal);
-        Assert.Equal("2.2.9.0", Assert.Single(packages, package => package.DisplayName == "HEVC Video Extensions").Summary);
+        Assert.StartsWith("Update needed: Raw Image Extension 2.5.41.0 is older than 2.5.42.0", advisory, StringComparison.Ordinal);
+        Assert.Equal("2.4.149.0", Assert.Single(packages, package => package.DisplayName == "HEVC Video Extensions").Summary);
         Assert.Equal("not installed", Assert.Single(packages, package => package.DisplayName == "AV1 Video Extension").Summary);
+        Assert.Equal("1.2.5.0 (no reviewed floor)", Assert.Single(packages, package => package.DisplayName == "JPEG XL Image Extension").Summary);
 
-        versions["Microsoft.RawImageExtension"] = new(2, 5, 35, 0);
-        Assert.StartsWith("OK:", WindowsCodecInventory.AdvisoryStatus(WindowsCodecInventory.Evaluate(name => versions.GetValueOrDefault(name))), StringComparison.Ordinal);
+        versions["Microsoft.RawImageExtension"] = new(2, 5, 42, 0);
+        var current = WindowsCodecInventory.AdvisoryStatus(WindowsCodecInventory.Evaluate(name => versions.GetValueOrDefault(name)));
+        Assert.StartsWith("OK:", current, StringComparison.Ordinal);
+        Assert.Contains("No floor is reviewed for AV1 Video Extension or JPEG XL Image Extension", current, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    // Windows 10 stays on the 2.4 branch of the Raw extension, Windows 11 gets 2.5.
+    [InlineData("Microsoft.RawImageExtension", "2.4.42.0", true)]
+    [InlineData("Microsoft.RawImageExtension", "2.4.43.0", false)]
+    [InlineData("Microsoft.RawImageExtension", "2.5.41.0", true)]
+    [InlineData("Microsoft.RawImageExtension", "2.5.42.0", false)]
+    [InlineData("Microsoft.HEIFImageExtension", "1.2.61.0", true)]
+    [InlineData("Microsoft.HEIFImageExtension", "1.2.62.0", false)]
+    [InlineData("Microsoft.WebpImageExtension", "1.2.30.0", true)]
+    [InlineData("Microsoft.WebpImageExtension", "1.2.31.0", false)]
+    // The Store's HEVC package and the device maker's are fixed at different numbers.
+    [InlineData("Microsoft.HEVCVideoExtension", "2.4.150.0", true)]
+    [InlineData("Microsoft.HEVCVideoExtensions", "2.4.149.0", false)]
+    [InlineData("Microsoft.HEVCVideoExtensions", "2.2.9.0", true)]
+    [InlineData("Microsoft.AV1VideoExtension", "1.0.0.0", false)]
+    public void WindowsCodecInventory_UsesTheFloorOfTheInstalledBranch(string package, string installed, bool needsUpdate)
+    {
+        var packages = WindowsCodecInventory.Evaluate(name => name == package ? Version.Parse(installed) : null);
+
+        Assert.Equal(needsUpdate, Assert.Single(packages, item => item.Installed is not null).NeedsUpdate);
+    }
+
+    [Fact]
+    public void WindowsCodecInventory_SaysWhichMonthOfWindowsFixesIsMissing()
+    {
+        Assert.Null(WindowsCodecInventory.MissingWindowsFixes("26100.10185"));
+        Assert.Null(WindowsCodecInventory.MissingWindowsFixes("22621.5768"));
+
+        var missing = WindowsCodecInventory.MissingWindowsFixes("19045.7939");
+        Assert.NotNull(missing);
+        Assert.Contains("2026", missing, StringComparison.Ordinal);
+        Assert.StartsWith("Update needed: " + missing, WindowsCodecInventory.AdvisoryStatus([], "19045.7939"), StringComparison.Ordinal);
     }
 
     [Fact]

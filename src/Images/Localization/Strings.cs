@@ -1410,6 +1410,7 @@ public static class Strings
     public static string PicasaImportRecoveryDetailFormat => Get(nameof(PicasaImportRecoveryDetailFormat));
     public static string ImportInboxPicasaUndoneFormat => Get(nameof(ImportInboxPicasaUndoneFormat));
     public static string ImportInboxPicasaUndonePartialFormat => Get(nameof(ImportInboxPicasaUndonePartialFormat));
+    public static string CodecWindowsMissingFixesFormat => Get(nameof(CodecWindowsMissingFixesFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

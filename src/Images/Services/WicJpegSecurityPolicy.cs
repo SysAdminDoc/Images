@@ -94,11 +94,14 @@ internal static class WicJpegSecurityPolicy
     }
 }
 
+/// <param name="Minimum">The first fixed version on the installed version's branch, or null when no floor applies.</param>
+/// <param name="HasReviewedFloor">False for an extension nobody has published a fixed version for.</param>
 public sealed record WindowsCodecPackage(
     string DisplayName,
     Version? Installed,
     Version? Minimum,
-    string? Error = null)
+    string? Error = null,
+    bool HasReviewedFloor = true)
 {
     internal bool NeedsUpdate => Installed is not null && Minimum is not null && Installed < Minimum;
 
@@ -108,7 +111,9 @@ public sealed record WindowsCodecPackage(
             ? "not installed"
             : NeedsUpdate
                 ? $"{Installed} (older than {Minimum}; update it from the Microsoft Store)"
-                : Installed.ToString();
+                : HasReviewedFloor
+                    ? Installed.ToString()
+                    : $"{Installed} (no reviewed floor)";
 }
 
 /// <summary>
@@ -119,16 +124,48 @@ internal static class WindowsCodecInventory
 {
     private const string MicrosoftPublisherId = "8wekyb3d8bbwe";
 
-    internal static readonly IReadOnlyList<(string DisplayName, string[] PackageNames, Version? Minimum)> Known =
+    /// <summary>When the floors below were last checked against Microsoft's monthly security documents.</summary>
+    internal static readonly DateOnly Reviewed = new(2026, 12, 25);
+
+    // Each package name with the first fixed version on every major.minor branch Microsoft
+    // services. Windows 10 stays on the older branch of an extension, so one number per extension
+    // would leave a fully updated Windows 10 PC with a warning it can never clear.
+    internal static readonly IReadOnlyList<(string DisplayName, (string Name, Version[] Floors)[] Packages, string? Advisory)> Known =
     [
-        // CVE-2026-96943 and CVE-2026-96202 were fixed in Raw Image Extension 2.5.35.0.
-        ("Raw Image Extension", ["Microsoft.RawImageExtension"], new Version(2, 5, 35, 0)),
-        ("HEIF Image Extensions", ["Microsoft.HEIFImageExtension"], null),
-        ("HEVC Video Extensions", ["Microsoft.HEVCVideoExtension", "Microsoft.HEVCVideoExtensions"], null),
-        ("AV1 Video Extension", ["Microsoft.AV1VideoExtension"], null),
-        ("WebP Image Extensions", ["Microsoft.WebpImageExtension"], null),
-        ("JPEG XL Image Extension", ["Microsoft.JPEG-XLImageExtension"], null),
+        ("Raw Image Extension",
+            [("Microsoft.RawImageExtension", [new Version(2, 4, 43, 0), new Version(2, 5, 42, 0)])],
+            "CVE-2026-114169, November 2026: 2.4.43.0 on Windows 10, 2.5.42.0 on Windows 11"),
+        ("HEIF Image Extensions",
+            [("Microsoft.HEIFImageExtension", [new Version(1, 2, 62, 0)])],
+            "CVE-2026-100204, November 2026"),
+        // The Store's own package and the one device makers preinstall are fixed at different numbers.
+        ("HEVC Video Extensions",
+            [
+                ("Microsoft.HEVCVideoExtension", [new Version(2, 4, 151, 0), new Version(2, 5, 48, 0)]),
+                ("Microsoft.HEVCVideoExtensions", [new Version(2, 4, 149, 0), new Version(2, 5, 48, 0)]),
+            ],
+            "CVE-2026-114164, November 2026: 2.4.151.0 from the Store, 2.4.149.0 or 2.5.48.0 from the device maker"),
+        ("AV1 Video Extension", [("Microsoft.AV1VideoExtension", [])], null),
+        ("WebP Image Extensions",
+            [("Microsoft.WebpImageExtension", [new Version(1, 2, 31, 0)])],
+            "CVE-2026-70351, September 2026"),
+        ("JPEG XL Image Extension", [("Microsoft.JPEG-XLImageExtension", [])], null),
     ];
+
+    // The update revision that carries the newest Windows Imaging Component fix on each Windows
+    // branch: CVE-2026-126515 in December 2026, and for 23H2, whose updates ended a month
+    // earlier, CVE-2026-96164. A branch that isn't listed isn't judged.
+    private static readonly IReadOnlyDictionary<int, (int Revision, int Year, int Month)> WindowsCodecFixes =
+        new Dictionary<int, (int, int, int)>
+        {
+            [17763] = (9623, 2026, 12),
+            [19045] = (7940, 2026, 12),
+            [22631] = (7711, 2026, 11),
+            [26100] = (10185, 2026, 12),
+            [26200] = (10185, 2026, 12),
+            [26300] = (10185, 2026, 12),
+            [28000] = (3779, 2026, 12),
+        };
 
     private static readonly Lazy<IReadOnlyList<WindowsCodecPackage>> CurrentPackages =
         new(() => Evaluate(FindInstalledVersion));
@@ -138,35 +175,85 @@ internal static class WindowsCodecInventory
     internal static IReadOnlyList<WindowsCodecPackage> Evaluate(Func<string, Version?> findVersion)
     {
         var packages = new List<WindowsCodecPackage>(Known.Count);
-        foreach (var (displayName, packageNames, minimum) in Known)
+        foreach (var (displayName, names, _) in Known)
         {
+            var reviewed = names.Any(name => name.Floors.Length > 0);
             try
             {
-                var installed = packageNames.Select(findVersion).Where(version => version is not null).Max();
-                packages.Add(new WindowsCodecPackage(displayName, installed, minimum));
+                // Each installed package against its own floors. One that needs an update is the
+                // one to report; otherwise the newest.
+                var found = names
+                    .Select(name => (Installed: findVersion(name.Name), name.Floors))
+                    .Where(item => item.Installed is not null)
+                    .Select(item => (Installed: item.Installed!, Minimum: FloorFor(item.Installed!, item.Floors)))
+                    .OrderByDescending(item => item.Minimum is not null && item.Installed < item.Minimum)
+                    .ThenByDescending(item => item.Installed)
+                    .FirstOrDefault();
+                packages.Add(new WindowsCodecPackage(displayName, found.Installed, found.Minimum, HasReviewedFloor: reviewed));
             }
             catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or InvalidOperationException or
                                            TypeLoadException or PlatformNotSupportedException or ArgumentException)
             {
-                packages.Add(new WindowsCodecPackage(displayName, null, minimum, ex.Message));
+                packages.Add(new WindowsCodecPackage(displayName, null, null, ex.Message, reviewed));
             }
         }
 
         return packages;
     }
 
-    internal static string AdvisoryStatus(IReadOnlyList<WindowsCodecPackage> packages)
+    /// <summary>
+    /// The first fixed version for <paramref name="installed"/>: the floor of its own major.minor
+    /// branch, or of the next branch up when its own is no longer serviced. Null when it is on a
+    /// newer branch than every floor.
+    /// </summary>
+    internal static Version? FloorFor(Version installed, IReadOnlyList<Version> floors)
+        => floors
+            .Where(floor => (floor.Major, floor.Minor).CompareTo((installed.Major, installed.Minor)) >= 0)
+            .OrderBy(floor => floor)
+            .FirstOrDefault();
+
+    /// <summary>
+    /// One line when <paramref name="osBuild"/> (such as 26100.4946) is below the update that
+    /// carries its branch's newest codec fix. Null when it is current or the branch isn't listed.
+    /// </summary>
+    internal static string? MissingWindowsFixes(string? osBuild)
     {
+        var parts = (osBuild ?? "").Split('.');
+        if (parts.Length != 2 ||
+            !int.TryParse(parts[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var build) ||
+            !int.TryParse(parts[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var revision) ||
+            !WindowsCodecFixes.TryGetValue(build, out var fix) ||
+            revision >= fix.Revision)
+        {
+            return null;
+        }
+
+        var month = new DateTime(fix.Year, fix.Month, 1).ToString("MMMM yyyy", Images.Localization.Strings.Culture ?? System.Globalization.CultureInfo.CurrentUICulture);
+        return Images.Localization.Strings.Format(nameof(Images.Localization.Strings.CodecWindowsMissingFixesFormat), month);
+    }
+
+    internal static string AdvisoryStatus(IReadOnlyList<WindowsCodecPackage> packages, string? osBuild = null)
+    {
+        var problems = new List<string>();
         var stale = packages.Where(package => package.NeedsUpdate).ToArray();
         if (stale.Length > 0)
         {
-            return "Update needed: " + string.Join(", ", stale.Select(package => $"{package.DisplayName} {package.Installed} is older than {package.Minimum}")) +
-                   ". Update it from the Microsoft Store (Library > Get updates).";
+            problems.Add(string.Join(", ", stale.Select(package => $"{package.DisplayName} {package.Installed} is older than {package.Minimum}")) +
+                         ". Update it from the Microsoft Store (Library > Get updates).");
         }
 
-        return packages.Any(package => package.Error is not null)
-            ? "Needs review: some extension versions could not be read."
-            : "OK: no installed extension is below a reviewed floor. Windows Update services the built-in codecs.";
+        if (MissingWindowsFixes(osBuild) is { } windows)
+            problems.Add(windows);
+        if (problems.Count > 0)
+            return "Update needed: " + string.Join(" ", problems);
+
+        if (packages.Any(package => package.Error is not null))
+            return "Needs review: some extension versions could not be read.";
+
+        var unreviewed = packages.Where(package => !package.HasReviewedFloor).Select(package => package.DisplayName).ToArray();
+        return "OK: no installed extension is below a reviewed floor." +
+               (unreviewed.Length > 0 ? $" No floor is reviewed for {string.Join(" or ", unreviewed)}." : "") +
+               " Windows Update services the built-in codecs.";
     }
 
     /// <summary>OS build with its update revision, such as 26100.4946.</summary>
