@@ -11,6 +11,7 @@ using Images.Benchmarks;
 //   prepare <inputDir> <thumbFiles> <batchFiles> <tiffEdge>
 //   suite   <inputDir> <workDir> <runs> <batchConcurrency>
 //   run     <engine> <workload> <inputDir> <outputDir> <batchConcurrency>
+//   quality <inputDir> <workDir> <samples>
 //   formats <workDir>
 //   webp-prepare <fixtureDir>
 //   webp    <fixtureDir> <webp.wasm> <Images.DecodeHost.exe> <runs>
@@ -25,6 +26,7 @@ try
             Suite(input, work, Number(runs), Number(concurrency)),
         ["run", var engine, var workload, var input, var output, var concurrency] =>
             RunOnce(engine, workload, input, output, Number(concurrency)),
+        ["quality", var input, var work, var samples] => Quality.Run(input, work, Number(samples)),
         ["formats", var work] => Formats.Check(work),
         ["webp-prepare", var fixtures] => WebpSandbox.Prepare(fixtures),
         ["webp", var fixtures, var module, var host, var runs] => WebpSandbox.Run(fixtures, module, host, Number(runs)),
@@ -44,6 +46,7 @@ static int Usage()
     Console.Error.WriteLine("Usage: Images.Benchmarks prepare <inputDir> <thumbFiles> <batchFiles> <tiffEdge>");
     Console.Error.WriteLine("       Images.Benchmarks suite <inputDir> <workDir> <runs> <batchConcurrency>");
     Console.Error.WriteLine("       Images.Benchmarks run <engine> <workload> <inputDir> <outputDir> <batchConcurrency>");
+    Console.Error.WriteLine("       Images.Benchmarks quality <inputDir> <workDir> <samples>");
     Console.Error.WriteLine("       Images.Benchmarks formats <workDir>");
     Console.Error.WriteLine("       Images.Benchmarks webp-prepare <fixtureDir>");
     Console.Error.WriteLine("       Images.Benchmarks webp <fixtureDir> <webp.wasm> <Images.DecodeHost.exe> <runs>");
@@ -94,6 +97,7 @@ static int Suite(string input, string work, int runs, int concurrency)
 
     Console.WriteLine($"machine: {Environment.ProcessorCount} logical processors; {Load.Take(sampleMs: 0)}");
     var results = new List<(RunResult Result, Load Load)>();
+    var failures = new List<(string Workload, string Engine, int Run, string Reason)>();
     for (var run = 1; run <= runs; run++)
     {
         foreach (var (workload, engines) in plan)
@@ -106,7 +110,21 @@ static int Suite(string input, string work, int runs, int concurrency)
                 if (Directory.Exists(output))
                     Directory.Delete(output, recursive: true);
 
-                var result = RunChild(self, engine, workload, input, output, concurrency, Path.Combine(work, "data"));
+                // An engine that cannot do a job at this size is a result, not a reason to stop.
+                RunResult result;
+                try
+                {
+                    result = RunChild(self, engine, workload, input, output, concurrency, Path.Combine(work, "data"));
+                }
+                catch (InvalidOperationException ex)
+                {
+                    failures.Add((workload, engine, run, ex.Message));
+                    Console.WriteLine($"run {run} {workload,-8} {engine,-12} failed: {ex.Message}  | before: {load}");
+                    if (Directory.Exists(output))
+                        Directory.Delete(output, recursive: true);
+                    continue;
+                }
+
                 Directory.Delete(output, recursive: true);
                 results.Add((result, load));
                 Console.WriteLine(
@@ -128,6 +146,9 @@ static int Suite(string input, string work, int runs, int concurrency)
             $"{Mb(group.Max(r => r.Result.PeakPrivateBytes))} | {Mb(group.Max(r => r.Result.PeakWorkingSetBytes))} | " +
             $"{fastest.Files} | {Mb(fastest.Bytes)} |");
     }
+
+    foreach (var group in failures.GroupBy(f => (f.Workload, f.Engine)))
+        Console.WriteLine($"| {group.Key.Workload} | {group.Key.Engine} | failed in {group.Count()} of {runs} runs: {group.First().Reason} | | | | | |");
 
     var loads = results.Select(r => r.Load).ToList();
     Console.WriteLine();

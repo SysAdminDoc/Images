@@ -102,8 +102,8 @@ scaled: a 5,000 x 5,000 TIFF (1/36 of the pixels), 200 thumbnails (1/5) and
 - NetVips was 2.8 times faster on the single resize and the batch and 7.2
   times faster on the pyramid, where it uses every core and Magick.NET uses
   one. It needed 4 to 9 times less memory. Batch output was 713 MB against
-  753 MB for Magick.NET at the same quality setting; the pixels were not
-  compared.
+  753 MB for Magick.NET at the same quality setting. The pixels are compared
+  under "Output quality" below.
 - Thumbnail wall times are mostly disk reads: with so little free memory the
   350 MB of photos did not stay in the file cache, and the wall time of the
   same job ranged from 29.5 to 64.9 s between runs. CPU time is the fair
@@ -114,6 +114,29 @@ scaled: a 5,000 x 5,000 TIFF (1/36 of the pixels), 200 thumbnails (1/5) and
   pixel, so a 30,000 px TIFF (900 million pixels) would need about 18 GB and
   spill past the app's 2 GiB Magick limit into its disk pixel cache; libvips
   reads strips as it goes and should stay far smaller.
+
+## Output quality (2026-12-24)
+
+Speed aside, do the two engines write the same picture? `Images.Benchmarks quality <inputDir> <workDir> <samples>` runs each job once per engine, decodes what came out and scores it with SSIM (1.0 is identical) against a reference made from the source with no lossy step. For a resize the reference is the source shrunk to the output's exact size, and it's made twice: with Magick.NET's Lanczos filter and with libvips' Lanczos3 kernel, so neither engine is scored only against its own resampler. For a full-size pyramid tile the reference is the same pixels cut straight from the TIFF. The inputs were 24 of the synthetic 3,000 x 2,000 JPEGs and the 5,000 px TIFF, a size both engines can read.
+
+| Job | Samples | Engine | SSIM against the Magick.NET Lanczos reference, mean (lowest) | SSIM against the libvips Lanczos3 reference, mean (lowest) | Mean file size |
+|---|---:|---|---:|---:|---:|
+| 256 px WebP thumbnails, quality 80 | 24 | Magick.NET | 0.9844 (0.9836) | 0.9838 (0.9830) | 3.0 KB |
+| | | NetVips | 0.9844 (0.9837) | 0.9838 (0.9831) | 3.0 KB |
+| 5,000 px TIFF to a 2,400 px JPEG, quality 88 | 1 | Magick.NET | 0.9673 | 0.9667 | 644.7 KB |
+| | | NetVips | 0.9678 | 0.9674 | 737.0 KB |
+| JPEGs to "JPEG web copy" (2,400 px, quality 88) | 24 | Magick.NET | 0.9456 (0.9455) | 0.9451 (0.9450) | 771.9 KB |
+| | | NetVips | 0.9458 (0.9458) | 0.9458 (0.9457) | 731.1 KB |
+| Full-size 256 px WebP pyramid tiles, quality 80 | 5 | Magick.NET | 0.9326 (0.9270) | the same reference | 5.9 KB |
+| | | NetVips | 0.9326 (0.9270) | the same reference | 5.9 KB |
+
+- The engines are level on quality. The largest gap between them on any job is 0.0007, far below anything you could see, and neither one scores better only against its own resampler.
+- Full-size tiles decode to the same pixels from both engines (SSIM 1.0000 between the two). Each cuts the same region and hands it to libwebp at quality 80.
+- Where a resize is involved the two outputs aren't the same pixels. Scored against each other they reach 0.9866 for thumbnails, 0.9900 for the TIFF resize and 0.9819 for the batch, because each engine has its own resampler and encoder settings. They land equally close to the references.
+- At the same quality number NetVips wrote the TIFF resize 14% larger (737 KB against 645 KB) and the batch JPEGs 5% smaller (731 KB against 772 KB). Thumbnails and tiles came out the same size.
+- The absolute scores say more about the inputs than the engines. The synthetic photos carry fine grain, and a quality 88 JPEG or a quality 80 WebP doesn't keep grain, which is why even an unscaled tile scores 0.93.
+
+Quality gives no reason to change the decision below.
 
 ## What NetVips cannot read
 
