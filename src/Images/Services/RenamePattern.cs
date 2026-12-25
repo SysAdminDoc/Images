@@ -48,8 +48,8 @@ public static class RenamePattern
             using var image = MagickSafeReader.Ping(path);
             if (image.GetExifProfile() is { } exif)
             {
-                captured = ParseExifDate(exif.GetValue(ExifTag.DateTimeOriginal)?.Value)
-                           ?? ParseExifDate(exif.GetValue(ExifTag.DateTimeDigitized)?.Value);
+                // The clock time as the camera wrote it, whatever offset it noted.
+                captured = MetadataDate.FromExif(exif).Value?.DateTime;
                 make = Clean(exif.GetValue(ExifTag.Make)?.Value);
                 model = Clean(exif.GetValue(ExifTag.Model)?.Value);
             }
@@ -100,11 +100,6 @@ public static class RenamePattern
             ? $"{make} {model}".Trim()
             : model;
     }
-
-    private static DateTime? ParseExifDate(string? value)
-        => DateTime.TryParseExact(value?.Trim(), "yyyy:MM:dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
-            ? parsed
-            : null;
 
     private static string? Clean(string? value)
         => string.IsNullOrWhiteSpace(value) ? null : value.Trim().TrimEnd('\0');

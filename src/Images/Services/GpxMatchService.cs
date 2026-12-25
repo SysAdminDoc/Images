@@ -305,8 +305,8 @@ public static class GpxMatchService
     }
 
     /// <summary>
-    /// Reads the capture time (EXIF DateTimeOriginal with OffsetTimeOriginal; a time with no
-    /// offset is the PC's local time, as the camera's clock usually is) and whether the photo
+    /// Reads the capture time (<see cref="MetadataDate.FromExif"/>; a time with no offset is the
+    /// PC's local time, as the camera's clock usually is) and whether the photo
     /// already has a location, embedded or in its sidecar.
     /// </summary>
     public static (DateTimeOffset? Captured, bool HasLocation) ReadFacts(string path)
@@ -323,9 +323,7 @@ public static class GpxMatchService
                 {
                     // Before any value is read, or the copy comes back without the values the library set aside.
                     var exifBytes = exif.ToByteArray();
-                    captured = MetadataDate.TryFromExif(
-                        exif.GetValue(ExifTag.DateTimeOriginal)?.Value?.Trim(),
-                        exif.GetValue(ExifTag.OffsetTimeOriginal)?.Value?.Trim()).Value;
+                    captured = MetadataDate.FromExif(exif).Value;
                     hasLocation = (exif.GetValue(ExifTag.GPSLatitude) is not null && exif.GetValue(ExifTag.GPSLongitude) is not null) ||
                                   MetadataWriteService.TryReadExifLocation(exifBytes, out _);
                 }

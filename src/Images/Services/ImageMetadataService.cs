@@ -39,9 +39,7 @@ public static class ImageMetadataService
                 // Taken before any value is read: once the library has parsed the profile it hands
                 // back a rewritten copy without the values it set aside.
                 var exifBytes = exif.ToByteArray();
-                var captured = MetadataDate.TryFromExif(
-                    Clean(ReadString(exif, ExifTag.DateTimeOriginal)),
-                    Clean(ReadString(exif, ExifTag.OffsetTimeOriginal)));
+                var captured = MetadataDate.FromExif(exif);
                 if (captured.HasValue)
                     rows.Add(new MetadataFact(Strings.MetadataCaptured, captured.ToDisplay(CultureInfo.CurrentCulture)));
 
@@ -135,12 +133,6 @@ public static class ImageMetadataService
     private static ushort? ReadUInt16(IExifProfile profile, ExifTag<ushort> tag)
         => profile.GetValue(tag)?.Value;
 
-    private static uint? ReadUInt32(IExifProfile profile, ExifTag<uint> tag)
-        => profile.GetValue(tag)?.Value;
-
-    private static ushort[]? ReadUInt16Array(IExifProfile profile, ExifTag<ushort[]> tag)
-        => profile.GetValue(tag)?.Value;
-
     internal static string? Clean(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -205,14 +197,7 @@ public static class ImageMetadataService
     }
 
     private static string? ReadIso(IExifProfile profile)
-    {
-        var ratings = ReadUInt16Array(profile, ExifTag.ISOSpeedRatings);
-        if (ratings is { Length: > 0 } && ratings[0] > 0)
-            return Strings.Format(nameof(Strings.MetadataIsoFormat), ratings[0]);
-
-        var speed = ReadUInt32(profile, ExifTag.ISOSpeed);
-        return speed is > 0 ? Strings.Format(nameof(Strings.MetadataIsoFormat), speed.Value) : null;
-    }
+        => ExifIso.Read(profile) is { } iso ? Strings.Format(nameof(Strings.MetadataIsoFormat), iso) : null;
 
     private static string? FormatFocalLength(Rational? focalLength, ushort? focalLength35mm)
     {

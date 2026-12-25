@@ -16,6 +16,52 @@ public sealed class CatalogExifExtractorTests
         Assert.False(facts.HasGeo);
     }
 
+    // V140-154: scans and exports often carry only the digitized date. The library, the Details
+    // pane, rename patterns and GPX matching all fall back to it, and the original still wins.
+    [Fact]
+    public void ADigitizedDateOnly_IsTheCaptureDateEverywhere_AndTheOriginalWinsWhenPresent()
+    {
+        using var temp = TestDirectory.Create();
+        var exif = new ExifProfile();
+        exif.SetValue(ExifTag.DateTimeDigitized, "2024:01:31 10:15:00");
+        exif.SetValue(ExifTag.OffsetTimeDigitized, "-05:00");
+        var path = Path.Combine(temp.Path, "scan.jpg");
+        using (var image = new MagickImage(MagickColors.Gray, 8, 8) { Format = MagickFormat.Jpeg })
+        {
+            image.SetProfile(exif);
+            image.Write(path);
+        }
+        var expected = new DateTimeOffset(2024, 1, 31, 15, 15, 0, TimeSpan.Zero);
+
+        Assert.Equal(expected, CatalogExifExtractor.Extract(exif).CapturedUtc);
+        Assert.Contains(ImageMetadataService.Read(path).Rows, row => row.Label == "Captured");
+        Assert.Equal(expected, GpxMatchService.ReadFacts(path).Captured);
+        Assert.Equal(new DateTime(2024, 1, 31, 10, 15, 0), RenamePattern.ReadFacts(path).Captured);
+
+        exif.SetValue(ExifTag.DateTimeOriginal, "2023:12:25 08:00:00");
+        exif.SetValue(ExifTag.OffsetTimeOriginal, "-05:00");
+        Assert.Equal(new DateTimeOffset(2023, 12, 25, 13, 0, 0, TimeSpan.Zero), CatalogExifExtractor.Extract(exif).CapturedUtc);
+    }
+
+    // V140-157: the standard ISO field tops out at 65535. Above that the real value sits in a
+    // 32-bit field, and an ordinary file still reads the standard one.
+    [Theory]
+    [InlineData(65535, 102400u, 0u, 102400)]
+    [InlineData(65535, 0u, 204800u, 204800)]
+    [InlineData(400, 102400u, 0u, 400)]
+    [InlineData(65535, 0u, 0u, 65535)]
+    public void Extract_ReadsTheRealIsoWhenTheStandardFieldIsFull(int ratings, uint isoSpeed, uint exposureIndex, int expected)
+    {
+        var exif = new ExifProfile();
+        exif.SetValue(ExifTag.ISOSpeedRatings, [(ushort)ratings]);
+        if (isoSpeed > 0)
+            exif.SetValue(ExifTag.ISOSpeed, isoSpeed);
+        if (exposureIndex > 0)
+            exif.SetValue(ExifTag.RecommendedExposureIndex, exposureIndex);
+
+        Assert.Equal(expected, CatalogExifExtractor.Extract(exif).Iso);
+    }
+
     [Fact]
     public void Extract_NorthEastGps_ProducesPositiveDecimalDegrees()
     {

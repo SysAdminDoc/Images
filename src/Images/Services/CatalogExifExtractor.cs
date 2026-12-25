@@ -78,9 +78,7 @@ public static class CatalogExifExtractor
             longitude = null;
         }
 
-        var captured = MetadataDate.TryFromExif(
-            Clean(ReadString(exif, ExifTag.DateTimeOriginal)),
-            Clean(ReadString(exif, ExifTag.OffsetTimeOriginal)));
+        var captured = MetadataDate.FromExif(exif);
 
         return new CatalogExifFacts(
             latitude,
@@ -102,14 +100,7 @@ public static class CatalogExifExtractor
         => profile.GetValue(tag)?.Value;
 
     private static int? ReadIso(IExifProfile profile)
-    {
-        var ratings = profile.GetValue(ExifTag.ISOSpeedRatings)?.Value;
-        if (ratings is { Length: > 0 } && ratings[0] > 0)
-            return ratings[0];
-
-        var speed = profile.GetValue(ExifTag.ISOSpeed)?.Value;
-        return speed is > 0 ? checked((int)Math.Min(speed.Value, int.MaxValue)) : null;
-    }
+        => ExifIso.Read(profile) is { } iso ? (int)Math.Min(iso, int.MaxValue) : null;
 
     private static double? ReadPositiveRational(IExifProfile profile, ExifTag<Rational> tag)
     {

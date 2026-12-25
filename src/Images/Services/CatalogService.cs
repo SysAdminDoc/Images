@@ -76,7 +76,7 @@ public sealed record CatalogAssetPage(
 
 public sealed class CatalogService
 {
-    private const int CurrentSchemaVersion = 8;
+    private const int CurrentSchemaVersion = 9;
     private const int SchemaCanaryId = 1;
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(CatalogService));
     private readonly string? _dbPath;
@@ -194,6 +194,8 @@ public sealed class CatalogService
             return new CatalogRebuildResult(_dbPath, normalizedRoots, [], 0, scannedUtc);
 
         var existing = LoadExistingState();
+        var dateRecheck = LoadDateRecheck();
+        var redated = new List<(string Path, DateTimeOffset? CapturedUtc)>();
         var currentPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var onlineRoots = normalizedRoots.Where(IsRootOnline).ToList();
         var offlineRoots = normalizedRoots.Except(onlineRoots, StringComparer.OrdinalIgnoreCase).ToArray();
@@ -242,6 +244,8 @@ public sealed class CatalogService
             {
                 if (cached!.HasStoredSize && TryReadSize(path, out var width, out var height))
                     resized.Add((path, width, height));
+                if (dateRecheck.Contains(path))
+                    redated.Add((path, TryReadCaptureDate(path)));
                 reused++;
                 stats.IndexedCount++;
                 continue;
@@ -291,6 +295,10 @@ public sealed class CatalogService
         }
         foreach (var (path, width, height) in resized)
             UpdateSize(conn, tx, path, width, height);
+        // A file read again in full has its date from the read; either way it's been looked at.
+        foreach (var asset in assets)
+            dateRecheck.Remove(asset.SourcePath);
+        UpdateRecheckedDates(conn, tx, redated, dateRecheck.Count > 0);
         foreach (var root in onlineRoots)
         {
             var stats = rootStats[root];
@@ -1553,6 +1561,12 @@ public sealed class CatalogService
             return;
         }
 
+        if (fromVersion == 8 && toVersion == 9)
+        {
+            Migrate_8_to_9(conn, tx);
+            return;
+        }
+
         throw new InvalidOperationException($"No catalog migration exists for v{fromVersion} to v{toVersion}.");
     }
 
@@ -1649,6 +1663,23 @@ public sealed class CatalogService
                 modified_utc  INTEGER NOT NULL,
                 text_rowid    INTEGER NULL
             );
+            """;
+        cmd.ExecuteNonQuery();
+    }
+
+    // Version 8 read only DateTimeOriginal, so a scan or export that carries just the digitized
+    // date was catalogued with no date at all. The next scan reads those dates again, once,
+    // without hashing the files a second time.
+    private static void Migrate_8_to_9(SqliteConnection conn, SqliteTransaction tx)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = """
+            CREATE TABLE IF NOT EXISTS catalog_date_recheck (
+                source_path TEXT PRIMARY KEY COLLATE NOCASE
+            );
+            INSERT OR IGNORE INTO catalog_date_recheck (source_path)
+            SELECT source_path FROM catalog_assets WHERE captured_utc IS NULL;
             """;
         cmd.ExecuteNonQuery();
     }
@@ -2028,6 +2059,90 @@ public sealed class CatalogService
 
         var (width, height) = MagickSafeReader.GetUprightSize(header);
         return ((int)Math.Min(width, int.MaxValue), (int)Math.Min(height, int.MaxValue));
+    }
+
+    private HashSet<string> LoadDateRecheck()
+    {
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!_isAvailable) return paths;
+
+        try
+        {
+            using var conn = Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT source_path FROM catalog_date_recheck;";
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+                paths.Add(reader.GetString(0));
+        }
+        catch (Exception ex) when (ex is SqliteException or IOException)
+        {
+            Log.LogWarning(ex, "Could not load the photos whose capture date is owed a second look");
+        }
+
+        return paths;
+    }
+
+    // Fills a date where there was none and takes each looked-at photo off the list. Photos the
+    // scan didn't reach (an offline folder) stay on it for the next scan.
+    private static void UpdateRecheckedDates(
+        SqliteConnection conn,
+        SqliteTransaction tx,
+        IReadOnlyList<(string Path, DateTimeOffset? CapturedUtc)> redated,
+        bool anyLeft)
+    {
+        using var update = conn.CreateCommand();
+        update.Transaction = tx;
+        update.CommandText = "UPDATE catalog_assets SET captured_utc = $captured WHERE source_path = $path AND captured_utc IS NULL;";
+        var captured = update.Parameters.Add("$captured", SqliteType.Integer);
+        var path = update.Parameters.Add("$path", SqliteType.Text);
+
+        using var done = conn.CreateCommand();
+        done.Transaction = tx;
+        done.CommandText = "DELETE FROM catalog_date_recheck WHERE source_path = $path;";
+        var donePath = done.Parameters.Add("$path", SqliteType.Text);
+
+        foreach (var (source, utc) in redated)
+        {
+            if (utc is not null)
+            {
+                captured.Value = utc.Value.ToUnixTimeSeconds();
+                path.Value = source;
+                update.ExecuteNonQuery();
+            }
+
+            donePath.Value = source;
+            done.ExecuteNonQuery();
+        }
+
+        if (!anyLeft)
+            return;
+
+        // Rows read again in full this scan, and rows that are gone, need no second look.
+        using var sweep = conn.CreateCommand();
+        sweep.Transaction = tx;
+        sweep.CommandText = """
+            DELETE FROM catalog_date_recheck
+            WHERE source_path NOT IN (SELECT source_path FROM catalog_assets)
+               OR source_path IN (SELECT source_path FROM catalog_assets WHERE captured_utc IS NOT NULL);
+            """;
+        sweep.ExecuteNonQuery();
+    }
+
+    private static DateTimeOffset? TryReadCaptureDate(string path)
+    {
+        try
+        {
+            using var header = ReadHeader(path, out _);
+            return header?.GetExifProfile() is { } exif
+                ? MetadataDate.FromExif(exif).Value?.ToUniversalTime()
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or MagickException)
+        {
+            Log.LogDebug(ex, "Could not read the capture date of catalog asset {Path}", path);
+            return null;
+        }
     }
 
     private static bool TryReadSize(string path, out int width, out int height)

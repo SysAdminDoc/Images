@@ -1,4 +1,5 @@
 using System.Globalization;
+using ImageMagick;
 
 namespace Images.Services;
 
@@ -44,6 +45,26 @@ public readonly struct MetadataDate : IEquatable<MetadataDate>
         return HasOffset
             ? $"{datePart} {timePart} {FormatOffset(local.Offset)}"
             : $"{datePart} {timePart}";
+    }
+
+    /// <summary>
+    /// The capture date: DateTimeOriginal with OffsetTimeOriginal, and when the file has none,
+    /// DateTimeDigitized with OffsetTimeDigitized. Scans and exports often carry only the second.
+    /// The library, the Details pane, rename patterns and GPX matching all use this one rule.
+    /// Callers that need the profile's bytes take them before calling this.
+    /// </summary>
+    public static MetadataDate FromExif(IExifProfile? exif)
+    {
+        if (exif is null) return None;
+
+        var original = TryFromExif(
+            ImageMetadataService.Clean(exif.GetValue(ExifTag.DateTimeOriginal)?.Value),
+            ImageMetadataService.Clean(exif.GetValue(ExifTag.OffsetTimeOriginal)?.Value));
+        return original.HasValue
+            ? original
+            : TryFromExif(
+                ImageMetadataService.Clean(exif.GetValue(ExifTag.DateTimeDigitized)?.Value),
+                ImageMetadataService.Clean(exif.GetValue(ExifTag.OffsetTimeDigitized)?.Value));
     }
 
     /// <summary>

@@ -119,7 +119,7 @@ public sealed class CatalogServiceTests
 
         var service = new CatalogService(dbPath);
         Assert.True(service.IsAvailable);
-        Assert.Equal(8, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(9, ReadInt(dbPath, "PRAGMA user_version;"));
 
         // A file that can't be read keeps its place in line.
         CatalogRebuildResult locked;
@@ -352,6 +352,43 @@ public sealed class CatalogServiceTests
         Assert.Equal(0, result.FailedCount);
     }
 
+    // V140-154: version 8 read only DateTimeOriginal. After the upgrade, the next scan gives a
+    // photo that carries just the digitized date its date, without reading the file in full.
+    [Fact]
+    public void Rebuild_AfterTheUpgrade_FillsTheDateOfAPhotoCataloguedWithoutOne()
+    {
+        using var temp = TestDirectory.Create();
+        var photos = Directory.CreateDirectory(Path.Combine(temp.Path, "scans")).FullName;
+        var scan = Path.Combine(photos, "scan.jpg");
+        using (var image = new MagickImage(MagickColors.Gray, 8, 8) { Format = MagickFormat.Jpeg })
+        {
+            var exif = new ExifProfile();
+            exif.SetValue(ExifTag.DateTimeDigitized, "2024:01:31 10:15:00");
+            exif.SetValue(ExifTag.OffsetTimeDigitized, "-05:00");
+            image.SetProfile(exif);
+            image.Write(scan);
+        }
+        var dbPath = Path.Combine(temp.Path, "catalog.db");
+        new CatalogService(dbPath).Rebuild([photos]);
+        ExecuteSql(
+            dbPath,
+            """
+            UPDATE catalog_assets SET captured_utc = NULL, fingerprint = 'from version 8';
+            DROP TABLE catalog_date_recheck;
+            UPDATE catalog_schema_canary SET schema_version = 8;
+            PRAGMA user_version = 8;
+            """);
+
+        var service = new CatalogService(dbPath);
+        Assert.Equal(1, ReadInt(dbPath, "SELECT COUNT(*) FROM catalog_date_recheck;"));
+        var result = service.Rebuild([photos]);
+
+        Assert.Equal(1, result.ReusedCount);
+        Assert.Equal(new DateTimeOffset(2024, 1, 31, 15, 15, 0, TimeSpan.Zero), service.GetByPath(scan)!.ExifFacts.CapturedUtc);
+        Assert.Equal("from version 8", ReadString(dbPath, "SELECT fingerprint FROM catalog_assets LIMIT 1;"));
+        Assert.Equal(0, ReadInt(dbPath, "SELECT COUNT(*) FROM catalog_date_recheck;"));
+    }
+
     [Fact]
     public void EnsureSchema_BackupsExistingVersionZeroCatalogBeforeMigration()
     {
@@ -370,12 +407,12 @@ public sealed class CatalogServiceTests
         var service = new CatalogService(dbPath);
 
         Assert.True(service.IsAvailable);
-        Assert.Equal(8, ReadInt(dbPath, "PRAGMA user_version;"));
-        Assert.Equal(8, ReadInt(dbPath, "SELECT schema_version FROM catalog_schema_canary WHERE id = 1;"));
+        Assert.Equal(9, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(9, ReadInt(dbPath, "SELECT schema_version FROM catalog_schema_canary WHERE id = 1;"));
         Assert.Equal(1, ReadInt(dbPath, "SELECT COUNT(*) FROM pragma_table_info('catalog_assets') WHERE name = 'perceptual_hash';"));
         // V140-206: after an upgrade that goes through, only the copy made last is kept. It still
         // holds what the catalog had before the upgrade.
-        var backupPath = dbPath + ".bak.v7-8";
+        var backupPath = dbPath + ".bak.v8-9";
         Assert.True(File.Exists(backupPath));
         Assert.False(File.Exists(dbPath + ".bak.v0-1"));
         Assert.Single(Directory.GetFiles(temp.Path, "catalog.db.bak.v*"));
@@ -420,7 +457,7 @@ public sealed class CatalogServiceTests
         Assert.NotNull(service.SetAsidePath);
         Assert.StartsWith(dbPath + ".set-aside-", service.SetAsidePath);
         Assert.Equal(99, ReadInt(service.SetAsidePath!, "PRAGMA user_version;"));
-        Assert.Equal(8, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(9, ReadInt(dbPath, "PRAGMA user_version;"));
         Assert.False(File.Exists(dbPath + ".bak.v99-100"));
     }
 
@@ -458,7 +495,7 @@ public sealed class CatalogServiceTests
         Assert.True(service.IsAvailable);
         Assert.Equal(service.SetAsidePath, announced);
         Assert.Equal(8192, new FileInfo(service.SetAsidePath!).Length);
-        Assert.Equal(8, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(9, ReadInt(dbPath, "PRAGMA user_version;"));
         Assert.Equal("ok", ReadString(dbPath, "PRAGMA integrity_check;"));
     }
 
