@@ -61,6 +61,39 @@ public sealed class PluginServiceTests
     }
 
     [Fact]
+    public async Task OnlyPicturesSidecarsAndText_AreSavedBesideThePicture_AndTheRestIsNamed()
+    {
+        using var lab = PluginLab.Create("mixed");
+        var source = lab.WritePicture("photo.png");
+        var service = lab.Service();
+        service.SetEnabled(PluginId, true);
+
+        var result = await service.RunExportActionAsync(PluginId, source);
+
+        Assert.Equal(PluginRunOutcome.Succeeded, result.Outcome);
+        Assert.Equal(["page.url", "shortcut.lnk", "tool.exe"], result.Refused);
+        Assert.Equal(
+            ["note.txt", "photo-exported.png", "photo.png", "received.txt"],
+            Directory.GetFiles(lab.Pictures).Select(Path.GetFileName).Order(StringComparer.OrdinalIgnoreCase));
+        Assert.Contains("shortcut.lnk", PluginService.Describe("Sample export", result), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ARunCannotListTheOtherRunFolders()
+    {
+        using var lab = PluginLab.Create("peek");
+        var source = lab.WritePicture("photo.png");
+        Directory.CreateDirectory(Path.Combine(lab.Runs, "another-run"));
+        var service = lab.Service();
+        service.SetEnabled(PluginId, true);
+
+        var result = await service.RunExportActionAsync(PluginId, source);
+
+        Assert.Equal(PluginRunOutcome.Succeeded, result.Outcome);
+        Assert.Equal("denied", File.ReadAllText(Path.Combine(lab.Pictures, "peek.txt")));
+    }
+
+    [Fact]
     public async Task ARunNeverOverwritesAFileBesideThePicture()
     {
         using var lab = PluginLab.Create();
@@ -537,6 +570,30 @@ public sealed class PluginServiceTests
                         var scratch = Path.Combine(Environment.GetEnvironmentVariable("TEMP"), "outcome.txt");
                         File.WriteAllText(scratch, outcome);
                         File.WriteAllText(Path.Combine(output, "connect.txt"), File.ReadAllText(scratch));
+                        return 0;
+                    }
+
+                    if (mode == "mixed")
+                    {
+                        foreach (var other in new[] { "shortcut.lnk", "page.url", "tool.exe", "note.txt" })
+                            File.WriteAllText(Path.Combine(output, other), "made by the plugin");
+                    }
+
+                    if (mode == "peek")
+                    {
+                        // The runs folder around this run's own folder must stay shut.
+                        var runs = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(input)));
+                        string outcome;
+                        try
+                        {
+                            outcome = Directory.GetDirectories(runs).Length.ToString();
+                        }
+                        catch (UnauthorizedAccessException)
+                        {
+                            outcome = "denied";
+                        }
+
+                        File.WriteAllText(Path.Combine(output, "peek.txt"), outcome);
                         return 0;
                     }
 

@@ -4539,6 +4539,9 @@ Details written to:
   <data name="ExportSizeLimitUnreachableFormat" xml:space="preserve">
     <value>This picture can't get under {0}, even at quality {1} and a smaller size. Nothing was saved.</value>
   </data>
+  <data name="PluginRunRefusedFormat" xml:space="preserve">
+    <value>Not saved: {0}. A plugin can only leave pictures, sidecars and text files, up to {1} files and {2} MB in all.</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

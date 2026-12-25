@@ -26,6 +26,18 @@ public sealed class ChildProcessJobTests
     }
 
     [Fact]
+    public void ReadBoundedLines_DropsWhatIsPastTheCap_OnALineWithNoBreak()
+    {
+        var flood = new StringReader(new string('x', 10 * 1024 * 1024) + "\nlast\r\n");
+
+        var lines = JobProcess.ReadBoundedLines(flood, JobProcess.MaxErrorLineChars).ToList();
+
+        Assert.Equal(2, lines.Count);
+        Assert.Equal(JobProcess.MaxErrorLineChars, lines[0].Length);
+        Assert.Equal("last", lines[1]);
+    }
+
+    [Fact]
     public void Start_GivesTheChildItsStreamsEnvironmentAndFolder()
     {
         using var temp = TestDirectory.Create();

@@ -470,6 +470,9 @@ internal sealed class JobProcess : IDisposable
 
     public StreamReader StandardError { get; }
 
+    /// <summary>The longest standard error line kept; the rest of a longer line is read and dropped.</summary>
+    public const int MaxErrorLineChars = 4096;
+
     /// <summary>Reads standard error a line at a time on its own thread until the child closes it.</summary>
     public void PumpErrorLines(Action<string> line)
     {
@@ -477,7 +480,7 @@ internal sealed class JobProcess : IDisposable
         {
             try
             {
-                while (StandardError.ReadLine() is { } next)
+                foreach (var next in ReadBoundedLines(StandardError, MaxErrorLineChars))
                     line(next);
             }
             catch (Exception ex) when (ex is IOException or ObjectDisposedException)
@@ -485,6 +488,50 @@ internal sealed class JobProcess : IDisposable
                 // The child or this object is gone.
             }
         }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+    }
+
+    /// <summary>
+    /// Lines of at most <paramref name="maxChars"/>. A child that writes megabytes with no line break
+    /// would otherwise grow one string until its time limit; here the extra is read and dropped.
+    /// </summary>
+    internal static IEnumerable<string> ReadBoundedLines(TextReader reader, int maxChars)
+    {
+        var buffer = new char[4096];
+        var line = new StringBuilder();
+        var dropping = false;
+        int read;
+        while ((read = reader.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            for (var i = 0; i < read; i++)
+            {
+                var character = buffer[i];
+                if (character == '\n')
+                {
+                    if (!dropping)
+                    {
+                        if (line.Length > 0 && line[^1] == '\r')
+                            line.Length--;
+                        yield return line.ToString();
+                    }
+
+                    line.Clear();
+                    dropping = false;
+                }
+                else if (!dropping)
+                {
+                    line.Append(character);
+                    if (line.Length >= maxChars)
+                    {
+                        yield return line.ToString();
+                        line.Clear();
+                        dropping = true;
+                    }
+                }
+            }
+        }
+
+        if (!dropping && line.Length > 0)
+            yield return line.ToString();
     }
 
     /// <summary>Waits for the child to end and then, in the time left, for its last error lines.</summary>

@@ -50,8 +50,9 @@ public sealed class ScriptHostReply
 
 /// <summary>
 /// Reads one JSON request per line and answers each with one JSON line. The first request
-/// compiles the script; each later one runs it on one picture. The host is a boundary the viewer
-/// can end, not a sandbox: a script can do whatever the user's account can.
+/// compiles the script; each later one runs it on one picture. The viewer starts the host in its
+/// job object inside the offline AppContainer, so a script has no network and reaches only the
+/// folders opened to it, and the viewer can end it at any time.
 /// </summary>
 public static class ScriptHostServer
 {

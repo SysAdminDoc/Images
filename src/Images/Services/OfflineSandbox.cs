@@ -55,6 +55,30 @@ internal static class OfflineSandbox
         }
     }
 
+    /// <summary>Takes back every entry for the container set on <paramref name="directory"/> itself.</summary>
+    public static void Revoke(string directory)
+    {
+        var info = new DirectoryInfo(directory);
+        lock (AclLock)
+        {
+            var security = info.GetAccessControl(AccessControlSections.Access);
+            var named = security.GetAccessRules(includeExplicit: true, includeInherited: false, typeof(SecurityIdentifier))
+                .Cast<FileSystemAccessRule>()
+                .Any(rule => rule.IdentityReference.Equals(ContainerSid));
+            if (!named)
+                return;
+
+            security.PurgeAccessRules(ContainerSid);
+            try
+            {
+                info.SetAccessControl(security);
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
     /// <summary>Whether an entry for the container, or for every application package, gives the folder itself these rights.</summary>
     internal static bool Allows(DirectorySecurity security, FileSystemRights rights)
         => security.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier))

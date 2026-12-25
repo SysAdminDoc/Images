@@ -81,7 +81,11 @@ public sealed record PluginRunResult(
     int? ExitCode = null,
     PluginProblem Problem = PluginProblem.None,
     string? ProblemDetail = null,
-    int TimeoutSeconds = 0);
+    int TimeoutSeconds = 0)
+{
+    /// <summary>Names of files the program made that weren't saved: the wrong type, or past the count or size cap.</summary>
+    public IReadOnlyList<string> Refused { get; init; } = [];
+}
 
 /// <summary>
 /// Finds plugins under <c>%LOCALAPPDATA%\Images\plugins</c>, turns them on and off, and runs
@@ -104,6 +108,18 @@ public sealed partial class PluginService
     public const int MaxFiles = 256;
     public const long MaxTotalBytes = 256L * 1024 * 1024;
     public const int MaxOutputFiles = 32;
+    public const long MaxOutputBytes = 1024L * 1024 * 1024;
+
+    /// <summary>
+    /// What a run may leave beside the picture: pictures Images opens, sidecars and plain text.
+    /// Shortcuts, programs and anything else Explorer would act on stay in the run folder and go with it.
+    /// </summary>
+    internal static readonly IReadOnlySet<string> OutputExtensions = new HashSet<string>(
+        DirectoryNavigator.SupportedExtensions.Concat([".xmp", ".json", ".txt", ".csv"]),
+        StringComparer.OrdinalIgnoreCase);
+
+    // Every run shares the container's identity, so runs take turns: a run can't see another's folder.
+    private static readonly SemaphoreSlim RunGate = new(1, 1);
 
     private const int MaxPlugins = 64;
     private const int ManifestLimitBytes = 64 * 1024;
@@ -237,6 +253,19 @@ public sealed partial class PluginService
         if (runRoot is null)
             return new PluginRunResult(PluginRunOutcome.CouldNotStart, [], Strings.PluginRunNoWorkFolder);
 
+        RunGate.Wait(cancellationToken);
+        try
+        {
+            return RunInFolder(id, sourcePath, folder, manifest, runRoot);
+        }
+        finally
+        {
+            RunGate.Release();
+        }
+    }
+
+    private PluginRunResult RunInFolder(string id, string sourcePath, string folder, PluginManifest manifest, string runRoot)
+    {
         SweepOldRuns(runRoot);
         var run = Path.Combine(runRoot, Guid.NewGuid().ToString("N"));
         try
@@ -268,9 +297,11 @@ public sealed partial class PluginService
                 try
                 {
                     // The program runs offline in an AppContainer, which reaches only what is opened to it:
-                    // its own folder to read and run, and the run folder to write in.
+                    // its own folder to read and run, and this run's folder to write in. Older versions
+                    // opened the whole runs folder, so that entry is taken back first.
                     OfflineSandbox.Allow(folder, FileSystemRights.ReadAndExecute);
-                    OfflineSandbox.Allow(runRoot, FileSystemRights.Modify);
+                    OfflineSandbox.Revoke(runRoot);
+                    OfflineSandbox.Allow(run, FileSystemRights.Modify);
                     result = BoundedProcessRunner.Run(
                         start,
                         manifest.TimeoutSeconds * 1000,
@@ -302,8 +333,10 @@ public sealed partial class PluginService
 
             try
             {
-                var saved = MoveOutputs(output, Path.GetDirectoryName(Path.GetFullPath(sourcePath))!);
-                return new PluginRunResult(PluginRunOutcome.Succeeded, saved, LastLine(result.StandardOutput), 0);
+                var (saved, refused) = MoveOutputs(output, Path.GetDirectoryName(Path.GetFullPath(sourcePath))!);
+                if (refused.Count > 0)
+                    _log.LogWarning("Plugin {Plugin} made files that weren't saved: {Files}", id, string.Join(", ", refused));
+                return new PluginRunResult(PluginRunOutcome.Succeeded, saved, LastLine(result.StandardOutput), 0) { Refused = refused };
             }
             catch (Exception ex) when (IsFileFailure(ex))
             {
@@ -323,7 +356,19 @@ public sealed partial class PluginService
     }
 
     /// <summary>What a run did, in a sentence for a toast.</summary>
-    public static string Describe(string name, PluginRunResult result) => result.Outcome switch
+    public static string Describe(string name, PluginRunResult result)
+    {
+        var text = DescribeOutcome(name, result);
+        return result.Refused.Count == 0
+            ? text
+            : text + " " + Strings.Format(
+                nameof(Strings.PluginRunRefusedFormat),
+                string.Join(", ", result.Refused),
+                MaxOutputFiles,
+                MaxOutputBytes / (1024 * 1024));
+    }
+
+    private static string DescribeOutcome(string name, PluginRunResult result) => result.Outcome switch
     {
         PluginRunOutcome.Succeeded when result.SavedFiles.Count > 0 => Strings.Format(
             nameof(Strings.PluginRunSavedFormat),
@@ -506,16 +551,27 @@ public sealed partial class PluginService
     private void WritePins(Dictionary<string, PluginPin> pins)
         => _settings.SetString(Keys.EnabledPlugins, JsonSerializer.Serialize(pins, PinJson));
 
-    private static IReadOnlyList<string> MoveOutputs(string output, string destination)
+    private static (IReadOnlyList<string> Saved, IReadOnlyList<string> Refused) MoveOutputs(string output, string destination)
     {
         var saved = new List<string>();
-        var made = new DirectoryInfo(output).EnumerateFiles()
-            .Where(file => (file.Attributes & FileAttributes.ReparsePoint) == 0)
-            .OrderBy(file => file.Name, StringComparer.OrdinalIgnoreCase)
-            .Take(MaxOutputFiles);
-        foreach (var file in made)
+        var refused = new List<string>();
+        long total = 0;
+        foreach (var file in new DirectoryInfo(output).EnumerateFiles().OrderBy(file => file.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            if ((file.Attributes & FileAttributes.ReparsePoint) != 0 ||
+                !OutputExtensions.Contains(file.Extension) ||
+                saved.Count >= MaxOutputFiles ||
+                total + file.Length > MaxOutputBytes)
+            {
+                refused.Add(file.Name);
+                continue;
+            }
+
+            total += file.Length;
             saved.Add(MoveWithoutOverwriting(file, destination));
-        return saved;
+        }
+
+        return (saved, refused);
     }
 
     private static string MoveWithoutOverwriting(FileInfo file, string destination)
