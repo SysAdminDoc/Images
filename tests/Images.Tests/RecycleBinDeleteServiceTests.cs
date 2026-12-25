@@ -252,6 +252,67 @@ public sealed class RecycleBinDeleteServiceTests
     public void DescribeResult_NamesQuarantineOnlyWhenItWasUsed(int recycled, int quarantined, int failed, string expected)
         => Assert.Equal(expected, RecycleBinDeleteService.DescribeResult("bin", recycled, quarantined, failed));
 
+    [Fact]
+    public void AThousandFiles_GoInTenShellCalls_EachWithItsOwnResult()
+    {
+        using var temp = TestDirectory.Create();
+        var folders = new[] { Directory.CreateDirectory(Path.Combine(temp.Path, "a")).FullName, Directory.CreateDirectory(Path.Combine(temp.Path, "b")).FullName };
+        var paths = Enumerable.Range(0, 1000).Select(i => Path.Combine(folders[i % 2], $"dup{i}.jpg")).ToList();
+        foreach (var path in paths)
+            File.WriteAllBytes(path, [1]);
+        paths.Insert(500, Path.Combine(folders[0], "gone.jpg"));
+        var calls = new List<int>();
+        var service = new RecycleBinDeleteService(
+            sendAllToRecycleBin: files =>
+            {
+                calls.Add(files.Count);
+                foreach (var file in files)
+                    File.Delete(file);
+                return files.Select(file => (string?)("$R" + Path.GetFileName(file))).ToArray();
+            },
+            recoveryCenter: new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery")));
+        var reported = new List<int>();
+
+        var results = service.DeleteMany(paths, progress: new SynchronousProgress(reported.Add));
+
+        Assert.Equal(Enumerable.Repeat(100, 10), calls);
+        Assert.Equal(RecycleBinDeleteStatus.Missing, results[500].Status);
+        Assert.All(results.Where((_, i) => i != 500), result => Assert.Equal(RecycleBinDeleteStatus.Deleted, result.Status));
+        Assert.Equal("$Rdup999.jpg", results[^1].RecycledPath);
+        Assert.Equal(1001, reported[^1]);
+    }
+
+    [Fact]
+    public void AChunkTheShellTurnsDown_GoesFileByFile_SoOneLockedFileNeverFailsTheRest()
+    {
+        using var temp = TestDirectory.Create();
+        var paths = Enumerable.Range(0, 3).Select(i => Path.Combine(temp.Path, $"p{i}.jpg")).ToArray();
+        foreach (var path in paths)
+            File.WriteAllBytes(path, [1]);
+        var service = new RecycleBinDeleteService(
+            sendAllToRecycleBin: files =>
+            {
+                if (files.Contains(paths[1]))
+                    throw new IOException("The file is in use.");
+                foreach (var file in files)
+                    File.Delete(file);
+                return files.Select(_ => (string?)null).ToArray();
+            },
+            recoveryCenter: new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery")));
+
+        var results = service.DeleteMany(paths);
+
+        Assert.Equal(
+            new[] { RecycleBinDeleteStatus.Deleted, RecycleBinDeleteStatus.Failed, RecycleBinDeleteStatus.Deleted },
+            results.Select(result => result.Status));
+        Assert.True(File.Exists(paths[1]));
+    }
+
+    private sealed class SynchronousProgress(Action<int> report) : IProgress<int>
+    {
+        public void Report(int value) => report(value);
+    }
+
     private static string NetworkPath(string path)
         => $@"\\localhost\{path[0]}${path[2..]}";
 

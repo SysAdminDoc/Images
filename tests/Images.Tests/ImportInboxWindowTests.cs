@@ -64,7 +64,7 @@ public sealed class ImportInboxWindowTests
                 Assert.Equal(2, list.Items.Count);
 
                 list.SelectAll();
-                window.RecycleSelected();
+                await window.RecycleSelectedAsync();
 
                 Assert.False(File.Exists(first));
                 Assert.False(File.Exists(second));

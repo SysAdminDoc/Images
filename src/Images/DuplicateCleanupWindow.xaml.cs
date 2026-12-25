@@ -27,6 +27,7 @@ public partial class DuplicateCleanupWindow : Window
     private bool _isUpdatingFindings;
     private string? _undoBatchId;
     private CancellationTokenSource? _scanCancellation;
+    private bool _recycling;
 
     public event EventHandler<DuplicateCompareRequestedEventArgs>? CompareRequested;
 
@@ -150,7 +151,7 @@ public partial class DuplicateCleanupWindow : Window
     private void CancelScanButton_Click(object sender, RoutedEventArgs e)
     {
         _scanCancellation?.Cancel();
-        SetStatus(Strings.DuplicateCleanupCancelingScan, CleanupStatus.Busy);
+        SetStatus(_recycling ? Strings.DuplicateCleanupCancelingRecycle : Strings.DuplicateCleanupCancelingScan, CleanupStatus.Busy);
     }
 
     private void RemoveScanFolderButton_Click(object sender, RoutedEventArgs e)
@@ -317,9 +318,15 @@ public partial class DuplicateCleanupWindow : Window
         }
     }
 
-    private void RecycleExtrasButton_Click(object sender, RoutedEventArgs e)
+    private async void RecycleExtrasButton_Click(object sender, RoutedEventArgs e)
+        => await RecycleExtrasAsync(SelectedRemovals());
+
+    /// <summary>
+    /// Sends the extras to the Recycle Bin a hundred at a time on a thread of its own, so the window
+    /// keeps drawing and Cancel stops it between batches.
+    /// </summary>
+    internal async Task RecycleExtrasAsync(IReadOnlyList<DuplicateCleanupRemoval> removals)
     {
-        var removals = SelectedRemovals();
         if (removals.Count == 0)
         {
             SetStatus(Strings.DuplicateCleanupNoExtrasToRecycle, CleanupStatus.Warning);
@@ -329,12 +336,36 @@ public partial class DuplicateCleanupWindow : Window
         // One group in the recovery log, so Undo cleanup brings back the files and their sidecars.
         var batchId = Guid.NewGuid().ToString("N");
         var recycledAt = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        var result = _cleanupService.Recycle(removals, path =>
+        _scanCancellation?.Cancel();
+        _scanCancellation?.Dispose();
+        _scanCancellation = new CancellationTokenSource();
+        var token = _scanCancellation.Token;
+        var progress = new Progress<int>(done => SetStatus(
+            Strings.Format(nameof(Strings.RecycleProgressFormat), done, removals.Count), CleanupStatus.Busy));
+        SetBusy(true);
+        _recycling = true;
+        SetStatus(Strings.Format(nameof(Strings.RecycleProgressFormat), 0, removals.Count), CleanupStatus.Busy);
+        DuplicateCleanupRecycleResult result;
+        try
         {
-            var deleted = _deleteService.Delete(path, batchId);
-            recycledAt[path] = deleted.RecycledPath;
-            return deleted;
-        });
+            result = await StaWork.Run(() => _cleanupService.Recycle(
+                removals,
+                paths =>
+                {
+                    var deleted = _deleteService.DeleteMany(paths, batchId);
+                    for (var i = 0; i < paths.Count; i++)
+                        recycledAt[paths[i]] = deleted[i].RecycledPath;
+                    return deleted;
+                },
+                progress: progress,
+                cancellationToken: token), "Recycle Bin");
+        }
+        finally
+        {
+            _recycling = false;
+            SetBusy(false);
+        }
+
         DuplicateCleanupService.RecordInherited(result.Inherited, _recoveryCenter, batchId);
         foreach (var path in result.Recycled)
         {

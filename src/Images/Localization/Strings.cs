@@ -1432,6 +1432,8 @@ public static class Strings
     public static string MainToastEmailWithLocationAction => Get(nameof(MainToastEmailWithLocationAction));
     public static string MainSecondaryEmailLocationKept => Get(nameof(MainSecondaryEmailLocationKept));
     public static string MainSecondaryEmailLocationKeptDetail => Get(nameof(MainSecondaryEmailLocationKeptDetail));
+    public static string DuplicateCleanupCancelingRecycle => Get(nameof(DuplicateCleanupCancelingRecycle));
+    public static string RecycleProgressFormat => Get(nameof(RecycleProgressFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

@@ -68,6 +68,90 @@ public sealed class RecycleBinDeleteService
         }
     }
 
+    /// <summary>Files per shell call when many go at once.</summary>
+    internal const int ChunkSize = 100;
+
+    /// <summary>
+    /// Sends many files to the Recycle Bin, one shell call per hundred files on the same drive: one
+    /// at a time, the shell takes hours over a few thousand once the bin is large. Each file gets its
+    /// own result, as from <see cref="Delete"/>. A chunk the shell turns down goes file by file, so
+    /// one file it can't move, or a drive with no bin, never fails the rest.
+    /// </summary>
+    /// <param name="progress">Told how many files are done after each chunk.</param>
+    /// <param name="cancellationToken">Checked between chunks; the files left are reported as canceled.</param>
+    public IReadOnlyList<RecycleBinDeleteResult> DeleteMany(
+        IReadOnlyList<string> paths,
+        string? batchId = null,
+        IProgress<int>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        var results = new RecycleBinDeleteResult[paths.Count];
+        var present = new List<int>();
+        for (var i = 0; i < paths.Count; i++)
+        {
+            if (string.IsNullOrWhiteSpace(paths[i]) || !File.Exists(paths[i]))
+                results[i] = RecycleBinDeleteResult.Missing();
+            else
+                present.Add(i);
+        }
+
+        var done = paths.Count - present.Count;
+        var chunks = present
+            .GroupBy(i => Path.GetPathRoot(Path.GetFullPath(paths[i])) ?? "", StringComparer.OrdinalIgnoreCase)
+            .SelectMany(drive => drive.Chunk(ChunkSize));
+        foreach (var chunk in chunks)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                foreach (var i in chunk)
+                    results[i] = RecycleBinDeleteResult.Canceled();
+                continue;
+            }
+
+            SendChunk(chunk, paths, results, batchId);
+            done += chunk.Length;
+            progress?.Report(done);
+        }
+
+        return results;
+    }
+
+    private void SendChunk(int[] chunk, IReadOnlyList<string> paths, RecycleBinDeleteResult[] results, string? batchId)
+    {
+        var files = chunk.Select(i => paths[i]).ToArray();
+        // Asked before the delete: afterwards there is no file to ask.
+        var onlineOnly = files.Select(CloudFileState.IsOnlineOnly).ToArray();
+        RecycleBinDeleteResult Gone(int n, string? recycledPath) =>
+            RecycleBinDeleteResult.Deleted(Path.GetFileName(files[n]), recycledPath)
+                with { Recycled = [new RecycledFile(files[n], recycledPath)], WasOnlineOnly = onlineOnly[n] };
+
+        try
+        {
+            var recycledPaths = _sendToRecycleBin(files);
+            for (var n = 0; n < files.Length; n++)
+                results[chunk[n]] = Gone(n, n < recycledPaths.Count ? recycledPaths[n] : null);
+            return;
+        }
+        catch (OperationCanceledException) when (files.All(File.Exists))
+        {
+            foreach (var i in chunk)
+                results[i] = RecycleBinDeleteResult.Canceled();
+            return;
+        }
+        catch (Exception) when (files.Length > 1)
+        {
+            // Turned down as a whole. What already went stays gone, and the rest go one by one.
+        }
+        catch (Exception)
+        {
+            results[chunk[0]] = Delete(files[0], batchId);
+            return;
+        }
+
+        for (var n = 0; n < files.Length; n++)
+            results[chunk[n]] = File.Exists(files[n]) ? Delete(files[n], batchId) : Gone(n, null);
+    }
+
     /// <summary>Adds what went to quarantine to a window's own summary of a batch delete.</summary>
     internal static string DescribeResult(string recycleSummary, int recycled, int quarantined, int failed)
     {

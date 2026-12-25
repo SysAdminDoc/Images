@@ -370,8 +370,26 @@ public sealed class DuplicateCleanupService
         IReadOnlyList<DuplicateCleanupRemoval> removals,
         Func<string, RecycleBinDeleteResult> delete)
     {
-        ArgumentNullException.ThrowIfNull(removals);
         ArgumentNullException.ThrowIfNull(delete);
+        return Recycle(removals, paths => paths.Select(delete).ToArray(), chunkSize: 1);
+    }
+
+    /// <summary>
+    /// Checks and prepares <paramref name="chunkSize"/> removals at a time, then hands their files
+    /// to <paramref name="deleteMany"/> together (one shell call for the lot). A file that didn't go
+    /// gets its keeper's sidecar put back. Stops after a chunk with a canceled file, or between
+    /// chunks when <paramref name="cancellationToken"/> is canceled.
+    /// </summary>
+    /// <param name="progress">Told how many removals are done after each chunk.</param>
+    public DuplicateCleanupRecycleResult Recycle(
+        IReadOnlyList<DuplicateCleanupRemoval> removals,
+        Func<IReadOnlyList<string>, IReadOnlyList<RecycleBinDeleteResult>> deleteMany,
+        int chunkSize = RecycleBinDeleteService.ChunkSize,
+        IProgress<int>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(removals);
+        ArgumentNullException.ThrowIfNull(deleteMany);
 
         string? batch = null;
         var recycled = new List<string>();
@@ -379,28 +397,51 @@ public sealed class DuplicateCleanupService
         var inherited = new List<SidecarChange>();
         var failed = 0;
         var isCanceled = false;
-        foreach (var removal in removals)
+        var done = 0;
+        foreach (var chunk in removals.Chunk(Math.Max(1, chunkSize)))
         {
-            var error = Remove(removal, () => batch ??= CreateBatchDirectory(), inherited, path =>
+            if (cancellationToken.IsCancellationRequested)
             {
-                switch (delete(path).Status)
+                isCanceled = true;
+                break;
+            }
+
+            var prepared = new List<(string Path, SidecarChange? Change)>();
+            foreach (var removal in chunk)
+            {
+                var (error, path, change) = Prepare(removal, () => batch ??= CreateBatchDirectory());
+                if (error is not null)
+                    failed++;
+                else
+                    prepared.Add((path!, change));
+            }
+
+            var results = prepared.Count == 0 ? Array.Empty<RecycleBinDeleteResult>() : deleteMany(prepared.Select(item => item.Path).ToArray());
+            for (var i = 0; i < prepared.Count; i++)
+            {
+                var (path, change) = prepared[i];
+                var status = i < results.Count ? results[i].Status : RecycleBinDeleteStatus.Failed;
+                switch (status)
                 {
                     case RecycleBinDeleteStatus.Deleted:
                         recycled.Add(path);
-                        return true;
+                        break;
                     case RecycleBinDeleteStatus.Quarantined:
                         quarantined.Add(path);
-                        return true;
+                        break;
                     case RecycleBinDeleteStatus.Canceled:
                         isCanceled = true;
-                        return false;
+                        break;
                     default:
                         failed++;
-                        return false;
+                        break;
                 }
-            });
-            if (error is not null)
-                failed++;
+
+                Settle(change, status is RecycleBinDeleteStatus.Deleted or RecycleBinDeleteStatus.Quarantined, inherited);
+            }
+
+            done += chunk.Length;
+            progress?.Report(done);
             if (isCanceled)
                 break;
         }
@@ -455,44 +496,70 @@ public sealed class DuplicateCleanupService
         List<SidecarChange> inherited,
         Func<string, bool> remove)
     {
-        SidecarChange? change = null;
+        var (error, path, change) = Prepare(removal, getBatch);
+        if (error is not null)
+            return error;
+
+        var removed = false;
         try
         {
-            if (!IsAsScanned(removal.Keep))
-                return Strings.DuplicateCleanupKeepFileChanged;
-            if (!IsAsScanned(removal.Remove))
-                return Strings.DuplicateCleanupExtraFileChanged;
-
-            var keep = removal.Keep with { Sidecar = DuplicateFileFactsReader.ReadSidecars(removal.Keep.Path) };
-            var extra = removal.Remove with { Sidecar = DuplicateFileFactsReader.ReadSidecars(removal.Remove.Path) };
-            if (!removal.LossAccepted && DescribeLoss(keep, extra) is { } loss)
-                return loss;
-
-            change = SidecarInheritance.Apply(
-                keep.Path,
-                DuplicateMetadata.Combine(keep.Facts.Metadata, keep.Sidecar),
-                DuplicateMetadata.Combine(extra.Facts.Metadata, extra.Sidecar),
-                getBatch);
-            if (remove(extra.Path))
-            {
-                if (change is not null)
-                    inherited.Add(change);
-                change = null;
-            }
-
+            removed = remove(path!);
             return null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or InvalidDataException or XmlException)
+        catch (Exception ex) when (IsRemovalFailure(ex))
         {
             return ex.Message;
         }
         finally
         {
-            // A sidecar that couldn't be put back is recorded, so the undo can do it later.
-            if (change is not null && !SidecarInheritance.TryUndo(change))
-                inherited.Add(change);
+            Settle(change, removed, inherited);
         }
     }
+
+    /// <summary>
+    /// Checks a removal is still as scanned and hands the extra's metadata to the keeper's sidecar.
+    /// Returns why the file has to stay, or the extra's path and the sidecar change to settle once
+    /// it is known whether the file went.
+    /// </summary>
+    private static (string? Error, string? Path, SidecarChange? Change) Prepare(DuplicateCleanupRemoval removal, Func<string?> getBatch)
+    {
+        try
+        {
+            if (!IsAsScanned(removal.Keep))
+                return (Strings.DuplicateCleanupKeepFileChanged, null, null);
+            if (!IsAsScanned(removal.Remove))
+                return (Strings.DuplicateCleanupExtraFileChanged, null, null);
+
+            var keep = removal.Keep with { Sidecar = DuplicateFileFactsReader.ReadSidecars(removal.Keep.Path) };
+            var extra = removal.Remove with { Sidecar = DuplicateFileFactsReader.ReadSidecars(removal.Remove.Path) };
+            if (!removal.LossAccepted && DescribeLoss(keep, extra) is { } loss)
+                return (loss, null, null);
+
+            var change = SidecarInheritance.Apply(
+                keep.Path,
+                DuplicateMetadata.Combine(keep.Facts.Metadata, keep.Sidecar),
+                DuplicateMetadata.Combine(extra.Facts.Metadata, extra.Sidecar),
+                getBatch);
+            return (null, extra.Path, change);
+        }
+        catch (Exception ex) when (IsRemovalFailure(ex))
+        {
+            return (ex.Message, null, null);
+        }
+    }
+
+    /// <summary>Keeps the keeper's new sidecar when the extra went, otherwise puts the old one back.</summary>
+    private static void Settle(SidecarChange? change, bool removed, List<SidecarChange> inherited)
+    {
+        if (change is null)
+            return;
+        // A sidecar that couldn't be put back is recorded, so the undo can do it later.
+        if (removed || !SidecarInheritance.TryUndo(change))
+            inherited.Add(change);
+    }
+
+    private static bool IsRemovalFailure(Exception ex)
+        => ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or InvalidDataException or XmlException;
 
     private static bool IsAsScanned(DuplicateCleanupCandidate candidate)
         => RecoveryFileIdentity.TryRead(candidate.Path) is { } current &&

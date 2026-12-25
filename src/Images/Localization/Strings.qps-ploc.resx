@@ -4401,6 +4401,12 @@ Details written to:
   <data name="MainSecondaryEmailLocationKeptDetail" xml:space="preserve">
     <value>[!!!!!!!!!!!! This photo has a location Images can't take out of this file type. Use Make with location to attach it as it is. !!!!!!!!!!!!]</value>
   </data>
+  <data name="DuplicateCleanupCancelingRecycle" xml:space="preserve">
+    <value>[!!!!!!! Stopping after this batch... !!!!!!!]</value>
+  </data>
+  <data name="RecycleProgressFormat" xml:space="preserve">
+    <value>[!!!!!!!!!! Sending to the Recycle Bin: {0} of {1} !!!!!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

@@ -255,10 +255,13 @@ public partial class ImportInboxWindow : Window
         SetStatus(Strings.ImportInboxAppliedMetadata, ImportInboxStatus.Ready);
     }
 
-    private void RecycleSelectedButton_Click(object sender, RoutedEventArgs e) => RecycleSelected();
+    private async void RecycleSelectedButton_Click(object sender, RoutedEventArgs e) => await RecycleSelectedAsync();
 
-    /// <summary>Sends the selected files to the Recycle Bin at once and offers Undo.</summary>
-    internal void RecycleSelected()
+    /// <summary>
+    /// Sends the selected files to the Recycle Bin at once, a hundred per shell call on a thread of
+    /// its own so the window keeps drawing, and offers Undo.
+    /// </summary>
+    internal async Task RecycleSelectedAsync()
     {
         var selected = InboxList.SelectedItems.OfType<ImportInboxRow>().ToList();
         if (selected.Count == 0)
@@ -268,14 +271,30 @@ public partial class ImportInboxWindow : Window
         }
 
         var batchId = Guid.NewGuid().ToString("N");
+        var paths = selected.Select(row => row.Path).ToArray();
+        var progress = new Progress<int>(done => SetStatus(
+            Strings.Format(nameof(Strings.RecycleProgressFormat), done, paths.Length), ImportInboxStatus.Busy));
+        SetBusy(true);
+        SetStatus(Strings.Format(nameof(Strings.RecycleProgressFormat), 0, paths.Length), ImportInboxStatus.Busy);
+        IReadOnlyList<RecycleBinDeleteResult> results;
+        try
+        {
+            results = await StaWork.Run(() => _deleteService.DeleteMany(paths, batchId, progress), "Recycle Bin");
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+
         var removed = new List<(int Index, ImportInboxRow Row)>();
         var deleted = 0;
         var quarantined = 0;
         var failed = 0;
         var canceled = false;
-        foreach (var row in selected)
+        for (var i = 0; i < selected.Count; i++)
         {
-            var result = _deleteService.Delete(row.Path, batchId);
+            var row = selected[i];
+            var result = results[i];
             switch (result.Status)
             {
                 case RecycleBinDeleteStatus.Deleted:
@@ -301,9 +320,6 @@ public partial class ImportInboxWindow : Window
                     failed++;
                     break;
             }
-
-            if (canceled)
-                break;
         }
 
         UpdateCounts();
