@@ -655,6 +655,8 @@ public static class Keys
     public const string AccessibilityReduceMotion = "accessibility.reduce-motion";
     public const string ExcludeFromCapture = "privacy.exclude-from-capture";
     public const string KeepModifiedDate = "viewer.writeback.keep-modified-date";
+    /// <summary>V140-230: the programs behind Open with, as JSON. Machine-specific, so not exported.</summary>
+    public const string OpenWithPrograms = "viewer.open-with.programs";
     // Legacy: read once and moved into ThemeMode by ThemeService.MigrateHighContrastPreference.
     public const string AccessibilityHighContrast = "accessibility.high-contrast";
     public const string RecentTransferFolders = "viewer.transfer.recent-folders";

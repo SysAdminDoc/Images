@@ -408,6 +408,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ToggleExposureClippingCommand = new RelayCommand(ToggleExposureClipping, () => CanUsePhotoCullingOverlays);
         PasteFromClipboardCommand = new RelayCommand(PasteFromClipboard, () => !IsOperationBusy);
         OpenInDefaultAppCommand = new RelayCommand(OpenInDefaultApp, () => HasImage);
+        OpenWithProgramCommand = new RelayCommand(parameter => OpenWithProgram(parameter as ExternalProgram), parameter => parameter is ExternalProgram && HasImage);
+        AddOpenWithProgramCommand = new RelayCommand(AddOpenWithProgram, () => HasImage);
+        RemoveOpenWithProgramCommand = new RelayCommand(parameter => RemoveOpenWithProgram(parameter as ExternalProgram), parameter => parameter is ExternalProgram);
         StripLocationCommand = new AsyncRelayCommand(StripLocationAsync, () => CanStripMetadata);
         StripDeviceInfoCommand = new AsyncRelayCommand(() => StripMetadataAsync(MetadataStripCategory.DeviceInfo), () => CanStripMetadata);
         StripTimestampsCommand = new AsyncRelayCommand(() => StripMetadataAsync(MetadataStripCategory.Timestamps), () => CanStripMetadata);
@@ -4736,6 +4739,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand ToggleExposureClippingCommand { get; }
     public ICommand PasteFromClipboardCommand { get; }
     public ICommand OpenInDefaultAppCommand { get; }
+
+    /// <summary>Takes an <see cref="ExternalProgram"/>: opens the gallery selection, or the current photo, in it.</summary>
+    public ICommand OpenWithProgramCommand { get; }
+    public ICommand AddOpenWithProgramCommand { get; }
+    public ICommand RemoveOpenWithProgramCommand { get; }
+
+    /// <summary>The programs the Open with menu lists, newest first.</summary>
+    public IReadOnlyList<ExternalProgram> OpenWithPrograms => ExternalProgramService.Load(_settings);
+
+    internal Func<System.Diagnostics.ProcessStartInfo, bool> StartProgram { get; init; } = StartProgramDefault;
+    internal Func<string?> PickProgram { get; init; } = PickProgramWithDialog;
     public ICommand StripLocationCommand { get; }
     public ICommand StripDeviceInfoCommand { get; }
     public ICommand StripTimestampsCommand { get; }
@@ -5132,6 +5146,86 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             ReportOperationFailure(ex, "Open in default app", Strings.MainToastOpenDefaultFailed);
         }
+    }
+
+    // The gallery's picked photos when it's open with some picked, else the photo on screen.
+    private IReadOnlyList<string> OpenWithPhotos()
+    {
+        var picked = IsGalleryOpen ? SelectedGalleryPaths?.Invoke() ?? [] : [];
+        if (picked.Count > 0)
+            return picked;
+        return CurrentPath is null ? [] : [CurrentPath];
+    }
+
+    private void OpenWithProgram(ExternalProgram? program)
+    {
+        var photos = OpenWithPhotos();
+        if (program is null || photos.Count == 0)
+            return;
+
+        if (!File.Exists(program.Path))
+        {
+            Toast(Strings.Format(nameof(Strings.MainToastOpenWithMissingFormat), program.Name));
+            return;
+        }
+
+        try
+        {
+            if (!StartProgram(ExternalProgramService.BuildStartInfo(program, photos)))
+            {
+                Toast(Strings.Format(nameof(Strings.MainToastOpenWithFailedFormat), program.Name));
+                return;
+            }
+
+            if (photos.Count > ExternalProgramService.MaxPhotos)
+                Toast(Strings.Format(nameof(Strings.MainToastOpenWithTrimmedFormat), ExternalProgramService.MaxPhotos, program.Name));
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            ReportOperationFailure(ex, "Open with", Strings.Format(nameof(Strings.MainToastOpenWithFailedFormat), program.Name));
+        }
+    }
+
+    private void AddOpenWithProgram()
+    {
+        var path = PickProgram();
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+
+        var program = ExternalProgramService.Add(_settings, path);
+        Raise(nameof(OpenWithPrograms));
+        Toast(Strings.Format(nameof(Strings.MainToastOpenWithAddedFormat), program.Name));
+        OpenWithProgram(program);
+    }
+
+    private void RemoveOpenWithProgram(ExternalProgram? program)
+    {
+        if (program is null)
+            return;
+
+        ExternalProgramService.Remove(_settings, program.Path);
+        Raise(nameof(OpenWithPrograms));
+        Toast(Strings.Format(nameof(Strings.MainToastOpenWithRemovedFormat), program.Name));
+    }
+
+    private static bool StartProgramDefault(System.Diagnostics.ProcessStartInfo start)
+    {
+        using var process = System.Diagnostics.Process.Start(start);
+        return process is not null;
+    }
+
+    private static string? PickProgramWithDialog()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = Strings.OpenWithPickProgramTitle,
+            Filter = Strings.OpenWithProgramFilter,
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            CheckFileExists = true,
+        };
+        var owner = TryGetApplicationMainWindow();
+        var picked = owner is null ? dialog.ShowDialog() : dialog.ShowDialog(owner);
+        return picked == true ? dialog.FileName : null;
     }
 
     private void SendCurrentToEmail()

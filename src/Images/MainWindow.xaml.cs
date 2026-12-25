@@ -873,6 +873,50 @@ public partial class MainWindow : Window
     // Built when the menu opens, so a monitor plugged in since is listed.
     private const string WallpaperMonitorItemTag = "wallpaper-monitor";
 
+    private const string OpenWithItemTag = "open-with-program";
+
+    // V140-230: the chosen programs first, then Add a program, then a Remove list.
+    private void OpenWithMenu_SubmenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem menu || !ReferenceEquals(e.OriginalSource, menu))
+            return;
+
+        foreach (var stale in menu.Items.OfType<Control>().Where(item => Equals(item.Tag, OpenWithItemTag)).ToList())
+            menu.Items.Remove(stale);
+
+        var programs = Vm.OpenWithPrograms;
+        if (programs.Count == 0)
+            return;
+
+        var index = 0;
+        foreach (var program in programs)
+        {
+            menu.Items.Insert(index++, new MenuItem
+            {
+                Tag = OpenWithItemTag,
+                Header = program.Name,
+                ToolTip = program.Path,
+                Command = Vm.OpenWithProgramCommand,
+                CommandParameter = program
+            });
+        }
+
+        menu.Items.Insert(index, new Separator { Tag = OpenWithItemTag });
+        var remove = new MenuItem { Tag = OpenWithItemTag, Header = Localization.Strings.MainUiOpenWithRemoveProgram };
+        foreach (var program in programs)
+        {
+            remove.Items.Add(new MenuItem
+            {
+                Header = program.Name,
+                ToolTip = program.Path,
+                Command = Vm.RemoveOpenWithProgramCommand,
+                CommandParameter = program
+            });
+        }
+
+        menu.Items.Add(remove);
+    }
+
     private void WallpaperMenu_SubmenuOpened(object sender, RoutedEventArgs e)
     {
         if (sender is not MenuItem menu || !ReferenceEquals(e.OriginalSource, menu))

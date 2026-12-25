@@ -1578,6 +1578,16 @@ public static class Strings
     public static string MainPreviousImageHelp => Get(nameof(MainPreviousImageHelp));
     public static string MainNextImageHelp => Get(nameof(MainNextImageHelp));
     public static string ExportPreviewDividerTooltip => Get(nameof(ExportPreviewDividerTooltip));
+    public static string MainUiOpenWith => Get(nameof(MainUiOpenWith));
+    public static string MainUiOpenWithAddProgram => Get(nameof(MainUiOpenWithAddProgram));
+    public static string MainUiOpenWithRemoveProgram => Get(nameof(MainUiOpenWithRemoveProgram));
+    public static string OpenWithPickProgramTitle => Get(nameof(OpenWithPickProgramTitle));
+    public static string OpenWithProgramFilter => Get(nameof(OpenWithProgramFilter));
+    public static string MainToastOpenWithMissingFormat => Get(nameof(MainToastOpenWithMissingFormat));
+    public static string MainToastOpenWithFailedFormat => Get(nameof(MainToastOpenWithFailedFormat));
+    public static string MainToastOpenWithTrimmedFormat => Get(nameof(MainToastOpenWithTrimmedFormat));
+    public static string MainToastOpenWithAddedFormat => Get(nameof(MainToastOpenWithAddedFormat));
+    public static string MainToastOpenWithRemovedFormat => Get(nameof(MainToastOpenWithRemovedFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

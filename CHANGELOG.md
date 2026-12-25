@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- File actions has an Open with menu. Add the programs you use (an editor, say) and send the photo on screen, or up to 25 photos picked in the gallery, to one of them in a single launch. Programs can be removed from the same menu, and one that's been uninstalled gives a message instead of failing quietly.
 - The update check, the batch window's list of operations, and messages from moving and copying files, Picasa import, renaming, Recovery Center, archive books, wallpaper and email drafts can now be translated like the rest of the app.
 - A plugin can now only leave pictures, sidecars and text files beside a photo, up to 32 files and 1 GB. Shortcuts, programs and other files it makes are left out and named in the result. Plugin runs also take turns, so one run can't read another's work folder.
 - Export and batch processing can keep each file under a size you type, like 1 MB or 500 KB, for upload forms with a cap. They use the highest quality that fits up to the one you picked and only make the picture smaller once quality reaches 40. The status line says which quality and size were used. If a picture can't get under the limit, nothing is written and you're told why.

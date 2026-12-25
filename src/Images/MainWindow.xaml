@@ -519,6 +519,9 @@
                             </MenuItem.Icon>
                             <MenuItem Header="{loc:Loc CommandPalette_Reveal}" Command="{Binding RevealCommand}" />
                             <MenuItem Header="{loc:Loc MainUiOpenWithDefaultApp}" Command="{Binding OpenInDefaultAppCommand}" />
+                            <MenuItem Header="{loc:Loc MainUiOpenWith}" SubmenuOpened="OpenWithMenu_SubmenuOpened">
+                                <MenuItem Header="{loc:Loc MainUiOpenWithAddProgram}" Command="{Binding AddOpenWithProgramCommand}" />
+                            </MenuItem>
                             <Separator />
                             <MenuItem Header="{loc:Loc Copy}">
                                 <MenuItem Header="{loc:Loc MainUiCopyPath}" Command="{Binding CopyPathCommand}" />
