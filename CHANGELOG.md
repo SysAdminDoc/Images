@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- With Reuse window on, opening a large RAW, TIFF or PSD from Explorer no longer starts a second window. The open window now says yes as soon as it has checked the file, then loads it, where it used to answer only after the picture was decoded, by which time the new launch had given up and opened its own.
 - Canceling a macro or a batch export partway now lists the files it already did. A canceled macro used to show only "canceled" while its renames and strips were real, and Undo renames now puts back exactly the files it renamed before you stopped it.
 - Removing duplicates and recycling from the Import Inbox send files to the Recycle Bin a hundred at a time, off the window's thread. A few thousand files used to go one by one with the window frozen, which could take hours once the bin was large. The window now shows how far it has got, and duplicate cleanup can be canceled between batches.
 - Email drafts leave out where the photo was taken. The attachment is a copy without its GPS position, as the web gallery already does, and a Make with location button on the notice attaches the original instead. A draft that fails partway no longer leaves a half-written file behind.

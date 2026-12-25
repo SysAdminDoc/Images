@@ -33,6 +33,28 @@ public sealed class SingleInstanceServiceTests
     }
 
     [Fact]
+    public async Task HandOff_IsAnsweredBeforeASlowOpen_SoTheLaunchNeverStartsASecondWindow()
+    {
+        var pipe = UniquePipe();
+        var opened = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var listener = SingleInstanceService.Listen(
+            _ => Task.FromResult(true),
+            pipe,
+            open: async path =>
+            {
+                // A large RAW decoding on the window's thread.
+                await Task.Delay(TimeSpan.FromSeconds(2));
+                opened.TrySetResult(path);
+            });
+
+        var handedOff = await Task.Run(() => SingleInstanceService.TryHandOff(@"C:\Pictures\big.cr3", pipeName: pipe));
+
+        Assert.True(handedOff);
+        Assert.False(opened.Task.IsCompleted);
+        Assert.Equal(@"C:\Pictures\big.cr3", await opened.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
     public async Task HandOff_StartsNormallyWhenNoWindowAnswersOrTheWindowHangs()
     {
         var clock = Stopwatch.StartNew();

@@ -282,7 +282,9 @@ public partial class App : Application
 
         // Always answer, so turning reuse on in Settings works without a restart.
         if (!uiaBackground)
-            _singleInstance = SingleInstanceService.Listen(path => window.Dispatcher.InvokeAsync(() => window.OpenHandedOffPath(path)).Task);
+            _singleInstance = SingleInstanceService.Listen(
+                path => window.Dispatcher.InvokeAsync(() => window.AcceptHandedOffPath(path)).Task,
+                open: path => window.Dispatcher.InvokeAsync(() => window.OpenHandedOffPath(path)).Task);
 
         _ = Task.Run(DecodeHostPool.WarmViewHost);
         _ = Task.Run(EmailShareService.PruneOldDrafts);

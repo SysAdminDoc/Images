@@ -26,12 +26,14 @@ public sealed class SingleInstanceService : IDisposable
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(SingleInstanceService));
 
     private readonly string _pipeName;
-    private readonly Func<string, Task<bool>> _open;
+    private readonly Func<string, Task<bool>> _accept;
+    private readonly Func<string, Task>? _open;
     private readonly CancellationTokenSource _stop = new();
 
-    private SingleInstanceService(string pipeName, Func<string, Task<bool>> open)
+    private SingleInstanceService(string pipeName, Func<string, Task<bool>> accept, Func<string, Task>? open)
     {
         _pipeName = pipeName;
+        _accept = accept;
         _open = open;
     }
 
@@ -39,10 +41,13 @@ public sealed class SingleInstanceService : IDisposable
     public static string DefaultPipeName { get; } = BuildPipeName();
 
     /// <summary>
-    /// Starts answering hand-offs. <paramref name="open"/> shows the path and says whether it took
-    /// it. Null when another instance already answers.
+    /// Starts answering hand-offs. Null when another instance already answers.
     /// </summary>
-    public static SingleInstanceService? Listen(Func<string, Task<bool>> open, string? pipeName = null)
+    /// <param name="accept">Checks the path and says whether this window takes it. It has to be
+    /// quick: the launch waits for this answer only <see cref="HandOffTimeout"/>.</param>
+    /// <param name="open">Shows the path once the launch has its answer, so a picture that takes
+    /// seconds to decode never makes the launch give up and open a second window.</param>
+    public static SingleInstanceService? Listen(Func<string, Task<bool>> accept, string? pipeName = null, Func<string, Task>? open = null)
     {
         var name = pipeName ?? DefaultPipeName;
         NamedPipeServerStream first;
@@ -57,7 +62,7 @@ public sealed class SingleInstanceService : IDisposable
             return null;
         }
 
-        var service = new SingleInstanceService(name, open);
+        var service = new SingleInstanceService(name, accept, open);
         _ = Task.Run(() => service.ServeAsync(first));
         return service;
     }
@@ -188,9 +193,13 @@ public sealed class SingleInstanceService : IDisposable
         }
 
         var text = Encoding.UTF8.GetString(buffer, 0, length).TrimEnd('\n', '\r');
-        var accepted = text.Length > 0 && text.IndexOf('\n') < 0 && await _open(text).ConfigureAwait(false);
+        var accepted = text.Length > 0 && text.IndexOf('\n') < 0 && await _accept(text).ConfigureAwait(false);
         await server.WriteAsync(new[] { accepted ? Accepted : Refused }, deadline.Token).ConfigureAwait(false);
         await server.FlushAsync(deadline.Token).ConfigureAwait(false);
+
+        // The launch has its answer and can exit; the slow part happens after.
+        if (accepted && _open is not null)
+            await _open(text).ConfigureAwait(false);
     }
 
     private static int Remaining(Stopwatch clock, TimeSpan limit)

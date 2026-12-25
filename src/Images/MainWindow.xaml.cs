@@ -466,16 +466,26 @@ public partial class MainWindow : Window
     public void OpenPathList(IReadOnlyList<string> paths) => Vm.OpenFileList(paths);
 
     /// <summary>Shows a file another launch handed over and brings this window forward.</summary>
-    internal bool OpenHandedOffPath(string path)
+    /// <summary>
+    /// Says whether this window takes a file a second launch handed over, and comes forward if it
+    /// does. Quick on purpose: the launch is waiting for the answer. The file opens afterward, in
+    /// <see cref="OpenHandedOffPath"/>.
+    /// </summary>
+    internal bool AcceptHandedOffPath(string path)
     {
-        if (Vm.IsPeekMode || !App.TryResolveArgPath(path, out var resolved))
+        if (Vm.IsPeekMode || !App.TryResolveArgPath(path, out _))
             return false;
 
         if (WindowState == WindowState.Minimized)
             WindowState = WindowState.Normal;
         Activate();
-        OpenPath(resolved);
         return true;
+    }
+
+    internal void OpenHandedOffPath(string path)
+    {
+        if (App.TryResolveArgPath(path, out var resolved))
+            OpenPath(resolved);
     }
 
     /// <summary>
