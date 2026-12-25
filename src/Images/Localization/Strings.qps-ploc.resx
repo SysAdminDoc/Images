@@ -4209,6 +4209,24 @@ Details written to:
   <data name="MainColorUnmanagedChipTip" xml:space="preserve">
     <value>[!!!!!!!!!!!! Drawn with the tone-map curve, because the OpenColorIO view isn't installed or doesn't cover this kind of file. !!!!!!!!!!!!]</value>
   </data>
+  <data name="SplitterMoveLeft" xml:space="preserve">
+    <value>[!!!!! Move divider left !!!!!]</value>
+  </data>
+  <data name="SplitterMoveRight" xml:space="preserve">
+    <value>[!!!!! Move divider right !!!!!]</value>
+  </data>
+  <data name="SplitterHelp" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Drag the divider, use the arrow keys, or right-click it to move it left or right. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ReferenceBoardResize" xml:space="preserve">
+    <value>[!! Resize !!]</value>
+  </data>
+  <data name="ReferenceBoardResizeHelp" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Pick a group, press Resize, then click where its bottom-right corner goes. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ReferenceBoardResizeStatus" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Click where the group's bottom-right corner goes. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

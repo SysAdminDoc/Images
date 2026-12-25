@@ -4,6 +4,8 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- A reference board group can be resized without dragging its corner grip: pick the group, press Resize, then click where its bottom-right corner should go.
+- Tool window dividers can be moved without dragging: right-click one for Move divider left and Move divider right, or focus it and use the arrow keys.
 - Zoom tiles of a very large TIFF or other picture that needs no tone mapping are reused when it's opened again. Before, an 8-bit TIFF's tiles were rebuilt on every open.
 - Zoom tiles of a very large HDR picture are rebuilt after the tone-map operator, the OpenColorIO view or its display changes, instead of keeping the old look until the cache was cleared.
 - With the OpenColorIO view on, the Details panel shows a "Color managed" or "Not color managed" chip beside the decoder, in place of the words at the end of the status text. The HDR desktop note no longer depends on the English status text, so it keeps working in other languages.

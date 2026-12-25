@@ -93,6 +93,22 @@
                             <TextBlock Text="{x:Static loc:Strings.ReferenceBoardMove}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
+                    <Button x:Name="ResizeButton"
+                            Style="{StaticResource ChromeButton}"
+                            Margin="8,0,0,0"
+                            Click="ResizeButton_Click"
+                            ToolTip="{x:Static loc:Strings.ReferenceBoardResizeHelp}"
+                            AutomationProperties.Name="{x:Static loc:Strings.ReferenceBoardResize}"
+                            AutomationProperties.HelpText="{x:Static loc:Strings.ReferenceBoardResizeHelp}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE740;"
+                                       FontFamily="{StaticResource IconFontFamily}"
+                                       FontSize="13"
+                                       Margin="0,0,8,0"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Text="{x:Static loc:Strings.ReferenceBoardResize}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                     <Button Style="{StaticResource ChromeButton}"
                             Margin="8,0,0,0"
                             Click="ExportButton_Click"

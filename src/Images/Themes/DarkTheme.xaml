@@ -3,7 +3,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:sys="clr-namespace:System;assembly=mscorlib"
     xmlns:vm="clr-namespace:Images.ViewModels"
-    xmlns:loc="clr-namespace:Images.Localization">
+    xmlns:loc="clr-namespace:Images.Localization"
+    xmlns:svc="clr-namespace:Images.Services">
 
     <!-- ============================================================
          Images — Catppuccin Mocha design system (dark)
@@ -229,7 +230,20 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
+    <!-- Every divider shares this menu; it moves whichever divider it was opened on, so no drag is needed. -->
+    <ContextMenu x:Key="GridSplitterMenu">
+        <MenuItem Header="{x:Static loc:Strings.SplitterMoveLeft}"
+                  Command="{x:Static svc:GridSplitterNudge.MoveLeft}"
+                  CommandTarget="{Binding PlacementTarget, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+        <MenuItem Header="{x:Static loc:Strings.SplitterMoveRight}"
+                  Command="{x:Static svc:GridSplitterNudge.MoveRight}"
+                  CommandTarget="{Binding PlacementTarget, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+    </ContextMenu>
+
     <Style x:Key="VerticalGridSplitter" TargetType="GridSplitter">
+        <Setter Property="ContextMenu" Value="{StaticResource GridSplitterMenu}" />
+        <Setter Property="ToolTip" Value="{x:Static loc:Strings.SplitterHelp}" />
+        <Setter Property="AutomationProperties.HelpText" Value="{x:Static loc:Strings.SplitterHelp}" />
         <Setter Property="Width" Value="6" />
         <Setter Property="MinWidth" Value="6" />
         <Setter Property="HorizontalAlignment" Value="Center" />

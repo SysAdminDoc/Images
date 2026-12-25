@@ -29,6 +29,9 @@ public partial class ReferenceBoardWindow : Window
     private Border? _selectedBorder;
     // Set by Move: the next click on an empty spot places the picked item there, no drag needed.
     private bool _placingSelected;
+    // Set by Resize: the next click on the board puts this group's bottom-right corner there.
+    private Border? _resizeTarget;
+    private readonly HashSet<Border> _groupFrames = [];
     private int _createdItemCount;
     private int _itemCount;
     private readonly TimedUndo _statusUndo = new();
@@ -235,6 +238,14 @@ public partial class ReferenceBoardWindow : Window
     private void BoardCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         // Clicks on an item bubble up here too; only an empty spot moves or clears the pick.
+        // A resize takes the click wherever it lands, inside the group too, so it can shrink.
+        if (_resizeTarget is not null)
+        {
+            ResizeSelectedTo(e.GetPosition(BoardCanvas));
+            e.Handled = true;
+            return;
+        }
+
         if (!ReferenceEquals(e.OriginalSource, BoardCanvas))
             return;
 
@@ -251,6 +262,7 @@ public partial class ReferenceBoardWindow : Window
 
     private void MoveButton_Click(object sender, RoutedEventArgs e)
     {
+        _resizeTarget = null;
         if (_selectedBorder is null)
         {
             SetStatus(Strings.ReferenceBoardMoveHelp);
@@ -277,6 +289,41 @@ public partial class ReferenceBoardWindow : Window
     }
 
     internal void StartPlacingSelected() => MoveButton_Click(this, new RoutedEventArgs());
+
+    private void ResizeButton_Click(object sender, RoutedEventArgs e)
+    {
+        _placingSelected = false;
+        if (_selectedBorder is not { } group || !_groupFrames.Contains(group))
+        {
+            _resizeTarget = null;
+            SetStatus(Strings.ReferenceBoardResizeHelp);
+            return;
+        }
+
+        _resizeTarget = group;
+        SetStatus(Strings.ReferenceBoardResizeStatus);
+    }
+
+    /// <summary>Puts the group's bottom-right corner at the point, no smaller than a group may be.</summary>
+    internal void ResizeSelectedTo(Point corner)
+    {
+        var group = _resizeTarget;
+        _resizeTarget = null;
+        if (group is null)
+            return;
+
+        group.Width = Math.Max(MinGroupWidth, corner.X - Canvas.GetLeft(group));
+        group.Height = Math.Max(MinGroupHeight, corner.Y - Canvas.GetTop(group));
+        var clamped = ReferenceBoardLayoutService.ClampPosition(Canvas.GetLeft(group), Canvas.GetTop(group), group.Width, group.Height);
+        Canvas.SetLeft(group, clamped.X);
+        Canvas.SetTop(group, clamped.Y);
+        SelectBorder(group);
+        SetStatus(string.Empty);
+    }
+
+    internal void StartResizingSelected() => ResizeButton_Click(this, new RoutedEventArgs());
+
+    internal void AddGroup() => AddGroupButton_Click(this, new RoutedEventArgs());
 
     internal Border? SelectedItem => _selectedBorder;
 
@@ -449,6 +496,7 @@ public partial class ReferenceBoardWindow : Window
 
         groupFrame.BorderThickness = new Thickness(1.5);
         resizeGrip.Tag = groupFrame;
+        _groupFrames.Add(groupFrame);
         AutomationProperties.SetName(groupFrame, Strings.ReferenceBoardGroup);
         AddBoardElement(groupFrame, draggableHandle: header, zIndex: 5);
     }

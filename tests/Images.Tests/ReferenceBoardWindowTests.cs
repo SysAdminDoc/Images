@@ -71,6 +71,84 @@ public sealed class ReferenceBoardWindowTests
     }
 
     [Fact]
+    public void Resize_PutsTheGroupsCornerWhereTheNextClickLands_AndNeverBelowItsSmallestSize()
+    {
+        WindowThread.Run(() =>
+        {
+            var window = new ReferenceBoardWindow();
+            try
+            {
+                window.AddGroup();
+                var group = Assert.IsType<Border>(window.SelectedItem);
+                var left = Canvas.GetLeft(group);
+                var top = Canvas.GetTop(group);
+
+                window.StartResizingSelected();
+                Assert.Equal(Images.Localization.Strings.ReferenceBoardResizeStatus, Assert.IsType<TextBlock>(window.FindName("StatusText")).Text);
+                window.ResizeSelectedTo(new Point(left + 700, top + 450));
+                Assert.Equal(700, group.Width, 3);
+                Assert.Equal(450, group.Height, 3);
+
+                window.StartResizingSelected();
+                window.ResizeSelectedTo(new Point(left + 10, top + 10));
+                Assert.Equal(280, group.Width, 3);
+                Assert.Equal(190, group.Height, 3);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void ADivider_MovesFromItsContextMenu_TheWayItsArrowKeysMoveIt()
+    {
+        WindowThread.Run(() =>
+        {
+            var grid = new Grid();
+            var side = new ColumnDefinition { Width = new GridLength(200), MinWidth = 120 };
+            grid.ColumnDefinitions.Add(side);
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var splitter = new GridSplitter { Style = (Style)Application.Current.FindResource("VerticalGridSplitter") };
+            Grid.SetColumn(splitter, 1);
+            grid.Children.Add(splitter);
+            var window = new Window { Width = 800, Height = 300, Left = -20000, Top = -20000, ShowActivated = false, ShowInTaskbar = false, Content = grid };
+            try
+            {
+                window.Show();
+                window.UpdateLayout();
+                var menu = Assert.IsType<ContextMenu>(splitter.ContextMenu);
+                var items = menu.Items.Cast<MenuItem>().ToArray();
+                Assert.Equal(
+                    new[] { Images.Localization.Strings.SplitterMoveLeft, Images.Localization.Strings.SplitterMoveRight },
+                    items.Select(item => (string)item.Header).ToArray());
+
+                var moveLeft = Assert.IsAssignableFrom<System.Windows.Input.RoutedCommand>(items[0].Command);
+                var moveRight = Assert.IsAssignableFrom<System.Windows.Input.RoutedCommand>(items[1].Command);
+                moveRight.Execute(null, splitter);
+                window.UpdateLayout();
+                var step = splitter.KeyboardIncrement * Images.Services.GridSplitterNudge.StepsPerClick;
+                Assert.Equal(200 + step, side.ActualWidth, 1);
+
+                // Left clicks walk it back past where it started, but never below the column's MinWidth.
+                for (var click = 0; click < 4; click++)
+                {
+                    moveLeft.Execute(null, splitter);
+                    window.UpdateLayout();
+                }
+
+                Assert.Equal(120, side.ActualWidth, 1);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void ClearBoard_EmptiesItAtOnceAndUndoPutsEveryItemBack()
     {
         using var temp = TestDirectory.Create();

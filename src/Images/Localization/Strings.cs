@@ -1368,6 +1368,12 @@ public static class Strings
     public static string MainColorUnmanagedChip => Get(nameof(MainColorUnmanagedChip));
     public static string MainColorManagedChipTip => Get(nameof(MainColorManagedChipTip));
     public static string MainColorUnmanagedChipTip => Get(nameof(MainColorUnmanagedChipTip));
+    public static string SplitterMoveLeft => Get(nameof(SplitterMoveLeft));
+    public static string SplitterMoveRight => Get(nameof(SplitterMoveRight));
+    public static string SplitterHelp => Get(nameof(SplitterHelp));
+    public static string ReferenceBoardResize => Get(nameof(ReferenceBoardResize));
+    public static string ReferenceBoardResizeHelp => Get(nameof(ReferenceBoardResizeHelp));
+    public static string ReferenceBoardResizeStatus => Get(nameof(ReferenceBoardResizeStatus));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));
