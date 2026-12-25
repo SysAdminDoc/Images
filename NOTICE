@@ -40,6 +40,8 @@ oxipng 10.2.1 - MIT
   These are every crate in the dependency tree of the Windows x64 build with
   default features, at the versions in the v10.2.1 Cargo.lock. Crates used
   only to build or test oxipng are not in the binary.
+  Like every Rust program it also contains the Rust standard library
+  (MIT OR Apache-2.0, used under MIT; LICENSE.oxipng.rust-std.txt).
   Needs the Microsoft Visual C++ 2015-2022 runtime (vcruntime140.dll).
   Licence texts: LICENSE.oxipng.txt and one LICENSE.oxipng.<name>.txt for each
   library and crate above

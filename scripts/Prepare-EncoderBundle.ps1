@@ -268,7 +268,8 @@ function Write-Provenance {
             $lines += "- Needs: $($pin.needs)"
         }
         foreach ($license in @($pin.licenseFiles)) {
-            $lines += "- Licence file ``$($license.stagedAs)`` from ``$($license.pathInArtifact)`` in $($license.artifact) (SHA-256 ``$($license.sha256)``)"
+            $from = if ([string]::IsNullOrWhiteSpace($license.pathInArtifact)) { $license.artifact } else { "``$($license.pathInArtifact)`` in $($license.artifact)" }
+            $lines += "- Licence file ``$($license.stagedAs)`` from $from (SHA-256 ``$($license.sha256)``)"
             if ($license.note) {
                 $lines += "  $($license.note)"
             }
@@ -328,7 +329,12 @@ foreach ($pin in $pins) {
     foreach ($license in @($pin.licenseFiles)) {
         $licenseArtifact = Resolve-Artifact -Url $license.artifact -Sha256 $license.artifactSha256
         $licenseEntry = Join-Path $entryFolder $license.stagedAs
-        Copy-ArchiveEntry -ArchivePath $licenseArtifact -EntryPath $license.pathInArtifact -Target $licenseEntry
+        if ([string]::IsNullOrWhiteSpace($license.pathInArtifact)) {
+            # No path inside an archive: the pinned download is the licence text itself.
+            Copy-Item -LiteralPath $licenseArtifact -Destination $licenseEntry -Force
+        } else {
+            Copy-ArchiveEntry -ArchivePath $licenseArtifact -EntryPath $license.pathInArtifact -Target $licenseEntry
+        }
         Assert-Sha256 -Path $licenseEntry -Expected $license.sha256 -Label "$($pin.name) $($license.stagedAs)" | Out-Null
         Copy-Item -LiteralPath $licenseEntry -Destination (Join-Path $destinationFull $license.stagedAs) -Force
     }

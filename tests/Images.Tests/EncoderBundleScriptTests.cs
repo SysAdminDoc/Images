@@ -117,7 +117,7 @@ public sealed class EncoderBundleScriptTests
         "LICENSE.oxipng.parse-size.txt", "LICENSE.oxipng.rayon.txt", "LICENSE.oxipng.rayon-core.txt",
         "LICENSE.oxipng.rgb.txt", "LICENSE.oxipng.rustc-hash.txt", "LICENSE.oxipng.simd-adler32.txt",
         "LICENSE.oxipng.strsim.txt", "LICENSE.oxipng.terminal_size.txt", "LICENSE.oxipng.utf8parse.txt",
-        "LICENSE.oxipng.windows-link.txt", "LICENSE.oxipng.windows-sys.txt")]
+        "LICENSE.oxipng.windows-link.txt", "LICENSE.oxipng.windows-sys.txt", "LICENSE.oxipng.rust-std.txt")]
     [InlineData("cwebp", "LICENSE.libwebp.txt")]
     [InlineData("avifenc", "LICENSE.libavif.txt", "LICENSE.avifenc.aom.txt", "PATENTS.avifenc.aom.txt", "LICENSE.avifenc.dav1d.txt",
         "LICENSE.avifenc.libjpeg-turbo.txt", "README.avifenc.libjpeg-turbo.ijg.txt", "LICENSE.avifenc.libpng.txt",
@@ -152,18 +152,22 @@ public sealed class EncoderBundleScriptTests
     }
 
     [Fact]
-    public async Task Stage_TakesTheEncoderAndALicenceOutOfTarArchives()
+    public async Task Stage_TakesTheEncoderAndItsLicencesOutOfTarArchivesAndPlainFiles()
     {
         using var temp = TestDirectory.Create();
         var source = Directory.CreateDirectory(Path.Combine(temp.Path, "source")).FullName;
         var bundle = Path.Combine(temp.Path, "Encoders");
         var exe = "pinned test oxipng"u8.ToArray();
         var licence = "zopfli Apache-2.0 licence"u8.ToArray();
+        var plainLicence = "Rust MIT licence"u8.ToArray();
         // Archives found through -Source are matched by hash, so their names say nothing about their format.
         var release = Path.Combine(source, "release.download");
         var crate = Path.Combine(source, "zopfli-0.8.3.crate");
         WriteTarGz(release, "oxipng-10.2.1/oxipng.exe", exe);
         WriteTarGz(crate, "zopfli-0.8.3/COPYING", licence);
+        // A pin without pathInArtifact names a download that is the licence text itself.
+        var plain = Path.Combine(source, "LICENSE-MIT");
+        await File.WriteAllBytesAsync(plain, plainLicence);
         var pins = Path.Combine(temp.Path, "encoders.json");
         await File.WriteAllTextAsync(pins, JsonSerializer.Serialize(new
         {
@@ -182,7 +186,7 @@ public sealed class EncoderBundleScriptTests
                     executableInArtifact = "oxipng-10.2.1/oxipng.exe",
                     executableSha256 = Sha256(exe),
                     versionArgument = "--version",
-                    licenseFiles = new[]
+                    licenseFiles = new object[]
                     {
                         new
                         {
@@ -191,6 +195,13 @@ public sealed class EncoderBundleScriptTests
                             pathInArtifact = "zopfli-0.8.3/COPYING",
                             stagedAs = "LICENSE.oxipng.zopfli.txt",
                             sha256 = Sha256(licence),
+                        },
+                        new
+                        {
+                            artifact = "https://example.invalid/LICENSE-MIT",
+                            artifactSha256 = Sha256(plainLicence),
+                            stagedAs = "LICENSE.oxipng.rust-std.txt",
+                            sha256 = Sha256(plainLicence),
                         },
                     },
                 },
@@ -202,6 +213,9 @@ public sealed class EncoderBundleScriptTests
         Assert.True(result.ExitCode == 0, result.Output);
         Assert.Equal(exe, await File.ReadAllBytesAsync(Path.Combine(bundle, "oxipng.exe")));
         Assert.Equal(licence, await File.ReadAllBytesAsync(Path.Combine(bundle, "LICENSE.oxipng.zopfli.txt")));
+        Assert.Equal(plainLicence, await File.ReadAllBytesAsync(Path.Combine(bundle, "LICENSE.oxipng.rust-std.txt")));
+        var provenance = await File.ReadAllTextAsync(Path.Combine(bundle, "PROVENANCE.md"));
+        Assert.Contains("`LICENSE.oxipng.rust-std.txt` from https://example.invalid/LICENSE-MIT (SHA-256", provenance, StringComparison.Ordinal);
     }
 
     [Fact]
