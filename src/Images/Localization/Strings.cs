@@ -1439,6 +1439,7 @@ public static class Strings
     public static string BatchCanceledAfterFormat => Get(nameof(BatchCanceledAfterFormat));
     public static string MainSecondaryFolderUnavailable => Get(nameof(MainSecondaryFolderUnavailable));
     public static string MainSecondaryFolderUnavailableDetail => Get(nameof(MainSecondaryFolderUnavailableDetail));
+    public static string MainDecoderCameraPreview => Get(nameof(MainDecoderCameraPreview));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

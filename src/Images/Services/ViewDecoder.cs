@@ -319,8 +319,22 @@ internal static class ViewDecoder
         return new ViewDecodeResult([ToFrame(image)]) { ToneMapped = toneMapped };
     }
 
+    /// <summary>
+    /// The long edge a camera's preview is read at for the viewer: enough for a 4K screen, and
+    /// libjpeg can still skip most of a full-size preview's work.
+    /// </summary>
+    internal const int RawPreviewViewerEdge = 3840;
+
     private static ViewDecodeResult DecodeRawPreview(ViewDecodeRequest request)
     {
+        // The largest preview the camera stored. CR3 files have no EXIF thumbnail for the ping
+        // below, and other cameras keep only a small one there.
+        using (var largest = RawEmbeddedPreview.TryRead(RequirePath(request), RawPreviewViewerEdge, orSmaller: true))
+        {
+            if (largest is not null)
+                return new ViewDecodeResult([ToFrame(largest)]);
+        }
+
         using var image = MagickSafeReader.Ping(RequirePath(request));
         var exifProfile = image.GetExifProfile();
         if (exifProfile is null || exifProfile.ThumbnailLength <= 0)

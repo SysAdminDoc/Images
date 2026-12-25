@@ -1143,6 +1143,7 @@ public static class ImageLoader
     private static BitmapSource? DecodeWithWic(Stream stream, string extension, int decodeWidth = 0, int decodeHeight = 0)
     {
         var turn = Matrix.Identity;
+        var headerLongEdge = 0L;
         // Only EXIF can turn a WebP, and a still one without EXIF has none, so ImageMagick doesn't
         // have to read its header first.
         if (PeekWebPLayout(stream) != WebPLayout.Still && ReadHeader(stream, extension) is { } header)
@@ -1152,6 +1153,7 @@ public static class ImageLoader
                 if (MagickSafeReader.IsTurned(header) && header.Format != MagickFormat.Jpeg)
                     return null;
                 turn = GetTurn(header.Orientation);
+                headerLongEdge = Math.Max(header.Width, header.Height);
             }
         }
 
@@ -1164,6 +1166,12 @@ public static class ImageLoader
         bmp.DecodePixelHeight = decodeHeight;
         bmp.EndInit();
         bmp.Freeze();
+        // Windows hands back a 1x1 picture for a RAW whose sensor data it can't read, which isn't
+        // the photo; ImageMagick gets the next try.
+        if (decodeWidth == 0 && decodeHeight == 0 &&
+            SupportedImageFormats.RawExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase) &&
+            Math.Max(bmp.PixelWidth, bmp.PixelHeight) * 8L < headerLongEdge)
+            return null;
         if (turn.IsIdentity)
             return WithSquarePixels(bmp);
 

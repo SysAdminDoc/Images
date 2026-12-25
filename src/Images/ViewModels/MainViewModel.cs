@@ -5493,9 +5493,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (!PrepareCurrentLoad(path))
             return false;
 
+        CurrentLoadDiskState? diskState = null;
         try
         {
-            var diskState = ReadCurrentLoadDiskState(path!, SupportedImageFormats.IsArchive(path!));
+            diskState = ReadCurrentLoadDiskState(path!, SupportedImageFormats.IsArchive(path!));
             return CompleteCurrentLoad(
                 path!,
                 RawDevelopService.TryLoad(path!, diskState.EditOperations) ?? DecodeCurrentPath(path!),
@@ -5504,8 +5505,25 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
+            if (diskState is not null && ImageLoader.IsRawExtension(path!) &&
+                ImageLoader.TryLoadRawPreview(path!) is { } preview)
+                return CompleteWithCameraPreview(path!, preview, ex, diskState);
             return CompleteCurrentLoad(path!, error: ex, startCropMode: startCropMode);
         }
+    }
+
+    /// <summary>
+    /// A RAW whose sensor data can't be decoded (Nikon HE files, a file cut off partway) still
+    /// carries the camera's own JPEG preview, which is shown, labeled, instead of an error card.
+    /// </summary>
+    private bool CompleteWithCameraPreview(string path, ImageLoader.LoadResult preview, Exception error, CurrentLoadDiskState diskState)
+    {
+        _log.LogWarning(error, "RAW decode failed for {Path}; showing the camera preview", path);
+        return CompleteCurrentLoad(
+            path,
+            preview with { DecoderUsed = Strings.MainDecoderCameraPreview },
+            startCropMode: false,
+            diskState: diskState);
     }
 
     private async Task<bool> LoadCurrentAsync(bool startCropMode = true)
@@ -5515,12 +5533,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             return false;
 
         var diskStateTask = ReadCurrentLoadDiskStateAsync(path!);
+        ImageLoader.LoadResult? preview = null;
 
         try
         {
             if (ImageLoader.IsRawExtension(path!))
             {
-                var preview = await Task.Run(() => ImageLoader.TryLoadRawPreview(path!));
+                preview = await Task.Run(() => ImageLoader.TryLoadRawPreview(path!));
                 if (preview is not null &&
                     string.Equals(_nav.CurrentPath, path, StringComparison.OrdinalIgnoreCase))
                 {
@@ -5553,6 +5572,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 return false;
             }
 
+            if (preview is not null)
+                return CompleteWithCameraPreview(path!, preview, ex, diskState);
             return CompleteCurrentLoad(path!, error: ex, startCropMode: startCropMode, diskState: diskState);
         }
     }

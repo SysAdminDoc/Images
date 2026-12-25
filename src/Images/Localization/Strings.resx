@@ -4422,6 +4422,9 @@ Details written to:
   <data name="MainSecondaryFolderUnavailableDetail" xml:space="preserve">
     <value>The folder's drive or network share isn't answering. The last list stays up, and Images reconnects when it's back.</value>
   </data>
+  <data name="MainDecoderCameraPreview" xml:space="preserve">
+    <value>Camera preview (the RAW data couldn't be read)</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

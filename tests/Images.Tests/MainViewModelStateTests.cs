@@ -813,6 +813,31 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
+    public void ARawWhoseSensorDataIsCutOff_ShowsTheCamerasLargestPreview_NotAnErrorCard()
+    {
+        var sample = RawSamples.PathOrSkip("canon24");
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            // The M50's full-size JPEG preview ends at byte 2,056,633 and its sensor data starts at
+            // 2,714,639 and runs 12 MB, so this copy keeps the preview and loses the photo.
+            var cut = Path.Combine(temp.Path, "cut.cr3");
+            File.WriteAllBytes(cut, File.ReadAllBytes(sample).AsSpan(0, 3_000_000).ToArray());
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+
+            viewModel.OpenFile(cut);
+
+            Assert.Equal(cut, viewModel.CurrentPath);
+            Assert.False(viewModel.HasLoadError);
+            Assert.True(viewModel.HasDisplayImage);
+            Assert.Equal(Images.Localization.Strings.MainDecoderCameraPreview, viewModel.DecoderUsed);
+            // Larger than the 1620-pixel preview and the 160-pixel thumbnail the file also holds.
+            var shown = Assert.IsAssignableFrom<BitmapSource>(viewModel.CurrentImage);
+            Assert.True(Math.Max(shown.PixelWidth, shown.PixelHeight) >= ViewDecoder.RawPreviewViewerEdge);
+        });
+    }
+
+    [Fact]
     public void OpenFile_WhenManagedArchiveIsCorrupt_ShowsDecodeRecovery()
     {
         RunOnSta(() =>

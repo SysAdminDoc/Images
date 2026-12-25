@@ -9,8 +9,11 @@ namespace Images.Services;
 /// </summary>
 internal static class RawEmbeddedPreview
 {
-    /// <summary>The preview, upright, when its long edge is at least <paramref name="minEdge"/>; otherwise null.</summary>
-    public static MagickImage? TryRead(string path, int minEdge)
+    /// <summary>
+    /// The preview, upright, when its long edge is at least <paramref name="minEdge"/>; otherwise
+    /// null. With <paramref name="orSmaller"/>, a smaller preview comes back at its own size.
+    /// </summary>
+    public static MagickImage? TryRead(string path, int minEdge, bool orSmaller = false)
     {
         if (!ImageLoader.IsRawExtension(path))
             return null;
@@ -21,7 +24,7 @@ internal static class RawEmbeddedPreview
             settings.SetDefine(MagickFormat.Dng, "read-thumbnail", "true");
             using var raw = MagickSafeReader.Ping(path, settings);
             var jpeg = raw.GetProfile("dng:thumbnail")?.ToByteArray();
-            return jpeg is { Length: > 0 } ? FromJpeg(jpeg, raw.Orientation, minEdge) : null;
+            return jpeg is { Length: > 0 } ? FromJpeg(jpeg, raw.Orientation, minEdge, orSmaller) : null;
         }
         catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -29,15 +32,20 @@ internal static class RawEmbeddedPreview
         }
     }
 
-    internal static MagickImage? FromJpeg(byte[] jpeg, Orientation rawOrientation, int minEdge)
+    internal static MagickImage? FromJpeg(byte[] jpeg, Orientation rawOrientation, int minEdge, bool orSmaller = false)
     {
         // A preview smaller than the tile isn't used. Checked from the header first, because the
         // size hint below makes libjpeg scale a small picture up as readily as a large one down.
         using (var stream = new MemoryStream(jpeg, writable: false))
         using (var header = MagickSafeReader.Ping(stream, ".jpg"))
         {
-            if (Math.Max(header.Width, header.Height) < minEdge)
-                return null;
+            var longEdge = (int)Math.Max(header.Width, header.Height);
+            if (longEdge < minEdge)
+            {
+                if (!orSmaller)
+                    return null;
+                minEdge = longEdge;
+            }
         }
 
         // Most cameras store a full-size preview; libjpeg can decode it at a fraction of its size

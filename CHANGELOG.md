@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- A RAW file Images can't decode, like a Nikon HE or HE* file or one whose sensor data is cut off, now shows the camera's own preview from inside the file with a "Camera preview" label instead of an error card. The quick first look at a RAW also uses the largest preview the camera stored, so Canon CR3 files get one at all, and other RAWs no longer start from a tiny thumbnail.
 - A first library scan of a big folder saves as it goes. Closing Images partway used to throw the whole scan away so the next start began again, and now it carries on from where it stopped. Photos saved into the folder during a scan no longer restart it either; the scan finishes and one more picks up the new files.
 - When the network share or drive of the folder you're viewing drops, the picture and the folder's list stay up with a note, and Images reconnects on its own once the folder answers again. The picture used to vanish as if every photo had been deleted, and the folder stopped updating until you opened it again.
 - Turning a picture a quarter turn fits the turned picture in the window. A landscape photo turned upright used to keep its landscape size and lose its top and bottom, and Fit, Fit width, Fit height and Fill all measured the sides it had before the turn.
