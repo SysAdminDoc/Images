@@ -327,6 +327,51 @@ public sealed class FolderPreviewControllerTests
         });
     }
 
+    // V140-96: switching a RAW+JPEG pair between its files changes one path; the strip used to rebuild every tile.
+    [Fact]
+    public void Refresh_WhenOneFileGivesWayToAnother_ReplacesThatTileAndKeepsTheOthers()
+    {
+        RunOnSta(() =>
+        {
+            var loads = new System.Collections.Concurrent.ConcurrentBag<string>();
+            using var controller = new FolderPreviewController(
+                Dispatcher.CurrentDispatcher,
+                isDisposed: () => false,
+                loadThumbnail: (path, _) =>
+                {
+                    loads.Add(Path.GetFileName(path));
+                    return CreateThumbnail();
+                });
+            var notifications = new List<System.Collections.Specialized.NotifyCollectionChangedAction>();
+
+            controller.Refresh([@"C:\photos\a.jpg", @"C:\photos\b.cr2", @"C:\photos\c.jpg"], currentIndex: 1);
+            PumpFor(TimeSpan.FromMilliseconds(300));
+            var before = controller.Items.ToArray();
+            var pictures = before.Select(item => item.Thumbnail).ToArray();
+            Assert.All(pictures, Assert.NotNull);
+            controller.Items.CollectionChanged += (_, e) => notifications.Add(e.Action);
+
+            controller.Refresh(
+                [@"C:\photos\a.jpg", @"C:\photos\b.jpg", @"C:\photos\c.jpg"],
+                currentIndex: 1,
+                isRawJpegPair: path => path.EndsWith("b.jpg", StringComparison.OrdinalIgnoreCase));
+            PumpFor(TimeSpan.FromMilliseconds(300));
+
+            Assert.Equal([System.Collections.Specialized.NotifyCollectionChangedAction.Replace], notifications);
+            Assert.Same(before[0], controller.Items[0]);
+            Assert.Same(before[2], controller.Items[2]);
+            Assert.Same(pictures[0], controller.Items[0].Thumbnail);
+            Assert.Same(pictures[2], controller.Items[2].Thumbnail);
+            Assert.Equal(@"C:\photos\b.jpg", controller.Items[1].Path);
+            Assert.True(controller.Items[1].IsCurrent);
+            Assert.True(controller.Items[1].IsRawJpegPair);
+            Assert.NotNull(controller.Items[1].Thumbnail);
+            Assert.Same(controller.Items[1].Thumbnail, controller.ThumbnailFor(@"C:\photos\b.jpg"));
+            Assert.Null(controller.ThumbnailFor(@"C:\photos\b.cr2"));
+            Assert.Equal(["a.jpg", "b.cr2", "b.jpg", "c.jpg"], loads.Order(StringComparer.Ordinal));
+        });
+    }
+
     [Fact]
     public void Refresh_WithReorderedFiles_RebuildsItemsToMatchSortOrder()
     {

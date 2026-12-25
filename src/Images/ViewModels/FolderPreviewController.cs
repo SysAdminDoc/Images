@@ -51,7 +51,7 @@ public sealed class FolderPreviewController : IDisposable
     /// <param name="isRawJpegPair">Says which files stand for a RAW+JPEG pair, so their tiles carry the badge.</param>
     public void Refresh(IReadOnlyList<string> files, int currentIndex, Func<string, bool>? isRawJpegPair = null)
     {
-        if (CanUpdateCurrentItemInPlace(files))
+        if (CanUpdateCurrentItemInPlace(files) || TryReplaceOneItem(files, currentIndex, isRawJpegPair))
         {
             UpdateCurrentItemInPlace(files, currentIndex);
             RaiseStateChanged();
@@ -174,6 +174,45 @@ public sealed class FolderPreviewController : IDisposable
                 return false;
         }
 
+        return true;
+    }
+
+    /// <summary>
+    /// One file gave way to another in the same place, as when a RAW+JPEG pair switches between its
+    /// two files. Only that tile is replaced, so the others keep their pictures and the strip
+    /// doesn't blink.
+    /// </summary>
+    private bool TryReplaceOneItem(IReadOnlyList<string> files, int currentIndex, Func<string, bool>? isRawJpegPair)
+    {
+        if (files.Count < 2 || currentIndex < 0 || Items.Count != files.Count)
+            return false;
+
+        var changed = -1;
+        for (var i = 0; i < files.Count; i++)
+        {
+            if (string.Equals(Items[i].Path, files[i], StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (changed >= 0)
+                return false;
+            changed = i;
+        }
+
+        if (changed < 0)
+            return false;
+
+        var old = Items[changed];
+        var replacement = new FolderPreviewItem(
+            files[changed],
+            Path.GetFileName(files[changed]),
+            changed + 1,
+            files.Count,
+            changed == currentIndex,
+            isRawJpegPair?.Invoke(files[changed]) == true);
+        ForgetThumbnailFailure(old);
+        if (Holds(old))
+            _byPath.Remove(old.Path);
+        _byPath[replacement.Path] = replacement;
+        Items[changed] = replacement;
         return true;
     }
 
