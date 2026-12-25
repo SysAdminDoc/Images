@@ -48,12 +48,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly Func<string?> _pickCompareFile;
     private readonly Action<IReadOnlyList<string>> _showContactSheet;
     private readonly Action<string?, Func<string, IReadOnlyList<string>, Task>> _showSmartCollections;
-    private readonly DispatcherTimer _renameTimer;
+    private readonly RenameEditorController _renameEditor;
+    private readonly SlideshowController _slideshow;
+    private readonly ArchiveReaderController _archiveReader;
     private readonly DispatcherTimer _toastTimer;
     private readonly DispatcherTimer _animationTimer;
 
-    private bool _suppressStemChange;
-    private string _committedStemOnDisk = string.Empty;
     private bool _isDisposed;
     private bool _isFilmstripVisible;
     private bool _isMetadataHudVisible;
@@ -62,7 +62,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private bool _isFocusPeakingEnabled;
     private bool _isExposureClippingEnabled;
     private CancellationTokenSource? _photoCullingOverlayCts;
-    private readonly SemaphoreSlim _continuousArchiveDecodeGate = new(2, 2);
     private readonly DispatcherTimer _hintTimer;
 
     public MainViewModel()
@@ -180,8 +179,28 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             }
         };
 
-        _renameTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
-        _renameTimer.Tick += (_, _) => { _renameTimer.Stop(); FlushPendingRename(); };
+        // V110-09: the rename editor, slideshow and archive reader keep their state in controllers;
+        // their properties are relayed under this view model's names, so bindings don't change.
+        _renameEditor = new RenameEditorController(_uiDispatcher, () => _isDisposed, () => CurrentPath, () => HasImage, FlushPendingRename);
+        _renameEditor.PropertyChanged += (_, e) => Raise(e.PropertyName);
+        _slideshow = new SlideshowController(
+            _uiDispatcher,
+            () => _isDisposed,
+            () => IsOperationBusy,
+            FlushPendingRename,
+            () => (_nav.Files.Count, _nav.CurrentIndex),
+            MoveSlideshowAsync,
+            message => Toast(message));
+        _slideshow.PropertyChanged += (_, e) => Raise(e.PropertyName switch
+        {
+            nameof(SlideshowController.IsActive) => nameof(IsSlideshowActive),
+            nameof(SlideshowController.IsPaused) => nameof(IsSlideshowPaused),
+            nameof(SlideshowController.IntervalSeconds) => nameof(SlideshowIntervalSeconds),
+            nameof(SlideshowController.Shuffle) => nameof(SlideshowShuffle),
+            nameof(SlideshowController.Loop) => nameof(SlideshowLoop),
+            nameof(SlideshowController.StatusText) => nameof(SlideshowStatusText),
+            var other => other
+        });
 
         _toastTimer = new DispatcherTimer { Interval = ToastDuration };
         _editStack.DamagedSidecarKept += keptName => _uiDispatcher.BeginInvoke(() =>
@@ -215,12 +234,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ToneMapService.ViewTransformEnabled = _hdrOcioViewApplied = _settings.GetBool(Keys.HdrOcioView, false);
         ToneMapService.ViewDisplay = _hdrOcioDisplayApplied = ToneMapService.ParseDisplay(
             _settings.GetString(Keys.HdrOcioDisplay, nameof(OcioDisplay.Automatic)));
-        _archiveRightToLeft = _settings.GetBool(Keys.ArchiveRightToLeft, false);
-        _archiveOldScanFilterEnabled = _settings.GetBool(Keys.ArchiveOldScanFilter, false);
-        _archiveContinuousModeEnabled = _settings.GetBool(Keys.ArchiveContinuousMode, false);
-        _archiveSpreadModeEnabled = !_archiveContinuousModeEnabled && _settings.GetBool(Keys.ArchiveSpreadMode, false);
-        if (_archiveContinuousModeEnabled && _settings.GetBool(Keys.ArchiveSpreadMode, false))
-            _settings.SetBool(Keys.ArchiveSpreadMode, false);
+        _archiveReader = new ArchiveReaderController(_uiDispatcher, () => _isDisposed, _settings);
+        _archiveReader.PropertyChanged += (_, e) => Raise(e.PropertyName);
         RestorePersistedSortMode();
         _nav.SiblingFolderAutoSwitch = _settings.GetBool(Keys.SiblingFolderAutoSwitch, false);
         _nav.SetPairRawAndJpeg(_settings.GetBool(Keys.PairRawAndJpeg, false));
@@ -317,7 +332,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         CheckForUpdatesCommand = new AsyncRelayCommand(() => CheckForUpdatesAsync(userInitiated: true), () => !IsCheckingForUpdates);
         OpenLatestUpdateCommand = new RelayCommand(_updateCheck.OpenLatestUpdate, () => HasUpdateAvailable && !IsCheckingForUpdates);
         RefreshCommand = new RelayCommand(RefreshFolder, () => CanRefreshFolder);
-        CommitRenameCommand = new RelayCommand(() => { _renameTimer.Stop(); FlushPendingRename(); }, () => !IsOperationBusy);
+        CommitRenameCommand = new RelayCommand(() => { _renameEditor.StopTimer(); FlushPendingRename(); }, () => !IsOperationBusy);
         CancelRenameCommand = new RelayCommand(CancelRenameEdit);
         UnlockExtensionCommand = new RelayCommand(() => IsExtensionUnlocked = !IsExtensionUnlocked);
         ToastUndoCommand = new RelayCommand(UndoFromToast, () => HasToastUndo && !IsOperationBusy);
@@ -883,22 +898,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         return -1;
     }
-    public string LeftBookPageTurnTooltip => ArchiveRightToLeft ? Strings.MainArchiveNextPage : Strings.MainArchivePrevPage;
-    public string RightBookPageTurnTooltip => ArchiveRightToLeft ? Strings.MainArchivePrevPage : Strings.MainArchiveNextPage;
-    public string ArchivePageTurnModeText => ArchiveRightToLeft ? Strings.MainArchiveRtlTurns : Strings.MainArchiveLtrTurns;
-    public string ArchivePageTurnModeHint => ArchiveRightToLeft
-        ? Strings.MainArchiveRtlHint
-        : Strings.MainArchiveLtrHint;
-    public string ArchiveOldScanFilterText => ArchiveOldScanFilterEnabled ? Strings.MainArchiveCleanScansOn : Strings.MainArchiveCleanScans;
-    public string ArchiveOldScanFilterHint => Strings.MainArchiveCleanScansHint;
-    public string ArchiveSpreadModeText => ArchiveSpreadModeEnabled ? Strings.MainArchiveSpreadsOn : Strings.MainArchiveSpreads;
-    public string ArchiveSpreadModeHint => ArchiveRightToLeft
-        ? Strings.MainArchiveSpreadHintRtl
-        : Strings.MainArchiveSpreadHintLtr;
-    public string ArchiveContinuousModeText => ArchiveContinuousModeEnabled
-        ? Strings.MainArchiveContinuousOn
-        : Strings.MainArchiveContinuous;
-    public string ArchiveContinuousModeHint => Strings.MainArchiveContinuousHint;
+    public string LeftBookPageTurnTooltip => _archiveReader.LeftBookPageTurnTooltip;
+    public string RightBookPageTurnTooltip => _archiveReader.RightBookPageTurnTooltip;
+    public string ArchivePageTurnModeText => _archiveReader.ArchivePageTurnModeText;
+    public string ArchivePageTurnModeHint => _archiveReader.ArchivePageTurnModeHint;
+    public string ArchiveOldScanFilterText => _archiveReader.ArchiveOldScanFilterText;
+    public string ArchiveOldScanFilterHint => _archiveReader.ArchiveOldScanFilterHint;
+    public string ArchiveSpreadModeText => _archiveReader.ArchiveSpreadModeText;
+    public string ArchiveSpreadModeHint => _archiveReader.ArchiveSpreadModeHint;
+    public string ArchiveContinuousModeText => _archiveReader.ArchiveContinuousModeText;
+    public string ArchiveContinuousModeHint => _archiveReader.ArchiveContinuousModeHint;
     public string CurrentArchiveProgressText => IsArchiveBook
         ? Strings.Format(nameof(Strings.MainArchiveReadingFormat), Path.GetFileName(CurrentPath), PagePositionText)
         : "";
@@ -2890,72 +2899,31 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private double RetouchNormalizedStrength => Math.Clamp(RetouchStrength / 100, RetouchBrushService.MinStrength, RetouchBrushService.MaxStrength);
 
     // -------------------- Slideshow (V30-33) --------------------
+    // V110-09: the state, timer and stepping live in SlideshowController.
 
-    private DispatcherTimer? _slideshowTimer;
-    private Random? _slideshowRandom;
-    private bool _slideshowHoverPaused;
+    public bool IsSlideshowActive => _slideshow.IsActive;
 
-    private bool _isSlideshowActive;
-    public bool IsSlideshowActive
-    {
-        get => _isSlideshowActive;
-        private set
-        {
-            if (Set(ref _isSlideshowActive, value))
-            {
-                Raise(nameof(SlideshowStatusText));
-                CommandManager.InvalidateRequerySuggested();
-            }
-        }
-    }
+    public bool IsSlideshowPaused => _slideshow.IsPaused;
 
-    private bool _isSlideshowPaused;
-    public bool IsSlideshowPaused
-    {
-        get => _isSlideshowPaused;
-        private set
-        {
-            if (Set(ref _isSlideshowPaused, value))
-                Raise(nameof(SlideshowStatusText));
-        }
-    }
-
-    private int _slideshowIntervalSeconds = 5;
     public int SlideshowIntervalSeconds
     {
-        get => _slideshowIntervalSeconds;
-        set
-        {
-            if (value < 1) value = 1;
-            if (value > 60) value = 60;
-            if (Set(ref _slideshowIntervalSeconds, value))
-            {
-                Raise(nameof(SlideshowStatusText));
-                if (IsSlideshowActive && !IsSlideshowPaused)
-                    RestartSlideshowTimer();
-            }
-        }
+        get => _slideshow.IntervalSeconds;
+        set => _slideshow.IntervalSeconds = value;
     }
 
-    private bool _slideshowShuffle;
     public bool SlideshowShuffle
     {
-        get => _slideshowShuffle;
-        set => Set(ref _slideshowShuffle, value);
+        get => _slideshow.Shuffle;
+        set => _slideshow.Shuffle = value;
     }
 
-    private bool _slideshowLoop = true;
     public bool SlideshowLoop
     {
-        get => _slideshowLoop;
-        set => Set(ref _slideshowLoop, value);
+        get => _slideshow.Loop;
+        set => _slideshow.Loop = value;
     }
 
-    public string SlideshowStatusText => IsSlideshowActive
-        ? (IsSlideshowPaused
-            ? Strings.Slideshow_Paused
-            : string.Format(Strings.Slideshow_Playing, SlideshowIntervalSeconds))
-        : "";
+    public string SlideshowStatusText => _slideshow.StatusText;
 
     public ICommand ToggleSlideshowCommand { get; }
     public ICommand StartSlideshowCommand { get; }
@@ -2968,29 +2936,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void StartSlideshow()
     {
         if (!HasImage) return;
-        IsSlideshowActive = true;
-        IsSlideshowPaused = false;
-        _slideshowHoverPaused = false;
-        _slideshowRandom = SlideshowShuffle ? new Random() : null;
-        RestartSlideshowTimer();
-        Toast(Strings.MainToastSlideshowStarted);
+        _slideshow.Start();
     }
 
     public void StopSlideshow()
         => StopSlideshow(showToast: true);
 
-    private void StopSlideshow(bool showToast)
-    {
-        if (!IsSlideshowActive) return;
-        _slideshowTimer?.Stop();
-        _slideshowTimer = null;
-        IsSlideshowActive = false;
-        IsSlideshowPaused = false;
-        _slideshowHoverPaused = false;
-        _slideshowRandom = null;
-        if (showToast)
-            Toast(Strings.MainToastSlideshowStopped);
-    }
+    private void StopSlideshow(bool showToast) => _slideshow.Stop(showToast);
 
     private void ToggleSlideshow()
     {
@@ -2998,267 +2950,76 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         else StartSlideshow();
     }
 
-    public void PauseResumeSlideshow()
-    {
-        if (!IsSlideshowActive) return;
-        IsSlideshowPaused = !IsSlideshowPaused;
-        if (IsSlideshowPaused)
-        {
-            _slideshowTimer?.Stop();
-            Toast(Strings.MainToastSlideshowPaused);
-        }
-        else
-        {
-            RestartSlideshowTimer();
-            Toast(Strings.MainToastSlideshowResumed);
-        }
-    }
+    public void PauseResumeSlideshow() => _slideshow.PauseResume();
 
     /// <summary>
     /// V30-33: temporarily pauses the slideshow timer when the mouse hovers over the
     /// slideshow indicator chip. Resumes on mouse leave only if the pause was hover-initiated.
     /// </summary>
-    public void SlideshowHoverPause()
+    public void SlideshowHoverPause() => _slideshow.HoverPause();
+
+    public void SlideshowHoverResume() => _slideshow.HoverResume();
+
+    private void ToggleSlideshowShuffle() => _slideshow.ToggleShuffle();
+
+    // One slideshow step: move the navigator and load the picture it lands on.
+    private async Task<bool> MoveSlideshowAsync(SlideshowStep step, int index)
     {
-        if (!IsSlideshowActive || IsSlideshowPaused) return;
-        _slideshowHoverPaused = true;
-        _slideshowTimer?.Stop();
-    }
-
-    public void SlideshowHoverResume()
-    {
-        if (!IsSlideshowActive || !_slideshowHoverPaused) return;
-        _slideshowHoverPaused = false;
-        if (!IsSlideshowPaused)
-            RestartSlideshowTimer();
-    }
-
-    private void ToggleSlideshowShuffle()
-    {
-        SlideshowShuffle = !SlideshowShuffle;
-        _slideshowRandom = SlideshowShuffle ? new Random() : null;
-        Toast(SlideshowShuffle ? Strings.MainToastSlideshowShuffleOn : Strings.MainToastSlideshowShuffleOff);
-    }
-
-    private void RestartSlideshowTimer()
-    {
-        if (_slideshowTimer is not null)
+        var moved = step switch
         {
-            _slideshowTimer.Stop();
-            _slideshowTimer.Interval = TimeSpan.FromSeconds(_slideshowIntervalSeconds);
-        }
-        else
-        {
-            _slideshowTimer = new DispatcherTimer
-            {
-                Interval = TimeSpan.FromSeconds(_slideshowIntervalSeconds)
-            };
-            _slideshowTimer.Tick += SlideshowTimer_Tick;
-        }
+            SlideshowStep.First => _nav.MoveFirst(),
+            SlideshowStep.Next => _nav.MoveNext(),
+            _ => _nav.MoveToIndex(index)
+        };
+        if (!moved)
+            return false;
 
-        _slideshowTimer.Start();
-    }
-
-    private async void SlideshowTimer_Tick(object? sender, EventArgs e)
-    {
-        if (_isDisposed || !IsSlideshowActive || IsSlideshowPaused)
-            return;
-
-        // Timers keep pumping during modal dialogs and awaited operations. If a
-        // write/decode is in flight, advancing the navigator now desyncs the
-        // position chip from the displayed image (LoadCurrent... early-returns
-        // when busy) and can make DeleteCurrent remove the wrong entry. Skip
-        // this tick and try again on the next.
-        if (IsOperationBusy)
-        {
-            _slideshowTimer?.Start();
-            return;
-        }
-
-        _slideshowTimer?.Stop();
-
-        try
-        {
-            FlushPendingRename();
-
-            var count = _nav.Files.Count;
-            if (count == 0 || _nav.CurrentIndex < 0)
-            {
-                StopSlideshow(showToast: false);
-                return;
-            }
-
-            if (count == 1)
-            {
-                if (!_slideshowLoop)
-                    StopSlideshow(showToast: true);
-                return;
-            }
-
-            if (_slideshowShuffle && _slideshowRandom is not null)
-            {
-                var nextIndex = _slideshowRandom.Next(count);
-                while (nextIndex == _nav.CurrentIndex)
-                    nextIndex = _slideshowRandom.Next(count);
-
-                if (!_nav.MoveToIndex(nextIndex))
-                {
-                    StopSlideshow(showToast: false);
-                    return;
-                }
-
-                var targetPath = _nav.CurrentPath ?? "";
-                ResetPageState();
-                await LoadCurrentWithOperationStatusAsync(
-                    Strings.MainOpLoadingNext,
-                    BuildDecodeOperationDetail(targetPath));
-            }
-            else
-            {
-                if (_nav.CurrentIndex >= _nav.Files.Count - 1)
-                {
-                    if (_slideshowLoop)
-                    {
-                        if (!_nav.MoveFirst())
-                        {
-                            StopSlideshow(showToast: false);
-                            return;
-                        }
-                    }
-                    else
-                    {
-                        StopSlideshow();
-                        return;
-                    }
-                }
-                else
-                {
-                    if (!_nav.MoveNext())
-                    {
-                        StopSlideshow(showToast: false);
-                        return;
-                    }
-                }
-
-                ResetPageState();
-                await LoadCurrentWithOperationStatusAsync(
-                    Strings.MainOpLoadingNext,
-                    BuildDecodeOperationDetail(_nav.CurrentPath ?? ""));
-            }
-        }
-        catch (Exception ex)
-        {
-            _log.LogWarning(ex, "Slideshow tick failed");
-        }
-
-        if (IsSlideshowActive && !IsSlideshowPaused)
-            _slideshowTimer?.Start();
+        ResetPageState();
+        await LoadCurrentWithOperationStatusAsync(
+            Strings.MainOpLoadingNext,
+            BuildDecodeOperationDetail(_nav.CurrentPath ?? ""));
+        return true;
     }
 
     // -------------------- Rename editor state --------------------
+    // V110-09: the state and its commit debounce live in RenameEditorController.
 
-    private string _editableStem = string.Empty;
     public string EditableStem
     {
-        get => _editableStem;
-        set
-        {
-            if (!Set(ref _editableStem, value)) return;
-            if (_suppressStemChange) return;
-            Raise(nameof(RenamePreview));
-            RenameStatus = RenameStatusKind.Pending;
-            _renameTimer.Stop();
-            _renameTimer.Start();
-        }
+        get => _renameEditor.EditableStem;
+        set => _renameEditor.EditableStem = value;
     }
 
-    private string _extension = string.Empty;
     public string Extension
     {
-        get => _extension;
-        set
-        {
-            var normalized = RenameService.NormalizeExtension(value ?? string.Empty);
-            if (!Set(ref _extension, normalized)) return;
-            Raise(nameof(RenamePreview));
-            Raise(nameof(ExtensionLockText));
-            if (IsExtensionUnlocked)
-            {
-                RenameStatus = RenameStatusKind.Pending;
-                _renameTimer.Stop();
-                _renameTimer.Start();
-            }
-        }
+        get => _renameEditor.Extension;
+        set => _renameEditor.Extension = value;
     }
 
-    private bool _isExtensionUnlocked;
     public bool IsExtensionUnlocked
     {
-        get => _isExtensionUnlocked;
-        set
-        {
-            if (Set(ref _isExtensionUnlocked, value))
-            {
-                Raise(nameof(ExtensionLockText));
-                Raise(nameof(ExtensionLockHelpText));
-            }
-        }
+        get => _renameEditor.IsExtensionUnlocked;
+        set => _renameEditor.IsExtensionUnlocked = value;
     }
 
-    public string ExtensionLockText => IsExtensionUnlocked
-        ? Strings.Format(nameof(Strings.MainExtensionUnlockedFormat), Extension)
-        : Strings.Format(nameof(Strings.MainExtensionLockedFormat), Extension);
+    public string ExtensionLockText => _renameEditor.ExtensionLockText;
 
-    public string ExtensionLockHelpText => IsExtensionUnlocked
-        ? Strings.MainExtensionUnlockedHelp
-        : Strings.MainExtensionLockedHelp;
+    public string ExtensionLockHelpText => _renameEditor.ExtensionLockHelpText;
 
     /// <summary>
-    /// Preview of what the target name will be after commit — including any " (2)" conflict suffix.
+    /// Preview of what the target name will be after commit, including any " (2)" conflict suffix.
     /// </summary>
-    public string RenamePreview
-    {
-        get
-        {
-            if (CurrentPath is null) return "";
-            var clean = RenameService.Sanitize(EditableStem);
-            if (string.IsNullOrEmpty(clean)) return "";
-            if (!RenameService.IsSupportedTargetExtension(Extension, CurrentPath))
-                return Strings.MainRenameUnsupportedExt;
-
-            var target = RenameService.ResolveTargetPath(
-                Path.GetDirectoryName(CurrentPath)!, clean, Extension, CurrentPath);
-            var targetName = Path.GetFileName(target);
-            return string.Equals(targetName, Path.GetFileName(CurrentPath), StringComparison.OrdinalIgnoreCase)
-                ? ""
-                : $"→ {targetName}";
-        }
-    }
+    public string RenamePreview => _renameEditor.RenamePreview;
 
     public enum RenameStatusKind { Idle, Pending, Saved, Conflict, Error }
 
-    private RenameStatusKind _renameStatus = RenameStatusKind.Idle;
     public RenameStatusKind RenameStatus
     {
-        get => _renameStatus;
-        set
-        {
-            if (Set(ref _renameStatus, value))
-            {
-                Raise(nameof(RenameStatusText));
-            }
-        }
+        get => _renameEditor.RenameStatus;
+        set => _renameEditor.RenameStatus = value;
     }
 
-    public string RenameStatusText => RenameStatus switch
-    {
-        RenameStatusKind.Pending => Strings.MainRenameUnsaved,
-        RenameStatusKind.Saved => Strings.MainRenameSaved,
-        RenameStatusKind.Conflict => Strings.MainRenameConflict,
-        RenameStatusKind.Error => Strings.MainRenameError,
-        _ when HasImage => Strings.MainRenameCurrent,
-        _ => Strings.MainRenameOpenImage
-    };
+    public string RenameStatusText => _renameEditor.RenameStatusText;
 
     // -------------------- Recent folders (V20-02 UI consumer) --------------------
 
@@ -3283,25 +3044,21 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         foreach (var f in fresh) RecentTransferFolders.Add(f);
     }
 
-    public ObservableCollection<ArchiveReadPositionService.ArchiveReadHistoryItem> RecentArchiveBooks { get; } = new();
-    public ObservableCollection<ArchiveContinuousPageItem> ContinuousArchivePages { get; } = new();
+    // V110-09: the reading modes, their saved settings, labels, the continuous page list and the
+    // read history live in ArchiveReaderController; what a change does to the open book (reload,
+    // toast, page span) stays here.
+    public ObservableCollection<ArchiveReadPositionService.ArchiveReadHistoryItem> RecentArchiveBooks => _archiveReader.RecentArchiveBooks;
+    public ObservableCollection<ArchiveContinuousPageItem> ContinuousArchivePages => _archiveReader.ContinuousArchivePages;
 
-    private bool _archiveRightToLeft;
     public bool ArchiveRightToLeft
     {
-        get => _archiveRightToLeft;
+        get => _archiveReader.ArchiveRightToLeft;
         set
         {
-            if (!Set(ref _archiveRightToLeft, value)) return;
+            if (!_archiveReader.SetRightToLeft(value)) return;
 
-            _settings.SetBool(Keys.ArchiveRightToLeft, value);
             Raise(nameof(CanTurnLeftBookPage));
             Raise(nameof(CanTurnRightBookPage));
-            Raise(nameof(LeftBookPageTurnTooltip));
-            Raise(nameof(RightBookPageTurnTooltip));
-            Raise(nameof(ArchivePageTurnModeText));
-            Raise(nameof(ArchivePageTurnModeHint));
-            Raise(nameof(ArchiveSpreadModeHint));
             CommandManager.InvalidateRequerySuggested();
 
             if (ArchiveSpreadModeEnabled && IsArchiveBook && HasDisplayImage && !IsOperationBusy)
@@ -3309,17 +3066,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private bool _archiveOldScanFilterEnabled;
     public bool ArchiveOldScanFilterEnabled
     {
-        get => _archiveOldScanFilterEnabled;
+        get => _archiveReader.ArchiveOldScanFilterEnabled;
         set
         {
-            if (!Set(ref _archiveOldScanFilterEnabled, value)) return;
-
-            _settings.SetBool(Keys.ArchiveOldScanFilter, value);
-            Raise(nameof(ArchiveOldScanFilterText));
-            Raise(nameof(ArchiveOldScanFilterHint));
+            if (!_archiveReader.SetOldScanFilter(value)) return;
 
             if (IsArchiveBook && HasDisplayImage && !IsOperationBusy)
             {
@@ -3329,24 +3081,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private bool _archiveSpreadModeEnabled;
     public bool ArchiveSpreadModeEnabled
     {
-        get => _archiveSpreadModeEnabled;
+        get => _archiveReader.ArchiveSpreadModeEnabled;
         set
         {
-            if (!Set(ref _archiveSpreadModeEnabled, value)) return;
+            if (!_archiveReader.SetSpreadMode(value, out var endedContinuous)) return;
 
-            _settings.SetBool(Keys.ArchiveSpreadMode, value);
-            if (value && _archiveContinuousModeEnabled)
-            {
-                _archiveContinuousModeEnabled = false;
-                _settings.SetBool(Keys.ArchiveContinuousMode, false);
-                ClearContinuousArchivePages();
+            if (endedContinuous)
                 RaiseContinuousArchiveModeState();
-            }
-            Raise(nameof(ArchiveSpreadModeText));
-            Raise(nameof(ArchiveSpreadModeHint));
 
             if (IsArchiveBook && HasDisplayImage && !IsOperationBusy)
             {
@@ -3356,27 +3099,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private bool _archiveContinuousModeEnabled;
     private bool _wholeSlidesListed;
     private bool _hdrOcioViewApplied;
     private OcioDisplay _hdrOcioDisplayApplied;
     public bool ArchiveContinuousModeEnabled
     {
-        get => _archiveContinuousModeEnabled;
+        get => _archiveReader.ArchiveContinuousModeEnabled;
         set
         {
-            if (!Set(ref _archiveContinuousModeEnabled, value)) return;
-
-            var wasSpread = _archiveSpreadModeEnabled;
-            _settings.SetBool(Keys.ArchiveContinuousMode, value);
-            if (value && wasSpread)
-            {
-                _archiveSpreadModeEnabled = false;
-                _settings.SetBool(Keys.ArchiveSpreadMode, false);
-                Raise(nameof(ArchiveSpreadModeEnabled));
-                Raise(nameof(ArchiveSpreadModeText));
-                Raise(nameof(ArchiveSpreadModeHint));
-            }
+            if (!_archiveReader.SetContinuousMode(value, out var wasSpread)) return;
 
             PageSpan = 1;
             RaiseContinuousArchiveModeState();
@@ -3431,85 +3162,18 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void RebuildContinuousArchivePages()
     {
-        ClearContinuousArchivePages();
         if (!ArchiveContinuousModeEnabled || CurrentPath is not { } path || !IsArchiveBook)
-        {
-            Raise(nameof(ShowArchiveContinuousReader));
-            Raise(nameof(ShowPrimaryImageCanvas));
-            return;
-        }
-
-        var password = _currentArchivePassword;
-        var cleanOldScans = ArchiveOldScanFilterEnabled;
-        for (var index = 0; index < PageCount; index++)
-        {
-            var item = new ArchiveContinuousPageItem(
-                index,
-                PageCount,
-                (pageIndex, cancellationToken) => LoadContinuousArchivePageAsync(
-                    path,
-                    pageIndex,
-                    password,
-                    cleanOldScans,
-                    cancellationToken));
-
-            if (index == PageIndex && CurrentImage is BitmapSource currentPage)
-                item.Seed(currentPage);
-
-            ContinuousArchivePages.Add(item);
-        }
+            ClearContinuousArchivePages();
+        else
+            _archiveReader.RebuildContinuousPages(path, PageCount, PageIndex, CurrentImage as BitmapSource, _currentArchivePassword);
 
         Raise(nameof(ShowArchiveContinuousReader));
         Raise(nameof(ShowPrimaryImageCanvas));
     }
 
-    private async Task<BitmapSource> LoadContinuousArchivePageAsync(
-        string path,
-        int pageIndex,
-        string? password,
-        bool cleanOldScans,
-        CancellationToken cancellationToken)
-    {
-        await _continuousArchiveDecodeGate.WaitAsync(cancellationToken);
-        try
-        {
-            var result = await Task.Run(
-                () => ImageLoader.Load(
-                    path,
-                    pageIndex,
-                    archiveSpreadMode: false,
-                    archiveRightToLeft: false,
-                    archivePassword: password),
-                cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            var bitmap = result.Image as BitmapSource
-                ?? throw new InvalidOperationException("The archive page did not decode to a bitmap.");
-            return cleanOldScans ? ScanFilterService.ApplyOldScanFilter(bitmap) : bitmap;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _log.LogError(ex, "Continuous archive page {PageNumber} failed to decode: {Message}", pageIndex + 1, ex.Message);
-            throw;
-        }
-        finally
-        {
-            _continuousArchiveDecodeGate.Release();
-        }
-    }
+    private void ClearContinuousArchivePages() => _archiveReader.ClearContinuousPages();
 
-    private void ClearContinuousArchivePages()
-    {
-        foreach (var page in ContinuousArchivePages)
-            page.Dispose();
-        ContinuousArchivePages.Clear();
-    }
-
-    private void RefreshArchiveReadHistory()
-    {
-        var fresh = ArchiveReadPositionService.GetRecentArchives(_settings);
-        RecentArchiveBooks.Clear();
-        foreach (var item in fresh) RecentArchiveBooks.Add(item);
-    }
+    private void RefreshArchiveReadHistory() => _archiveReader.RefreshReadHistory();
 
     // -------------------- Recent renames --------------------
 
@@ -5595,7 +5259,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         // V30-33: manual navigation during slideshow resets the timer countdown rather
         // than stopping playback, so the user can nudge forward and the show continues.
         if (IsSlideshowActive && !IsSlideshowPaused)
-            RestartSlideshowTimer();
+            _slideshow.RestartCountdown();
 
         ResetPageState();
         await LoadCurrentWithOperationStatusAsync(title, BuildDecodeOperationDetail(_nav.CurrentPath ?? ""));
@@ -6257,23 +5921,19 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (CurrentPath is null)
         {
             Extension = "";
-            _committedStemOnDisk = "";
-            _suppressStemChange = true;
-            EditableStem = "";
-            _suppressStemChange = false;
+            _renameEditor.CommittedStem = "";
+            _renameEditor.SetStemQuietly("");
             IsExtensionUnlocked = false;
             Raise(nameof(RenamePreview));
             return;
         }
         var stem = Path.GetFileNameWithoutExtension(CurrentPath);
         var ext = Path.GetExtension(CurrentPath);
-        _committedStemOnDisk = stem;
+        _renameEditor.CommittedStem = stem;
         Extension = ext;
         IsExtensionUnlocked = false;
 
-        _suppressStemChange = true;
-        EditableStem = stem;
-        _suppressStemChange = false;
+        _renameEditor.SetStemQuietly(stem);
         RenameStatus = RenameStatusKind.Idle;
         Raise(nameof(RenamePreview));
     }
@@ -6282,16 +5942,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public void FlushPendingRename()
     {
-        _renameTimer.Stop();
+        _renameEditor.StopTimer();
         if (CurrentPath is null) return;
         if (IsOperationBusy)
         {
-            _renameTimer.Start();
+            _renameEditor.StartTimer();
             return;
         }
 
         var originalPath = CurrentPath;
-        if (string.Equals(EditableStem, _committedStemOnDisk, StringComparison.Ordinal) && !IsExtensionUnlocked)
+        if (string.Equals(EditableStem, _renameEditor.CommittedStem, StringComparison.Ordinal) && !IsExtensionUnlocked)
         {
             RenameStatus = RenameStatusKind.Idle;
             return;
@@ -6322,11 +5982,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             _nav.UpdateCurrentPath(originalPath, newPath, commit.Paired?.FinalPath);
             CurrentPath = newPath;
             _externalEditReload.Arm(newPath);
-            _committedStemOnDisk = Path.GetFileNameWithoutExtension(newPath);
+            _renameEditor.CommittedStem = Path.GetFileNameWithoutExtension(newPath);
             Extension = Path.GetExtension(newPath);
 
             var conflicted = !string.Equals(
-                _committedStemOnDisk,
+                _renameEditor.CommittedStem,
                 RenameService.Sanitize(EditableStem),
                 StringComparison.Ordinal);
 
@@ -6346,9 +6006,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
             if (conflicted)
             {
-                _suppressStemChange = true;
-                EditableStem = _committedStemOnDisk;
-                _suppressStemChange = false;
+                _renameEditor.SetStemQuietly(_renameEditor.CommittedStem);
             }
             Raise(nameof(RenamePreview));
         }
@@ -6371,10 +6029,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void CancelRenameEdit()
     {
-        _renameTimer.Stop();
-        _suppressStemChange = true;
-        EditableStem = _committedStemOnDisk;
-        _suppressStemChange = false;
+        _renameEditor.StopTimer();
+        _renameEditor.SetStemQuietly(_renameEditor.CommittedStem);
         // Relock and restore the extension too, or FlushPendingRename treats
         // the canceled edit as pending work and commits it on navigation.
         IsExtensionUnlocked = false;
@@ -6389,7 +6045,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void DeleteCurrent()
     {
         if (CurrentPath is null || IsOperationBusy) return;
-        _renameTimer.Stop();
+        _renameEditor.StopTimer();
 
         var toDelete = CurrentPath;
         var pairedPath = _nav.GetPairCompanion(toDelete) is { } companion && File.Exists(companion) ? companion : null;
@@ -9318,57 +8974,28 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             Raise(nameof(ShowMetadataHud));
         }
 
-        var rightToLeft = _settings.GetBool(Keys.ArchiveRightToLeft, false);
-        if (_archiveRightToLeft != rightToLeft)
+        if (_archiveReader.ApplyRightToLeft(_settings.GetBool(Keys.ArchiveRightToLeft, false)))
         {
-            _archiveRightToLeft = rightToLeft;
-            Raise(nameof(ArchiveRightToLeft));
             Raise(nameof(CanTurnLeftBookPage));
             Raise(nameof(CanTurnRightBookPage));
-            Raise(nameof(LeftBookPageTurnTooltip));
-            Raise(nameof(RightBookPageTurnTooltip));
-            Raise(nameof(ArchivePageTurnModeText));
-            Raise(nameof(ArchivePageTurnModeHint));
-            Raise(nameof(ArchiveSpreadModeHint));
             CommandManager.InvalidateRequerySuggested();
         }
 
-        var oldScanFilter = _settings.GetBool(Keys.ArchiveOldScanFilter, false);
-        if (_archiveOldScanFilterEnabled != oldScanFilter)
+        if (_archiveReader.ApplyOldScanFilter(_settings.GetBool(Keys.ArchiveOldScanFilter, false))
+            && IsArchiveBook && HasDisplayImage && !IsOperationBusy)
         {
-            _archiveOldScanFilterEnabled = oldScanFilter;
-            Raise(nameof(ArchiveOldScanFilterEnabled));
-            Raise(nameof(ArchiveOldScanFilterText));
-            Raise(nameof(ArchiveOldScanFilterHint));
-            if (IsArchiveBook && HasDisplayImage && !IsOperationBusy)
-                ReloadCurrentPreservingViewState(resetPreload: false);
+            ReloadCurrentPreservingViewState(resetPreload: false);
         }
 
-        var spreadMode = _settings.GetBool(Keys.ArchiveSpreadMode, false);
-        var continuousMode = _settings.GetBool(Keys.ArchiveContinuousMode, false);
-        if (continuousMode && spreadMode)
-        {
-            spreadMode = false;
-            _settings.SetBool(Keys.ArchiveSpreadMode, false);
-        }
-        var continuousModeChanged = _archiveContinuousModeEnabled != continuousMode;
+        var (continuousModeChanged, spreadModeChanged) = _archiveReader.ApplyReadingModes(
+            _settings.GetBool(Keys.ArchiveSpreadMode, false),
+            _settings.GetBool(Keys.ArchiveContinuousMode, false));
         if (continuousModeChanged)
-        {
-            _archiveContinuousModeEnabled = continuousMode;
             RaiseContinuousArchiveModeState();
-        }
-        var spreadModeChanged = _archiveSpreadModeEnabled != spreadMode;
-        if (spreadModeChanged)
-        {
-            _archiveSpreadModeEnabled = spreadMode;
-            Raise(nameof(ArchiveSpreadModeEnabled));
-            Raise(nameof(ArchiveSpreadModeText));
-            Raise(nameof(ArchiveSpreadModeHint));
-        }
 
         if (IsArchiveBook && HasDisplayImage && !IsOperationBusy)
         {
-            if (_archiveContinuousModeEnabled)
+            if (ArchiveContinuousModeEnabled)
             {
                 if (spreadModeChanged)
                     ReloadCurrentPreservingViewState(resetPreload: false);
@@ -9637,7 +9264,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void ClearCurrentState()
     {
         StopSlideshow(showToast: false);
-        _renameTimer.Stop();
+        _renameEditor.StopTimer();
         _externalEditReload.Disarm();
         IsColorInverted = false;
         IsPinnedOverlayMode = false;
@@ -9731,7 +9358,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         FlushPendingRename();
         _isDisposed = true;
 
-        _renameTimer.Stop();
+        _renameEditor.Dispose();
         _toastTimer.Stop();
         _animationTimer.Stop();
         _hintTimer.Stop();
@@ -9739,8 +9366,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _photoCullingOverlayCts?.Dispose();
         _photoCullingOverlayCts = null;
         ClearContinuousArchivePages();
-        _slideshowTimer?.Stop();
-        _slideshowTimer = null;
+        _slideshow.Dispose();
         _listenService?.Dispose();
         _externalEditReload.Dispose();
 
@@ -9756,7 +9382,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _folderPreview.Dispose();
         _preload.Dispose();
         _nav.Dispose();
-        _continuousArchiveDecodeGate.Dispose();
+        _archiveReader.Dispose();
 
         GC.SuppressFinalize(this);
     }
