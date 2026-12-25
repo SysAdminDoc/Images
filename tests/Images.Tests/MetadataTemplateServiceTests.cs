@@ -71,6 +71,31 @@ public sealed class MetadataTemplateServiceTests
         Assert.Empty(new MetadataTemplateService(path).Templates);
     }
 
+    // V140-170: saving into a store that couldn't be read keeps the old file under a dated name
+    // first, null entries are passed over, and a save that can't reach the disk says so.
+    [Fact]
+    public void Save_KeepsAnUnreadableStoreAside_SkipsNullEntries_AndReportsAFailedWrite()
+    {
+        using var temp = TestDirectory.Create();
+        var path = temp.WriteFile("metadata-templates.json", "{ not json");
+        var service = new MetadataTemplateService(path, () => new DateTime(2026, 12, 25, 9, 30, 0));
+
+        Assert.NotNull(service.Save(new MetadataTemplate("Studio", new Dictionary<MetadataField, string> { [MetadataField.Credit] = "Lima Photo" })));
+
+        Assert.False(service.LastSaveFailed);
+        Assert.Equal("{ not json", File.ReadAllText(Path.Combine(temp.Path, "metadata-templates.unreadable-20261225-093000.json")));
+        Assert.Equal("Studio", Assert.Single(new MetadataTemplateService(path).Templates).Name);
+
+        var withNulls = File.ReadAllText(path).Replace("\"templates\": [", "\"templates\": [ null, { \"name\": \"No fields\" },", StringComparison.Ordinal);
+        File.WriteAllText(path, withNulls);
+        var reloaded = new MetadataTemplateService(path);
+        Assert.Equal("Studio", Assert.Single(reloaded.Templates).Name);
+
+        Directory.CreateDirectory(path + ".tmp");
+        Assert.NotNull(reloaded.Save(new MetadataTemplate("Second", new Dictionary<MetadataField, string> { [MetadataField.Credit] = "Ben" })));
+        Assert.True(reloaded.LastSaveFailed);
+    }
+
     [Fact]
     public void Apply_WritesTheTemplateAsOneRecoveryGroup()
     {

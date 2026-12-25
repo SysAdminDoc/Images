@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Metadata templates no longer replace a template file that couldn't be read. It's kept under a dated name before the first save, a damaged entry is passed over, and a template change that can't be written to disk says so.
 - Batch rename goes around a sidecar left behind at a new name, adding the next free number, instead of failing and rolling every rename back.
 - Moving photos to another drive with Move to or an import that moves the originals no longer reports a move when Windows left the original behind. The original stays put and the move is reported as failed.
 - A GPX track point with a bad latitude or longitude no longer takes the next good point down with it when matching photos to a track.

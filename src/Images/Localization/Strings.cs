@@ -1451,6 +1451,7 @@ public static class Strings
     public static string SemanticSearchRelinkMismatchFormat => Get(nameof(SemanticSearchRelinkMismatchFormat));
     public static string SemanticSearchRelinkOverlaps => Get(nameof(SemanticSearchRelinkOverlaps));
     public static string SemanticSearchRelinkFailed => Get(nameof(SemanticSearchRelinkFailed));
+    public static string MetadataTemplateNotWrittenFormat => Get(nameof(MetadataTemplateNotWrittenFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

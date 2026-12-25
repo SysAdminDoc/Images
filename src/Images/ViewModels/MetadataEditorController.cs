@@ -241,7 +241,11 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
         }
 
         ShowTemplates(saved);
-        _toast(Strings.Format(nameof(Strings.MetadataTemplateSavedFormat), saved.Name), null);
+        _toast(
+            _templates.LastSaveFailed
+                ? Strings.Format(nameof(Strings.MetadataTemplateNotWrittenFormat), saved.Name)
+                : Strings.Format(nameof(Strings.MetadataTemplateSavedFormat), saved.Name),
+            null);
     }
 
     private void DeleteTemplate()
@@ -250,6 +254,12 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
             return;
 
         ShowTemplates(null);
+        if (_templates.LastSaveFailed)
+        {
+            _toast(Strings.Format(nameof(Strings.MetadataTemplateNotWrittenFormat), template.Name), null);
+            return;
+        }
+
         _toast(Strings.Format(nameof(Strings.MetadataTemplateDeletedFormat), template.Name), () =>
         {
             if (_templates.Save(template) is { } restored)

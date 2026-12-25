@@ -32,15 +32,21 @@ public sealed class MetadataTemplateService
     private sealed record Store(IReadOnlyList<MetadataTemplate> Templates);
 
     private readonly string? _storagePath;
+    private readonly Func<DateTime> _now;
     private List<MetadataTemplate> _templates = [];
+    private bool _storeUnreadable;
 
-    public MetadataTemplateService(string? storagePath = null)
+    public MetadataTemplateService(string? storagePath = null, Func<DateTime>? now = null)
     {
         _storagePath = storagePath ?? DefaultPath();
+        _now = now ?? (() => DateTime.Now);
         Load();
     }
 
     public IReadOnlyList<MetadataTemplate> Templates => _templates;
+
+    /// <summary>True when the last save or delete stayed in memory only, because the file couldn't be written.</summary>
+    public bool LastSaveFailed { get; private set; }
 
     /// <summary>The fields a template can hold, in the order the editor shows them.</summary>
     public static IReadOnlyList<MetadataField> TemplateFields { get; } = MetadataFields.All.Where(info => info.InTemplate).Select(info => info.Field).ToList();
@@ -85,8 +91,12 @@ public sealed class MetadataTemplateService
             Images.Localization.Strings.Format(nameof(Images.Localization.Strings.MetadataTemplateRecoveryTitleFormat), template.Name),
             cancellationToken);
 
-    internal static MetadataTemplate? Normalize(MetadataTemplate template)
+    internal static MetadataTemplate? Normalize(MetadataTemplate? template)
     {
+        // A hand-edited or damaged store can hold a null entry or one with no fields.
+        if (template?.Fields is null)
+            return null;
+
         var name = template.Name?.Trim() ?? "";
         if (name.Length is 0 or > MaxNameLength)
             return null;
@@ -119,6 +129,7 @@ public sealed class MetadataTemplateService
         {
             Log.LogWarning(ex, "Failed to load metadata templates from {Path}", _storagePath);
             _templates = [];
+            _storeUnreadable = true;
         }
     }
 
@@ -132,15 +143,28 @@ public sealed class MetadataTemplateService
             if (Path.GetDirectoryName(_storagePath) is { Length: > 0 } folder)
                 Directory.CreateDirectory(folder);
 
+            // A store that couldn't be read is kept under a dated name before anything replaces
+            // it. If it can't be moved aside either, nothing is written over it.
+            if (_storeUnreadable && File.Exists(_storagePath))
+                File.Move(_storagePath, KeptPath(_storagePath, _now()));
+            _storeUnreadable = false;
+
             var temporaryPath = _storagePath + ".tmp";
             File.WriteAllText(temporaryPath, JsonSerializer.Serialize(new Store(_templates), JsonOptions), new System.Text.UTF8Encoding(false));
             File.Move(temporaryPath, _storagePath, overwrite: true);
+            LastSaveFailed = false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.LogWarning(ex, "Failed to save metadata templates to {Path}", _storagePath);
+            LastSaveFailed = true;
         }
     }
+
+    internal static string KeptPath(string storagePath, DateTime now)
+        => Path.Combine(
+            Path.GetDirectoryName(storagePath) ?? "",
+            $"{Path.GetFileNameWithoutExtension(storagePath)}.unreadable-{now:yyyyMMdd-HHmmss}{Path.GetExtension(storagePath)}");
 
     private static string? DefaultPath()
         => AppStorage.TryGetAppDirectory() is { } folder ? Path.Combine(folder, "metadata-templates.json") : null;
