@@ -8159,8 +8159,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         try
         {
             await YieldForOperationStatusAsync();
-            // A RAW+JPEG pair moves as one photo. A copy takes only the file on screen.
-            var pairedPath = mode == ImageFileTransferMode.Move ? _nav.GetPairCompanion(sourcePath) : null;
+            // A RAW+JPEG pair moves and copies as one photo.
+            var pairedPath = _nav.GetPairCompanion(sourcePath);
             var result = await Task.Run(() => _fileTransfer.Transfer(sourcePath, destinationFolder, mode, pairedPath));
             await HandleTransferResultAsync(result, destinationFolder);
         }
@@ -8278,6 +8278,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             await OpenFileAsync(result.DestinationPath);
             Toast(Strings.Format(nameof(Strings.MainToastMovedToFormat), destinationLabel));
             return;
+        }
+
+        if (result.PairedDestinationPath is { } pairedCopy)
+        {
+            ShellChangeNotificationService.NotifyFileUpdated(pairedCopy);
+            destinationLabel = $"{DisplayFolderName(destinationFolder)}\\{Strings.Format(nameof(Strings.MainRawJpegPairNamesFormat), Path.GetFileName(result.DestinationPath), Path.GetFileName(pairedCopy))}";
         }
 
         Toast(Strings.Format(nameof(Strings.MainToastCopiedToFormat), destinationLabel));

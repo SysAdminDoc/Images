@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Copy to folder copies a RAW+JPEG pair as one photo, the way move, rename and delete already treat it. Both files and their sidecars land in the destination under a name that's free for both.
 - Switching a RAW+JPEG pair between its RAW and its JPEG no longer reloads every thumbnail in the folder strip. Only that one tile changes.
 - High Contrast now has one control, the Theme list. The separate "Prefer high-contrast surfaces" switch is gone, so picking another theme always takes effect; if you had it ticked, your theme becomes High Contrast. While Windows High Contrast is on, the Theme list says that Windows decides.
 - Undo after a duplicate cleanup or another grouped change now names any file it couldn't bring back because it had already been emptied from the Recycle Bin or quarantine.

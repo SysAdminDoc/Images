@@ -1291,6 +1291,38 @@ public sealed class MainViewModelStateTests
         });
     }
 
+    // V140-97: a copy used to take only the file on screen.
+    [Fact]
+    public void RawJpegPair_CopiesBothFilesAndTheirSidecarUnderANameFreeForBoth()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var source = Directory.CreateDirectory(Path.Combine(temp.Path, "source")).FullName;
+            var destination = Directory.CreateDirectory(Path.Combine(temp.Path, "destination")).FullName;
+            var (jpeg, _) = WriteRawJpegPair(source, "IMG_1");
+            File.WriteAllText(Path.Combine(source, "IMG_1.xmp"), "raw-sidecar");
+            File.WriteAllText(Path.Combine(destination, "IMG_1.cr2"), "already there");
+            var settings = CreateSettings(temp);
+            settings.SetBool(Keys.PairRawAndJpeg, true);
+            using var viewModel = new MainViewModel(settings, null, null, null, null, null, null, null, null, pickFolder: _ => destination);
+
+            viewModel.OpenFile(jpeg);
+            PumpUntil(() => !viewModel.IsOperationBusy, timeoutSeconds: 15);
+            Assert.True(viewModel.IsRawJpegPair);
+            viewModel.CopyToFolderCommand.Execute(null);
+            PumpUntil(() => !viewModel.IsOperationBusy && File.Exists(Path.Combine(destination, "IMG_1 (2).jpg")), timeoutSeconds: 15);
+
+            Assert.Equal(
+                ["IMG_1 (2).cr2", "IMG_1 (2).jpg", "IMG_1 (2).xmp", "IMG_1.cr2"],
+                Directory.GetFiles(destination).Select(Path.GetFileName).Order(StringComparer.OrdinalIgnoreCase));
+            Assert.Equal("raw-sidecar", File.ReadAllText(Path.Combine(destination, "IMG_1 (2).xmp")));
+            Assert.Equal("already there", File.ReadAllText(Path.Combine(destination, "IMG_1.cr2")));
+            Assert.Equal(3, Directory.GetFiles(source).Length);
+            Assert.Equal("Copied to destination\\IMG_1 (2).jpg and IMG_1 (2).cr2", viewModel.ToastMessage);
+        });
+    }
+
     [Fact]
     public void RawJpegPair_IsOffByDefault_SoBothFilesAreListed()
     {

@@ -1990,7 +1990,7 @@ Details written to:
     <value>Treat RAW+JPEG as one photo</value>
   </data>
   <data name="SettingsRawJpegPairDescription" xml:space="preserve">
-    <value>A RAW file and a JPEG with the same name in one folder show as one photo. Delete, move and rename act on both files and their sidecars.</value>
+    <value>A RAW file and a JPEG with the same name in one folder show as one photo. Delete, move, copy and rename act on both files and their sidecars.</value>
   </data>
   <data name="SettingsRawJpegPairOnStatus" xml:space="preserve">
     <value>RAW+JPEG pairs show as one photo.</value>
