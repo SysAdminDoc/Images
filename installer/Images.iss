@@ -6,7 +6,7 @@
 ; so upgrades can remove stale per-user installs and, when the user ticks the
 ; task, provision Windows OCR.
 ;
-; Compile:
+; Compile with Inno Setup 6.7.4 or newer (the check below stops an older compiler):
 ;   "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DMyAppVersion=0.2.32 installer\Images.iss
 ;
 ; The workflow passes the version on the command line. Default below matches
@@ -16,6 +16,13 @@
 
 #ifndef MyAppVersion
   #define MyAppVersion "0.2.32"
+#endif
+
+; Inno Setup 6.7.0 to 6.7.3 handed Setup's redirection guard to every program Setup started,
+; Images included when the last page launches it, so that first run could fail to open some
+; folders. 6.7.4 fixed it.
+#if Ver < EncodeVer(6, 7, 4)
+  #error Images needs Inno Setup 6.7.4 or newer to build its installer. 6.7.0 to 6.7.3 pass Setup's redirection guard on to the app it launches.
 #endif
 
 #define MyAppName        "Images"

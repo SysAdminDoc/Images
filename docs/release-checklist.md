@@ -45,6 +45,8 @@ That single local gate runs version sync, restore, Release build, tests, the WPF
 4. When the release ships Ghostscript, download the source archive pinned in `docs\codec-bundling.md` (today `ghostscript-10.08.1.tar.xz`) into the release-assets folder and upload it with the ZIP and installer. `scripts\Test-GhostscriptSourceArchive.ps1`, which the readiness gate runs, fails a release that ships Ghostscript without it or with another hash.
 5. Run `scripts\Test-ReleaseReadiness.ps1` against the portable output and release-assets directory; it calls `scripts\Test-ReleaseDiagnostics.ps1` and writes diagnostics under `artifacts\release-readiness\diagnostics`.
 6. Confirm the installer, portable zip, and checksum file names match the release tag.
+6a. Build the installer with Inno Setup 6.7.4 or newer. `installer\Images.iss` stops an older compiler, since 6.7.0 to 6.7.3 hand Setup's redirection guard to the app it launches at the end. The script was last compiled with 6.7.4; Inno Setup 7 hasn't been tried with it.
+6b. Build the ZIP from the publish folder as it is. It carries `portable.txt`, which makes the ZIP keep its data in a `Data` folder beside `Images.exe`, and the installer leaves that file out. If a `Data` folder appears in publish, delete it before zipping.
 7. Do not mutate assets attached to an already-published version; publish a patch release instead.
 
 ## Installer Check On A Real PC
