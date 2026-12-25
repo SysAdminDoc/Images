@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- AI features try a graphics card's DirectML path before the generic WebGPU one that newer Windows ML builds offer first. A vendor's own NPU or GPU provider still comes first, and the CPU stays the last fallback.
 - The gallery filter finds photos that are missing something: `tag:none`, `location:none` and `date:none` list photos with no keywords, no GPS position or no capture date, and smart collections have the same three switches.
 - The Explorer thumbnail handler no longer starts its decoder without the memory cap when Windows won't set one up, and it always deletes its temporary copy of the file, even when a decode runs out of memory.
 - A new privacy switch, Keep Images out of screenshots and Recall, asks Windows to leave every Images window out of Recall snapshots, screen sharing and screenshots. It's off unless you turn it on, and the setting says it also hides the window from your own screenshots and possibly from magnifiers.

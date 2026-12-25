@@ -317,8 +317,36 @@ public static class OnnxRuntimeService
             // No usable ONNX Runtime assembly.
         }
 
-        return new ProbeResult(candidates, catalogAvailable, readyCertified);
+        // Stable, so NPUs stay ahead of GPUs among the vendors' own providers.
+        return new ProbeResult(candidates.OrderBy(RankCandidate).ToList(), catalogAvailable, readyCertified);
     }
+
+    private static int RankCandidate(Candidate candidate) => candidate.Kind switch
+    {
+        CandidateKind.DirectMl => ProviderRank("DirectML"),
+        CandidateKind.Cpu => ProviderRank("CPU"),
+        _ => ProviderRank(candidate.Info.ExecutionProvider)
+    };
+
+    /// <summary>
+    /// Microsoft's order (V140-225): a vendor's own provider first, DirectML as the broad fallback,
+    /// then the generic WebGPU provider Windows ML now hands out by default, then the CPU.
+    /// </summary>
+    internal static int ProviderRank(string executionProvider)
+    {
+        if (executionProvider.Contains("DML", StringComparison.OrdinalIgnoreCase) ||
+            executionProvider.Contains("DirectML", StringComparison.OrdinalIgnoreCase))
+            return 1;
+        if (executionProvider.Contains("WebGpu", StringComparison.OrdinalIgnoreCase))
+            return 2;
+        if (executionProvider.Equals("CPU", StringComparison.OrdinalIgnoreCase) ||
+            executionProvider.Equals("CPUExecutionProvider", StringComparison.OrdinalIgnoreCase))
+            return 3;
+        return 0;
+    }
+
+    internal static IReadOnlyList<string> OrderProviderNames(IEnumerable<string> executionProviders)
+        => executionProviders.OrderBy(ProviderRank).ToArray();
 
     private static bool IsRecoverableRuntimeFailure(Exception exception)
         => exception is OnnxRuntimeException or InvalidOperationException or NotSupportedException or

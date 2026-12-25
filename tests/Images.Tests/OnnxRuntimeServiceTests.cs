@@ -47,6 +47,20 @@ public sealed class OnnxRuntimeServiceTests
         Assert.NotEmpty(paths);
         Assert.Contains(paths, path => path.Provider == OnnxProvider.Cpu && path.HardwareLabel == "CPU");
         Assert.All(paths, path => Assert.Contains(path.HardwareLabel, new[] { "NPU", "GPU", "CPU" }));
+        Assert.Equal(OnnxProvider.Cpu, paths[^1].Provider);
+    }
+
+    [Theory]
+    [InlineData("CPU", "WebGpuExecutionProvider", "DmlExecutionProvider", "QNNExecutionProvider")]
+    [InlineData("WebGpuExecutionProvider", "QNNExecutionProvider", "CPU", "DirectML")]
+    [InlineData("DirectML", "CPU", "OpenVINOExecutionProvider", "WebGpuExecutionProvider")]
+    public void Providers_AreTriedVendorThenDirectMlThenWebGpuThenCpu(params string[] names)
+    {
+        var ordered = OnnxRuntimeService.OrderProviderNames(names);
+
+        Assert.Equal([0, 1, 2, 3], ordered.Select(OnnxRuntimeService.ProviderRank));
+        Assert.Contains("WebGpu", ordered[2], StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("CPU", ordered[3]);
     }
 
     [Fact]
