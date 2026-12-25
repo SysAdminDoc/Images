@@ -384,6 +384,9 @@ SendResult SendRequest(const Host& host, const std::wstring& path, UINT maxEdge)
     const BYTE* fieldBytes = reinterpret_cast<const BYTE*>(fields);
     message.insert(message.end(), fieldBytes, fieldBytes + sizeof(fields));
     message.push_back(0);  // a plain decode
+    // A plain decode also says how to bring HDR down: the curve (Reinhard, 4 bytes) and no
+    // OpenColorIO view (1 byte). The host waits for both.
+    message.insert(message.end(), 5, 0);
     return WriteAll(host.requests, message.data(), message.size()) ? SendResult::Sent : SendResult::HostGone;
 }
 
