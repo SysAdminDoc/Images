@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- The library no longer rescans every folder every 30 seconds. It checks which folders are connected and scans only when one comes back or goes away, so a big library or a NAS gets to rest and its drives can sleep.
 - Open folder now lists the tree in the order the Sort menu shows. Name order counts numbers the way Explorer does, so IMG_2 comes before IMG_10, and each folder's photos stay together. Picking the sort the menu already shows now sorts a set of dropped files too.
 - A scanner driver that fails no longer closes Images. The Scan window says no scanners were found, or that the scan failed, and stays open.
 - Folder walks skip the Recycle Bin, System Volume Information and the `._` files macOS leaves on cards and shares. Opening a drive used to fill the gallery with broken tiles, File Health flagged them as damaged, and a duplicate scan could pair a photo with its own deleted copy.

@@ -4,9 +4,11 @@ using Microsoft.Extensions.Logging;
 namespace Images.Services;
 
 /// <summary>
-/// Keeps registered catalog folders fresh without owning any UI. A full scan runs at startup,
-/// FileSystemWatcher events are debounced into one rebuild, and a light registry poll discovers
-/// roots added by another process. Offline roots stay registered and their cached rows are kept.
+/// Keeps registered catalog folders fresh without owning any UI. A full scan runs at startup and
+/// FileSystemWatcher events are debounced into one rebuild. A light poll reads the folder list
+/// and asks whether each folder is there: it scans only when a folder went away or came back,
+/// another process added one, or an earlier scan failed. Offline roots stay registered and their
+/// cached rows are kept.
 /// </summary>
 public sealed class CatalogWatchService : IDisposable
 {
@@ -18,7 +20,10 @@ public sealed class CatalogWatchService : IDisposable
     private readonly object _watcherGate = new();
     private readonly CancellationTokenSource _shutdown = new();
     private readonly List<FileSystemWatcher> _watchers = [];
+    private readonly Dictionary<string, bool> _rootOnline = new(StringComparer.OrdinalIgnoreCase);
     private CancellationTokenSource? _debounceCancellation;
+    private volatile bool _rescanOwed;
+    private int _refreshCount;
     private Task? _monitorTask;
     private bool _started;
     private bool _disposed;
@@ -34,6 +39,9 @@ public sealed class CatalogWatchService : IDisposable
         _debounce = debounce;
         _rootPollInterval = rootPollInterval;
     }
+
+    /// <summary>How many scans have finished since this service started.</summary>
+    internal int RefreshCount => Volatile.Read(ref _refreshCount);
 
     public async Task StartAsync(CancellationToken cancellationToken = default)
     {
@@ -51,8 +59,9 @@ public sealed class CatalogWatchService : IDisposable
         {
             // One scan that fails must not leave the library unwatched for the whole session.
             Log.LogWarning(ex, "The first catalog scan failed; folder watching starts anyway");
+            _rescanOwed = true;
             if (!_shutdown.IsCancellationRequested && _catalog.IsAvailable)
-                ConfigureWatchers(_catalog.GetRoots());
+                ConfigureWatchers(_catalog.GetRoots(), offlineAtScan: null);
         }
 
         _monitorTask = BackgroundTaskTracker.Queue("catalog-root-monitor", MonitorRootsAsync, _shutdown.Token);
@@ -70,8 +79,10 @@ public sealed class CatalogWatchService : IDisposable
             var result = await Task.Run(
                 () => _catalog.Rebuild(roots.Select(root => root.RootPath), cancellationToken),
                 cancellationToken).ConfigureAwait(false);
+            Interlocked.Increment(ref _refreshCount);
+            _rescanOwed = false;
             if (!_shutdown.IsCancellationRequested)
-                ConfigureWatchers(_catalog.GetRoots());
+                ConfigureWatchers(_catalog.GetRoots(), result.OfflineRoots);
             Log.LogInformation(
                 "Catalog refresh completed: {IndexedCount} assets, {OfflineCount} offline roots, {LeftInCloud} online-only files left in the cloud, {Unreadable} folders that couldn't be listed",
                 result.IndexedCount,
@@ -93,24 +104,52 @@ public sealed class CatalogWatchService : IDisposable
         {
             try
             {
+                // The watchers report what changes inside a folder. A tick only has to notice a
+                // folder that went away or came back, one another process added, or a scan that
+                // is still owed. With none of those it reads the folder list and writes nothing,
+                // so a big library or a NAS gets to rest.
+                if (_catalog.IsAvailable && !_rescanOwed && !RootsChanged())
+                    continue;
+
                 await RefreshNowAsync(_shutdown.Token).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 // The next tick tries again. Ending the loop here would stop the library from
                 // updating until the app restarts, with only a log line to show for it.
+                _rescanOwed = true;
                 Log.LogWarning(ex, "A catalog refresh failed; the next tick tries again");
             }
         }
     }
 
-    private void ConfigureWatchers(IReadOnlyList<CatalogRootRecord> roots)
+    // True when the folder list, or which of its folders answer, differs from the last scan.
+    private bool RootsChanged()
     {
+        var roots = _catalog.GetRoots();
+        Dictionary<string, bool> known;
+        lock (_watcherGate)
+            known = new Dictionary<string, bool>(_rootOnline, StringComparer.OrdinalIgnoreCase);
+
+        return roots.Count != known.Count
+            || roots.Any(root => !known.TryGetValue(root.RootPath, out var wasOnline) || wasOnline != root.IsOnline);
+    }
+
+    /// <param name="offlineAtScan">The folders the scan found offline, or null when no scan finished.</param>
+    private void ConfigureWatchers(IReadOnlyList<CatalogRootRecord> roots, IReadOnlyList<string>? offlineAtScan)
+    {
+        var offline = offlineAtScan is null ? null : new HashSet<string>(offlineAtScan, StringComparer.OrdinalIgnoreCase);
         lock (_watcherGate)
         {
             foreach (var watcher in _watchers)
                 watcher.Dispose();
             _watchers.Clear();
+
+            // What the scan saw, not what is true a moment later: a folder that came back in
+            // between then differs from this record, and the next tick scans it.
+            _rootOnline.Clear();
+            foreach (var root in roots)
+                _rootOnline[root.RootPath] = offline is null ? root.IsOnline : !offline.Contains(root.RootPath);
 
             foreach (var root in roots.Where(root => root.IsOnline && Directory.Exists(root.RootPath)))
             {
@@ -132,6 +171,8 @@ public sealed class CatalogWatchService : IDisposable
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
                 {
+                    // Nothing reports this folder's changes, so the ticks keep scanning for it.
+                    _rescanOwed = true;
                     Log.LogWarning(ex, "Could not watch catalog root {Root}", root.RootPath);
                 }
             }
@@ -180,6 +221,11 @@ public sealed class CatalogWatchService : IDisposable
             }
             catch (OperationCanceledException) when (next.IsCancellationRequested)
             {
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _rescanOwed = true;
+                Log.LogWarning(ex, "A catalog refresh after a folder change failed; the next tick tries again");
             }
             finally
             {
