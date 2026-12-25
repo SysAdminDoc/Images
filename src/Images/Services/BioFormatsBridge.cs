@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using Images.Localization;
 using Microsoft.Extensions.Logging;
 
@@ -9,6 +10,8 @@ public enum BioFormatsToolsState
 {
     NotSet,
     JarMissing,
+    /// <summary>The jar is older than <see cref="BioFormatsBridge.MinimumVersion"/>, or says no version.</summary>
+    JarTooOld,
     JavaMissing,
     Ready,
 }
@@ -44,6 +47,15 @@ public static class BioFormatsBridge
     private static readonly ILogger LogSink = Log.Get("Images.BioFormats");
     private static volatile string? _toolsFolder;
     private static volatile string? _javaPath;
+    private static readonly object JarVersionGate = new();
+    private static (string Path, long Length, DateTime WrittenUtc, Version? Version)? _jarVersionCache;
+
+    /// <summary>
+    /// Bio-Formats up to 8.4.0 resolves XML external entities while it reads metadata
+    /// (CVE-2026-22186, GHSA-x9vc-qh97-8gjp), so a file could make it read local files or reach
+    /// the network. 8.5.0 fixed it.
+    /// </summary>
+    public static readonly Version MinimumVersion = new(8, 5, 0);
 
     /// <summary>How long one conversion may run before it is stopped.</summary>
     internal static TimeSpan ConversionLimit { get; set; } = TimeSpan.FromMinutes(3);
@@ -70,9 +82,62 @@ public static class BioFormatsBridge
         javaPath = Clean(javaPath);
         if (toolsFolder is null && javaPath is null)
             return BioFormatsToolsState.NotSet;
-        if (FindJar(toolsFolder) is null)
+        var jar = FindJar(toolsFolder);
+        if (jar is null)
             return BioFormatsToolsState.JarMissing;
+        if (!IsSafeVersion(ReadJarVersion(jar)))
+            return BioFormatsToolsState.JarTooOld;
         return ResolveJava(javaPath) is null ? BioFormatsToolsState.JavaMissing : BioFormatsToolsState.Ready;
+    }
+
+    /// <summary>The version of the jar in the bftools folder set in Settings, or null.</summary>
+    public static Version? JarVersion => FindJar(_toolsFolder) is { } jar ? ReadJarVersion(jar) : null;
+
+    private static bool IsSafeVersion(Version? version) => version is not null && version >= MinimumVersion;
+
+    /// <summary>
+    /// The Implementation-Version line of the jar's manifest ("8.0.0", "9.0.0"), or null when the
+    /// jar can't be read or doesn't say. Kept until the file changes, since Settings asks often.
+    /// </summary>
+    internal static Version? ReadJarVersion(string jar)
+    {
+        try
+        {
+            var info = new FileInfo(jar);
+            lock (JarVersionGate)
+            {
+                if (_jarVersionCache is { } cached && cached.Path == info.FullName && cached.Length == info.Length && cached.WrittenUtc == info.LastWriteTimeUtc)
+                    return cached.Version;
+            }
+
+            Version? version = null;
+            using (var archive = ZipFile.OpenRead(jar))
+            {
+                var manifest = archive.GetEntry("META-INF/MANIFEST.MF");
+                if (manifest is not null && manifest.Length < 1024 * 1024)
+                {
+                    using var reader = new StreamReader(manifest.Open());
+                    while (reader.ReadLine() is { } line)
+                    {
+                        if (!line.StartsWith("Implementation-Version:", StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        // "9.1.0-SNAPSHOT" still compares as 9.1.0.
+                        var text = line["Implementation-Version:".Length..].Trim().Split('-', '+')[0];
+                        version = Version.TryParse(text, out var parsed) ? parsed : null;
+                        break;
+                    }
+                }
+            }
+
+            lock (JarVersionGate)
+                _jarVersionCache = (info.FullName, info.Length, info.LastWriteTimeUtc, version);
+            return version;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
+        {
+            LogSink.LogWarning(ex, "Could not read the Bio-Formats version from {Jar}", jar);
+            return null;
+        }
     }
 
     /// <summary>The jar at the top of the bftools folder (the zip's layout) or in its bin folder (conda's).</summary>
@@ -108,6 +173,8 @@ public static class BioFormatsBridge
         var java = ResolveJava(_javaPath);
         if (jar is null || java is null)
             throw new InvalidOperationException(Strings.Format(nameof(Strings.BioFormatsNeedsToolsFormat), name));
+        if (!IsSafeVersion(ReadJarVersion(jar)))
+            throw new InvalidOperationException(Strings.Format(nameof(Strings.BioFormatsTooOldFormat), name));
 
         var target = CachePath(sourcePath);
         if (File.Exists(target))

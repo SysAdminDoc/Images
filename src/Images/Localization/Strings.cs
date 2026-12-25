@@ -1420,6 +1420,9 @@ public static class Strings
     public static string MainPreviewTileOnlineOnlyName => Get(nameof(MainPreviewTileOnlineOnlyName));
     public static string MainPreviewTileOnlineOnlyStatus => Get(nameof(MainPreviewTileOnlineOnlyStatus));
     public static string RecentFolderUnavailableFormat => Get(nameof(RecentFolderUnavailableFormat));
+    public static string SettingsBioFormatsStateJarTooOldFormat => Get(nameof(SettingsBioFormatsStateJarTooOldFormat));
+    public static string SettingsBioFormatsStateJarVersionUnknown => Get(nameof(SettingsBioFormatsStateJarVersionUnknown));
+    public static string BioFormatsTooOldFormat => Get(nameof(BioFormatsTooOldFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

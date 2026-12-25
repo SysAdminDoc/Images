@@ -4365,6 +4365,15 @@ Details written to:
   <data name="RecentFolderUnavailableFormat" xml:space="preserve">
     <value>[!!!!!!!! {0} (not available right now) !!!!!!!!]</value>
   </data>
+  <data name="SettingsBioFormatsStateJarTooOldFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! This is Bio-Formats {0}. Versions before 8.5.0 have a security flaw in how they read file metadata, so Images won't run it. Get bftools 8.5.0 or later (9.x needs Java 11 or later). !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsBioFormatsStateJarVersionUnknown" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Images can't tell which Bio-Formats version this is, so it won't run it. Get bftools 8.5.0 or later (9.x needs Java 11 or later). !!!!!!!!!!!!]</value>
+  </data>
+  <data name="BioFormatsTooOldFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! '{0}' wasn't opened because the Bio-Formats tools set in Settings are older than 8.5.0. Get a newer bftools to open it. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

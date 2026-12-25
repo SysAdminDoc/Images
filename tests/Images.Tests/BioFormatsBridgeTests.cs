@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using Images.Services;
 
 namespace Images.Tests;
@@ -32,6 +33,33 @@ public sealed class BioFormatsBridgeTests
         {
             BioFormatsBridge.CacheDirectory = previousCache;
         }
+    }
+
+    // V140-218: Bio-Formats up to 8.4.0 resolves XML external entities in metadata
+    // (CVE-2026-22186). Images reads the jar's manifest and won't run a version before 8.5.0, or a
+    // jar that doesn't say which version it is.
+    [Theory]
+    [InlineData("8.4.0", BioFormatsToolsState.JarTooOld)]
+    [InlineData("8.0.0", BioFormatsToolsState.JarTooOld)]
+    [InlineData(null, BioFormatsToolsState.JarTooOld)]
+    [InlineData("8.5.0", BioFormatsToolsState.Ready)]
+    [InlineData("9.0.0", BioFormatsToolsState.Ready)]
+    public void AJarOlderThan850_IsRefused(string? version, BioFormatsToolsState expected)
+    {
+        using var temp = TestDirectory.Create();
+        var tools = Directory.CreateDirectory(Path.Combine(temp.Path, "bftools")).FullName;
+        using (var jar = ZipFile.Open(Path.Combine(tools, "bioformats_package.jar"), ZipArchiveMode.Create))
+        using (var manifest = new StreamWriter(jar.CreateEntry("META-INF/MANIFEST.MF").Open()))
+        {
+            manifest.WriteLine("Manifest-Version: 1.0");
+            manifest.WriteLine("Implementation-Title: bioformats_package");
+            if (version is not null)
+                manifest.WriteLine("Implementation-Version: " + version);
+        }
+        var java = Directory.CreateDirectory(Path.Combine(temp.Path, "jdk", "bin")).FullName;
+        File.WriteAllText(Path.Combine(java, "java.exe"), "");
+
+        Assert.Equal(expected, BioFormatsBridge.Inspect(tools, Path.Combine(temp.Path, "jdk")));
     }
 
     // A conversion that never finishes has to be stopped at the limit, not left running.

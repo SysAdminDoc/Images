@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Images won't run a Bio-Formats build older than 8.5.0, since those have a security flaw in how they read file metadata (CVE-2026-22186). Settings says which version it found and what to get instead.
 - Catalog backups made by upgrades and catalogs set aside after damage now count in the local-data list and are cleared by a privacy reset. After an upgrade only the newest backup is kept, where every upgrade step used to leave a full copy.
 - The recent-folder list no longer waits on a network share that's asleep. The window opens straight away, and a folder that doesn't answer stays in the list marked as not available instead of disappearing.
 - The library no longer rescans every folder every 30 seconds. It checks which folders are connected and scans only when one comes back or goes away, so a big library or a NAS gets to rest and its drives can sleep.

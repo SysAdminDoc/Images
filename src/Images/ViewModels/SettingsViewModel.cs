@@ -864,6 +864,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     {
         BioFormatsToolsState.Ready => Strings.SettingsBioFormatsStateReady,
         BioFormatsToolsState.JarMissing => Strings.SettingsBioFormatsStateJarMissing,
+        BioFormatsToolsState.JarTooOld => BioFormatsBridge.JarVersion is { } version
+            ? Strings.Format(nameof(Strings.SettingsBioFormatsStateJarTooOldFormat), version.ToString(3))
+            : Strings.SettingsBioFormatsStateJarVersionUnknown,
         BioFormatsToolsState.JavaMissing => Strings.SettingsBioFormatsStateJavaMissing,
         _ => Strings.SettingsBioFormatsStateNotSet,
     };
