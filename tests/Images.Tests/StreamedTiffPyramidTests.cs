@@ -34,7 +34,7 @@ public sealed class StreamedTiffPyramidTests
     }
 
     [Fact]
-    public void A30000PixelWideTiff_BuildsItsPyramidWithUnder300MB()
+    public async Task A30000PixelWideTiff_BuildsItsPyramidWithUnder300MB()
     {
         using var temp = TestDirectory.Create();
         var path = StripTiff.Write(temp.Path, "wide.tif", 30_000, 1_200);
@@ -63,7 +63,7 @@ public sealed class StreamedTiffPyramidTests
         finally
         {
             stop.Cancel();
-            sampler.Wait();
+            await sampler;
         }
 
         Assert.Equal((30_000, 1_200, 15), (pyramid.SourceWidth, pyramid.SourceHeight, pyramid.MaxLevel));
