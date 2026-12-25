@@ -110,6 +110,8 @@ public partial class LightTableWindow : Window
         bar.Children.Add(remove);
         bar.Children.Add(flags);
         bar.Children.Add(name);
+        // The canvas pans on a drag, so the name is where a tile is dragged out (V140-185).
+        FileDragOut.AttachSingle(name, path);
 
         var layout = new Grid();
         layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
