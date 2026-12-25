@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Photos a camera saved in its Adobe RGB mode without an embedded profile now show their real colors, in the viewer and in thumbnails. They used to be read as sRGB and looked pale.
 - Scans and exports that carry only the digitized date now get that date in the library, the Details pane and GPX matching, as rename patterns already did. Photos already in the library without a date pick it up on the next scan.
 - Photos shot above ISO 65535 show their real ISO in the Details pane and in smart collections. The standard EXIF field tops out at 65535, so the real value now comes from the camera's 32-bit field.
 - Images won't run a Bio-Formats build older than 8.5.0, since those have a security flaw in how they read file metadata (CVE-2026-22186). Settings says which version it found and what to get instead.

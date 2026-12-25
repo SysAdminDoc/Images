@@ -321,6 +321,7 @@ public sealed class ThumbnailCache
         try
         {
             ToneMapSceneLinear(image, sourcePath, thumbSize, ImageLoader.HdrToneMap);
+            ImageLoader.ConvertCameraAdobeRgbToSrgb(image);
             return image;
         }
         catch

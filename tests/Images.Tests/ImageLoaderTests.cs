@@ -382,6 +382,67 @@ public sealed class ImageLoaderTests
         Assert.Equal(MagickColors.Red, onAdvancedColor.GetPixels().GetPixel(0, 0).ToColor()!);
     }
 
+    // V140-156: many cameras write Adobe RGB JPEGs with no profile, only an EXIF hint (ColorSpace
+    // uncalibrated plus interoperability index R03). Read as sRGB they look pale.
+    [Fact]
+    public void AnUntaggedPhotoWithTheCameraAdobeRgbHint_IsShownAndThumbnailedAsAdobeRgb()
+    {
+        using var temp = TestDirectory.Create();
+        var green = new MagickColor("#649664");
+        string Write(string name, bool hint)
+        {
+            using var image = new MagickImage(green, 16, 16) { Format = MagickFormat.Png };
+            image.SetProfile(new ImageProfile("exif", CameraExif(hint)));
+            var path = Path.Combine(temp.Path, name);
+            image.Write(path);
+            return path;
+        }
+        var hinted = Write("adobe.png", hint: true);
+        var plain = Write("plain.png", hint: false);
+
+        using (var image = new MagickImage(hinted))
+        {
+            Assert.Equal("sRGB (Adobe RGB from camera settings)", ImageLoader.TransformForDisplay(image, null, "sRGB"));
+            Assert.NotEqual(green, image.GetPixels().GetPixel(0, 0).ToColor()!);
+        }
+        using (var image = new MagickImage(plain))
+        {
+            Assert.Equal("sRGB (untagged)", ImageLoader.TransformForDisplay(image, null, "sRGB"));
+            Assert.Equal(green, image.GetPixels().GetPixel(0, 0).ToColor()!);
+        }
+        // A profile in the file wins over the hint.
+        using (var image = new MagickImage(hinted))
+        {
+            image.SetProfile(ColorProfiles.SRGB);
+            Assert.Equal("sRGB", ImageLoader.TransformForDisplay(image, null, "sRGB"));
+        }
+
+        var hintedThumb = DecodeHostServer.Decode(new DecodeHostRequest(hinted, 16, 0)).Pixels;
+        var plainThumb = DecodeHostServer.Decode(new DecodeHostRequest(plain, 16, 0)).Pixels;
+        Assert.NotEqual(plainThumb[..3], hintedThumb[..3]);
+    }
+
+    // The EXIF a camera writes in Adobe RGB mode: ColorSpace 0xFFFF and an interoperability
+    // directory whose index says R03. Without the hint, ColorSpace is 1 (sRGB) and no index.
+    private static byte[] CameraExif(bool hint)
+    {
+        using var data = new MemoryStream();
+        using var w = new BinaryWriter(data);
+        w.Write("Exif\0\0II*\0"u8);
+        w.Write(8u);
+        // The main directory points at the EXIF directory at offset 26.
+        w.Write((ushort)1); w.Write((ushort)0x8769); w.Write((ushort)4); w.Write(1u); w.Write(26u); w.Write(0u);
+        // EXIF directory: ColorSpace, then the interoperability directory at offset 56.
+        w.Write((ushort)2);
+        w.Write((ushort)0xA001); w.Write((ushort)3); w.Write(1u); w.Write((ushort)(hint ? 0xFFFF : 1)); w.Write((ushort)0);
+        w.Write((ushort)0xA005); w.Write((ushort)4); w.Write(1u); w.Write(56u);
+        w.Write(0u);
+        // Interoperability directory: index "R98" for sRGB, "R03" for Adobe RGB.
+        w.Write((ushort)1); w.Write((ushort)0x0001); w.Write((ushort)2); w.Write(4u); w.Write(hint ? "R03\0"u8 : "R98\0"u8); w.Write(0u);
+        w.Flush();
+        return data.ToArray();
+    }
+
     [Fact]
     public void LoadRasterBytes_PlaysAnAnimationLongerThan128Frames()
     {

@@ -1015,6 +1015,16 @@ public static class ImageLoader
         var embedded = image.GetColorProfile();
         if (embedded is null)
         {
+            if (HasCameraAdobeRgbHint(image))
+            {
+                // A camera in its Adobe RGB mode often leaves the profile out and says so in
+                // EXIF instead. Read as sRGB, those photos look pale.
+                image.TransformColorSpace(ColorProfiles.AdobeRGB1998, monitorProfile is null ? ColorProfiles.SRGB : new ColorProfile(monitorProfile));
+                return monitorProfile is null
+                    ? "sRGB (Adobe RGB from camera settings)"
+                    : $"{destinationLabel} (Adobe RGB from camera settings)";
+            }
+
             if (monitorProfile is null)
                 return "sRGB (untagged)";
 
@@ -1032,6 +1042,20 @@ public static class ImageLoader
         image.TransformColorSpace(ColorProfiles.SRGB, ColorProfiles.SRGB);
         return IsWideGamut(embedded) ? "sRGB, wider colors clipped" : "sRGB";
     }
+
+    /// <summary>
+    /// For a thumbnail: converts an untagged photo the camera marked as Adobe RGB to sRGB, the way
+    /// the viewer shows it. Anything else is left as it is.
+    /// </summary>
+    internal static void ConvertCameraAdobeRgbToSrgb(IMagickImage<float> image)
+    {
+        if (image.GetColorProfile() is null && HasCameraAdobeRgbHint(image))
+            image.TransformColorSpace(ColorProfiles.AdobeRGB1998, ColorProfiles.SRGB);
+    }
+
+    // The raw profile bytes, so the hint is read before anything parses (and rewrites) them.
+    private static bool HasCameraAdobeRgbHint(IMagickImage<float> image)
+        => EditedMetadata.HasAdobeRgbHint(image.GetProfile("exif")?.ToByteArray());
 
     /// <summary>
     /// True for the common profiles whose gamut reaches past sRGB (Display P3, Adobe RGB, ProPhoto,

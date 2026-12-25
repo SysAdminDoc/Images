@@ -72,6 +72,29 @@ internal static class EditedMetadata
         }
     }
 
+    /// <summary>
+    /// True when a camera recorded the photo in its Adobe RGB mode and left the profile out:
+    /// EXIF ColorSpace says uncalibrated and the interoperability index says "R03" (the DCF rule),
+    /// or ColorSpace is 2, which some cameras write instead.
+    /// </summary>
+    internal static bool HasAdobeRgbHint(byte[]? exif)
+    {
+        if (exif is null)
+            return false;
+
+        var data = exif.AsSpan().StartsWith("Exif\0\0"u8) ? exif.AsSpan(6) : exif.AsSpan();
+        var isLittleEndian = data.StartsWith("II*\0"u8);
+        if (data.Length < 8 || (!isLittleEndian && !data.StartsWith("MM\0*"u8)))
+            return false;
+
+        var tiff = new TiffData(data, isLittleEndian);
+        var details = tiff.GetNumber(tiff.ReadUInt32(4), 0x8769);
+        var colorSpace = tiff.GetNumber(details, 0xA001);
+        if (colorSpace == 2)
+            return true;
+        return colorSpace == 0xFFFF && tiff.ShortTextIs(tiff.GetNumber(details, 0xA005), 0x0001, "R03"u8);
+    }
+
     /// <summary>The EXIF orientation (1 to 8), or 0 when the data doesn't say.</summary>
     internal static int ReadOrientation(byte[] exif)
     {
@@ -420,6 +443,22 @@ internal static class EditedMetadata
             => _isLittleEndian
                 ? BinaryPrimitives.ReadUInt32LittleEndian(_data[offset..])
                 : BinaryPrimitives.ReadUInt32BigEndian(_data[offset..]);
+
+        /// <summary>
+        /// True when a text tag of up to four bytes, stored in its entry, starts with
+        /// <paramref name="expected"/>. Writers use ASCII or UNDEFINED for it.
+        /// </summary>
+        public bool ShortTextIs(uint directory, ushort tag, ReadOnlySpan<byte> expected)
+        {
+            const ushort AsciiType = 2;
+            const ushort UndefinedType = 7;
+            var entry = FindEntry(directory, tag);
+            if (entry <= 0 || ReadUInt16(entry + 2) is not (AsciiType or UndefinedType))
+                return false;
+
+            var count = ReadUInt32(entry + 4);
+            return count >= expected.Length && count <= 4 && _data.Slice(entry + 8, expected.Length).SequenceEqual(expected);
+        }
 
         /// <summary>Returns the first value of a tag, or 0 when the directory doesn't have it.</summary>
         public uint GetNumber(uint directory, ushort tag)

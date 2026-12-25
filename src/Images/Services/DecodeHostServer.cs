@@ -95,6 +95,7 @@ public static class DecodeHostServer
 
         var frame = (MagickImage)frames[0];
         ThumbnailCache.ToneMapSceneLinear(frame, request.Path, request.MaxSize, request.ToneMap);
+        ImageLoader.ConvertCameraAdobeRgbToSrgb(frame);
         return Shrink(frame, request.MaxSize);
     }
 
