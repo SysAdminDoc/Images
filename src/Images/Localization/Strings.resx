@@ -4386,6 +4386,21 @@ Details written to:
   <data name="AboutDataPortableNotWritableFormat" xml:space="preserve">
     <value>{0}. The folder beside Images.exe can't be written to, so the data stays in the usual place.</value>
   </data>
+  <data name="MainToastEmailOpenedWithoutLocation" xml:space="preserve">
+    <value>Email draft opened without the location</value>
+  </data>
+  <data name="MainSecondaryEmailWithoutLocationDetail" xml:space="preserve">
+    <value>The attached copy leaves out where the photo was taken. Use Make with location to attach the original. Drafts stay on this PC for 7 days.</value>
+  </data>
+  <data name="MainToastEmailWithLocationAction" xml:space="preserve">
+    <value>Make with location</value>
+  </data>
+  <data name="MainSecondaryEmailLocationKept" xml:space="preserve">
+    <value>Email draft not made</value>
+  </data>
+  <data name="MainSecondaryEmailLocationKeptDetail" xml:space="preserve">
+    <value>This photo has a location Images can't take out of this file type. Use Make with location to attach it as it is.</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

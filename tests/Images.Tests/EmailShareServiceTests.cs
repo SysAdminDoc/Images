@@ -1,4 +1,5 @@
 using System.IO;
+using ImageMagick;
 using Images.Services;
 
 namespace Images.Tests;
@@ -108,5 +109,75 @@ public sealed class EmailShareServiceTests
         Assert.Contains("photo.png", draft);
         Assert.DoesNotContain("Private Trip", draft);
         Assert.DoesNotContain(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), draft, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void AGeotaggedPhoto_IsAttachedWithoutItsLocation_AndAPhotoWithoutOneGoesByteForByte()
+    {
+        using var temp = TestDirectory.Create();
+        var drafts = Path.Combine(temp.Path, "drafts");
+        var geotagged = Path.Combine(temp.Path, "venice.jpg");
+        using (var image = new MagickImage(MagickColors.SlateGray, 32, 24))
+        {
+            var exif = new ExifProfile();
+            exif.SetValue(ExifTag.GPSLatitudeRef, "N");
+            exif.SetValue(ExifTag.GPSLatitude, [new Rational(27, 1), new Rational(6, 1), new Rational(0, 1)]);
+            exif.SetValue(ExifTag.GPSLongitudeRef, "W");
+            exif.SetValue(ExifTag.GPSLongitude, [new Rational(82, 1), new Rational(27, 1), new Rational(0, 1)]);
+            image.SetProfile(exif);
+            image.Write(geotagged, MagickFormat.Jpeg);
+        }
+        var plain = Path.Combine(temp.Path, "plain.png");
+        using (var image = new MagickImage(MagickColors.SlateGray, 32, 24))
+            image.Write(plain, MagickFormat.Png);
+
+        var stripped = EmailShareService.CreateDraftWithAttachmentCore(
+            geotagged, () => drafts, DateTimeOffset.Now, Guid.NewGuid, EmailShareService.WriteCopyWithoutLocation);
+        var untouched = EmailShareService.CreateDraftWithAttachmentCore(
+            plain, () => drafts, DateTimeOffset.Now, Guid.NewGuid, EmailShareService.WriteCopyWithoutLocation);
+
+        Assert.True(stripped.LocationLeftOut);
+        using (var attached = new MagickImage(Attachment(stripped.DraftPath)))
+            Assert.Null(attached.GetExifProfile()?.GetValue(ExifTag.GPSLatitude));
+        Assert.True(File.Exists(geotagged));
+        using (var original = new MagickImage(geotagged))
+            Assert.NotNull(original.GetExifProfile()?.GetValue(ExifTag.GPSLatitude));
+
+        Assert.False(untouched.LocationLeftOut);
+        Assert.Equal(File.ReadAllBytes(plain), Attachment(untouched.DraftPath));
+        // Only the two drafts are left; the location-free copy went once it was attached.
+        Assert.Equal(2, Directory.GetFiles(drafts).Length);
+    }
+
+    [Fact]
+    public void AReadThatFailsPartway_LeavesNoDraftBehind()
+    {
+        using var temp = TestDirectory.Create();
+        var drafts = Path.Combine(temp.Path, "drafts");
+        var source = Path.Combine(temp.Path, "big.png");
+        File.WriteAllBytes(source, new byte[200_000]);
+
+        Assert.Throws<IOException>(() => EmailShareService.CreateDraftWithAttachmentCore(
+            source, () => drafts, DateTimeOffset.Now, Guid.NewGuid,
+            openAttachment: path => new FailingStream(File.ReadAllBytes(path), failAfter: 100_000)));
+
+        Assert.Empty(Directory.GetFiles(drafts));
+    }
+
+    private static byte[] Attachment(string draftPath)
+    {
+        var lines = File.ReadAllLines(draftPath);
+        var start = Array.FindIndex(lines, line => line.StartsWith("Content-Disposition: attachment", StringComparison.Ordinal)) + 2;
+        var end = Array.FindIndex(lines, start, string.IsNullOrEmpty);
+        return Convert.FromBase64String(string.Concat(lines[start..end]));
+    }
+
+    private sealed class FailingStream(byte[] data, int failAfter) : MemoryStream(data)
+    {
+        public override int Read(byte[] buffer, int offset, int count)
+            => Position >= failAfter ? throw new IOException("The network share went away.") : base.Read(buffer, offset, count);
+
+        public override int Read(Span<byte> buffer)
+            => Position >= failAfter ? throw new IOException("The network share went away.") : base.Read(buffer);
     }
 }

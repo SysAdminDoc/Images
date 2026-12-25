@@ -1012,7 +1012,7 @@ public sealed class MainViewModelStateTests
             using var viewModel = CreateViewModelWithFastPreview(
                 temp,
                 setWallpaper: (_, _) => throw new InvalidOperationException(sensitiveDetail),
-                createEmailDraft: _ => throw new IOException(sensitiveDetail));
+                createEmailDraft: (_, _) => throw new IOException(sensitiveDetail));
 
             viewModel.OpenFile(image);
             viewModel.SetAsWallpaperCommand.Execute("Fill");
@@ -1093,22 +1093,30 @@ public sealed class MainViewModelStateTests
             using var temp = TestDirectory.Create();
             var image = WritePng(temp.Path, "a.png");
             var draft = Path.Combine(temp.Path, "draft.eml");
-            string? draftInput = null;
+            var requests = new List<(string Path, bool KeepLocation)>();
             string? openedTarget = null;
             using var viewModel = CreateViewModelWithFastPreview(
                 temp,
-                createEmailDraft: path =>
+                createEmailDraft: (path, keepLocation) =>
                 {
-                    draftInput = path;
-                    return draft;
+                    requests.Add((path, keepLocation));
+                    return new EmailDraftResult(draft, "a.png", LocationLeftOut: !keepLocation);
                 },
                 openShellTarget: path => openedTarget = path);
 
             viewModel.OpenFile(image);
             viewModel.SendToEmailCommand.Execute(null);
 
-            Assert.Equal(image, draftInput);
+            Assert.Equal((image, false), Assert.Single(requests));
             Assert.Equal(draft, openedTarget);
+            Assert.Equal("Email draft opened without the location", viewModel.ToastMessage);
+            Assert.Equal("Make with location", viewModel.ToastActionText);
+
+            // The one action remakes the draft with the original attached.
+            viewModel.ToastActionCommand.Execute(null);
+
+            Assert.Equal(2, requests.Count);
+            Assert.Equal((image, true), requests[1]);
             Assert.Equal("Email draft opened", viewModel.ToastMessage);
         });
     }
@@ -2987,7 +2995,7 @@ public sealed class MainViewModelStateTests
         Func<string, WallpaperLayout, string>? setWallpaper = null,
         Action<BitmapSource>? copyImageToClipboard = null,
         Action<BitmapSource, string>? copyImageAndPathToClipboard = null,
-        Func<string, string>? createEmailDraft = null,
+        Func<string, bool, EmailDraftResult>? createEmailDraft = null,
         Action<string>? openShellTarget = null,
         Action<BitmapSource, string>? printDefault = null,
         Action<IReadOnlyList<string>>? showContactSheet = null,

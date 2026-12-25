@@ -1,10 +1,15 @@
 using System.Globalization;
 using System.IO;
 using System.Text;
+using ImageMagick;
 
 namespace Images.Services;
 
-public sealed record EmailDraftResult(string DraftPath, string AttachmentFileName);
+/// <param name="LocationLeftOut">The attachment is a copy with the photo's location taken out.</param>
+public sealed record EmailDraftResult(string DraftPath, string AttachmentFileName, bool LocationLeftOut = false);
+
+/// <summary>The photo has a location that can't be taken out of this file type, so no draft was made.</summary>
+public sealed class EmailLocationNotRemovedException(string message, Exception? inner = null) : Exception(message, inner);
 
 public static class EmailShareService
 {
@@ -12,17 +17,49 @@ public static class EmailShareService
     private const int BinaryReadChunkSize = 57 * 1024;
     private static readonly TimeSpan DraftRetention = TimeSpan.FromDays(7);
 
-    public static EmailDraftResult CreateDraftWithAttachment(string imagePath)
+    // A draft and the copies it attaches sit here; anything left over from a crash goes with the old drafts.
+    private static readonly string[] DraftFilePatterns = ["images-email-*.eml", "images-email-*.partial", ".images-email-*"];
+
+    /// <summary>
+    /// Writes an unsent draft with the photo attached. Unless <paramref name="keepLocation"/> is
+    /// set, a photo that carries a location is attached as a copy without it, the same as the web
+    /// gallery does, since an email travels further than the user can see.
+    /// </summary>
+    public static EmailDraftResult CreateDraftWithAttachment(string imagePath, bool keepLocation = false)
         => CreateDraftWithAttachmentCore(
             imagePath,
-            () => AppStorage.TryGetAppDirectory("email-drafts") ?? Path.Combine(Path.GetTempPath(), "Images", "email-drafts"),
+            DraftDirectory,
             DateTimeOffset.Now,
-            Guid.NewGuid);
+            Guid.NewGuid,
+            keepLocation ? null : WriteCopyWithoutLocation);
 
     public static void PruneOldDrafts()
-        => PruneOldDraftsCore(
-            () => AppStorage.TryGetAppDirectory("email-drafts") ?? Path.Combine(Path.GetTempPath(), "Images", "email-drafts"),
-            DateTimeOffset.Now);
+        => PruneOldDraftsCore(DraftDirectory, DateTimeOffset.Now);
+
+    private static string DraftDirectory()
+        => AppStorage.TryGetAppDirectory("email-drafts") ?? Path.Combine(Path.GetTempPath(), "Images", "email-drafts");
+
+    /// <summary>
+    /// Writes a copy of the photo without its location when the file itself carries one. False when
+    /// there is nothing to take out (a location kept only in a sidecar never travels), so the
+    /// original goes byte for byte.
+    /// </summary>
+    internal static bool WriteCopyWithoutLocation(string sourcePath, string copyPath)
+    {
+        if (!GpxMatchService.ReadFacts(sourcePath).HasLocation)
+            return false;
+
+        File.Copy(sourcePath, copyPath, overwrite: true);
+        File.SetAttributes(copyPath, FileAttributes.Normal);
+        try
+        {
+            return MetadataEditService.StripMetadata(copyPath, MetadataStripCategory.Gps).RemovedCount > 0;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or MagickException)
+        {
+            throw new EmailLocationNotRemovedException("The location can't be taken out of this file type.", ex);
+        }
+    }
 
     internal static void PruneOldDraftsCore(
         Func<string?> getDraftDirectory,
@@ -43,11 +80,16 @@ public static class EmailShareService
         }
     }
 
+    /// <param name="writeCopyWithoutLocation">Writes a location-free copy at the second path and
+    /// says whether it did; null attaches the original.</param>
+    /// <param name="openAttachment">Opens the file to attach; tests use it to fail partway.</param>
     internal static EmailDraftResult CreateDraftWithAttachmentCore(
         string imagePath,
         Func<string?> getDraftDirectory,
         DateTimeOffset now,
-        Func<Guid> newGuid)
+        Func<Guid> newGuid,
+        Func<string, string, bool>? writeCopyWithoutLocation = null,
+        Func<string, Stream>? openAttachment = null)
     {
         if (string.IsNullOrWhiteSpace(imagePath))
             throw new ArgumentException("An image path is required.", nameof(imagePath));
@@ -66,8 +108,48 @@ public static class EmailShareService
         var draftName = $"images-email-{now:yyyyMMdd-HHmmss}-{newGuid():N}.eml";
         var draftPath = Path.Combine(draftDirectory, draftName);
         var boundary = "----=_Images_" + newGuid().ToString("N");
+        // The draft is written under another name and renamed when whole, so a read that fails
+        // partway never leaves a truncated draft for the mail app to pick up.
+        var partialPath = Path.ChangeExtension(draftPath, ".partial");
+        var copyPath = Path.Combine(draftDirectory, $".images-email-{newGuid():N}{Path.GetExtension(sourcePath)}");
+        var locationLeftOut = false;
+        try
+        {
+            var attachmentPath = sourcePath;
+            if (writeCopyWithoutLocation is not null && writeCopyWithoutLocation(sourcePath, copyPath))
+            {
+                attachmentPath = copyPath;
+                locationLeftOut = true;
+            }
 
-        using var writer = new StreamWriter(draftPath, append: false, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            using (var writer = new StreamWriter(partialPath, append: false, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)))
+                WriteDraft(writer, fileName, boundary, attachmentPath, openAttachment ?? File.OpenRead);
+            File.Move(partialPath, draftPath);
+        }
+        finally
+        {
+            TryDelete(partialPath);
+            TryDelete(copyPath);
+        }
+
+        return new EmailDraftResult(draftPath, fileName, locationLeftOut);
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Pruning clears it with the old drafts.
+        }
+    }
+
+    private static void WriteDraft(StreamWriter writer, string fileName, string boundary, string attachmentPath, Func<string, Stream> openAttachment)
+    {
         writer.NewLine = "\r\n";
         writer.WriteLine("X-Unsent: 1");
         writer.WriteLine("To:");
@@ -86,16 +168,14 @@ public static class EmailShareService
         writer.WriteLine("Content-Transfer-Encoding: base64");
         writer.WriteLine($"Content-Disposition: attachment; {EncodeFileNameParameter("filename", fileName)}");
         writer.WriteLine();
-        WriteAttachmentBase64(sourcePath, writer);
+        WriteAttachmentBase64(attachmentPath, writer, openAttachment);
         writer.WriteLine();
         writer.WriteLine($"--{boundary}--");
-
-        return new EmailDraftResult(draftPath, fileName);
     }
 
-    private static void WriteAttachmentBase64(string sourcePath, TextWriter writer)
+    private static void WriteAttachmentBase64(string sourcePath, TextWriter writer, Func<string, Stream> openAttachment)
     {
-        using var stream = File.OpenRead(sourcePath);
+        using var stream = openAttachment(sourcePath);
         var buffer = new byte[BinaryReadChunkSize];
         int read;
         // ReadAtLeast fills the buffer across short reads (permitted by the
@@ -118,7 +198,7 @@ public static class EmailShareService
         try
         {
             var cutoff = now - DraftRetention;
-            foreach (var file in Directory.EnumerateFiles(draftDirectory, "images-email-*.eml"))
+            foreach (var file in DraftFilePatterns.SelectMany(pattern => Directory.EnumerateFiles(draftDirectory, pattern)))
             {
                 var info = new FileInfo(file);
                 if (info.LastWriteTimeUtc < cutoff.UtcDateTime)

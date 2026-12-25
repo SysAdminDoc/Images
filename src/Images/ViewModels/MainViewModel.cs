@@ -43,7 +43,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly Func<string, WallpaperLayout, string> _setWallpaper;
     private readonly Action<BitmapSource> _copyImageToClipboard;
     private readonly Action<BitmapSource, string> _copyImageAndPathToClipboard;
-    private readonly Func<string, string> _createEmailDraft;
+    private readonly Func<string, bool, EmailDraftResult> _createEmailDraft;
     private readonly Action<string> _openShellTarget;
     private readonly Action<BitmapSource, string> _printDefault;
     private readonly Func<string?> _pickCompareFile;
@@ -105,7 +105,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Func<string, WallpaperLayout, string>? setWallpaper = null,
         Action<BitmapSource>? copyImageToClipboard = null,
         Action<BitmapSource, string>? copyImageAndPathToClipboard = null,
-        Func<string, string>? createEmailDraft = null,
+        Func<string, bool, EmailDraftResult>? createEmailDraft = null,
         Action<string>? openShellTarget = null,
         Action<BitmapSource, string>? printDefault = null,
         Func<string?>? pickCompareFile = null,
@@ -165,7 +165,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _setWallpaper = setWallpaper ?? WallpaperService.SetFromFile;
         _copyImageToClipboard = copyImageToClipboard ?? ClipboardService.SetImage;
         _copyImageAndPathToClipboard = copyImageAndPathToClipboard ?? ClipboardService.SetImageAndPath;
-        _createEmailDraft = createEmailDraft ?? (path => EmailShareService.CreateDraftWithAttachment(path).DraftPath);
+        _createEmailDraft = createEmailDraft ?? EmailShareService.CreateDraftWithAttachment;
         _openShellTarget = openShellTarget ?? ShellIntegration.OpenShellTarget;
         _printDefault = printDefault ?? PrintService.PrintDefault;
         _pickCompareFile = pickCompareFile ?? PickCompareFile;
@@ -5127,17 +5127,44 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void SendCurrentToEmail()
     {
         if (CurrentPath is null) return;
+        SendToEmail(CurrentPath, keepLocation: false);
+    }
 
+    private void SendToEmail(string path, bool keepLocation)
+    {
         try
         {
-            var draftPath = _createEmailDraft(CurrentPath);
-            _openShellTarget(draftPath);
+            var draft = _createEmailDraft(path, keepLocation);
+            _openShellTarget(draft.DraftPath);
+            if (draft.LocationLeftOut)
+            {
+                ShowSecondaryStatus(
+                    Strings.MainToastEmailOpenedWithoutLocation,
+                    Strings.MainSecondaryEmailWithoutLocationDetail,
+                    SecondaryStatusToneKind.Info,
+                    "\uE715");
+                ToastWithUndo(Strings.MainToastEmailOpenedWithoutLocation, null,
+                    Strings.MainToastEmailWithLocationAction, () => SendToEmail(path, keepLocation: true));
+                return;
+            }
+
             ShowSecondaryStatus(
                 Strings.MainToastEmailOpened,
                 Strings.MainSecondaryEmailRetentionDetail,
                 SecondaryStatusToneKind.Info,
                 "\uE715");
             Toast(Strings.MainToastEmailOpened);
+        }
+        catch (EmailLocationNotRemovedException ex)
+        {
+            _log.LogInformation(ex, "Email draft held back: the location can't be taken out of this file");
+            ShowSecondaryStatus(
+                Strings.MainSecondaryEmailLocationKept,
+                Strings.MainSecondaryEmailLocationKeptDetail,
+                SecondaryStatusToneKind.Warning,
+                "\uE783");
+            ToastWithUndo(Strings.MainSecondaryEmailLocationKept, null,
+                Strings.MainToastEmailWithLocationAction, () => SendToEmail(path, keepLocation: true));
         }
         catch (Exception ex)
         {

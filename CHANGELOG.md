@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Email drafts leave out where the photo was taken. The attachment is a copy without its GPS position, as the web gallery already does, and a Make with location button on the notice attaches the original instead. A draft that fails partway no longer leaves a half-written file behind.
 - The portable ZIP now keeps its settings, library and caches in a Data folder beside Images.exe, so the whole folder can travel on a USB drive. A copy that already kept its data in the usual place carries on there, a read-only folder falls back to it, and About shows which folder is in use.
 - The installer is built with Inno Setup 6.7.4 or newer. Older 6.7 builds handed Setup's redirection guard on to Images when the installer started it at the end, so that first run could fail to open some folders.
 - Animated GIF, WebP and PNG files play at the speed the file sets. Each frame used to wait for the previous one to finish drawing, so fast animations ran about half again as long as they should. A slow draw now skips a frame instead of stretching the whole animation.

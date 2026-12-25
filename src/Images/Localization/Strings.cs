@@ -1427,6 +1427,11 @@ public static class Strings
     public static string AboutDataPortableFormat => Get(nameof(AboutDataPortableFormat));
     public static string AboutDataPortableKeptFormat => Get(nameof(AboutDataPortableKeptFormat));
     public static string AboutDataPortableNotWritableFormat => Get(nameof(AboutDataPortableNotWritableFormat));
+    public static string MainToastEmailOpenedWithoutLocation => Get(nameof(MainToastEmailOpenedWithoutLocation));
+    public static string MainSecondaryEmailWithoutLocationDetail => Get(nameof(MainSecondaryEmailWithoutLocationDetail));
+    public static string MainToastEmailWithLocationAction => Get(nameof(MainToastEmailWithLocationAction));
+    public static string MainSecondaryEmailLocationKept => Get(nameof(MainSecondaryEmailLocationKept));
+    public static string MainSecondaryEmailLocationKeptDetail => Get(nameof(MainSecondaryEmailLocationKeptDetail));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));
