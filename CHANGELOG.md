@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- PNGs labelled with the newer `cICP` color tag now show the right colors. HDR ones (PQ or HLG) are mapped to SDR from their real brightness instead of looking washed out, and Display P3 or BT.2020 ones look the same as a copy tagged with an ICC profile. The Details pane names the label, and an HDR file's mastering display and light levels.
 - Content Credentials show a manifest's AI disclosure (the model, its type and link, how much a person steered it, and its subject areas). Areas the credentials say were changed, such as a spot AI filled in, are outlined on the picture, and a box in the panel turns the outlines off. The IPTC AI prompt writer now shows with the other AI fields.
 - AVIF and HEIC photos with an ISO gain map, and JPEG XL photos with one, now show it in the metadata panel, and exporting them warns that the copy won't keep it. The boost range comes from the ISO numbers when a photo has them, for JPEGs too.
 - Ultra HDR photos that store their boost range per color channel (as libultrahdr and Lightroom do) show that range in the metadata panel again instead of leaving it blank.

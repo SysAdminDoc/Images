@@ -339,11 +339,12 @@ public sealed class ThumbnailCache
     internal static void ToneMapSceneLinear(MagickImage image, string sourcePath, int maxEdge, ToneMapChoice toneMap)
     {
         var extension = Path.GetExtension(sourcePath);
-        if (!ToneMapService.IsSceneLinearExtension(extension))
+        var pngColor = PngColorChunks.ForFile(sourcePath);
+        if (!ToneMapService.IsSceneLinearExtension(extension) && pngColor is not { IsHdr: true })
             return;
 
         var size = new MagickGeometry((uint)Math.Max(1, maxEdge), (uint)Math.Max(1, maxEdge)) { Greater = true };
-        ToneMapService.ApplyIfNeeded(image, extension, toneMap, small => small.Scale(size));
+        ToneMapService.ApplyIfNeeded(image, extension, toneMap, small => small.Scale(size), pngColor);
     }
 
     /// <summary>

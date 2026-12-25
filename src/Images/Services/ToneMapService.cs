@@ -163,9 +163,10 @@ public static class ToneMapService
         {
             // PNG IHDR byte 8 is the sample bit depth. Animation probing has already run before
             // this check, so an ordinary 8-bit PNG keeps the WIC fast path without a second decode.
+            // A PQ or HLG label needs the bundled decoder at any depth, since Windows ignores it.
             return bytes.Length > 24 &&
                    bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47 &&
-                   bytes[24] > 8;
+                   (bytes[24] > 8 || PngColorChunks.Read(bytes) is { IsHdr: true });
         }
 
         if (HeifBitDepth.IsHeifExtension(normalized))
@@ -185,6 +186,8 @@ public static class ToneMapService
     public static bool AllowsWindowsCodecFirst(ReadOnlySpan<byte> header, string extension)
     {
         var normalized = NormalizeExtension(extension);
+        if (normalized.Equals(".png", StringComparison.OrdinalIgnoreCase))
+            return PngColorChunks.Read(header) is not { IsHdr: true };
         if (!CandidateExtensions.Contains(normalized))
             return true;
         return HeifBitDepth.IsHeifExtension(normalized) && HeifBitDepth.Read(header) is <= 8;
@@ -208,14 +211,22 @@ public static class ToneMapService
     /// <summary>
     /// Maps an HDR-class picture the way <paramref name="choice"/> says. <paramref name="shrink"/>,
     /// when given, runs after the whole picture has been measured and before the per-pixel work, so
-    /// a thumbnail gets the full picture's curve without mapping every one of its pixels.
+    /// a thumbnail gets the full picture's curve without mapping every one of its pixels. A PNG whose
+    /// <paramref name="pngColor"/> label says PQ or HLG is turned from signal into light first.
     /// </summary>
     public static bool ApplyIfNeeded(
         IMagickImage<float> image,
         string extension,
         ToneMapChoice choice,
-        Action<IMagickImage<float>>? shrink = null)
+        Action<IMagickImage<float>>? shrink = null,
+        PngColorChunks? pngColor = null)
     {
+        if (pngColor is { Cicp: { IsHdr: true } cicp })
+        {
+            ApplyHdrSignal(image, cicp, pngColor.LightLevels, choice.Operator, shrink);
+            return true;
+        }
+
         if (!IsHdrClass(image, extension))
             return false;
 
@@ -340,6 +351,133 @@ public static class ToneMapService
     }
 
     // After either mapping the pixels are display sRGB, so an EXR's own primaries no longer describe them.
+    /// <summary>SDR white in an HDR signal, in nits, as ITU-R BT.2408 puts it.</summary>
+    internal const double ReferenceWhiteNits = 203;
+
+    /// <summary>The light a PQ signal from 0 to 1 asks for, in nits (SMPTE ST 2084).</summary>
+    internal static double PqToNits(double signal)
+    {
+        const double m1 = 2610.0 / 16384, m2 = 2523.0 / 4096 * 128;
+        const double c1 = 3424.0 / 4096, c2 = 2413.0 / 4096 * 32, c3 = 2392.0 / 4096 * 32;
+        var p = Math.Pow(Math.Clamp(signal, 0, 1), 1 / m2);
+        return 10000 * Math.Pow(Math.Max(p - c1, 0) / (c2 - c3 * p), 1 / m1);
+    }
+
+    /// <summary>The scene light, 0 to 1, an HLG signal from 0 to 1 stands for (BT.2100's inverse OETF).</summary>
+    internal static double HlgToScene(double signal)
+    {
+        const double a = 0.17883277, b = 0.28466892, c = 0.55991073;
+        signal = Math.Clamp(signal, 0, 1);
+        return signal <= 0.5 ? signal * signal / 3 : (Math.Exp((signal - c) / a) + b) / 12;
+    }
+
+    /// <summary>BT.2100's HLG system gamma for a 1,000 nit display, the level HLG is graded for.</summary>
+    private const double HlgPeakNits = 1000, HlgSystemGamma = 1.2;
+
+    /// <summary>
+    /// Maps a PQ or HLG picture to SDR: the signal becomes light, with 203 nits as SDR white, moves to
+    /// Rec.709 primaries and goes through the curve, whose white is the cLLI brightest-pixel level when
+    /// the file gives one and the brightest pixel found when it doesn't. The result is sRGB encoded.
+    /// </summary>
+    private static void ApplyHdrSignal(
+        IMagickImage<float> image,
+        PngCicp cicp,
+        PngLightLevels? lightLevels,
+        ToneMapOperator toneMapOperator,
+        Action<IMagickImage<float>>? shrink)
+    {
+        var primaries = cicp.Chromaticities ?? SceneChromaticities.Rec2020;
+        var toRec709 = SceneChromaticities.Same(primaries, SceneChromaticities.Rec709)
+            ? null
+            : SceneChromaticities.Conversion(primaries, SceneChromaticities.Rec709);
+        // HLG's light depends on the pixel's luminance, weighed by its own primaries.
+        double[] weights = cicp.Primaries switch
+        {
+            1 => [0.2126, 0.7152, 0.0722],
+            12 => [0.2290, 0.6917, 0.0793],
+            _ => [0.2627, 0.6780, 0.0593],
+        };
+
+        double ToLight(double signal) => cicp.IsPq
+            ? PqToNits(signal) / ReferenceWhiteNits
+            : HlgPeakNits * Math.Pow(HlgToScene(signal), HlgSystemGamma) / ReferenceWhiteNits;
+
+        var peak = lightLevels is { MaxCll: > 0 } levels
+            ? levels.MaxCll / ReferenceWhiteNits
+            : ToLight(image.Statistics(Channels.RGB).Composite().Maximum / Quantum.Max);
+        var white = (float)Math.Max(1, peak);
+        shrink?.Invoke(image);
+
+        var width = checked((int)image.Width);
+        var height = checked((int)image.Height);
+        float[] source;
+        int channels, red, green, blue, alpha;
+        using (var pixels = image.GetPixelsUnsafe())
+        {
+            source = pixels.ToArray() ?? throw new InvalidOperationException("The picture has no pixels to map.");
+            channels = checked((int)pixels.Channels);
+            red = ChannelIndex(pixels, PixelChannel.Red);
+            green = ChannelIndex(pixels, PixelChannel.Green);
+            blue = ChannelIndex(pixels, PixelChannel.Blue);
+            alpha = image.HasAlpha ? ChannelIndex(pixels, PixelChannel.Alpha) : -1;
+        }
+
+        if (red < 0)
+            throw new InvalidOperationException("The picture has no colour channel to map.");
+        if (green < 0) green = red;
+        if (blue < 0) blue = red;
+
+        var outputChannels = alpha >= 0 ? 4 : 3;
+        var output = new float[(long)width * height * outputChannels];
+        var scale = 1.0 / Quantum.Max;
+        Parallel.For(0, height, row =>
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var from = ((long)row * width + x) * channels;
+                var to = ((long)row * width + x) * outputChannels;
+                double r = source[from + red] * scale, g = source[from + green] * scale, b = source[from + blue] * scale;
+                if (cicp.IsPq)
+                {
+                    r = ToLight(r);
+                    g = ToLight(g);
+                    b = ToLight(b);
+                }
+                else
+                {
+                    r = HlgToScene(r);
+                    g = HlgToScene(g);
+                    b = HlgToScene(b);
+                    var luminance = weights[0] * r + weights[1] * g + weights[2] * b;
+                    var gain = luminance > 0 ? HlgPeakNits * Math.Pow(luminance, HlgSystemGamma - 1) / ReferenceWhiteNits : 0;
+                    r *= gain;
+                    g *= gain;
+                    b *= gain;
+                }
+
+                if (toRec709 is { } m)
+                    (r, g, b) = (m[0] * r + m[1] * g + m[2] * b, m[3] * r + m[4] * g + m[5] * b, m[6] * r + m[7] * g + m[8] * b);
+                output[to] = SrgbEncode(MapSample((float)r, toneMapOperator, white)) * Quantum.Max;
+                output[to + 1] = SrgbEncode(MapSample((float)g, toneMapOperator, white)) * Quantum.Max;
+                output[to + 2] = SrgbEncode(MapSample((float)b, toneMapOperator, white)) * Quantum.Max;
+                if (alpha >= 0)
+                    output[to + 3] = Math.Clamp(source[from + alpha], 0f, Quantum.Max);
+            }
+        });
+
+        image.ReadPixels(output, new PixelReadSettings(
+            (uint)width,
+            (uint)height,
+            StorageType.Quantum,
+            alpha >= 0 ? PixelMapping.RGBA : PixelMapping.RGB));
+        image.Depth = 8;
+        // The label outranks any ICC profile beside it, and the pixels are sRGB now.
+        image.RemoveProfile("icc");
+    }
+
+    private static float SrgbEncode(float linear)
+        => linear <= 0.0031308f ? linear * 12.92f : 1.055f * MathF.Pow(linear, 1 / 2.4f) - 0.055f;
+
     private static void LabelRec709(IMagickImage<float> image, float[]? chromaticities)
     {
         if (chromaticities is not null)

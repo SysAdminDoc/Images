@@ -5148,6 +5148,36 @@ Details written to:
   <data name="MetadataGenerationPromptWriter" xml:space="preserve">
     <value>[!!!! AI prompt writer !!!!]</value>
   </data>
+  <data name="ColorAnalysisCicp" xml:space="preserve">
+    <value>[!!!!! Color label (cICP) !!!!!]</value>
+  </data>
+  <data name="ColorAnalysisCicpFormat" xml:space="preserve">
+    <value>[!!!!!!! {0} primaries, {1} transfer !!!!!!!]</value>
+  </data>
+  <data name="ColorAnalysisCicpHdrFormat" xml:space="preserve">
+    <value>[!!!!!!!!! {0} primaries, {1} transfer (HDR) !!!!!!!!!]</value>
+  </data>
+  <data name="ColorAnalysisCicpCodeFormat" xml:space="preserve">
+    <value>[!! code {0} !!]</value>
+  </data>
+  <data name="ColorAnalysisCicpLinear" xml:space="preserve">
+    <value>[!! linear !!]</value>
+  </data>
+  <data name="ColorAnalysisMasteringDisplay" xml:space="preserve">
+    <value>[!!!!! Mastering display !!!!!]</value>
+  </data>
+  <data name="ColorAnalysisMasteringDisplayFormat" xml:space="preserve">
+    <value>[!!!! {0} to {1} nits !!!!]</value>
+  </data>
+  <data name="ColorAnalysisLightLevels" xml:space="preserve">
+    <value>[!!! Light levels !!!]</value>
+  </data>
+  <data name="ColorAnalysisLightLevelsFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Brightest pixel {0} nits, brightest frame average {1} nits !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ColorAnalysisCicpWarning" xml:space="preserve">
+    <value>[!!!!!!!!!!!! This PNG names its colors with a cICP label in place of an ICC profile. Images reads the label when it draws the picture. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

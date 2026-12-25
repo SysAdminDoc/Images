@@ -23,6 +23,9 @@ internal static class SceneChromaticities
     /// <summary>Display P3: P3 primaries with a D65 white.</summary>
     public static IReadOnlyList<float> DisplayP3 { get; } = [0.680f, 0.320f, 0.265f, 0.690f, 0.150f, 0.060f, 0.3127f, 0.3290f];
 
+    /// <summary>BT.2020 and BT.2100 primaries with a D65 white: what HDR pictures are mastered in.</summary>
+    public static IReadOnlyList<float> Rec2020 { get; } = [0.708f, 0.292f, 0.170f, 0.797f, 0.131f, 0.046f, 0.3127f, 0.3290f];
+
     // The ICC profile connection space's white, D50, as ICC profiles store it.
     private static readonly double[] IccD50 = [0.9642, 1.0, 0.8249];
 

@@ -51,8 +51,17 @@ public static class ImageColorAnalysisService
             if (stats.HasAlpha)
                 rows.Add(new MetadataFact(Strings.ColorAnalysisAlpha, stats.AlphaText));
 
+            // V140-181: a PNG's cICP label, and the HDR levels beside it, which ImageMagick doesn't read.
+            var pngColor = PngColorChunks.ForFile(path);
+            if (pngColor?.Describe() is { } label)
+                rows.Insert(1, new MetadataFact(Strings.ColorAnalysisCicp, label));
+            if (pngColor?.DescribeMastering() is { } mastering)
+                rows.Add(new MetadataFact(Strings.ColorAnalysisMasteringDisplay, mastering));
+            if (pngColor?.DescribeLightLevels() is { } levels)
+                rows.Add(new MetadataFact(Strings.ColorAnalysisLightLevels, levels));
+
             var warning = profile is null
-                ? Strings.ColorAnalysisNoProfileWarning
+                ? pngColor?.Cicp is null ? Strings.ColorAnalysisNoProfileWarning : Strings.ColorAnalysisCicpWarning
                 : Strings.ColorAnalysisEmbeddedProfileWarning;
 
             return new ImageColorAnalysis(rows, "", warning);

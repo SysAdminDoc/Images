@@ -159,7 +159,7 @@ internal static class ViewDecoder
         using var image = request.Bytes is { } bytes
             ? MagickSafeReader.Read(bytes, request.Extension)
             : MagickSafeReader.Read(RequirePath(request));
-        var toneMapped = ToneMapService.ApplyIfNeeded(image, request.Extension, request.ToneMap);
+        var toneMapped = ToneMapService.ApplyIfNeeded(image, request.Extension, request.ToneMap, pngColor: PngColorOf(request));
         if (request.Mode == ViewDecodeMode.ToneMappedStill && !toneMapped)
             return ViewDecodeResult.None;
 
@@ -321,7 +321,7 @@ internal static class ViewDecoder
         using var image = MagickSafeReader.Read(RequirePath(request));
         var edge = (uint)Math.Clamp(request.MaxEdge, 1, MagickSecurityPolicy.RenderDimensionLimitPixels);
         image.Resize(new MagickGeometry(edge, edge) { Greater = true });
-        var toneMapped = ToneMapService.ApplyIfNeeded(image, request.Extension, request.ToneMap);
+        var toneMapped = ToneMapService.ApplyIfNeeded(image, request.Extension, request.ToneMap, pngColor: PngColorOf(request));
         return new ViewDecodeResult([ToFrame(image)]) { ToneMapped = toneMapped };
     }
 
@@ -355,6 +355,13 @@ internal static class ViewDecoder
         thumb.AutoOrient();
         return new ViewDecodeResult([ToFrame(thumb)]);
     }
+
+    // ImageMagick reads past a PNG's cICP label, so a PQ or HLG one is read here.
+    private static PngColorChunks? PngColorOf(ViewDecodeRequest request)
+        => !request.Extension.Equals(".png", StringComparison.OrdinalIgnoreCase) ? null
+            : request.Bytes is { } bytes ? PngColorChunks.Read(bytes)
+            : request.Path is { } path ? PngColorChunks.ReadFile(path)
+            : null;
 
     private static string? ColorTarget(IMagickImage<float> image, ViewDecodeRequest request)
         => request.ColorManaged

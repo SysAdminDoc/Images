@@ -1681,6 +1681,16 @@ public static class Strings
     public static string C2paShowRegions => Get(nameof(C2paShowRegions));
     public static string C2paRegionOverlayName => Get(nameof(C2paRegionOverlayName));
     public static string MetadataGenerationPromptWriter => Get(nameof(MetadataGenerationPromptWriter));
+    public static string ColorAnalysisCicp => Get(nameof(ColorAnalysisCicp));
+    public static string ColorAnalysisCicpFormat => Get(nameof(ColorAnalysisCicpFormat));
+    public static string ColorAnalysisCicpHdrFormat => Get(nameof(ColorAnalysisCicpHdrFormat));
+    public static string ColorAnalysisCicpCodeFormat => Get(nameof(ColorAnalysisCicpCodeFormat));
+    public static string ColorAnalysisCicpLinear => Get(nameof(ColorAnalysisCicpLinear));
+    public static string ColorAnalysisMasteringDisplay => Get(nameof(ColorAnalysisMasteringDisplay));
+    public static string ColorAnalysisMasteringDisplayFormat => Get(nameof(ColorAnalysisMasteringDisplayFormat));
+    public static string ColorAnalysisLightLevels => Get(nameof(ColorAnalysisLightLevels));
+    public static string ColorAnalysisLightLevelsFormat => Get(nameof(ColorAnalysisLightLevelsFormat));
+    public static string ColorAnalysisCicpWarning => Get(nameof(ColorAnalysisCicpWarning));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

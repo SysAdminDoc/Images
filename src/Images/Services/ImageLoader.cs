@@ -243,6 +243,11 @@ public static class ImageLoader
         string extension,
         WicJpegSecurityStatus? wicSecurityStatus = null)
     {
+        // Neither decoder reads a PNG's cICP label, so a Display P3 or BT.2020 one becomes the
+        // matching ICC profile, which both of them do.
+        if (extension.Equals(".png", StringComparison.OrdinalIgnoreCase))
+            bytes = PngColorChunks.WithIccProfileForCicp(bytes);
+
         // Animation probe first — only for formats that actually support it. If the file is a
         // multi-frame GIF / animated WebP / APNG / AVIF, return the full sequence so the canvas can play it.
         if (ShouldProbeForAnimation(bytes, extension))
