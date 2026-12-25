@@ -569,6 +569,7 @@
                             <Separator />
                             <MenuItem Header="{loc:Loc CommandPalette_StripGps}" Command="{Binding StripLocationCommand}" ToolTip="{Binding InPlaceEditBlockedText}" ToolTipService.ShowOnDisabled="True" />
                             <MenuItem Header="{loc:Loc MainMatchGpxTrack}" Command="{Binding OpenGpxMatchCommand}" />
+                            <MenuItem Header="{loc:Loc MainShiftCaptureTime}" Command="{Binding OpenShiftCaptureTimeCommand}" />
                             <MenuItem Header="{loc:Loc MacroStripMetadata}">
                                 <MenuItem Header="{loc:Loc MainUiDeviceInfoMakeModelSerial}" Command="{Binding StripDeviceInfoCommand}" ToolTip="{Binding InPlaceEditBlockedText}" ToolTipService.ShowOnDisabled="True" />
                                 <MenuItem Header="{loc:Loc MainUiTimestamps}" Command="{Binding StripTimestampsCommand}" ToolTip="{Binding InPlaceEditBlockedText}" ToolTipService.ShowOnDisabled="True" />

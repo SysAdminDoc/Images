@@ -377,6 +377,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OpenRenamePatternCommand = new RelayCommand(OpenRenamePattern, () => !IsOperationBusy && (_nav.Files.Count > 0 || SelectedGalleryPaths?.Invoke().Count > 1));
         OpenScanCommand = new RelayCommand(OpenScan, () => !IsOperationBusy);
         OpenGpxMatchCommand = new RelayCommand(OpenGpxMatch, () => !IsOperationBusy && (_nav.Files.Count > 0 || SelectedGalleryPaths?.Invoke().Count > 1));
+        OpenShiftCaptureTimeCommand = new RelayCommand(OpenShiftCaptureTime, () => !IsOperationBusy && (_nav.Files.Count > 0 || SelectedGalleryPaths?.Invoke().Count > 1));
         OpenTagGraphCommand = new RelayCommand(OpenTagGraph);
         OpenImportInboxCommand = new RelayCommand(OpenImportInbox);
         OpenMacroActionsCommand = new RelayCommand(OpenMacroActions);
@@ -1644,6 +1645,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             new() { Name = Strings.MainRenameFromPattern, Category = advancedTools, Priority = 80, SearchText = "rename batch pattern counter date camera tokens files", Command = OpenRenamePatternCommand },
             new() { Name = Strings.MainFilterPlugins, Category = advancedTools, Priority = 79, SearchText = "8bf photoshop plugin filter nik topaz plug-in", Command = OpenFilterPluginsCommand },
             new() { Name = Strings.MainMatchGpxTrack, Category = advancedTools, Priority = 80, SearchText = "gpx track geotag location gps phone watch logger match time offset", Command = OpenGpxMatchCommand },
+            new() { Name = Strings.MainShiftCaptureTime, Category = advancedTools, Priority = 79, SearchText = "shift capture time date taken camera clock offset hour time zone sync two cameras", Command = OpenShiftCaptureTimeCommand },
             PaletteCommand(CommandIds.TagGraph, OpenTagGraphCommand, priority: 80, category: advancedTools, searchText: "advanced tool tags relationships taxonomy sidecar"),
             PaletteCommand(CommandIds.ImportInbox, OpenImportInboxCommand, priority: 80, category: advancedTools, searchText: "advanced tool import ingest stage sidecar"),
             PaletteCommand(CommandIds.MacroActions, OpenMacroActionsCommand, priority: 80, category: advancedTools, searchText: "advanced tool automation json actions"),
@@ -4705,6 +4707,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand OpenSmartCollectionsCommand { get; }
     public ICommand OpenRenamePatternCommand { get; }
     public ICommand OpenGpxMatchCommand { get; }
+    public ICommand OpenShiftCaptureTimeCommand { get; }
     public ICommand OpenScanCommand { get; }
 
     /// <summary>The photos picked in the gallery, set by the window that owns the gallery.</summary>
@@ -9174,6 +9177,23 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             return;
 
         var window = new Images.GpxMatchWindow(photos, _metadataEditor.ApplyLocationsAsync)
+        {
+            Owner = TryGetApplicationMainWindow()
+        };
+        window.Show();
+    }
+
+    // V140-189: the gallery's picks, or the whole folder, like the GPX match.
+    private void OpenShiftCaptureTime()
+    {
+        var picked = SelectedGalleryPaths?.Invoke() ?? [];
+        var photos = (picked.Count > 1 ? picked : _nav.Files)
+            .Where(path => !SupportedImageFormats.IsArchive(path))
+            .ToList();
+        if (photos.Count == 0)
+            return;
+
+        var window = new Images.ShiftCaptureTimeWindow(photos, _metadataEditor.ShiftCaptureTimesAsync)
         {
             Owner = TryGetApplicationMainWindow()
         };

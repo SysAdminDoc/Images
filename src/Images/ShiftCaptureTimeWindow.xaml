@@ -1,0 +1,98 @@
+<Window x:Class="Images.ShiftCaptureTimeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:Images.Localization"
+        xmlns:a11y="clr-namespace:Images.Services"
+        Title="{loc:Loc ShiftCaptureTimeTitle}"
+        Width="820"
+        Height="600"
+        MinWidth="600"
+        MinHeight="440"
+        WindowStartupLocation="CenterOwner">
+    <Grid Background="{DynamicResource BaseBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Style="{StaticResource ToolWindowHeader}">
+            <StackPanel>
+                <TextBlock Text="{loc:Loc ShiftCaptureTimeTitle}" Style="{StaticResource Text.Title}" />
+                <TextBlock x:Name="SubtitleText"
+                           Style="{StaticResource Text.Caption}"
+                           TextWrapping="Wrap"
+                           Margin="0,3,0,0" />
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="1" Style="{StaticResource ToolWindowWorkspace}">
+            <Grid x:Name="Workspace">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <WrapPanel Grid.Row="0" Margin="0,0,0,10">
+                    <TextBlock Text="{loc:Loc ShiftCaptureTimeBy}"
+                               Style="{StaticResource MetaLabel}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,8,0" />
+                    <TextBox x:Name="ShiftBox"
+                             Width="110"
+                             Text="+1:00"
+                             TextChanged="ShiftBox_TextChanged"
+                             ToolTip="{loc:Loc ShiftCaptureTimeByHint}"
+                             AutomationProperties.Name="{loc:Loc ShiftCaptureTimeBy}"
+                             AutomationProperties.HelpText="{loc:Loc ShiftCaptureTimeByHint}" />
+                    <TextBlock Text="{loc:Loc ShiftCaptureTimeByHint}"
+                               Style="{StaticResource Text.Caption}"
+                               VerticalAlignment="Center"
+                               TextWrapping="Wrap"
+                               Margin="12,0,0,0" />
+                </WrapPanel>
+
+                <ListView x:Name="PreviewList"
+                          Grid.Row="1"
+                          VirtualizingPanel.IsVirtualizing="True"
+                          AutomationProperties.Name="{loc:Loc ShiftCaptureTimeTitle}">
+                    <ListView.View>
+                        <GridView>
+                            <GridViewColumn Header="{loc:Loc ShiftCaptureTimeColumnPhoto}" Width="220" DisplayMemberBinding="{Binding Photo}" />
+                            <GridViewColumn Header="{loc:Loc ShiftCaptureTimeColumnBefore}" Width="180" DisplayMemberBinding="{Binding Before}" />
+                            <GridViewColumn Header="{loc:Loc ShiftCaptureTimeColumnAfter}" Width="180" DisplayMemberBinding="{Binding After}" />
+                            <GridViewColumn Header="{loc:Loc ShiftCaptureTimeColumnNote}" Width="190" DisplayMemberBinding="{Binding Note}" />
+                        </GridView>
+                    </ListView.View>
+                </ListView>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="2" Style="{StaticResource WindowStatusBar}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="ApplyButton"
+                            Style="{StaticResource PrimaryButton}"
+                            IsEnabled="False"
+                            Click="ApplyButton_Click"
+                            AutomationProperties.Name="{loc:Loc ShiftCaptureTimeApply}">
+                        <TextBlock Text="{loc:Loc ShiftCaptureTimeApply}" />
+                    </Button>
+                    <Button Style="{StaticResource ChromeButton}"
+                            Margin="8,0,0,0"
+                            IsCancel="True"
+                            Click="CloseButton_Click"
+                            AutomationProperties.Name="{loc:Loc GpxMatchClose}">
+                        <TextBlock Text="{loc:Loc GpxMatchClose}" />
+                    </Button>
+                </StackPanel>
+                <TextBlock x:Name="StatusText"
+                           Style="{StaticResource Text.Caption}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center"
+                           AutomationProperties.LiveSetting="Polite"
+                           a11y:LiveRegionBehavior.AnnounceChanges="True" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

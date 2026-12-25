@@ -36,6 +36,7 @@ public sealed class MetadataWriteService
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(MetadataWriteService));
 
     private const ushort DateTimeOriginalTag = 0x9003;
+    private const ushort DateTimeDigitizedTag = 0x9004;
     private const ushort OffsetTimeOriginalTag = 0x9011;
 
     // The GPS directory's version, latitude and longitude with their hemispheres, and height.
@@ -139,10 +140,53 @@ public sealed class MetadataWriteService
     }
 
     /// <summary>
+    /// V140-189: gives each planned photo its new capture date and moves the digitized dates it
+    /// already has (EXIF's, and XMP's CreateDate) by the same <paramref name="shift"/>, as one
+    /// Recovery Center group. Skipped rows are left alone.
+    /// </summary>
+    public MetadataBatchResult ShiftCaptureTimes(
+        IEnumerable<CaptureTimeShiftRow> rows,
+        TimeSpan shift,
+        string title,
+        CancellationToken cancellationToken = default)
+    {
+        var batchId = Guid.NewGuid().ToString("N");
+        using var copies = WritebackGuardService.BeginBatch();
+        var changed = new List<string>();
+        var failed = new List<MetadataWriteFailure>();
+        var unchanged = 0;
+        foreach (var row in rows)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (row is not { Status: CaptureTimeShiftStatus.Shifted, After: { } after })
+                continue;
+
+            try
+            {
+                if (Write(row.Path, new Dictionary<MetadataField, string> { [MetadataField.CaptureDate] = after }, title, batchId, shift).Changed)
+                    changed.Add(row.Path);
+                else
+                    unchanged++;
+            }
+            catch (Exception ex) when (IsWriteFailure(ex))
+            {
+                Log.LogWarning(ex, "Could not shift the capture time of {Path}", row.Path);
+                failed.Add(new MetadataWriteFailure(row.Path, ex.Message));
+            }
+        }
+
+        return new MetadataBatchResult(batchId, changed, unchanged, failed) { BackupNote = copies.OverCapNote };
+    }
+
+    /// <summary>
     /// Sets each field to its value, or removes it when the value is empty, and records the change
     /// under <paramref name="batchId"/>. Throws when the file can't be written; it is then unchanged.
     /// </summary>
     public MetadataWriteResult Write(string path, IReadOnlyDictionary<MetadataField, string> changes, string title, string batchId)
+        => Write(path, changes, title, batchId, TimeSpan.Zero);
+
+    /// <param name="dateShift">Also moves the digitized dates the file has by this much; zero leaves them.</param>
+    private MetadataWriteResult Write(string path, IReadOnlyDictionary<MetadataField, string> changes, string title, string batchId, TimeSpan dateShift)
     {
         // A photo deleted or renamed since the edit must not get a sidecar of its own.
         if (!File.Exists(path))
@@ -155,7 +199,7 @@ public sealed class MetadataWriteService
         var detail = Strings.Format(nameof(Strings.MetadataWriteRecoveryDetailFormat), Path.GetFileName(path));
         if (WritesEmbedded(path))
         {
-            if (!WriteEmbedded(path, changes, out var backupPath))
+            if (!WriteEmbedded(path, changes, dateShift, out var backupPath))
                 return new MetadataWriteResult(path, target, Changed: false);
 
             _recoveryCenter.RecordWriteback(path, title, detail, backupPath, batchId);
@@ -165,7 +209,7 @@ public sealed class MetadataWriteService
 
         var exists = File.Exists(target);
         var document = exists ? BoundedXmlReader.Load(target, LoadOptions.PreserveWhitespace) : XmpFieldEditor.CreatePacket(wrapped: false);
-        if (!XmpFieldEditor.Apply(document, changes))
+        if (!(XmpFieldEditor.Apply(document, changes) | XmpFieldEditor.ShiftDigitizedDates(document, dateShift)))
             return new MetadataWriteResult(path, target, Changed: false);
 
         var sidecarBackup = exists ? _backup(target) : null;
@@ -227,7 +271,7 @@ public sealed class MetadataWriteService
         IReadOnlyDictionary<MetadataField, string> existing)
         => values.Where(value => !existing.ContainsKey(value.Key)).ToDictionary(value => value.Key, value => value.Value);
 
-    private bool WriteEmbedded(string path, IReadOnlyDictionary<MetadataField, string> changes, out string? backupPath)
+    private bool WriteEmbedded(string path, IReadOnlyDictionary<MetadataField, string> changes, TimeSpan dateShift, out string? backupPath)
     {
         backupPath = null;
         var folder = Path.GetDirectoryName(path) ?? ".";
@@ -241,8 +285,8 @@ public sealed class MetadataWriteService
                 changed = JpegMetadataSegments.RewriteMetadata(
                     source,
                     destination,
-                    exif => EditExif(exif, changes),
-                    packet => EditPacket(packet, changes),
+                    exif => EditExif(exif, changes, dateShift),
+                    packet => EditPacket(packet, changes, dateShift),
                     block => IptcRecords.Apply(block, changes));
             }
 
@@ -264,9 +308,16 @@ public sealed class MetadataWriteService
     /// The capture date goes in EXIF, where cameras put it and where Images and most viewers read
     /// it. Description, creator and copyright are changed there only when EXIF already has them.
     /// </summary>
-    private static byte[]? EditExif(byte[]? exif, IReadOnlyDictionary<MetadataField, string> changes)
+    private static byte[]? EditExif(byte[]? exif, IReadOnlyDictionary<MetadataField, string> changes, TimeSpan dateShift)
     {
         var edits = new List<(ExifDirectory, ushort, ExifValue?)>();
+        if (dateShift != TimeSpan.Zero &&
+            CaptureDateText.TryParse(ExifDirectoryEditor.Read(exif, ExifDirectory.Details, DateTimeDigitizedTag)?.AsText(), out var digitized) &&
+            CaptureTimeShift.TryAdd(digitized.Local, dateShift, out var moved))
+        {
+            edits.Add((ExifDirectory.Details, DateTimeDigitizedTag, ExifValue.Text((digitized with { Local = moved }).ToExif().DateTime)));
+        }
+
         foreach (var (field, raw) in changes)
         {
             var value = MetadataFields.Normalize(field, raw);
@@ -343,7 +394,7 @@ public sealed class MetadataWriteService
     }
 
     /// <summary>Returns the same packet when nothing changes. A packet that can't be read is never replaced.</summary>
-    private static byte[]? EditPacket(byte[]? packet, IReadOnlyDictionary<MetadataField, string> changes)
+    private static byte[]? EditPacket(byte[]? packet, IReadOnlyDictionary<MetadataField, string> changes, TimeSpan dateShift)
     {
         XDocument document;
         if (packet is null)
@@ -358,7 +409,9 @@ public sealed class MetadataWriteService
             document = BoundedXmlReader.Load(stream);
         }
 
-        return XmpFieldEditor.Apply(document, changes) ? MetadataEditService.SerializeXmp(document) : packet;
+        return XmpFieldEditor.Apply(document, changes) | XmpFieldEditor.ShiftDigitizedDates(document, dateShift)
+            ? MetadataEditService.SerializeXmp(document)
+            : packet;
     }
 
     private static Dictionary<MetadataField, string> ReadSidecar(string path)

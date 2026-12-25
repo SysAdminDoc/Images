@@ -115,6 +115,52 @@ internal static class XmpFieldEditor
         return changed;
     }
 
+    // Where XMP keeps the date a picture was digitized: xmp:CreateDate, and the older EXIF copy.
+    private static readonly XName[] DigitizedDates =
+    [
+        (XNamespace)"http://ns.adobe.com/xap/1.0/" + "CreateDate",
+        MetadataFields.Exif + "DateTimeDigitized"
+    ];
+
+    /// <summary>
+    /// V140-189: moves the digitized dates the packet already has by <paramref name="shift"/>, so they
+    /// stay in step with a shifted capture date. Returns false when there was nothing to move.
+    /// </summary>
+    internal static bool ShiftDigitizedDates(XDocument document, TimeSpan shift)
+    {
+        if (shift == TimeSpan.Zero)
+            return false;
+
+        static string? Moved(string text, TimeSpan shift)
+            => CaptureDateText.TryParse(text, out var date) && CaptureTimeShift.TryAdd(date.Local, shift, out var moved)
+                ? (date with { Local = moved }).ToXmp()
+                : null;
+
+        var changed = false;
+        foreach (var description in Descriptions(document))
+        {
+            foreach (var name in DigitizedDates)
+            {
+                if (description.Attribute(name) is { } attribute && Moved(attribute.Value, shift) is { } text)
+                {
+                    attribute.Value = text;
+                    changed = true;
+                }
+
+                foreach (var element in description.Elements(name).Where(element => !element.HasElements))
+                {
+                    if (Moved(element.Value, shift) is { } value)
+                    {
+                        element.Value = value;
+                        changed = true;
+                    }
+                }
+            }
+        }
+
+        return changed;
+    }
+
     private static IEnumerable<XElement> Descriptions(XDocument document)
         => document.Descendants(Rdf + "RDF").Elements(Rdf + "Description");
 

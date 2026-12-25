@@ -4899,6 +4899,63 @@ Details written to:
   <data name="ProjectorWindowTitleFormat" xml:space="preserve">
     <value>Images on display {0}</value>
   </data>
+  <data name="MainShiftCaptureTime" xml:space="preserve">
+    <value>Shift capture time...</value>
+  </data>
+  <data name="ShiftCaptureTimeTitle" xml:space="preserve">
+    <value>Shift capture time</value>
+  </data>
+  <data name="ShiftCaptureTimeSubtitleFormat" xml:space="preserve">
+    <value>{0} photo{1}. Fix a camera clock that was off, or line up photos from two cameras.</value>
+  </data>
+  <data name="ShiftCaptureTimeBy" xml:space="preserve">
+    <value>Shift by</value>
+  </data>
+  <data name="ShiftCaptureTimeByHint" xml:space="preserve">
+    <value>Hours and minutes, like +1:00 or -0:30. Add days with d, like -2d 3:00.</value>
+  </data>
+  <data name="ShiftCaptureTimeColumnPhoto" xml:space="preserve">
+    <value>Photo</value>
+  </data>
+  <data name="ShiftCaptureTimeColumnBefore" xml:space="preserve">
+    <value>Taken now</value>
+  </data>
+  <data name="ShiftCaptureTimeColumnAfter" xml:space="preserve">
+    <value>After the shift</value>
+  </data>
+  <data name="ShiftCaptureTimeColumnNote" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="ShiftCaptureTimeNoteNoDate" xml:space="preserve">
+    <value>No capture date, skipped</value>
+  </data>
+  <data name="ShiftCaptureTimeNoteOutOfRange" xml:space="preserve">
+    <value>Would land before 1826 or in the future, skipped</value>
+  </data>
+  <data name="ShiftCaptureTimeInvalid" xml:space="preserve">
+    <value>Type a shift like +1:00, -0:30 or +2d.</value>
+  </data>
+  <data name="ShiftCaptureTimeReading" xml:space="preserve">
+    <value>Reading capture dates...</value>
+  </data>
+  <data name="ShiftCaptureTimeReadyFormat" xml:space="preserve">
+    <value>{0} of {1} will move. {2} skipped.</value>
+  </data>
+  <data name="ShiftCaptureTimeWriting" xml:space="preserve">
+    <value>Writing the new times...</value>
+  </data>
+  <data name="ShiftCaptureTimeApply" xml:space="preserve">
+    <value>Shift</value>
+  </data>
+  <data name="MetadataShiftWriteTitle" xml:space="preserve">
+    <value>Shift capture time</value>
+  </data>
+  <data name="MetadataShiftAppliedFormat" xml:space="preserve">
+    <value>Moved the capture time of {0} photo{1}.</value>
+  </data>
+  <data name="MetadataShiftAppliedPartialFormat" xml:space="preserve">
+    <value>Moved the capture time of {0} photo{1}. {2} could not be written: {3}</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

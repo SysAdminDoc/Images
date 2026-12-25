@@ -386,6 +386,47 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
         return changed > 0 || result.Failed.Count == 0;
     }
 
+    /// <summary>V140-189: writes a planned capture time shift as one undoable group.</summary>
+    internal async Task<bool> ShiftCaptureTimesAsync(IReadOnlyList<CaptureTimeShiftRow> rows, TimeSpan shift)
+    {
+        var paths = rows.Where(row => row.Status == CaptureTimeShiftStatus.Shifted).Select(row => row.Path).ToList();
+        if (paths.Count == 0 || IsWriting)
+            return false;
+
+        IsWriting = true;
+        await SaveDetailsAsync();
+        await _gate.WaitAsync();
+        _beforeWrite(paths);
+        MetadataBatchResult result;
+        try
+        {
+            result = await Task.Run(() => _writer.ShiftCaptureTimes(rows, shift, Strings.MetadataShiftWriteTitle));
+        }
+        finally
+        {
+            _gate.Release();
+            IsWriting = false;
+            _afterWrite(paths);
+        }
+
+        var changed = result.Changed.Count;
+        Action? undo = changed == 0 ? null : () => _ = UndoAsync(result.BatchId, result.Changed);
+        if (result.Failed.Count > 0)
+        {
+            var reason = result.Failed[0].Message;
+            _toast(changed == 0
+                ? Strings.Format(nameof(Strings.MetadataWriteFailedFormat), result.Failed.Count, Plural(result.Failed.Count), reason)
+                : WithNote(Strings.Format(nameof(Strings.MetadataShiftAppliedPartialFormat), changed, Plural(changed), result.Failed.Count, reason), result), undo);
+        }
+        else
+        {
+            _toast(WithNote(Strings.Format(nameof(Strings.MetadataShiftAppliedFormat), changed, Plural(changed)), result), undo);
+        }
+
+        await ReloadDetailsOfAsync(paths);
+        return changed > 0 || result.Failed.Count == 0;
+    }
+
     /// <summary>Puts back every file of one write.</summary>
     internal async Task UndoAsync(string batchId, IReadOnlyCollection<string> paths)
     {
