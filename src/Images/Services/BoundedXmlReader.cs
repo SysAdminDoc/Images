@@ -13,6 +13,9 @@ internal static class BoundedXmlReader
     internal const long MaxDocumentBytes = 16L * 1024 * 1024;
     private const long MaxDocumentCharacters = 16L * 1024 * 1024;
 
+    /// <summary>Real XMP nests about 15 levels, and a pantry of ingredients a few dozen.</summary>
+    internal const int MaxDepth = 128;
+
     internal static XDocument Load(string path, LoadOptions options = LoadOptions.None)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -31,15 +34,30 @@ internal static class BoundedXmlReader
         if (stream.Length > MaxDocumentBytes)
             throw new InvalidDataException($"XML document exceeds the {MaxDocumentBytes} byte safety limit.");
 
-        var settings = new XmlReaderSettings
+        // XElement.Value and friends walk children by recursion, and a stack overflow can't be
+        // caught, so the nesting is measured before any tree exists. XMP is small, the second read
+        // costs little.
+        var start = stream.Position;
+        using (var probe = XmlReader.Create(stream, CreateSettings()))
         {
-            CloseInput = false,
-            DtdProcessing = DtdProcessing.Prohibit,
-            XmlResolver = null,
-            MaxCharactersInDocument = MaxDocumentCharacters,
-            MaxCharactersFromEntities = 1
-        };
-        using var reader = XmlReader.Create(stream, settings);
+            while (probe.Read())
+            {
+                if (probe.Depth > MaxDepth)
+                    throw new XmlException($"XML document nests deeper than the {MaxDepth} level safety limit.");
+            }
+        }
+
+        stream.Position = start;
+        using var reader = XmlReader.Create(stream, CreateSettings());
         return XDocument.Load(reader, options);
     }
+
+    private static XmlReaderSettings CreateSettings() => new()
+    {
+        CloseInput = false,
+        DtdProcessing = DtdProcessing.Prohibit,
+        XmlResolver = null,
+        MaxCharactersInDocument = MaxDocumentCharacters,
+        MaxCharactersFromEntities = 1
+    };
 }
