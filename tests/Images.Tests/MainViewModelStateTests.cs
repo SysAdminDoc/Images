@@ -1036,9 +1036,10 @@ public sealed class MainViewModelStateTests
             WallpaperLayout? capturedLayout = null;
             using var viewModel = CreateViewModelWithFastPreview(
                 temp,
-                setWallpaper: (path, layout) =>
+                setWallpaper: (path, layout, shown) =>
                 {
                     Assert.Equal(image, path);
+                    Assert.Null(shown);
                     capturedLayout = layout;
                     return Path.Combine(temp.Path, "wallpaper", "current.png");
                 });
@@ -1046,8 +1047,9 @@ public sealed class MainViewModelStateTests
             viewModel.OpenFile(image);
             viewModel.SetAsWallpaperCommand.Execute("Tile");
 
+            // The copy runs off the UI thread now (V140-223).
+            PumpUntil(() => viewModel.ToastMessage == "Set as tile wallpaper: current.png");
             Assert.Equal(WallpaperLayout.Tile, capturedLayout);
-            Assert.Equal("Set as tile wallpaper: current.png", viewModel.ToastMessage);
         });
     }
 
@@ -1061,13 +1063,13 @@ public sealed class MainViewModelStateTests
             var image = WritePng(temp.Path, "a.png");
             using var viewModel = CreateViewModelWithFastPreview(
                 temp,
-                setWallpaper: (_, _) => throw new InvalidOperationException(sensitiveDetail),
+                setWallpaper: (_, _, _) => throw new InvalidOperationException(sensitiveDetail),
                 createEmailDraft: (_, _) => throw new IOException(sensitiveDetail));
 
             viewModel.OpenFile(image);
             viewModel.SetAsWallpaperCommand.Execute("Fill");
 
-            Assert.Equal("Wallpaper could not be changed", viewModel.ToastMessage);
+            PumpUntil(() => viewModel.ToastMessage == "Wallpaper could not be changed");
             Assert.DoesNotContain(sensitiveDetail, viewModel.ToastMessage, StringComparison.Ordinal);
 
             viewModel.SendToEmailCommand.Execute(null);
@@ -3074,7 +3076,7 @@ public sealed class MainViewModelStateTests
         ClipboardImportService? clipboardImport = null,
         DirectoryNavigator? navigator = null,
         Func<string, string?>? pickFolder = null,
-        Func<string, WallpaperLayout, string>? setWallpaper = null,
+        Func<string, WallpaperLayout, BitmapSource?, string>? setWallpaper = null,
         Action<BitmapSource>? copyImageToClipboard = null,
         Action<BitmapSource, string>? copyImageAndPathToClipboard = null,
         Func<string, bool, EmailDraftResult>? createEmailDraft = null,

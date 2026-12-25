@@ -40,7 +40,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly JpegTranProcessRunner? _jpegTranProcessRunner;
     private readonly Func<string, string?> _pickFolder;
     private readonly Func<string, bool> _folderExists;
-    private readonly Func<string, WallpaperLayout, string> _setWallpaper;
+    private readonly Func<string, WallpaperLayout, BitmapSource?, string> _setWallpaper;
     private readonly Action<BitmapSource> _copyImageToClipboard;
     private readonly Action<BitmapSource, string> _copyImageAndPathToClipboard;
     private readonly Func<string, bool, EmailDraftResult> _createEmailDraft;
@@ -102,7 +102,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         JpegTranRuntimeStatus? jpegTranRuntime = null,
         JpegTranProcessRunner? jpegTranProcessRunner = null,
         Func<string, string?>? pickFolder = null,
-        Func<string, WallpaperLayout, string>? setWallpaper = null,
+        Func<string, WallpaperLayout, BitmapSource?, string>? setWallpaper = null,
         Action<BitmapSource>? copyImageToClipboard = null,
         Action<BitmapSource, string>? copyImageAndPathToClipboard = null,
         Func<string, bool, EmailDraftResult>? createEmailDraft = null,
@@ -326,7 +326,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         CopyImageAndPathCommand = new RelayCommand(CopyCurrentImageAndPath, () => CanUseDisplayImageCommands && HasImage);
         CopyToFolderCommand = new AsyncRelayCommand(p => TransferCurrentImageAsync(ImageFileTransferMode.Copy, p as string), _ => CanUseImageCommands);
         MoveToFolderCommand = new AsyncRelayCommand(p => TransferCurrentImageAsync(ImageFileTransferMode.Move, p as string), _ => CanUseImageCommands);
-        SetAsWallpaperCommand = new RelayCommand(SetAsWallpaper, _ => CanUseImageCommands);
+        SetAsWallpaperCommand = new AsyncRelayCommand(SetAsWallpaperAsync, _ => CanUseImageCommands);
         ReloadCommand = new AsyncRelayCommand(ReloadCurrentAsync, () => CanUseImageCommands);
         PrintCommand = new RelayCommand(PrintCurrent, () => CanUseDisplayImageCommands);
         PrintDefaultCommand = new RelayCommand(PrintCurrentToDefault, () => CanUseDisplayImageCommands);
@@ -8254,17 +8254,24 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     // V15-02 / V30-21: Set current image as the desktop wallpaper. Delegates to
     // WallpaperService which copies to %LOCALAPPDATA%\Images\wallpaper\current.<ext> before
     // calling SystemParametersInfo, so a later rename / move of the source file doesn't break
-    // the desktop. V30-21 adds explicit Windows layout modes.
-    private void SetAsWallpaper(object? parameter)
+    // the desktop. V30-21 adds explicit Windows layout modes. V140-223: a format Windows can't
+    // draw, or a turned or edited picture, goes over as a PNG of what the viewer shows, and the
+    // copy or encode runs off the UI thread.
+    private async Task SetAsWallpaperAsync(object? parameter)
     {
         if (CurrentPath is null) return;
+        var path = CurrentPath;
         var layout = WallpaperService.TryParseLayout(parameter as string, out var parsed)
             ? parsed
             : WallpaperLayout.Fill;
 
         try
         {
-            var dest = _setWallpaper(CurrentPath, layout);
+            var asShown = !WallpaperService.WindowsCanShow(path) ||
+                          _editStack.HasEnabledOperations(path) ||
+                          Math.Abs(Math.IEEERemainder(Rotation, 360)) > 0.5;
+            var shown = asShown ? WallpaperService.Rasterize(CurrentImage, Rotation) : null;
+            var dest = await Task.Run(() => _setWallpaper(path, layout, shown));
             Toast(Strings.Format(nameof(Strings.MainToastWallpaperSetFormat), WallpaperService.DisplayName(layout).ToLowerInvariant(), Path.GetFileName(dest)));
         }
         catch (Exception ex)
