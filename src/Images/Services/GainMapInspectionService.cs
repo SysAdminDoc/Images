@@ -56,23 +56,27 @@ public static partial class GainMapInspectionService
         var isoGainMap = text.Contains(IsoMarker, StringComparison.OrdinalIgnoreCase);
         var hasHdrgm = text.Contains(HdrgmNamespace, StringComparison.OrdinalIgnoreCase);
         var hasMultiPicture = ContainsMultiPictureFormat(bytes);
+        var container = GainMapIsoMetadata.FindInContainer(bytes);
 
-        if (!appleGainMap && !isoGainMap && !hasHdrgm)
+        if (!appleGainMap && !isoGainMap && !hasHdrgm && !container.Found)
             return GainMapInspection.Absent;
 
         var flavor = appleGainMap
             ? GainMapFlavor.AppleGainMap
-            : isoGainMap
+            : isoGainMap || container.Found
                 ? GainMapFlavor.Iso21496
                 : hasMultiPicture
                     ? GainMapFlavor.UltraHdr
                     : GainMapFlavor.GainMapMetadata;
 
+        // The ISO 21496-1 numbers win over Adobe's hdrgm XMP when a file has both, as Android's
+        // Ultra HDR format asks.
+        var iso = container.Range ?? (isoGainMap ? GainMapIsoMetadata.FindInJpeg(bytes) : null);
         var version = ReadFirst(text, VersionPattern());
-        var minBoost = ReadExtreme(text, GainMapMinPattern(), max: false);
-        var maxBoost = ReadExtreme(text, GainMapMaxPattern(), max: true);
-        var capacityMin = ReadExtreme(text, HdrCapacityMinPattern(), max: false);
-        var capacityMax = ReadExtreme(text, HdrCapacityMaxPattern(), max: true);
+        var minBoost = iso?.MinBoostStops ?? ReadExtreme(text, GainMapMinPattern(), max: false);
+        var maxBoost = iso?.MaxBoostStops ?? ReadExtreme(text, GainMapMaxPattern(), max: true);
+        var capacityMin = iso?.HdrCapacityMinStops ?? ReadExtreme(text, HdrCapacityMinPattern(), max: false);
+        var capacityMax = iso?.HdrCapacityMaxStops ?? ReadExtreme(text, HdrCapacityMaxPattern(), max: true);
 
         return new GainMapInspection(
             Present: true,

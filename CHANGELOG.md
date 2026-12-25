@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- AVIF and HEIC photos with an ISO gain map, and JPEG XL photos with one, now show it in the metadata panel, and exporting them warns that the copy won't keep it. The boost range comes from the ISO numbers when a photo has them, for JPEGs too.
 - Ultra HDR photos that store their boost range per color channel (as libultrahdr and Lightroom do) show that range in the metadata panel again instead of leaving it blank.
 - Import Google Takeout in the Import Inbox reads the .json details Google Photos puts beside each photo, even when the export came in several parts. You see the date taken, place, description and people for each photo first, then Import writes them to .xmp sidecars and Undo takes them back out. The photos themselves never change, a value a sidecar already has is kept, details files with no photo are listed, and old scanned prints keep their dates. The catalog now files a photo with no date of its own under its sidecar's date.
 - People tagged in Windows Live Photo Gallery now show up. Face review fills in the name a file already gives a face, and a catalog search for a name finds the photos where Live Photo Gallery, Lightroom, digiKam or face review tagged that person. The photo isn't changed. Photos already in the catalog pick up the names the next time they change or the catalog is rebuilt.
