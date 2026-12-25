@@ -31,7 +31,7 @@ An export action is a program you copied into `%LOCALAPPDATA%\Images\plugins\` y
 
 ### Scripts you turn on
 
-A script action is a C# file (`.csx`) in `%LOCALAPPDATA%\Images\scripts\`, copied in by you or by **Add samples** in Settings, and it stays off until you turn it on there. It runs as a step of a macro, in `Images.ScriptHost.exe`, a separate program that ships with Images. Once on, a script runs in the same AppContainer as export actions: it has no network access, loopback included, and of your files it reaches only the copy of the picture and the pixels Images hands it. Images saves what a script makes as a copy and never over the original, and sends nothing on its behalf. Turning it on records the SHA-256 of the file, and a change to the file turns it off again. See "Script actions" under "Plugin Boundary" in `docs/integration-policy.md`.
+A script action is a C# file (`.csx`) in `%LOCALAPPDATA%\Images\scripts\`, copied in by you or by **Add samples** in Settings, and it stays off until you turn it on there. It runs as a step of a macro or of a Batch processor preset, in `Images.ScriptHost.exe`, a separate program that ships with Images. Once on, a script runs in the same AppContainer as export actions: it has no network access, loopback included, and of your files it reaches only the copy of the picture and the pixels Images hands it. Images saves what a script makes as a copy and never over the original, and sends nothing on its behalf. Turning it on records the SHA-256 of the file, and a change to the file turns it off again. See "Script actions" under "Plugin Boundary" in `docs/integration-policy.md`.
 
 ### Map link beside a photo's coordinates
 

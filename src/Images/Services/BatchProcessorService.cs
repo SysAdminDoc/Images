@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using ImageMagick;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -19,6 +20,7 @@ public static class BatchOperationKinds
     public const string StripMetadata = "strip-metadata";
     public const string RenamePattern = "rename-pattern";
     public const string ExportCopy = "export-copy";
+    public const string Script = "script";
 }
 
 public sealed record BatchOperationStep(
@@ -87,6 +89,13 @@ public sealed class BatchProcessorService
         PropertyNameCaseInsensitive = true,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
+
+    private ScriptActionService? _scripts;
+
+    public BatchProcessorService(ScriptActionService? scripts = null) => _scripts = scripts;
+
+    /// <summary>Runs the C# script steps. Made on first use, since most presets have none.</summary>
+    public ScriptActionService Scripts => _scripts ??= new ScriptActionService(SettingsService.Instance);
 
     public static string SerializePreset(BatchProcessorPreset preset)
         => JsonSerializer.Serialize(NormalizePreset(preset), JsonOptions);
@@ -171,10 +180,11 @@ public sealed class BatchProcessorService
 
         var paths = NormalizeSourcePaths(sourcePaths);
         var results = new List<MacroRunItemResult>(paths.Count);
+        using var scripts = OpenScripts(preset, dryRun);
         for (var index = 0; index < paths.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            results.Add(RunOne(paths[index], index + 1, preset, outputFolder, dryRun, cancellationToken));
+            results.Add(RunOne(paths[index], index + 1, preset, outputFolder, dryRun, cancellationToken, scripts: scripts));
         }
 
         return new BatchRunResult(results);
@@ -204,6 +214,7 @@ public sealed class BatchProcessorService
         var completed = 0;
         var reservedNames = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
         using var semaphore = new SemaphoreSlim(concurrency, concurrency);
+        using var scripts = OpenScripts(preset, dryRun);
 
         var tasks = new Task[paths.Count];
         for (var i = 0; i < paths.Count; i++)
@@ -216,7 +227,7 @@ public sealed class BatchProcessorService
                 await semaphore.WaitAsync(cancellationToken);
                 try
                 {
-                    var result = RunOne(path, index + 1, preset, outputFolder, dryRun, cancellationToken, reservedNames);
+                    var result = RunOne(path, index + 1, preset, outputFolder, dryRun, cancellationToken, reservedNames, scripts);
                     results[index] = result;
                     var done = Interlocked.Increment(ref completed);
                     progress?.Report(new BatchProgressUpdate(
@@ -237,6 +248,13 @@ public sealed class BatchProcessorService
         return new BatchRunResult(CompactResults(results));
     }
 
+    // Each script a preset uses compiles once and runs in one host for the whole batch. A preview
+    // or a dry run opens none, so neither can run a script.
+    private ScriptBatch? OpenScripts(BatchProcessorPreset preset, bool dryRun)
+        => !dryRun && (preset.Operations ?? []).Any(operation => NormalizeKind(operation.Kind) == BatchOperationKinds.Script)
+            ? Scripts.OpenBatch()
+            : null;
+
     private static BatchPreviewItem BuildPreviewItem(
         string sourcePath,
         int sourceIndex,
@@ -256,7 +274,9 @@ public sealed class BatchProcessorService
         var originalHeight = image.Height;
         var messages = new List<string>();
         var outputName = BuildOutputFileName(info.FullName, sourceIndex, preset);
-        ApplyPipelineOperations(image, info.FullName, preset, messages, cancellationToken);
+        // No scripts are handed over, so the picture is never swapped for another here.
+        var previewed = image;
+        ApplyPipelineOperations(ref previewed, info.FullName, preset, messages, cancellationToken, scripts: null);
 
         var request = ExportRequestFromPreset(preset);
         var extension = request.Extension;
@@ -297,7 +317,8 @@ public sealed class BatchProcessorService
         string? outputFolder,
         bool dryRun,
         CancellationToken cancellationToken,
-        ConcurrentDictionary<string, byte>? reservedNames = null)
+        ConcurrentDictionary<string, byte>? reservedNames = null,
+        ScriptBatch? scripts = null)
     {
         var messages = new List<string>();
         var currentPath = sourcePath;
@@ -325,14 +346,32 @@ public sealed class BatchProcessorService
                 return new MacroRunItemResult(sourcePath, outputPath, messages, null);
             }
 
-            using var image = MagickSafeReader.Read(sourcePath);
-            CodecMetadata.Restore(sourcePath, [image]);
-            ApplyPipelineOperations(image, sourcePath, preset, messages, cancellationToken);
-            var format = ImageExportService.TryResolveFormat(request.Extension) ?? MagickFormat.Png;
-            ImageExportService.PrepareForExport(image, format, (uint)request.Quality);
-            ImageExportService.WriteAtomically(outputPath, image);
-            messages.Add($"Wrote {Path.GetFileName(outputPath)}.");
-            return new MacroRunItemResult(sourcePath, outputPath, messages, null);
+            // Not a using: a script step may hand back a new picture in its place.
+            var image = MagickSafeReader.Read(sourcePath);
+            try
+            {
+                CodecMetadata.Restore(sourcePath, [image]);
+                var scriptName = ApplyPipelineOperations(ref image, sourcePath, preset, messages, cancellationToken, scripts);
+                if (scriptName is not null)
+                {
+                    // The name reserved above stays taken, which only costs a later file a number.
+                    outputPath = ResolveUniqueDestination(
+                        ResolveOutputFolder(sourcePath, outputFolder),
+                        SanitizeFileNameStem(scriptName) + request.Extension,
+                        reservedNames);
+                    currentPath = outputPath;
+                }
+
+                var format = ImageExportService.TryResolveFormat(request.Extension) ?? MagickFormat.Png;
+                ImageExportService.PrepareForExport(image, format, (uint)request.Quality);
+                ImageExportService.WriteAtomically(outputPath, image);
+                messages.Add($"Wrote {Path.GetFileName(outputPath)}.");
+                return new MacroRunItemResult(sourcePath, outputPath, messages, null);
+            }
+            finally
+            {
+                image.Dispose();
+            }
         }
         catch (OperationCanceledException)
         {
@@ -354,13 +393,19 @@ public sealed class BatchProcessorService
             .ToList();
     }
 
-    private static void ApplyPipelineOperations(
-        MagickImage image,
+    /// <summary>
+    /// Runs the preset's steps on the picture in order. A script step that changes the pixels
+    /// replaces <paramref name="image"/>. Returns the name a script gave the copy, if one did.
+    /// </summary>
+    private static string? ApplyPipelineOperations(
+        ref MagickImage image,
         string sourcePath,
         BatchProcessorPreset preset,
         List<string> messages,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        ScriptBatch? scripts)
     {
+        string? scriptName = null;
         foreach (var operation in preset.Operations ?? [])
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -391,6 +436,13 @@ public sealed class BatchProcessorService
                         ? $"No {MetadataEditService.CategoryLabel(categories)} metadata to strip"
                         : $"Strip {result.RemovedCount} {MetadataEditService.CategoryLabel(categories)} field{Plural(result.RemovedCount)}");
                     break;
+                case BatchOperationKinds.Script:
+                    var script = GetParameter(operation.Parameters, "script", "");
+                    if (scripts is null)
+                        messages.Add(Strings.Format(nameof(Strings.MacroScriptWouldRunFormat), script, Path.GetFileName(sourcePath)));
+                    else
+                        scriptName = RunScript(ref image, sourcePath, script, scripts, messages, cancellationToken) ?? scriptName;
+                    break;
                 case BatchOperationKinds.RenamePattern:
                 case BatchOperationKinds.ExportCopy:
                     messages.Add(DescribeOperation(operation));
@@ -399,6 +451,54 @@ public sealed class BatchProcessorService
                     Log.LogDebug("Skipping unsupported batch operation {Kind} for {Path}", operation.Kind, sourcePath);
                     break;
             }
+        }
+
+        return scriptName;
+    }
+
+    private static string? RunScript(
+        ref MagickImage image,
+        string sourcePath,
+        string script,
+        ScriptBatch scripts,
+        List<string> messages,
+        CancellationToken cancellationToken)
+    {
+        ScriptRunResult run;
+        // A batch keeps one host per script, and pictures here are worked on several at a time.
+        lock (scripts)
+            run = scripts.Run(script, sourcePath, image, cancellationToken);
+
+        using (run)
+        {
+            foreach (var line in run.Log)
+                messages.Add(Strings.Format(nameof(Strings.MacroScriptLogFormat), script, line));
+
+            var fileName = Path.GetFileName(sourcePath);
+            var changed = run.TakePixels();
+            if (changed is not null)
+            {
+                image.Dispose();
+                image = changed;
+                messages.Add(Strings.Format(nameof(Strings.MacroScriptUpdatedFormat), script, fileName));
+            }
+
+            string? newName = null;
+            if (run.NewName is { } given)
+            {
+                // The preset decides the format, so an extension the script kept is dropped.
+                var extension = Path.GetExtension(sourcePath);
+                newName = extension.Length > 0 && given.Length > extension.Length && given.EndsWith(extension, StringComparison.OrdinalIgnoreCase)
+                    ? given[..^extension.Length]
+                    : given;
+                if (newName.Length > 200)
+                    newName = newName[..200];
+                messages.Add(Strings.Format(nameof(Strings.MacroScriptRenamedFormat), script, newName));
+            }
+
+            if (changed is null && newName is null && run.Log.Count == 0)
+                messages.Add(Strings.Format(nameof(Strings.MacroScriptNoChangeFormat), script, fileName));
+            return newName;
         }
     }
 
@@ -485,6 +585,7 @@ public sealed class BatchProcessorService
             BatchOperationKinds.FlipVertical or
             BatchOperationKinds.StripMetadata or
             BatchOperationKinds.RenamePattern or
+            BatchOperationKinds.Script or
             BatchOperationKinds.ExportCopy))
         {
             return null;
@@ -517,6 +618,9 @@ public sealed class BatchProcessorService
 
         if (kind == BatchOperationKinds.StripMetadata)
             parameters["categories"] = GetParameter(parameters, "categories", "all").Trim();
+
+        if (kind == BatchOperationKinds.Script)
+            parameters["script"] = GetParameter(parameters, "script", "").Trim();
 
         if (kind == BatchOperationKinds.RenamePattern)
             parameters["pattern"] = string.IsNullOrWhiteSpace(GetParameter(parameters, "pattern", "")) ? "{name}" : GetParameter(parameters, "pattern", "{name}");
@@ -627,6 +731,7 @@ public sealed class BatchProcessorService
             BatchOperationKinds.StripMetadata => $"Strip {GetParameter(operation.Parameters, "categories", "all")} metadata",
             BatchOperationKinds.RenamePattern => $"Rename pattern {GetParameter(operation.Parameters, "pattern", "{name}")}",
             BatchOperationKinds.ExportCopy => $"Export {GetParameter(operation.Parameters, "extension", ".png").TrimStart('.').ToUpperInvariant()} q{GetParameter(operation.Parameters, "quality", "92")}",
+            BatchOperationKinds.Script => $"Run script {GetParameter(operation.Parameters, "script", "")}",
             _ => operation.Kind
         };
 

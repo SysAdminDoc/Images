@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- The Batch processor can run a C# script as a step. Pick "C# script" in the operation list and name a script you've turned on in Settings. It gets the picture as the steps above it left it and hands its result to the steps below, with the same time and memory limits and the same offline sandbox as in a macro. Preview and dry runs never run it.
 - A fax TIFF that stores different resolutions across and down keeps one shape at every zoom. It used to change proportions as zoom crossed fit, and the loupe and overlays sat off the picture past fit.
 - A very large picture shown from zoom tiles takes the mouse over the whole picture. On a wide panorama the wheel and drag used to work only in a square in the middle, which also swallowed clicks above and below the picture.
 - Pictures that open through ImageMagick or Ghostscript (PSD, HEIC, PDF pages, animated GIFs and the rest that Windows can't decode itself) are now read by the same low-integrity helper as thumbnails, not inside the viewer. If a damaged file crashes the decoder or makes it hang, that one picture shows an error and Images keeps running. Opening a 24 MP photo takes the same time as before.

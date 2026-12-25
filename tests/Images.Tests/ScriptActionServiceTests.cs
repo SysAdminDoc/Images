@@ -101,6 +101,70 @@ public sealed class ScriptActionServiceTests
     }
 
     [Fact]
+    public void BatchProcessor_RunsAScriptOnThePictureTheEarlierStepsLeft_AndThePreviewRunsNone()
+    {
+        using var lab = ScriptLab.Create();
+        var source = lab.WritePicture("photo.png", 4, 3);
+        lab.AddSample("invert.csx", enable: true);
+        var hosts = new List<int>();
+        var service = lab.Service();
+        service.HostStarted += hosts.Add;
+        var batch = new BatchProcessorService(service);
+        var preset = new BatchProcessorPreset("Mirror and invert", ".png", 92, 0, 0,
+        [
+            Step(BatchOperationKinds.FlipHorizontal),
+            new BatchOperationStep(BatchOperationKinds.Script, new Dictionary<string, string> { ["script"] = "invert.csx" }),
+            Step(BatchOperationKinds.FlipVertical),
+        ]);
+
+        var preview = batch.BuildPreview([source], preset, lab.Output);
+        var rehearsal = batch.Run([source], preset, lab.Output, dryRun: true);
+
+        Assert.Contains("Would run invert.csx on photo.png.", Assert.Single(preview.Items).StatusText, StringComparison.Ordinal);
+        Assert.True(Assert.Single(rehearsal.Items).Success, rehearsal.Items[0].Error);
+        Assert.Empty(hosts);
+
+        var run = batch.Run([source], preset, lab.Output, dryRun: false);
+
+        var item = Assert.Single(run.Items);
+        Assert.True(item.Success, item.Error);
+        Assert.Single(hosts);
+        // Mirrored, inverted, then turned over: a script that read the file again would lose the mirror.
+        using var expected = new MagickImage(source);
+        expected.Flop();
+        expected.Negate(Channels.RGB);
+        expected.Flip();
+        using var expectedPixels = expected.GetPixels();
+        Assert.Equal(expectedPixels.ToByteArray(PixelMapping.RGB), PixelsOf(item.FinalPath));
+    }
+
+    [Fact]
+    public async Task BatchProcessor_WithSeveralWorkers_StillStopsAScriptAtTheTimeLimit()
+    {
+        using var lab = ScriptLab.Create();
+        var pictures = Enumerable.Range(1, 3).Select(index => lab.WritePicture($"photo{index}.png", 4, 4)).ToList();
+        lab.AddScript("spin.csx", "while (true) { }\n", enable: true);
+        var hosts = new List<int>();
+        var service = lab.Service(itemDeadline: TimeSpan.FromSeconds(2));
+        service.HostStarted += hosts.Add;
+        var preset = new BatchProcessorPreset("Spin", ".png", 92, 0, 0,
+            [new BatchOperationStep(BatchOperationKinds.Script, new Dictionary<string, string> { ["script"] = "spin.csx" })]);
+        var clock = Stopwatch.StartNew();
+
+        var run = await new BatchProcessorService(service).RunAsync(pictures, preset, lab.Output, dryRun: false, maxConcurrency: 3);
+
+        Assert.InRange(clock.Elapsed, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(60));
+        Assert.Equal(3, run.FailedCount);
+        // One picture ran into the limit. The script isn't started again for the other two.
+        Assert.Single(run.Items, item => item.Error!.StartsWith("spin.csx took longer than 2 s", StringComparison.Ordinal));
+        Assert.Equal(2, run.Items.Count(item => item.Error!.StartsWith("Skipped", StringComparison.Ordinal)));
+        AssertEnded(Assert.Single(hosts));
+        Assert.False(Directory.Exists(lab.Output) && Directory.EnumerateFiles(lab.Output).Any());
+    }
+
+    private static BatchOperationStep Step(string kind) => new(kind, new Dictionary<string, string>());
+
+    [Fact]
     public void AScriptThatAllocatesWithoutBound_IsStoppedAtTheMemoryLimit()
     {
         using var lab = ScriptLab.Create();

@@ -25,6 +25,7 @@ public partial class BatchProcessorWindow : Window
         new(BatchOperationKinds.FlipVertical, "Flip vertical", null, null, null, null),
         new(BatchOperationKinds.StripMetadata, "Strip metadata", "Categories", "all", null, null),
         new(BatchOperationKinds.RenamePattern, "Rename pattern", "Pattern", "{name}-{index}", null, null),
+        new(BatchOperationKinds.Script, Strings.MacroScript, Strings.MacroScriptLabel, "", null, null),
         new(BatchOperationKinds.ExportCopy, "Export copy", "Extension", ".jpg", "Quality", "88")
     ];
     private string? _outputFolder;
@@ -369,8 +370,24 @@ public partial class BatchProcessorWindow : Window
         if (OperationKindCombo.SelectedItem is not BatchOperationOption option)
             return;
 
+        if (option.Kind == BatchOperationKinds.Script && ScriptProblem(OperationParamOneBox.Text.Trim()) is { } problem)
+        {
+            SetStatus(problem, BatchProcessorStatus.Warning);
+            return;
+        }
+
         _operationRows.Add(new BatchOperationRow(CreateOperation(option)));
         PreviewSummaryText.Text = Strings.BatchSettingsChanged;
+    }
+
+    // A script step can name only a script that is turned on in Settings, the same as in a macro.
+    private string? ScriptProblem(string name)
+    {
+        if (name.Length == 0)
+            return Strings.ScriptRunNoScript;
+        return _batch.Scripts.EnabledScripts().Contains(name, StringComparer.OrdinalIgnoreCase)
+            ? null
+            : Strings.Format(nameof(Strings.ScriptRunNotEnabledFormat), name);
     }
 
     private void MoveOperationUpButton_Click(object sender, RoutedEventArgs e)
@@ -532,6 +549,9 @@ public partial class BatchProcessorWindow : Window
             case BatchOperationKinds.RenamePattern:
                 parameters["pattern"] = string.IsNullOrWhiteSpace(OperationParamOneBox.Text) ? "{name}-{index}" : OperationParamOneBox.Text.Trim();
                 break;
+            case BatchOperationKinds.Script:
+                parameters["script"] = OperationParamOneBox.Text.Trim();
+                break;
             case BatchOperationKinds.ExportCopy:
                 parameters["extension"] = string.IsNullOrWhiteSpace(OperationParamOneBox.Text) ? ".jpg" : OperationParamOneBox.Text.Trim();
                 parameters["quality"] = string.IsNullOrWhiteSpace(OperationParamTwoBox.Text) ? "88" : OperationParamTwoBox.Text.Trim();
@@ -556,7 +576,12 @@ public partial class BatchProcessorWindow : Window
         OperationParamOneLabel.Visibility = hasOne ? Visibility.Visible : Visibility.Collapsed;
         OperationParamOneBox.Visibility = hasOne ? Visibility.Visible : Visibility.Collapsed;
         OperationParamOneLabel.Text = option.ParameterOneLabel ?? "";
-        OperationParamOneBox.Text = option.ParameterOneDefault ?? "";
+        // A script step starts on the first script that is turned on, and the tip lists the rest.
+        var enabledScripts = option.Kind == BatchOperationKinds.Script ? _batch.Scripts.EnabledScripts() : [];
+        OperationParamOneBox.Text = option.Kind == BatchOperationKinds.Script
+            ? enabledScripts.FirstOrDefault() ?? ""
+            : option.ParameterOneDefault ?? "";
+        OperationParamOneBox.ToolTip = enabledScripts.Count > 0 ? string.Join(Environment.NewLine, enabledScripts) : null;
 
         OperationParamTwoLabel.Visibility = hasTwo ? Visibility.Visible : Visibility.Collapsed;
         OperationParamTwoBox.Visibility = hasTwo ? Visibility.Visible : Visibility.Collapsed;
@@ -639,6 +664,7 @@ public partial class BatchProcessorWindow : Window
             BatchOperationKinds.FlipVertical => "Flip vertical",
             BatchOperationKinds.StripMetadata => "Strip metadata",
             BatchOperationKinds.RenamePattern => "Rename pattern",
+            BatchOperationKinds.Script => Strings.MacroScript,
             BatchOperationKinds.ExportCopy => "Export copy",
             _ => Step.Kind
         };

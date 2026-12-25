@@ -18,9 +18,17 @@ public sealed class ScriptActionException(string message) : InvalidOperationExce
 /// <summary>What a script did to one picture. <see cref="Pixels"/> is set only when it changed them.</summary>
 public sealed class ScriptRunResult(MagickImage? pixels, string? newName, IReadOnlyList<string> log) : IDisposable
 {
-    public MagickImage? Pixels { get; } = pixels;
+    public MagickImage? Pixels { get; private set; } = pixels;
     public string? NewName { get; } = newName;
     public IReadOnlyList<string> Log { get; } = log;
+
+    /// <summary>Hands the changed pixels to the caller, who disposes them from then on.</summary>
+    public MagickImage? TakePixels()
+    {
+        var taken = Pixels;
+        Pixels = null;
+        return taken;
+    }
 
     public void Dispose() => Pixels?.Dispose();
 }
@@ -344,6 +352,27 @@ public sealed class ScriptBatch : IDisposable
     public ScriptRunResult Run(string name, string path, CancellationToken cancellationToken = default)
     {
         var script = Load(name, cancellationToken);
+        using var image = MagickSafeReader.Read(path);
+        CodecMetadata.Restore(path, [image]);
+        return RunOn(script, path, image, cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs <paramref name="name"/> on a picture already in memory, as the steps before it left it,
+    /// turned upright. <paramref name="path"/> is the file it came from. The picture is not changed.
+    /// </summary>
+    public ScriptRunResult Run(string name, string path, MagickImage picture, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(picture);
+        var script = Load(name, cancellationToken);
+        using var image = (MagickImage)picture.Clone();
+        return RunOn(script, path, image, cancellationToken);
+    }
+
+    // Turns the picture upright and may change its colour space, so callers pass one they own.
+    private ScriptRunResult RunOn(LoadedScript script, string path, MagickImage image, CancellationToken cancellationToken)
+    {
+        var name = script.Name;
         var host = script.Host ?? Compile(script, cancellationToken);
         var folder = Path.Combine(RunFolder(), (++_items).ToString(CultureInfo.InvariantCulture));
         Directory.CreateDirectory(folder);
@@ -351,8 +380,6 @@ public sealed class ScriptBatch : IDisposable
         {
             var copyPath = Path.Combine(folder, Path.GetFileName(path));
             File.Copy(path, copyPath);
-            using var image = MagickSafeReader.Read(path);
-            CodecMetadata.Restore(path, [image]);
             image.AutoOrient();
             var converted = !IsRgbOrGray(image.ColorSpace);
             if (converted)
