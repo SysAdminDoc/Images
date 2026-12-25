@@ -547,6 +547,20 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool ExcludeFromCapture
+    {
+        get => _settings.GetBool(Keys.ExcludeFromCapture, false);
+        set
+        {
+            _settings.SetBool(Keys.ExcludeFromCapture, value);
+            WindowCaptureGuard.SetEnabled(value);
+            Raise(nameof(ExcludeFromCapture));
+            SetStatus(
+                value ? Strings.SettingsCaptureGuardOnStatus : Strings.SettingsCaptureGuardOffStatus,
+                SettingsStatusToneKind.Success);
+        }
+    }
+
     public bool ReduceMotion
     {
         get => _settings.GetBool(Keys.AccessibilityReduceMotion, false);

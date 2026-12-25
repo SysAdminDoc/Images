@@ -4473,6 +4473,18 @@ Details written to:
   <data name="WholeSlideSakuraHeldFormat" xml:space="preserve">
     <value>'{0}' is a Sakura slide. OpenSlide reads those through SQLite, and the OpenSlide pack staged here carries a SQLite older than {1}, which fixed flaws a crafted slide could reach. It opens once a newer OpenSlide pack is staged.</value>
   </data>
+  <data name="SettingsCaptureGuardTitle" xml:space="preserve">
+    <value>Keep Images out of screenshots and Recall</value>
+  </data>
+  <data name="SettingsCaptureGuardDescription" xml:space="preserve">
+    <value>Windows leaves every Images window out of Recall snapshots, screen sharing and screenshots, your own included. Some screen readers and magnifiers may not see the window either. Off unless you turn it on.</value>
+  </data>
+  <data name="SettingsCaptureGuardOnStatus" xml:space="preserve">
+    <value>Images windows are now left out of screenshots, screen sharing and Recall.</value>
+  </data>
+  <data name="SettingsCaptureGuardOffStatus" xml:space="preserve">
+    <value>Images windows show in screenshots and screen sharing again.</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

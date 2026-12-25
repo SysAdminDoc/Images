@@ -86,6 +86,10 @@ When Explorer thumbnails are turned on, Explorer hands the thumbnail handler eac
 
 The confirmed privacy reset clears every registry entry marked for reset. It preserves settings, imported models, plugins, scripts, smart collections, keyword sets, metadata templates, tag aliases and parent tags, wallpaper, email drafts, writeback backups, and quarantined originals. Original image files outside app data are not removed by this action.
 
+## Keeping windows out of screenshots and Recall
+
+Settings > Advanced has a switch, **Keep Images out of screenshots and Recall**, that's off unless you turn it on. With it on, every Images window asks Windows to leave it out of captures (`WDA_EXCLUDEFROMCAPTURE`, the flag Microsoft documents for keeping a window out of Recall). The window then shows blank in Recall snapshots, screen sharing and screenshots, the ones you take yourself included, and some screen readers and magnifiers may not see it either. Turning it off makes the windows capturable again at once. Windows older than Windows 10 version 2004 doesn't support the flag, and there the windows stay capturable.
+
 ## Uninstalling
 
 Uninstalling removes the program and its **Open with** entries. It leaves `%LOCALAPPDATA%\Images\` where it is, because that folder can hold the only copy of files that duplicate cleanup quarantined, your unsent email drafts and the backups made before a metadata writeback. Once you've checked `quarantine\`, `email-drafts\` and `writeback-backups\` for anything you want to keep, you can delete the folder yourself. The portable build uses the same folder.

@@ -227,6 +227,7 @@ public partial class App : Application
         }
 
         ThemeService.Initialize(this, SettingsService.Instance);
+        WindowCaptureGuard.Initialize(SettingsService.Instance.GetBool(Keys.ExcludeFromCapture, false));
 
         var window = new MainWindow();
         var uiaBackground = IsUiaBackgroundLaunch(e.Args);

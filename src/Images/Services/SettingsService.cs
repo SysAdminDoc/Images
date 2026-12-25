@@ -653,6 +653,7 @@ public static class Keys
     /// <summary>Whether a JPEG crop or turn that needs edge trimming goes the lossless way. Off: re-encode.</summary>
     public const string LosslessJpegTrimPreferred = "viewer.jpeg.lossless-trim-preferred";
     public const string AccessibilityReduceMotion = "accessibility.reduce-motion";
+    public const string ExcludeFromCapture = "privacy.exclude-from-capture";
     // Legacy: read once and moved into ThemeMode by ThemeService.MigrateHighContrastPreference.
     public const string AccessibilityHighContrast = "accessibility.high-contrast";
     public const string RecentTransferFolders = "viewer.transfer.recent-folders";
