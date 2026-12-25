@@ -593,7 +593,8 @@
                                 </MenuItem.ItemContainerStyle>
                             </MenuItem>
                             <Separator />
-                            <MenuItem Header="{loc:Loc MainUiSetAsDesktopWallpaper}">
+                            <MenuItem Header="{loc:Loc MainUiSetAsDesktopWallpaper}"
+                                      SubmenuOpened="WallpaperMenu_SubmenuOpened">
                                 <MenuItem Header="{loc:Loc MainUiFill}"
                                           Command="{Binding SetAsWallpaperCommand}"
                                           CommandParameter="Fill" />

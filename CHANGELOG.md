@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- With more than one monitor, Set as desktop wallpaper can fill a single display and leave the others as they are. The existing layouts still change every monitor.
 - Set as wallpaper uses the picture as you see it. RAW, PSD, SVG and other files Windows can't draw, plus turned or edited pictures, are handed over as a PNG instead of a copy that could leave the desktop black. It also no longer holds up the window while it works.
 - The window opens again on the monitor it was closed on, instead of always the main one. If that monitor has been unplugged, it opens fully visible on the main monitor.
 - Typing a filter, clearing it or changing the sort in a gallery of tens of thousands of photos no longer stalls the window.

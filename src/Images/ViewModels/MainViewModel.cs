@@ -327,6 +327,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         CopyToFolderCommand = new AsyncRelayCommand(p => TransferCurrentImageAsync(ImageFileTransferMode.Copy, p as string), _ => CanUseImageCommands);
         MoveToFolderCommand = new AsyncRelayCommand(p => TransferCurrentImageAsync(ImageFileTransferMode.Move, p as string), _ => CanUseImageCommands);
         SetAsWallpaperCommand = new AsyncRelayCommand(SetAsWallpaperAsync, _ => CanUseImageCommands);
+        SetWallpaperOnMonitorCommand = new AsyncRelayCommand(SetWallpaperOnMonitorAsync, _ => CanUseImageCommands);
         ReloadCommand = new AsyncRelayCommand(ReloadCurrentAsync, () => CanUseImageCommands);
         PrintCommand = new RelayCommand(PrintCurrent, () => CanUseDisplayImageCommands);
         PrintDefaultCommand = new RelayCommand(PrintCurrentToDefault, () => CanUseDisplayImageCommands);
@@ -4586,6 +4587,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand CopyToFolderCommand { get; }
     public ICommand MoveToFolderCommand { get; }
     public ICommand SetAsWallpaperCommand { get; }
+
+    /// <summary>Takes a <see cref="WallpaperMonitor"/>; the menu lists them when there's more than one.</summary>
+    public ICommand SetWallpaperOnMonitorCommand { get; }
+
+    internal Func<string, WallpaperMonitor, BitmapSource?, WallpaperSetResult> SetWallpaperOnMonitor { get; init; } = WallpaperService.SetOnMonitor;
     public ICommand ReloadCommand { get; }
     public ICommand PrintCommand { get; }
     public ICommand PrintDefaultCommand { get; }
@@ -8267,16 +8273,40 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         try
         {
-            var asShown = !WallpaperService.WindowsCanShow(path) ||
-                          _editStack.HasEnabledOperations(path) ||
-                          Math.Abs(Math.IEEERemainder(Rotation, 360)) > 0.5;
-            var shown = asShown ? WallpaperService.Rasterize(CurrentImage, Rotation) : null;
+            var shown = ShownForWallpaper(path);
             var dest = await Task.Run(() => _setWallpaper(path, layout, shown));
             Toast(Strings.Format(nameof(Strings.MainToastWallpaperSetFormat), WallpaperService.DisplayName(layout).ToLowerInvariant(), Path.GetFileName(dest)));
         }
         catch (Exception ex)
         {
             ReportOperationFailure(ex, "Set desktop wallpaper", Strings.MainToastWallpaperFailed);
+        }
+    }
+
+    private BitmapSource? ShownForWallpaper(string path)
+    {
+        var asShown = !WallpaperService.WindowsCanShow(path) ||
+                      _editStack.HasEnabledOperations(path) ||
+                      Math.Abs(Math.IEEERemainder(Rotation, 360)) > 0.5;
+        return asShown ? WallpaperService.Rasterize(CurrentImage, Rotation) : null;
+    }
+
+    private async Task SetWallpaperOnMonitorAsync(object? parameter)
+    {
+        if (CurrentPath is null || parameter is not WallpaperMonitor monitor) return;
+        var path = CurrentPath;
+
+        try
+        {
+            var shown = ShownForWallpaper(path);
+            var result = await Task.Run(() => SetWallpaperOnMonitor(path, monitor, shown));
+            Toast(result.FellBack
+                ? Strings.MainToastWallpaperMonitorFellBack
+                : Strings.Format(nameof(Strings.MainToastWallpaperMonitorSetFormat), monitor.Number, Path.GetFileName(path)));
+        }
+        catch (Exception ex)
+        {
+            ReportOperationFailure(ex, "Set desktop wallpaper on one monitor", Strings.MainToastWallpaperFailed);
         }
     }
 

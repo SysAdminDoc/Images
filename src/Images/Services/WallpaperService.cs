@@ -1,11 +1,19 @@
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 
 namespace Images.Services;
+
+/// <summary>A monitor Windows can give its own wallpaper; <paramref name="Number"/> counts from the left.</summary>
+public sealed record WallpaperMonitor(string Id, int Number);
+
+/// <param name="FellBack">The one-monitor call failed and the picture went on every monitor.</param>
+public sealed record WallpaperSetResult(string Path, bool FellBack);
 
 public enum WallpaperLayout
 {
@@ -87,9 +95,154 @@ public static class WallpaperService
 
         applyLayout(layout);
         applyWallpaper(stableTarget);
-        DeleteOtherSlots(wallpaperDir, stableTarget);
+        // Every monitor shows this one now, so the per-monitor copies go too.
+        DeleteOtherSlots(wallpaperDir, stableTarget, "current.*");
+        DeleteOtherSlots(wallpaperDir, stableTarget, "current-monitor-*");
 
         return stableTarget;
+    }
+
+    /// <summary>
+    /// The monitors Windows can give their own wallpaper, left to right (V140-188). Empty when the
+    /// interface isn't there; a monitor that was unplugged is left out.
+    /// </summary>
+    public static IReadOnlyList<WallpaperMonitor> GetMonitors()
+    {
+        try
+        {
+            var desktop = (IDesktopWallpaper)new DesktopWallpaperClass();
+            try
+            {
+                var found = new List<(string Id, int Left)>();
+                var count = desktop.GetMonitorDevicePathCount();
+                for (uint i = 0; i < count; i++)
+                {
+                    try
+                    {
+                        var id = desktop.GetMonitorDevicePathAt(i);
+                        var rect = desktop.GetMonitorRECT(id);
+                        if (!string.IsNullOrEmpty(id) && rect.Right > rect.Left && rect.Bottom > rect.Top)
+                            found.Add((id, rect.Left));
+                    }
+                    catch (COMException)
+                    {
+                        // Not attached right now.
+                    }
+                }
+
+                return found
+                    .OrderBy(monitor => monitor.Left)
+                    .Select((monitor, index) => new WallpaperMonitor(monitor.Id, index + 1))
+                    .ToArray();
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(desktop);
+            }
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// Sets the picture on one monitor only (V140-188), with its own stored copy so the other
+    /// monitors keep theirs. If Windows refuses the one-monitor call, the picture goes on every
+    /// monitor the old way and the result says so.
+    /// </summary>
+    public static WallpaperSetResult SetOnMonitor(string imagePath, WallpaperMonitor monitor, BitmapSource? shown = null)
+        => SetOnMonitorCore(
+            imagePath,
+            monitor,
+            () => AppStorage.TryGetAppDirectory("wallpaper"),
+            ApplyToMonitor,
+            path =>
+            {
+                ApplyLayout(WallpaperLayout.Fill);
+                ApplyWallpaper(path);
+            },
+            shown);
+
+    internal static WallpaperSetResult SetOnMonitorCore(
+        string imagePath,
+        WallpaperMonitor monitor,
+        Func<string?> getWallpaperDirectory,
+        Action<string, string> applyToMonitor,
+        Action<string> applyToAll,
+        BitmapSource? shown = null)
+    {
+        var sourcePath = Path.GetFullPath(imagePath);
+        if (!File.Exists(sourcePath))
+            throw new FileNotFoundException("Image file not found.", sourcePath);
+
+        var wallpaperDir = getWallpaperDirectory()
+            ?? throw new InvalidOperationException("Could not create a stable wallpaper folder.");
+        var slot = MonitorSlot(monitor.Id);
+        var stableTarget = Path.Combine(wallpaperDir, slot + (shown is null ? Path.GetExtension(sourcePath) : ".png"));
+        if (shown is null)
+            CopyAtomically(sourcePath, stableTarget);
+        else
+            WriteAtomically(stableTarget, stream => EncodePng(shown, stream));
+
+        try
+        {
+            applyToMonitor(monitor.Id, stableTarget);
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException or UnauthorizedAccessException or ArgumentException)
+        {
+            applyToAll(stableTarget);
+            return new WallpaperSetResult(stableTarget, FellBack: true);
+        }
+
+        DeleteOtherSlots(wallpaperDir, stableTarget, slot + ".*");
+        return new WallpaperSetResult(stableTarget, FellBack: false);
+    }
+
+    // A monitor's id is a device path; its hash makes a short, safe file name that stays the same.
+    internal static string MonitorSlot(string monitorId)
+        => "current-monitor-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(monitorId.ToUpperInvariant())))[..12].ToLowerInvariant();
+
+    private static void ApplyToMonitor(string monitorId, string path)
+    {
+        var desktop = (IDesktopWallpaper)new DesktopWallpaperClass();
+        try
+        {
+            desktop.SetWallpaper(monitorId, path);
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(desktop);
+        }
+    }
+
+    [ComImport, Guid("C2CF3110-460E-4fc1-B9D0-8A1C0C9CC4BD")]
+    private class DesktopWallpaperClass;
+
+    // Method order is the vtable order in ShObjIdl_core.h; the members after the last one used are left out.
+    [ComImport, Guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IDesktopWallpaper
+    {
+        void SetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string? monitorId, [MarshalAs(UnmanagedType.LPWStr)] string wallpaper);
+
+        [return: MarshalAs(UnmanagedType.LPWStr)]
+        string GetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string? monitorId);
+
+        [return: MarshalAs(UnmanagedType.LPWStr)]
+        string GetMonitorDevicePathAt(uint monitorIndex);
+
+        uint GetMonitorDevicePathCount();
+
+        WallpaperRect GetMonitorRECT([MarshalAs(UnmanagedType.LPWStr)] string monitorId);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WallpaperRect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
     }
 
     /// <summary>
@@ -135,11 +288,11 @@ public static class WallpaperService
         encoder.Save(stream);
     }
 
-    private static void DeleteOtherSlots(string wallpaperDir, string kept)
+    private static void DeleteOtherSlots(string wallpaperDir, string kept, string pattern)
     {
         try
         {
-            foreach (var old in Directory.EnumerateFiles(wallpaperDir, "current.*"))
+            foreach (var old in Directory.EnumerateFiles(wallpaperDir, pattern))
             {
                 if (!string.Equals(old, kept, StringComparison.OrdinalIgnoreCase))
                     File.Delete(old);

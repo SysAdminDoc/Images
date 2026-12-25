@@ -4509,6 +4509,15 @@ Details written to:
   <data name="SettingsKeepModifiedDateOffStatus" xml:space="preserve">
     <value>Saved files get today's date as their modified date.</value>
   </data>
+  <data name="MainUiWallpaperOnDisplayFormat" xml:space="preserve">
+    <value>Fill display {0} only</value>
+  </data>
+  <data name="MainToastWallpaperMonitorSetFormat" xml:space="preserve">
+    <value>Set as wallpaper on display {0}: {1}</value>
+  </data>
+  <data name="MainToastWallpaperMonitorFellBack" xml:space="preserve">
+    <value>Windows wouldn't change one display on its own, so the picture is on every display</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

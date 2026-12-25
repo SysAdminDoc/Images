@@ -863,6 +863,35 @@ public partial class MainWindow : Window
         }
     }
 
+    // V140-188: with more than one monitor, the wallpaper menu also offers each one on its own.
+    // Built when the menu opens, so a monitor plugged in since is listed.
+    private const string WallpaperMonitorItemTag = "wallpaper-monitor";
+
+    private void WallpaperMenu_SubmenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem menu || !ReferenceEquals(e.OriginalSource, menu))
+            return;
+
+        foreach (var stale in menu.Items.OfType<Control>().Where(item => Equals(item.Tag, WallpaperMonitorItemTag)).ToList())
+            menu.Items.Remove(stale);
+
+        var monitors = WallpaperService.GetMonitors();
+        if (monitors.Count < 2)
+            return;
+
+        menu.Items.Add(new Separator { Tag = WallpaperMonitorItemTag });
+        foreach (var monitor in monitors)
+        {
+            menu.Items.Add(new MenuItem
+            {
+                Tag = WallpaperMonitorItemTag,
+                Header = string.Format(System.Globalization.CultureInfo.CurrentCulture, Localization.Strings.MainUiWallpaperOnDisplayFormat, monitor.Number),
+                Command = Vm.SetWallpaperOnMonitorCommand,
+                CommandParameter = monitor
+            });
+        }
+    }
+
     /// <summary>
     /// Test-only launch posture for UI Automation: fixed-size, far offscreen, absent from the
     /// taskbar, and created with WS_EX_NOACTIVATE. It must be applied before Show().

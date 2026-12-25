@@ -87,4 +87,39 @@ public sealed class WallpaperServiceTests
         Assert.Equal(File.ReadAllBytes(jpeg), File.ReadAllBytes(copied));
         Assert.False(File.Exists(stable));
     }
+
+    [Fact]
+    public void OneMonitor_GetsItsOwnCopy_LeavesTheOthersAlone_AndFallsBackToEveryMonitorWhenRefused()
+    {
+        using var temp = TestDirectory.Create();
+        var wallpaperFolder = Path.Combine(temp.Path, "wallpaper");
+        var photo = Path.Combine(temp.Path, "photo.jpg");
+        File.WriteAllBytes(photo, [0xFF, 0xD8, 0xFF, 0xE0, 9]);
+        var allMonitors = WallpaperService.SetFromFileCore(photo, WallpaperLayout.Fill, () => wallpaperFolder, _ => { }, _ => { });
+        var left = new WallpaperMonitor(@"\\?\DISPLAY#DEL40F3#5&1&UID4353#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}", 1);
+        var right = new WallpaperMonitor(@"\\?\DISPLAY#GSM5B7F#5&1&UID4357#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}", 2);
+        var applied = new List<(string Monitor, string Path)>();
+        var toAll = new List<string>();
+
+        var onLeft = WallpaperService.SetOnMonitorCore(photo, left, () => wallpaperFolder, (id, path) => applied.Add((id, path)), toAll.Add);
+        var onRight = WallpaperService.SetOnMonitorCore(photo, right, () => wallpaperFolder, (id, path) => applied.Add((id, path)), toAll.Add);
+
+        Assert.False(onLeft.FellBack);
+        Assert.NotEqual(onLeft.Path, onRight.Path);
+        Assert.Equal([(left.Id, onLeft.Path), (right.Id, onRight.Path)], applied);
+        Assert.True(File.Exists(onLeft.Path) && File.Exists(onRight.Path) && File.Exists(allMonitors));
+        Assert.Empty(toAll);
+
+        var refused = WallpaperService.SetOnMonitorCore(
+            photo, left, () => wallpaperFolder,
+            (_, _) => throw new System.Runtime.InteropServices.COMException("refused"), toAll.Add);
+        Assert.True(refused.FellBack);
+        Assert.Equal([refused.Path], toAll);
+
+        // The real interface, read only: every attached monitor, numbered from the left.
+        var monitors = WallpaperService.GetMonitors();
+        Assert.NotEmpty(monitors);
+        Assert.Equal(Enumerable.Range(1, monitors.Count), monitors.Select(monitor => monitor.Number));
+        Assert.All(monitors, monitor => Assert.StartsWith(@"\\?\", monitor.Id, StringComparison.Ordinal));
+    }
 }
