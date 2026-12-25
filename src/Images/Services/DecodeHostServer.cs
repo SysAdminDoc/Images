@@ -68,7 +68,7 @@ public static class DecodeHostServer
                 return Shrink(preview, request.MaxSize);
         }
 
-        using var frames = MagickSafeReader.ReadCollection(request.Path, ThumbnailCache.ThumbnailReadSettings(request.Frame, request.MaxSize));
+        using var frames = MagickSafeReader.ReadCollection(request.Path, ThumbnailCache.ThumbnailReadSettings(request.Path, request.Frame, request.MaxSize));
         if (frames.Count == 0)
             throw new InvalidOperationException("No frame was decoded.");
 

@@ -300,7 +300,7 @@ public sealed class ThumbnailCache
         if (RawEmbeddedPreview.TryRead(sourcePath, thumbSize) is { } preview)
             return preview;
 
-        using var frames = MagickSafeReader.ReadCollection(sourcePath, ThumbnailReadSettings(0, thumbSize));
+        using var frames = MagickSafeReader.ReadCollection(sourcePath, ThumbnailReadSettings(sourcePath, 0, thumbSize));
         if (frames.Count == 0)
             throw new InvalidOperationException("No thumbnail frame was decoded.");
 
@@ -311,9 +311,10 @@ public sealed class ThumbnailCache
     /// How a thumbnail reads its frame, here and in the decode host. A JPEG is decoded at a reduced
     /// scale (libjpeg's DCT scaling) no smaller than twice <paramref name="maxEdge"/>, which the final
     /// resize then shrinks; other coders ignore the hint. It cut thumbnail CPU time by more than half
-    /// in the benchmark in docs/perf.md.
+    /// in the benchmark in docs/perf.md. A JPEG smaller than the hint on either side gets no hint:
+    /// ImageMagick's scale then works out to zero, and libjpeg decodes it at twice its size instead.
     /// </summary>
-    internal static MagickReadSettings ThumbnailReadSettings(int frame, int maxEdge)
+    internal static MagickReadSettings ThumbnailReadSettings(string path, int frame, int maxEdge)
     {
         var settings = new MagickReadSettings
         {
@@ -322,8 +323,31 @@ public sealed class ThumbnailCache
             BackgroundColor = MagickColors.White
         };
         var hint = 2L * Math.Max(1, maxEdge);
-        settings.SetDefine(MagickFormat.Jpeg, "size", $"{hint}x{hint}");
+        if (IsJpegAtLeast(path, hint))
+            settings.SetDefine(MagickFormat.Jpeg, "size", $"{hint}x{hint}");
         return settings;
+    }
+
+    private static bool IsJpegAtLeast(string path, long edge)
+    {
+        try
+        {
+            Span<byte> head = stackalloc byte[3];
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                if (stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false) < head.Length ||
+                    head[0] != 0xFF || head[1] != 0xD8 || head[2] != 0xFF)
+                    return false;
+            }
+
+            using var header = MagickSafeReader.Ping(path);
+            return header.Width >= edge && header.Height >= edge;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or MagickException)
+        {
+            // The read that follows reports the problem; it just goes without the hint.
+            return false;
+        }
     }
 
     /// <summary>

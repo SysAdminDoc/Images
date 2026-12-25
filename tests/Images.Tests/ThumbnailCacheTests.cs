@@ -31,9 +31,9 @@ public sealed class ThumbnailCacheTests
             source.Write(pngPath, MagickFormat.Png);
         }
 
-        using var hinted = MagickSafeReader.ReadCollection(jpegPath, ThumbnailCache.ThumbnailReadSettings(0, 256));
+        using var hinted = MagickSafeReader.ReadCollection(jpegPath, ThumbnailCache.ThumbnailReadSettings(jpegPath, 0, 256));
         using var full = MagickSafeReader.ReadCollection(jpegPath, new MagickReadSettings { FrameIndex = 0, FrameCount = 1 });
-        using var png = MagickSafeReader.ReadCollection(pngPath, ThumbnailCache.ThumbnailReadSettings(0, 256));
+        using var png = MagickSafeReader.ReadCollection(pngPath, ThumbnailCache.ThumbnailReadSettings(pngPath, 0, 256));
 
         // libjpeg scales by eighths and never below the 512 px asked for.
         Assert.InRange(hinted[0].Width, 512u, 2000u);
