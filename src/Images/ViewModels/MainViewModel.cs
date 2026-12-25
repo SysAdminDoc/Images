@@ -284,6 +284,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OpenAdjustmentsCommand = new RelayCommand(OpenAdjustments, () => CanUseAdjustments);
         OpenEffectsCommand = new RelayCommand(OpenEffects, () => CanUseEffects);
         OpenFilterPluginsCommand = new RelayCommand(OpenFilterPlugins, () => CanUseEffects);
+        OpenGmicFiltersCommand = new RelayCommand(OpenGmicFilters, () => CanUseEffects);
         AutoEnhanceCommand = new RelayCommand(ApplyAutoEnhance, () => CanUseAutoEnhance);
         OpenAnnotationsCommand = new RelayCommand(OpenAnnotations, () => CanUseAnnotations);
         OpenPerspectiveCommand = new RelayCommand(OpenPerspective, () => CanUsePerspective);
@@ -1650,6 +1651,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             new() { Name = Strings.CommandPalette_SmartCollections, Category = advancedTools, Priority = 80, SearchText = "saved search rules rating tag folder filter", Command = OpenSmartCollectionsCommand },
             new() { Name = Strings.MainRenameFromPattern, Category = advancedTools, Priority = 80, SearchText = "rename batch pattern counter date camera tokens files", Command = OpenRenamePatternCommand },
             new() { Name = Strings.MainFilterPlugins, Category = advancedTools, Priority = 79, SearchText = "8bf photoshop plugin filter nik topaz plug-in", Command = OpenFilterPluginsCommand },
+            new() { Name = Strings.MainGmicFilters, Category = advancedTools, Priority = 79, SearchText = "gmic g'mic filter denoise smooth local contrast sharpen painting cartoon pencil sketch glow old photo", Command = OpenGmicFiltersCommand },
             new() { Name = Strings.MainMatchGpxTrack, Category = advancedTools, Priority = 80, SearchText = "gpx track geotag location gps phone watch logger match time offset", Command = OpenGpxMatchCommand },
             new() { Name = Strings.MainShiftCaptureTime, Category = advancedTools, Priority = 79, SearchText = "shift capture time date taken camera clock offset hour time zone sync two cameras", Command = OpenShiftCaptureTimeCommand },
             PaletteCommand(CommandIds.TagGraph, OpenTagGraphCommand, priority: 80, category: advancedTools, searchText: "advanced tool tags relationships taxonomy sidecar"),
@@ -4710,6 +4712,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand OpenAdjustmentsCommand { get; }
     public ICommand OpenEffectsCommand { get; }
     public ICommand OpenFilterPluginsCommand { get; }
+    public ICommand OpenGmicFiltersCommand { get; }
     public ICommand AutoEnhanceCommand { get; }
     public ICommand OpenAnnotationsCommand { get; }
     public ICommand OpenPerspectiveCommand { get; }
@@ -7946,6 +7949,24 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             Owner = TryGetApplicationMainWindow()
         };
+        window.Show();
+    }
+
+    // V70-02: G'MIC filters run through the gmic.exe the user picked; the result is kept and added as a "filter" step.
+    private void OpenGmicFilters()
+    {
+        if (!CanUseEffects || CurrentPath is null)
+            return;
+
+        var imagePath = CurrentPath;
+        var session = new GmicFilterSession(imagePath, _editStack, () => SettingsService.Instance.GetString(Keys.GmicPath), FilterPluginService.ResultFolder);
+        session.Applied += () => ShowEdits(imagePath);
+        session.WarmUp(session.Closing);
+        var window = new Images.GmicFiltersWindow(session.PreviewAsync, session.ApplyAsync)
+        {
+            Owner = TryGetApplicationMainWindow()
+        };
+        window.Closed += (_, _) => session.Dispose();
         window.Show();
     }
 

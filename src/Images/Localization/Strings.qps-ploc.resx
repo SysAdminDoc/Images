@@ -5514,6 +5514,150 @@ Details written to:
   <data name="ExportPreviewBestOfNoScore" xml:space="preserve">
     <value>[!! none !!]</value>
   </data>
+  <data name="MainGmicFilters" xml:space="preserve">
+    <value>[!!!! G'MIC filters... !!!!]</value>
+  </data>
+  <data name="GmicWindowTitle" xml:space="preserve">
+    <value>[!!!! G'MIC filters !!!!]</value>
+  </data>
+  <data name="GmicHeading" xml:space="preserve">
+    <value>[!!!! G'MIC filters !!!!]</value>
+  </data>
+  <data name="GmicSubtitle" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Filters from G'MIC run on the picture with its edits, in their own process with no network. The result goes on the picture's edit stack, so you can turn it off later. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="GmicProgram" xml:space="preserve">
+    <value>[!! Program !!]</value>
+  </data>
+  <data name="GmicChooseProgram" xml:space="preserve">
+    <value>[!!!! Choose gmic.exe !!!!]</value>
+  </data>
+  <data name="GmicChooseProgramTitle" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Choose gmic.exe from the G'MIC command-line folder !!!!!!!!!!!!]</value>
+  </data>
+  <data name="GmicFilterList" xml:space="preserve">
+    <value>[!! Filters !!]</value>
+  </data>
+  <data name="GmicParameters" xml:space="preserve">
+    <value>[!!!! Filter settings !!!!]</value>
+  </data>
+  <data name="GmicPreviewLabel" xml:space="preserve">
+    <value>[!! Preview !!]</value>
+  </data>
+  <data name="GmicNoSettings" xml:space="preserve">
+    <value>[!!!!!!! This filter has no settings. !!!!!!!]</value>
+  </data>
+  <data name="GmicApply" xml:space="preserve">
+    <value>[!! Apply !!]</value>
+  </data>
+  <data name="GmicCancel" xml:space="preserve">
+    <value>[!! Cancel !!]</value>
+  </data>
+  <data name="GmicNoProgram" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Choose gmic.exe to use these filters. Download the command-line version (gmic_4.1.1_cli_win64.zip) from gmic.eu, unzip it anywhere and pick the gmic.exe inside. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="GmicNotGmic" xml:space="preserve">
+    <value>[!!!!!!!!!!!! That program didn't answer as G'MIC. Pick gmic.exe from the G'MIC command-line download. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="GmicChecking" xml:space="preserve">
+    <value>[!!!!! Checking gmic.exe... !!!!!]</value>
+  </data>
+  <data name="GmicVersionFormat" xml:space="preserve">
+    <value>[!!! G'MIC {0} !!!]</value>
+  </data>
+  <data name="GmicVersionUntestedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! G'MIC {0}. These filters were checked with {1}, so some may not run. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="GmicPreviewing" xml:space="preserve">
+    <value>[!!!!! Making a preview... !!!!!]</value>
+  </data>
+  <data name="GmicPreviewReadyFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} on a smaller copy. Apply runs it on the full picture. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="GmicPreviewFailedFormat" xml:space="preserve">
+    <value>[!!!!!!! The preview didn't work. {0} !!!!!!!]</value>
+  </data>
+  <data name="GmicRunningFormat" xml:space="preserve">
+    <value>[!!!!!!!!! Applying {0} to the full picture... !!!!!!!!!]</value>
+  </data>
+  <data name="GmicAppliedFormat" xml:space="preserve">
+    <value>[!!!!!!!! {0} is on the edit stack now. !!!!!!!!]</value>
+  </data>
+  <data name="GmicFailedFormat" xml:space="preserve">
+    <value>[!!!!! {0} didn't work. {1} !!!!!]</value>
+  </data>
+  <data name="GmicTimedOut" xml:space="preserve">
+    <value>[!!!!!!!!! G'MIC took too long and was stopped. !!!!!!!!!]</value>
+  </data>
+  <data name="GmicCanceled" xml:space="preserve">
+    <value>[!! Stopped. !!]</value>
+  </data>
+  <data name="GmicStepLabelFormat" xml:space="preserve">
+    <value>[!!! G'MIC: {0} !!!]</value>
+  </data>
+  <data name="GmicFolderTooBigFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} holds too many files to copy. Pick the gmic.exe from the unzipped G'MIC command-line folder. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="GmicFilterDenoise" xml:space="preserve">
+    <value>[!! Denoise !!]</value>
+  </data>
+  <data name="GmicFilterSmooth" xml:space="preserve">
+    <value>[!!!!! Smooth, keep edges !!!!!]</value>
+  </data>
+  <data name="GmicFilterLocalContrast" xml:space="preserve">
+    <value>[!!!! Local contrast !!!!]</value>
+  </data>
+  <data name="GmicFilterSharpen" xml:space="preserve">
+    <value>[!! Sharpen !!]</value>
+  </data>
+  <data name="GmicFilterPainting" xml:space="preserve">
+    <value>[!! Painting !!]</value>
+  </data>
+  <data name="GmicFilterCartoon" xml:space="preserve">
+    <value>[!! Cartoon !!]</value>
+  </data>
+  <data name="GmicFilterPencil" xml:space="preserve">
+    <value>[!!!! Pencil sketch !!!!]</value>
+  </data>
+  <data name="GmicFilterGlow" xml:space="preserve">
+    <value>[!!! Soft glow !!!]</value>
+  </data>
+  <data name="GmicFilterOldPhoto" xml:space="preserve">
+    <value>[!!! Old photo !!!]</value>
+  </data>
+  <data name="GmicCategoryRepair" xml:space="preserve">
+    <value>[!! Repair !!]</value>
+  </data>
+  <data name="GmicCategoryDetail" xml:space="preserve">
+    <value>[!! Detail !!]</value>
+  </data>
+  <data name="GmicCategoryArtistic" xml:space="preserve">
+    <value>[!! Artistic !!]</value>
+  </data>
+  <data name="GmicCategoryLight" xml:space="preserve">
+    <value>[!!!! Light and tone !!!!]</value>
+  </data>
+  <data name="GmicParameterRadius" xml:space="preserve">
+    <value>[!! Radius !!]</value>
+  </data>
+  <data name="GmicParameterStrength" xml:space="preserve">
+    <value>[!! Strength !!]</value>
+  </data>
+  <data name="GmicParameterAmount" xml:space="preserve">
+    <value>[!! Amount !!]</value>
+  </data>
+  <data name="GmicParameterBrushSize" xml:space="preserve">
+    <value>[!!! Brush size !!!]</value>
+  </data>
+  <data name="GmicParameterSmoothness" xml:space="preserve">
+    <value>[!!! Smoothness !!!]</value>
+  </data>
+  <data name="GmicParameterColors" xml:space="preserve">
+    <value>[!! Colors !!]</value>
+  </data>
+  <data name="GmicParameterStrokeSize" xml:space="preserve">
+    <value>[!!! Stroke size !!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

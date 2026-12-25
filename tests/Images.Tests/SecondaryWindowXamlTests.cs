@@ -36,6 +36,7 @@ public sealed class SecondaryWindowXamlTests
             ["FileHealthScanWindow.xaml"] = ["StatusText"],
             ["FaceReviewWindow.xaml"] = ["StatusValueText"],
             ["FilterPluginsWindow.xaml"] = ["StatusText"],
+            ["GmicFiltersWindow.xaml"] = ["StatusText"],
             ["GpxMatchWindow.xaml"] = ["StatusText"],
             ["ImportInboxWindow.xaml"] = ["StatusText"],
             ["LightTableWindow.xaml"] = ["StatusText"],
@@ -461,6 +462,21 @@ public sealed class SecondaryWindowXamlTests
                 Strings.FilterPluginsList,
                 Strings.FilterPluginsApply,
                 Strings.FilterPluginsCancel
+            ]),
+        new(
+            Strings.GmicWindowTitle,
+            static () => new Images.GmicFiltersWindow(
+                static (_, _, _) => Task.FromResult(new Images.GmicPreview(null, new Images.Services.GmicRunResult(Images.Services.GmicRunStatus.NotSet))),
+                static (_, _, _) => Task.FromResult(new Images.Services.GmicRunResult(Images.Services.GmicRunStatus.NotSet)),
+                static (_, _) => Task.FromResult<string?>(null)),
+            [
+                Strings.GmicProgram,
+                Strings.GmicChooseProgram,
+                Strings.GmicFilterList,
+                Strings.GmicParameters,
+                Strings.GmicPreviewLabel,
+                Strings.GmicApply,
+                Strings.GmicCancel
             ]),
         new(
             Strings.ScanWindowTitle,
