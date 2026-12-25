@@ -24,6 +24,27 @@ public sealed class GpxMatchServiceTests
 
     private static DateTimeOffset Utc(int hour, int minute) => new(2026, 6, 1, hour, minute, 0, TimeSpan.Zero);
 
+    [Theory]
+    [InlineData("""<trkpt lat="45.1" lon="-122.1"><ele>150</ele></trkpt>""")]
+    [InlineData("""<trkpt lat="north" lon="-122.1"><time>2026-06-01T10:01:00Z</time></trkpt>""")]
+    [InlineData("""<trkpt lat="45.1" lon="-122.1"/>""")]
+    public void ReadPoints_ABadPoint_CostsOnlyItself(string bad)
+    {
+        var gpx = $"""
+            <gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>
+            <trkpt lat="45.0" lon="-122.0"><time>2026-06-01T10:00:00Z</time></trkpt>
+            {bad}
+            <trkpt lat="45.2" lon="-122.2"><time>2026-06-01T10:02:00Z</time></trkpt>
+            <trkpt lat="45.3" lon="-122.3"><time>2026-06-01T10:03:00Z</time></trkpt>
+            <trkpt lat="45.4" lon="-122.4"><time>2026-06-01T10:04:00Z</time></trkpt>
+            </trkseg></trk></gpx>
+            """;
+
+        var points = GpxMatchService.ReadPoints(new MemoryStream(Encoding.UTF8.GetBytes(gpx)));
+
+        Assert.Equal([45.0, 45.2, 45.3, 45.4], points.Select(point => point.Latitude));
+    }
+
     [Fact]
     public void Match_InterpolatesInsideTheTrackAndListsTheRest()
     {

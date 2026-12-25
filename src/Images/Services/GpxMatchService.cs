@@ -114,12 +114,11 @@ public static class GpxMatchService
 
     private static GpxPoint? ReadPoint(XmlReader reader)
     {
+        // No Skip here: it would leave the reader on the next point, which the caller's Read then
+        // steps past. The caller passes over this point's children, since none is a trkpt.
         if (!TryDegrees(reader.GetAttribute("lat"), 90, out var latitude) ||
             !TryDegrees(reader.GetAttribute("lon"), 180, out var longitude))
-        {
-            reader.Skip();
             return null;
-        }
 
         DateTimeOffset? time = null;
         double? elevation = null;
