@@ -67,6 +67,17 @@ public static class TileService
 {
     public const int DefaultTileSize = 256;
     public const int DefaultOverlap = 1;
+    private static volatile bool _streamTiffs;
+
+    /// <summary>
+    /// "Build huge TIFF tiles a band at a time" (off by default): a TIFF that needs a pyramid is read
+    /// band by band with Windows' decoder instead of decoded whole, when Windows can read it.
+    /// </summary>
+    public static bool StreamTiffs
+    {
+        get => _streamTiffs;
+        set => _streamTiffs = value;
+    }
     public const long LargeImageThresholdBytes = 256 * 1024 * 1024;
     public const int LargeImageThresholdPixels = 50_000_000;
     public const long DefaultCapBytes = 1024L * 1024 * 1024; // 1 GB
@@ -217,6 +228,15 @@ public static class TileService
             try
             {
                 CodecRuntime.Configure();
+                if (StreamTiffs && Path.GetExtension(sourcePath).ToLowerInvariant() is ".tif" or ".tiff" &&
+                    StreamedTiffPyramid.TryBuild(sourcePath, cacheDir, tileSize, overlap, pageIndex, cancellationToken) is { } streamed)
+                {
+                    WritePyramidInfo(infoPath, streamed);
+                    TouchCacheDirectory(cacheDir);
+                    Task.Run(EvictIfOverCap);
+                    return streamed;
+                }
+
                 using var source = MagickSafeReader.Read(
                     sourcePath,
                     new MagickReadSettings { FrameIndex = (uint)Math.Max(0, pageIndex), FrameCount = 1 });

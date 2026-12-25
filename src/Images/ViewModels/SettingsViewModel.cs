@@ -789,6 +789,18 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool StreamTiffPyramids
+    {
+        get => _settings.GetBool(Keys.StreamTiffPyramids, false);
+        set
+        {
+            _settings.SetBool(Keys.StreamTiffPyramids, value);
+            // Takes effect on the next huge TIFF opened; pyramids already built are kept.
+            TileService.StreamTiffs = value;
+            Raise(nameof(StreamTiffPyramids));
+        }
+    }
+
     public bool OpenImageIoSidecar
     {
         get => _settings.GetBool(Keys.OiioSidecar, false);
@@ -1084,6 +1096,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Raise(nameof(ArchiveContinuousMode));
         WholeSlideService.Enabled = _settings.GetBool(Keys.WholeSlideImages, false);
         Raise(nameof(WholeSlideImages));
+        TileService.StreamTiffs = _settings.GetBool(Keys.StreamTiffPyramids, false);
+        Raise(nameof(StreamTiffPyramids));
         ApplyBioFormats();
         OiioToolRuntime.Enabled = _settings.GetBool(Keys.OiioSidecar, false);
         Raise(nameof(OpenImageIoSidecar));

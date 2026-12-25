@@ -4173,6 +4173,12 @@ Details written to:
   <data name="WholeSlideThumbnailImage" xml:space="preserve">
     <value>[!!! Thumbnail !!!]</value>
   </data>
+  <data name="SettingsStreamTiffTitle" xml:space="preserve">
+    <value>[!!!!!!!!!! Build huge TIFF tiles a band at a time !!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsStreamTiffDescription" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Experimental. A TIFF too big to open whole is read a band of rows at a time with the Windows decoder, so a 30,000 pixel scan needs a fraction of the memory. Zoomed-out levels are averaged from the level above and look a little softer. TIFFs Windows can't read, floating point TIFFs and turned ones are built the usual way. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

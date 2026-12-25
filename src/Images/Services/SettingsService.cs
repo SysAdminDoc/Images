@@ -626,6 +626,7 @@ public static class Keys
     public const string FilterPluginFolder = "plugins.8bf-folder";
     public const string OiioSidecar = "viewer.oiio-sidecar";
     public const string WasmWebpSandbox = "viewer.wasm-webp-sandbox";
+    public const string StreamTiffPyramids = "viewer.stream-tiff-pyramids";
     public const string Locale = "locale";
     public const string ViewerSortMode = "viewer.sort-mode";
     public const string SiblingFolderAutoSwitch = "viewer.sibling-folder-auto-switch";
