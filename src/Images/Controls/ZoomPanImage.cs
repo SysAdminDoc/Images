@@ -1456,6 +1456,10 @@ public sealed class ZoomPanImage : ContentControl
             nearestNeighbor ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
     }
 
+    /// <summary>The size of the picture as drawn, in its own pixels.</summary>
+    internal bool TryGetImagePixelSize(out int pixelWidth, out int pixelHeight)
+        => TryGetRenderedPixelSize(out pixelWidth, out pixelHeight);
+
     private bool TryGetRenderedPixelSize(out int pixelWidth, out int pixelHeight)
     {
         if (TilePyramid is { } pyramid)

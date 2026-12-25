@@ -85,6 +85,7 @@ internal static partial class AiGenerationMetadataReader
         var packets = LoadXmp(header, text.GetValueOrDefault(XmpKeyword));
         AddFact(facts, Strings.MetadataGenerationSystem, string.Join(' ', new[] { FindXmp(packets, "AISystemUsed"), FindXmp(packets, "AISystemVersionUsed") }.OfType<string>()));
         AddFact(facts, Strings.MetadataGenerationPromptInformation, FindXmp(packets, "AIPromptInformation"));
+        AddFact(facts, Strings.MetadataGenerationPromptWriter, FindXmp(packets, "AIPromptWriterName"));
         return new AiGenerationMetadata(facts, FormatSourceType(FindXmp(packets, "DigitalSourceType")));
     }
 

@@ -961,6 +961,11 @@
                                 Opacity="0.95"
                                 AutomationProperties.Name="{loc:Loc AutomationMainWindowOCRTextOverlay}" />
 
+                <ctl:C2paRegionOverlay Style="{StaticResource CoveredByGallery}"
+                                       Target="{Binding ElementName=Canvas}"
+                                       Outlines="{Binding C2paRegionOutlines}"
+                                       AutomationProperties.Name="{loc:Loc C2paRegionOverlayName}" />
+
                 <ctl:SelectionOverlay Visibility="{Binding ShowSelectionOverlay, Converter={StaticResource BoolToVis}}"
                                       Target="{Binding ElementName=Canvas}"
                                       Selection="{Binding CanvasSelection}"
@@ -6365,6 +6370,18 @@
                                            TextWrapping="Wrap"
                                            Visibility="{Binding C2paAssertionsSummaryText, Converter={StaticResource BoolToVis}}"
                                            Margin="0,0,0,2" />
+
+                                <TextBlock Text="{Binding C2paAiDisclosureText}"
+                                           Style="{StaticResource Text.Hint}"
+                                           TextWrapping="Wrap"
+                                           Visibility="{Binding C2paAiDisclosureText, Converter={StaticResource BoolToVis}}"
+                                           Margin="0,0,0,2" />
+
+                                <CheckBox Content="{loc:Loc C2paShowRegions}"
+                                          IsChecked="{Binding ShowC2paRegions}"
+                                          Visibility="{Binding HasC2paRegions, Converter={StaticResource BoolToVis}}"
+                                          AutomationProperties.Name="{loc:Loc C2paShowRegions}"
+                                          Margin="0,2,0,4" />
 
                                 <TextBlock Text="{Binding C2paIngredientsSummaryText}"
                                            Style="{StaticResource Text.Hint}"

@@ -5124,6 +5124,30 @@ Details written to:
   <data name="TakeoutRecoveryDetailFormat" xml:space="preserve">
     <value>Wrote Google Photos details to the sidecar of {0}.</value>
   </data>
+  <data name="C2paAiModelFormat" xml:space="preserve">
+    <value>AI model: {0}</value>
+  </data>
+  <data name="C2paAiModelTypeFormat" xml:space="preserve">
+    <value>Model type: {0}</value>
+  </data>
+  <data name="C2paAiModelLinkFormat" xml:space="preserve">
+    <value>Model link: {0}</value>
+  </data>
+  <data name="C2paAiOversightFormat" xml:space="preserve">
+    <value>Human oversight: {0}</value>
+  </data>
+  <data name="C2paAiDomainsFormat" xml:space="preserve">
+    <value>Subject areas: {0}</value>
+  </data>
+  <data name="C2paShowRegions" xml:space="preserve">
+    <value>Outline the areas the credentials say were changed</value>
+  </data>
+  <data name="C2paRegionOverlayName" xml:space="preserve">
+    <value>Areas changed, from the content credentials</value>
+  </data>
+  <data name="MetadataGenerationPromptWriter" xml:space="preserve">
+    <value>AI prompt writer</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

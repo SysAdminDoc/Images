@@ -3808,6 +3808,58 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>V140-182: what the manifest's AI disclosure says, one fact per line.</summary>
+    public string C2paAiDisclosureText
+    {
+        get
+        {
+            if (ActiveC2paClaim()?.AiDisclosure is not { } disclosure) return "";
+            var lines = new List<string>();
+            if (disclosure.ModelName is { } name) lines.Add(Strings.Format("C2paAiModelFormat", name));
+            lines.Add(Strings.Format("C2paAiModelTypeFormat", disclosure.ModelType));
+            if (disclosure.ModelIdentifier is { } link) lines.Add(Strings.Format("C2paAiModelLinkFormat", link));
+            if (disclosure.HumanOversightLevel is { } level) lines.Add(Strings.Format("C2paAiOversightFormat", level.Replace('_', ' ')));
+            if (disclosure.ScientificDomains.Count > 0) lines.Add(Strings.Format("C2paAiDomainsFormat", string.Join(", ", disclosure.ScientificDomains)));
+            return string.Join(Environment.NewLine, lines);
+        }
+    }
+
+    public bool HasC2paRegions => ActiveC2paClaim()?.Regions.Count > 0;
+
+    private bool _showC2paRegions = true;
+
+    /// <summary>Whether the areas the manifest says were changed are outlined on the picture.</summary>
+    public bool ShowC2paRegions
+    {
+        get => _showC2paRegions;
+        set
+        {
+            if (Set(ref _showC2paRegions, value))
+                Raise(nameof(C2paRegionOutlines));
+        }
+    }
+
+    public IReadOnlyList<C2paRegionOutline>? C2paRegionOutlines
+    {
+        get
+        {
+            if (!ShowC2paRegions || ActiveC2paClaim() is not { Regions.Count: > 0 } claim) return null;
+            var (width, height) = C2paResult?.AssetSize ?? (PixelWidth, PixelHeight);
+            return claim.Regions
+                .Select(region => new C2paRegionOutline(region.Name, region.Outline(width, height)))
+                .Where(outline => outline.Points.Count >= 3)
+                .ToList();
+        }
+    }
+
+    private C2paClaim? ActiveC2paClaim()
+    {
+        if (C2paResult?.Claims is not { Count: > 0 } claims) return null;
+        return C2paResult.ActiveManifestLabel is not null
+            ? claims.FirstOrDefault(c => c.Label == C2paResult.ActiveManifestLabel) ?? claims[^1]
+            : claims[^1];
+    }
+
     private void RefreshC2paInspection(string path) => _c2paInspection.Refresh(path);
 
     private void ClearC2paInspection() => _c2paInspection.Clear();
@@ -3825,6 +3877,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Raise(nameof(C2paSignatureDateText));
         Raise(nameof(C2paAssertionsSummaryText));
         Raise(nameof(C2paIngredientsSummaryText));
+        Raise(nameof(C2paAiDisclosureText));
+        Raise(nameof(HasC2paRegions));
+        Raise(nameof(C2paRegionOutlines));
     }
 
     // -------------------- Folder preview strip --------------------

@@ -1673,6 +1673,14 @@ public static class Strings
     public static string TakeoutImportFailedFormat => Get(nameof(TakeoutImportFailedFormat));
     public static string TakeoutRecoveryTitle => Get(nameof(TakeoutRecoveryTitle));
     public static string TakeoutRecoveryDetailFormat => Get(nameof(TakeoutRecoveryDetailFormat));
+    public static string C2paAiModelFormat => Get(nameof(C2paAiModelFormat));
+    public static string C2paAiModelTypeFormat => Get(nameof(C2paAiModelTypeFormat));
+    public static string C2paAiModelLinkFormat => Get(nameof(C2paAiModelLinkFormat));
+    public static string C2paAiOversightFormat => Get(nameof(C2paAiOversightFormat));
+    public static string C2paAiDomainsFormat => Get(nameof(C2paAiDomainsFormat));
+    public static string C2paShowRegions => Get(nameof(C2paShowRegions));
+    public static string C2paRegionOverlayName => Get(nameof(C2paRegionOverlayName));
+    public static string MetadataGenerationPromptWriter => Get(nameof(MetadataGenerationPromptWriter));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

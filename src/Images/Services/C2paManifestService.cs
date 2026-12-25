@@ -394,7 +394,26 @@ public static class C2paManifestService
         if (string.IsNullOrWhiteSpace(stdout))
             return C2paInspectionResult.NoManifest("No C2PA content credentials found in this file.");
 
-        return ParseManifestJson(stdout, usedList);
+        return WithAssetSize(ParseManifestJson(stdout, usedList), path);
+    }
+
+    /// <summary>A region given in pixels is placed against the picture's own size, read only then.</summary>
+    private static C2paInspectionResult WithAssetSize(C2paInspectionResult result, string path)
+    {
+        if (!result.Claims.Any(claim => claim.Regions.Any(region => !region.Percent)))
+            return result;
+
+        try
+        {
+            using var header = MagickSafeReader.Ping(path);
+            var (width, height) = MagickSafeReader.GetUprightSize(header);
+            return result with { AssetSize = ((int)width, (int)height) };
+        }
+        catch (Exception ex) when (ex is ImageMagick.MagickException or IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            _log.LogDebug(ex, "Could not read the size of {Path} for its C2PA regions", path);
+            return result;
+        }
     }
 
     private static string[]? TrustListArguments(string trustDirectory, C2paTrustListKind list)
@@ -501,6 +520,8 @@ public static class C2paManifestService
         }
 
         var assertions = new List<C2paAssertion>();
+        C2paAiDisclosure? aiDisclosure = null;
+        var regions = new List<C2paRegion>();
         if (element.TryGetProperty("assertions", out var assertionsArray) &&
             assertionsArray.ValueKind == JsonValueKind.Array)
         {
@@ -509,6 +530,13 @@ public static class C2paManifestService
                 var assertionLabel = TryGetString(assertionElem, "label") ?? "unknown";
                 var summary = SummarizeAssertion(assertionLabel, assertionElem);
                 assertions.Add(new C2paAssertion(assertionLabel, summary));
+                if (assertionLabel.StartsWith("c2pa.ai-disclosure", StringComparison.OrdinalIgnoreCase) &&
+                    assertionElem.TryGetProperty("data", out var disclosure))
+                {
+                    aiDisclosure ??= ParseAiDisclosure(disclosure);
+                }
+
+                C2paRegionReader.Collect(assertionLabel, assertionElem, regions);
             }
         }
 
@@ -534,7 +562,31 @@ public static class C2paManifestService
             SignatureDate: signatureDate,
             SignatureIssuer: signatureIssuer,
             Assertions: assertions,
-            Ingredients: ingredients);
+            Ingredients: ingredients)
+        {
+            AiDisclosure = aiDisclosure,
+            Regions = regions,
+        };
+    }
+
+    /// <summary>
+    /// V140-182: C2PA 2.4's AI disclosure (section 18.28): the model, its type and link, how much a
+    /// person steered it, and arXiv subject codes. Only <c>modelType</c> is required.
+    /// </summary>
+    private static C2paAiDisclosure? ParseAiDisclosure(JsonElement data)
+    {
+        if (data.ValueKind != JsonValueKind.Object || TryGetString(data, "modelType") is not { } modelType)
+            return null;
+
+        var domains = data.TryGetProperty("scientificDomain", out var list) && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String).Select(item => item.GetString()!).Where(item => item.Length > 0).ToList()
+            : [];
+        return new C2paAiDisclosure(
+            modelType,
+            TryGetString(data, "modelName"),
+            TryGetString(data, "modelIdentifier"),
+            TryGetString(data, "contentProfile", "humanOversightLevel"),
+            domains);
     }
 
     private static string SummarizeAssertion(string label, JsonElement element)
@@ -783,6 +835,9 @@ public sealed record C2paInspectionResult(
 {
     public bool HasCredentials => Status == C2paStatus.Found && Claims.Count > 0;
 
+    /// <summary>The picture's upright size, read when a region is given in pixels.</summary>
+    public (int Width, int Height)? AssetSize { get; init; }
+
     public static C2paInspectionResult NoManifest(string message) => new(
         Status: C2paStatus.NoManifest,
         TrustLevel: C2paTrustLevel.Present,
@@ -884,7 +939,20 @@ public sealed record C2paClaim(
     string? SignatureDate,
     string? SignatureIssuer,
     IReadOnlyList<C2paAssertion> Assertions,
-    IReadOnlyList<C2paIngredient> Ingredients);
+    IReadOnlyList<C2paIngredient> Ingredients)
+{
+    public C2paAiDisclosure? AiDisclosure { get; init; }
+
+    /// <summary>The parts of the picture the manifest says an action changed.</summary>
+    public IReadOnlyList<C2paRegion> Regions { get; init; } = [];
+}
+
+public sealed record C2paAiDisclosure(
+    string ModelType,
+    string? ModelName,
+    string? ModelIdentifier,
+    string? HumanOversightLevel,
+    IReadOnlyList<string> ScientificDomains);
 
 public sealed record C2paAssertion(string Label, string Summary);
 

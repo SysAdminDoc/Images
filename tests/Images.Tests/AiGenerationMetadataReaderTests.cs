@@ -217,7 +217,7 @@ public sealed class AiGenerationMetadataReaderTests
 
         var metadata = ImageMetadataService.Read(path);
 
-        AssertFacts(metadata, ("AI system used", "Example Painter 3.1"), ("AI prompt information", "a harbour at dusk"));
+        AssertFacts(metadata, ("AI system used", "Example Painter 3.1"), ("AI prompt information", "a harbour at dusk"), ("AI prompt writer", "Ada Example"));
         Assert.Equal("Trained algorithmic media", Assert.Single(metadata.Rows, row => row.Label == "Digital source type").Value);
     }
 
@@ -312,7 +312,7 @@ public sealed class AiGenerationMetadataReaderTests
     {
         using var temp = TestDirectory.Create();
         var path = WriteWithComment(Path.Combine(temp.Path, name), UnicodeComment(WebUiText, bigEndian: true), IptcXmp);
-        Assert.Equal(8, ImageMetadataService.Read(path).GenerationRows.Count);
+        Assert.Equal(9, ImageMetadataService.Read(path).GenerationRows.Count);
 
         MetadataEditService.StripMetadata(path, MetadataStripCategory.All);
 
@@ -324,7 +324,7 @@ public sealed class AiGenerationMetadataReaderTests
 
     private static byte[] IptcXmp =>
         """
-        <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/" Iptc4xmpExt:AISystemUsed="Example Painter" Iptc4xmpExt:AISystemVersionUsed="3.1"><Iptc4xmpExt:AIPromptInformation>a harbour at dusk</Iptc4xmpExt:AIPromptInformation><Iptc4xmpExt:DigitalSourceType>http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia</Iptc4xmpExt:DigitalSourceType></rdf:Description></rdf:RDF></x:xmpmeta>
+        <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/" Iptc4xmpExt:AISystemUsed="Example Painter" Iptc4xmpExt:AISystemVersionUsed="3.1" Iptc4xmpExt:AIPromptWriterName="Ada Example"><Iptc4xmpExt:AIPromptInformation>a harbour at dusk</Iptc4xmpExt:AIPromptInformation><Iptc4xmpExt:DigitalSourceType>http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia</Iptc4xmpExt:DigitalSourceType></rdf:Description></rdf:RDF></x:xmpmeta>
         """u8.ToArray();
 
     private static void AssertFacts(PhotoMetadata metadata, params (string Label, string Value)[] expected)
