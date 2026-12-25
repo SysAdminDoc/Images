@@ -1,5 +1,6 @@
 using System.IO;
 using Images.Services;
+using Images.ViewModels;
 
 namespace Images.Tests;
 
@@ -35,6 +36,45 @@ public sealed class SettingsTransferServiceTests
         Assert.DoesNotContain("future-command", json, StringComparison.Ordinal);
         Assert.DoesNotContain(@"C:\Private", json, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(Directory.GetFiles(temp.Path, ".*.tmp"));
+    }
+
+    // V140-171: a file that switches backups off is named in the status beside Undo, and a number
+    // for an enum setting is refused rather than stored.
+    [Fact]
+    public void PreviewImport_NamesASafetySettingTheFileTurnsOff_AndRejectsAnEnumNumber()
+    {
+        using var temp = TestDirectory.Create();
+        var settings = CreateSettings(temp.Path);
+        var transfer = new SettingsTransferService(settings);
+
+        var backupsOff = WriteTransfer(temp.Path, """
+            {
+              "format": "images-settings",
+              "version": 1,
+              "settings": { "writeback.backup-policy": "none", "viewer.filmstrip.visible": "true" },
+              "hotkeys": []
+            }
+            """, "backups-off.json");
+        var preview = transfer.PreviewImport(backupsOff);
+
+        Assert.Equal([Keys.WritebackBackupPolicy], preview.WeakenedSafetySettings);
+        Assert.StartsWith(
+            "This file switched off: backups before Images writes to an original. Undo puts it back.",
+            SettingsViewModel.BuildPortableSettingsImportStatus(preview),
+            StringComparison.Ordinal);
+
+        settings.SetString(Keys.WritebackBackupPolicy, "none");
+        Assert.Empty(transfer.PreviewImport(backupsOff).WeakenedSafetySettings);
+
+        var enumNumber = WriteTransfer(temp.Path, """
+            {
+              "format": "images-settings",
+              "version": 1,
+              "settings": { "viewer.sort-mode": "999" },
+              "hotkeys": []
+            }
+            """, "enum-number.json");
+        Assert.Throws<InvalidDataException>(() => transfer.PreviewImport(enumNumber));
     }
 
     [Fact]

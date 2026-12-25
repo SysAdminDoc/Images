@@ -1452,6 +1452,9 @@ public static class Strings
     public static string SemanticSearchRelinkOverlaps => Get(nameof(SemanticSearchRelinkOverlaps));
     public static string SemanticSearchRelinkFailed => Get(nameof(SemanticSearchRelinkFailed));
     public static string MetadataTemplateNotWrittenFormat => Get(nameof(MetadataTemplateNotWrittenFormat));
+    public static string SettingsTransferWeakenedFormat => Get(nameof(SettingsTransferWeakenedFormat));
+    public static string SettingsTransferWeakenedBackups => Get(nameof(SettingsTransferWeakenedBackups));
+    public static string SettingsTransferWeakenedConfirmFirst => Get(nameof(SettingsTransferWeakenedConfirmFirst));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

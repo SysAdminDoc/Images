@@ -1039,13 +1039,23 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     internal static string BuildPortableSettingsImportStatus(SettingsTransferPreview preview)
     {
         ArgumentNullException.ThrowIfNull(preview);
-        return Strings.Format(
+        var status = Strings.Format(
             nameof(Strings.SettingsTransferImportedFormat),
             preview.Settings.Count,
             Plural(preview.Settings.Count),
             preview.Hotkeys.Count,
             Plural(preview.Hotkeys.Count),
             preview.IgnoredCount);
+        if (preview.WeakenedSafetySettings.Count == 0)
+            return status;
+
+        var names = preview.WeakenedSafetySettings.Select(key => key switch
+        {
+            Keys.WritebackBackupPolicy => Strings.SettingsTransferWeakenedBackups,
+            Keys.WritebackConfirmFirst => Strings.SettingsTransferWeakenedConfirmFirst,
+            _ => key,
+        });
+        return Strings.Format(nameof(Strings.SettingsTransferWeakenedFormat), string.Join(", ", names)) + " " + status;
     }
 
     /// <summary>Applies the import at once and offers Undo, which puts the replaced values back.</summary>
@@ -1064,7 +1074,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
 
         RefreshAfterPortableSettingsImport();
-        SetStatus(BuildPortableSettingsImportStatus(preview), SettingsStatusToneKind.Success);
+        SetStatus(
+            BuildPortableSettingsImportStatus(preview),
+            preview.WeakenedSafetySettings.Count == 0 ? SettingsStatusToneKind.Success : SettingsStatusToneKind.Warning);
         StatusUndo.Offer(() => UndoPortableSettingsImport(before));
     }
 

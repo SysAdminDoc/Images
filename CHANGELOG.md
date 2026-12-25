@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Importing a settings file that switches off backups before writing, or the prompt before the first write to an original, now names that setting beside Undo. A number given for a setting that takes a name is refused as invalid.
 - Metadata templates no longer replace a template file that couldn't be read. It's kept under a dated name before the first save, a damaged entry is passed over, and a template change that can't be written to disk says so.
 - Batch rename goes around a sidecar left behind at a new name, adding the next free number, instead of failing and rolling every rename back.
 - Moving photos to another drive with Move to or an import that moves the originals no longer reports a move when Windows left the original behind. The original stays put and the move is reported as failed.

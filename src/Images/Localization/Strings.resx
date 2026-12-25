@@ -4461,6 +4461,15 @@ Details written to:
   <data name="MetadataTemplateNotWrittenFormat" xml:space="preserve">
     <value>The change to template "{0}" couldn't be written to disk. It holds until Images closes.</value>
   </data>
+  <data name="SettingsTransferWeakenedFormat" xml:space="preserve">
+    <value>This file switched off: {0}. Undo puts it back.</value>
+  </data>
+  <data name="SettingsTransferWeakenedBackups" xml:space="preserve">
+    <value>backups before Images writes to an original</value>
+  </data>
+  <data name="SettingsTransferWeakenedConfirmFirst" xml:space="preserve">
+    <value>asking before the first write to an original</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

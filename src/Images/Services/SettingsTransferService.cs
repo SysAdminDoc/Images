@@ -34,7 +34,7 @@ public sealed class SettingsTransferService
                 [Keys.WheelNavigation] = IsBool,
                 [Keys.PhotoTextIndex] = IsBool,
                 [Keys.ColorManagement] = IsBool,
-                [Keys.HdrToneMapOperator] = value => Enum.TryParse<ToneMapOperator>(value, true, out _),
+                [Keys.HdrToneMapOperator] = IsEnumName<ToneMapOperator>,
                 [Keys.StopAtEnds] = IsBool,
                 [Keys.ConfirmRecycleBinDelete] = IsBool,
                 [Keys.AccessibilityReduceMotion] = IsBool,
@@ -44,7 +44,7 @@ public sealed class SettingsTransferService
                 [Keys.ArchiveSpreadMode] = IsBool,
                 [Keys.ArchiveContinuousMode] = IsBool,
                 [Keys.Locale] = value => string.IsNullOrEmpty(value) || value.Equals("en", StringComparison.OrdinalIgnoreCase),
-                [Keys.ViewerSortMode] = value => Enum.TryParse<DirectorySortMode>(value, true, out _),
+                [Keys.ViewerSortMode] = IsEnumName<DirectorySortMode>,
                 [Keys.SiblingFolderAutoSwitch] = IsBool,
                 [Keys.PairRawAndJpeg] = IsBool,
                 [Keys.GalleryTileSize] = IsGalleryTileSize,
@@ -194,7 +194,26 @@ public sealed class SettingsTransferService
             new ReadOnlyDictionary<string, string>(portable),
             hotkeys.AsReadOnly(),
             ignoredSettings,
-            ignoredHotkeys);
+            ignoredHotkeys)
+        {
+            WeakenedSafetySettings = FindWeakenedSafetySettings(portable),
+        };
+    }
+
+    // The settings that protect originals. A file from someone else that switches one off is named
+    // in the status beside Undo, not folded into a count.
+    private IReadOnlyList<string> FindWeakenedSafetySettings(IReadOnlyDictionary<string, string> imported)
+    {
+        var weakened = new List<string>();
+        if (imported.TryGetValue(Keys.WritebackBackupPolicy, out var policy) &&
+            string.Equals(policy, "none", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(_settings.GetString(Keys.WritebackBackupPolicy, "app-local"), "none", StringComparison.OrdinalIgnoreCase))
+            weakened.Add(Keys.WritebackBackupPolicy);
+        if (imported.TryGetValue(Keys.WritebackConfirmFirst, out var confirm) &&
+            bool.TryParse(confirm, out var confirmFirst) && !confirmFirst &&
+            _settings.GetBool(Keys.WritebackConfirmFirst, true))
+            weakened.Add(Keys.WritebackConfirmFirst);
+        return weakened.AsReadOnly();
     }
 
     public void ApplyImport(SettingsTransferPreview preview)
@@ -283,6 +302,10 @@ public sealed class SettingsTransferService
 
     private static bool IsBool(string value) => bool.TryParse(value, out _);
 
+    // By name only: Enum.TryParse also takes any number, defined or not, such as "999".
+    private static bool IsEnumName<TEnum>(string value) where TEnum : struct, Enum
+        => Enum.GetNames<TEnum>().Contains(value, StringComparer.OrdinalIgnoreCase);
+
     private static bool IsLoupeFactor(string value)
         => double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var factor) &&
            factor is 2 or 3 or 4 or 6;
@@ -327,6 +350,9 @@ public sealed class SettingsTransferPreview
     public int IgnoredSettingsCount { get; }
     public int IgnoredHotkeysCount { get; }
     public int IgnoredCount => IgnoredSettingsCount + IgnoredHotkeysCount;
+
+    /// <summary>Keys of the safety settings this import switches off compared with now.</summary>
+    public IReadOnlyList<string> WeakenedSafetySettings { get; init; } = [];
 }
 
 internal sealed record SettingsTransferDocument(
