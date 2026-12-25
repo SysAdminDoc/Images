@@ -33,13 +33,15 @@ public sealed class SemanticSearchServiceTests
         WriteImage(temp.Path, "receipt-paper-scan.png", 8, 16);
         var service = CreateService(temp.Path);
         service.Rebuild([temp.Path]);
+        // A rebuild reads what the index held, so it can skip photos that haven't changed.
+        var loadsAfterRebuild = service.CacheLoadCountForTests;
 
         var first = service.Search("sunset water", limit: 5);
         var loadsAfterFirst = service.CacheLoadCountForTests;
         var second = service.Search("receipt paper", limit: 5);
 
         // The second query on the unchanged index reuses the cached vectors: no extra DB load.
-        Assert.Equal(1, loadsAfterFirst);
+        Assert.Equal(loadsAfterRebuild + 1, loadsAfterFirst);
         Assert.Equal(loadsAfterFirst, service.CacheLoadCountForTests);
         Assert.NotEmpty(first);
         Assert.NotEmpty(second);
@@ -145,6 +147,62 @@ public sealed class SemanticSearchServiceTests
     }
 
     [Fact]
+    public void Rebuild_WithALibraryFolderOffline_KeepsThatFolderItsRowsAndItsVectors()
+    {
+        using var temp = TestDirectory.Create();
+        var home = Directory.CreateDirectory(Path.Combine(temp.Path, "home")).FullName;
+        var usb = Directory.CreateDirectory(Path.Combine(temp.Path, "usb")).FullName;
+        WriteImage(home, "receipt-paper-scan.png", 8, 16);
+        var sunset = WriteImage(usb, "sunset-over-water.png", 16, 8);
+        var catalog = new CatalogService(Path.Combine(temp.Path, "catalog.db"));
+        var service = new SemanticSearchService(Path.Combine(temp.Path, "semantic-index.db"), catalog);
+        service.Rebuild([home, usb]);
+
+        // The drive is unplugged while the index is built again.
+        var away = Path.Combine(temp.Path, "unplugged");
+        Directory.Move(usb, away);
+        var result = service.Rebuild([home, usb]);
+        Directory.Move(away, usb);
+
+        Assert.Contains(catalog.GetRoots(), root => string.Equals(root.RootPath, usb, StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(2, result.IndexedCount);
+        Assert.Contains(service.Search("sunset water", limit: 5), match => match.SourcePath == Path.GetFullPath(sunset));
+        Assert.DoesNotContain(
+            service.Rebuild([home, Path.Combine(temp.Path, "never-a-library-folder")]).Roots,
+            root => root.EndsWith("never-a-library-folder", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Rebuild_EmbedsOnlyWhatChanged_AndAPhotoThatFailsKeepsItsRow()
+    {
+        using var temp = TestDirectory.Create();
+        var sunset = WriteImage(temp.Path, "sunset-over-water.png", 16, 8);
+        WriteImage(temp.Path, "receipt-paper-scan.png", 8, 16);
+        var embedder = new CountingImageEmbedder();
+        var service = new SemanticSearchService(
+            Path.Combine(temp.Path, "semantic-index.db"),
+            new CatalogService(Path.Combine(temp.Path, "catalog.db")),
+            embedder);
+        service.Rebuild([temp.Path]);
+        embedder.ImageCalls = 0;
+
+        var unchanged = service.Rebuild([temp.Path]);
+        Assert.Equal(0, embedder.ImageCalls);
+        Assert.Equal(2, unchanged.IndexedCount);
+        Assert.Equal(0, unchanged.FailedCount);
+
+        // The photo changes on disk, and this time the model can't read it.
+        WriteImage(temp.Path, "sunset-over-water.png", 20, 10);
+        embedder.FailFor = Path.GetFullPath(sunset);
+        var failed = service.Rebuild([temp.Path]);
+
+        Assert.Equal(1, embedder.ImageCalls);
+        Assert.Equal(1, failed.FailedCount);
+        Assert.Equal(2, failed.IndexedCount);
+        Assert.Contains(service.Search("sunset water", limit: 5), match => match.SourcePath == Path.GetFullPath(sunset));
+    }
+
+    [Fact]
     public void Clear_RemovesIndexedRows()
     {
         using var temp = TestDirectory.Create();
@@ -225,6 +283,7 @@ public sealed class SemanticSearchServiceTests
     {
         private readonly DeterministicSemanticEmbeddingProvider _inner = new();
         public int ImageCalls { get; set; }
+        public string? FailFor { get; set; }
         public string ProviderId => _inner.ProviderId;
         public string ModelId => _inner.ModelId;
         public int Dimensions => _inner.Dimensions;
@@ -232,6 +291,8 @@ public sealed class SemanticSearchServiceTests
         public IReadOnlyList<float> EmbedImage(SemanticAssetEmbeddingInput input)
         {
             ImageCalls++;
+            if (string.Equals(input.Asset.SourcePath, FailFor, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("the model could not read the photo");
             return _inner.EmbedImage(input);
         }
         public IReadOnlyList<float> EmbedText(string query) => _inner.EmbedText(query);

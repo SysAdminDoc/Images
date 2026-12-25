@@ -172,55 +172,96 @@ public sealed class SemanticSearchService : IDisposable
             return new SemanticSearchIndexResult(_dbPath, rootList, 0, 0, 0, indexedUtc);
 
         var catalogResult = _catalog.Rebuild(rootList, cancellationToken);
-        var rows = new List<SemanticIndexRow>();
+        var earlier = EarlierRows();
+        var kept = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var pending = new List<SemanticIndexRow>();
         var leftInCloud = 0;
-        Dictionary<string, float[]>? earlier = null;
-        foreach (var asset in catalogResult.Assets)
+        var failed = 0;
+        var finished = false;
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            try
+            foreach (var asset in catalogResult.Assets)
             {
-                var vector = Normalize(_provider.EmbedImage(new SemanticAssetEmbeddingInput(asset)));
-                if (vector.Length != _provider.Dimensions || IsZeroVector(vector))
-                {
-                    // A provider that reads the picture leaves an online-only one alone. What the
-                    // index held for it before the rebuild stays.
-                    if (!CloudFileState.IsOnlineOnly(asset.SourcePath))
-                        continue;
+                cancellationToken.ThrowIfCancellationRequested();
+                var text = _provider.DescribeAsset(asset);
+                var stored = earlier.TryGetValue(asset.SourcePath, out var row) && row.Vector.Length == _provider.Dimensions
+                    ? row
+                    : null;
 
-                    leftInCloud++;
-                    earlier ??= EarlierVectors();
-                    if (!earlier.TryGetValue(asset.SourcePath, out var kept) || kept.Length != _provider.Dimensions)
-                        continue;
-                    vector = kept;
+                // Nothing about the photo changed since this model read it, so its row stands. A
+                // photo in a folder that is offline right now is kept the same way.
+                if (stored is not null &&
+                    string.Equals(stored.Fingerprint, asset.Fingerprint, StringComparison.Ordinal) &&
+                    string.Equals(stored.MatchedText, text, StringComparison.Ordinal))
+                {
+                    kept.Add(asset.SourcePath);
+                    continue;
                 }
 
-                rows.Add(new SemanticIndexRow(
+                float[]? vector = null;
+                try
+                {
+                    var made = Normalize(_provider.EmbedImage(new SemanticAssetEmbeddingInput(asset)));
+                    if (made.Length == _provider.Dimensions && !IsZeroVector(made))
+                        vector = made;
+                    else if (CloudFileState.IsOnlineOnly(asset.SourcePath))
+                        leftInCloud++; // A provider that reads the picture leaves an online-only one alone.
+                    else
+                        failed++;
+                }
+                catch (Exception ex) when (IsRecoverableSemanticFailure(ex))
+                {
+                    failed++;
+                    Log.LogDebug(ex, "Could not embed semantic asset {Path}", asset.SourcePath);
+                }
+
+                // A photo the model couldn't read this time keeps the row it had.
+                if (vector is null)
+                {
+                    if (stored is not null)
+                        kept.Add(asset.SourcePath);
+                    continue;
+                }
+
+                pending.Add(new SemanticIndexRow(
                     asset.SourcePath,
                     asset.Fingerprint,
                     _provider.ModelId,
                     _provider.ProviderId,
                     _provider.Dimensions,
                     vector,
-                    _provider.DescribeAsset(asset),
+                    text,
                     indexedUtc));
+                kept.Add(asset.SourcePath);
+                if (pending.Count >= RebuildBatchSize)
+                    WriteRows(pending);
             }
-            catch (Exception ex) when (IsRecoverableSemanticFailure(ex))
-            {
-                Log.LogDebug(ex, "Could not embed semantic asset {Path}", asset.SourcePath);
-            }
+
+            finished = true;
         }
+        finally
+        {
+            // A run that is canceled or fails partway keeps the photos it had finished.
+            if (!finished)
+                TryWriteRows(pending);
+        }
+
+        if (failed > 0)
+            Log.LogWarning("The search index could not read {Failed} photos; each keeps the row it had", failed);
 
         using var conn = Open();
         using var tx = conn.BeginTransaction();
-        ClearIndex(conn, tx);
-        foreach (var row in rows)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
+        foreach (var row in pending)
             UpsertRow(conn, tx, row);
+        RemoveRowsOutside(conn, tx, kept);
+        using (var clearRoots = conn.CreateCommand())
+        {
+            clearRoots.Transaction = tx;
+            clearRoots.CommandText = "DELETE FROM semantic_roots;";
+            clearRoots.ExecuteNonQuery();
         }
         foreach (var root in rootList)
-            UpsertRoot(conn, tx, root, indexedUtc, rows.Count, catalogResult.FailedCount);
+            UpsertRoot(conn, tx, root, indexedUtc, kept.Count, catalogResult.FailedCount + failed);
         tx.Commit();
         Interlocked.Increment(ref _generation);
 
@@ -228,20 +269,84 @@ public sealed class SemanticSearchService : IDisposable
             _dbPath,
             rootList,
             catalogResult.IndexedCount,
-            rows.Count,
-            catalogResult.FailedCount,
+            kept.Count,
+            catalogResult.FailedCount + failed,
             indexedUtc)
         {
             LeftInCloudCount = leftInCloud
         };
     }
 
-    private Dictionary<string, float[]> EarlierVectors()
+    private const int RebuildBatchSize = 64;
+
+    private Dictionary<string, CachedVector> EarlierRows()
     {
-        var vectors = new Dictionary<string, float[]>(StringComparer.OrdinalIgnoreCase);
+        var rows = new Dictionary<string, CachedVector>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in EnsureVectorCache())
-            vectors.TryAdd(entry.SourcePath, entry.Vector);
-        return vectors;
+            rows.TryAdd(entry.SourcePath, entry);
+        return rows;
+    }
+
+    private void WriteRows(List<SemanticIndexRow> rows)
+    {
+        if (rows.Count == 0)
+            return;
+
+        using var conn = Open();
+        using var tx = conn.BeginTransaction();
+        foreach (var row in rows)
+            UpsertRow(conn, tx, row);
+        tx.Commit();
+        rows.Clear();
+        Interlocked.Increment(ref _generation);
+    }
+
+    private void TryWriteRows(List<SemanticIndexRow> rows)
+    {
+        try
+        {
+            WriteRows(rows);
+        }
+        catch (Exception ex) when (IsRecoverableSemanticFailure(ex))
+        {
+            Log.LogWarning(ex, "Could not keep {Count} finished rows of an interrupted index rebuild", rows.Count);
+        }
+    }
+
+    // Drops what a finished rebuild didn't keep: photos that left the catalog, and rows made by
+    // another model.
+    private void RemoveRowsOutside(SqliteConnection conn, SqliteTransaction tx, HashSet<string> kept)
+    {
+        var stale = new List<string>();
+        using (var read = conn.CreateCommand())
+        {
+            read.Transaction = tx;
+            read.CommandText = "SELECT source_path, model_id, provider_id FROM semantic_assets;";
+            using var reader = read.ExecuteReader();
+            while (reader.Read())
+            {
+                var path = reader.GetString(0);
+                if (!kept.Contains(path) ||
+                    !string.Equals(reader.GetString(1), _provider.ModelId, StringComparison.Ordinal) ||
+                    !string.Equals(reader.GetString(2), _provider.ProviderId, StringComparison.Ordinal))
+                {
+                    stale.Add(path);
+                }
+            }
+        }
+
+        if (stale.Count == 0)
+            return;
+
+        using var delete = conn.CreateCommand();
+        delete.Transaction = tx;
+        delete.CommandText = "DELETE FROM semantic_assets WHERE source_path = $path;";
+        var parameter = delete.Parameters.Add("$path", SqliteType.Text);
+        foreach (var path in stale)
+        {
+            parameter.Value = path;
+            delete.ExecuteNonQuery();
+        }
     }
 
     /// <param name="maxCandidates">Overrides the bound from Settings when it is above zero.</param>
@@ -667,10 +772,11 @@ public sealed class SemanticSearchService : IDisposable
         cmd.ExecuteNonQuery();
     }
 
-    private static IReadOnlyList<string> NormalizeRoots(IEnumerable<string> roots)
+    private IReadOnlyList<string> NormalizeRoots(IEnumerable<string> roots)
     {
         var normalized = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        HashSet<string>? registered = null;
         foreach (var root in roots)
         {
             if (string.IsNullOrWhiteSpace(root))
@@ -679,7 +785,20 @@ public sealed class SemanticSearchService : IDisposable
             try
             {
                 var fullPath = Path.GetFullPath(root);
-                if ((File.Exists(fullPath) || Directory.Exists(fullPath)) && seen.Add(fullPath))
+                if (!File.Exists(fullPath) && !Directory.Exists(fullPath))
+                {
+                    // A library folder that can't be reached right now stays in the list, so the
+                    // catalog marks it offline and keeps its rows. Leaving it out would tell the
+                    // catalog nobody wants it any more. A path that was never a library folder is
+                    // still dropped.
+                    registered ??= _catalog.GetRoots()
+                        .Select(known => Path.TrimEndingDirectorySeparator(known.RootPath))
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    if (!registered.Contains(Path.TrimEndingDirectorySeparator(fullPath)))
+                        continue;
+                }
+
+                if (seen.Add(fullPath))
                     normalized.Add(fullPath);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
