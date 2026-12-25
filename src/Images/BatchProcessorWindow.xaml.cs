@@ -242,7 +242,7 @@ public partial class BatchProcessorWindow : Window
         {
             SetStatus(Strings.BatchCanceled, BatchProcessorStatus.Warning);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             var message = Strings.Format("BatchResultFailedFormat", Strings.BatchWebGallery, ex.Message);
             _resultRows.Add(message);
@@ -301,6 +301,10 @@ public partial class BatchProcessorWindow : Window
         catch (OperationCanceledException)
         {
             SetStatus(Strings.BatchCanceled, BatchProcessorStatus.Warning);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            SetStatus(Strings.Format("BatchResultFailedFormat", Strings.BatchBuildPreview, ex.Message), BatchProcessorStatus.Error);
         }
         finally
         {

@@ -110,7 +110,7 @@ public partial class RenamePatternWindow : Window
         {
             plan = await Task.Run(() => BatchRenamePlanner.Plan(_photos, pattern, counter, path => _facts.GetOrAdd(path, RenamePattern.ReadFacts)));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException or ImageMagick.MagickException)
         {
             SetStatus(Strings.Format(nameof(Strings.RenamePatternFailedFormat), ex.Message));
             return;

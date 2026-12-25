@@ -189,7 +189,12 @@ public static class GpxMatchService
 
         TimeSpan magnitude;
         if (int.TryParse(trimmed, NumberStyles.None, CultureInfo.InvariantCulture, out var hours))
+        {
+            // Before FromHours, which throws on a number of hours no TimeSpan can hold.
+            if (hours > 48)
+                return false;
             magnitude = TimeSpan.FromHours(hours);
+        }
         else if (!TimeSpan.TryParseExact(trimmed, [@"h\:mm", @"h\:mm\:ss", @"hh\:mm", @"hh\:mm\:ss"], CultureInfo.InvariantCulture, out magnitude))
             return false;
 
@@ -205,7 +210,17 @@ public static class GpxMatchService
         if (captured is null)
             return new GpxMatch(path, null, GpxMatchStatus.NoCaptureTime);
 
-        var time = captured.Value + offset;
+        // A camera clock that was never set can sit at the first or last year the calendar has.
+        DateTimeOffset time;
+        try
+        {
+            time = captured.Value + offset;
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return new GpxMatch(path, captured, GpxMatchStatus.OutsideTrack);
+        }
+
         var points = track.Points;
         if (time < track.Start || time > track.End)
             return new GpxMatch(path, time, GpxMatchStatus.OutsideTrack);

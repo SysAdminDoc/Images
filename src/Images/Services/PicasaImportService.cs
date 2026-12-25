@@ -167,7 +167,7 @@ public sealed class PicasaImportService
                     faces,
                     $"Wrote Picasa metadata sidecar with {DescribeImageMetadata(rating, albums.Count, faces.Count)}."));
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.Xml.XmlException or ArgumentException or NotSupportedException)
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.Xml.XmlException or InvalidDataException or ArgumentException or NotSupportedException)
                 {
                     // One unreadable sidecar (foreign tool, malformed XML) must
                     // not discard every other image's result; record it and
@@ -207,7 +207,7 @@ public sealed class PicasaImportService
         {
             throw;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.Xml.XmlException or InvalidOperationException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.Xml.XmlException or InvalidDataException or InvalidOperationException or ArgumentException or NotSupportedException)
         {
             Log.LogWarning(ex, "Could not import Picasa metadata from {Folder}", folder);
             return Failure(folder, iniPath, contactsXmlPath, "Picasa metadata could not be imported.");
@@ -219,7 +219,8 @@ public sealed class PicasaImportService
         var entries = new List<PicasaIniEntry>();
         PicasaIniEntryBuilder? current = null;
 
-        foreach (var rawLine in File.ReadLines(iniPath))
+        var text = BoundedTextFileReader.ReadUtf8(iniPath, BoundedTextFileReader.MaxServiceStateBytes, "Picasa settings file");
+        foreach (var rawLine in text.Split('\n'))
         {
             var line = rawLine.Trim();
             if (line.Length == 0 || line.StartsWith(';') || line.StartsWith('#'))

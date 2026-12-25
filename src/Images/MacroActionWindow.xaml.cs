@@ -333,6 +333,10 @@ public partial class MacroActionWindow : Window
         {
             SetStatus(Strings.MacroCancelled, MacroActionStatus.Warning);
         }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            SetStatus(Strings.Format(nameof(Strings.MacroResultFailedFormat), Strings.MacroPreview, ex.Message), MacroActionStatus.Error);
+        }
         finally
         {
             SetBusy(false);
@@ -389,6 +393,10 @@ public partial class MacroActionWindow : Window
         catch (OperationCanceledException)
         {
             SetStatus(Strings.MacroCancelled, MacroActionStatus.Warning);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            SetStatus(Strings.Format(nameof(Strings.MacroResultFailedFormat), Strings.MacroRunLog, ex.Message), MacroActionStatus.Error);
         }
         finally
         {

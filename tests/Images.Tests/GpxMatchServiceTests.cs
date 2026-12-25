@@ -52,6 +52,10 @@ public sealed class GpxMatchServiceTests
         Assert.True(GpxMatchService.TryParseOffset("-0:05:30", out var offset));
         Assert.Equal(TimeSpan.FromSeconds(-330), offset);
         Assert.False(GpxMatchService.TryParseOffset("soon", out _));
+
+        // More hours than a TimeSpan holds, and a camera clock at the first day of the calendar.
+        Assert.False(GpxMatchService.TryParseOffset("999999999", out _));
+        Assert.Equal(GpxMatchStatus.OutsideTrack, GpxMatchService.Match(track, "f.jpg", DateTimeOffset.MinValue, TimeSpan.FromHours(-1), gap).Status);
     }
 
     [Fact]

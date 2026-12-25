@@ -44,7 +44,7 @@ internal static partial class SvgSanitizer
             output.Position = 0;
             return output;
         }
-        catch (Exception ex) when (ex is XmlException or ArgumentException or InvalidOperationException)
+        catch (Exception ex) when (ex is XmlException or ArgumentException or InvalidOperationException or InvalidDataException)
         {
             output.Dispose();
             throw new MagickCorruptImageErrorException($"The SVG document couldn't be parsed: {ex.Message}");

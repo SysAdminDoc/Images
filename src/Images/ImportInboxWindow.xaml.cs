@@ -170,7 +170,7 @@ public partial class ImportInboxWindow : Window
             SetStatus(Strings.ImportInboxRefreshCanceled, ImportInboxStatus.Warning);
             return;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or System.Xml.XmlException)
         {
             SetStatus(ex.Message, ImportInboxStatus.Error);
             return;

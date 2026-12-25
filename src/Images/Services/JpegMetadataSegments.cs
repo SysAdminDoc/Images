@@ -516,8 +516,13 @@ internal static class JpegMetadataSegments
                 for (long at = start + 8; at + 4 <= start + length && at + 4 <= tiff.Length; at += EntrySize)
                 {
                     var offset = Read32(tiff, (int)at, little);
-                    if (offset != 0)
-                        Write32(tiff, (int)at, checked((uint)(offset + shift)), little);
+                    if (offset == 0)
+                        continue;
+
+                    var moved = offset + shift;
+                    if (moved is < 0 or > uint.MaxValue)
+                        throw new InvalidDataException("The file's list of extra pictures points past what a JPEG can hold.");
+                    Write32(tiff, (int)at, (uint)moved, little);
                 }
             }
 

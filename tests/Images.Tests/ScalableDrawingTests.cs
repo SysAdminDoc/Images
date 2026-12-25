@@ -88,6 +88,19 @@ public sealed class ScalableDrawingTests
         Assert.Equal(96, drawn.PixelWidth);
     }
 
+    [Fact]
+    public void Read_DamagedSvgz_FailsLikeAnyDamagedPicture()
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "torn.svgz");
+        var bytes = Compress(Svg("""width="48" height="24" """));
+        // The gzip header stays, the data behind it doesn't unpack.
+        Array.Fill(bytes, (byte)0xFF, 12, bytes.Length - 12);
+        File.WriteAllBytes(path, bytes);
+
+        Assert.ThrowsAny<ImageMagick.MagickException>(() => MagickSafeReader.Read(path).Dispose());
+    }
+
     private static byte[] Svg(string size)
         => Encoding.UTF8.GetBytes($"""<svg xmlns="http://www.w3.org/2000/svg" {size}>{Shapes}</svg>""");
 

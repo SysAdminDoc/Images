@@ -114,6 +114,9 @@ public partial class GpxMatchWindow : Window
         if (track is null)
             return;
 
+        // Counted before the boxes are checked, so a preview still running for the old values
+        // can't land after an invalid one and switch Apply back on.
+        var generation = ++_previewGeneration;
         if (!GpxMatchService.TryParseOffset(OffsetBox.Text, out var offset))
         {
             ApplyButton.IsEnabled = false;
@@ -129,7 +132,6 @@ public partial class GpxMatchWindow : Window
             return;
         }
 
-        var generation = ++_previewGeneration;
         var replace = ReplaceExistingBox.IsChecked == true;
         SetStatus(Strings.GpxMatchReading);
         var matches = await Task.Run(() => GpxMatchService.Preview(

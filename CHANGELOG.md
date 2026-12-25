@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Five inputs that could close the app now give a message and leave the window open: a damaged .svgz in a batch, macro or rename preview, a huge number in the GPX camera offset box, a contacts.xml over 16 MB during a Picasa import, a JPEG whose list of extra pictures points near 4 GB, and a hand-edited web gallery list.
 - Web gallery thumbnails of Display P3 and Adobe RGB photos keep their color. They came out duller than the large copy beside them.
 - Web gallery export leaves other files alone. A folder that already has its own index.html, or pictures under the names the gallery would use, gets the gallery in a new "gallery" folder inside it, and the result says so. It used to replace that index.html. A hand-edited gallery list can no longer point the cleanup at a picture outside the gallery's own two folders.
 - Undo after a metadata template, a GPX match, a macro or an import now puts back every file, however many there were. The undo copies of a run over several files are kept until the next one starts. They used to be trimmed to the size limit while the run was still going, so its first files could lose theirs. When one run's copies are larger than the limit, the result says how much space they take.
