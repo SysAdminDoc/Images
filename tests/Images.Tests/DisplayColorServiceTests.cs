@@ -1,3 +1,4 @@
+using System.IO;
 using ImageMagick;
 using Images.Services;
 using Images.ViewModels;
@@ -194,5 +195,60 @@ public sealed class DisplayColorServiceTests
         var type = parent.GetNestedType(name, BindingFlags.NonPublic | BindingFlags.Public);
         Assert.NotNull(type);
         return Marshal.SizeOf(type!);
+    }
+
+    [DllImport("user32.dll")]
+    private static extern nint GetDesktopWindow();
+
+    [Fact]
+    public void ComingBackToTheWindow_ProbesAgainOnlyWhenTheMonitorProfileChanged()
+    {
+        using var temp = TestDirectory.Create();
+        var calibrated = Path.Combine(temp.Path, "calibrated.icc");
+        var wide = Path.Combine(temp.Path, "wide.icc");
+        File.WriteAllBytes(calibrated, ColorProfiles.SRGB.ToByteArray());
+        File.WriteAllBytes(wide, ColorProfiles.AppleRGB.ToByteArray());
+        var current = calibrated;
+        var reads = 0;
+        var hwnd = GetDesktopWindow();
+        DisplayColorService.TestProfilePathSource.Value = _ =>
+        {
+            reads++;
+            return current;
+        };
+        try
+        {
+            DisplayColorService.RefreshForWindow(hwnd, force: true);
+
+            // Unchanged: one cheap look and no probe. A window test running alongside can move
+            // the shared state between calls, which only ever adds a probe, so one clean try of
+            // three is enough, and code that always probes never gets one.
+            var cleanLooks = 0;
+            for (var attempt = 0; attempt < 3 && cleanLooks == 0; attempt++)
+            {
+                reads = 0;
+                if (!DisplayColorService.RefreshIfProfileChanged(hwnd) && reads == 1)
+                    cleanLooks++;
+            }
+            Assert.Equal(1, cleanLooks);
+
+            // Switched to another profile in Windows.
+            current = wide;
+            reads = 0;
+            DisplayColorService.RefreshIfProfileChanged(hwnd);
+            Assert.True(reads >= 2);
+            Assert.Equal(wide, DisplayColorService.Current.ProfilePath);
+
+            // Recalibrated in place: the same file, written again.
+            File.SetLastWriteTimeUtc(wide, DateTime.UtcNow.AddMinutes(1));
+            reads = 0;
+            DisplayColorService.RefreshIfProfileChanged(hwnd);
+            Assert.True(reads >= 2);
+        }
+        finally
+        {
+            DisplayColorService.TestProfilePathSource.Value = null;
+            DisplayColorService.RefreshForWindow(hwnd, force: true);
+        }
     }
 }

@@ -18,6 +18,12 @@ internal static class DisplayColorService
     private static DisplayColorState _current = DisplayColorState.Unprobed;
     private static nint _currentMonitor;
 
+    // V140-231: the monitor's profile path and that file's modified time at the last probe.
+    private static (string? Path, long WriteTicks) _currentProfileStamp;
+
+    /// <summary>Tests hand in the monitor's profile path themselves, for their own flow only.</summary>
+    internal static readonly AsyncLocal<Func<string, string?>?> TestProfilePathSource = new();
+
     internal static DisplayColorState Current => Volatile.Read(ref _current);
 
     /// <summary>
@@ -49,8 +55,58 @@ internal static class DisplayColorService
                 return false;
         }
 
-        var next = Probe(monitor);
-        return Update(monitor, next);
+        var next = Probe(monitor, out var profilePath);
+        return Update(monitor, next, StampOf(profilePath));
+    }
+
+    /// <summary>
+    /// For the window coming back into focus (V140-231): Windows may not announce a recalibration
+    /// or a switch between profiles. Only the profile path and its file's modified time are read;
+    /// the full probe, and a redraw, follow only when either changed.
+    /// </summary>
+    internal static bool RefreshIfProfileChanged(nint hwnd)
+    {
+        if (hwnd == 0)
+            return false;
+
+        nint monitor;
+        string deviceName;
+        try
+        {
+            monitor = NativeMethods.MonitorFromWindow(hwnd, NativeMethods.MonitorDefaultToNearest);
+            var monitorInfo = NativeMethods.MonitorInfoEx.Create();
+            if (monitor == 0 || !NativeMethods.GetMonitorInfoW(monitor, ref monitorInfo))
+                return false;
+            deviceName = monitorInfo.DeviceName.TrimEnd('\0');
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            return false;
+        }
+
+        var stamp = StampOf(MonitorProfilePath(deviceName));
+        lock (Gate)
+        {
+            if (monitor == _currentMonitor && stamp == _currentProfileStamp)
+                return false;
+        }
+
+        return RefreshForWindow(hwnd, force: true);
+    }
+
+    private static string? MonitorProfilePath(string deviceName)
+        => TestProfilePathSource.Value is { } source ? source(deviceName) : TryGetMonitorProfilePath(deviceName);
+
+    private static (string? Path, long WriteTicks) StampOf(string? profilePath)
+    {
+        try
+        {
+            return (profilePath, profilePath is not null && File.Exists(profilePath) ? File.GetLastWriteTimeUtc(profilePath).Ticks : 0);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return (profilePath, 0);
+        }
     }
 
     internal static DisplayColorState CreateStateForTest(
@@ -88,12 +144,13 @@ internal static class DisplayColorService
                 hdrMaxFullFrameLuminance,
                 hdrCapabilitiesKnown ? "Test DXGI display state." : "Test DXGI state unavailable."));
 
-    private static bool Update(nint monitor, DisplayColorState next)
+    private static bool Update(nint monitor, DisplayColorState next, (string? Path, long WriteTicks) profileStamp = default)
     {
         lock (Gate)
         {
             var previous = _current;
             _currentMonitor = monitor;
+            _currentProfileStamp = profileStamp;
             if (previous.IsEquivalentTo(next))
                 return false;
 
@@ -102,8 +159,9 @@ internal static class DisplayColorService
         }
     }
 
-    private static DisplayColorState Probe(nint monitor)
+    private static DisplayColorState Probe(nint monitor, out string? profilePath)
     {
+        profilePath = null;
         try
         {
             var monitorInfo = NativeMethods.MonitorInfoEx.Create();
@@ -117,7 +175,7 @@ internal static class DisplayColorService
                 out var colorEncoding,
                 out var bitsPerColorChannel);
 
-            var profilePath = TryGetMonitorProfilePath(deviceName);
+            profilePath = MonitorProfilePath(deviceName);
             var (profileData, profileReadDetail) = TryReadProfile(profilePath);
             var hdrCapability = HdrDisplayCapabilityProbe.Probe(monitor);
             var advancedDetail = advancedKnown

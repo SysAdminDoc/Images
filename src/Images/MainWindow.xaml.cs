@@ -133,6 +133,7 @@ public partial class MainWindow : Window
         _edgeHideTimer.Tick += EdgeHideTimer_Tick;
         MouseMove += (_, e) => FullscreenEdgeCheck(e.GetPosition(this));
         LocationChanged += (_, _) => RefreshDisplayColorState(force: false);
+        Activated += (_, _) => RefreshDisplayColorState(force: false, onlyIfProfileChanged: true);
         Loaded += (_, _) =>
         {
             if (!_isUiaBackground)
@@ -405,10 +406,11 @@ public partial class MainWindow : Window
         return IntPtr.Zero;
     }
 
-    private void RefreshDisplayColorState(bool force)
+    private void RefreshDisplayColorState(bool force, bool onlyIfProfileChanged = false)
     {
         var hwnd = new WindowInteropHelper(this).Handle;
-        if (hwnd != IntPtr.Zero && DisplayColorService.RefreshForWindow(hwnd, force))
+        if (hwnd != IntPtr.Zero &&
+            (onlyIfProfileChanged ? DisplayColorService.RefreshIfProfileChanged(hwnd) : DisplayColorService.RefreshForWindow(hwnd, force)))
         {
             // Never decode inside WM_DISPLAYCHANGE or the native move/size loop. Deferring to
             // background dispatcher priority keeps monitor transitions responsive and coalesces
