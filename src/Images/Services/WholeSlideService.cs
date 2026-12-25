@@ -93,8 +93,82 @@ public static class WholeSlideService
         }
 
         return (ToPyramid(path, description),
-            $"OpenSlide Lab Pack ({description.Vendor}, {description.Levels.Count} stored levels, tiles read in the decode host)");
+            $"OpenSlide Lab Pack ({description.Vendor}, {description.Levels.Count} stored levels, tiles read in the decode host){ColorStatus(description)}");
     }
+
+    /// <summary>
+    /// The ICC profile tiles are converted to in the decode host: none with colour management off,
+    /// the monitor's profile on a legacy SDR monitor that has one, and sRGB otherwise.
+    /// </summary>
+    internal static byte[]? DisplayTargetProfile()
+    {
+        if (!ImageLoader.ColorManagedDisplay)
+            return null;
+
+        var display = DisplayColorService.Current;
+        return display.UseLegacyMonitorProfile && display.ProfileData is { Length: > 0 and <= DecodeHostProtocol.MaxProfileBytes } monitor
+            ? monitor
+            : SlideHostReader.SrgbProfileBytes;
+    }
+
+    // The same words ImageLoader uses for a colour-managed picture.
+    private static string ColorStatus(SlideDescription description)
+    {
+        if (!ImageLoader.ColorManagedDisplay)
+            return "";
+
+        var display = DisplayColorService.Current;
+        if (description.IccProfileName is not null)
+            return $" · color-managed → {display.DestinationLabel}";
+        return display.UseLegacyMonitorProfile
+            ? $" · color-managed → {display.DestinationLabel} (untagged, read as sRGB)"
+            : " · color-managed → sRGB (untagged)";
+    }
+
+    /// <summary>
+    /// The slide's label, macro and thumbnail images, then any others it carries, read in the decode
+    /// host and shrunk to fit <paramref name="maxEdge"/>. One that can't be read is left out.
+    /// </summary>
+    internal static IReadOnlyList<SlideImage> ReadAssociatedImages(TilePyramidInfo pyramid, int maxEdge = 640)
+    {
+        if (Pool is not { } pool || pyramid.SlideImages is not { Count: > 0 } names)
+            return [];
+
+        var target = DisplayTargetProfile();
+        var images = new List<SlideImage>();
+        foreach (var name in names.OrderBy(AssociatedRank).ThenBy(item => item, StringComparer.Ordinal))
+        {
+            try
+            {
+                var pixels = pool.ReadSlideAssociatedImage(pyramid.SourcePath, name, maxEdge, target);
+                var bitmap = BitmapSource.Create(pixels.Width, pixels.Height, 96, 96, PixelFormats.Bgra32, null, pixels.Bgra, pixels.Width * 4);
+                bitmap.Freeze();
+                images.Add(new SlideImage(name, AssociatedCaption(name), bitmap));
+            }
+            catch (Exception ex) when (ex is DecodeHostException or IOException or UnauthorizedAccessException or ObjectDisposedException)
+            {
+                LogSink.LogWarning(ex, "whole-slide: the {Name} image of {Path} failed", name, pyramid.SourcePath);
+            }
+        }
+
+        return images;
+    }
+
+    private static int AssociatedRank(string name) => name switch
+    {
+        "label" => 0,
+        "macro" => 1,
+        "thumbnail" => 2,
+        _ => 3,
+    };
+
+    private static string AssociatedCaption(string name) => name switch
+    {
+        "label" => Localization.Strings.WholeSlideLabelImage,
+        "macro" => Localization.Strings.WholeSlideMacroImage,
+        "thumbnail" => Localization.Strings.WholeSlideThumbnailImage,
+        _ => name,
+    };
 
     /// <summary>
     /// The whole slide at no more than <paramref name="maxEdge"/> pixels, read in the decode host from
@@ -167,7 +241,8 @@ public static class WholeSlideService
             MaxLevel: maxLevel,
             TotalTiles: 0,
             MinLevel: Math.Clamp(maxLevel - levelsBelow, 0, maxLevel),
-            SlideVendor: description.Vendor);
+            SlideVendor: description.Vendor,
+            SlideImages: description.AssociatedImages?.Select(image => image.Name).ToArray());
     }
 
     /// <summary>One tile from the decode host; a read that fails, or a host that dies, is an error tile.</summary>
@@ -178,7 +253,7 @@ public static class WholeSlideService
 
         try
         {
-            var pixels = pool.ReadSlideRegion(pyramid.SourcePath, TileService.GetSourceRegion(pyramid, key));
+            var pixels = pool.ReadSlideRegion(pyramid.SourcePath, TileService.GetSourceRegion(pyramid, key), DisplayTargetProfile());
             var bitmap = BitmapSource.Create(pixels.Width, pixels.Height, 96, 96, PixelFormats.Bgra32, null, pixels.Bgra, pixels.Width * 4);
             bitmap.Freeze();
             return new TileLoadResult(bitmap);
@@ -190,3 +265,6 @@ public static class WholeSlideService
         }
     }
 }
+
+/// <summary>One of a whole slide's associated images, as the info panel shows it.</summary>
+public sealed record SlideImage(string Name, string Caption, BitmapSource Image);

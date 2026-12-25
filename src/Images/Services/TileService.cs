@@ -16,6 +16,7 @@ public sealed record TileKey(int Level, int Column, int Row);
 /// from a WebP cache built once, or, when <see cref="SlideVendor"/> is set, from the decode host
 /// reading a whole-slide image region by region; such a pyramid has nothing on disk and starts at
 /// <see cref="MinLevel"/>, the coarsest level the slide's stored levels can serve.
+/// <see cref="SlideImages"/> names the slide's associated images, if it has any.
 /// </summary>
 public sealed record TilePyramidInfo(
     string SourcePath,
@@ -28,7 +29,8 @@ public sealed record TilePyramidInfo(
     int TotalTiles,
     bool ToneMappedToSdr = false,
     int MinLevel = 0,
-    string? SlideVendor = null)
+    string? SlideVendor = null,
+    IReadOnlyList<string>? SlideImages = null)
 {
     public bool IsWholeSlide => SlideVendor is not null;
 }

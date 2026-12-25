@@ -212,8 +212,9 @@ public static class ImageLoader
 
     // The tile and memory-mapped paths cannot run the embedded-ICC->sRGB transform; when color
     // management is on, note in the decoder string that it was not applied to this large image.
+    // A whole slide is converted tile by tile in the decode host and says so itself.
     private static LoadResult WithColorManagementNote(LoadResult result)
-        => ColorManagedDisplay
+        => ColorManagedDisplay && result.TilePyramid is not { IsWholeSlide: true }
             ? result with { DecoderUsed = $"{result.DecoderUsed} · color management not applied" }
             : result;
 

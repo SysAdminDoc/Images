@@ -4161,6 +4161,18 @@ Details written to:
   <data name="WholeSlideUnreadableFormat" xml:space="preserve">
     <value>[!!!!!!!!! OpenSlide couldn't read '{0}': {1} !!!!!!!!!]</value>
   </data>
+  <data name="WholeSlideImagesTitle" xml:space="preserve">
+    <value>[!!! Slide images !!!]</value>
+  </data>
+  <data name="WholeSlideLabelImage" xml:space="preserve">
+    <value>[!! Label !!]</value>
+  </data>
+  <data name="WholeSlideMacroImage" xml:space="preserve">
+    <value>[!! Macro !!]</value>
+  </data>
+  <data name="WholeSlideThumbnailImage" xml:space="preserve">
+    <value>[!!! Thumbnail !!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

@@ -90,8 +90,11 @@ public sealed class DecodeHostPool : IDisposable
             ?? throw new DecodeHostException("The decoder sent no slide description.");
     }
 
-    /// <summary>Reads one region of a whole-slide image at its output size, as straight BGRA over white.</summary>
-    public DecodedPixels ReadSlideRegion(string path, SlideRegion region, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Reads one region of a whole-slide image at its output size, as straight BGRA over white; with
+    /// <paramref name="targetProfile"/>, converted to that ICC profile in the host.
+    /// </summary>
+    public DecodedPixels ReadSlideRegion(string path, SlideRegion region, byte[]? targetProfile = null, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentOutOfRangeException.ThrowIfLessThan(region.OutputWidth, 1);
@@ -99,11 +102,25 @@ public sealed class DecodeHostPool : IDisposable
         ArgumentOutOfRangeException.ThrowIfGreaterThan(region.OutputWidth, MaxEdge);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(region.OutputHeight, MaxEdge);
 
-        var pixels = Send(DecodeHostRequest.ForSlideRegion(Path.GetFullPath(path), region), cancellationToken).Pixels
+        var pixels = Send(DecodeHostRequest.ForSlideRegion(Path.GetFullPath(path), region, targetProfile), cancellationToken).Pixels
             ?? throw new DecodeHostException("The decoder sent no pixels.");
         if (pixels.Width != region.OutputWidth || pixels.Height != region.OutputHeight)
             throw new DecodeHostException($"The decoder sent {pixels.Width} x {pixels.Height} pixels for a {region.OutputWidth} x {region.OutputHeight} tile.");
         return pixels;
+    }
+
+    /// <summary>
+    /// One of a slide's associated images (label, macro, thumbnail) within <paramref name="maxEdge"/>,
+    /// as straight BGRA over white, converted like <see cref="ReadSlideRegion"/>.
+    /// </summary>
+    public DecodedPixels ReadSlideAssociatedImage(string path, string name, int maxEdge, byte[]? targetProfile = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxEdge, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(maxEdge, MaxEdge);
+        return Send(DecodeHostRequest.ForSlideAssociated(Path.GetFullPath(path), name, maxEdge, targetProfile), cancellationToken).Pixels
+            ?? throw new DecodeHostException("The decoder sent no pixels.");
     }
 
     private DecodeHostReply Send(DecodeHostRequest request, CancellationToken cancellationToken)

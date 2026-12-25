@@ -597,11 +597,42 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 Raise(nameof(ShowMetadataHud));
                 CommandManager.InvalidateRequerySuggested();
                 RefreshPhotoCullingOverlay();
+                RefreshSlideImages(value);
             }
         }
     }
 
     public bool IsTilePyramidActive => CurrentTilePyramid is not null;
+
+    private int _slideImagesGeneration;
+
+    /// <summary>A whole slide's label, macro and thumbnail images, read in the decode host after it opens.</summary>
+    public ObservableCollection<SlideImage> SlideImages { get; } = [];
+
+    public bool HasSlideImages => SlideImages.Count > 0;
+
+    private void RefreshSlideImages(TilePyramidInfo? pyramid)
+    {
+        var generation = ++_slideImagesGeneration;
+        if (SlideImages.Count > 0)
+        {
+            SlideImages.Clear();
+            Raise(nameof(HasSlideImages));
+        }
+
+        if (pyramid?.SlideImages is not { Count: > 0 })
+            return;
+
+        _ = Task.Run(() => WholeSlideService.ReadAssociatedImages(pyramid)).ContinueWith(task => _uiDispatcher.BeginInvoke(() =>
+        {
+            if (generation != _slideImagesGeneration || _isDisposed || !task.IsCompletedSuccessfully)
+                return;
+
+            foreach (var image in task.Result)
+                SlideImages.Add(image);
+            Raise(nameof(HasSlideImages));
+        }), TaskScheduler.Default);
+    }
 
     // Animated-frame payload. Non-null when the current file is a multi-frame GIF / APNG /
     // animated WebP. ZoomPanImage renders the selected frame through view-model state so the

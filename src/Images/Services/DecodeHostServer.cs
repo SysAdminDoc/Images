@@ -36,9 +36,14 @@ public static class DecodeHostServer
                 }
                 else
                 {
-                    var (width, height, pixels) = request.Kind == DecodeHostRequestKind.SlideRegion
-                        ? SlideHostReader.ReadRegion(request.Path, request.Region ?? throw new InvalidDataException("A slide request came without a region."))
-                        : Decode(request);
+                    var (width, height, pixels) = request.Kind switch
+                    {
+                        DecodeHostRequestKind.SlideRegion => SlideHostReader.ReadRegion(
+                            request.Path, request.Region ?? throw new InvalidDataException("A slide request came without a region."), request.Profile),
+                        DecodeHostRequestKind.SlideAssociated => SlideHostReader.ReadAssociated(
+                            request.Path, request.Name ?? throw new InvalidDataException("An associated image request came without a name."), request.MaxSize, request.Profile),
+                        _ => Decode(request),
+                    };
                     DecodeHostProtocol.WritePixels(writer, width, height, pixels);
                 }
             }
@@ -171,6 +176,7 @@ internal enum DecodeHostRequestKind : byte
     Decode = 0,
     SlideInfo = 1,
     SlideRegion = 2,
+    SlideAssociated = 3,
 }
 
 internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame)
@@ -179,15 +185,25 @@ internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame)
 
     public SlideRegion? Region { get; init; }
 
+    /// <summary>The associated image a <see cref="DecodeHostRequestKind.SlideAssociated"/> request asks for.</summary>
+    public string? Name { get; init; }
+
+    /// <summary>The ICC profile a slide read is converted to, or null to leave its colours alone.</summary>
+    public byte[]? Profile { get; init; }
+
     public static DecodeHostRequest ForSlideInfo(string path) => new(path, 1, 0) { Kind = DecodeHostRequestKind.SlideInfo };
 
-    public static DecodeHostRequest ForSlideRegion(string path, SlideRegion region)
-        => new(path, Math.Max(region.OutputWidth, region.OutputHeight), 0) { Kind = DecodeHostRequestKind.SlideRegion, Region = region };
+    public static DecodeHostRequest ForSlideRegion(string path, SlideRegion region, byte[]? profile = null)
+        => new(path, Math.Max(region.OutputWidth, region.OutputHeight), 0) { Kind = DecodeHostRequestKind.SlideRegion, Region = region, Profile = profile };
+
+    public static DecodeHostRequest ForSlideAssociated(string path, string name, int maxEdge, byte[]? profile = null)
+        => new(path, maxEdge, 0) { Kind = DecodeHostRequestKind.SlideAssociated, Name = name, Profile = profile };
 }
 
 /// <summary>
 /// What crosses the pipe. A request is the path, the longest edge, the frame and its kind; a slide
-/// region adds its rectangle and output size. A reply starts with a byte: 0 and then width, height
+/// region adds its rectangle and output size, an associated image its name, and both then carry a
+/// target colour profile as its length (0 for none) and its bytes. A reply starts with a byte: 0 and then width, height
 /// and the BGRA bytes; 1 and then the error's type and message; or 2 and a slide's description.
 /// </summary>
 internal static class DecodeHostProtocol
@@ -195,6 +211,9 @@ internal static class DecodeHostProtocol
     private const byte Pixels = 0;
     private const byte Error = 1;
     private const byte Text = 2;
+
+    /// <summary>The largest ICC profile that crosses the pipe or is read from a slide.</summary>
+    public const int MaxProfileBytes = 16 * 1024 * 1024;
 
     public static void WriteRequest(BinaryWriter writer, DecodeHostRequest request)
     {
@@ -211,9 +230,30 @@ internal static class DecodeHostProtocol
             writer.Write(region.Height);
             writer.Write(region.OutputWidth);
             writer.Write(region.OutputHeight);
+            WriteProfile(writer, request.Profile);
+        }
+        else if (request.Kind == DecodeHostRequestKind.SlideAssociated)
+        {
+            writer.Write(request.Name ?? throw new ArgumentException("An associated image request needs a name.", nameof(request)));
+            WriteProfile(writer, request.Profile);
         }
 
         writer.Flush();
+    }
+
+    private static void WriteProfile(BinaryWriter writer, byte[]? profile)
+    {
+        writer.Write(profile?.Length ?? 0);
+        if (profile is not null)
+            writer.Write(profile);
+    }
+
+    private static byte[]? ReadProfile(BinaryReader reader)
+    {
+        var length = reader.ReadInt32();
+        if (length is < 0 or > MaxProfileBytes)
+            throw new InvalidDataException($"A colour profile of {length} bytes is out of range.");
+        return length == 0 ? null : reader.ReadBytes(length);
     }
 
     /// <summary>Null once the parent has closed the pipe.</summary>
@@ -232,10 +272,21 @@ internal static class DecodeHostProtocol
         var maxSize = reader.ReadInt32();
         var frame = reader.ReadInt32();
         var kind = (DecodeHostRequestKind)reader.ReadByte();
-        SlideRegion? region = kind == DecodeHostRequestKind.SlideRegion
-            ? new SlideRegion(reader.ReadInt64(), reader.ReadInt64(), reader.ReadInt64(), reader.ReadInt64(), reader.ReadInt32(), reader.ReadInt32())
-            : null;
-        return new DecodeHostRequest(path, maxSize, frame) { Kind = kind, Region = region };
+        SlideRegion? region = null;
+        string? name = null;
+        byte[]? profile = null;
+        if (kind == DecodeHostRequestKind.SlideRegion)
+        {
+            region = new SlideRegion(reader.ReadInt64(), reader.ReadInt64(), reader.ReadInt64(), reader.ReadInt64(), reader.ReadInt32(), reader.ReadInt32());
+            profile = ReadProfile(reader);
+        }
+        else if (kind == DecodeHostRequestKind.SlideAssociated)
+        {
+            name = reader.ReadString();
+            profile = ReadProfile(reader);
+        }
+
+        return new DecodeHostRequest(path, maxSize, frame) { Kind = kind, Region = region, Name = name, Profile = profile };
     }
 
     public static void WritePixels(BinaryWriter writer, int width, int height, byte[] pixels)

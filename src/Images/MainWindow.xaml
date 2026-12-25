@@ -3477,6 +3477,28 @@
                         </Grid>
                     </StackPanel>
 
+                    <!-- A whole slide's label, macro and thumbnail images, read by the decode host. -->
+                    <StackPanel x:Name="SlideImagesPanel"
+                                Margin="0,0,0,12"
+                                Visibility="{Binding HasSlideImages, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{loc:Loc WholeSlideImagesTitle}" Style="{StaticResource SectionLabel}" />
+                        <ItemsControl ItemsSource="{Binding SlideImages}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,8,0,0">
+                                        <Image Source="{Binding Image}"
+                                               MaxHeight="180"
+                                               Stretch="Uniform"
+                                               HorizontalAlignment="Left"
+                                               RenderOptions.BitmapScalingMode="HighQuality"
+                                               AutomationProperties.Name="{Binding Caption}" />
+                                        <TextBlock Text="{Binding Caption}" Style="{StaticResource Text.Hint}" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
                     <Border Style="{StaticResource Card}"
                             Background="{DynamicResource AccentPanelBrush}"
                             BorderBrush="{DynamicResource AccentBrush}"

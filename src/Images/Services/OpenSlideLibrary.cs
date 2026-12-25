@@ -49,6 +49,24 @@ internal sealed class OpenSlideLibrary
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate IntPtr Version();
 
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void AssociatedDimensions(IntPtr slide, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, out long width, out long height);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void ReadAssociated(IntPtr slide, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, IntPtr destination);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate long ProfileSize(IntPtr slide);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void ReadProfile(IntPtr slide, IntPtr destination);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate long AssociatedProfileSize(IntPtr slide, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void ReadAssociatedProfile(IntPtr slide, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, IntPtr destination);
+
     private readonly StringOfPath _open;
     private readonly Int32OfSlide _levelCount;
     private readonly Dimensions0 _level0Dimensions;
@@ -59,6 +77,13 @@ internal sealed class OpenSlideLibrary
     private readonly SlideAction _close;
     private readonly StringOfSlide _error;
     private readonly Property _property;
+    private readonly StringOfSlide _associatedNames;
+    private readonly AssociatedDimensions _associatedDimensions;
+    private readonly ReadAssociated _readAssociated;
+    private readonly ProfileSize _iccSize;
+    private readonly ReadProfile _readIcc;
+    private readonly AssociatedProfileSize _associatedIccSize;
+    private readonly ReadAssociatedProfile _readAssociatedIcc;
 
     private OpenSlideLibrary(IntPtr module)
     {
@@ -72,6 +97,13 @@ internal sealed class OpenSlideLibrary
         _close = Bind<SlideAction>(module, "openslide_close");
         _error = Bind<StringOfSlide>(module, "openslide_get_error");
         _property = Bind<Property>(module, "openslide_get_property_value");
+        _associatedNames = Bind<StringOfSlide>(module, "openslide_get_associated_image_names");
+        _associatedDimensions = Bind<AssociatedDimensions>(module, "openslide_get_associated_image_dimensions");
+        _readAssociated = Bind<ReadAssociated>(module, "openslide_read_associated_image");
+        _iccSize = Bind<ProfileSize>(module, "openslide_get_icc_profile_size");
+        _readIcc = Bind<ReadProfile>(module, "openslide_read_icc_profile");
+        _associatedIccSize = Bind<AssociatedProfileSize>(module, "openslide_get_associated_image_icc_profile_size");
+        _readAssociatedIcc = Bind<ReadAssociatedProfile>(module, "openslide_read_associated_image_icc_profile");
         VersionText = Marshal.PtrToStringUTF8(Bind<Version>(module, "openslide_get_version")()) ?? "";
     }
 
@@ -141,6 +173,74 @@ internal sealed class OpenSlideLibrary
     public string? PropertyValue(IntPtr slide, string name) => Marshal.PtrToStringUTF8(_property(slide, name));
 
     public void Close(IntPtr slide) => _close(slide);
+
+    /// <summary>The names of the slide's associated images (label, macro, thumbnail and the like).</summary>
+    public IReadOnlyList<string> AssociatedImageNames(IntPtr slide)
+    {
+        var names = new List<string>();
+        var array = _associatedNames(slide);
+        if (array == IntPtr.Zero)
+            return names;
+
+        for (var i = 0; ; i++)
+        {
+            var item = Marshal.ReadIntPtr(array, i * IntPtr.Size);
+            if (item == IntPtr.Zero)
+                break;
+            if (Marshal.PtrToStringUTF8(item) is { Length: > 0 } name)
+                names.Add(name);
+        }
+
+        return names;
+    }
+
+    public (long Width, long Height) AssociatedImageDimensions(IntPtr slide, string name)
+    {
+        _associatedDimensions(slide, name, out var width, out var height);
+        return (width, height);
+    }
+
+    /// <summary>Premultiplied ARGB like <see cref="ReadRegion"/>, the whole associated image.</summary>
+    public void ReadAssociatedImage(IntPtr slide, string name, uint[] destination)
+    {
+        var pin = GCHandle.Alloc(destination, GCHandleType.Pinned);
+        try
+        {
+            _readAssociated(slide, name, pin.AddrOfPinnedObject());
+        }
+        finally
+        {
+            pin.Free();
+        }
+    }
+
+    /// <summary>The slide's ICC profile, or null when it has none.</summary>
+    public byte[]? IccProfile(IntPtr slide)
+        => ReadProfileBytes(_iccSize(slide), destination => _readIcc(slide, destination));
+
+    /// <summary>An associated image's ICC profile, or null when it has none.</summary>
+    public byte[]? AssociatedImageIccProfile(IntPtr slide, string name)
+        => ReadProfileBytes(_associatedIccSize(slide, name), destination => _readAssociatedIcc(slide, name, destination));
+
+    // OpenSlide reports 0 for no profile and -1 after an error, which the caller then reads.
+    private static byte[]? ReadProfileBytes(long size, Action<IntPtr> read)
+    {
+        if (size <= 0 || size > DecodeHostProtocol.MaxProfileBytes)
+            return null;
+
+        var bytes = new byte[size];
+        var pin = GCHandle.Alloc(bytes, GCHandleType.Pinned);
+        try
+        {
+            read(pin.AddrOfPinnedObject());
+        }
+        finally
+        {
+            pin.Free();
+        }
+
+        return bytes;
+    }
 
     private static T Bind<T>(IntPtr module, string name) where T : Delegate
         => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(module, name));

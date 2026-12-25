@@ -289,6 +289,72 @@ public sealed class WholeSlideTests
     }
 
     [Fact]
+    public void ARealSlide_ListsItsLabelMacroAndThumbnail_AndReadsThemAsOpenSlideDoes()
+    {
+        using var host = SlideHost.StartOrSkip();
+        var path = SlideSamples.PathOrSkip("CMU-1-Small-Region.svs", "ed92d5a9f2e86df67640d6f92ce3e231419ce127131697fbbce42ad5e002c8a7");
+        var slidetool = SlideSamples.ToolOrSkip();
+
+        var pyramid = WholeSlideService.TryOpen(path)!.Value.Pyramid;
+        var full = WholeSlideService.ReadAssociatedImages(pyramid, maxEdge: 2048);
+        var panel = WholeSlideService.ReadAssociatedImages(pyramid);
+
+        Assert.Equal(new[] { "label", "macro", "thumbnail" }, full.Select(image => image.Name));
+        Assert.Equal(
+            new[] { Images.Localization.Strings.WholeSlideLabelImage, Images.Localization.Strings.WholeSlideMacroImage, Images.Localization.Strings.WholeSlideThumbnailImage },
+            full.Select(image => image.Caption));
+        // slidetool lists the macro image as 1280 x 431.
+        Assert.Equal((1280, 431), (full[1].Image.PixelWidth, full[1].Image.PixelHeight));
+        var expected = SlideSamples.ReadAssociatedWithSlidetool(slidetool, path, "macro");
+        var actual = CopyPixels(full[1].Image);
+        Assert.Equal(expected.Length, actual.Length);
+        var worst = Enumerable.Range(0, actual.Length).Max(i => Math.Abs(actual[i] - expected[i]));
+        Assert.True(worst <= 2, $"A channel differs from OpenSlide's read by {worst}.");
+        Assert.Equal((640, 216), (panel[1].Image.PixelWidth, panel[1].Image.PixelHeight));
+    }
+
+    [Fact]
+    public void ASlideWithAnIccProfile_IsConvertedInTheHost_OnlyWithColorManagementOn()
+    {
+        using var host = SlideHost.StartOrSkip();
+        using var temp = TestDirectory.Create();
+        var profile = ColorProfiles.AdobeRGB1998.ToByteArray();
+        var svs = SlideTiff.Write(temp.Path, "adobe.svs", 1024, 768, [1, 4], SlideTiff.AperioDescription(1024, 768), iccProfile: profile);
+        var managedBefore = ImageLoader.ColorManagedDisplay;
+        try
+        {
+            ImageLoader.ColorManagedDisplay = false;
+            var plainSlide = WholeSlideService.TryOpen(svs)!.Value;
+            var key = new TileKey(plainSlide.Pyramid.MaxLevel, 1, 1);
+            var region = TileService.GetSourceRegion(plainSlide.Pyramid, key);
+            var plain = CopyPixels(TileService.LoadTileForDisplay(plainSlide.Pyramid, key).Bitmap!);
+            ImageLoader.ColorManagedDisplay = true;
+            var managedSlide = WholeSlideService.TryOpen(svs)!.Value;
+            var managed = CopyPixels(TileService.LoadTileForDisplay(managedSlide.Pyramid, key).Bitmap!);
+
+            var stored = SlideTiff.ExpectedBgra((int)region.X, (int)region.Y, (int)region.Width, (int)region.Height, 1);
+            Assert.Equal(stored, plain);
+            Assert.DoesNotContain("color-managed", plainSlide.DecoderUsed);
+            // The tile goes to the display's profile: the monitor's on a legacy SDR monitor, else sRGB.
+            var display = DisplayColorService.Current;
+            var target = display.UseLegacyMonitorProfile ? new ColorProfile(display.ProfileData!) : ColorProfiles.SRGB;
+            Assert.Contains($"color-managed → {display.DestinationLabel}", managedSlide.DecoderUsed);
+            using var reference = new MagickImage();
+            reference.ReadPixels(stored, new PixelReadSettings((uint)region.Width, (uint)region.Height, StorageType.Char, PixelMapping.BGRA));
+            reference.TransformColorSpace(new ColorProfile(profile), target);
+            using var referencePixels = reference.GetPixels();
+            var expected = referencePixels.ToByteArray(PixelMapping.BGRA)!;
+            Assert.NotEqual(stored, expected);
+            var worst = Enumerable.Range(0, managed.Length).Max(i => Math.Abs(managed[i] - expected[i]));
+            Assert.True(worst <= 1, $"A channel differs from the conversion to the display's profile by {worst}.");
+        }
+        finally
+        {
+            ImageLoader.ColorManagedDisplay = managedBefore;
+        }
+    }
+
+    [Fact]
     public void AScanOpenSlideCantRead_SaysSoByName()
     {
         // OpenSlide 4.0.1 reads brightfield Leica SCN only; this fluorescence scan fails in slidetool too.
@@ -434,7 +500,7 @@ internal static class SlideTiff
     /// Compute only the coarsest level; every tile of the finer levels points at one grey tile, so a
     /// slide of any size is quick to write.
     /// </param>
-    public static string Write(string directory, string name, int width, int height, int[] downsamples, string? description = null, bool shareFinerTiles = false)
+    public static string Write(string directory, string name, int width, int height, int[] downsamples, string? description = null, bool shareFinerTiles = false, byte[]? iccProfile = null)
     {
         var path = Path.Combine(directory, name);
         using var file = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite);
@@ -507,6 +573,15 @@ internal static class SlideTiff
                 output.Write(descriptionBytes);
             }
 
+            long iccPosition = 0;
+            var iccBytes = level == 0 ? iccProfile : null;
+            if (iccBytes is not null)
+            {
+                Align(file);
+                iccPosition = file.Position;
+                output.Write(iccBytes);
+            }
+
             Align(file);
             var ifd = file.Position;
             var entries = new List<(ushort Tag, ushort Type, uint Count, uint Value)>
@@ -529,6 +604,8 @@ internal static class SlideTiff
                 (324, 4, (uint)offsets.Length, offsets.Length == 1 ? offsets[0] : (uint)offsetsPosition),
                 (325, 4, (uint)counts.Length, counts.Length == 1 ? counts[0] : (uint)countsPosition),
             ]);
+            if (iccBytes is not null)
+                entries.Add((34675, 7, (uint)iccBytes.Length, (uint)iccPosition));
 
             output.Write((ushort)entries.Count);
             foreach (var (tag, type, count, value) in entries)
@@ -597,9 +674,17 @@ internal static class SlideSamples
 
     /// <summary>OpenSlide's own read of a level 0 region, laid over white, as BGRA.</summary>
     public static byte[] ReadWithSlidetool(string slidetool, string slide, SlideRegion region)
+        => RunSlidetool(slidetool, "region", "read", slide, region.X, region.Y, 0, region.Width, region.Height);
+
+    /// <summary>OpenSlide's own read of an associated image, laid over white, as BGRA.</summary>
+    public static byte[] ReadAssociatedWithSlidetool(string slidetool, string slide, string name)
+        => RunSlidetool(slidetool, "assoc", "read", slide, name);
+
+    // The output PNG goes last on slidetool's command line.
+    private static byte[] RunSlidetool(string slidetool, params object[] arguments)
     {
         using var temp = TestDirectory.Create();
-        var output = Path.Combine(temp.Path, "region.png");
+        var output = Path.Combine(temp.Path, "out.png");
         var start = new ProcessStartInfo(slidetool)
         {
             UseShellExecute = false,
@@ -607,7 +692,7 @@ internal static class SlideSamples
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        foreach (var argument in new object[] { "region", "read", slide, region.X, region.Y, 0, region.Width, region.Height, output })
+        foreach (var argument in arguments.Append(output))
             start.ArgumentList.Add(Convert.ToString(argument, System.Globalization.CultureInfo.InvariantCulture)!);
         using var process = Process.Start(start)!;
         var error = process.StandardError.ReadToEndAsync();

@@ -8,8 +8,22 @@ namespace Images.Services;
 /// <summary>One level of a whole-slide image, as OpenSlide stores it.</summary>
 public sealed record SlideLevel(long Width, long Height, double Downsample);
 
-/// <summary>What the decode host reports about a whole-slide image before any pixel is read.</summary>
-public sealed record SlideDescription(string Vendor, long Width, long Height, IReadOnlyList<SlideLevel> Levels, string OpenSlideVersion);
+/// <summary>One of a slide's associated images: the label, the macro photo of the glass, a thumbnail and the like.</summary>
+public sealed record SlideAssociatedImage(string Name, long Width, long Height);
+
+/// <summary>
+/// What the decode host reports about a whole-slide image before any pixel is read.
+/// <see cref="IccProfileName"/> is null when the slide has no usable ICC profile, and the
+/// profile's description (possibly empty) when it has one.
+/// </summary>
+public sealed record SlideDescription(
+    string Vendor,
+    long Width,
+    long Height,
+    IReadOnlyList<SlideLevel> Levels,
+    string OpenSlideVersion,
+    string? IccProfileName = null,
+    IReadOnlyList<SlideAssociatedImage>? AssociatedImages = null);
 
 /// <summary>
 /// A rectangle of a slide in full-resolution pixels, and the size it should arrive at. The host
@@ -33,6 +47,10 @@ internal static class SlideHostReader
     private static readonly object Sync = new();
     private static readonly List<OpenSlide> Slides = [];
     private static readonly Timer IdleTimer = new(_ => CloseIdle());
+    private static readonly Lazy<byte[]> SrgbProfile = new(() => ColorProfiles.SRGB.ToByteArray());
+
+    /// <summary>The sRGB profile the viewer names as a tile's target; the host leaves untagged pixels alone for it.</summary>
+    internal static byte[] SrgbProfileBytes => SrgbProfile.Value;
 
     private sealed class OpenSlide(string path, long length, DateTime writeTimeUtc, IntPtr handle)
     {
@@ -41,6 +59,8 @@ internal static class SlideHostReader
         public DateTime WriteTimeUtc { get; } = writeTimeUtc;
         public IntPtr Handle { get; } = handle;
         public DateTime LastUsedUtc { get; set; } = DateTime.UtcNow;
+        public bool IccRead { get; set; }
+        public byte[]? Icc { get; set; }
     }
 
     public static string Describe(string path)
@@ -60,12 +80,26 @@ internal static class SlideHostReader
             var (fullWidth, fullHeight) = library.Level0Dimensions(slide.Handle);
             ThrowIfFailed(library, slide);
             var vendor = library.PropertyValue(slide.Handle, "openslide.vendor") ?? "unknown";
-            return JsonSerializer.Serialize(new SlideDescription(vendor, fullWidth, fullHeight, levels, library.VersionText));
+            var icc = SlideIcc(library, slide);
+            var associated = new List<SlideAssociatedImage>();
+            foreach (var name in library.AssociatedImageNames(slide.Handle))
+            {
+                var (width, height) = library.AssociatedImageDimensions(slide.Handle, name);
+                if (width > 0 && height > 0)
+                    associated.Add(new SlideAssociatedImage(name, width, height));
+            }
+
+            ThrowIfFailed(library, slide);
+            var iccName = icc is null ? null : new ColorProfile(icc).Description ?? "";
+            return JsonSerializer.Serialize(new SlideDescription(vendor, fullWidth, fullHeight, levels, library.VersionText, iccName, associated));
         }
     }
 
-    /// <summary>The region as straight BGRA over white, top row first.</summary>
-    public static (int Width, int Height, byte[] Bgra) ReadRegion(string path, SlideRegion region)
+    /// <summary>
+    /// The region as straight BGRA over white, top row first. With <paramref name="target"/>, the
+    /// pixels are converted from the slide's ICC profile, or from sRGB when it has none, to that profile.
+    /// </summary>
+    public static (int Width, int Height, byte[] Bgra) ReadRegion(string path, SlideRegion region, byte[]? target = null)
     {
         if (region.X < 0 || region.Y < 0 || region.Width < 1 || region.Height < 1 ||
             region.OutputWidth is < 1 or > MaxOutputEdge || region.OutputHeight is < 1 or > MaxOutputEdge)
@@ -74,6 +108,7 @@ internal static class SlideHostReader
         var library = OpenSlideLibrary.Load();
         uint[] argb;
         long readWidth, readHeight;
+        byte[]? source = null;
         lock (Sync)
         {
             var slide = Acquire(library, path);
@@ -91,19 +126,105 @@ internal static class SlideHostReader
             argb = new uint[readWidth * readHeight];
             library.ReadRegion(slide.Handle, argb, region.X, region.Y, level, readWidth, readHeight);
             ThrowIfFailed(library, slide);
+            if (target is not null)
+                source = SlideIcc(library, slide);
         }
 
-        var bgra = OverWhite(argb);
-        if (readWidth == region.OutputWidth && readHeight == region.OutputHeight)
-            return (region.OutputWidth, region.OutputHeight, bgra);
+        return Finish(OverWhite(argb), readWidth, readHeight, region.OutputWidth, region.OutputHeight, source, target);
+    }
+
+    /// <summary>
+    /// One associated image (label, macro, thumbnail and the like) as straight BGRA over white, shrunk
+    /// to fit <paramref name="maxEdge"/>, and with <paramref name="target"/> converted like a region.
+    /// </summary>
+    public static (int Width, int Height, byte[] Bgra) ReadAssociated(string path, string name, int maxEdge, byte[]? target = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxEdge, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(maxEdge, DecodeHostPool.MaxEdge);
+
+        var library = OpenSlideLibrary.Load();
+        uint[] argb;
+        long width, height;
+        byte[]? source = null;
+        lock (Sync)
+        {
+            var slide = Acquire(library, path);
+            if (!library.AssociatedImageNames(slide.Handle).Contains(name, StringComparer.Ordinal))
+                throw new ArgumentException($"The slide has no '{name}' image.", nameof(name));
+
+            (width, height) = library.AssociatedImageDimensions(slide.Handle, name);
+            ThrowIfFailed(library, slide);
+            if (width < 1 || height < 1 || width * height > (long)MaxReadEdge * MaxReadEdge)
+                throw new InvalidDataException($"The slide's '{name}' image is {width} x {height} pixels.");
+
+            argb = new uint[width * height];
+            library.ReadAssociatedImage(slide.Handle, name, argb);
+            if (target is not null)
+                source = Usable(library.AssociatedImageIccProfile(slide.Handle, name));
+            ThrowIfFailed(library, slide);
+        }
+
+        var scale = Math.Min(1.0, (double)maxEdge / Math.Max(width, height));
+        var outputWidth = Math.Max(1, (int)Math.Round(width * scale));
+        var outputHeight = Math.Max(1, (int)Math.Round(height * scale));
+        return Finish(OverWhite(argb), width, height, outputWidth, outputHeight, source, target);
+    }
+
+    // Converts colour and resizes in one ImageMagick pass, or hands the pixels back untouched when
+    // neither is needed. Untagged pixels are read as sRGB, so only a monitor profile changes them.
+    private static (int Width, int Height, byte[] Bgra) Finish(
+        byte[] bgra, long width, long height, int outputWidth, int outputHeight, byte[]? source, byte[]? target)
+    {
+        var convert = target is not null && (source is not null || !target.AsSpan().SequenceEqual(SrgbProfile.Value));
+        var resize = width != outputWidth || height != outputHeight;
+        if (!convert && !resize)
+            return (outputWidth, outputHeight, bgra);
 
         CodecRuntime.Configure();
         using var image = new MagickImage();
-        image.ReadPixels(bgra, new PixelReadSettings((uint)readWidth, (uint)readHeight, StorageType.Char, PixelMapping.BGRA));
-        image.Resize(new MagickGeometry((uint)region.OutputWidth, (uint)region.OutputHeight) { IgnoreAspectRatio = true });
+        image.ReadPixels(bgra, new PixelReadSettings((uint)width, (uint)height, StorageType.Char, PixelMapping.BGRA));
+        if (convert)
+            image.TransformColorSpace(source is null ? ColorProfiles.SRGB : new ColorProfile(source), new ColorProfile(target!));
+        if (resize)
+            image.Resize(new MagickGeometry((uint)outputWidth, (uint)outputHeight) { IgnoreAspectRatio = true });
         using var pixels = image.GetPixels();
-        var resized = pixels.ToByteArray(PixelMapping.BGRA) ?? throw new InvalidDataException("The resized slide region has no pixels.");
-        return ((int)image.Width, (int)image.Height, resized);
+        var result = pixels.ToByteArray(PixelMapping.BGRA) ?? throw new InvalidDataException("The slide region has no pixels.");
+        return ((int)image.Width, (int)image.Height, result);
+    }
+
+    // Read once per open slide.
+    private static byte[]? SlideIcc(OpenSlideLibrary library, OpenSlide slide)
+    {
+        if (!slide.IccRead)
+        {
+            slide.Icc = Usable(library.IccProfile(slide.Handle));
+            slide.IccRead = true;
+            ThrowIfFailed(library, slide);
+        }
+
+        return slide.Icc;
+    }
+
+    // A profile ImageMagick can't convert from is dropped, so the slide still shows its stored
+    // colours instead of failing every tile.
+    private static byte[]? Usable(byte[]? profile)
+    {
+        if (profile is null)
+            return null;
+
+        CodecRuntime.Configure();
+        try
+        {
+            using var probe = new MagickImage(MagickColors.White, 1, 1);
+            probe.TransformColorSpace(new ColorProfile(profile), ColorProfiles.SRGB);
+            return profile;
+        }
+        catch (MagickException ex)
+        {
+            Console.Error.WriteLine($"Ignoring a slide ICC profile ImageMagick can't use: {ex.Message}");
+            return null;
+        }
     }
 
     // OpenSlide hands out premultiplied ARGB; areas outside the scan are transparent. Over white,
