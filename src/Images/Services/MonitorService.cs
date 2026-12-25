@@ -122,6 +122,69 @@ public static class MonitorService
     }
 
     /// <summary>
+    /// Every monitor's work area in WPF units (V140-221). Before the window has a handle its Left
+    /// and Top are measured at the main monitor's scale, so every area is divided by that scale.
+    /// </summary>
+    public static IReadOnlyList<Rect> GetLogicalWorkAreas()
+    {
+        var monitors = GetAllMonitors();
+        var logicalPrimary = SystemParameters.WorkArea;
+        var primary = monitors.FirstOrDefault(monitor => monitor.IsPrimary);
+        var scale = primary is not null && logicalPrimary.Width > 0
+            ? primary.WorkAreaPhysical.Width / logicalPrimary.Width
+            : 1.0;
+        if (!double.IsFinite(scale) || scale <= 0)
+            scale = 1.0;
+
+        return monitors
+            .Select(monitor => new Rect(
+                monitor.WorkAreaPhysical.X / scale,
+                monitor.WorkAreaPhysical.Y / scale,
+                monitor.WorkAreaPhysical.Width / scale,
+                monitor.WorkAreaPhysical.Height / scale))
+            .ToArray();
+    }
+
+    /// <summary>
+    /// The work area that holds most of a saved window, or the main one when none of it is on a
+    /// monitor that's still there.
+    /// </summary>
+    internal static Rect PickWorkArea(double left, double top, double width, double height, IReadOnlyList<Rect> workAreas, Rect primary)
+    {
+        if (!double.IsFinite(left) || !double.IsFinite(top) || !double.IsFinite(width) || !double.IsFinite(height) ||
+            width <= 0 || height <= 0)
+            return primary;
+
+        var window = new Rect(left, top, width, height);
+        var best = primary;
+        var bestOverlap = 0.0;
+        foreach (var area in workAreas)
+        {
+            var overlap = Rect.Intersect(window, area);
+            if (overlap.IsEmpty || overlap.Width * overlap.Height <= bestOverlap)
+                continue;
+            best = area;
+            bestOverlap = overlap.Width * overlap.Height;
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// Shrinks a window to fit inside a work area, leaving a margin, and moves it fully inside.
+    /// A position that isn't set (NaN) stays unset.
+    /// </summary>
+    internal static (double Left, double Top, double Width, double Height) FitInside(
+        double left, double top, double width, double height, Rect area, double minWidth, double minHeight, double margin)
+    {
+        var fittedWidth = Math.Clamp(width, minWidth, Math.Max(minWidth, area.Width - margin));
+        var fittedHeight = Math.Clamp(height, minHeight, Math.Max(minHeight, area.Height - margin));
+        var fittedLeft = double.IsNaN(left) ? left : Math.Clamp(left, area.Left, Math.Max(area.Left, area.Right - fittedWidth));
+        var fittedTop = double.IsNaN(top) ? top : Math.Clamp(top, area.Top, Math.Max(area.Top, area.Bottom - fittedHeight));
+        return (fittedLeft, fittedTop, fittedWidth, fittedHeight);
+    }
+
+    /// <summary>
     /// Returns the device name of the monitor that currently contains the majority of the given
     /// WPF window, or <c>null</c> if the handle is unavailable (e.g. before SourceInitialized).
     /// </summary>

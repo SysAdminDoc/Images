@@ -745,8 +745,8 @@ public partial class MainWindow : Window
         if (!settings.GetBool(Keys.RememberWindowPlacement, true)) return;
 
         // V20-27: try per-monitor keys first. On first launch (before SourceInitialized) the
-        // hwnd is 0, so GetCurrentMonitorDeviceName returns null; that's fine — we just use the
-        // generic fallback, which is the same behaviour as before V20-27.
+        // hwnd is 0, so GetCurrentMonitorDeviceName returns null and the generic keys, which
+        // hold where the window was last closed, are read.
         var monitorId = MonitorService.GetCurrentMonitorDeviceName(this);
         var suffix = monitorId is not null ? "." + MonitorService.SanitizeDeviceName(monitorId) : null;
 
@@ -754,16 +754,11 @@ public partial class MainWindow : Window
 
         // Sanity clamp: width/height must be at least MinWidth/MinHeight; position must be
         // at least partially on-screen (>= 120 px of the window visible on any work area).
-        // V20-27: use the actual monitor work area (physical -> logical) instead of just primary.
-        var wa = monitorId is not null
-            ? MonitorService.GetCurrentMonitorWorkArea(this)
-            : SystemParameters.WorkArea;
-
-        // Convert physical work-area to logical units for clamping (only when we got real
-        // monitor data — the fallback WorkArea is already in logical units).
+        // V140-221: with no handle yet, the monitor is the one the saved rectangle sits on, so a
+        // window closed on the second monitor isn't pulled back to the main one.
         var waForClamp = monitorId is not null
-            ? PhysicalToLogical(wa)
-            : wa;
+            ? PhysicalToLogical(MonitorService.GetCurrentMonitorWorkArea(this))
+            : WorkAreaFor(l, t, w, h);
 
         if (w >= MinWidth && h >= MinHeight && w <= waForClamp.Width * 4 && h <= waForClamp.Height * 4)
         {
@@ -786,23 +781,26 @@ public partial class MainWindow : Window
         if (WindowState == WindowState.Maximized)
             return;
 
-        var workArea = SystemParameters.WorkArea;
+        var workArea = WindowStartupLocation == WindowStartupLocation.Manual
+            ? WorkAreaFor(Left, Top, Width, Height)
+            : SystemParameters.WorkArea;
         if (workArea.Width <= 0 || workArea.Height <= 0)
             return;
 
-        var maxWidth = Math.Max(MinWidth, workArea.Width - WorkAreaMargin);
-        var maxHeight = Math.Max(MinHeight, workArea.Height - WorkAreaMargin);
-        Width = Math.Clamp(Width, MinWidth, maxWidth);
-        Height = Math.Clamp(Height, MinHeight, maxHeight);
+        var fitted = MonitorService.FitInside(Left, Top, Width, Height, workArea, MinWidth, MinHeight, WorkAreaMargin);
+        Width = fitted.Width;
+        Height = fitted.Height;
 
         if (WindowStartupLocation != WindowStartupLocation.Manual)
             return;
 
-        var maxLeft = Math.Max(workArea.Left, workArea.Right - Width);
-        var maxTop = Math.Max(workArea.Top, workArea.Bottom - Height);
-        Left = Math.Clamp(Left, workArea.Left, maxLeft);
-        Top = Math.Clamp(Top, workArea.Top, maxTop);
+        Left = fitted.Left;
+        Top = fitted.Top;
     }
+
+    // The monitor a saved window was on; the main one if that monitor is gone (V140-221).
+    private static Rect WorkAreaFor(double left, double top, double width, double height)
+        => MonitorService.PickWorkArea(left, top, width, height, MonitorService.GetLogicalWorkAreas(), SystemParameters.WorkArea);
 
     /// <summary>
     /// Loads window geometry from per-monitor keys (if suffix is non-null), falling back to
