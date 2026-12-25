@@ -1320,6 +1320,20 @@ public sealed class ZoomPanImage : ContentControl
 
     public bool IsZoomed => Math.Abs(_scale.ScaleX - 1.0) > 0.01;
 
+    /// <summary>
+    /// A sideways touchpad swipe or a wheel tilt (WM_MOUSEHWHEEL, V140-232) pans a zoomed picture as
+    /// far as a vertical notch scrolls. A positive delta scrolls right, so the picture moves left.
+    /// A picture at fit or smaller has nothing to pan to and ignores it.
+    /// </summary>
+    public bool PanHorizontalWheel(int delta)
+    {
+        if (delta == 0 || _scale.ScaleX <= 1.01)
+            return false;
+
+        PanBy(-80 * delta / (double)Mouse.MouseWheelDeltaForOneLine, 0);
+        return true;
+    }
+
     // Pan buttons shown while zoomed in, so a zoomed picture moves without dragging. Each
     // click moves a fifth of the view; quick clicks never reach the double-click zoom toggle.
     private const double PanStepFraction = 0.2;

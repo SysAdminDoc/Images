@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- A zoomed picture pans sideways with a two-finger sideways swipe on a touchpad or a tilt of the mouse wheel, no Shift needed.
 - Photos whose EXIF date was stripped (WhatsApp, screenshots) get the date from their file name, such as `IMG-20240131-WA0007.jpg`, in the library and the Details pane, which notes where the date came from. Impossible or future dates in a name are ignored, and the file isn't changed.
 - AI features try a graphics card's DirectML path before the generic WebGPU one that newer Windows ML builds offer first. A vendor's own NPU or GPU provider still comes first, and the CPU stays the last fallback.
 - The gallery filter finds photos that are missing something: `tag:none`, `location:none` and `date:none` list photos with no keywords, no GPS position or no capture date, and smart collections have the same three switches.

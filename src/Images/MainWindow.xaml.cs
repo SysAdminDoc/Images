@@ -17,6 +17,7 @@ public partial class MainWindow : Window
 {
     private const double WorkAreaMargin = 24;
     private const int WmDisplayChange = 0x007E;
+    private const int WmMouseHWheel = 0x020E;
 
     internal enum DropOpenKind
     {
@@ -394,6 +395,11 @@ public partial class MainWindow : Window
         else if (msg == WmDisplayChange)
         {
             RefreshDisplayColorState(force: true);
+        }
+        else if (msg == WmMouseHWheel && Canvas.IsMouseOver)
+        {
+            // WPF has no event for the horizontal wheel; the delta is the high word of wParam.
+            handled = Canvas.PanHorizontalWheel((short)((wParam.ToInt64() >> 16) & 0xFFFF));
         }
 
         return IntPtr.Zero;

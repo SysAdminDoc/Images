@@ -166,6 +166,27 @@ public sealed class ZoomPanImageTests
     }
 
     [Fact]
+    public void HorizontalWheel_PansAZoomedPictureLikeAVerticalNotch_AndLeavesAFittedOneAlone()
+    {
+        RunOnSta(() =>
+        {
+            var control = new ZoomPanImage { Source = MakeSolid(200, 100) };
+            Hosted(control, (_, _) =>
+            {
+                Assert.False(control.PanHorizontalWheel(120));
+                Assert.Equal(0, control.GetViewState().TranslateX);
+
+                control.SetViewState(new ZoomPanViewState(2, 0, 0));
+                Assert.True(control.PanHorizontalWheel(120));
+                Assert.Equal(-80, control.GetViewState().TranslateX, precision: 6);
+                Assert.True(control.PanHorizontalWheel(-60));
+                Assert.Equal(-40, control.GetViewState().TranslateX, precision: 6);
+                Assert.Equal(0, control.GetViewState().TranslateY);
+            });
+        });
+    }
+
+    [Fact]
     public void StillPhoto_OneWheelNotchOverThePictureZoomsIt()
     {
         RunOnSta(() =>
