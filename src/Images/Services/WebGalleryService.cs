@@ -25,14 +25,23 @@ public sealed record WebGalleryResult(
     string IndexPath,
     IReadOnlyList<WebGalleryItem> Items,
     IReadOnlyList<WebGalleryFailure> Failed,
-    int RemovedOldFiles);
+    int RemovedOldFiles)
+{
+    /// <summary>
+    /// The folder made inside the chosen one, when the chosen one already held an
+    /// <c>index.html</c> or pictures this exporter didn't write. Null when the gallery is where it was asked for.
+    /// </summary>
+    public string? Subfolder { get; init; }
+}
 
 /// <summary>
 /// V50-32: exports photos as a folder anyone can open: large and thumbnail JPEG copies and one
 /// <c>index.html</c> with inline CSS and a small inline lightbox (click, arrow keys, swipe). Nothing
 /// on the page points outside the folder, so it works from <c>file://</c> with no network request.
 /// A manifest lists what the export wrote; exporting to the same folder again replaces those
-/// files and removes the ones no longer needed, and never touches anything else.
+/// files and removes the ones no longer needed, and never touches anything else. A folder that
+/// already holds files under the names it would write, and no manifest listing them, gets the
+/// gallery in a new subfolder.
 /// </summary>
 public static class WebGalleryService
 {
@@ -40,6 +49,7 @@ public static class WebGalleryService
     public const string ManifestName = ".images-gallery.json";
     private const string LargeFolder = "large";
     private const string ThumbnailFolder = "thumbs";
+    private const string SubfolderName = "gallery";
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(WebGalleryService));
 
     public static WebGalleryResult Export(
@@ -49,7 +59,9 @@ public static class WebGalleryService
         IProgress<(int Done, int Total, string Name)>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        var root = Path.GetFullPath(folder);
+        var names = photos.Select((source, i) => $"{i + 1:0000}-{SafeStem(source)}.jpg").ToList();
+        var chosen = Path.GetFullPath(folder);
+        var root = OwnFolder(chosen, names);
         Directory.CreateDirectory(Path.Combine(root, LargeFolder));
         Directory.CreateDirectory(Path.Combine(root, ThumbnailFolder));
         var previous = ReadManifest(root);
@@ -61,10 +73,9 @@ public static class WebGalleryService
             cancellationToken.ThrowIfCancellationRequested();
             var source = photos[i];
             progress?.Report((i, photos.Count, Path.GetFileName(source)));
-            var name = $"{i + 1:0000}-{SafeStem(source)}.jpg";
             try
             {
-                items.Add(WriteCopies(source, root, name, options));
+                items.Add(WriteCopies(source, root, names[i], options));
             }
             catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidDataException)
             {
@@ -85,7 +96,34 @@ public static class WebGalleryService
         var removed = RemoveStale(root, previous, written);
         WriteText(Path.Combine(root, ManifestName), JsonSerializer.Serialize(new Manifest(written.Order(StringComparer.Ordinal).ToList())));
         progress?.Report((photos.Count, photos.Count, ""));
-        return new WebGalleryResult(indexPath, items, failed, removed);
+        return new WebGalleryResult(indexPath, items, failed, removed)
+        {
+            Subfolder = string.Equals(root, chosen, StringComparison.OrdinalIgnoreCase) ? null : Path.GetFileName(root)
+        };
+    }
+
+    /// <summary>
+    /// The chosen folder, unless a file this export would write is already there and no manifest
+    /// says an earlier export wrote it. Then the first "gallery" subfolder that is free or ours.
+    /// </summary>
+    private static string OwnFolder(string chosen, IReadOnlyList<string> names)
+    {
+        var candidate = chosen;
+        for (var number = 2; HoldsSomeoneElsesFiles(candidate, names); number++)
+            candidate = Path.Combine(chosen, number == 2 ? SubfolderName : $"{SubfolderName}-{number - 1}");
+        return candidate;
+    }
+
+    private static bool HoldsSomeoneElsesFiles(string root, IReadOnlyList<string> names)
+    {
+        if (!Directory.Exists(root))
+            return false;
+
+        var ours = ReadManifest(root).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return names
+            .SelectMany(name => new[] { LargeFolder + "/" + name, ThumbnailFolder + "/" + name })
+            .Append(IndexName)
+            .Any(relative => !ours.Contains(relative) && File.Exists(Path.Combine(root, relative)));
     }
 
     private static WebGalleryItem WriteCopies(string source, string root, string name, WebGalleryOptions options)
@@ -99,6 +137,9 @@ public static class WebGalleryService
             image.BackgroundColor = MagickColors.White;
             image.Alpha(AlphaAction.Remove);
         }
+        // The thumbnail carries no profile, so the numbers themselves have to be sRGB.
+        if (image.GetColorProfile() is not null)
+            image.TransformColorSpace(ColorProfiles.SRGB);
         image.ColorSpace = ColorSpace.sRGB;
 
         var largePath = Path.Combine(root, LargeFolder, name);
@@ -180,13 +221,8 @@ public static class WebGalleryService
         {
             if (written.Contains(relative))
                 continue;
-            // Only names this exporter makes, inside the folder: never a path someone edited in.
             var full = Path.GetFullPath(Path.Combine(root, relative));
-            var ownName = relative == IndexName ||
-                          ((relative.StartsWith(LargeFolder + "/", StringComparison.Ordinal) ||
-                            relative.StartsWith(ThumbnailFolder + "/", StringComparison.Ordinal)) &&
-                           relative.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase));
-            if (!ownName || !full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
+            if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
                 continue;
             try
             {
@@ -208,13 +244,35 @@ public static class WebGalleryService
             return [];
         try
         {
-            return JsonSerializer.Deserialize<Manifest>(File.ReadAllText(path))?.Files ?? [];
+            return (JsonSerializer.Deserialize<Manifest>(File.ReadAllText(path))?.Files ?? []).Where(IsOwnName).ToList();
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
             Log.LogInformation(ex, "Ignoring an unreadable gallery manifest in {Folder}", root);
             return [];
         }
+    }
+
+    /// <summary>
+    /// Only the names this exporter makes: the page, or one JPEG straight inside one of its two
+    /// picture folders. Anything else in a manifest was edited in and is ignored.
+    /// </summary>
+    internal static bool IsOwnName(string? relative)
+    {
+        if (relative is null)
+            return false;
+        if (relative == IndexName)
+            return true;
+
+        var slash = relative.IndexOf('/');
+        if (slash < 0)
+            return false;
+        var name = relative[(slash + 1)..];
+        return relative[..slash] is LargeFolder or ThumbnailFolder
+               && name.Length > 4
+               && name.IndexOfAny(['/', '\\', ':']) < 0
+               && !name.Contains("..", StringComparison.Ordinal)
+               && name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase);
     }
 
     private sealed record Manifest(List<string> Files);

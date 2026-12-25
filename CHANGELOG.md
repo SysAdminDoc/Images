@@ -4,6 +4,8 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Web gallery thumbnails of Display P3 and Adobe RGB photos keep their color. They came out duller than the large copy beside them.
+- Web gallery export leaves other files alone. A folder that already has its own index.html, or pictures under the names the gallery would use, gets the gallery in a new "gallery" folder inside it, and the result says so. It used to replace that index.html. A hand-edited gallery list can no longer point the cleanup at a picture outside the gallery's own two folders.
 - Undo after a metadata template, a GPX match, a macro or an import now puts back every file, however many there were. The undo copies of a run over several files are kept until the next one starts. They used to be trimmed to the size limit while the run was still going, so its first files could lose theirs. When one run's copies are larger than the limit, the result says how much space they take.
 - A sidecar or embedded XMP packet with thousands of elements nested inside each other is refused as damaged. Reading one could close the viewer without a message.
 - Gallery and filmstrip thumbnails of EXR, HDR and PFM pictures are tone mapped the way the viewer shows them, with the chosen curve or with the OpenColorIO view when that's on. So are batch copies of them to JPEG, PNG and other display formats. Before, anything brighter than white was clipped. Those thumbnails are made again once.

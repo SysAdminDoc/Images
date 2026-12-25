@@ -4320,6 +4320,9 @@ Details written to:
   <data name="WritebackBatchOverCapFormat" xml:space="preserve">
     <value>This run's undo copies take {0}, more than the {1} limit. They stay until your next run over several files.</value>
   </data>
+  <data name="BatchWebGalleryDoneInSubfolderFormat" xml:space="preserve">
+    <value>Web gallery ready: {0} photos, {1} failed. The folder you picked already had files of its own, so the gallery is in its "{2}" folder. Open index.html there.</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

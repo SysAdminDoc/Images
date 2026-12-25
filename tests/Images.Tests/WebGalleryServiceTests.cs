@@ -62,6 +62,63 @@ public sealed class WebGalleryServiceTests
         Assert.True(File.Exists(keptPhoto));
     }
 
+    [Fact]
+    public void Export_IntoAFolderWithItsOwnPage_UsesASubfolderAndDeletesOnlyWhatItWrote()
+    {
+        using var temp = TestDirectory.Create();
+        var photo = WritePhoto(temp.Path, "a.jpg", title: null);
+        var site = Path.Combine(temp.Path, "site");
+        Directory.CreateDirectory(site);
+        var theirPage = Path.Combine(site, WebGalleryService.IndexName);
+        File.WriteAllText(theirPage, "theirs");
+
+        var first = WebGalleryService.Export([photo], site, new WebGalleryOptions("Trip"));
+
+        var gallery = Path.Combine(site, "gallery");
+        Assert.Equal("gallery", first.Subfolder);
+        Assert.Equal(Path.Combine(gallery, WebGalleryService.IndexName), first.IndexPath);
+        Assert.Equal("theirs", File.ReadAllText(theirPage));
+
+        // A list someone edited: the entry climbs out of the picture folder.
+        var holiday = Path.Combine(gallery, "holiday.jpg");
+        File.Copy(photo, holiday);
+        File.WriteAllText(
+            Path.Combine(gallery, WebGalleryService.ManifestName),
+            """{"Files":["index.html","large/../holiday.jpg","large/0001-a.jpg","thumbs/0001-a.jpg"]}""");
+
+        var again = WebGalleryService.Export([photo], site, new WebGalleryOptions("Trip"));
+
+        Assert.Equal("gallery", again.Subfolder);
+        Assert.Equal(0, again.RemovedOldFiles);
+        Assert.True(File.Exists(holiday));
+        Assert.False(Directory.Exists(Path.Combine(site, "gallery-2")));
+    }
+
+    [Fact]
+    public void Export_WideGamutPhoto_ThumbnailMatchesTheLargeCopy()
+    {
+        using var temp = TestDirectory.Create();
+        var source = Path.Combine(temp.Path, "wide.jpg");
+        using (var wide = new MagickImage(new MagickColor("#3CC850"), 640, 480) { Format = MagickFormat.Jpeg, Quality = 98 })
+        {
+            wide.SetProfile(ColorProfiles.AdobeRGB1998);
+            wide.Write(source);
+        }
+
+        var item = WebGalleryService.Export([source], Path.Combine(temp.Path, "gallery"), new WebGalleryOptions("Trip")).Items[0];
+
+        using var large = new MagickImage(item.LargePath);
+        if (large.GetColorProfile() is not null)
+            large.TransformColorSpace(ColorProfiles.SRGB);
+        using var thumbnail = new MagickImage(item.ThumbnailPath);
+        var expected = large.GetPixels().GetPixel((int)large.Width / 2, (int)large.Height / 2).ToColor()!.ToByteArray();
+        var actual = thumbnail.GetPixels().GetPixel((int)thumbnail.Width / 2, (int)thumbnail.Height / 2).ToColor()!.ToByteArray();
+        for (var channel = 0; channel < 3; channel++)
+            Assert.InRange((int)actual[channel], expected[channel] - 2, expected[channel] + 2);
+        // Adobe RGB's green sits outside sRGB, so a real conversion moves the red channel well off 0x3C.
+        Assert.NotInRange((int)actual[0], 0x3C - 8, 0x3C + 8);
+    }
+
     private static string WritePhoto(string folder, string name, string? title)
     {
         var path = Path.Combine(folder, name);

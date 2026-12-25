@@ -233,7 +233,9 @@ public partial class BatchProcessorWindow : Window
                 _resultRows.Add(Strings.Format("BatchResultFailedFormat", Path.GetFileName(failure.Source), failure.Message));
 
             SetStatus(
-                Strings.Format("BatchWebGalleryDoneFormat", result.Items.Count, result.Failed.Count),
+                result.Subfolder is { } subfolder
+                    ? Strings.Format(nameof(Strings.BatchWebGalleryDoneInSubfolderFormat), result.Items.Count, result.Failed.Count, subfolder)
+                    : Strings.Format("BatchWebGalleryDoneFormat", result.Items.Count, result.Failed.Count),
                 result.Failed.Count == 0 ? BatchProcessorStatus.Ready : BatchProcessorStatus.Warning);
         }
         catch (OperationCanceledException)
