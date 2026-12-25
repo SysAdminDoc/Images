@@ -129,6 +129,12 @@ public static class PerceptualScoreService
         return new PerceptualScores(ssimTask.Result, butterTask.Result, pair.Cropped);
     }
 
+    /// <summary>V50-22: only the SSIMULACRA2 score, for best-of export. Null when the tool isn't staged or fails.</summary>
+    internal static double? ScoreSsimulacra2(PerceptualScorePair pair, CancellationToken cancellationToken, string? baseDirectory = null)
+        => ExportEncoderRuntime.FindPinnedMetric(Ssimulacra2Name, baseDirectory) is { } tool
+            ? ParseSsimulacra2(RunTool(tool, pair, cancellationToken))
+            : null;
+
     private static string? RunTool(string executable, PerceptualScorePair pair, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

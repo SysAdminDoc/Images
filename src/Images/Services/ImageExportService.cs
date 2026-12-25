@@ -143,6 +143,25 @@ public static class ImageExportService
     }
 
     /// <summary>
+    /// V50-22: the picture an export starts from (the original with its edits when it can be read,
+    /// else the screen picture), resized. Best-of clones it for every try.
+    /// </summary>
+    internal static MagickImage PrepareBase(BitmapSource source, ExportOriginal? original, int maxWidth, int maxHeight, out RegionMap? regions)
+    {
+        var image = TryReadOriginal(original, out regions) ?? ToMagickImage(source);
+        ApplyResize(image, Math.Max(0, maxWidth), Math.Max(0, maxHeight));
+        return image;
+    }
+
+    /// <summary>V50-22: readies one best-of try the way <see cref="SaveCore"/> readies an export.</summary>
+    internal static void PrepareCandidate(MagickImage image, MagickFormat format, uint quality, RegionMap? regions, bool keepMetadata)
+    {
+        PrepareForWrite(image, format, Math.Clamp(quality, 1, 100), regions);
+        if (!keepMetadata)
+            StripPhotoMetadata(image);
+    }
+
+    /// <summary>
     /// V140-190: how a size-limited export measures each try. These are the bytes that get written,
     /// metadata included, so the size checked is the size saved.
     /// </summary>

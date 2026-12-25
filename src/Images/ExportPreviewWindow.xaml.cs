@@ -96,6 +96,99 @@ public partial class ExportPreviewWindow : Window
             }, Dispatcher);
             _qualityPreviewDelay.Stop();
         }
+
+        // V50-22: best-of needs SSIMULACRA2. Without it the section stays hidden and export is as before.
+        if (buildPreview is null && BestOfExport.IsAvailable())
+            BestOfSection.Visibility = Visibility.Visible;
+        BestOfList.ItemsSource = _bestOfTries;
+        Closed += (_, _) => _bestOfCts?.Cancel();
+    }
+
+    private readonly ObservableCollection<BestOfCandidate> _bestOfTries = [];
+    private CancellationTokenSource? _bestOfCts;
+
+    private async void BestOfButton_Click(object sender, RoutedEventArgs e)
+        => await RunBestOfAsync();
+
+    private void BestOfStopButton_Click(object sender, RoutedEventArgs e)
+        => _bestOfCts?.Cancel();
+
+    /// <summary>
+    /// V50-22: tries every format at stepped qualities off the window's thread, lists each try as
+    /// it lands, then sets the format and quality to the smallest that kept the score, so Save copy
+    /// writes that file.
+    /// </summary>
+    internal async Task RunBestOfAsync(BestOfScorer? score = null)
+    {
+        if (!double.TryParse(BestOfTargetBox.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var target) || target is < 1 or > 100)
+        {
+            SetStatus(Strings.ExportPreviewBestOfInvalid, ExportPreviewStatus.Warning);
+            return;
+        }
+
+        var request = ReadRequest();
+        var settings = ReadEncoderSettings() with { WebPLossless = false, AvifLossless = false, JxlLossless = false };
+        _bestOfCts?.Cancel();
+        using var cts = new CancellationTokenSource();
+        _bestOfCts = cts;
+        _bestOfTries.Clear();
+        SetBusy(true);
+        BestOfStopButton.Visibility = Visibility.Visible;
+        SetStatus(Strings.ExportPreviewBestOfRunning, ExportPreviewStatus.Busy);
+        var progress = new Progress<BestOfCandidate>(candidate =>
+        {
+            if (ReferenceEquals(_bestOfCts, cts))
+                _bestOfTries.Add(candidate);
+        });
+
+        try
+        {
+            var result = await Task.Run(() =>
+            {
+                using var prepared = ImageExportService.PrepareBase(_source, _original, request.MaxWidth, request.MaxHeight, out var regions);
+                return BestOfExport.Run(prepared, regions, request.KeepMetadata, target, settings, cts.Token, progress, _inspectEncoder, score: score);
+            }, cts.Token);
+
+            _bestOfTries.Clear();
+            foreach (var candidate in result.Tried)
+                _bestOfTries.Add(candidate);
+
+            if (result.Winner is null)
+            {
+                SetStatus(Strings.Format(nameof(Strings.ExportPreviewBestOfNoneFormat), target.ToString("0.#", CultureInfo.CurrentCulture)), ExportPreviewStatus.Warning);
+                return;
+            }
+
+            var winner = result.Winner;
+            ApplyEncoderSettings(settings);
+            ExtensionBox.Text = winner.Extension;
+            QualitySlider.Value = winner.Quality;
+            _qualityPreviewDelay?.Stop();
+            SetBusy(false);
+            await BuildPreviewAsync();
+            SetStatus(Strings.Format(
+                nameof(Strings.ExportPreviewBestOfWinnerFormat),
+                winner.Format,
+                winner.Quality,
+                ExportSizeLimit.Describe(winner.Bytes),
+                winner.Score?.ToString("0.0", CultureInfo.CurrentCulture) ?? Strings.ExportPreviewBestOfNoScore,
+                target.ToString("0.#", CultureInfo.CurrentCulture)), ExportPreviewStatus.Ready);
+        }
+        catch (OperationCanceledException)
+        {
+            SetStatus(Strings.ExportPreviewBestOfCanceled, ExportPreviewStatus.Warning);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException or ImageMagick.MagickException or AggregateException)
+        {
+            SetStatus(Strings.Format(nameof(Strings.ExportPreviewBestOfFailedFormat), ex.GetBaseException().Message), ExportPreviewStatus.Error);
+        }
+        finally
+        {
+            if (ReferenceEquals(_bestOfCts, cts))
+                _bestOfCts = null;
+            BestOfStopButton.Visibility = Visibility.Collapsed;
+            SetBusy(false);
+        }
     }
 
     private ExportPreviewPreset PickInitialPreset(string initialExtension)
@@ -614,6 +707,8 @@ public partial class ExportPreviewWindow : Window
         MaxWidthBox.IsEnabled = !busy;
         MaxHeightBox.IsEnabled = !busy;
         EncoderControls.IsEnabled = !busy;
+        BestOfButton.IsEnabled = !busy;
+        BestOfTargetBox.IsEnabled = !busy;
     }
 
     private void SetStatus(string message, ExportPreviewStatus status)

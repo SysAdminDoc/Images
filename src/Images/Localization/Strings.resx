@@ -5466,6 +5466,54 @@ Details written to:
   <data name="CommandPalette_PrintLayout" xml:space="preserve">
     <value>Print several photos</value>
   </data>
+  <data name="ExportPreviewBestOf" xml:space="preserve">
+    <value>Smallest file above a score</value>
+  </data>
+  <data name="ExportPreviewBestOfTarget" xml:space="preserve">
+    <value>Lowest SSIMULACRA2 score to keep</value>
+  </data>
+  <data name="ExportPreviewBestOfHint" xml:space="preserve">
+    <value>Tries JPEG, WebP, AVIF and JPEG XL at several qualities and keeps the smallest file that scores at least this. Around 90 can't be told from the original, 80 is very high quality and 70 is high.</value>
+  </data>
+  <data name="ExportPreviewBestOfRun" xml:space="preserve">
+    <value>Try encoders</value>
+  </data>
+  <data name="ExportPreviewBestOfStop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="ExportPreviewBestOfResults" xml:space="preserve">
+    <value>Encoder tries</value>
+  </data>
+  <data name="ExportPreviewBestOfInvalid" xml:space="preserve">
+    <value>Type a score between 1 and 100.</value>
+  </data>
+  <data name="ExportPreviewBestOfRunning" xml:space="preserve">
+    <value>Trying encoders. Each format takes a few tries.</value>
+  </data>
+  <data name="ExportPreviewBestOfWinnerFormat" xml:space="preserve">
+    <value>{0} at quality {1} is the smallest file that keeps a score of {4}. It takes {2} and scores {3}. Save copy writes it.</value>
+  </data>
+  <data name="ExportPreviewBestOfNoneFormat" xml:space="preserve">
+    <value>Nothing scored {0} or more. Lower the score or save as usual.</value>
+  </data>
+  <data name="ExportPreviewBestOfCanceled" xml:space="preserve">
+    <value>Stopped trying encoders.</value>
+  </data>
+  <data name="ExportPreviewBestOfFailedFormat" xml:space="preserve">
+    <value>Couldn't try the encoders: {0}</value>
+  </data>
+  <data name="ExportPreviewBestOfRowFormat" xml:space="preserve">
+    <value>{0} quality {1}: {2}, score {3}, {4}</value>
+  </data>
+  <data name="ExportPreviewBestOfPasses" xml:space="preserve">
+    <value>keeps the score</value>
+  </data>
+  <data name="ExportPreviewBestOfFalls" xml:space="preserve">
+    <value>too low</value>
+  </data>
+  <data name="ExportPreviewBestOfNoScore" xml:space="preserve">
+    <value>none</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

@@ -123,6 +123,46 @@ public sealed class ExportPreviewWindowEncoderTests
     }
 
     [Fact]
+    public void BestOf_ListsEveryTry_AndSetsTheFormatAndQualityToTheWinner()
+    {
+        RunOnStaWithTheme(async () =>
+        {
+            ExportPreviewRequest? lastRequest = null;
+            var window = CreateWindow(".png", ExportEncoderServiceTests.MissingEncoder, request => lastRequest = request);
+            try
+            {
+                window.BestOfTargetBox.Text = "85";
+                // Only JPEG XL at 90 and AVIF at 90 reach 85 with these stand-in scores, and JPEG XL
+                // gets there on its second try, so eleven tries in all.
+                await window.RunBestOfAsync((_, _, extension, quality, _) => extension switch
+                {
+                    ".jxl" or ".avif" => quality - 5,
+                    _ => 0
+                });
+
+                var tries = window.BestOfList.Items.Cast<BestOfCandidate>().ToArray();
+                Assert.Equal(11, tries.Length);
+                var winner = tries.Where(candidate => candidate.MeetsTarget).MinBy(candidate => candidate.Bytes)!;
+                Assert.Contains(winner.Format + winner.Quality, new[] { "JPEG XL90", "AVIF90" });
+                Assert.Equal(winner.Extension, window.ExtensionBox.Text);
+                Assert.Equal(winner.Quality, window.QualitySlider.Value);
+                Assert.Equal(winner.Extension, lastRequest?.Extension);
+                Assert.Equal(Visibility.Collapsed, window.BestOfStopButton.Visibility);
+                Assert.True(window.BestOfButton.IsEnabled);
+                Assert.Contains(winner.Format, window.StatusText.Text);
+
+                window.BestOfTargetBox.Text = "101";
+                await window.RunBestOfAsync((_, _, _, _, _) => throw new InvalidOperationException("A bad target must not start a run."));
+                Assert.Equal(Strings.ExportPreviewBestOfInvalid, window.StatusText.Text);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void ChoosingAPreset_PutsTheEncoderControlsBackToTheirDefaults()
     {
         RunOnStaWithTheme(() =>
