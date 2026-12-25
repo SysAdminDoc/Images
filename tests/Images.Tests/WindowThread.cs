@@ -55,10 +55,9 @@ internal static class WindowThread
             }
             finally
             {
-                // Whatever happened above. This thread ends next, so the shutdown is never pumped to
-                // its end and later tests go on using this Application. Pumping it would make every
-                // later window throw "The Application object is being shut down".
-                createdApplication?.Shutdown();
+                // The Application is never shut down: later tests go on using it, and WPF allows one
+                // per process. Even an unpumped Shutdown() marks it as shutting down, after which
+                // Show() on every later window does nothing and the window never loads.
                 EndDispatcher();
             }
         })

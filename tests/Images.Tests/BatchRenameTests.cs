@@ -6,6 +6,8 @@ using Images.Services;
 
 namespace Images.Tests;
 
+// One test here opens a window on the shared Application, so the class runs with the other window tests.
+[Collection("WpfSmoke")]
 public sealed class BatchRenameTests
 {
     // V140-59: the preview marks a taken name and a missing capture date before anything changes,

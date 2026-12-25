@@ -3,6 +3,7 @@ using System.Windows;
 
 namespace Images.Tests;
 
+[Collection("WpfSmoke")]
 public sealed class PerspectiveCorrectionWindowTests
 {
     [Fact]
