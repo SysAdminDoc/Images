@@ -5938,6 +5938,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 if (!isIntermediatePreview && result.UnplayedFrameCount > 0)
                     Toast(Strings.Format(nameof(Strings.MainAnimationTooLong), result.UnplayedFrameCount));
 
+                if (!isIntermediatePreview && result.FallbackNote is { } fallbackNote)
+                    Toast(fallbackNote);
+
                 if (!isIntermediatePreview &&
                     result.WicJpegSecurityFallback &&
                     !_hasShownWicJpegUpdateWarning)

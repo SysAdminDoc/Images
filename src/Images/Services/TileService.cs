@@ -64,7 +64,8 @@ public sealed record ImagePreflightResult(
     ImagePreflightStatus Status,
     uint? PixelWidth = null,
     uint? PixelHeight = null,
-    string? Detail = null);
+    string? Detail = null,
+    bool DecoderStopped = false);
 
 public static class TileService
 {
@@ -149,11 +150,11 @@ public static class TileService
             if (!file.Exists)
                 return new ImagePreflightResult(ImagePreflightStatus.Unknown, Detail: "The source file does not exist.");
 
+            // V140-139: the header is read in the decode host, like the picture itself.
             return Preflight(file.Length, () =>
             {
-                CodecRuntime.Configure();
-                using var image = MagickSafeReader.Ping(path);
-                return (image.Width, image.Height);
+                var header = ViewDecoder.Ping(path, null, Path.GetExtension(path));
+                return ((uint)Math.Max(0, header.Width), (uint)Math.Max(0, header.Height));
             });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException)
@@ -187,7 +188,12 @@ public static class TileService
                 : ImagePreflightStatus.Small;
             return new ImagePreflightResult(status, width, height);
         }
-        catch (Exception ex) when (ex is MagickException or NotSupportedException or InvalidOperationException)
+        catch (DecodeHostException ex) when (ex.ChildStopped)
+        {
+            _log.LogWarning(ex, "image-preflight: the decoder stopped while reading the dimension header");
+            return new ImagePreflightResult(ImagePreflightStatus.Rejected, Detail: ex.Message, DecoderStopped: true);
+        }
+        catch (Exception ex) when (ex is MagickException or NotSupportedException or InvalidOperationException or DecodeHostException)
         {
             _log.LogDebug(ex, "image-preflight: decoder rejected the dimension header");
             return new ImagePreflightResult(ImagePreflightStatus.Rejected, Detail: "The image dimensions could not be decoded.");
@@ -245,69 +251,10 @@ public static class TileService
                     return streamed;
                 }
 
-                using var source = MagickSafeReader.Read(
-                    sourcePath,
-                    new MagickReadSettings { FrameIndex = (uint)Math.Max(0, pageIndex), FrameCount = 1 });
-                var toneMapped = ToneMapService.ApplyIfNeeded(
-                    source,
-                    Path.GetExtension(sourcePath),
-                    ImageLoader.HdrToneMapOperator);
-
-                var width = (int)source.Width;
-                var height = (int)source.Height;
-                var maxLevel = (int)Math.Ceiling(Math.Log2(Math.Max(width, height)));
-
-                var totalTiles = 0;
-
-                for (var level = maxLevel; level >= 0; level--)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-
-                    var scale = Math.Pow(2, level - maxLevel);
-                    var levelWidth = Math.Max(1, (int)Math.Ceiling(width * scale));
-                    var levelHeight = Math.Max(1, (int)Math.Ceiling(height * scale));
-
-                    var levelDir = Path.Combine(cacheDir, level.ToString());
-                    Directory.CreateDirectory(levelDir);
-
-                    using var levelImage = (MagickImage)source.Clone();
-                    levelImage.Resize(new MagickGeometry((uint)levelWidth, (uint)levelHeight)
-                    {
-                        IgnoreAspectRatio = true,
-                    });
-
-                    var cols = (int)Math.Ceiling((double)levelWidth / tileSize);
-                    var rows = (int)Math.Ceiling((double)levelHeight / tileSize);
-
-                    for (var row = 0; row < rows; row++)
-                    {
-                        for (var col = 0; col < cols; col++)
-                        {
-                            cancellationToken.ThrowIfCancellationRequested();
-
-                            var x = col * tileSize - (col > 0 ? overlap : 0);
-                            var y = row * tileSize - (row > 0 ? overlap : 0);
-                            var w = tileSize + (col > 0 ? overlap : 0) + (col < cols - 1 ? overlap : 0);
-                            var h = tileSize + (row > 0 ? overlap : 0) + (row < rows - 1 ? overlap : 0);
-
-                            x = Math.Max(0, x);
-                            y = Math.Max(0, y);
-                            w = Math.Min(w, levelWidth - x);
-                            h = Math.Min(h, levelHeight - y);
-
-                            if (w <= 0 || h <= 0) continue;
-
-                            using var tile = (MagickImage)levelImage.Clone();
-                            tile.Crop(new MagickGeometry(x, y, (uint)w, (uint)h));
-                            tile.ResetPage();
-
-                            var tilePath = Path.Combine(levelDir, $"{col}_{row}.webp");
-                            tile.Quality = 80;
-                            tile.Write(tilePath, MagickFormat.WebP);
-                            totalTiles++;
-                        }
-                    }
-                }
+                var pool = ChosenPyramidPool.Value is { } choice ? choice.Pool : DecodeHostPool.PyramidDefault;
+                var (width, height, maxLevel, totalTiles, toneMapped) = pool is null
+                    ? CutHere(sourcePath, cacheDir, tileSize, overlap, pageIndex, cancellationToken)
+                    : CutInHost(pool, sourcePath, cacheDir, tileSize, overlap, pageIndex, cancellationToken);
 
                 var info = new TilePyramidInfo(
                     SourcePath: sourcePath,
@@ -342,6 +289,126 @@ public static class TileService
         {
             ReleaseBuildGate(cacheDir, buildLock);
         }
+    }
+
+    private sealed record PoolChoice(DecodeHostPool? Pool);
+    private static readonly AsyncLocal<PoolChoice?> ChosenPyramidPool = new();
+
+    /// <summary>For tests: pyramids are cut in <paramref name="pool"/>, or in this process with null, until disposed.</summary>
+    internal static IDisposable UsePyramidPool(DecodeHostPool? pool)
+    {
+        var previous = ChosenPyramidPool.Value;
+        ChosenPyramidPool.Value = new PoolChoice(pool);
+        return new RestorePool(() => ChosenPyramidPool.Value = previous);
+    }
+
+    private sealed class RestorePool(Action restore) : IDisposable
+    {
+        public void Dispose() => restore();
+    }
+
+    /// <summary>The level at which a picture is drawn full size, level 0 being one pixel.</summary>
+    internal static int MaxLevelFor(int width, int height)
+        => (int)Math.Ceiling(Math.Log2(Math.Max(width, height)));
+
+    /// <summary>
+    /// Cuts <paramref name="source"/> into the tiles of every level, full size first, and hands each
+    /// one to <paramref name="onTile"/>. Returns the tile count. The decode host and the in-process
+    /// build share this, so both cut the same tiles.
+    /// </summary>
+    internal static int CutTiles(MagickImage source, int tileSize, int overlap, Action<TileKey, MagickImage> onTile, CancellationToken cancellationToken)
+    {
+        var width = (int)source.Width;
+        var height = (int)source.Height;
+        var maxLevel = MaxLevelFor(width, height);
+        var shape = new TilePyramidInfo("", "", width, height, tileSize, overlap, maxLevel, 0);
+        var totalTiles = 0;
+        for (var level = maxLevel; level >= 0; level--)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var (levelWidth, levelHeight) = GetLevelPixelSize(shape, level);
+            using var levelImage = (MagickImage)source.Clone();
+            levelImage.Resize(new MagickGeometry((uint)levelWidth, (uint)levelHeight) { IgnoreAspectRatio = true });
+
+            var (columns, rows) = GetLevelDimensions(shape, level);
+            for (var row = 0; row < rows; row++)
+            {
+                for (var column = 0; column < columns; column++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var key = new TileKey(level, column, row);
+                    var bounds = GetTileBounds(shape, key);
+                    if (bounds.Width <= 0 || bounds.Height <= 0)
+                        continue;
+
+                    using var tile = (MagickImage)levelImage.Clone();
+                    tile.Crop(new MagickGeometry(bounds.X, bounds.Y, (uint)bounds.Width, (uint)bounds.Height));
+                    tile.ResetPage();
+                    onTile(key, tile);
+                    totalTiles++;
+                }
+            }
+        }
+
+        return totalTiles;
+    }
+
+    private static (int Width, int Height, int MaxLevel, int Tiles, bool ToneMapped) CutHere(
+        string sourcePath, string cacheDir, int tileSize, int overlap, int pageIndex, CancellationToken cancellationToken)
+    {
+        using var source = MagickSafeReader.Read(
+            sourcePath,
+            new MagickReadSettings { FrameIndex = (uint)Math.Max(0, pageIndex), FrameCount = 1 });
+        var toneMapped = ToneMapService.ApplyIfNeeded(
+            source, Path.GetExtension(sourcePath), ImageLoader.HdrToneMap, pngColor: PngColorChunks.ForFile(sourcePath));
+        var tiles = CutTiles(source, tileSize, overlap, (key, tile) =>
+        {
+            tile.Quality = 80;
+            tile.Write(TileFilePath(cacheDir, key), MagickFormat.WebP);
+        }, cancellationToken);
+        return ((int)source.Width, (int)source.Height, MaxLevelFor((int)source.Width, (int)source.Height), tiles, toneMapped);
+    }
+
+    /// <summary>
+    /// V140-139: the decode host reads and cuts the picture and sends each tile's pixels, and the
+    /// viewer encodes and writes them. Tiles cross as plain pixels, so a decoder that misbehaves can't
+    /// hand the viewer a crafted WebP. A child that stops part way throws
+    /// <see cref="DecodeHostException"/>, and the caller removes the half-built cache.
+    /// </summary>
+    private static (int Width, int Height, int MaxLevel, int Tiles, bool ToneMapped) CutInHost(
+        DecodeHostPool pool, string sourcePath, string cacheDir, int tileSize, int overlap, int pageIndex, CancellationToken cancellationToken)
+    {
+        PyramidLayout? layout = null;
+        int tiles;
+        try
+        {
+            tiles = pool.CutPyramid(sourcePath, pageIndex, tileSize, overlap, ImageLoader.HdrToneMap,
+                shape => layout = shape,
+                (key, pixels) =>
+                {
+                    using var tile = new MagickImage(pixels.Bgra, new PixelReadSettings((uint)pixels.Width, (uint)pixels.Height, StorageType.Char, PixelMapping.BGRA));
+                    if (tile.IsOpaque)
+                        tile.Alpha(AlphaAction.Off);
+                    tile.Quality = 80;
+                    tile.Write(TileFilePath(cacheDir, key), MagickFormat.WebP);
+                },
+                cancellationToken);
+        }
+        catch (DecodeHostUnavailableException ex)
+        {
+            _log.LogWarning(ex, "tile-pyramid: the decode host could not start, so {Path} is cut here", sourcePath);
+            return CutHere(sourcePath, cacheDir, tileSize, overlap, pageIndex, cancellationToken);
+        }
+
+        var built = layout ?? throw new DecodeHostException("The decoder sent no tile layout.");
+        return (built.Width, built.Height, built.MaxLevel, tiles, built.ToneMapped);
+    }
+
+    private static string TileFilePath(string cacheDir, TileKey key)
+    {
+        var levelDir = Path.Combine(cacheDir, key.Level.ToString());
+        Directory.CreateDirectory(levelDir);
+        return Path.Combine(levelDir, $"{key.Column}_{key.Row}.webp");
     }
 
     public static string? GetTilePath(TilePyramidInfo pyramid, TileKey key)

@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using ImageMagick;
 using Images.Localization;
+using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
 
@@ -46,6 +47,9 @@ public static class ImageLoader
 
         /// <summary>How many frames an animation has that's too large to play, or 0.</summary>
         public int UnplayedFrameCount { get; init; }
+
+        /// <summary>A note to show once the picture is up, when it came back in a lesser form than asked for.</summary>
+        public string? FallbackNote { get; init; }
 
         /// <summary>The drawing the picture was made from, or null when it's made of pixels.</summary>
         public ScalableDrawing? Drawing { get; init; }
@@ -183,6 +187,8 @@ public static class ImageLoader
             // gets a TIFF the dimension check turned away.
             case ImagePreflightStatus.Rejected when LoadWholeSlide(path) is { } slide:
                 return WithMismatch(slide, mismatch);
+            case ImagePreflightStatus.Rejected when preflight.DecoderStopped:
+                throw new InvalidOperationException($"Could not decode '{Path.GetFileName(path)}': {preflight.Detail}");
             case ImagePreflightStatus.Rejected:
                 throw new InvalidOperationException(
                     $"Images refused to decode '{Path.GetFileName(path)}' because its dimensions could not be read safely. The file may be corrupt or unsupported.");
@@ -355,7 +361,7 @@ public static class ImageLoader
             try
             {
                 using var ms = new MemoryStream(bytes, writable: false);
-                if (DecodeWithWic(ms, extension) is { } bmp)
+                if (DecodeWithWic(ms, extension, bytes: bytes) is { } bmp)
                 {
                     sw.Stop();
                     evtSrc.RecordWicDecode();
@@ -723,13 +729,32 @@ public static class ImageLoader
             ? new LoadResult(TilePlaceholder, slide.Pyramid.SourceWidth, slide.Pyramid.SourceHeight, slide.DecoderUsed, TilePyramid: slide.Pyramid)
             : null;
 
-    private static LoadResult LoadTilePyramid(string path, int requestedPageIndex)
+    internal static LoadResult LoadTilePyramid(string path, int requestedPageIndex)
     {
         var pageCount = PagedRasterExtensions.Contains(Path.GetExtension(path))
             ? CountImageFrames(path)
             : 1;
         var pageIndex = ClampPageIndex(requestedPageIndex, pageCount);
-        var pyramid = TileService.BuildPyramid(path, pageIndex: pageIndex);
+        TilePyramidInfo pyramid;
+        try
+        {
+            pyramid = TileService.BuildPyramid(path, pageIndex: pageIndex);
+        }
+        catch (DecodeHostException ex)
+        {
+            // V140-139: the child cutting the tiles stopped (it crashed, or a bad file took it down).
+            // The picture still shows at fit size, so the user isn't left with nothing.
+            Log.For<DecodeHostPool>().LogWarning(ex, "tile-pyramid: the decoder stopped while cutting {Path}, so its preview is shown", path);
+            var preview = (BitmapSource)LoadPreviewImage(path, FallbackPreviewEdge);
+            return new LoadResult(
+                preview,
+                preview.PixelWidth,
+                preview.PixelHeight,
+                "Magick.NET preview (the tile build stopped)",
+                IsPreview: true)
+            { FallbackNote = Strings.Get(nameof(Strings.MainTilePyramidStopped)) };
+        }
+
         var pageSuffix = pageCount > 1 ? $", page {pageIndex + 1} of {pageCount}" : "";
 
         return new LoadResult(
@@ -742,11 +767,14 @@ public static class ImageLoader
         { ToneMapping = ToneMappingOf(pyramid.ToneMappedToSdr, Path.GetExtension(path)) };
     }
 
-    private static int CountImageFrames(string path, MagickReadSettings? settings = null)
+    // The size a picture is shown at when its tile build stops part way.
+    private const int FallbackPreviewEdge = 4096;
+
+    private static int CountImageFrames(string path)
     {
         try
         {
-            return MagickSafeReader.CountFrames(path, settings);
+            return ViewDecoder.CountFrames(path);
         }
         catch
         {
@@ -820,7 +848,7 @@ public static class ImageLoader
                 try
                 {
                     using var view = mmf.CreateViewStream(0, 0, MemoryMappedFileAccess.Read);
-                    if (DecodeWithWic(view, Path.GetExtension(path)) is { } bmp)
+                    if (DecodeWithWic(view, Path.GetExtension(path), path: path) is { } bmp)
                     {
                         sw.Stop();
                         evtSrc.RecordWicDecode();
@@ -1164,21 +1192,18 @@ public static class ImageLoader
     /// for a turned picture that isn't a JPEG: some of those codecs turn it themselves and some
     /// don't. The whole stream is read, so it can be closed right after.
     /// </summary>
-    private static BitmapSource? DecodeWithWic(Stream stream, string extension, int decodeWidth = 0, int decodeHeight = 0)
+    private static BitmapSource? DecodeWithWic(Stream stream, string extension, int decodeWidth = 0, int decodeHeight = 0, string? path = null, byte[]? bytes = null)
     {
         var turn = Matrix.Identity;
         var headerLongEdge = 0L;
         // Only EXIF can turn a WebP, and a still one without EXIF has none, so ImageMagick doesn't
         // have to read its header first.
-        if (PeekWebPLayout(stream) != WebPLayout.Still && ReadHeader(stream, extension) is { } header)
+        if (PeekWebPLayout(stream) != WebPLayout.Still && ReadHeader(stream, extension, path, bytes) is { } header)
         {
-            using (header)
-            {
-                if (MagickSafeReader.IsTurned(header) && header.Format != MagickFormat.Jpeg)
-                    return null;
-                turn = GetTurn(header.Orientation);
-                headerLongEdge = Math.Max(header.Width, header.Height);
-            }
+            if (header.IsTurned && header.Format != MagickFormat.Jpeg)
+                return null;
+            turn = GetTurn(header.Orientation);
+            headerLongEdge = header.LongEdge;
         }
 
         var bmp = new BitmapImage();
@@ -1240,7 +1265,11 @@ public static class ImageLoader
     [ThreadStatic]
     internal static int MagickHeaderReads;
 
-    private static MagickImage? ReadHeader(Stream stream, string extension)
+    /// <summary>
+    /// V140-139: ImageMagick reads the header in the decode host (<see cref="ViewDecoder.Ping"/>),
+    /// from the file at <paramref name="path"/> when there is one, else from the stream's bytes.
+    /// </summary>
+    private static PictureHeader? ReadHeader(Stream stream, string extension, string? path = null, byte[]? bytes = null)
     {
         if (MagickSafeReader.IsSvg(extension))
             return null;
@@ -1249,9 +1278,16 @@ public static class ImageLoader
 
         try
         {
-            return MagickSafeReader.Ping(stream, extension);
+            if (path is null && bytes is null)
+            {
+                using var copy = new MemoryStream();
+                stream.CopyTo(copy);
+                bytes = copy.ToArray();
+            }
+
+            return ViewDecoder.Ping(path, bytes, extension);
         }
-        catch (MagickException)
+        catch (Exception ex) when (ex is MagickException or DecodeHostException or InvalidOperationException or InvalidDataException)
         {
             return null;
         }
@@ -1280,11 +1316,7 @@ public static class ImageLoader
         try
         {
             if (WicJpegSecurityPolicy.ShouldBypassWic(path))
-            {
-                using var image = MagickSafeReader.Ping(path);
-                var (uprightWidth, uprightHeight) = MagickSafeReader.GetUprightSize(image);
-                return (checked((int)uprightWidth), checked((int)uprightHeight));
-            }
+                return ViewDecoder.Ping(path, null, Path.GetExtension(path)).UprightSize;
 
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             var frame = BitmapFrame.Create(fs, BitmapCreateOptions.DelayCreation, BitmapCacheOption.OnLoad);
@@ -1292,14 +1324,8 @@ public static class ImageLoader
 
             // Read second: a document that WIC refuses never gets as far as the renderer.
             fs.Position = 0;
-            using var header = ReadHeader(fs, Path.GetExtension(path));
-            if (header is not null && MagickSafeReader.IsTurned(header))
-            {
-                var (uprightWidth, uprightHeight) = MagickSafeReader.GetUprightSize(header);
-                return (checked((int)uprightWidth), checked((int)uprightHeight));
-            }
-
-            return (width, height);
+            var header = ReadHeader(fs, Path.GetExtension(path), path);
+            return header is { IsTurned: true } ? header.UprightSize : (width, height);
         }
         catch
         {
@@ -1354,8 +1380,8 @@ public static class ImageLoader
 
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             return width >= height
-                ? DecodeWithWic(stream, Path.GetExtension(path), decodeWidth: Math.Min(width, maxPixelDimension))
-                : DecodeWithWic(stream, Path.GetExtension(path), decodeHeight: Math.Min(height, maxPixelDimension));
+                ? DecodeWithWic(stream, Path.GetExtension(path), decodeWidth: Math.Min(width, maxPixelDimension), path: path)
+                : DecodeWithWic(stream, Path.GetExtension(path), decodeHeight: Math.Min(height, maxPixelDimension), path: path);
         }
         catch (Exception ex) when (
             ex is IOException or

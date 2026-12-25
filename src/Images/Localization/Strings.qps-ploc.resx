@@ -5178,6 +5178,9 @@ Details written to:
   <data name="ColorAnalysisCicpWarning" xml:space="preserve">
     <value>[!!!!!!!!!!!! This PNG names its colors with a cICP label in place of an ICC profile. Images reads the label when it draws the picture. !!!!!!!!!!!!]</value>
   </data>
+  <data name="MainTilePyramidStopped" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The zoom tiles couldn't be built, so this picture is shown at a smaller size. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

@@ -41,6 +41,11 @@ public static class DecodeHostServer
                 {
                     sentBigPicture = WriteView(writer, request);
                 }
+                else if (request.Kind == DecodeHostRequestKind.Pyramid)
+                {
+                    WritePyramid(writer, request);
+                    sentBigPicture = true;
+                }
                 else
                 {
                     var (width, height, pixels) = request.Kind switch
@@ -79,6 +84,28 @@ public static class DecodeHostServer
         return result.Frames.Sum(frame => (long)frame.Bgra.Length) >= BigPictureBytes;
     }
 
+    /// <summary>
+    /// V140-139: reads a picture too large to open whole, maps it like the viewer would, and sends
+    /// its layout and then each tile's pixels as <see cref="TileService.CutTiles"/> cuts them. The
+    /// viewer writes the tile cache, which this low-integrity child can't.
+    /// </summary>
+    private static void WritePyramid(BinaryWriter writer, DecodeHostRequest request)
+    {
+        using var source = MagickSafeReader.Read(
+            request.Path,
+            new MagickReadSettings { FrameIndex = (uint)Math.Max(0, request.Frame), FrameCount = 1 });
+        var toneMapped = ToneMapService.ApplyIfNeeded(
+            source, Path.GetExtension(request.Path), request.ToneMap, pngColor: PngColorChunks.ForFile(request.Path));
+        var (width, height) = ((int)source.Width, (int)source.Height);
+        DecodeHostProtocol.WritePyramidLayout(writer, new PyramidLayout(width, height, TileService.MaxLevelFor(width, height), toneMapped));
+        var tiles = TileService.CutTiles(source, request.MaxSize, request.Overlap, (key, tile) =>
+        {
+            var (tileWidth, tileHeight, pixels) = ToBgra(tile);
+            DecodeHostProtocol.WriteTile(writer, key, tileWidth, tileHeight, pixels);
+        }, CancellationToken.None);
+        DecodeHostProtocol.WritePyramidEnd(writer, tiles);
+    }
+
     /// <summary>Reads one frame the way a thumbnail has always read it, then shrinks it to the size asked for.</summary>
     internal static (int Width, int Height, byte[] Pixels) Decode(DecodeHostRequest request)
     {
@@ -102,6 +129,11 @@ public static class DecodeHostServer
     private static (int Width, int Height, byte[] Pixels) Shrink(MagickImage image, int maxSize)
     {
         image.Resize(new MagickGeometry((uint)maxSize, (uint)maxSize) { Greater = true });
+        return ToBgra(image);
+    }
+
+    private static (int Width, int Height, byte[] Pixels) ToBgra(MagickImage image)
+    {
         // Pixels go out as red, green and blue, so CMYK, Lab and the like are converted the way the
         // WebP thumbnail encoder converts them. RGB and gray are sent as they are, as it leaves them.
         if (image.ColorSpace is not (ColorSpace.sRGB or ColorSpace.RGB or ColorSpace.scRGB or ColorSpace.Gray or
@@ -195,7 +227,14 @@ internal enum DecodeHostRequestKind : byte
     SlideRegion = 2,
     SlideAssociated = 3,
     View = 4,
+    Pyramid = 5,
 }
+
+/// <summary>A tile pyramid's shape, which the child sends before its first tile.</summary>
+internal sealed record PyramidLayout(int Width, int Height, int MaxLevel, bool ToneMapped);
+
+/// <summary>How a pyramid reply ended: the tile count, or the error the child sent instead.</summary>
+internal sealed record PyramidReply(int Tiles, string? ErrorKind = null, string? ErrorMessage = null);
 
 internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame)
 {
@@ -212,8 +251,14 @@ internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame)
     /// <summary>The viewer read a <see cref="DecodeHostRequestKind.View"/> request carries.</summary>
     public ViewDecodeRequest? View { get; init; }
 
-    /// <summary>How a <see cref="DecodeHostRequestKind.Decode"/> request maps an EXR, Radiance HDR or PFM picture.</summary>
+    /// <summary>How a <see cref="DecodeHostRequestKind.Decode"/> request maps an EXR, Radiance HDR or PFM picture, and a pyramid any HDR one.</summary>
     public ToneMapChoice ToneMap { get; init; }
+
+    /// <summary>The pixels a <see cref="DecodeHostRequestKind.Pyramid"/> tile shares with each neighbour; its size is <see cref="MaxSize"/>.</summary>
+    public int Overlap { get; init; }
+
+    public static DecodeHostRequest ForPyramid(string path, int pageIndex, int tileSize, int overlap, ToneMapChoice toneMap)
+        => new(path, tileSize, pageIndex) { Kind = DecodeHostRequestKind.Pyramid, Overlap = overlap, ToneMap = toneMap };
 
     public static DecodeHostRequest ForSlideInfo(string path) => new(path, 1, 0) { Kind = DecodeHostRequestKind.SlideInfo };
 
@@ -243,6 +288,9 @@ internal static class DecodeHostProtocol
     private const byte Error = 1;
     private const byte Text = 2;
     private const byte View = 3;
+    private const byte PyramidStart = 4;
+    private const byte PyramidTile = 5;
+    private const byte PyramidEnd = 6;
 
     /// <summary>The largest file a view request carries; bigger ones are read by path.</summary>
     public const int MaxViewBytes = 1024 * 1024 * 1024;
@@ -256,10 +304,12 @@ internal static class DecodeHostProtocol
         writer.Write(request.MaxSize);
         writer.Write(request.Frame);
         writer.Write((byte)request.Kind);
-        if (request.Kind == DecodeHostRequestKind.Decode)
+        if (request.Kind is DecodeHostRequestKind.Decode or DecodeHostRequestKind.Pyramid)
         {
             writer.Write((int)request.ToneMap.Operator);
             writer.Write((byte)request.ToneMap.View);
+            if (request.Kind == DecodeHostRequestKind.Pyramid)
+                writer.Write(request.Overlap);
         }
         else if (request.Kind == DecodeHostRequestKind.SlideRegion)
         {
@@ -333,10 +383,17 @@ internal static class DecodeHostProtocol
         string? name = null;
         byte[]? profile = null;
         ToneMapChoice toneMapChoice = default;
-        if (kind == DecodeHostRequestKind.Decode)
+        var overlap = 0;
+        if (kind is DecodeHostRequestKind.Decode or DecodeHostRequestKind.Pyramid)
         {
             var toneMapOperator = (ToneMapOperator)reader.ReadInt32();
             toneMapChoice = new ToneMapChoice(toneMapOperator, (ToneMapView)reader.ReadByte());
+            if (kind == DecodeHostRequestKind.Pyramid)
+            {
+                overlap = reader.ReadInt32();
+                if (overlap is < 0 or > 64 || maxSize is < 16 or > DecodeHostPool.MaxEdge)
+                    throw new InvalidDataException($"A pyramid of {maxSize}-pixel tiles overlapping by {overlap} is out of range.");
+            }
         }
         else if (kind == DecodeHostRequestKind.SlideRegion)
         {
@@ -391,7 +448,98 @@ internal static class DecodeHostProtocol
             Profile = profile,
             View = view,
             ToneMap = toneMapChoice,
+            Overlap = overlap,
         };
+    }
+
+    public static void WritePyramidLayout(BinaryWriter writer, PyramidLayout layout)
+    {
+        writer.Write(PyramidStart);
+        writer.Write(layout.Width);
+        writer.Write(layout.Height);
+        writer.Write(layout.MaxLevel);
+        writer.Write(layout.ToneMapped);
+    }
+
+    public static void WriteTile(BinaryWriter writer, TileKey key, int width, int height, byte[] pixels)
+    {
+        writer.Write(PyramidTile);
+        writer.Write(key.Level);
+        writer.Write(key.Column);
+        writer.Write(key.Row);
+        writer.Write(width);
+        writer.Write(height);
+        writer.Write(pixels.Length);
+        WriteLarge(writer, pixels);
+    }
+
+    public static void WritePyramidEnd(BinaryWriter writer, int tiles)
+    {
+        writer.Write(PyramidEnd);
+        writer.Write(tiles);
+    }
+
+    /// <summary>
+    /// Reads a pyramid reply: the layout, then tiles until the end or an error. Every tile is checked
+    /// against the layout before <paramref name="onTile"/> sees it: a level, column and row the
+    /// picture has, exactly the size that tile is cut at, and each tile once. A child that misbehaves
+    /// can't make the viewer write anything else.
+    /// </summary>
+    public static PyramidReply ReadPyramid(
+        BinaryReader reader,
+        int tileSize,
+        int overlap,
+        Action<PyramidLayout> onLayout,
+        Action<TileKey, DecodedPixels> onTile)
+    {
+        TilePyramidInfo? shape = null;
+        var seen = new HashSet<TileKey>();
+        while (true)
+        {
+            var status = reader.ReadByte();
+            if (status == Error)
+                return new PyramidReply(seen.Count, ReadShortString(reader), ReadShortString(reader));
+
+            if (status == PyramidStart && shape is null)
+            {
+                var layout = new PyramidLayout(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadBoolean());
+                if (layout.Width < 1 || layout.Height < 1 ||
+                    layout.Width > MagickSecurityPolicy.DimensionLimitPixels || layout.Height > MagickSecurityPolicy.DimensionLimitPixels ||
+                    layout.MaxLevel != TileService.MaxLevelFor(layout.Width, layout.Height))
+                    throw new InvalidDataException($"The decoder sent a {layout.Width} x {layout.Height} pyramid with {layout.MaxLevel} levels.");
+                shape = new TilePyramidInfo("", "", layout.Width, layout.Height, tileSize, overlap, layout.MaxLevel, 0);
+                onLayout(layout);
+            }
+            else if (status == PyramidTile && shape is not null)
+            {
+                var key = new TileKey(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
+                var width = reader.ReadInt32();
+                var height = reader.ReadInt32();
+                var length = reader.ReadInt32();
+                var inGrid = key.Level >= 0 && key.Level <= shape.MaxLevel &&
+                             TileService.GetLevelDimensions(shape, key.Level) is var (columns, rows) &&
+                             key.Column >= 0 && key.Column < columns && key.Row >= 0 && key.Row < rows;
+                var bounds = inGrid ? TileService.GetTileBounds(shape, key) : default;
+                if (!inGrid || width != bounds.Width || height != bounds.Height || length != (long)width * height * 4 || !seen.Add(key))
+                    throw new InvalidDataException($"The decoder sent tile {key.Level}/{key.Column}_{key.Row} as {width} x {height} in {length} bytes.");
+
+                var pixels = ReadLarge(reader, length);
+                if (pixels.Length != length)
+                    throw new EndOfStreamException("The decoder stopped while sending a tile.");
+                onTile(key, new DecodedPixels(width, height, pixels));
+            }
+            else if (status == PyramidEnd && shape is not null)
+            {
+                var tiles = reader.ReadInt32();
+                if (tiles != seen.Count)
+                    throw new InvalidDataException($"The decoder sent {seen.Count} tiles and counted {tiles}.");
+                return new PyramidReply(tiles);
+            }
+            else
+            {
+                throw new InvalidDataException($"The decoder sent reply {status} in a tile pyramid.");
+            }
+        }
     }
 
     public static void WritePixels(BinaryWriter writer, int width, int height, byte[] pixels)
@@ -440,6 +588,14 @@ internal static class DecodeHostProtocol
         writer.Write(result.UnplayedFrameCount);
         writer.Write(result.DpiX);
         writer.Write(result.DpiY);
+        writer.Write(result.Header is not null);
+        if (result.Header is { } header)
+        {
+            writer.Write(header.Width);
+            writer.Write(header.Height);
+            writer.Write((int)header.Orientation);
+            writer.Write((int)header.Format);
+        }
         writer.Write(result.Frames.Count);
         foreach (var frame in result.Frames)
         {
@@ -505,6 +661,16 @@ internal static class DecodeHostProtocol
         var unplayed = reader.ReadInt32();
         var dpiX = reader.ReadDouble();
         var dpiY = reader.ReadDouble();
+        PictureHeader? header = null;
+        if (reader.ReadBoolean())
+        {
+            int width = reader.ReadInt32(), height = reader.ReadInt32();
+            var orientation = (Orientation)reader.ReadInt32();
+            var format = (MagickFormat)reader.ReadInt32();
+            if (width < 0 || height < 0 || !Enum.IsDefined(orientation) || !Enum.IsDefined(format))
+                throw new InvalidDataException($"The decoder sent a {width} x {height} header in format {(int)format}, orientation {(int)orientation}.");
+            header = new PictureHeader(width, height, orientation, format);
+        }
         var count = reader.ReadInt32();
         if (count < 0 || count > MagickSecurityPolicy.ListLengthLimit || pageCount < 1 || pageIndex < 0 || pageIndex >= pageCount)
             throw new InvalidDataException($"The decoder sent {count} frames for page {pageIndex} of {pageCount}.");
@@ -541,6 +707,7 @@ internal static class DecodeHostProtocol
             UnplayedFrameCount = unplayed,
             DpiX = dpiX,
             DpiY = dpiY,
+            Header = header,
         };
     }
 

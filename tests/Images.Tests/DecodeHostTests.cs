@@ -295,6 +295,67 @@ public sealed class DecodeHostTests
         Assert.Equal((64, 48), (opened.PixelWidth, opened.PixelHeight));
     }
 
+    // V140-139: the child cuts the tiles and the viewer writes them, and they match a build in the viewer.
+    [Fact]
+    public void APyramid_CutInTheChild_HasTheTilesOneCutInTheViewerHas_AndHeadersAreReadThere()
+    {
+        using var temp = TestDirectory.Create();
+        var picture = WritePicture(temp.Path, "wide.png", 600, 400);
+        using var pool = new DecodeHostPool(HostPath(), maxHosts: 1);
+        var requests = 0;
+        pool.RequestSent += _ => Interlocked.Increment(ref requests);
+
+        TilePyramidInfo fromChild;
+        using (TileService.UsePyramidPool(pool))
+            fromChild = TileService.BuildPyramid(picture, Path.Combine(temp.Path, "child"));
+        TilePyramidInfo fromViewer;
+        using (TileService.UsePyramidPool(null))
+            fromViewer = TileService.BuildPyramid(picture, Path.Combine(temp.Path, "viewer"));
+
+        Assert.Equal(1, requests);
+        Assert.Equal(
+            (fromViewer.SourceWidth, fromViewer.SourceHeight, fromViewer.MaxLevel, fromViewer.TotalTiles),
+            (fromChild.SourceWidth, fromChild.SourceHeight, fromChild.MaxLevel, fromChild.TotalTiles));
+        var tiles = Directory.GetFiles(fromViewer.CacheDirectory, "*.webp", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(fromViewer.CacheDirectory, file)).Order().ToArray();
+        Assert.Equal(tiles, Directory.GetFiles(fromChild.CacheDirectory, "*.webp", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(fromChild.CacheDirectory, file)).Order().ToArray());
+        foreach (var tile in new[] { Path.Combine("10", "0_0.webp"), Path.Combine("10", "2_1.webp"), Path.Combine("4", "0_0.webp") })
+        {
+            using var expected = MagickSafeReader.Read(Path.Combine(fromViewer.CacheDirectory, tile));
+            using var actual = MagickSafeReader.Read(Path.Combine(fromChild.CacheDirectory, tile));
+            Assert.Equal((expected.Width, expected.Height), (actual.Width, actual.Height));
+            using var expectedPixels = expected.GetPixels();
+            using var actualPixels = actual.GetPixels();
+            var a = expectedPixels.ToByteArray(PixelMapping.RGB)!;
+            var b = actualPixels.ToByteArray(PixelMapping.RGB)!;
+            Assert.True(a.Zip(b).All(pair => Math.Abs(pair.First - pair.Second) <= 4), $"Tile {tile} differs.");
+        }
+
+        using (ViewDecoder.UsePool(pool))
+            Assert.Equal((600, 400), ImageLoader.QuickDimensions(picture));
+        Assert.Equal(2, requests);
+    }
+
+    [Fact]
+    public void KillingTheChildMidPyramid_RemovesTheHalfBuiltTiles_AndThePictureShowsAtFitSizeWithANote()
+    {
+        using var temp = TestDirectory.Create();
+        var picture = WritePicture(temp.Path, "huge.png", 1200, 900);
+        using var pool = new DecodeHostPool(HostPath(), maxHosts: 1);
+        pool.RequestSent += id => Process.GetProcessById(id).Kill();
+        var cacheRoot = Path.Combine(temp.Path, "tiles");
+        using var chosen = TileService.UsePyramidPool(pool);
+
+        Assert.Throws<DecodeHostException>(() => TileService.BuildPyramid(picture, cacheRoot));
+        var shown = ImageLoader.LoadTilePyramid(picture, 0);
+
+        Assert.Empty(Directory.GetDirectories(cacheRoot));
+        Assert.Null(shown.TilePyramid);
+        Assert.Equal((1200, 900), (shown.PixelWidth, shown.PixelHeight));
+        Assert.Equal(Images.Localization.Strings.Get(nameof(Images.Localization.Strings.MainTilePyramidStopped)), shown.FallbackNote);
+    }
+
     private static byte[] PixelsOf(System.Windows.Media.ImageSource source)
     {
         var bitmap = new System.Windows.Media.Imaging.FormatConvertedBitmap(

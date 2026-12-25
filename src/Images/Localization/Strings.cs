@@ -1691,6 +1691,7 @@ public static class Strings
     public static string ColorAnalysisLightLevels => Get(nameof(ColorAnalysisLightLevels));
     public static string ColorAnalysisLightLevelsFormat => Get(nameof(ColorAnalysisLightLevelsFormat));
     public static string ColorAnalysisCicpWarning => Get(nameof(ColorAnalysisCicpWarning));
+    public static string MainTilePyramidStopped => Get(nameof(MainTilePyramidStopped));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

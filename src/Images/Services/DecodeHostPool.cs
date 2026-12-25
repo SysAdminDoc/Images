@@ -11,6 +11,9 @@ public sealed class DecodeHostException(string message, Exception? inner = null,
 {
     /// <summary>The decoder's own words, without the exception type the host put in front.</summary>
     public string Reason { get; } = reason ?? message;
+
+    /// <summary>Whether the child itself stopped (it crashed, was killed or ran out of time) instead of calling the file bad.</summary>
+    public bool ChildStopped => InnerException is not null;
 }
 
 /// <summary>The child could not be started at all: something about this PC, not the picture.</summary>
@@ -46,6 +49,15 @@ public sealed class DecodeHostPool : IDisposable
 
     // Pictures being opened get their own children, so a folder's thumbnails never hold one up.
     private static readonly Lazy<DecodeHostPool?> ViewPool = new(() => DefaultHostPath.Value is { } path ? new DecodeHostPool(path, deadline: ViewDeadline, idleLifetime: ViewIdleLifetime) : null);
+
+    /// <summary>How long a header ping may take; it reads a few bytes, so a slow one is stuck.</summary>
+    public static readonly TimeSpan HeaderDeadline = TimeSpan.FromSeconds(15);
+
+    // Pings get children of their own, so opening a picture never waits behind another's decode.
+    private static readonly Lazy<DecodeHostPool?> HeaderPool = new(() => DefaultHostPath.Value is { } path ? new DecodeHostPool(path, deadline: HeaderDeadline, idleLifetime: ViewIdleLifetime) : null);
+
+    // A tile pyramid can take minutes, so it gets one child to itself and holds up no picture being opened.
+    private static readonly Lazy<DecodeHostPool?> PyramidPool = new(() => DefaultHostPath.Value is { } path ? new DecodeHostPool(path, maxHosts: 1, deadline: ViewDeadline) : null);
     private static int _workDirectorySwept;
 
     private readonly string _hostPath;
@@ -82,6 +94,12 @@ public sealed class DecodeHostPool : IDisposable
     /// <summary>The pool that opens pictures for viewing, or null in a plain build.</summary>
     internal static DecodeHostPool? ViewDefault => ViewPool.Value;
 
+    /// <summary>The children that run header pings and frame counts, or null in a plain build.</summary>
+    internal static DecodeHostPool? HeaderDefault => HeaderPool.Value;
+
+    /// <summary>The child that cuts tile pyramids, or null in a plain build.</summary>
+    internal static DecodeHostPool? PyramidDefault => PyramidPool.Value;
+
     /// <summary>
     /// Starts the child that opens pictures ahead of the first one, so that open doesn't wait for a
     /// process to start. Does nothing in a plain build or when the child can't start.
@@ -91,6 +109,8 @@ public sealed class DecodeHostPool : IDisposable
         try
         {
             ViewDefault?.Warm();
+            // The first picture is pinged before it's read, so its child starts now too.
+            HeaderDefault?.Warm();
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
@@ -209,6 +229,46 @@ public sealed class DecodeHostPool : IDisposable
         var wire = request.Path is null ? request : request with { Path = Path.GetFullPath(request.Path) };
         return Send(DecodeHostRequest.ForView(wire), cancellationToken).View
             ?? throw new DecodeHostException("The decoder sent no picture.");
+    }
+
+    /// <summary>
+    /// V140-139: cuts a picture too large to open whole into its tile pyramid in the child. The
+    /// child sends the layout and then each tile's pixels as it cuts them, and
+    /// <paramref name="onTile"/> writes them, so the viewer never holds the whole picture. Returns
+    /// the tile count. Fails like <see cref="Decode"/>, and a child stopped part way throws
+    /// <see cref="DecodeHostException"/>.
+    /// </summary>
+    internal int CutPyramid(
+        string path,
+        int pageIndex,
+        int tileSize,
+        int overlap,
+        ToneMapChoice toneMap,
+        Action<PyramidLayout> onLayout,
+        Action<TileKey, DecodedPixels> onTile,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentOutOfRangeException.ThrowIfLessThan(tileSize, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(tileSize, MaxEdge);
+        ArgumentOutOfRangeException.ThrowIfNegative(overlap);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        _slots.Wait(cancellationToken);
+        DecodeHostProcess? host = null;
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            host = TakeIdle() ?? DecodeHostProcess.Start(_hostPath, _memoryLimitBytes, WorkDirectory(), _log);
+            var request = DecodeHostRequest.ForPyramid(Path.GetFullPath(path), pageIndex, tileSize, overlap, toneMap);
+            return host.SendPyramid(request, _deadline, RequestSent, onLayout, onTile, cancellationToken);
+        }
+        finally
+        {
+            if (host is not null)
+                Return(host);
+            _slots.Release();
+        }
     }
 
     private DecodeHostReply Send(DecodeHostRequest request, CancellationToken cancellationToken)
@@ -437,6 +497,89 @@ internal sealed class DecodeHostProcess : IDisposable
             // Something about this PC, not the file, so the file isn't marked as undecodable.
             throw new DecodeHostUnavailableException($"The decoder could not start: {ex.Message}", ex);
         }
+    }
+
+    /// <summary>
+    /// V140-139: sends a pyramid request and reads the tiles as they come. The deadline starts again
+    /// with every tile, so a long build keeps going while tiles arrive and a child that stalls is
+    /// stopped. A cancel stops the child too, since it would otherwise go on cutting.
+    /// </summary>
+    public int SendPyramid(
+        DecodeHostRequest request,
+        TimeSpan deadline,
+        Action<int>? requestSent,
+        Action<PyramidLayout> onLayout,
+        Action<TileKey, DecodedPixels> onTile,
+        CancellationToken cancellationToken)
+    {
+        const int running = 0, answered = 1, late = 2;
+        var state = running;
+        var canceled = false;
+        Exception? ownError = null;
+        PyramidReply reply;
+        using (var timer = new Timer(_ =>
+               {
+                   if (Interlocked.CompareExchange(ref state, late, running) == running)
+                       TryKill(_process);
+               }))
+        using (cancellationToken.Register(() =>
+               {
+                   canceled = true;
+                   TryKill(_process);
+               }))
+        {
+            try
+            {
+                timer.Change(deadline, Timeout.InfiniteTimeSpan);
+                DecodeHostProtocol.WriteRequest(_writer, request);
+                requestSent?.Invoke(ProcessId);
+                reply = DecodeHostProtocol.ReadPyramid(
+                    _reader,
+                    request.MaxSize,
+                    request.Overlap,
+                    layout =>
+                    {
+                        try { onLayout(layout); }
+                        catch (Exception own) { ownError = own; throw; }
+                    },
+                    (key, pixels) =>
+                    {
+                        try { onTile(key, pixels); }
+                        catch (Exception own) { ownError = own; throw; }
+                        timer.Change(deadline, Timeout.InfiniteTimeSpan);
+                    });
+            }
+            catch (Exception ex)
+            {
+                // Anything that stops the read part way, the viewer's own write of a tile too, leaves
+                // the child mid-reply, so it's never used again. The viewer's own failure (a full
+                // disk) goes up as it is, never as the decoder's.
+                _broken = true;
+                TryKill(_process);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (canceled)
+                    throw new OperationCanceledException(cancellationToken);
+                if (ReferenceEquals(ex, ownError) ||
+                    ex is not (IOException or ObjectDisposedException or InvalidDataException))
+                    throw;
+                var timedOut = Interlocked.Exchange(ref state, answered) == late;
+                throw new DecodeHostException(DescribeStop(timedOut, deadline), ex);
+            }
+        }
+
+        LastUsedUtc = DateTime.UtcNow;
+        if (Interlocked.CompareExchange(ref state, answered, running) == late)
+            _broken = true;
+        if (reply.ErrorKind is null)
+            return reply.Tiles;
+
+        throw reply.ErrorKind switch
+        {
+            nameof(UnauthorizedAccessException) => new UnauthorizedAccessException(reply.ErrorMessage),
+            nameof(IOException) or nameof(FileNotFoundException) or nameof(DirectoryNotFoundException) or
+                nameof(PathTooLongException) => new IOException(reply.ErrorMessage),
+            _ => new DecodeHostException($"{reply.ErrorKind}: {reply.ErrorMessage}", reason: reply.ErrorMessage),
+        };
     }
 
     public DecodeHostReply Send(DecodeHostRequest request, TimeSpan deadline, Action<int>? requestSent)

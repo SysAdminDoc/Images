@@ -30,6 +30,29 @@ internal enum ViewDecodeMode : byte
 
     /// <summary>The thumbnail a camera RAW file carries in its EXIF, upright.</summary>
     RawPreview = 7,
+
+    /// <summary>An ImageMagick ping of the first frame: its stored size, orientation and format, no pixels.</summary>
+    Header = 8,
+
+    /// <summary>How many frames or pages the file holds, in <see cref="ViewDecodeResult.PageCount"/>.</summary>
+    FrameCount = 9,
+}
+
+/// <summary>
+/// What a ping found: the size the first frame is stored at, its EXIF orientation and the format
+/// ImageMagick read it as.
+/// </summary>
+internal sealed record PictureHeader(int Width, int Height, Orientation Orientation, MagickFormat Format)
+{
+    public bool IsTurned => Orientation is not (Orientation.Undefined or Orientation.TopLeft);
+
+    public long LongEdge => Math.Max(Width, Height);
+
+    /// <summary>The size people see: a quarter turn swaps the sides.</summary>
+    public (int Width, int Height) UprightSize
+        => Orientation is Orientation.LeftTop or Orientation.RightTop or Orientation.RightBottom or Orientation.LeftBottom
+            ? (Height, Width)
+            : (Width, Height);
 }
 
 /// <summary>
@@ -95,6 +118,9 @@ internal sealed record ViewDecodeResult(IReadOnlyList<ViewFrame> Frames)
 
     public double DpiY { get; init; }
 
+    /// <summary>What a <see cref="ViewDecodeMode.Header"/> read found.</summary>
+    public PictureHeader? Header { get; init; }
+
     public static ViewDecodeResult None { get; } = new([]);
 }
 
@@ -117,8 +143,25 @@ internal static class ViewDecoder
     private sealed record PoolChoice(DecodeHostPool? Pool);
 
     public static ViewDecodeResult Run(ViewDecodeRequest request)
+        => Run(request, DecodeHostPool.ViewDefault);
+
+    /// <summary>
+    /// V140-139: an ImageMagick ping, of the file at <paramref name="path"/> or of its
+    /// <paramref name="bytes"/>, run in the decode host's ping children like every other read, so
+    /// ImageMagick never parses an unknown file's header inside the viewer. Pings get children of
+    /// their own, so they never wait behind a picture being decoded.
+    /// </summary>
+    public static PictureHeader Ping(string? path, byte[]? bytes, string extension)
+        => Run(new ViewDecodeRequest(ViewDecodeMode.Header, extension) { Path = path, Bytes = path is null ? bytes : null }, DecodeHostPool.HeaderDefault).Header
+            ?? throw new InvalidOperationException("The decoder sent no header.");
+
+    /// <summary>How many frames or pages the file holds, counted where <see cref="Ping"/> runs.</summary>
+    public static int CountFrames(string path)
+        => Run(new ViewDecodeRequest(ViewDecodeMode.FrameCount, System.IO.Path.GetExtension(path)) { Path = path }, DecodeHostPool.HeaderDefault).PageCount;
+
+    private static ViewDecodeResult Run(ViewDecodeRequest request, DecodeHostPool? defaultPool)
     {
-        var pool = ChosenPool.Value is { } choice ? choice.Pool : DecodeHostPool.ViewDefault;
+        var pool = ChosenPool.Value is { } choice ? choice.Pool : defaultPool;
         if (pool is null)
             return Decode(request);
 
@@ -159,6 +202,8 @@ internal static class ViewDecoder
             ViewDecodeMode.Apng => DecodeApng(request),
             ViewDecodeMode.Preview => DecodePreview(request),
             ViewDecodeMode.RawPreview => DecodeRawPreview(request),
+            ViewDecodeMode.Header => DecodeHeader(request),
+            ViewDecodeMode.FrameCount => ViewDecodeResult.None with { PageCount = Math.Max(1, MagickSafeReader.CountFrames(RequirePath(request))) },
             _ => throw new InvalidDataException($"Unknown view read {request.Mode}."),
         };
 
@@ -375,6 +420,17 @@ internal static class ViewDecoder
         thumb.Orientation = image.Orientation;
         thumb.AutoOrient();
         return new ViewDecodeResult([ToFrame(thumb)]);
+    }
+
+    private static ViewDecodeResult DecodeHeader(ViewDecodeRequest request)
+    {
+        using var image = request.Bytes is { } bytes
+            ? MagickSafeReader.Ping(new MemoryStream(bytes, writable: false), request.Extension)
+            : MagickSafeReader.Ping(RequirePath(request));
+        return ViewDecodeResult.None with
+        {
+            Header = new PictureHeader(checked((int)image.Width), checked((int)image.Height), image.Orientation, image.Format),
+        };
     }
 
     // ImageMagick reads past a PNG's cICP label, so a PQ or HLG one is read here.
