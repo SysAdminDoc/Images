@@ -171,26 +171,93 @@ internal static class SlideHostReader
         return Finish(OverWhite(argb), width, height, outputWidth, outputHeight, source, target);
     }
 
-    // Converts colour and resizes in one ImageMagick pass, or hands the pixels back untouched when
-    // neither is needed. Untagged pixels are read as sRGB, so only a monitor profile changes them.
+    // Resizes, then converts colour in ImageMagick if asked. Untagged pixels are read as sRGB, so
+    // only a monitor profile changes them.
     private static (int Width, int Height, byte[] Bgra) Finish(
         byte[] bgra, long width, long height, int outputWidth, int outputHeight, byte[]? source, byte[]? target)
     {
-        var convert = target is not null && (source is not null || !target.AsSpan().SequenceEqual(SrgbProfile.Value));
-        var resize = width != outputWidth || height != outputHeight;
-        if (!convert && !resize)
+        if (width != outputWidth || height != outputHeight)
+            bgra = Resample(bgra, (int)width, (int)height, outputWidth, outputHeight);
+        if (target is null || (source is null && target.AsSpan().SequenceEqual(SrgbProfile.Value)))
             return (outputWidth, outputHeight, bgra);
 
         CodecRuntime.Configure();
         using var image = new MagickImage();
-        image.ReadPixels(bgra, new PixelReadSettings((uint)width, (uint)height, StorageType.Char, PixelMapping.BGRA));
-        if (convert)
-            image.TransformColorSpace(source is null ? ColorProfiles.SRGB : new ColorProfile(source), new ColorProfile(target!));
-        if (resize)
-            image.Resize(new MagickGeometry((uint)outputWidth, (uint)outputHeight) { IgnoreAspectRatio = true });
+        image.ReadPixels(bgra, new PixelReadSettings((uint)outputWidth, (uint)outputHeight, StorageType.Char, PixelMapping.BGRA));
+        image.TransformColorSpace(source is null ? ColorProfiles.SRGB : new ColorProfile(source), new ColorProfile(target));
         using var pixels = image.GetPixels();
         var result = pixels.ToByteArray(PixelMapping.BGRA) ?? throw new InvalidDataException("The slide region has no pixels.");
-        return ((int)image.Width, (int)image.Height, result);
+        return (outputWidth, outputHeight, result);
+    }
+
+    /// <summary>
+    /// Area average: each output pixel is the mean of the source pixels it covers, the edge ones
+    /// weighted by how much of them it covers. Between stored levels a tile shrinks by 1 to 4 times,
+    /// where this matches a filtered resize without ringing at a fraction of ImageMagick's cost.
+    /// </summary>
+    internal static byte[] Resample(byte[] bgra, int width, int height, int outputWidth, int outputHeight)
+    {
+        var columns = Coverage(width, outputWidth);
+        var rows = Coverage(height, outputHeight);
+        var across = new float[outputWidth * height * 4];
+        for (var y = 0; y < height; y++)
+        {
+            var sourceRow = y * width * 4;
+            var targetRow = y * outputWidth * 4;
+            for (var x = 0; x < outputWidth; x++)
+            {
+                var (start, weights) = columns[x];
+                float b = 0, g = 0, r = 0, a = 0;
+                for (var k = 0; k < weights.Length; k++)
+                {
+                    var i = sourceRow + (start + k) * 4;
+                    var weight = weights[k];
+                    b += bgra[i] * weight;
+                    g += bgra[i + 1] * weight;
+                    r += bgra[i + 2] * weight;
+                    a += bgra[i + 3] * weight;
+                }
+
+                var o = targetRow + x * 4;
+                (across[o], across[o + 1], across[o + 2], across[o + 3]) = (b, g, r, a);
+            }
+        }
+
+        var stride = outputWidth * 4;
+        var output = new byte[stride * outputHeight];
+        for (var y = 0; y < outputHeight; y++)
+        {
+            var (start, weights) = rows[y];
+            for (var x = 0; x < stride; x++)
+            {
+                var sum = 0f;
+                for (var k = 0; k < weights.Length; k++)
+                    sum += across[(start + k) * stride + x] * weights[k];
+                output[y * stride + x] = (byte)Math.Clamp((int)(sum + 0.5f), 0, 255);
+            }
+        }
+
+        return output;
+    }
+
+    // For each output pixel, the first source pixel it touches and the share of it each source pixel from there holds.
+    private static (int Start, float[] Weights)[] Coverage(int source, int output)
+    {
+        var scale = (double)source / output;
+        var spans = new (int Start, float[] Weights)[output];
+        for (var o = 0; o < output; o++)
+        {
+            var from = o * scale;
+            var to = Math.Min(source, (o + 1) * scale);
+            var start = Math.Min(source - 1, (int)Math.Floor(from));
+            var end = Math.Max(start + 1, Math.Min(source, (int)Math.Ceiling(to)));
+            var weights = new float[end - start];
+            for (var s = start; s < end; s++)
+                weights[s - start] = (float)(Math.Max(0, Math.Min(s + 1, to) - Math.Max(s, from)) / scale);
+            spans[o] = (start, weights);
+        }
+
+        return spans;
     }
 
     // Read once per open slide.

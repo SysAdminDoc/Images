@@ -55,6 +55,9 @@ public sealed class DecodeHostPool : IDisposable
     /// <summary>The pool for the decode host beside Images.exe, or null when it isn't there (a plain build).</summary>
     public static DecodeHostPool? Default => DefaultPool.Value;
 
+    /// <summary>The decode host this pool starts.</summary>
+    internal string HostPath => _hostPath;
+
     /// <summary>The folder the host runs from, where optional bundles such as Codecs\OpenSlide sit.</summary>
     public string HostDirectory => Path.GetDirectoryName(_hostPath) ?? AppContext.BaseDirectory;
 

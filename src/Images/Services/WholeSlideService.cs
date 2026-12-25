@@ -25,6 +25,9 @@ public static class WholeSlideService
     private static readonly ILogger LogSink = Log.Get("Images.WholeSlide");
     private static volatile bool _enabled;
     private static DecodeHostPool? _poolOverride;
+    private static DecodeHostPool? _tilePoolOverride;
+    private static readonly Lazy<DecodeHostPool?> DefaultTilePool = new(() =>
+        DecodeHostPool.Default is { } shared ? new DecodeHostPool(shared.HostPath, SlideTileHosts) : null);
     private static int _openAttempts;
 
     /// <summary>The "Open whole-slide images (Lab Pack)" setting. Turning it on lists slide files in folders.</summary>
@@ -46,6 +49,19 @@ public static class WholeSlideService
     {
         get => _poolOverride ?? DecodeHostPool.Default;
         set => _poolOverride = value;
+    }
+
+    /// <summary>
+    /// How many decode hosts read a slide's tiles at once: half the logical processors, from 2 to 4.
+    /// They are a pool of their own, so thumbnails keep the shared pool's two hosts.
+    /// </summary>
+    internal static readonly int SlideTileHosts = Math.Clamp(Environment.ProcessorCount / 2, 2, 4);
+
+    /// <summary>The hosts tiles are read through. A test that sets only <see cref="Pool"/> reads tiles there too.</summary>
+    internal static DecodeHostPool? TilePool
+    {
+        get => _tilePoolOverride ?? _poolOverride ?? DefaultTilePool.Value;
+        set => _tilePoolOverride = value;
     }
 
     public static bool IsSlideExtension(string extension) => SlideExtensionSet.Contains(extension);
@@ -248,7 +264,7 @@ public static class WholeSlideService
     /// <summary>One tile from the decode host; a read that fails, or a host that dies, is an error tile.</summary>
     internal static TileLoadResult LoadTile(TilePyramidInfo pyramid, TileKey key)
     {
-        if (Pool is not { } pool)
+        if (TilePool is not { } pool)
             return new TileLoadResult(null, "The decode host isn't available.");
 
         try

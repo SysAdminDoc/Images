@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Whole-slide images fill the screen about three times faster: tiles between stored levels are shrunk with a cheaper area average, and they're read by several decode hosts at once, apart from the thumbnails.
 - Whole-slide images are color managed from the slide's own ICC profile when color management is on, and the Details panel shows the slide's label, macro and thumbnail images.
 - A whole-slide scan the OpenSlide Lab Pack can't read, such as a fluorescence Leica SCN, now says which file failed and why, instead of a raw decoder error.
 - Whole-slide images get gallery and filmstrip thumbnails, read from the slide's smallest stored level, so a slide wider than 32,768 pixels no longer shows a failed tile. A huge tiled TIFF the picture decoder can't read falls back to the same path.

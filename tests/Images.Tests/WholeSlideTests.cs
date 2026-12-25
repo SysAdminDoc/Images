@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -212,16 +213,68 @@ public sealed class WholeSlideTests
         using var thumbnail = ThumbnailCache.ReadFirstFrameInHost(host.Pool, path, 256);
 
         Assert.Equal((256u, 205u), (thumbnail.Width, thumbnail.Height));
-        // The smallest stored level, 1,562 x 1,250, shrunk the same way; the grey finer levels were never read.
+        // The smallest stored level, 1,562 x 1,250, shrunk the same way (an area average, which
+        // ImageMagick's Scale also is); the grey finer levels were never read.
         using var smallest = new MagickImage();
         smallest.ReadPixels(SlideTiff.ExpectedBgra(0, 0, 1562, 1250, 64), new PixelReadSettings(1562, 1250, StorageType.Char, PixelMapping.BGRA));
-        smallest.Resize(new MagickGeometry(256, 205) { IgnoreAspectRatio = true });
+        smallest.Scale(new MagickGeometry(256, 205) { IgnoreAspectRatio = true });
         using var expectedPixels = smallest.GetPixels();
         using var actualPixels = thumbnail.GetPixels();
         var expected = expectedPixels.ToByteArray(PixelMapping.BGR)!;
         var actual = actualPixels.ToByteArray(PixelMapping.BGR)!;
         var meanDifference = Enumerable.Range(0, actual.Length).Average(i => Math.Abs(actual[i] - expected[i]));
         Assert.True(meanDifference < 4, $"The thumbnail differs from the smallest level by {meanDifference:0.0} on average.");
+    }
+
+    [Fact]
+    public void AFitView_ReadsItsTilesThroughSeveralHosts_FasterThanThroughOne()
+    {
+        using var host = SlideHost.StartOrSkip();
+        using var temp = TestDirectory.Create();
+        var path = SlideTiff.Write(temp.Path, "big.tif", 16384, 16384, [1, 4, 16]);
+        var pyramid = WholeSlideService.TryOpen(path)!.Value.Pyramid;
+        // 2,048 px across: 64 tiles, each shrunk by half from the stored 1/4 level.
+        var level = pyramid.MaxLevel - 3;
+        var (columns, rows) = TileService.GetLevelDimensions(pyramid, level);
+        var keys = Enumerable.Range(0, rows).SelectMany(row => Enumerable.Range(0, columns).Select(column => new TileKey(level, column, row))).ToArray();
+        using var several = new DecodeHostPool(host.Pool.HostPath, WholeSlideService.SlideTileHosts);
+        var children = new ConcurrentDictionary<int, bool>();
+        several.RequestSent += id => children[id] = true;
+
+        // The canvas asks for every visible tile at once, each on the thread pool.
+        TimeSpan FitView(DecodeHostPool pool)
+        {
+            WholeSlideService.TilePool = pool;
+            var clock = Stopwatch.StartNew();
+            var tiles = keys.AsParallel().WithDegreeOfParallelism(8).Select(key => TileService.LoadTileForDisplay(pyramid, key)).ToArray();
+            clock.Stop();
+            Assert.All(tiles, tile => Assert.False(tile.Failed, tile.Error));
+            return clock.Elapsed;
+        }
+
+        try
+        {
+            // Every host opens the slide once before anything is timed.
+            FitView(host.Pool);
+            FitView(several);
+            var one = Math.Min(FitView(host.Pool).TotalMilliseconds, FitView(host.Pool).TotalMilliseconds);
+            var spread = Math.Min(FitView(several).TotalMilliseconds, FitView(several).TotalMilliseconds);
+            TestContext.Current.TestOutputHelper?.WriteLine($"64 tiles: {one:0} ms through one host, {spread:0} ms through {WholeSlideService.SlideTileHosts}.");
+
+            Assert.Equal(64, keys.Length);
+            Assert.True(children.Count >= 2, $"Only {children.Count} host read the tiles.");
+            Assert.True(spread <= one * 0.8, $"64 tiles took {one:0} ms through one host and {spread:0} ms through {WholeSlideService.SlideTileHosts}.");
+            foreach (var id in children.Keys)
+            {
+                using var child = Process.GetProcessById(id);
+                var (_, peakWorkingSet) = IoOf(child);
+                Assert.True(peakWorkingSet < DecodeHostPool.DefaultMemoryLimitBytes / 8, $"A host peaked at {peakWorkingSet:N0} bytes.");
+            }
+        }
+        finally
+        {
+            WholeSlideService.TilePool = null;
+        }
     }
 
     [Fact]
