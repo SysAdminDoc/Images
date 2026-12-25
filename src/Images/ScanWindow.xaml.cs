@@ -99,8 +99,11 @@ public partial class ScanWindow : Window
         {
             StatusText.Text = Strings.ScanCanceled;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ImageMagick.MagickException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ImageMagick.MagickException
+            or ArgumentException or NotSupportedException or InvalidDataException)
         {
+            // An empty or malformed folder name lands here too, and so does a page the driver
+            // handed over in a shape the reader refuses.
             Log.LogWarning(ex, "Saving the scan failed");
             StatusText.Text = Strings.Format(nameof(Strings.ScanFailedFormat), ex.Message);
         }

@@ -22,4 +22,19 @@ public sealed class ScanServiceTests
         using var image = new MagickImage(result.Image!);
         Assert.True(image.Width > 100 && image.Height > 100, $"{image.Width}x{image.Height}");
     }
+
+    // V140-215: a scanner driver is third-party code, and a broken one can throw anything. That
+    // has to end as a message in the Scan window, never as an exception on the UI thread.
+    [Fact]
+    public void ADriverThatThrows_BecomesNoScannersOrAFailedScan()
+    {
+        static NTwain.TwainSession Broken() => throw new InvalidOperationException("The driver fell over.");
+
+        Assert.Empty(ScanService.ListSources(Broken));
+
+        var result = ScanService.Scan(null, showDriverUi: false, IntPtr.Zero, Broken, TestContext.Current.CancellationToken);
+
+        Assert.Equal(ScanStatus.Failed, result.Status);
+        Assert.Equal("The driver fell over.", result.Message);
+    }
 }

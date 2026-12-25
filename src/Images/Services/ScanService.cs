@@ -31,28 +31,50 @@ public static class ScanService
     {
         get
         {
-            PlatformInfo.Current.PreferNewDSM = true;
-            return PlatformInfo.Current.IsSupported && PlatformInfo.Current.DsmExists;
+            try
+            {
+                PlatformInfo.Current.PreferNewDSM = true;
+                return PlatformInfo.Current.IsSupported && PlatformInfo.Current.DsmExists;
+            }
+            catch (Exception ex) when (IsDriverFailure(ex))
+            {
+                Log.LogWarning(ex, "Could not look for the TWAIN data source manager");
+                return false;
+            }
         }
     }
 
+    // A scanner driver is someone else's code running in this process, and a broken one can throw
+    // anything. Whatever it throws becomes a result here, so it reaches the Scan window as a
+    // message and never the dispatcher, where an exception nobody listed closes the app.
+    private static bool IsDriverFailure(Exception ex)
+        => ex is not (OperationCanceledException or OutOfMemoryException);
+
     /// <summary>The TWAIN sources the data source manager knows, or none when it isn't installed.</summary>
     public static IReadOnlyList<ScanSource> ListSources()
+        => ScannerSoftwareInstalled ? ListSources(NewSession) : [];
+
+    internal static IReadOnlyList<ScanSource> ListSources(Func<TwainSession> newSession)
     {
-        if (!ScannerSoftwareInstalled)
-            return [];
-        var session = NewSession();
+        TwainSession? session = null;
         try
         {
+            session = newSession();
             if (session.Open() != ReturnCode.Success)
                 return [];
             return session.GetSources()
                 .Select(source => new ScanSource(source.Name, source.Manufacturer, source.ProductFamily))
                 .ToList();
         }
+        catch (Exception ex) when (IsDriverFailure(ex))
+        {
+            Log.LogWarning(ex, "Listing the TWAIN sources failed");
+            return [];
+        }
         finally
         {
-            Close(session, null);
+            if (session is not null)
+                Close(session, null);
         }
     }
 
@@ -65,11 +87,23 @@ public static class ScanService
         => Task.Run(() => Scan(sourceName, showDriverUi, owner, cancellationToken), cancellationToken);
 
     private static ScanResult Scan(string? sourceName, bool showDriverUi, IntPtr owner, CancellationToken cancellationToken)
-    {
-        if (!ScannerSoftwareInstalled)
-            return new ScanResult(ScanStatus.NoScannerSoftware);
+        => ScannerSoftwareInstalled
+            ? Scan(sourceName, showDriverUi, owner, NewSession, cancellationToken)
+            : new ScanResult(ScanStatus.NoScannerSoftware);
 
-        var session = NewSession();
+    internal static ScanResult Scan(string? sourceName, bool showDriverUi, IntPtr owner, Func<TwainSession> newSession, CancellationToken cancellationToken)
+    {
+        TwainSession session;
+        try
+        {
+            session = newSession();
+        }
+        catch (Exception ex) when (IsDriverFailure(ex))
+        {
+            Log.LogWarning(ex, "The scanner software could not start a session");
+            return new ScanResult(ScanStatus.Failed, Message: ex.Message);
+        }
+
         DataSource? source = null;
         byte[]? image = null;
         string? error = null;
@@ -91,7 +125,7 @@ public static class ScanService
                 stream.CopyTo(copy);
                 image ??= copy.ToArray();
             }
-            catch (Exception ex) when (ex is IOException or InvalidOperationException or ArgumentException)
+            catch (Exception ex) when (IsDriverFailure(ex))
             {
                 error = ex.Message;
             }
@@ -133,6 +167,11 @@ public static class ScanService
                 return new ScanResult(ScanStatus.Scanned, image);
             return error is null ? new ScanResult(ScanStatus.Canceled) : new ScanResult(ScanStatus.Failed, Message: error);
         }
+        catch (Exception ex) when (IsDriverFailure(ex))
+        {
+            Log.LogWarning(ex, "The scanner driver failed during a scan");
+            return new ScanResult(ScanStatus.Failed, Message: ex.Message);
+        }
         finally
         {
             Close(session, source);
@@ -170,7 +209,7 @@ public static class ScanService
             if (session.IsDsmOpen)
                 session.Close();
         }
-        catch (Exception ex) when (ex is TwainStateException or InvalidOperationException)
+        catch (Exception ex) when (IsDriverFailure(ex))
         {
             Log.LogWarning(ex, "The TWAIN session did not close cleanly");
         }
