@@ -4518,6 +4518,12 @@ Details written to:
   <data name="MainToastWallpaperMonitorFellBack" xml:space="preserve">
     <value>Windows wouldn't change one display on its own, so the picture is on every display</value>
   </data>
+  <data name="SmartCollectionOnThisDay" xml:space="preserve">
+    <value>On this day</value>
+  </data>
+  <data name="SmartCollectionOnThisDayEmptyFormat" xml:space="preserve">
+    <value>No photos were taken on {0} in earlier years.</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

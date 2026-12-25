@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using Images.Localization;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 
@@ -33,7 +34,8 @@ public sealed record SmartCollectionCriteria(
     string? ContentKind = null,
     bool? NoTags = null,
     bool? NoLocation = null,
-    bool? NoCaptureDate = null)
+    bool? NoCaptureDate = null,
+    bool? OnThisDay = null)
 {
     public bool IsEmpty =>
         (FolderRoots is null || FolderRoots.Count == 0) &&
@@ -46,7 +48,7 @@ public sealed record SmartCollectionCriteria(
         MinIso is null && MaxIso is null && MapArea is null &&
         string.IsNullOrWhiteSpace(ColorLabel) && MinFaces is null && MaxFaces is null &&
         string.IsNullOrWhiteSpace(ContentKind) &&
-        NoTags is null && NoLocation is null && NoCaptureDate is null;
+        NoTags is null && NoLocation is null && NoCaptureDate is null && OnThisDay is null;
 
     public string ToSummary()
     {
@@ -72,6 +74,7 @@ public sealed record SmartCollectionCriteria(
         if (NoTags == true) parts.Add("no keywords");
         if (NoLocation == true) parts.Add("no location");
         if (NoCaptureDate == true) parts.Add("no capture date");
+        if (OnThisDay == true) parts.Add("on this day");
         return parts.Count == 0 ? "All images" : string.Join(", ", parts);
     }
 
@@ -141,8 +144,24 @@ public sealed record SmartCollectionCriteria(
         if (NoTags == true && !item.LacksTags) return false;
         if (NoLocation == true && !item.LacksLocation) return false;
         if (NoCaptureDate == true && !item.LacksCaptureDate) return false;
+        if (OnThisDay == true && (item.CapturedUtc is not { } captured || !IsOnThisDay(captured, DateTime.Today))) return false;
 
         return true;
+    }
+
+    /// <summary>
+    /// V140-192: taken on today's month and day in an earlier year, by the capture date rule of
+    /// V140-154. A February 29 photo shows on February 28 when this year has no 29th.
+    /// </summary>
+    public static bool IsOnThisDay(DateTimeOffset capturedUtc, DateTime today)
+    {
+        var taken = capturedUtc.ToLocalTime();
+        if (taken.Year >= today.Year)
+            return false;
+        if (taken.Month != today.Month)
+            return false;
+        return taken.Day == today.Day ||
+               (taken.Day == 29 && taken.Month == 2 && today.Day == 28 && !DateTime.IsLeapYear(today.Year));
     }
 }
 
@@ -192,8 +211,15 @@ public sealed class SmartCollectionService
 
     public IReadOnlyList<SmartCollectionDefinition> Collections => _collections;
 
-    /// <summary>Screenshots, Receipts and Documents (V40-41): always listed, never stored or edited.</summary>
-    public IReadOnlyList<SmartCollectionDefinition> BuiltInCollections { get; } = ContentKindClassifier.BuiltInCollections();
+    /// <summary>
+    /// Screenshots, Receipts and Documents (V40-41) and On this day (V140-192): always listed,
+    /// never stored or edited.
+    /// </summary>
+    public IReadOnlyList<SmartCollectionDefinition> BuiltInCollections { get; } =
+    [
+        .. ContentKindClassifier.BuiltInCollections(),
+        new(Strings.SmartCollectionOnThisDay, new SmartCollectionCriteria(OnThisDay: true))
+    ];
 
     /// <summary>The catalog's sorted kinds; read only when a collection asks for a kind.</summary>
     internal Func<IReadOnlyDictionary<string, CatalogContentKindState>> ContentKindSource { get; init; } = ReadCatalogContentKinds;
@@ -305,8 +331,14 @@ public sealed class SmartCollectionService
             progress: progress,
             cancellationToken: cancellationToken,
             contentKinds: string.IsNullOrWhiteSpace(definition.Criteria.ContentKind) ? null : ContentKindSource());
+        var matches = index.Where(definition.Criteria.Matches);
+        // A year's photos together, the latest year first, each year in the order they were taken.
+        if (definition.Criteria.OnThisDay == true)
+            matches = matches
+                .OrderByDescending(item => item.CapturedUtc!.Value.ToLocalTime().Year)
+                .ThenBy(item => item.CapturedUtc!.Value);
         return new SmartCollectionMatches(
-            index.Where(definition.Criteria.Matches).Select(item => item.Path).ToList(),
+            matches.Select(item => item.Path).ToList(),
             sources.Files.Count,
             sources.SkippedSources);
     }

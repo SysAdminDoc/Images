@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- New built-in collection, "On this day". It lists photos taken on today's date in earlier years, the latest year first, and February 29 photos show up on February 28 in other years. It never opens or notifies by itself.
 - After you recalibrate the monitor or switch its color profile in Windows, the viewer uses the new profile as soon as you return to the window, without needing to move it.
 - With more than one monitor, Set as desktop wallpaper can fill a single display and leave the others as they are. The existing layouts still change every monitor.
 - Set as wallpaper uses the picture as you see it. RAW, PSD, SVG and other files Windows can't draw, plus turned or edited pictures, are handed over as a PNG instead of a copy that could leave the desktop black. It also no longer holds up the window while it works.

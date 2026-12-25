@@ -92,7 +92,7 @@ public sealed class SmartCollectionsWindowTests
             viewModel.NewCommand.Execute(null);
             viewModel.NewCommand.Execute(null);
             Assert.Equal(
-                [Strings.SmartCollectionsNew, Strings.SmartCollectionsNew + " 2", Strings.SmartRuleKindScreenshots, Strings.SmartRuleKindReceipts, Strings.SmartRuleKindDocuments],
+                [Strings.SmartCollectionsNew, Strings.SmartCollectionsNew + " 2", Strings.SmartRuleKindScreenshots, Strings.SmartRuleKindReceipts, Strings.SmartRuleKindDocuments, Strings.SmartCollectionOnThisDay],
                 viewModel.Collections.Select(item => item.Name));
             Assert.Equal(@"D:\Photos", Row(viewModel, "folders").Value);
 

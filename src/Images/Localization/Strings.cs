@@ -1471,6 +1471,8 @@ public static class Strings
     public static string MainUiWallpaperOnDisplayFormat => Get(nameof(MainUiWallpaperOnDisplayFormat));
     public static string MainToastWallpaperMonitorSetFormat => Get(nameof(MainToastWallpaperMonitorSetFormat));
     public static string MainToastWallpaperMonitorFellBack => Get(nameof(MainToastWallpaperMonitorFellBack));
+    public static string SmartCollectionOnThisDay => Get(nameof(SmartCollectionOnThisDay));
+    public static string SmartCollectionOnThisDayEmptyFormat => Get(nameof(SmartCollectionOnThisDayEmptyFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

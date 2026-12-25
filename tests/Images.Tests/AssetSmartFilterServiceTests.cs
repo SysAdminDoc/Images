@@ -143,6 +143,55 @@ public sealed class AssetSmartFilterServiceTests
         Assert.False(new SmartCollectionCriteria(NoLocation: true).Matches(unread));
     }
 
+    [Theory]
+    [InlineData("2019-07-04", "2026-07-04", true)]
+    [InlineData("2026-07-04", "2026-07-04", false)]
+    [InlineData("2019-07-05", "2026-07-04", false)]
+    [InlineData("2019-08-04", "2026-07-04", false)]
+    [InlineData("2020-02-29", "2027-02-28", true)]
+    [InlineData("2020-02-29", "2028-02-28", false)]
+    [InlineData("2020-02-29", "2028-02-29", true)]
+    public void OnThisDay_IsTodaysMonthAndDayInAnEarlierYear(string taken, string today, bool expected)
+    {
+        var capturedLocal = DateTime.Parse(taken, System.Globalization.CultureInfo.InvariantCulture).AddHours(15);
+        var captured = new DateTimeOffset(capturedLocal, TimeZoneInfo.Local.GetUtcOffset(capturedLocal)).ToUniversalTime();
+
+        Assert.Equal(expected, SmartCollectionCriteria.IsOnThisDay(captured, DateTime.Parse(today, System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
+    [Fact]
+    public void OnThisDay_IsABuiltInCollection_ListedLatestYearFirst()
+    {
+        using var temp = TestDirectory.Create();
+        var today = DateTime.Today;
+        string Photo(string name, DateTime taken)
+        {
+            var path = Path.Combine(temp.Path, name);
+            using var image = new MagickImage(MagickColors.Teal, 16, 16) { Format = MagickFormat.Jpeg };
+            var exif = new ExifProfile();
+            exif.SetValue(ExifTag.DateTimeOriginal, taken.ToString("yyyy:MM:dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture));
+            image.SetProfile(exif);
+            image.Write(path);
+            return path;
+        }
+
+        // Feb 29 has no "earlier year on the same day" check here; skip the day that can't be built.
+        var tenYearsAgo = today.AddYears(-10);
+        var twoYearsAgo = today.AddYears(-2);
+        if (tenYearsAgo.Day != today.Day || twoYearsAgo.Day != today.Day)
+            return;
+        var old = Photo("old.jpg", tenYearsAgo.AddHours(9));
+        var recent = Photo("recent.jpg", twoYearsAgo.AddHours(9));
+        Photo("other-day.jpg", twoYearsAgo.AddDays(-3).AddHours(9));
+        Photo("this-year.jpg", today);
+
+        var service = new SmartCollectionService(Path.Combine(temp.Path, "collections.json"));
+        var onThisDay = Assert.Single(service.BuiltInCollections, collection => collection.Criteria.OnThisDay == true);
+        var matches = service.Find(onThisDay.Name, [temp.Path]);
+
+        Assert.Equal([recent, old], matches.Paths);
+    }
+
     private static string WriteImage(
         string folder,
         string fileName,

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Windows.Input;
 using Images.Localization;
@@ -324,7 +325,10 @@ public sealed class SmartCollectionsViewModel : ObservableObject
             : " " + Strings.Format(nameof(Strings.SmartCollectionsUnreadFoldersFormat), string.Join(", ", matches.UnreadFolders));
         if (matches.Paths.Count == 0)
         {
-            SetStatus(Strings.Format(nameof(Strings.SmartCollectionsNoMatchFormat), matches.SearchedCount, item.Name) + unread, ToolStatusTone.Warning);
+            var empty = item.Name.Equals(Strings.SmartCollectionOnThisDay, StringComparison.OrdinalIgnoreCase)
+                ? Strings.Format(nameof(Strings.SmartCollectionOnThisDayEmptyFormat), DateTime.Today.ToString("M", CultureInfo.CurrentCulture))
+                : Strings.Format(nameof(Strings.SmartCollectionsNoMatchFormat), matches.SearchedCount, item.Name);
+            SetStatus(empty + unread, ToolStatusTone.Warning);
             return;
         }
 

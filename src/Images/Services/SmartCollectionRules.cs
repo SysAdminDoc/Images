@@ -127,6 +127,9 @@ public static class SmartCollectionRules
             new("no-capture-date", Strings.SmartRuleNoCaptureDate, SmartRuleInput.Flag,
                 criteria => criteria.NoCaptureDate == true ? FlagOn : "",
                 (criteria, value) => criteria with { NoCaptureDate = value == FlagOn ? true : null }),
+            new("on-this-day", Strings.SmartCollectionOnThisDay, SmartRuleInput.Flag,
+                criteria => criteria.OnThisDay == true ? FlagOn : "",
+                (criteria, value) => criteria with { OnThisDay = value == FlagOn ? true : null }),
             new("camera", Strings.SmartRuleCamera, SmartRuleInput.Text,
                 criteria => criteria.Camera ?? "",
                 (criteria, value) => criteria with { Camera = NullIfEmpty(value.Trim()) })
