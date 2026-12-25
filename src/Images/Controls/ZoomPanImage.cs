@@ -93,8 +93,10 @@ public sealed class ZoomPanImage : ContentControl
     // loupe temporarily overrides the position; releasing it reverts to center while this stays on.
     private bool _keyboardLoupe;
     private readonly Grid _visual = new();
-    private readonly Viewbox _tileViewbox = new() { Stretch = Stretch.Uniform, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
-    private readonly Canvas _tileCanvas = new() { IsHitTestVisible = false };
+    private readonly Viewbox _tileViewbox = new() { Stretch = Stretch.Uniform, Visibility = Visibility.Collapsed };
+    // A tiled picture's _image holds a 1 x 1 placeholder, whose box is a square in the middle. The
+    // canvas has the picture's shape, so it takes the pointer for a tiled picture, tiles loaded or not.
+    private readonly Canvas _tileCanvas = new() { Background = Brushes.Transparent };
     private readonly Dictionary<TileKey, FrameworkElement> _tileImages = new();
     private readonly HashSet<TileKey> _loadingTiles = [];
     // Flip lives BEFORE rotate in the transform stack so a horizontal flip flips the image in
@@ -592,9 +594,15 @@ public sealed class ZoomPanImage : ContentControl
         ClearTileImages();
         _renderedTileLevel = null;
         _tileViewbox.Visibility = pyramid is null ? Visibility.Collapsed : Visibility.Visible;
+        _image.IsHitTestVisible = pyramid is null;
         SetStillPresenter(_skiaImage.HasBitmap);
         if (pyramid is not null)
+        {
+            // The picture's shape from the start; the first tile refresh sets the level's own size.
+            _tileCanvas.Width = pyramid.SourceWidth;
+            _tileCanvas.Height = pyramid.SourceHeight;
             QueueTileRefresh();
+        }
         UpdateTransparencyGrid();
         RaiseViewChanged();
     }

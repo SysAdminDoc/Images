@@ -220,7 +220,7 @@ public sealed class ZoomPanImageTests
     }
 
     [Fact]
-    public void TilePyramid_TakesThePointerInTheMiddle()
+    public void TilePyramid_TakesThePointerOverThePicture_AndLetsTheLetterboxThrough()
     {
         RunOnSta(() =>
         {
@@ -229,13 +229,17 @@ public sealed class ZoomPanImageTests
             var control = new ZoomPanImage
             {
                 Source = placeholder,
-                TilePyramid = new TilePyramidInfo("source.png", "cache", 2048, 1024, 256, 1, 11, 64),
+                TilePyramid = new TilePyramidInfo("source.png", "cache", 4096, 1024, 256, 1, 12, 96),
             };
             Hosted(control, (host, behind) =>
             {
+                // A 4:1 panorama in the 400 x 300 host is a 400 x 100 band from y = 100 to y = 200.
                 var hit = Assert.IsAssignableFrom<UIElement>(HitAt(host, PictureMiddle));
                 Assert.True(IsInside(control, hit));
-                Assert.Same(behind, HitAt(host, new Point(10, 10)));
+                Assert.True(IsInside(control, HitAt(host, new Point(8, 150))));
+                Assert.True(IsInside(control, HitAt(host, new Point(392, 150))));
+                Assert.Same(behind, HitAt(host, new Point(200, 60)));
+                Assert.Same(behind, HitAt(host, new Point(200, 240)));
 
                 Wheel(hit, 120);
                 Assert.Equal(1.15, control.GetViewState().Scale, precision: 6);
