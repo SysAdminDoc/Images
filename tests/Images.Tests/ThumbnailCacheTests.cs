@@ -120,18 +120,26 @@ public sealed class ThumbnailCacheTests
         var edits = new NonDestructiveEditService();
         Assert.True(edits.AppendOperation(source, "flip-horizontal").Success);
 
-        // Edits are drawn when the picture is opened. Until then its tile shows the file.
-        Assert.Equal("red", LeftHalfOf(cache.GetOrCreateImageSource(source, cancel)));
+        // V140-141: the tile is drawn with the edits before the picture is ever opened, from one
+        // read of the whole picture, and opening it later finds that thumbnail already there.
+        Assert.Equal("blue", LeftHalfOf(cache.GetOrCreateImageSource(source, cancel)));
+        Assert.Equal(2, decodes);
         var opened = ImageExportService.RenderPreview(
             Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(ImageLoader.Load(source).Image),
             NonDestructiveEditService.GetOperations(edits.LoadSnapshot(source)));
         Assert.Equal("blue", LeftHalfOf(cache.StoreRendered(source, opened)));
         Assert.Equal("blue", LeftHalfOf(cache.GetOrCreateImageSource(source, cancel)));
 
+        // An 8BF filter step is a plug-in, which runs only when someone opens the picture, so that
+        // tile keeps the file's own thumbnail instead.
+        Assert.True(edits.AppendOperation(source, FilterPluginService.OperationKind, new Dictionary<string, string> { ["path"] = Path.Combine(temp.Path, "missing.8bf") }).Success);
+        Assert.Equal("red", LeftHalfOf(cache.GetOrCreateImageSource(source, cancel)));
+        Assert.Equal(2, decodes);
+
         Assert.True(edits.ClearMasterOperations(source).Success);
 
         Assert.Equal("red", LeftHalfOf(cache.GetOrCreateImageSource(source, cancel)));
-        Assert.Equal(1, decodes);
+        Assert.Equal(2, decodes);
     }
 
     private static string LeftHalfOf(System.Windows.Media.ImageSource? thumbnail)

@@ -53,6 +53,8 @@ public sealed class ThumbnailCache
     private readonly long _capBytes;
     private readonly bool _isAvailable;
     private readonly Func<string, MagickImage> _readFirstFrame;
+    // The whole picture, for a thumbnail drawn with saved edits whose crops and marks count its pixels.
+    private readonly Func<string, MagickImage> _readFullFrame;
     private readonly Func<string, int, BitmapSource?> _decodeWithWindows;
     // An 8-bit HEIF or AVIF decodes faster through the Windows codec and skips the HDR probe's
     // second decode, so these go to Windows first, as the viewer does. Without the codec, or for a
@@ -118,6 +120,9 @@ public sealed class ThumbnailCache
         _readFirstFrame = readFirstFrame ?? (hostPool is null
             ? path => ReadFirstFrameForThumbnail(path, thumbSize)
             : path => ReadFirstFrameInHost(hostPool, path, thumbSize));
+        _readFullFrame = readFirstFrame ?? (hostPool is null
+            ? path => ReadFirstFrameForThumbnail(path, MagickSecurityPolicy.RenderDimensionLimitPixels)
+            : path => ReadFirstFrameInHost(hostPool, path, MagickSecurityPolicy.RenderDimensionLimitPixels));
         _decodeWithWindows = decodeWithWindows ?? ImageLoader.TryLoadWicPreview;
     }
 
@@ -173,7 +178,8 @@ public sealed class ThumbnailCache
     /// aspect ratio preserved (longest edge = <see cref="_thumbSize"/>), re-encode as WebP, write
     /// to the cache path. Returns the cache path on success, null on any failure. Documents and
     /// archives are never decoded here; see <see cref="StoreRendered"/>. This is always the file as
-    /// it is: a thumbnail that shows saved edits comes from <see cref="StoreRendered"/> too.
+    /// it is: a thumbnail that shows saved edits comes from <see cref="GenerateEditedAndCache"/> or
+    /// <see cref="StoreRendered"/>.
     /// </summary>
     public string? GenerateAndCache(string sourcePath, CancellationToken ct = default)
     {
@@ -210,6 +216,53 @@ public sealed class ThumbnailCache
             if (cachePath is not null && ex is not (OperationCanceledException or IOException or UnauthorizedAccessException))
                 _failedKeys[cachePath] = true;
             _log.LogDebug(ex, "GenerateAndCache failed for {Path}", sourcePath);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// V140-141: the thumbnail of a picture with saved edits, drawn from the whole picture (read in
+    /// the decode host when there is one) with its enabled edits, as the viewer shows it. Null when it
+    /// has none, or when they aren't drawn here: an 8BF filter step runs a plug-in, so it only runs
+    /// when someone opens the picture, and a camera raw's edits sit on its developed picture. Those
+    /// tiles keep the file's own thumbnail until the picture is opened.
+    /// </summary>
+    internal string? GenerateEditedAndCache(string sourcePath, FileInfo file, CancellationToken ct = default)
+    {
+        if (!_isAvailable) return null;
+
+        var token = NonDestructiveEditService.DisplayToken(sourcePath);
+        if (token.Length == 0 ||
+            SupportedImageFormats.RawExtensions.Contains(Path.GetExtension(sourcePath), StringComparer.OrdinalIgnoreCase))
+            return null;
+
+        string? cachePath = null;
+        try
+        {
+            cachePath = GetCachePath(sourcePath, file.LastWriteTimeUtc.Ticks, file.Length, token);
+            if (File.Exists(cachePath)) return cachePath;
+            if (_failedKeys.ContainsKey(cachePath) || BackgroundDecodePolicy.GetHeldType(sourcePath) is not null) return null;
+
+            var operations = NonDestructiveEditService.GetOperations(new NonDestructiveEditService().LoadSnapshot(sourcePath))
+                .Where(operation => operation.Enabled)
+                .ToList();
+            if (operations.Count == 0 || operations.Any(operation =>
+                    string.Equals(operation.Kind?.Trim(), FilterPluginService.OperationKind, StringComparison.OrdinalIgnoreCase) ||
+                    RawDevelopService.IsDevelopKind(operation.Kind)))
+                return null;
+
+            CodecRuntime.Configure();
+            ct.ThrowIfCancellationRequested();
+            using var image = _readFullFrame(sourcePath);
+            ct.ThrowIfCancellationRequested();
+            NonDestructiveEditService.ApplyOperations(image, operations);
+            return Store(image, cachePath, sourcePath, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            if (cachePath is not null && ex is not (IOException or UnauthorizedAccessException))
+                _failedKeys[cachePath] = true;
+            _log.LogDebug(ex, "GenerateEditedAndCache failed for {Path}", sourcePath);
             return null;
         }
     }
@@ -480,9 +533,9 @@ public sealed class ThumbnailCache
                 if (CloudFileState.IsOnlineOnly(sourcePath))
                     return CloudThumbnail(sourcePath, _thumbSize) is { } fromWindows ? StoreRendered(sourcePath, fromWindows) : null;
 
-                // Edits are drawn when the picture is opened, and its thumbnail is stored then.
-                // Until that has happened the tile shows the file as it is.
-                cachePath = GenerateAndCache(sourcePath, ct);
+                // An edited picture's tile shows its edits, as the viewer does, when they can be
+                // drawn here. Otherwise it shows the file as it is until the picture is opened.
+                cachePath = GenerateEditedAndCache(sourcePath, fi, ct) ?? GenerateAndCache(sourcePath, ct);
             }
 
             ct.ThrowIfCancellationRequested();
