@@ -383,6 +383,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OpenMacroActionsCommand = new RelayCommand(OpenMacroActions);
         OpenBatchProcessorCommand = new RelayCommand(OpenBatchProcessor);
         OpenContactSheetCommand = new RelayCommand(OpenContactSheet, () => CanOpenContactSheet);
+        OpenPrintLayoutCommand = new RelayCommand(OpenPrintLayout, () => CanOpenContactSheet);
         ExportSlideshowPlayerCommand = new RelayCommand(OpenSlideshowExport, () => CanOpenContactSheet);
         OpenEditStackCommand = new RelayCommand(OpenEditStack, () => HasImage);
         OpenRecentFolderCommand = new AsyncRelayCommand(p => OpenRecentFolderAsync(p as string), p => p is string);
@@ -1656,6 +1657,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             PaletteCommand(CommandIds.MacroActions, OpenMacroActionsCommand, priority: 80, category: advancedTools, searchText: "advanced tool automation json actions"),
             PaletteCommand(CommandIds.BatchProcessor, OpenBatchProcessorCommand, priority: 80, category: advancedTools, searchText: "advanced tool bulk export convert resize pipeline multiple files"),
             new() { Name = Strings.CommandPalette_ContactSheet, Category = advancedTools, Priority = 80, SearchText = "thumbnail grid index print proof overview", Command = OpenContactSheetCommand },
+            new() { Name = Strings.CommandPalette_PrintLayout, Category = advancedTools, Priority = 79, SearchText = "print layout several photos per page picture package wallet 4x6 5x7 grid", Command = OpenPrintLayoutCommand },
             new() { Name = Strings.CommandPalette_ExportSlideshowPlayer, Category = advancedTools, Priority = 81, SearchText = "slideshow player exe standalone send share presentation package", Command = ExportSlideshowPlayerCommand },
             PaletteCommand(CommandIds.EditStack, OpenEditStackCommand, priority: 80, category: advancedTools, searchText: "advanced tool history non destructive xmp"),
 
@@ -4875,6 +4877,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand OpenMacroActionsCommand { get; }
     public ICommand OpenBatchProcessorCommand { get; }
     public ICommand OpenContactSheetCommand { get; }
+    public ICommand OpenPrintLayoutCommand { get; }
     public ICommand ExportSlideshowPlayerCommand { get; }
 
     public bool CanOpenContactSheet => HasImage && !IsPeekMode;
@@ -9473,6 +9476,22 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         _showContactSheet(photos);
+    }
+
+    // V50-31: the same photos a contact sheet would take, several to a sheet of paper.
+    private void OpenPrintLayout()
+    {
+        var photos = PhotosShown();
+        if (photos.Length == 0)
+        {
+            Toast(Strings.MainToastPrintLayoutNoPhotos);
+            return;
+        }
+
+        new Images.PrintLayoutWindow(photos)
+        {
+            Owner = TryGetApplicationMainWindow()
+        }.Show();
     }
 
     // The gallery may show only some of the open photos. What people see is what goes on a sheet or in a player.

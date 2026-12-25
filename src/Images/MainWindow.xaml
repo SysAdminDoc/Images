@@ -594,6 +594,7 @@
                             <Separator />
                             <MenuItem Header="{loc:Loc MainUiPrint}" Command="{Binding PrintCommand}" InputGestureText="{Binding ShortcutTexts[print]}" />
                             <MenuItem Header="{loc:Loc MainUiPrintToDefaultPrinter}" Command="{Binding PrintDefaultCommand}" />
+                            <MenuItem Header="{loc:Loc PrintLayoutHeading}" Command="{Binding OpenPrintLayoutCommand}" />
                             <MenuItem Header="{loc:Loc MainUiSendToEmail}" Command="{Binding SendToEmailCommand}" />
                             <MenuItem Header="{loc:Loc MainUiShare}"
                                       Command="{Binding ShareCommand}"

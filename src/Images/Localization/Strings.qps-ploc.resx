@@ -5388,6 +5388,84 @@ Details written to:
   <data name="ContactSheetSaveDialogPdfFilter" xml:space="preserve">
     <value>[!!!!!!! PDF document (*.pdf)|*.pdf !!!!!!!]</value>
   </data>
+  <data name="PrintLayoutWindowTitle" xml:space="preserve">
+    <value>[!!! Print layout !!!]</value>
+  </data>
+  <data name="PrintLayoutHeading" xml:space="preserve">
+    <value>[!!!!! Print several photos !!!!!]</value>
+  </data>
+  <data name="PrintLayoutSubtitle" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Put several of the photos you are looking at on each sheet of paper. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="PrintLayoutPreset" xml:space="preserve">
+    <value>[!! Layout !!]</value>
+  </data>
+  <data name="PrintLayoutPresetOne" xml:space="preserve">
+    <value>[!!!! One on each page !!!!]</value>
+  </data>
+  <data name="PrintLayoutPresetGridFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!! {0} on each page, {1} across and {2} down !!!!!!!!!!!]</value>
+  </data>
+  <data name="PrintLayoutPresetSizeFormat" xml:space="preserve">
+    <value>[!!!!!! Prints at {0} x {1} in !!!!!!]</value>
+  </data>
+  <data name="PrintLayoutPresetWallet" xml:space="preserve">
+    <value>[!!!!!!!! Wallet prints at 2.5 x 3.5 in !!!!!!!!]</value>
+  </data>
+  <data name="PrintLayoutAlignment" xml:space="preserve">
+    <value>[!!!!! Photo in its cell !!!!!]</value>
+  </data>
+  <data name="PrintLayoutAlignCenter" xml:space="preserve">
+    <value>[!! Centered !!]</value>
+  </data>
+  <data name="PrintLayoutAlignTop" xml:space="preserve">
+    <value>[!!! At the top !!!]</value>
+  </data>
+  <data name="PrintLayoutAlignBottom" xml:space="preserve">
+    <value>[!!!! At the bottom !!!!]</value>
+  </data>
+  <data name="PrintLayoutFill" xml:space="preserve">
+    <value>[!!!!!!!!! Fill each cell and trim the edges !!!!!!!!!]</value>
+  </data>
+  <data name="PrintLayoutPrint" xml:space="preserve">
+    <value>[!! Print !!]</value>
+  </data>
+  <data name="PrintLayoutPreviousPage" xml:space="preserve">
+    <value>[!!!! Previous page !!!!]</value>
+  </data>
+  <data name="PrintLayoutNextPage" xml:space="preserve">
+    <value>[!!! Next page !!!]</value>
+  </data>
+  <data name="PrintLayoutPreview" xml:space="preserve">
+    <value>[!!! Page preview !!!]</value>
+  </data>
+  <data name="PrintLayoutPageFormat" xml:space="preserve">
+    <value>[!!!! Page {0} of {1} !!!!]</value>
+  </data>
+  <data name="PrintLayoutReady" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Pick a layout, check the preview, then print. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="PrintLayoutPrinting" xml:space="preserve">
+    <value>[!!!!!!!!! Sending the pages to the printer. !!!!!!!!!]</value>
+  </data>
+  <data name="PrintLayoutSent" xml:space="preserve">
+    <value>[!!!!!!!! Sent the pages to the printer. !!!!!!!!]</value>
+  </data>
+  <data name="PrintLayoutCanceled" xml:space="preserve">
+    <value>[!!!!!! Printing was canceled. !!!!!!]</value>
+  </data>
+  <data name="PrintLayoutFailedFormat" xml:space="preserve">
+    <value>[!!!!! Couldn't print: {0} !!!!!]</value>
+  </data>
+  <data name="PrintLayoutSizeDoesNotFit" xml:space="preserve">
+    <value>[!!!!!!!!!!!! That print size doesn't fit on this paper. Pick narrower margins, turn the page or use bigger paper. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MainToastPrintLayoutNoPhotos" xml:space="preserve">
+    <value>[!!!!!!!!! There are no photos here to print. !!!!!!!!!]</value>
+  </data>
+  <data name="CommandPalette_PrintLayout" xml:space="preserve">
+    <value>[!!!!! Print several photos !!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

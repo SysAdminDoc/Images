@@ -42,6 +42,7 @@ public sealed class SecondaryWindowXamlTests
             ["MacroActionWindow.xaml"] = ["StatusText"],
             ["ModelManagerWindow.xaml"] = ["DetailStatus", "RuntimeStatusText", "StatusText"],
             ["PerspectiveCorrectionWindow.xaml"] = ["StatusText"],
+            ["PrintLayoutWindow.xaml"] = ["StatusText"],
             ["RecoveryCenterWindow.xaml"] = ["StatusText", "StatusValueText"],
             ["ReferenceBoardWindow.xaml"] = ["StatusText"],
             ["ResizeDialogWindow.xaml"] = ["StatusText"],
@@ -129,6 +130,7 @@ public sealed class SecondaryWindowXamlTests
 
     [Theory]
     [InlineData("ContactSheetHeading", "OpenContactSheetCommand")]
+    [InlineData("PrintLayoutHeading", "OpenPrintLayoutCommand")]
     [InlineData("SmartCollectionsHeading", "OpenSmartCollectionsCommand")]
     public void MainMenuOpensTheWindow(string header, string command)
     {
@@ -430,6 +432,15 @@ public sealed class SecondaryWindowXamlTests
                 Strings.ContactSheetSize,
                 Strings.ContactSheetShowNames,
                 Strings.ContactSheetSave
+            ]),
+        new(
+            Strings.PrintLayoutWindowTitle,
+            static () => new Images.PrintLayoutWindow([]),
+            [
+                Strings.PrintLayoutPreset,
+                Strings.ContactSheetPaper,
+                Strings.PrintLayoutFill,
+                Strings.PrintLayoutPrint
             ]),
         new(
             Strings.GpxMatchWindowTitle,

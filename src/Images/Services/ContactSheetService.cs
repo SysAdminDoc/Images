@@ -37,7 +37,9 @@ public enum ContactSheetPaper
 
 /// <summary>
 /// V50-30: the sheet as printable PDF pages instead of one picture. The header and footer fill in
-/// <c>{folder}</c>, <c>{date}</c>, <c>{page}</c> and <c>{pages}</c> on each page.
+/// <c>{folder}</c>, <c>{date}</c>, <c>{page}</c> and <c>{pages}</c> on each page. V50-31: a print
+/// size in inches (a picture package) replaces the grid with as many pictures of that size as fit,
+/// turned when that fits more, centered on the page.
 /// </summary>
 public sealed record ContactSheetPageOptions(
     ContactSheetPaper Paper = ContactSheetPaper.Letter,
@@ -45,10 +47,14 @@ public sealed record ContactSheetPageOptions(
     double MarginInches = 0.5,
     int Rows = 5,
     string Header = ContactSheetPageOptions.DefaultHeader,
-    string Footer = ContactSheetPageOptions.DefaultFooter)
+    string Footer = ContactSheetPageOptions.DefaultFooter,
+    double PrintWidthInches = 0,
+    double PrintHeightInches = 0)
 {
     public const string DefaultHeader = "{folder}";
     public const string DefaultFooter = "{date}      {page} / {pages}";
+
+    public bool IsPrintSize => PrintWidthInches > 0 && PrintHeightInches > 0;
 
     /// <summary>Width and height in PDF points (1/72 inch), turned for landscape.</summary>
     public (float Width, float Height) PageSize
@@ -80,17 +86,22 @@ public sealed record ContactSheetPageLayout(
     int Rows,
     float CellWidth,
     float CellHeight,
-    int CaptionLines)
+    int CaptionLines,
+    float OffsetX = 0f,
+    float OffsetY = 0f,
+    bool IsPrintSize = false)
 {
     public const float HeaderTextSize = 9f;
     public const float CaptionTextSize = 7f;
     public const float CaptionLineHeight = 8.5f;
 
     public int PerPage => Columns * Rows;
-    public float CaptionHeight => CaptionLines == 0 ? 0f : CaptionLines * CaptionLineHeight + 3f;
+    public float CaptionHeight => CaptionLines == 0 ? 0f : CaptionCellHeight(CaptionLines);
     public float PictureHeight => CellHeight - CaptionHeight;
-    public float CellX(int column) => Margin + column * (CellWidth + Gutter);
-    public float CellY(int row) => Margin + HeaderHeight + row * (CellHeight + Gutter);
+    public float CellX(int column) => Margin + OffsetX + column * (CellWidth + Gutter);
+    public float CellY(int row) => Margin + HeaderHeight + OffsetY + row * (CellHeight + Gutter);
+
+    internal static float CaptionCellHeight(int lines) => lines == 0 ? 0f : lines * CaptionLineHeight + 3f;
 }
 
 public sealed record ContactSheetPagePlan(
@@ -190,7 +201,28 @@ public sealed class ContactSheetService
         var header = string.IsNullOrWhiteSpace(page.Header) ? 0f : BandHeight;
         var footer = string.IsNullOrWhiteSpace(page.Footer) ? 0f : BandHeight;
         var captionLines = (options.ShowFilename ? 1 : 0) + (options.ShowDimensions ? 1 : 0) + (options.ShowDateTaken ? 1 : 0);
-        var layout = new ContactSheetPageLayout(
+        var layout = page.IsPrintSize
+            ? PrintSizeLayout(page, width, height, margin, header, footer, captionLines)
+            : GridLayout(width, height, margin, header, footer, columns, rows, captionLines);
+        if (layout is null)
+            return new ContactSheetPagePlan([], null, 0, "The print size doesn't fit on this paper.");
+        if (layout.CellWidth < MinPicturePoints || layout.PictureHeight < MinPicturePoints)
+            return new ContactSheetPagePlan([], null, 0, "The cells would be too small to print.");
+
+        var cells = new ContactSheetCell[imagePaths.Count];
+        for (var i = 0; i < cells.Length; i++)
+        {
+            var onPage = i % layout.PerPage;
+            cells[i] = new ContactSheetCell(imagePaths[i], Path.GetFileName(imagePaths[i]), "", onPage % layout.Columns, onPage / layout.Columns);
+        }
+
+        var pages = (cells.Length + layout.PerPage - 1) / layout.PerPage;
+        return new ContactSheetPagePlan(cells, layout, pages,
+            $"{cells.Length} images on {pages} pages, {layout.Columns}x{layout.Rows} per page.");
+    }
+
+    private static ContactSheetPageLayout GridLayout(float width, float height, float margin, float header, float footer, int columns, int rows, int captionLines)
+        => new(
             width,
             height,
             margin,
@@ -202,19 +234,42 @@ public sealed class ContactSheetService
             (width - 2 * margin - Gutter * (columns - 1)) / columns,
             (height - 2 * margin - header - footer - Gutter * (rows - 1)) / rows,
             captionLines);
-        if (layout.CellWidth < MinPicturePoints || layout.PictureHeight < MinPicturePoints)
-            return new ContactSheetPagePlan([], null, 0, "The cells would be too small to print.");
 
-        var cells = new ContactSheetCell[imagePaths.Count];
-        for (var i = 0; i < cells.Length; i++)
-        {
-            var onPage = i % layout.PerPage;
-            cells[i] = new ContactSheetCell(imagePaths[i], Path.GetFileName(imagePaths[i]), "", onPage % columns, onPage / columns);
-        }
+    // Picture packages: every picture is printed at the size asked for, upright or turned,
+    // whichever fits more on the paper, and the block is centered inside the margins.
+    private static ContactSheetPageLayout? PrintSizeLayout(ContactSheetPageOptions page, float width, float height, float margin, float header, float footer, int captionLines)
+    {
+        var pictureWidth = (float)page.PrintWidthInches * 72f;
+        var pictureHeight = (float)page.PrintHeightInches * 72f;
+        var caption = ContactSheetPageLayout.CaptionCellHeight(captionLines);
+        var areaWidth = width - 2 * margin;
+        var areaHeight = height - 2 * margin - header - footer;
 
-        var pages = (cells.Length + layout.PerPage - 1) / layout.PerPage;
-        return new ContactSheetPagePlan(cells, layout, pages,
-            $"{cells.Length} images on {pages} pages, {columns}x{rows} per page.");
+        static int Fit(float area, float size) => size <= 0 || area < size ? 0 : (int)Math.Floor((area + Gutter) / (size + Gutter));
+        var upright = (Columns: Fit(areaWidth, pictureWidth), Rows: Fit(areaHeight, pictureHeight + caption));
+        var turned = (Columns: Fit(areaWidth, pictureHeight), Rows: Fit(areaHeight, pictureWidth + caption));
+        var turn = turned.Columns * turned.Rows > upright.Columns * upright.Rows;
+        var (columns, rows) = turn ? turned : upright;
+        if (columns * rows == 0)
+            return null;
+
+        var cellWidth = turn ? pictureHeight : pictureWidth;
+        var cellHeight = (turn ? pictureWidth : pictureHeight) + caption;
+        return new ContactSheetPageLayout(
+            width,
+            height,
+            margin,
+            header,
+            footer,
+            Gutter,
+            columns,
+            rows,
+            cellWidth,
+            cellHeight,
+            captionLines,
+            (areaWidth - (columns * cellWidth + (columns - 1) * Gutter)) / 2,
+            (areaHeight - (rows * cellHeight + (rows - 1) * Gutter)) / 2,
+            IsPrintSize: true);
     }
 
     public ContactSheetResult Render(

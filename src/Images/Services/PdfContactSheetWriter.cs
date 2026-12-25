@@ -195,7 +195,7 @@ internal static class PdfContactSheetWriter
             .Replace("{pages}", tokens.Pages.ToString(CultureInfo.CurrentCulture), StringComparison.OrdinalIgnoreCase)
             .Replace("{page}", tokens.Page.ToString(CultureInfo.CurrentCulture), StringComparison.OrdinalIgnoreCase);
 
-    private static string FolderName(string path)
+    internal static string FolderName(string path)
     {
         var directory = Path.GetDirectoryName(path);
         if (string.IsNullOrEmpty(directory))
