@@ -59,6 +59,37 @@ public sealed class ImageFileTransferServiceTests
         Assert.Equal("primary-sidecar", File.ReadAllText(expectedImage + ".xmp"));
     }
 
+    // Between drives a move is a copy and a delete, and Windows can report success when the delete
+    // fails. Needs a folder on another volume, so it runs only when one is named.
+    [Fact]
+    public void Move_ToAnotherDrive_WhenTheOriginalCantBeDeleted_KeepsItAndSaysTheMoveFailed()
+    {
+        var otherDrive = Environment.GetEnvironmentVariable("IMAGES_TEST_OTHER_DRIVE");
+        if (string.IsNullOrWhiteSpace(otherDrive) || !Directory.Exists(otherDrive))
+            Assert.Skip("Set IMAGES_TEST_OTHER_DRIVE to a folder on another volume to run the cross-drive move.");
+
+        using var temp = TestDirectory.Create();
+        var destinationFolder = Directory.CreateDirectory(Path.Combine(otherDrive, "images-move-" + Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            Assert.NotEqual(Path.GetPathRoot(temp.Path), Path.GetPathRoot(destinationFolder), StringComparer.OrdinalIgnoreCase);
+            var source = Path.Combine(temp.Path, "scan.png");
+            File.WriteAllText(source, "image");
+
+            ImageFileTransferResult result;
+            using (new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read))
+                result = new ImageFileTransferService().Transfer(source, destinationFolder, ImageFileTransferMode.Move);
+
+            Assert.False(result.Success);
+            Assert.Equal("image", File.ReadAllText(source));
+            Assert.Empty(Directory.EnumerateFileSystemEntries(destinationFolder));
+        }
+        finally
+        {
+            Directory.Delete(destinationFolder, recursive: true);
+        }
+    }
+
     [Fact]
     public void Move_ToCurrentFolderReturnsAlreadyInDestination()
     {

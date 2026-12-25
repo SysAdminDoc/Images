@@ -292,7 +292,7 @@ public sealed class ImportInboxService
     private static void Transfer(string sourcePath, string destinationPath, bool move)
     {
         if (move)
-            File.Move(sourcePath, destinationPath);
+            CompleteFileMove.Move(sourcePath, destinationPath);
         else
             File.Copy(sourcePath, destinationPath);
     }

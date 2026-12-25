@@ -213,7 +213,7 @@ public sealed class ImageFileTransferService
     private static void MoveOne(string sourcePath, string destinationPath)
     {
         EnsureDestinationParent(destinationPath);
-        File.Move(sourcePath, destinationPath, overwrite: false);
+        CompleteFileMove.Move(sourcePath, destinationPath);
     }
 
     private static void EnsureDestinationParent(string destinationPath)
