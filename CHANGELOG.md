@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Printing one wide photo now starts the print dialog on a landscape page. Tall and square photos still start on portrait, and you can switch either one in the dialog.
 - Semantic search can use SigLIP 2 base instead of CLIP. Import its three files in Model Manager (an int8 text model, an fp16 vision model and the tokenizer, about 474 MB together), then pick SigLIP 2 from the Model list in the Semantic Search window. Switching rebuilds the index with the new model, and vectors from the two models are never mixed. On a 20-photo labelled test set it put the right photo first for all 20 captions, where CLIP got 19. The int8 vision model was tried first and only managed 18, which is why the fp16 one is used.
 - Model Manager downloads the CLIP files from a fixed revision on Hugging Face instead of the latest one, so a change upstream can't make a download fail its hash check. The notes beside those files no longer call them unvalidated.
 - Merge exposures blends a bracketed set into one photo with detail in both the shadows and the highlights, through Hugin's enfuse. Select the shots in the gallery and pick Merge exposures from the workflow tools. Handheld brackets are lined up first, RAW files are developed before merging, and the result is a 16-bit TIFF saved beside the first photo that opens when it's done.

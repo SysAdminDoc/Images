@@ -19,6 +19,36 @@ public sealed class PrintServiceTests
         Assert.True(typeof(PrintService).IsAbstract && typeof(PrintService).IsSealed);
     }
 
+    // V140-222: a wide photo asks for a landscape page and the dialog's printable area turns with
+    // it; a tall or square photo stays portrait. Nothing is printed.
+    [Theory]
+    [InlineData(300, 200, true)]
+    [InlineData(200, 300, false)]
+    [InlineData(250, 250, false)]
+    public void ASinglePhoto_AsksForThePageOrientationOfItsShape(int width, int height, bool landscape)
+    {
+        try
+        {
+            using var queue = System.Printing.LocalPrintServer.GetDefaultPrintQueue();
+        }
+        catch (System.Printing.PrintQueueException)
+        {
+            Assert.Skip("This PC has no default printer.");
+        }
+
+        WindowThread.Run(() =>
+        {
+            var dialog = new PrintDialog();
+            var source = System.Windows.Media.Imaging.BitmapSource.Create(
+                width, height, 96, 96, System.Windows.Media.PixelFormats.Gray8, null, new byte[width * height], width);
+
+            PrintService.AskForOrientation(dialog, source);
+
+            Assert.Equal(landscape ? System.Printing.PageOrientation.Landscape : System.Printing.PageOrientation.Portrait, dialog.PrintTicket.PageOrientation);
+            Assert.Equal(landscape, dialog.PrintableAreaWidth > dialog.PrintableAreaHeight);
+        });
+    }
+
     // V50-31: nine photos at 3 x 3 on Letter are one page with even margins and each photo
     // centered in its cell, and the page goes through the XPS path printers are fed with.
     [Fact]

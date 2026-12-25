@@ -11,8 +11,8 @@ namespace Images.Services;
 
 /// <summary>
 /// V15-10: prints the current image via <see cref="PrintDialog"/>. Single page, fit-to-page
-/// with margin, orientation derived from aspect ratio. No layout options this version — user's
-/// in the system print dialog for paper + DPI selection.
+/// with margin, and a landscape page for a wide picture unless the person picks otherwise in the
+/// system print dialog, which also chooses paper and DPI.
 /// </summary>
 public static class PrintService
 {
@@ -29,6 +29,7 @@ public static class PrintService
         ArgumentNullException.ThrowIfNull(source);
 
         var dlg = new PrintDialog();
+        AskForOrientation(dlg, source);
         if (dlg.ShowDialog() != true) return false;
 
         PrintWithDialog(source, documentTitle, dlg);
@@ -43,7 +44,21 @@ public static class PrintService
         {
             PrintQueue = LocalPrintServer.GetDefaultPrintQueue()
         };
+        AskForOrientation(dlg, source);
         PrintWithDialog(source, documentTitle, dlg);
+    }
+
+    /// <summary>V140-222: a picture wider than it is tall goes on a landscape page.</summary>
+    internal static PageOrientation OrientationFor(int pixelWidth, int pixelHeight)
+        => pixelWidth > pixelHeight ? PageOrientation.Landscape : PageOrientation.Portrait;
+
+    // Assigning the ticket back makes the dialog measure its printable area again for the new
+    // orientation; changing the ticket in place leaves the old size behind.
+    internal static void AskForOrientation(PrintDialog dialog, BitmapSource source)
+    {
+        var ticket = dialog.PrintTicket;
+        ticket.PageOrientation = OrientationFor(source.PixelWidth, source.PixelHeight);
+        dialog.PrintTicket = ticket;
     }
 
     private static void PrintWithDialog(BitmapSource source, string documentTitle, PrintDialog dlg)
