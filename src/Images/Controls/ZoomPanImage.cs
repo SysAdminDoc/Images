@@ -357,6 +357,22 @@ public sealed class ZoomPanImage : ContentControl
         set => SetValue(InvertColorsProperty, value);
     }
 
+    // V140-131: soft proof. The shown still is converted to the output and back off the UI thread;
+    // the picture shows as it is until the proofed copy is ready. Animations, drawings and tile
+    // pyramids keep their normal rendering, like inversion.
+    public static readonly DependencyProperty SoftProofProperty = DependencyProperty.Register(
+        nameof(SoftProof), typeof(Services.SoftProofSettings), typeof(ZoomPanImage),
+        new PropertyMetadata(null, (d, e) => ((ZoomPanImage)d).OnSoftProofChanged()));
+
+    public Services.SoftProofSettings? SoftProof
+    {
+        get => (Services.SoftProofSettings?)GetValue(SoftProofProperty);
+        set => SetValue(SoftProofProperty, value);
+    }
+
+    /// <summary>Raised with the reason when a proof couldn't be made; the picture stays as it is.</summary>
+    public event EventHandler<string>? SoftProofFailed;
+
     // RD-05: keep the current zoom factor across image changes (pan re-anchors to center) so a
     // series can be pixel-peeped at a fixed magnification.
     public static readonly DependencyProperty PreserveViewOnSourceChangeProperty = DependencyProperty.Register(
@@ -539,7 +555,7 @@ public sealed class ZoomPanImage : ContentControl
     private void SetStaticDisplaySource(ImageSource? baseSource)
     {
         _staticBaseSource = baseSource;
-        SetStaticPresenterSource(InvertColors ? InvertIfPossible(baseSource) : baseSource);
+        SetStaticPresenterSource(Displayed(baseSource));
     }
 
     // Re-applies the current base source through the (possibly toggled) inversion. A running
@@ -549,7 +565,92 @@ public sealed class ZoomPanImage : ContentControl
         if (Animation is { Frames.Count: >= 2 })
             return;
 
-        SetStaticPresenterSource(InvertColors ? InvertIfPossible(_staticBaseSource) : _staticBaseSource);
+        SetStaticPresenterSource(Displayed(_staticBaseSource));
+    }
+
+    // A still as the canvas shows it: proofed when a proof is on and ready, then inverted when that's on.
+    private ImageSource? Displayed(ImageSource? baseSource)
+    {
+        var source = SoftProof is { } proof ? ProofedOrStart(baseSource, proof) : baseSource;
+        return InvertColors ? InvertIfPossible(source) : source;
+    }
+
+    private BitmapSource? _proofCacheKey;
+    private Services.SoftProofSettings? _proofCacheSettings;
+    private BitmapSource? _proofCacheValue;
+    private BitmapSource? _proofPendingKey;
+    private Services.SoftProofSettings? _proofPendingSettings;
+    private CancellationTokenSource? _proofRun;
+
+    private ImageSource? ProofedOrStart(ImageSource? source, Services.SoftProofSettings proof)
+    {
+        if (source is not BitmapSource bitmap)
+            return source;
+
+        if (ReferenceEquals(_proofCacheKey, bitmap) && ReferenceEquals(_proofCacheSettings, proof) && _proofCacheValue is not null)
+            return _proofCacheValue;
+
+        if (ReferenceEquals(_proofPendingKey, bitmap) && ReferenceEquals(_proofPendingSettings, proof))
+            return source;
+
+        _proofRun?.Cancel();
+        var run = _proofRun = new CancellationTokenSource();
+        _proofPendingKey = bitmap;
+        _proofPendingSettings = proof;
+        var frozen = bitmap.IsFrozen ? bitmap : (BitmapSource)bitmap.GetCurrentValueAsFrozen();
+        var warning = (TryFindResource("MauveBrush") as SolidColorBrush)?.Color ?? Colors.Magenta;
+        Task.Run(() => Services.SoftProofService.Proof(frozen, proof, warning, run.Token), run.Token)
+            .ContinueWith(
+                task => Dispatcher.BeginInvoke(() => ProofFinished(bitmap, proof, run, task)),
+                CancellationToken.None,
+                TaskContinuationOptions.None,
+                TaskScheduler.Default);
+        return source;
+    }
+
+    private void ProofFinished(BitmapSource bitmap, Services.SoftProofSettings proof, CancellationTokenSource run, Task<BitmapSource> task)
+    {
+        run.Dispose();
+        if (!ReferenceEquals(_proofRun, run))
+            return;
+
+        _proofRun = null;
+        _proofPendingKey = null;
+        _proofPendingSettings = null;
+        if (task.IsCanceled)
+            return;
+
+        if (task.Exception is { } failure)
+        {
+            // Remembered as tried, so the same picture isn't proofed again on every refresh.
+            _proofCacheKey = bitmap;
+            _proofCacheSettings = proof;
+            _proofCacheValue = bitmap;
+            SoftProofFailed?.Invoke(this, failure.GetBaseException().Message);
+            return;
+        }
+
+        _proofCacheKey = bitmap;
+        _proofCacheSettings = proof;
+        _proofCacheValue = task.Result;
+        if (ReferenceEquals(_staticBaseSource, bitmap) && ReferenceEquals(SoftProof, proof))
+            RefreshStaticDisplaySource();
+    }
+
+    private void OnSoftProofChanged()
+    {
+        if (SoftProof is null)
+        {
+            _proofRun?.Cancel();
+            _proofRun = null;
+            _proofPendingKey = null;
+            _proofPendingSettings = null;
+            _proofCacheKey = null;
+            _proofCacheSettings = null;
+            _proofCacheValue = null;
+        }
+
+        RefreshStaticDisplaySource();
     }
 
     private void SetStaticPresenterSource(ImageSource? source)
@@ -617,6 +718,9 @@ public sealed class ZoomPanImage : ContentControl
     }
 
     internal BitmapSource? RedrawnImage => _redrawnImage.Source as BitmapSource;
+
+    /// <summary>The still the WPF presenter holds: proofed and inverted as the toggles say.</summary>
+    internal ImageSource? ShownStill => _image.Source;
 
     internal bool IsSkiaStaticRendererActive =>
         _skiaImage.HasBitmap && _skiaImage.Visibility == Visibility.Visible;

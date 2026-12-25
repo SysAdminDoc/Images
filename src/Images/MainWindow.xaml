@@ -409,6 +409,10 @@
                                       Command="{Binding ToggleGainMapOverlayCommand}"
                                       IsCheckable="True"
                                       IsChecked="{Binding IsGainMapOverlayVisible, Mode=OneWay}" />
+                            <MenuItem Header="{loc:Loc CommandPalette_SoftProof}"
+                                      Command="{Binding ToggleSoftProofCommand}"
+                                      IsCheckable="True"
+                                      IsChecked="{Binding IsSoftProofOn, Mode=OneWay}" />
                             <Separator />
                             <MenuItem x:Name="SyncViewMenuItem"
                                       Header="{loc:Loc MainSyncViewWithOtherWindows}"
@@ -684,6 +688,7 @@
                                    PreserveViewOnSourceChange="{Binding IsZoomLocked}"
                                    ShowTransparencyGrid="{Binding ShowTransparencyGrid}"
                                    InvertColors="{Binding IsColorInverted}"
+                                   SoftProof="{Binding CurrentSoftProof}"
                                    LoupeFactor="{Binding LoupeMagnification}"
                                    Visibility="{Binding ShowPrimaryImageCanvas, Converter={StaticResource BoolToVis}}"
                                    PreviewMouseRightButtonUp="Viewport_PreviewMouseRightButtonUp"
@@ -3447,6 +3452,22 @@
                                     </Button>
                                     <Button Style="{StaticResource ToolbarButton}" Command="{Binding PrevPageCommand}" Content="&#xE76B;" ToolTip="{loc:Loc AutomationMainWindowPreviousPage}" AutomationProperties.Name="{loc:Loc AutomationMainWindowPreviousPage}" Visibility="{Binding HasMultiplePages, Converter={StaticResource BoolToVis}}" />
                                     <Button Style="{StaticResource ToolbarButton}" Command="{Binding NextPageCommand}" Content="&#xE76C;" ToolTip="{loc:Loc AutomationMainWindowNextPage}" AutomationProperties.Name="{loc:Loc AutomationMainWindowNextPage}" Visibility="{Binding HasMultiplePages, Converter={StaticResource BoolToVis}}" />
+                                    <Button Command="{Binding ToggleSoftProofCommand}"
+                                            Content="&#xE790;"
+                                            ToolTip="{loc:Loc CommandPalette_SoftProof}"
+                                            AutomationProperties.Name="{loc:Loc CommandPalette_SoftProof}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource ToolbarButton}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsSoftProofOn}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource AccentWarmPanelBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentWarmBrush}" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource AccentWarmBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
                                     <Button Style="{StaticResource ToolbarButton}" Command="{Binding RevealCommand}" Content="&#xE838;" ToolTip="{loc:Loc CommandPalette_Reveal}" AutomationProperties.Name="{loc:Loc AutomationMainWindowRevealImageInExplorer}" />
                                     <Button Style="{StaticResource ToolbarButton}" Command="{Binding DeleteCommand}" Content="&#xE74D;" ToolTip="{loc:Loc MainUiDeleteRecycleBin}" AutomationProperties.Name="{loc:Loc AutomationMainWindowSendImageToRecycleBin}" />
                                 </StackPanel>
@@ -4590,6 +4611,21 @@
                                 <TextBlock Text="{x:Static loc:Strings.MainColorUnmanagedChip}"
                                            FontSize="13"
                                            FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextBrush}" />
+                            </Border>
+                            <Border Style="{StaticResource Badge}"
+                                    Margin="0,5,0,0"
+                                    HorizontalAlignment="Left"
+                                    Background="{DynamicResource SurfacePanelBrush}"
+                                    BorderBrush="{DynamicResource MauveBrush}"
+                                    ToolTip="{x:Static loc:Strings.MainSoftProofChipTip}"
+                                    Visibility="{Binding IsSoftProofOn, Converter={StaticResource BoolToVis}}"
+                                    AutomationProperties.Name="{Binding SoftProofChipText}"
+                                    AutomationProperties.HelpText="{x:Static loc:Strings.MainSoftProofChipTip}">
+                                <TextBlock Text="{Binding SoftProofChipText}"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis"
                                            Foreground="{DynamicResource TextBrush}" />
                             </Border>
                             <Border Style="{StaticResource Badge}"

@@ -248,6 +248,76 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    // ---- Soft proof (V140-131) ----
+
+    /// <summary>The output ICC profile the main window proofs against.</summary>
+    public string SoftProofProfile
+    {
+        get => _settings.GetString(Keys.SoftProofProfile) ?? string.Empty;
+        set
+        {
+            var path = (value ?? string.Empty).Trim().Trim('"');
+            _settings.SetString(Keys.SoftProofProfile, path);
+            Raise(nameof(SoftProofProfile));
+            if (path.Length == 0)
+            {
+                SetStatus(Strings.SettingsSoftProofProfileClearedStatus, SettingsStatusToneKind.Success);
+                return;
+            }
+
+            if (SoftProofService.Load(path, SoftProofIntent.RelativeColorimetric, false, false, null, out var reason) is { } loaded)
+                SetStatus(Strings.Format(nameof(Strings.SettingsSoftProofProfileStatusFormat), loaded.ProfileName), SettingsStatusToneKind.Success);
+            else
+                SetStatus(Strings.Format(nameof(Strings.SettingsSoftProofProfileInvalidFormat), reason ?? string.Empty), SettingsStatusToneKind.Warning);
+        }
+    }
+
+    public IReadOnlyList<SoftProofIntentOption> AvailableSoftProofIntents { get; } =
+    [
+        new SoftProofIntentOption(Strings.SettingsSoftProofIntentRelative, SoftProofIntent.RelativeColorimetric),
+        new SoftProofIntentOption(Strings.SettingsSoftProofIntentPerceptual, SoftProofIntent.Perceptual),
+    ];
+
+    public SoftProofIntentOption SelectedSoftProofIntent
+    {
+        get
+        {
+            var persisted = Enum.TryParse<SoftProofIntent>(_settings.GetString(Keys.SoftProofIntent), out var intent)
+                ? intent
+                : SoftProofIntent.RelativeColorimetric;
+            return AvailableSoftProofIntents.First(option => option.Intent == persisted);
+        }
+        set
+        {
+            if (value is null) return;
+            _settings.SetString(Keys.SoftProofIntent, value.Intent.ToString());
+            Raise(nameof(SelectedSoftProofIntent));
+            SetStatus(Strings.SettingsSoftProofChangedStatus, SettingsStatusToneKind.Success);
+        }
+    }
+
+    public bool SoftProofBlackPoint
+    {
+        get => _settings.GetBool(Keys.SoftProofBlackPoint, true);
+        set
+        {
+            _settings.SetBool(Keys.SoftProofBlackPoint, value);
+            Raise(nameof(SoftProofBlackPoint));
+            SetStatus(Strings.SettingsSoftProofChangedStatus, SettingsStatusToneKind.Success);
+        }
+    }
+
+    public bool SoftProofGamutWarning
+    {
+        get => _settings.GetBool(Keys.SoftProofGamutWarning, false);
+        set
+        {
+            _settings.SetBool(Keys.SoftProofGamutWarning, value);
+            Raise(nameof(SoftProofGamutWarning));
+            SetStatus(Strings.SettingsSoftProofChangedStatus, SettingsStatusToneKind.Success);
+        }
+    }
+
     // ---- File changes ----
 
     public IReadOnlyList<ThemeOption> AvailableWritebackBackupModes { get; } =
@@ -1170,6 +1240,10 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Raise(nameof(HdrOcioView));
         ToneMapService.ViewDisplay = ToneMapService.ParseDisplay(_settings.GetString(Keys.HdrOcioDisplay, nameof(OcioDisplay.Automatic)));
         Raise(nameof(SelectedOcioDisplay));
+        Raise(nameof(SoftProofProfile));
+        Raise(nameof(SelectedSoftProofIntent));
+        Raise(nameof(SoftProofBlackPoint));
+        Raise(nameof(SoftProofGamutWarning));
         RefreshShortcutRows();
     }
 
@@ -1455,6 +1529,11 @@ public sealed record ToneMapOption(string DisplayName, ToneMapOperator Operator)
 }
 
 public sealed record OcioDisplayOption(string DisplayName, OcioDisplay Display)
+{
+    public override string ToString() => DisplayName;
+}
+
+public sealed record SoftProofIntentOption(string DisplayName, SoftProofIntent Intent)
 {
     public override string ToString() => DisplayName;
 }

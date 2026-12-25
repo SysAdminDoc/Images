@@ -1091,6 +1091,51 @@ public sealed class ZoomPanImageTests
         });
     }
 
+    // V140-131: the proof is made off the UI thread and swapped in when ready, and turning it off restores the picture.
+    [Fact]
+    public void SoftProof_SwapsInTheProofedStillWhenReady_AndOffRestoresThePicture()
+    {
+        RunOnDispatcher(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var profilePath = System.IO.Path.Combine(temp.Path, "fogra39.icc");
+            System.IO.File.WriteAllBytes(profilePath, ImageMagick.ColorProfiles.CoatedFOGRA39.ToByteArray());
+            var proof = SoftProofService.Load(profilePath, SoftProofIntent.RelativeColorimetric, true, gamutWarning: true, null, out _)!;
+            var bluePixels = new byte[20 * 10 * 4];
+            for (var i = 0; i < bluePixels.Length; i += 4)
+                (bluePixels[i], bluePixels[i + 3]) = (255, 255);
+            var blue = BitmapSource.Create(20, 10, 96, 96, PixelFormats.Bgra32, null, bluePixels, 20 * 4);
+            blue.Freeze();
+            var control = new ZoomPanImage { Source = blue };
+
+            control.SoftProof = proof;
+            Assert.Same(blue, control.ShownStill);
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(60);
+            while (ReferenceEquals(control.ShownStill, blue))
+            {
+                Assert.True(DateTime.UtcNow < deadline, "The proof never arrived.");
+                var frame = new DispatcherFrame();
+                var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(20) };
+                timer.Tick += (_, _) =>
+                {
+                    timer.Stop();
+                    frame.Continue = false;
+                };
+                timer.Start();
+                Dispatcher.PushFrame(frame);
+            }
+
+            var shown = Assert.IsAssignableFrom<BitmapSource>(control.ShownStill);
+            var pixel = new byte[4];
+            shown.CopyPixels(new Int32Rect(5, 5, 1, 1), pixel, 4, 0);
+            // Pure blue is past a press's reach, so the gamut warning paints it (magenta with no theme).
+            Assert.Equal((Colors.Magenta.B, Colors.Magenta.G, Colors.Magenta.R), (pixel[0], pixel[1], pixel[2]));
+
+            control.SoftProof = null;
+            Assert.Same(blue, control.ShownStill);
+        });
+    }
+
     // Black on the left, white on the right.
     private static ImageLoader.LoadResult LoadEdgeDrawing()
         => ImageLoader.LoadRasterBytes(

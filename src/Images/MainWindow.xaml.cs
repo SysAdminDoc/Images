@@ -124,6 +124,7 @@ public partial class MainWindow : Window
             }
         };
 
+        Canvas.SoftProofFailed += (_, reason) => Vm.ReportSoftProofFailure(reason);
         Canvas.SwipeNavigate += (_, dir) =>
         {
             if (dir == Controls.SwipeDirection.Left) Vm.NextCommand.Execute(null);

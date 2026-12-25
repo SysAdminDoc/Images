@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Soft proofing shows how a picture will look in print. Pick a printer or press ICC profile under Settings > General > Soft proof, choose relative colorimetric or perceptual with black point compensation, then turn the proof on from the new toolbar button or the View menu. It stays on as you move between pictures, and a chip in the Details panel names the profile. The gamut warning, when you tick it, paints the colors that output can't reach in the theme's mauve.
 - PNGs labelled with the newer `cICP` color tag now show the right colors. HDR ones (PQ or HLG) are mapped to SDR from their real brightness instead of looking washed out, and Display P3 or BT.2020 ones look the same as a copy tagged with an ICC profile. The Details pane names the label, and an HDR file's mastering display and light levels.
 - Content Credentials show a manifest's AI disclosure (the model, its type and link, how much a person steered it, and its subject areas). Areas the credentials say were changed, such as a spot AI filled in, are outlined on the picture, and a box in the panel turns the outlines off. The IPTC AI prompt writer now shows with the other AI fields.
 - AVIF and HEIC photos with an ISO gain map, and JPEG XL photos with one, now show it in the metadata panel, and exporting them warns that the copy won't keep it. The boost range comes from the ISO numbers when a photo has them, for JPEGs too.

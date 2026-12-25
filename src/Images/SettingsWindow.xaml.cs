@@ -77,6 +77,23 @@ public partial class SettingsWindow : Window
             viewModel.BioFormatsJava = dialog.FileName;
     }
 
+    private void BrowseSoftProofProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not SettingsViewModel viewModel)
+            return;
+
+        var dialog = new OpenFileDialog
+        {
+            Title = Strings.SettingsSoftProofDialogTitle,
+            Filter = "ICC profiles (*.icc;*.icm)|*.icc;*.icm",
+            CheckFileExists = true,
+            Multiselect = false,
+            InitialDirectory = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "spool", "drivers", "color"),
+        };
+        if (dialog.ShowDialog(this) == true)
+            viewModel.SoftProofProfile = dialog.FileName;
+    }
+
     private void ImportSettings_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is not SettingsViewModel viewModel)

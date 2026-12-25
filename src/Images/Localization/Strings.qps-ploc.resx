@@ -5181,6 +5181,75 @@ Details written to:
   <data name="MainTilePyramidStopped" xml:space="preserve">
     <value>[!!!!!!!!!!!! The zoom tiles couldn't be built, so this picture is shown at a smaller size. !!!!!!!!!!!!]</value>
   </data>
+  <data name="SettingsSoftProofTitle" xml:space="preserve">
+    <value>[!!! Soft proof !!!]</value>
+  </data>
+  <data name="SettingsSoftProofDescription" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Shows how a picture will look when it comes out of a printer or press, using that output's ICC profile. Turn the proof on from the toolbar or the View menu. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsSoftProofProfileLabel" xml:space="preserve">
+    <value>[!!!! Output profile !!!!]</value>
+  </data>
+  <data name="SettingsSoftProofBrowse" xml:space="preserve">
+    <value>[!! Browse !!]</value>
+  </data>
+  <data name="SettingsSoftProofDialogTitle" xml:space="preserve">
+    <value>[!!!!!!! Choose an output ICC profile !!!!!!!]</value>
+  </data>
+  <data name="SettingsSoftProofIntentLabel" xml:space="preserve">
+    <value>[!!!! Rendering intent !!!!]</value>
+  </data>
+  <data name="SettingsSoftProofIntentRelative" xml:space="preserve">
+    <value>[!!!!!! Relative colorimetric !!!!!!]</value>
+  </data>
+  <data name="SettingsSoftProofIntentPerceptual" xml:space="preserve">
+    <value>[!!! Perceptual !!!]</value>
+  </data>
+  <data name="SettingsSoftProofBlackPoint" xml:space="preserve">
+    <value>[!!!!!! Black point compensation !!!!!!]</value>
+  </data>
+  <data name="SettingsSoftProofGamutWarning" xml:space="preserve">
+    <value>[!!!!!!!!! Mark colors the output can't reach !!!!!!!!!]</value>
+  </data>
+  <data name="SettingsSoftProofProfileStatusFormat" xml:space="preserve">
+    <value>[!!!!!! Soft proof profile: {0}. !!!!!!]</value>
+  </data>
+  <data name="SettingsSoftProofProfileInvalidFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! That profile can't be used for a soft proof. {0} !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsSoftProofProfileClearedStatus" xml:space="preserve">
+    <value>[!!!!!!!! No soft proof profile is set. !!!!!!!!]</value>
+  </data>
+  <data name="SettingsSoftProofChangedStatus" xml:space="preserve">
+    <value>[!!!!!!! Soft proof settings saved. !!!!!!!]</value>
+  </data>
+  <data name="CommandPalette_SoftProof" xml:space="preserve">
+    <value>[!!! Soft proof !!!]</value>
+  </data>
+  <data name="MainToastSoftProofOnFormat" xml:space="preserve">
+    <value>[!!!! Soft proof: {0} !!!!]</value>
+  </data>
+  <data name="MainToastSoftProofOff" xml:space="preserve">
+    <value>[!!!! Soft proof off !!!!]</value>
+  </data>
+  <data name="MainSoftProofNoProfile" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Choose an output profile under Settings &gt; General &gt; Soft proof first. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MainSoftProofProfileProblemFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!! The soft proof profile can't be used. {0} !!!!!!!!!!!]</value>
+  </data>
+  <data name="MainSoftProofFailedFormat" xml:space="preserve">
+    <value>[!!!!!!!!! The soft proof couldn't be made. {0} !!!!!!!!!]</value>
+  </data>
+  <data name="MainSoftProofTilesUnsupported" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Soft proof is on, but this picture is shown from zoom tiles, so it isn't proofed. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MainSoftProofChipFormat" xml:space="preserve">
+    <value>[!!!! Proofing: {0} !!!!]</value>
+  </data>
+  <data name="MainSoftProofChipTip" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The picture is shown the way the output profile would print it. Turn the proof off from the toolbar or the View menu. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

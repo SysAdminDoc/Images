@@ -1123,6 +1123,10 @@ public static class ImageLoader
     private static byte[]? MonitorProfileOf(DisplayColorState display)
         => display.UseLegacyMonitorProfile && display.ProfileData is { Length: > 0 } ? display.ProfileData : null;
 
+    /// <summary>V140-131: the profile shown pixels are in, for a soft proof: the monitor's when color management targets it, else null for sRGB.</summary>
+    internal static byte[]? DisplayProfileForProof()
+        => ColorManagedDisplay ? MonitorProfileOf(DisplayColorService.Current) : null;
+
     /// <summary>A view read with the viewer's tone map operator and, when colour managed, its display.</summary>
     private static ViewDecodeRequest ViewRequest(ViewDecodeMode mode, string extension, bool colorManaged = false)
     {

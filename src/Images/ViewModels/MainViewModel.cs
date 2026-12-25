@@ -405,6 +405,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ToggleLoupeCommand = new RelayCommand(() => RequestToggleLoupe?.Invoke(), () => RequestToggleLoupe is not null);
         ToggleTransparencyGridCommand = new RelayCommand(ToggleTransparencyGrid);
         ToggleInvertColorsCommand = new RelayCommand(ToggleInvertColors);
+        ToggleSoftProofCommand = new RelayCommand(ToggleSoftProof);
         ToggleFocusPeakingCommand = new RelayCommand(ToggleFocusPeaking, () => CanUsePhotoCullingOverlays);
         ToggleGainMapOverlayCommand = new RelayCommand(ToggleGainMapOverlay, () => CanShowGainMap || IsGainMapOverlayVisible);
         ToggleExposureClippingCommand = new RelayCommand(ToggleExposureClipping, () => CanUsePhotoCullingOverlays);
@@ -1435,6 +1436,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             case CommandIds.InvertColors:
                 ToggleInvertColorsCommand.Execute(null);
                 return true;
+            case CommandIds.SoftProof:
+                ToggleSoftProofCommand.Execute(null);
+                return true;
             case CommandIds.FocusPeaking:
                 ToggleFocusPeakingCommand.Execute(null);
                 return true;
@@ -1580,6 +1584,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             PaletteCommand(CommandIds.Loupe, ToggleLoupeCommand, priority: 12, searchText: "loupe magnifier lens zoom pixel peep keyboard"),
             PaletteCommand(CommandIds.TransparencyGrid, ToggleTransparencyGridCommand, priority: 12, searchText: "checkerboard alpha transparent background backdrop"),
             PaletteCommand(CommandIds.InvertColors, ToggleInvertColorsCommand, priority: 12, searchText: "invert colours negative reverse scan low contrast accessibility"),
+            PaletteCommand(CommandIds.SoftProof, ToggleSoftProofCommand, priority: 12, searchText: "soft proof print press cmyk icc output profile gamut warning"),
             PaletteCommand(CommandIds.FocusPeaking, ToggleFocusPeakingCommand, priority: 13, searchText: "sharp edge focus raw photo culling overlay"),
             PaletteCommand(CommandIds.ExposureClipping, ToggleExposureClippingCommand, priority: 13, searchText: "blown highlight crushed shadow exposure clipping raw photo culling overlay"),
             new() { Name = Strings.CommandPalette_GainMap, Category = view, Priority = 13, SearchText = "hdr gain map ultra hdr iso 21496 overlay inspect", Command = ToggleGainMapOverlayCommand },
@@ -3407,6 +3412,95 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Toast(IsColorInverted ? Strings.MainToastInvertColorsOn : Strings.MainToastInvertColorsOff);
     }
 
+    // V140-131: soft proof. A view mode for the session, kept across pictures and not saved.
+    private SoftProofSettings? _currentSoftProof;
+    private string? _softProofKey;
+
+    public bool IsSoftProofOn => _currentSoftProof is not null;
+
+    /// <summary>The output the canvas proofs against, or null when the proof is off.</summary>
+    public SoftProofSettings? CurrentSoftProof
+    {
+        get => _currentSoftProof;
+        private set
+        {
+            if (!Set(ref _currentSoftProof, value))
+                return;
+            Raise(nameof(IsSoftProofOn));
+            Raise(nameof(SoftProofChipText));
+        }
+    }
+
+    public string SoftProofChipText => _currentSoftProof is { } proof
+        ? Strings.Format(nameof(Strings.MainSoftProofChipFormat), proof.ProfileName)
+        : string.Empty;
+
+    private void ToggleSoftProof()
+    {
+        if (IsSoftProofOn)
+        {
+            CurrentSoftProof = null;
+            _softProofKey = null;
+            Toast(Strings.MainToastSoftProofOff);
+            return;
+        }
+
+        if (LoadSoftProof(out var key, out var problem) is not { } proof)
+        {
+            Toast(problem);
+            return;
+        }
+
+        _softProofKey = key;
+        CurrentSoftProof = proof;
+        Toast(IsTilePyramidActive
+            ? Strings.MainSoftProofTilesUnsupported
+            : Strings.Format(nameof(Strings.MainToastSoftProofOnFormat), proof.ProfileName));
+    }
+
+    private SoftProofSettings? LoadSoftProof(out string key, out string problem)
+    {
+        var path = _settings.GetString(Keys.SoftProofProfile, string.Empty).Trim();
+        var intent = Enum.TryParse<SoftProofIntent>(_settings.GetString(Keys.SoftProofIntent, nameof(SoftProofIntent.RelativeColorimetric)), out var parsed)
+            ? parsed
+            : SoftProofIntent.RelativeColorimetric;
+        var blackPoint = _settings.GetBool(Keys.SoftProofBlackPoint, true);
+        var gamutWarning = _settings.GetBool(Keys.SoftProofGamutWarning, false);
+        var display = ImageLoader.DisplayProfileForProof();
+        key = $"{path}|{intent}|{blackPoint}|{gamutWarning}|{display?.Length ?? 0}";
+        problem = string.Empty;
+        if (path.Length == 0)
+        {
+            problem = Strings.MainSoftProofNoProfile;
+            return null;
+        }
+
+        var proof = SoftProofService.Load(path, intent, blackPoint, gamutWarning, display, out var reason);
+        if (proof is null)
+            problem = Strings.Format(nameof(Strings.MainSoftProofProfileProblemFormat), reason ?? string.Empty);
+        return proof;
+    }
+
+    /// <summary>After Settings closes: a proof that's on picks up a changed profile, intent or display.</summary>
+    private void RefreshSoftProof()
+    {
+        if (!IsSoftProofOn)
+            return;
+
+        var proof = LoadSoftProof(out var key, out var problem);
+        if (key == _softProofKey && proof is not null)
+            return;
+
+        _softProofKey = proof is null ? null : key;
+        CurrentSoftProof = proof;
+        if (proof is null)
+            Toast(problem);
+    }
+
+    /// <summary>The canvas couldn't make the proof; the picture stays as it is.</summary>
+    internal void ReportSoftProofFailure(string reason)
+        => Toast(Strings.Format(nameof(Strings.MainSoftProofFailedFormat), reason));
+
     private BitmapSource? _photoCullingOverlay;
     public BitmapSource? PhotoCullingOverlay
     {
@@ -4794,6 +4888,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand ToggleLoupeCommand { get; }
     public ICommand ToggleTransparencyGridCommand { get; }
     public ICommand ToggleInvertColorsCommand { get; }
+    public ICommand ToggleSoftProofCommand { get; }
     public ICommand ToggleFocusPeakingCommand { get; }
     public ICommand ToggleExposureClippingCommand { get; }
     public ICommand PasteFromClipboardCommand { get; }
@@ -9537,6 +9632,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (HasDisplayImage && !IsOperationBusy && !IsTilePyramidActive)
                 ReloadCurrentPreservingViewState(resetPreload: true);
         }
+
+        RefreshSoftProof();
 
         Raise(nameof(LoupeMagnification));
         Raise(nameof(FirstRunPrivacyText));

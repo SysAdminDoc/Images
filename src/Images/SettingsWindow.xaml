@@ -286,6 +286,66 @@
 
                                 <Border Style="{StaticResource SettingsDivider}" />
 
+                                <StackPanel>
+                                    <TextBlock Text="{x:Static loc:Strings.SettingsSoftProofTitle}"
+                                               Style="{StaticResource Text.Body}"
+                                               FontWeight="SemiBold" />
+                                    <TextBlock Text="{x:Static loc:Strings.SettingsSoftProofDescription}"
+                                               Style="{StaticResource Text.Hint}"
+                                               Margin="0,3,0,8"
+                                               TextWrapping="Wrap" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Grid.Row="0" Grid.Column="0"
+                                                   Text="{x:Static loc:Strings.SettingsSoftProofProfileLabel}"
+                                                   Style="{StaticResource Text.Hint}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,12,6" />
+                                        <TextBox Grid.Row="0" Grid.Column="1"
+                                                 Text="{Binding SoftProofProfile}"
+                                                 MinHeight="30"
+                                                 Padding="8,4"
+                                                 Margin="0,0,8,6"
+                                                 AutomationProperties.Name="{x:Static loc:Strings.SettingsSoftProofProfileLabel}" />
+                                        <Button Grid.Row="0" Grid.Column="2"
+                                                Content="{x:Static loc:Strings.SettingsSoftProofBrowse}"
+                                                Style="{StaticResource ChromeButton}"
+                                                Padding="14,5"
+                                                Margin="0,0,0,6"
+                                                Click="BrowseSoftProofProfile_Click"
+                                                AutomationProperties.Name="{x:Static loc:Strings.SettingsSoftProofDialogTitle}" />
+                                        <TextBlock Grid.Row="1" Grid.Column="0"
+                                                   Text="{x:Static loc:Strings.SettingsSoftProofIntentLabel}"
+                                                   Style="{StaticResource Text.Hint}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,12,0" />
+                                        <ComboBox Grid.Row="1" Grid.Column="1"
+                                                  HorizontalAlignment="Left"
+                                                  MinWidth="180"
+                                                  ItemsSource="{Binding AvailableSoftProofIntents}"
+                                                  SelectedItem="{Binding SelectedSoftProofIntent}"
+                                                  AutomationProperties.Name="{x:Static loc:Strings.SettingsSoftProofIntentLabel}" />
+                                    </Grid>
+                                    <CheckBox Content="{x:Static loc:Strings.SettingsSoftProofBlackPoint}"
+                                              Margin="0,8,0,0"
+                                              IsChecked="{Binding SoftProofBlackPoint}"
+                                              AutomationProperties.Name="{x:Static loc:Strings.SettingsSoftProofBlackPoint}" />
+                                    <CheckBox Content="{x:Static loc:Strings.SettingsSoftProofGamutWarning}"
+                                              Margin="0,6,0,0"
+                                              IsChecked="{Binding SoftProofGamutWarning}"
+                                              AutomationProperties.Name="{x:Static loc:Strings.SettingsSoftProofGamutWarning}" />
+                                </StackPanel>
+
+                                <Border Style="{StaticResource SettingsDivider}" />
+
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
