@@ -69,6 +69,11 @@ public sealed class DirectoryNavigator : IDisposable
     private int _scanGeneration;
     private bool _disposed;
 
+    // V140-184: the random order stays put while the folder is open and changes only when Random
+    // is picked again. The fill reads capture dates and sizes for the photo-fact sorts.
+    private int _shuffleSeed = System.Random.Shared.Next();
+    private CancellationTokenSource? _factFill;
+
     private sealed record FolderScan(List<string> Files, Dictionary<string, string> Pairs, Dictionary<string, string> SeriesMembers);
 
     // With pairing on, a RAW file and a JPEG that share a folder and a stem are one entry. The list
@@ -407,7 +412,7 @@ public sealed class DirectoryNavigator : IDisposable
     }
 
     /// <summary>Sorts a list the way the navigator would under <paramref name="mode"/>.</summary>
-    public static void Sort(List<string> files, DirectorySortMode mode) => SortFiles(files, mode);
+    public static void Sort(List<string> files, DirectorySortMode mode) => SortFiles(files, mode, 0);
 
     /// <param name="resortExplicitList">
     /// A list handed over as it is (dropped files, search results) keeps its own order until a
@@ -415,14 +420,79 @@ public sealed class DirectoryNavigator : IDisposable
     /// </param>
     public bool SetSortMode(DirectorySortMode mode, bool resortExplicitList = false)
     {
-        if (SortMode == mode && !(resortExplicitList && _folder is null && _files.Count > 1)) return false;
+        var reshuffle = mode == DirectorySortMode.Random && SortMode == mode && _files.Count > 1;
+        if (SortMode == mode && !reshuffle && !(resortExplicitList && _folder is null && _files.Count > 1)) return false;
 
+        if (reshuffle)
+            _shuffleSeed = System.Random.Shared.Next();
         SortMode = mode;
         var keep = CurrentPath;
-        SortFiles(_files, SortMode);
+        SortFiles(_files, SortMode, _shuffleSeed);
         RestoreCurrentPathOrClamp(keep);
         ListChanged?.Invoke(this, EventArgs.Empty);
+        FillPhotoFacts();
         return true;
+    }
+
+    /// <summary>
+    /// V140-184: reads the capture dates and sizes the date-taken and dimension sorts still lack, on
+    /// a worker, and sorts again as they come in (at most every second and a half, then once at the
+    /// end). The list is never held up for them: each file sorts by its stand-in until it's read.
+    /// </summary>
+    private void FillPhotoFacts()
+    {
+        _factFill?.Cancel();
+        _factFill = null;
+        if (_disposed || !DirectorySortModeInfo.ReadsPhotoFacts(SortMode))
+            return;
+
+        var missing = _files.Where(PhotoSortFacts.IsMissing).ToList();
+        if (missing.Count == 0)
+            return;
+
+        var fill = new CancellationTokenSource();
+        _factFill = fill;
+        var mode = SortMode;
+        _ = Task.Run(() =>
+        {
+            var sinceSort = System.Diagnostics.Stopwatch.StartNew();
+            var read = 0;
+            foreach (var chunk in missing.Chunk(100))
+            {
+                if (fill.IsCancellationRequested)
+                    return;
+                read += PhotoSortFacts.Fill(chunk, fill.Token);
+                if (read > 0 && sinceSort.Elapsed > TimeSpan.FromSeconds(1.5))
+                {
+                    PostPhotoFactSort(fill, mode);
+                    sinceSort.Restart();
+                    read = 0;
+                }
+            }
+
+            if (read > 0)
+                PostPhotoFactSort(fill, mode);
+        }, fill.Token);
+    }
+
+    private void PostPhotoFactSort(CancellationTokenSource fill, DirectorySortMode mode)
+    {
+        try
+        {
+            _dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (fill.IsCancellationRequested || _disposed || SortMode != mode)
+                    return;
+                var keep = CurrentPath;
+                SortFiles(_files, SortMode, _shuffleSeed);
+                RestoreCurrentPathOrClamp(keep);
+                RaiseListChanged();
+            }), DispatcherPriority.Background);
+        }
+        catch (InvalidOperationException)
+        {
+            // Dispatcher is shutting down; nobody is left to show the list.
+        }
     }
 
     public void UpdateCurrentPath(string newPath)
@@ -618,7 +688,7 @@ public sealed class DirectoryNavigator : IDisposable
             return null;
         }
 
-        SortFiles(found, mode);
+        SortFiles(found, mode, _shuffleSeed);
         // A DICOM whole-slide image is one file per zoom level; the slide is listed once.
         var series = WholeSlideService.Enabled
             ? DicomSlide.CollapseSeries(found)
@@ -633,6 +703,7 @@ public sealed class DirectoryNavigator : IDisposable
         _pairCompanions = scan.Pairs;
         _seriesMembers = scan.SeriesMembers;
         CurrentIndex = ClampIndex(CurrentIndex);
+        FillPhotoFacts();
         return true;
     }
 
@@ -764,8 +835,28 @@ public sealed class DirectoryNavigator : IDisposable
         return null;
     }
 
-    private static void SortFiles(List<string> files, DirectorySortMode mode)
+    private static void SortFiles(List<string> files, DirectorySortMode mode, int shuffleSeed)
     {
+        if (mode == DirectorySortMode.Random)
+        {
+            // The same seed deals the same order, so a refresh of the folder doesn't reshuffle it.
+            var deal = new Dictionary<string, int>(files.Count, StringComparer.OrdinalIgnoreCase);
+            foreach (var file in files)
+                deal[file] = HashCode.Combine(shuffleSeed, StringComparer.OrdinalIgnoreCase.GetHashCode(file));
+            files.Sort((a, b) => ThenByName(deal[a].CompareTo(deal[b]), a, b));
+            return;
+        }
+
+        if (DirectorySortModeInfo.ReadsPhotoFacts(mode))
+        {
+            var keys = new Dictionary<string, long>(files.Count, StringComparer.OrdinalIgnoreCase);
+            foreach (var file in files)
+                keys[file] = PhotoFactKey(file, mode);
+            var newestFirst = mode != DirectorySortMode.TakenOldest;
+            files.Sort((a, b) => ThenByName(newestFirst ? CompareDescending(keys[a], keys[b]) : CompareAscending(keys[a], keys[b]), a, b));
+            return;
+        }
+
         // Date/size modes read file metadata to compare. Doing that inside the comparator stats each
         // file O(log n) times (~60k stats for a 5000-file folder, seconds of stall on a network
         // share). Stat once up front (Schwartzian transform) and sort against the cached values.
@@ -780,6 +871,23 @@ public sealed class DirectoryNavigator : IDisposable
         }
 
         files.Sort((a, b) => CompareByMode(a, b, mode));
+    }
+
+    /// <summary>
+    /// The value a photo-fact sort compares. Until a file's capture date is read, and when it has
+    /// none, its modified date stands in; a size not known yet counts as smaller than any.
+    /// </summary>
+    private static long PhotoFactKey(string file, DirectorySortMode mode)
+    {
+        var known = PhotoSortFacts.TryGet(file, out var facts);
+        return mode switch
+        {
+            DirectorySortMode.TakenNewest or DirectorySortMode.TakenOldest =>
+                (known ? facts.TakenUtc : null)?.Ticks ?? GetLastWriteUtc(file).Ticks,
+            DirectorySortMode.WidthLargest => known ? facts.Width : -1,
+            DirectorySortMode.HeightLargest => known ? facts.Height : -1,
+            _ => known ? facts.Pixels : -1
+        };
     }
 
     private static bool IsMetadataSortMode(DirectorySortMode mode) => mode
@@ -1056,6 +1164,7 @@ public sealed class DirectoryNavigator : IDisposable
     public void Dispose()
     {
         _disposed = true;
+        _factFill?.Cancel();
         DetachWatcher();
         if (_watchRetry is not null)
         {

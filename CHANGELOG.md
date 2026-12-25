@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- The folder sort adds date taken (newest or oldest first), width, height, megapixels and random. Capture dates and sizes are read in the background, so a big folder never holds up the window, and each photo sorts by its file date until its own is read. Online-only files are never downloaded for sorting. Random keeps its order while the folder is open, and picking it again reshuffles.
 - A new unticked installer box adds Convert or resize with Images to Explorer's right-click menu for photo files. Up to 100 selected photos open together in one batch window, and copies keep their metadata unless you add a strip step. Unticking it on a later install, or uninstalling, removes the entry. `Images.exe --batch <files>` does the same from a script.
 - Shift capture time (File actions and the command palette) moves the date taken of a selection or folder by the same amount, to fix a camera clock that was off or to line up two cameras. It lists every photo's time now and after the shift first, moves the digitized dates along with it, skips photos with no date, refuses a result before 1826 or in the future, and one Undo puts every file back.
 - View has Show on another monitor. Pick a display and the picture fills it on its own, with no controls, while you keep working in the main window. It follows the next and previous picture, zoom and pan, keeps that screen awake, and closes from the same menu or with Escape.

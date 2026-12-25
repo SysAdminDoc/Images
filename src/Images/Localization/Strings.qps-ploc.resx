@@ -4956,6 +4956,72 @@ Details written to:
   <data name="MetadataShiftAppliedPartialFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!! Moved the capture time of {0} photo{1}. {2} could not be written: {3} !!!!!!!!!!!!]</value>
   </data>
+  <data name="SortTakenNewest" xml:space="preserve">
+    <value>[!!!!!!! Date taken (newest first) !!!!!!!]</value>
+  </data>
+  <data name="SortTakenOldest" xml:space="preserve">
+    <value>[!!!!!!! Date taken (oldest first) !!!!!!!]</value>
+  </data>
+  <data name="SortWidthLargest" xml:space="preserve">
+    <value>[!!!!! Width (widest first) !!!!!]</value>
+  </data>
+  <data name="SortHeightLargest" xml:space="preserve">
+    <value>[!!!!!! Height (tallest first) !!!!!!]</value>
+  </data>
+  <data name="SortMegapixelsLargest" xml:space="preserve">
+    <value>[!!!!!! Megapixels (most first) !!!!!!]</value>
+  </data>
+  <data name="SortRandom" xml:space="preserve">
+    <value>[!!!!!!!! Random (pick again to reshuffle) !!!!!!!!]</value>
+  </data>
+  <data name="SortShortName" xml:space="preserve">
+    <value>[!!! Sort: Name !!!]</value>
+  </data>
+  <data name="SortShortExplorer" xml:space="preserve">
+    <value>[!!!! Sort: Explorer !!!!]</value>
+  </data>
+  <data name="SortShortNameDescending" xml:space="preserve">
+    <value>[!!! Sort: Z to A !!!]</value>
+  </data>
+  <data name="SortShortNewest" xml:space="preserve">
+    <value>[!!! Sort: Newest !!!]</value>
+  </data>
+  <data name="SortShortOldest" xml:space="preserve">
+    <value>[!!! Sort: Oldest !!!]</value>
+  </data>
+  <data name="SortShortCreated" xml:space="preserve">
+    <value>[!!!! Sort: Created !!!!]</value>
+  </data>
+  <data name="SortShortCreatedOld" xml:space="preserve">
+    <value>[!!!!! Sort: Created old !!!!!]</value>
+  </data>
+  <data name="SortShortLargest" xml:space="preserve">
+    <value>[!!!! Sort: Largest !!!!]</value>
+  </data>
+  <data name="SortShortSmallest" xml:space="preserve">
+    <value>[!!!! Sort: Smallest !!!!]</value>
+  </data>
+  <data name="SortShortType" xml:space="preserve">
+    <value>[!!! Sort: Type !!!]</value>
+  </data>
+  <data name="SortShortTaken" xml:space="preserve">
+    <value>[!!! Sort: Taken !!!]</value>
+  </data>
+  <data name="SortShortTakenOld" xml:space="preserve">
+    <value>[!!!! Sort: Taken old !!!!]</value>
+  </data>
+  <data name="SortShortWidth" xml:space="preserve">
+    <value>[!!! Sort: Width !!!]</value>
+  </data>
+  <data name="SortShortHeight" xml:space="preserve">
+    <value>[!!! Sort: Height !!!]</value>
+  </data>
+  <data name="SortShortMegapixels" xml:space="preserve">
+    <value>[!!!! Sort: Megapixels !!!!]</value>
+  </data>
+  <data name="SortShortRandom" xml:space="preserve">
+    <value>[!!! Sort: Random !!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

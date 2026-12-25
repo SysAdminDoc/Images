@@ -3138,6 +3138,16 @@
                                                       IsCheckable="True"
                                                       IsChecked="{Binding PlacementTarget.DataContext.CurrentSortMode, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource SortModeMatches}, ConverterParameter=NameDescending, Mode=OneWay}" />
                                             <Separator />
+                                            <MenuItem Header="{loc:Loc SortTakenNewest}"
+                                                      Command="{Binding PlacementTarget.DataContext.SetFolderSortCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                      CommandParameter="TakenNewest"
+                                                      IsCheckable="True"
+                                                      IsChecked="{Binding PlacementTarget.DataContext.CurrentSortMode, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource SortModeMatches}, ConverterParameter=TakenNewest, Mode=OneWay}" />
+                                            <MenuItem Header="{loc:Loc SortTakenOldest}"
+                                                      Command="{Binding PlacementTarget.DataContext.SetFolderSortCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                      CommandParameter="TakenOldest"
+                                                      IsCheckable="True"
+                                                      IsChecked="{Binding PlacementTarget.DataContext.CurrentSortMode, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource SortModeMatches}, ConverterParameter=TakenOldest, Mode=OneWay}" />
                                             <MenuItem Header="{loc:Loc MainUiModifiedNewestFirst}"
                                                       Command="{Binding PlacementTarget.DataContext.SetFolderSortCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                       CommandParameter="ModifiedNewest"
@@ -3169,11 +3179,32 @@
                                                       CommandParameter="SizeSmallest"
                                                       IsCheckable="True"
                                                       IsChecked="{Binding PlacementTarget.DataContext.CurrentSortMode, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource SortModeMatches}, ConverterParameter=SizeSmallest, Mode=OneWay}" />
+                                            <MenuItem Header="{loc:Loc SortWidthLargest}"
+                                                      Command="{Binding PlacementTarget.DataContext.SetFolderSortCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                      CommandParameter="WidthLargest"
+                                                      IsCheckable="True"
+                                                      IsChecked="{Binding PlacementTarget.DataContext.CurrentSortMode, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource SortModeMatches}, ConverterParameter=WidthLargest, Mode=OneWay}" />
+                                            <MenuItem Header="{loc:Loc SortHeightLargest}"
+                                                      Command="{Binding PlacementTarget.DataContext.SetFolderSortCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                      CommandParameter="HeightLargest"
+                                                      IsCheckable="True"
+                                                      IsChecked="{Binding PlacementTarget.DataContext.CurrentSortMode, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource SortModeMatches}, ConverterParameter=HeightLargest, Mode=OneWay}" />
+                                            <MenuItem Header="{loc:Loc SortMegapixelsLargest}"
+                                                      Command="{Binding PlacementTarget.DataContext.SetFolderSortCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                      CommandParameter="MegapixelsLargest"
+                                                      IsCheckable="True"
+                                                      IsChecked="{Binding PlacementTarget.DataContext.CurrentSortMode, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource SortModeMatches}, ConverterParameter=MegapixelsLargest, Mode=OneWay}" />
                                             <MenuItem Header="{loc:Loc MainUiTypeThenName}"
                                                       Command="{Binding PlacementTarget.DataContext.SetFolderSortCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                       CommandParameter="ExtensionThenName"
                                                       IsCheckable="True"
                                                       IsChecked="{Binding PlacementTarget.DataContext.CurrentSortMode, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource SortModeMatches}, ConverterParameter=ExtensionThenName, Mode=OneWay}" />
+                                            <Separator />
+                                            <MenuItem Header="{loc:Loc SortRandom}"
+                                                      Command="{Binding PlacementTarget.DataContext.SetFolderSortCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                      CommandParameter="Random"
+                                                      IsCheckable="True"
+                                                      IsChecked="{Binding PlacementTarget.DataContext.CurrentSortMode, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource SortModeMatches}, ConverterParameter=Random, Mode=OneWay}" />
                                         </ContextMenu>
                                     </Button.ContextMenu>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
