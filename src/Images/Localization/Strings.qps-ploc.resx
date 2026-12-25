@@ -4437,6 +4437,27 @@ Details written to:
   <data name="AutomationMainWindowCropStraighten" xml:space="preserve">
     <value>[!!!!!!! Straighten angle in degrees !!!!!!!]</value>
   </data>
+  <data name="SemanticSearchLocateFolder" xml:space="preserve">
+    <value>[!!!! Locate folder !!!!]</value>
+  </data>
+  <data name="SemanticSearchLocateFolderTitle" xml:space="preserve">
+    <value>[!!!!!!! Where is this folder now? !!!!!!!]</value>
+  </data>
+  <data name="SemanticSearchLocatingFolder" xml:space="preserve">
+    <value>[!!!!!!!!! Checking the photos in that folder !!!!!!!!!]</value>
+  </data>
+  <data name="SemanticSearchRelinkedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} photos now point at {1}. Nothing had to be read again. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SemanticSearchRelinkMismatchFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! That folder doesn't hold the same photos ({0} is missing or different), so nothing changed. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SemanticSearchRelinkOverlaps" xml:space="preserve">
+    <value>[!!!!!!!!!!!! That folder overlaps another library folder, so nothing changed. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SemanticSearchRelinkFailed" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The folder couldn't be updated, so nothing changed. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>
@@ -5593,7 +5614,7 @@ Details written to:
     <value>[!!!!!! Watching for changes !!!!!!]</value>
   </data>
   <data name="SemanticSearchRootOffline" xml:space="preserve">
-    <value>[!!!!!!!! Offline — cached assets retained !!!!!!!!]</value>
+    <value>[!!!!!!!!!!!! Offline, cached photos kept. Moved it? Pick it and use Locate folder. !!!!!!!!!!!!]</value>
   </data>
   <data name="SemanticSearchOfflineRootsFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!! {0} library root(s) offline. Reconnect them to resume scanning; cached assets were retained. !!!!!!!!!!!!]</value>

@@ -70,6 +70,27 @@ public sealed record CatalogRootRecord(
     int FailedCount,
     bool IsOnline);
 
+public enum CatalogRelinkOutcome
+{
+    Relinked,
+    NotARoot,
+    FolderMissing,
+    Overlaps,
+    Mismatch,
+    Failed,
+}
+
+/// <summary>What pointing a moved root at its new folder did. Only <see cref="CatalogRelinkOutcome.Relinked"/> changed anything.</summary>
+public sealed record CatalogRelinkResult(
+    CatalogRelinkOutcome Outcome,
+    int MovedCount = 0,
+    string? FromRoot = null,
+    string? ToRoot = null,
+    string? MismatchPath = null)
+{
+    public bool Succeeded => Outcome == CatalogRelinkOutcome.Relinked;
+}
+
 public sealed record CatalogAssetPage(
     IReadOnlyList<CatalogAssetRecord> Assets,
     int TotalMatched);
@@ -600,6 +621,158 @@ public sealed class CatalogService
             return false;
         }
     }
+
+    internal const int RelinkSampleSize = 8;
+
+    /// <summary>
+    /// Points a root whose folder moved at its new location. A sample of the root's files has to be at
+    /// the same place under the new folder with the same size and contents; then every path under the
+    /// root is rewritten in one transaction, so ratings, keywords and text read from the photos stay
+    /// attached and nothing is read again. Faces live in the sidecars, which moved with the files.
+    /// </summary>
+    public CatalogRelinkResult RelinkRoot(string oldRoot, string newRoot, CancellationToken cancellationToken = default)
+    {
+        if (!_isAvailable)
+            return new(CatalogRelinkOutcome.Failed);
+        if (!TryNormalizeRoot(oldRoot, out var from))
+            return new(CatalogRelinkOutcome.NotARoot);
+        if (!TryNormalizeRoot(newRoot, out var to) || !Directory.Exists(to))
+            return new(CatalogRelinkOutcome.FolderMissing);
+
+        var roots = GetRoots().Select(root => root.RootPath).ToArray();
+        var stored = roots.FirstOrDefault(root => string.Equals(root, from, StringComparison.OrdinalIgnoreCase));
+        if (stored is null)
+            return new(CatalogRelinkOutcome.NotARoot);
+        from = stored;
+
+        // A nested or overlapping root would leave some rows pointing at the old place, or take
+        // rows another root still owns.
+        if (IsPathWithinRoot(to, from) || IsPathWithinRoot(from, to) ||
+            roots.Where(root => !string.Equals(root, from, StringComparison.OrdinalIgnoreCase))
+                .Any(root => IsPathWithinRoot(to, root) || IsPathWithinRoot(root, to) ||
+                             IsPathWithinRoot(from, root) || IsPathWithinRoot(root, from)))
+            return new(CatalogRelinkOutcome.Overlaps, FromRoot: from, ToRoot: to);
+
+        try
+        {
+            using var conn = Open();
+            var assets = ReadRelinkAssets(conn, from);
+            foreach (var asset in PickRelinkSample(assets))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var moved = MovePath(asset.SourcePath, from, to);
+                if (!IsSameFileAt(moved, asset, cancellationToken))
+                    return new(CatalogRelinkOutcome.Mismatch, FromRoot: from, ToRoot: to, MismatchPath: moved);
+            }
+
+            using var tx = conn.BeginTransaction();
+            foreach (var asset in assets)
+            {
+                using var update = conn.CreateCommand();
+                update.Transaction = tx;
+                update.CommandText = "UPDATE catalog_assets SET source_path = $path, sidecar_path = $sidecar WHERE id = $id;";
+                update.Parameters.AddWithValue("$path", MovePath(asset.SourcePath, from, to));
+                update.Parameters.AddWithValue("$sidecar",
+                    asset.SidecarPath is null ? DBNull.Value
+                    : IsPathWithinRoot(asset.SidecarPath, from) ? MovePath(asset.SidecarPath, from, to)
+                    : asset.SidecarPath);
+                update.Parameters.AddWithValue("$id", asset.Id);
+                update.ExecuteNonQuery();
+            }
+
+            RelinkPathColumn(conn, tx, "catalog_text_state", "source_path", from, to);
+            RelinkPathColumn(conn, tx, "catalog_date_recheck", "source_path", from, to);
+            RelinkPathColumn(conn, tx, "catalog_roots", "root_path", from, to);
+            tx.Commit();
+            RootRegistryChanged?.Invoke(this, _dbPath ?? string.Empty);
+            return new(CatalogRelinkOutcome.Relinked, assets.Count, from, to);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or InvalidOperationException or NotSupportedException or SqliteException)
+        {
+            Log.LogWarning(ex, "Could not point catalog root {Root} at {NewRoot}", from, to);
+            return new(CatalogRelinkOutcome.Failed, FromRoot: from, ToRoot: to);
+        }
+    }
+
+    /// <summary>The path a file under <paramref name="from"/> has once that folder is at <paramref name="to"/>.</summary>
+    internal static string MovePath(string path, string from, string to)
+        => Path.Join(to, path[from.Length..].TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+
+    /// <summary>Rewrites every value of a path column that sits under <paramref name="from"/>. Returns how many changed.</summary>
+    internal static int RelinkPathColumn(SqliteConnection conn, SqliteTransaction tx, string table, string column, string from, string to)
+    {
+        var paths = new List<string>();
+        using (var read = conn.CreateCommand())
+        {
+            read.Transaction = tx;
+            read.CommandText = $"SELECT {column} FROM {table};";
+            using var reader = read.ExecuteReader();
+            while (reader.Read())
+            {
+                var path = reader.GetString(0);
+                if (IsPathWithinRoot(path, from))
+                    paths.Add(path);
+            }
+        }
+
+        foreach (var path in paths)
+        {
+            using var update = conn.CreateCommand();
+            update.Transaction = tx;
+            update.CommandText = $"UPDATE {table} SET {column} = $new WHERE {column} = $old;";
+            update.Parameters.AddWithValue("$new", MovePath(path, from, to));
+            update.Parameters.AddWithValue("$old", path);
+            update.ExecuteNonQuery();
+        }
+
+        return paths.Count;
+    }
+
+    private static List<RelinkAsset> ReadRelinkAssets(SqliteConnection conn, string root)
+    {
+        var assets = new List<RelinkAsset>();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT id, source_path, fingerprint, size_bytes, sidecar_path FROM catalog_assets ORDER BY source_path COLLATE NOCASE;";
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            var path = reader.GetString(1);
+            if (IsPathWithinRoot(path, root))
+                assets.Add(new RelinkAsset(reader.GetInt64(0), path, reader.GetString(2), reader.GetInt64(3), reader.IsDBNull(4) ? null : reader.GetString(4)));
+        }
+
+        return assets;
+    }
+
+    // Spread across the folder, so a folder that only shares its first few files doesn't pass.
+    private static IEnumerable<RelinkAsset> PickRelinkSample(IReadOnlyList<RelinkAsset> assets)
+    {
+        if (assets.Count <= RelinkSampleSize)
+            return assets;
+        return Enumerable.Range(0, RelinkSampleSize)
+            .Select(i => assets[(int)((long)i * (assets.Count - 1) / (RelinkSampleSize - 1))]);
+    }
+
+    private bool IsSameFileAt(string path, RelinkAsset asset, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists || info.Length != asset.SizeBytes)
+                return false;
+            // Reading an online-only file would download it; its size has to do.
+            if (CloudFileState.IsOnlineOnly(path))
+                return true;
+            return string.Equals(_computeSha256(info.FullName, cancellationToken), asset.Fingerprint, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or NotSupportedException)
+        {
+            Log.LogDebug(ex, "Could not compare {Path} while pointing a root at its new folder", path);
+            return false;
+        }
+    }
+
+    private sealed record RelinkAsset(long Id, string SourcePath, string Fingerprint, long SizeBytes, string? SidecarPath);
 
     private CatalogFileChangeState GetChangeState(string path, CatalogFileSummary cached)
     {

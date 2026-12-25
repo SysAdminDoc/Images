@@ -335,6 +335,76 @@ public sealed class CatalogServiceTests
     }
 
     [Fact]
+    public void RelinkRoot_PointsAMovedFolderAtItsNewPlace_KeepingTagsAndText_AndRefusesOtherPhotos()
+    {
+        using var temp = TestDirectory.Create();
+        var oldRoot = Directory.CreateDirectory(Path.Combine(temp.Path, "Photos")).FullName;
+        var tagged = WriteImage(oldRoot, "beach.png", 16, 8);
+        WriteImage(Directory.CreateDirectory(Path.Combine(oldRoot, "2024")).FullName, "hike.png", 8, 16);
+        WriteImage(oldRoot, "dog.png", 12, 12);
+        File.WriteAllText(
+            tagged + ".xmp",
+            """
+            <x:xmpmeta xmlns:x="adobe:ns:meta/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+              <rdf:RDF>
+                <rdf:Description xmp:Rating="5">
+                  <dc:subject><rdf:Bag><rdf:li>vacation</rdf:li></rdf:Bag></dc:subject>
+                </rdf:Description>
+              </rdf:RDF>
+            </x:xmpmeta>
+            """);
+        var dbPath = Path.Combine(temp.Path, "catalog.db");
+        var service = new CatalogService(dbPath);
+        Assert.True(service.RegisterRoot(oldRoot));
+        service.Rebuild([oldRoot]);
+        using (var conn = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
+        {
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "INSERT OR REPLACE INTO catalog_text_state (source_path, size_bytes, modified_utc, text_rowid) VALUES ($path, 1, 1, NULL);";
+            cmd.Parameters.AddWithValue("$path", tagged);
+            cmd.ExecuteNonQuery();
+        }
+
+        // Same names, different pictures: a folder that only looks like the library is refused.
+        var lookalike = Directory.CreateDirectory(Path.Combine(temp.Path, "Lookalike")).FullName;
+        using (var other = new MagickImage(MagickColors.Blue, 16, 8) { Format = MagickFormat.Png })
+            other.Write(Path.Combine(lookalike, "beach.png"));
+        Directory.CreateDirectory(Path.Combine(lookalike, "2024"));
+        File.Copy(Path.Combine(oldRoot, "2024", "hike.png"), Path.Combine(lookalike, "2024", "hike.png"));
+        File.Copy(Path.Combine(oldRoot, "dog.png"), Path.Combine(lookalike, "dog.png"));
+        var refused = service.RelinkRoot(oldRoot, lookalike);
+        Assert.Equal(CatalogRelinkOutcome.Mismatch, refused.Outcome);
+        Assert.Equal(oldRoot, Assert.Single(service.GetRoots()).RootPath);
+        Assert.NotNull(service.GetByPath(tagged));
+
+        var newRoot = Path.Combine(temp.Path, "Moved Photos");
+        Directory.Move(oldRoot, newRoot);
+        var result = service.RelinkRoot(oldRoot, newRoot);
+
+        Assert.Equal(CatalogRelinkOutcome.Relinked, result.Outcome);
+        Assert.Equal(3, result.MovedCount);
+        Assert.Equal(newRoot, Assert.Single(service.GetRoots()).RootPath);
+        Assert.Null(service.GetByPath(tagged));
+        var moved = service.GetByPath(Path.Combine(newRoot, "beach.png"));
+        Assert.NotNull(moved);
+        Assert.Equal(5, moved!.Rating);
+        Assert.Contains("vacation", moved.Tags);
+        Assert.Equal(Path.Combine(newRoot, "beach.png.xmp"), moved.SidecarPath);
+        Assert.NotNull(service.GetByPath(Path.Combine(newRoot, "2024", "hike.png")));
+        using (var conn = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
+        {
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT source_path FROM catalog_text_state;";
+            Assert.Equal(Path.Combine(newRoot, "beach.png"), (string?)cmd.ExecuteScalar());
+        }
+
+        // The next scan finds every file where the catalog now says it is, so nothing is read again.
+        Assert.Equal(3, service.Rebuild([newRoot]).ReusedCount);
+    }
+
+    [Fact]
     public void Rebuild_SkipsReparsePointDirectories()
     {
         using var temp = TestDirectory.Create();

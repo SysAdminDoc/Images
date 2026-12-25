@@ -151,6 +151,42 @@ public sealed class CatalogCliTests
     }
 
     [Fact]
+    public void Execute_RootRelink_MovesTheSearchIndexRowsToo_AndExitsNonZeroForAFolderOfOtherFiles()
+    {
+        using var temp = TestDirectory.Create();
+        var oldRoot = Directory.CreateDirectory(Path.Combine(temp.Path, "usb-photos")).FullName;
+        WriteImage(oldRoot, "sunset-over-water.png");
+        var catalog = new CatalogService(Path.Combine(temp.Path, "catalog.db"));
+        var indexPath = Path.Combine(temp.Path, "semantic-index.db");
+        using (var search = new SemanticSearchService(indexPath, catalog))
+            search.Rebuild([oldRoot]);
+        var newRoot = Path.Combine(temp.Path, "new-drive-photos");
+        Directory.Move(oldRoot, newRoot);
+        var empty = Directory.CreateDirectory(Path.Combine(temp.Path, "empty")).FullName;
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        Assert.Equal(2, CatalogCli.Execute(new CatalogCliRequest(CatalogCliMode.RootRelink, RootPath: oldRoot, NewRootPath: empty), output, error, catalog, semanticIndexPath: indexPath));
+        Assert.Equal(oldRoot, Assert.Single(catalog.GetRoots()).RootPath);
+
+        Assert.Equal(0, CatalogCli.Execute(new CatalogCliRequest(CatalogCliMode.RootRelink, RootPath: oldRoot, NewRootPath: newRoot), output, error, catalog, semanticIndexPath: indexPath));
+        Assert.Equal(newRoot, Assert.Single(catalog.GetRoots()).RootPath);
+        using var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={indexPath};Pooling=False");
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT source_path FROM semantic_assets UNION ALL SELECT root_path FROM semantic_roots;";
+        using var reader = cmd.ExecuteReader();
+        var paths = new List<string>();
+        while (reader.Read())
+            paths.Add(reader.GetString(0));
+        Assert.Equal([Path.Combine(newRoot, "sunset-over-water.png"), newRoot], paths);
+
+        Assert.True(CatalogCli.TryParse(["--catalog-root-relink", @"E:\Photos"], out var invalid, out var usage));
+        Assert.Null(invalid);
+        Assert.Contains("Usage:", usage);
+    }
+
+    [Fact]
     public void Execute_Stacks_PrintsOneJsonObjectPerNearDuplicateGroup()
     {
         using var temp = TestDirectory.Create();

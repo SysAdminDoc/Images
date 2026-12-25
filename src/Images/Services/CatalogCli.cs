@@ -10,6 +10,7 @@ public enum CatalogCliMode
     Near,
     RootAdd,
     RootRemove,
+    RootRelink,
     RootList,
     Rescan,
     Stacks,
@@ -31,7 +32,8 @@ public sealed record CatalogCliRequest(
     double HomeLongitude = 0,
     double MinTripDistanceKm = 50,
     int MaxTripGapDays = 1,
-    double MaxEventGapHours = 6);
+    double MaxEventGapHours = 6,
+    string? NewRootPath = null);
 
 /// <summary>
 /// Scriptable, window-free consumer for the rebuildable catalog. Search commands write one source
@@ -46,6 +48,7 @@ public static class CatalogCli
          string.Equals(args[0], "--catalog-near", StringComparison.OrdinalIgnoreCase) ||
          string.Equals(args[0], "--catalog-root-add", StringComparison.OrdinalIgnoreCase) ||
          string.Equals(args[0], "--catalog-root-remove", StringComparison.OrdinalIgnoreCase) ||
+         string.Equals(args[0], "--catalog-root-relink", StringComparison.OrdinalIgnoreCase) ||
          string.Equals(args[0], "--catalog-root-list", StringComparison.OrdinalIgnoreCase) ||
          string.Equals(args[0], "--catalog-rescan", StringComparison.OrdinalIgnoreCase) ||
          string.Equals(args[0], "--catalog-stacks", StringComparison.OrdinalIgnoreCase) ||
@@ -88,6 +91,18 @@ public static class CatalogCli
                     ? CatalogCliMode.RootAdd
                     : CatalogCliMode.RootRemove,
                 RootPath: args[1].Trim());
+            return true;
+        }
+
+        if (string.Equals(args[0], "--catalog-root-relink", StringComparison.OrdinalIgnoreCase))
+        {
+            if (args.Length != 3 || string.IsNullOrWhiteSpace(args[1]) || string.IsNullOrWhiteSpace(args[2]))
+            {
+                error = "Usage: Images.exe --catalog-root-relink <old folder> <new folder>";
+                return true;
+            }
+
+            request = new CatalogCliRequest(CatalogCliMode.RootRelink, RootPath: args[1].Trim(), NewRootPath: args[2].Trim());
             return true;
         }
 
@@ -216,11 +231,15 @@ public static class CatalogCli
         TextWriter output,
         TextWriter error,
         CatalogService? catalog = null,
-        int limit = 500)
+        int limit = 500,
+        string? semanticIndexPath = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(error);
+        // A catalog handed in by a caller has its own index, or none; only the app's own catalog
+        // moves the app's own search index.
+        semanticIndexPath ??= catalog is null ? SemanticSearchService.DefaultIndexPath : null;
 
         catalog ??= new CatalogService();
         if (!catalog.IsAvailable)
@@ -251,6 +270,27 @@ public static class CatalogCli
             }
 
             error.WriteLine("Catalog root and its cached assets were removed.");
+            return 0;
+        }
+
+        if (request.Mode == CatalogCliMode.RootRelink)
+        {
+            var relink = catalog.RelinkRoot(request.RootPath ?? string.Empty, request.NewRootPath ?? string.Empty);
+            if (!relink.Succeeded)
+            {
+                error.WriteLine(relink.Outcome switch
+                {
+                    CatalogRelinkOutcome.NotARoot => "Catalog root was not found.",
+                    CatalogRelinkOutcome.FolderMissing => "The new folder doesn't exist or can't be read.",
+                    CatalogRelinkOutcome.Overlaps => "The new folder overlaps another catalog root. Nothing was changed.",
+                    CatalogRelinkOutcome.Mismatch => $"The new folder doesn't hold the same files ({relink.MismatchPath} is missing or different). Nothing was changed.",
+                    _ => "Catalog root could not be updated. Nothing was changed.",
+                });
+                return 2;
+            }
+
+            SemanticSearchService.RelinkIndexRows(semanticIndexPath, relink.FromRoot!, relink.ToRoot!);
+            error.WriteLine($"Catalog root now points at {relink.ToRoot}; {relink.MovedCount.ToString(CultureInfo.InvariantCulture)} assets kept their data with no rescan.");
             return 0;
         }
 

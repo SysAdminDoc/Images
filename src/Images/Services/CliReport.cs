@@ -223,6 +223,9 @@ public static class CliReport
         sb.AppendLine("  Images.exe --catalog-root-remove <folder>");
         sb.AppendLine("    Remove a watched folder and its rebuildable cached rows.");
         sb.AppendLine();
+        sb.AppendLine("  Images.exe --catalog-root-relink <old folder> <new folder>");
+        sb.AppendLine("    Point a moved watched folder at its new location; exits 2 when its files don't match.");
+        sb.AppendLine();
         sb.AppendLine("  Images.exe --catalog-root-list");
         sb.AppendLine("    List watched folders; offline roots retain their cached rows.");
         sb.AppendLine();

@@ -630,6 +630,56 @@ public sealed class SemanticSearchService : IDisposable
         }
     }
 
+    internal static string? DefaultIndexPath => CreateDefaultPath();
+
+    /// <summary>
+    /// Points a moved library folder at its new location in the catalog and in this index, so no
+    /// photo is read or embedded again.
+    /// </summary>
+    public CatalogRelinkResult RelinkRoot(string oldRoot, string newRoot, CancellationToken cancellationToken = default)
+    {
+        var result = _catalog.RelinkRoot(oldRoot, newRoot, cancellationToken);
+        if (result.Succeeded && _isAvailable)
+        {
+            RelinkIndexRows(_dbPath, result.FromRoot!, result.ToRoot!);
+            Interlocked.Increment(ref _generation);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Moves the index rows under <paramref name="from"/> to <paramref name="to"/>. A row it can't move
+    /// is only embedded again by the next index run, so a failure is logged, not raised.
+    /// </summary>
+    internal static int RelinkIndexRows(string? dbPath, string from, string to)
+    {
+        if (string.IsNullOrWhiteSpace(dbPath) || !File.Exists(dbPath))
+            return 0;
+
+        try
+        {
+            var connectionString = new SqliteConnectionStringBuilder
+            {
+                DataSource = dbPath,
+                Mode = SqliteOpenMode.ReadWrite,
+                Cache = SqliteCacheMode.Private,
+                DefaultTimeout = 5
+            }.ToString();
+            using var conn = SqliteConnectionPolicy.Open(connectionString);
+            using var tx = conn.BeginTransaction();
+            var moved = CatalogService.RelinkPathColumn(conn, tx, "semantic_assets", "source_path", from, to);
+            CatalogService.RelinkPathColumn(conn, tx, "semantic_roots", "root_path", from, to);
+            tx.Commit();
+            return moved;
+        }
+        catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Log.LogWarning(ex, "Could not move the search index rows under {Root}; the next index run embeds them again", from);
+            return 0;
+        }
+    }
+
     private static string? CreateDefaultPath()
     {
         var directory = AppStorage.TryGetAppDirectory();

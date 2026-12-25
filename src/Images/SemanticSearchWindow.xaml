@@ -109,6 +109,7 @@
 
                     <ListBox x:Name="RootsList"
                              Grid.Row="1"
+                             SelectionChanged="RootsList_SelectionChanged"
                              AutomationProperties.Name="{x:Static loc:Strings.SemanticSearchIndexedFolders}">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
@@ -126,6 +127,14 @@
                                 Click="UseSelectedRootButton_Click"
                                 AutomationProperties.Name="{x:Static loc:Strings.SemanticSearchUseSelectedAsFilter}">
                             <TextBlock Text="{x:Static loc:Strings.SemanticSearchUseSelectedAsFilter}" />
+                        </Button>
+                        <Button x:Name="LocateRootButton"
+                                Style="{StaticResource ChromeButton}"
+                                Margin="0,8,0,0"
+                                IsEnabled="False"
+                                Click="LocateRootButton_Click"
+                                AutomationProperties.Name="{x:Static loc:Strings.SemanticSearchLocateFolder}">
+                            <TextBlock Text="{x:Static loc:Strings.SemanticSearchLocateFolder}" />
                         </Button>
                         <Button x:Name="RemoveRootButton"
                                 Style="{StaticResource ChromeButton}"

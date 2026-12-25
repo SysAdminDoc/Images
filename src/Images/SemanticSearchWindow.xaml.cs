@@ -189,6 +189,38 @@ public partial class SemanticSearchWindow : Window
             _roots.Remove(root);
     }
 
+    private void RootsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        => LocateRootButton.IsEnabled = RootsList.IsEnabled && RootsList.SelectedItem is SemanticSearchRootRow { IsOnline: false };
+
+    private async void LocateRootButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (RootsList.SelectedItem is not SemanticSearchRootRow root)
+            return;
+
+        var dialog = new OpenFolderDialog { Title = Strings.SemanticSearchLocateFolderTitle };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        SetBusy(true);
+        CancelButton.IsEnabled = false;
+        SetStatus(Strings.SemanticSearchLocatingFolder, SearchStatus.Busy);
+        var result = await Task.Run(() => _semanticSearch.RelinkRoot(root.RootPath, dialog.FolderName));
+        if (_isClosed)
+            return;
+
+        SetBusy(false);
+        LoadRegisteredRoots();
+        SetStatus(
+            result.Outcome switch
+            {
+                CatalogRelinkOutcome.Relinked => Strings.Format(nameof(Strings.SemanticSearchRelinkedFormat), result.MovedCount, result.ToRoot),
+                CatalogRelinkOutcome.Mismatch => Strings.Format(nameof(Strings.SemanticSearchRelinkMismatchFormat), Path.GetFileName(result.MismatchPath)),
+                CatalogRelinkOutcome.Overlaps => Strings.SemanticSearchRelinkOverlaps,
+                _ => Strings.SemanticSearchRelinkFailed,
+            },
+            result.Succeeded ? SearchStatus.Ready : SearchStatus.Warning);
+    }
+
     private void ClearRootsButton_Click(object sender, RoutedEventArgs e)
     {
         foreach (var root in _roots.ToArray())
@@ -575,6 +607,7 @@ public partial class SemanticSearchWindow : Window
         IndexButton.IsEnabled = !busy;
         CancelButton.IsEnabled = busy;
         RootsList.IsEnabled = !busy;
+        LocateRootButton.IsEnabled = !busy && RootsList.SelectedItem is SemanticSearchRootRow { IsOnline: false };
         SearchButton.IsEnabled = !busy;
         ClearIndexButton.IsEnabled = !busy;
     }

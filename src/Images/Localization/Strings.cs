@@ -1444,6 +1444,13 @@ public static class Strings
     public static string MainCropStraightenValueFormat => Get(nameof(MainCropStraightenValueFormat));
     public static string MainCropStraightenReset => Get(nameof(MainCropStraightenReset));
     public static string AutomationMainWindowCropStraighten => Get(nameof(AutomationMainWindowCropStraighten));
+    public static string SemanticSearchLocateFolder => Get(nameof(SemanticSearchLocateFolder));
+    public static string SemanticSearchLocateFolderTitle => Get(nameof(SemanticSearchLocateFolderTitle));
+    public static string SemanticSearchLocatingFolder => Get(nameof(SemanticSearchLocatingFolder));
+    public static string SemanticSearchRelinkedFormat => Get(nameof(SemanticSearchRelinkedFormat));
+    public static string SemanticSearchRelinkMismatchFormat => Get(nameof(SemanticSearchRelinkMismatchFormat));
+    public static string SemanticSearchRelinkOverlaps => Get(nameof(SemanticSearchRelinkOverlaps));
+    public static string SemanticSearchRelinkFailed => Get(nameof(SemanticSearchRelinkFailed));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));
