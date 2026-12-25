@@ -21,8 +21,10 @@ Reviewed: 2026-12-24
 
 These files are tracked next to this provenance note and must be copied with any staged runtime:
 
-- `LICENSE.md`
-- `README.ijg`
+- `LICENSE.md`, SHA-256 `ba6bceebcba0fdd35488477c2cca8c4632ce82c74dbfbc87d886ce6fc4433579`
+- `README.ijg`, SHA-256 `357a81da5557c265bee5306722ca22836ce79b1e0a6486c58023873fa6ce7233`
+
+Both hashes are of the text with LF line endings, which is how git tracks it. The installer ships the two files with CRLF, so the script checks each against its hash and writes it with LF. Staging leaves the tracked copies unchanged, and a text that changed upstream stops the run.
 
 ## Release Staging
 

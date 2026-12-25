@@ -297,7 +297,7 @@ public sealed class EncoderBundleScriptTests
     private static Task<ProcessResult> RunScriptAsync(params string[] arguments)
         => RunPowerShellAsync(Path.Combine(ExportEncoderRuntimeTests.RepositoryRoot(), "scripts", "Prepare-EncoderBundle.ps1"), arguments);
 
-    private static async Task<ProcessResult> RunPowerShellAsync(string script, params string[] arguments)
+    internal static async Task<ProcessResult> RunPowerShellAsync(string script, params string[] arguments)
     {
         var start = new ProcessStartInfo
         {
@@ -324,5 +324,5 @@ public sealed class EncoderBundleScriptTests
         return new ProcessResult(process.ExitCode, await outputTask + await errorTask);
     }
 
-    private sealed record ProcessResult(int ExitCode, string Output);
+    internal sealed record ProcessResult(int ExitCode, string Output);
 }

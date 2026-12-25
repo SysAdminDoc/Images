@@ -14,6 +14,45 @@ public sealed class JpegTranRuntimeTests
         Assert.Equal(pinned, DefaultSha256(File.ReadAllText(Path.Combine(scripts, "Test-ReleaseDiagnostics.ps1"))));
     }
 
+    [Fact]
+    public async Task BundleScript_StagesTheLicenceTextsAsGitTracksThem_AndRefusesAChangedOne()
+    {
+        using var temp = TestDirectory.Create();
+        var root = ExportEncoderRuntimeTests.RepositoryRoot();
+        var tracked = Path.Combine(root, "src", "Images", "Codecs", "JpegTran");
+        var source = Directory.CreateDirectory(Path.Combine(temp.Path, "installer")).FullName;
+        var staged = Path.Combine(temp.Path, "JpegTran");
+        var exe = temp.WriteFile(Path.Combine("installer", "jpegtran.exe"), "pinned test jpegtran");
+        var dll = temp.WriteFile(Path.Combine("installer", "jpeg62.dll"), "pinned test jpeg62");
+        // The installer ships both texts with CRLF line endings.
+        foreach (var name in new[] { "LICENSE.md", "README.ijg" })
+            File.WriteAllBytes(Path.Combine(source, name), WithLineEndings(File.ReadAllBytes(Path.Combine(tracked, name)), "\r\n"));
+        string[] arguments =
+        [
+            "-Source", source, "-Destination", staged, "-Force",
+            "-ExpectedJpegTranSha256", ExportEncoderRuntimeTests.Sha256Of(exe),
+            "-ExpectedJpeg62Sha256", ExportEncoderRuntimeTests.Sha256Of(dll),
+        ];
+        var script = Path.Combine(root, "scripts", "Prepare-JpegTranBundle.ps1");
+
+        var result = await EncoderBundleScriptTests.RunPowerShellAsync(script, arguments);
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        foreach (var name in new[] { "LICENSE.md", "README.ijg" })
+            Assert.Equal(WithLineEndings(File.ReadAllBytes(Path.Combine(tracked, name)), "\n"), File.ReadAllBytes(Path.Combine(staged, name)));
+
+        File.AppendAllText(Path.Combine(source, "LICENSE.md"), "One more clause.\r\n");
+        var changed = await EncoderBundleScriptTests.RunPowerShellAsync(script, arguments);
+
+        Assert.NotEqual(0, changed.ExitCode);
+        Assert.Contains("LICENSE.md SHA-256 mismatch", changed.Output, StringComparison.Ordinal);
+    }
+
+    // The tracked copies are LF in git; a checkout may hold them either way.
+    private static byte[] WithLineEndings(byte[] text, string ending)
+        => System.Text.Encoding.Latin1.GetBytes(
+            System.Text.Encoding.Latin1.GetString(text).Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", ending, StringComparison.Ordinal));
+
     private static string DefaultSha256(string script)
         => System.Text.RegularExpressions.Regex.Match(script, @"\$ExpectedJpegTranSha256 = ""([0-9a-f]{64})""").Groups[1].Value;
 

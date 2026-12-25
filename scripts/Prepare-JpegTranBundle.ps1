@@ -6,6 +6,9 @@ param(
     [string] $ArtifactSha256 = "840e57bcadd672694fdd7e5c1dee92b46a388a5c07d86cdd7189353ed1f4d702",
     [string] $ExpectedJpegTranSha256 = "2e096e7606b0d66f5ca520e20e136d778f747e17bcdddedf6518ac44a59d2eca",
     [string] $ExpectedJpeg62Sha256 = "4babc77702147038a39d0538581aa1b86052a938e6c05e1308750feae3fc9b37",
+    # The two licence texts, hashed with LF line endings, the way git tracks them.
+    [string] $ExpectedLicenseSha256 = "ba6bceebcba0fdd35488477c2cca8c4632ce82c74dbfbc87d886ce6fc4433579",
+    [string] $ExpectedReadmeIjgSha256 = "357a81da5557c265bee5306722ca22836ce79b1e0a6486c58023873fa6ce7233",
     [switch] $Force
 )
 
@@ -120,6 +123,40 @@ function Find-RequiredFile {
     return $match.FullName
 }
 
+# Copies a licence text with LF line endings after checking it against its pin. The installer
+# ships these files with CRLF, and a byte-for-byte copy would leave the tracked copy looking
+# modified after every staging run.
+function Copy-LicenceText {
+    param(
+        [Parameter(Mandatory = $true)] [string] $Path,
+        [Parameter(Mandatory = $true)] [string] $Destination,
+        [Parameter(Mandatory = $true)] [string] $Expected,
+        [Parameter(Mandatory = $true)] [string] $Label
+    )
+
+    if ($Expected -notmatch '^[A-Fa-f0-9]{64}$') {
+        throw "$Label expected SHA-256 is not a 64-character hex digest."
+    }
+
+    # Latin-1 maps every byte to one character and back, so only the line endings change.
+    $latin1 = [System.Text.Encoding]::GetEncoding(28591)
+    $text = $latin1.GetString([System.IO.File]::ReadAllBytes($Path)).Replace("`r`n", "`n")
+    $bytes = $latin1.GetBytes($text)
+    $sha256 = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $actual = -join ($sha256.ComputeHash($bytes) | ForEach-Object { $_.ToString("x2") })
+    } finally {
+        $sha256.Dispose()
+    }
+
+    $expectedLower = $Expected.ToLowerInvariant()
+    if ($actual -ne $expectedLower) {
+        throw "$Label SHA-256 mismatch (hashed with LF line endings). Expected $expectedLower, got $actual."
+    }
+
+    [System.IO.File]::WriteAllBytes($Destination, $bytes)
+}
+
 $sourceRoot = Resolve-JpegTranSourceRoot
 $jpegTran = Find-RequiredFile -Root $sourceRoot -Name "jpegtran.exe"
 $jpeg62 = Find-RequiredFile -Root $sourceRoot -Name "jpeg62.dll"
@@ -140,8 +177,8 @@ if (((Test-Path -LiteralPath $runtimeDestination) -or (Test-Path -LiteralPath $j
 
 Copy-Item -LiteralPath $jpegTran -Destination $runtimeDestination -Force
 Copy-Item -LiteralPath $jpeg62 -Destination $jpeg62Destination -Force
-Copy-Item -LiteralPath $license -Destination (Join-Path $destinationFull "LICENSE.md") -Force
-Copy-Item -LiteralPath $readmeIjg -Destination (Join-Path $destinationFull "README.ijg") -Force
+Copy-LicenceText -Path $license -Destination (Join-Path $destinationFull "LICENSE.md") -Expected $ExpectedLicenseSha256 -Label "LICENSE.md"
+Copy-LicenceText -Path $readmeIjg -Destination (Join-Path $destinationFull "README.ijg") -Expected $ExpectedReadmeIjgSha256 -Label "README.ijg"
 
 Assert-Sha256 -Path $runtimeDestination -Expected $ExpectedJpegTranSha256 -Label "staged jpegtran.exe" | Out-Null
 Assert-Sha256 -Path $jpeg62Destination -Expected $ExpectedJpeg62Sha256 -Label "staged jpeg62.dll" | Out-Null
