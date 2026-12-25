@@ -890,7 +890,5 @@ public static class TileService
     /// OpenColorIO view, named with its display and cube size, or with the curve's operator.
     /// </summary>
     internal static string ToneMapKeyFor(string extension)
-        => ToneMapService.UsesViewTransform(extension) && ToneMapService.ViewTransform is { } view
-            ? $"view:{view.Display}|{view.View}|{view.Size}"
-            : $"curve:{ImageLoader.HdrToneMapOperator}";
+        => ToneMapService.KeyFor(extension, ImageLoader.HdrToneMap);
 }

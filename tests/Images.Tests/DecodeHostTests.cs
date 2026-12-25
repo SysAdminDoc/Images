@@ -320,7 +320,7 @@ public sealed class DecodeHostTests
         return path;
     }
 
-    private static string HostPath()
+    internal static string HostPath()
     {
         var configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent?.Name ?? "Release";
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

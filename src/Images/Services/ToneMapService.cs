@@ -29,6 +29,20 @@ public enum OcioDisplay
     DisplayP3
 }
 
+/// <summary>Which mapping an EXR, Radiance HDR or PFM picture gets: the curve, or the staged OpenColorIO view for one screen.</summary>
+public enum ToneMapView : byte
+{
+    Curve = 0,
+    Srgb = 1,
+    DisplayP3 = 2
+}
+
+/// <summary>
+/// How an HDR picture is brought to the screen. The viewer works it out from its settings and its
+/// monitor, and it goes along with a read so the decode host maps the picture the same way.
+/// </summary>
+public readonly record struct ToneMapChoice(ToneMapOperator Operator, ToneMapView View);
+
 /// <summary>
 /// Maps scene-linear/high-bit-depth pixels into the SDR range before BGRA8 quantization.
 /// The Magick.NET HDRI build is required so samples above <see cref="Quantum.Max"/> survive decode.
@@ -84,6 +98,30 @@ public static class ToneMapService
         OcioDisplay.Srgb => false,
         _ => display.AdvancedColorKnown && !display.AdvancedColorEnabled && display.IsDisplayP3Profile,
     };
+
+    /// <summary>The mapping the settings and the monitor ask for right now.</summary>
+    public static ToneMapView CurrentView
+        => !ViewTransformEnabled ? ToneMapView.Curve
+            : UsesDisplayP3(DisplayColorService.Current) ? ToneMapView.DisplayP3
+            : ToneMapView.Srgb;
+
+    // A bundle without a Display P3 view gives its sRGB one, as ViewTransform does.
+    private static OcioViewTransform? ViewFor(ToneMapView view) => view switch
+    {
+        ToneMapView.Curve => null,
+        _ when _viewOverridden => _viewOverride,
+        ToneMapView.DisplayP3 => BundledP3View.Value ?? BundledView.Value,
+        _ => BundledView.Value,
+    };
+
+    /// <summary>
+    /// Names how <paramref name="choice"/> maps a picture of this type, for cache keys: the view
+    /// with its display and table size, or the curve's operator.
+    /// </summary>
+    internal static string KeyFor(string extension, ToneMapChoice choice)
+        => IsSceneLinearExtension(extension) && ViewFor(choice.View) is { } view
+            ? $"view:{view.Display}|{view.View}|{view.Size}"
+            : $"curve:{choice.Operator}";
 
     public static OcioDisplay ParseDisplay(string? value)
         => Enum.TryParse<OcioDisplay>(value, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed)
@@ -165,6 +203,18 @@ public static class ToneMapService
         IMagickImage<float> image,
         string extension,
         ToneMapOperator toneMapOperator = ToneMapOperator.Reinhard)
+        => ApplyIfNeeded(image, extension, new ToneMapChoice(toneMapOperator, CurrentView));
+
+    /// <summary>
+    /// Maps an HDR-class picture the way <paramref name="choice"/> says. <paramref name="shrink"/>,
+    /// when given, runs after the whole picture has been measured and before the per-pixel work, so
+    /// a thumbnail gets the full picture's curve without mapping every one of its pixels.
+    /// </summary>
+    public static bool ApplyIfNeeded(
+        IMagickImage<float> image,
+        string extension,
+        ToneMapChoice choice,
+        Action<IMagickImage<float>>? shrink = null)
     {
         if (!IsHdrClass(image, extension))
             return false;
@@ -173,8 +223,9 @@ public static class ToneMapService
         var chromaticities = NormalizeExtension(extension).Equals(".exr", StringComparison.OrdinalIgnoreCase)
             ? SceneChromaticities.FromImage(image)
             : null;
-        if (ViewTransformEnabled && IsSceneLinearExtension(extension) && ViewTransform is { } view)
+        if (IsSceneLinearExtension(extension) && ViewFor(choice.View) is { } view)
         {
+            shrink?.Invoke(image);
             ApplyView(image, view, view.MatrixFor(chromaticities));
             if (view.OutputIsDisplayP3)
             {
@@ -199,7 +250,8 @@ public static class ToneMapService
 
         var statistics = image.Statistics(Channels.RGB).Composite();
         var whitePoint = Math.Max(1d, statistics.Maximum / Quantum.Max);
-        image.Fx(BuildExpression(toneMapOperator, whitePoint), Channels.RGB);
+        shrink?.Invoke(image);
+        image.Fx(BuildExpression(choice.Operator, whitePoint), Channels.RGB);
         image.Depth = 8;
         image.ColorSpace = ColorSpace.sRGB;
         return true;

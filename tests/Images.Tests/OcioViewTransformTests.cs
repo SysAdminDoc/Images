@@ -273,6 +273,97 @@ public sealed class OcioViewTransformTests : IDisposable
         Assert.Equal(plainFirst, plainAgain);
     }
 
+    // The view setting used to stay behind in the viewer, so the decode host drew the curve while
+    // the viewer said "view", and a gallery tile of an EXR wasn't tone mapped at all.
+    [Fact]
+    public void TheDecodeHost_MapsAnExrAndItsThumbnailTheWayTheViewerAsks()
+    {
+        using var temp = TestDirectory.Create();
+        var path = WriteSceneLinearExr(Path.Combine(temp.Path, "blocks.exr"), Blocks());
+        using var pool = new DecodeHostPool(DecodeHostTests.HostPath(), deadline: DecodeHostPool.ViewDeadline);
+        var choices = new List<ToneMapChoice>
+        {
+            new(ToneMapOperator.Reinhard, ToneMapView.Curve),
+            new(ToneMapOperator.Hable, ToneMapView.Curve),
+        };
+        // The child reads the view staged beside it, so that part needs scripts\Prepare-OcioLuts.ps1 to have run.
+        if (ViewIsStagedIn(AppContext.BaseDirectory) && ViewIsStagedIn(pool.HostDirectory))
+            choices.Add(new ToneMapChoice(ToneMapOperator.Reinhard, ToneMapView.Srgb));
+
+        var tiles = new List<string>();
+        foreach (var choice in choices)
+        {
+            var request = new ViewDecodeRequest(ViewDecodeMode.Still, ".exr")
+            {
+                Path = path,
+                ToneMapOperator = choice.Operator,
+                ToneMapView = choice.View,
+            };
+            var viewer = ViewDecoder.Decode(request).Frames[0];
+            Assert.Equal(viewer.Bgra, pool.DecodeView(request).Frames[0].Bgra);
+
+            var tile = pool.Decode(path, BlockEdge, toneMap: choice);
+            Assert.Equal((BlockEdge, BlockEdge), (tile.Width, tile.Height));
+            foreach (var (x, y) in BlockCentres)
+            {
+                for (var channel = 0; channel < 3; channel++)
+                {
+                    var full = viewer.Bgra[(y * viewer.Width + x) * 4 + channel];
+                    var small = tile.Bgra[(y / 2 * tile.Width + x / 2) * 4 + channel];
+                    Assert.InRange(small - full, -2, 2);
+                }
+            }
+            tiles.Add(Convert.ToHexString(tile.Bgra));
+        }
+
+        Assert.Equal(choices.Count, tiles.Distinct().Count());
+    }
+
+    [Fact]
+    public void ABatchCopyOfAnExr_IsMappedLikeTheViewer_ByTheCurveOrTheView()
+    {
+        using var temp = TestDirectory.Create();
+        var path = WriteSceneLinearExr(Path.Combine(temp.Path, "blocks.exr"), Blocks());
+        var preset = new BatchProcessorPreset("To JPEG", ".jpg", 95, 0, 0);
+
+        byte[] Copy(string folder)
+        {
+            var output = Directory.CreateDirectory(Path.Combine(temp.Path, folder)).FullName;
+            var item = Assert.Single(new BatchProcessorService().Run([path], preset, output, dryRun: false).Items);
+            Assert.True(item.Success, item.Error);
+            using var written = new MagickImage(item.FinalPath);
+            Assert.Equal((uint)(BlockEdge * 2), written.Width);
+            return written.GetPixels().ToByteArray(PixelMapping.RGB)!;
+        }
+
+        ImageLoader.HdrToneMapOperator = ToneMapOperator.Hable;
+        var viewer = ViewDecoder.Decode(new ViewDecodeRequest(ViewDecodeMode.Still, ".exr")
+        {
+            Path = path,
+            ToneMapOperator = ToneMapOperator.Hable,
+        }).Frames[0];
+        var curved = Copy("curve");
+        foreach (var (x, y) in BlockCentres)
+        {
+            var at = y * viewer.Width + x;
+            Assert.InRange(curved[at * 3] - viewer.Bgra[at * 4 + 2], -3, 3);
+            Assert.InRange(curved[at * 3 + 1] - viewer.Bgra[at * 4 + 1], -3, 3);
+            Assert.InRange(curved[at * 3 + 2] - viewer.Bgra[at * 4], -3, 3);
+        }
+
+        // The view in these tests paints every pixel (0.2, 0.6, 1).
+        ToneMapService.ViewTransformEnabled = true;
+        ToneMapService.OverrideViewTransformForTests(FlatView());
+        var viewed = Copy("view");
+        foreach (var (x, y) in BlockCentres)
+        {
+            var at = (y * viewer.Width + x) * 3;
+            Assert.InRange(viewed[at] - 51, -3, 3);
+            Assert.InRange(viewed[at + 1] - 153, -3, 3);
+            Assert.InRange(viewed[at + 2] - 255, -3, 3);
+        }
+    }
+
     [Fact]
     public void TheHdrNote_FollowsTheDecodersFlag_NotItsWords_UnderThePseudoLocale()
     {
@@ -526,6 +617,33 @@ public sealed class OcioViewTransformTests : IDisposable
         }
         return new Picture(width, rows, rgb);
     }
+
+    private const int BlockEdge = 32;
+    private static readonly (int X, int Y)[] BlockCentres = [(16, 16), (48, 16), (16, 48), (48, 48)];
+
+    // Four flat squares, from deep shadow to a light forty times past white. A thumbnail at half
+    // size averages each square into itself, so it compares with the full picture pixel for pixel.
+    private static Picture Blocks()
+    {
+        const int size = BlockEdge * 2;
+        (float R, float G, float B)[] squares = [(0.02f, 0.03f, 0.05f), (0.5f, 0.4f, 0.3f), (2f, 1.5f, 1f), (30f, 20f, 40f)];
+        var rgb = new float[size * size * 3];
+        for (var y = 0; y < size; y++)
+        {
+            for (var x = 0; x < size; x++)
+            {
+                var (r, g, b) = squares[(y / BlockEdge * 2) + (x / BlockEdge)];
+                var i = (y * size + x) * 3;
+                rgb[i] = r;
+                rgb[i + 1] = g;
+                rgb[i + 2] = b;
+            }
+        }
+        return new Picture(size, size, rgb);
+    }
+
+    private static bool ViewIsStagedIn(string folder)
+        => File.Exists(Path.Combine(folder, OcioViewTransform.BundleFolder, OcioViewTransform.ManifestFileName));
 
     // 36 hues by 8 saturations by 4 exposures: the colours a photograph or a render holds.
     private static Picture Colours()

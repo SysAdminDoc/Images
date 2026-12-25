@@ -316,7 +316,32 @@ public sealed class ThumbnailCache
         if (frames.Count == 0)
             throw new InvalidOperationException("No thumbnail frame was decoded.");
 
-        return (MagickImage)frames[0].Clone();
+        var image = (MagickImage)frames[0].Clone();
+        try
+        {
+            ToneMapSceneLinear(image, sourcePath, thumbSize, ImageLoader.HdrToneMap);
+            return image;
+        }
+        catch
+        {
+            image.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Maps the thumbnail of an EXR, Radiance HDR or PFM picture the way the viewer maps the picture
+    /// itself, here and in the decode host. The curve is measured on the whole picture and applied to
+    /// the small one, which is averaged down so no resampling filter rings around a bright light.
+    /// </summary>
+    internal static void ToneMapSceneLinear(MagickImage image, string sourcePath, int maxEdge, ToneMapChoice toneMap)
+    {
+        var extension = Path.GetExtension(sourcePath);
+        if (!ToneMapService.IsSceneLinearExtension(extension))
+            return;
+
+        var size = new MagickGeometry((uint)Math.Max(1, maxEdge), (uint)Math.Max(1, maxEdge)) { Greater = true };
+        ToneMapService.ApplyIfNeeded(image, extension, toneMap, small => small.Scale(size));
     }
 
     /// <summary>
@@ -372,7 +397,7 @@ public sealed class ThumbnailCache
         DecodedPixels decoded;
         try
         {
-            decoded = WholeSlideService.TryReadThumbnail(hostPool, sourcePath, thumbSize) ?? hostPool.Decode(sourcePath, thumbSize);
+            decoded = WholeSlideService.TryReadThumbnail(hostPool, sourcePath, thumbSize) ?? hostPool.Decode(sourcePath, thumbSize, toneMap: ImageLoader.HdrToneMap);
         }
         catch (DecodeHostException) when (WholeSlideService.TryReadTiledTiffThumbnail(hostPool, sourcePath, thumbSize) is { } tiled)
         {
@@ -835,8 +860,11 @@ public sealed class ThumbnailCache
     {
         // Up to 0.2.32 a turned photo was cached the way it's stored, and up to 0.2.33 transparency
         // was stored lossy, so older entries don't count. A picture without edits keeps the key it had.
+        // An EXR, Radiance HDR or PFM thumbnail is tone mapped, so it belongs to the mapping that made it.
+        var extension = Path.GetExtension(sourcePath);
         var raw = sourcePath.ToLowerInvariant() + "|" + mtimeTicks + "|" + sizeBytes + "|upright|exact-alpha"
-            + (editToken.Length == 0 ? "" : "|edits:" + editToken);
+            + (editToken.Length == 0 ? "" : "|edits:" + editToken)
+            + (ToneMapService.IsSceneLinearExtension(extension) ? "|tonemap:" + ToneMapService.KeyFor(extension, ImageLoader.HdrToneMap) : "");
         var bytes = Encoding.UTF8.GetBytes(raw);
         var hash = SHA1.HashData(bytes);
         return Convert.ToHexString(hash).ToLowerInvariant();

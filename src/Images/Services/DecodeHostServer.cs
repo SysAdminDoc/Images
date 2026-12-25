@@ -93,7 +93,9 @@ public static class DecodeHostServer
         if (frames.Count == 0)
             throw new InvalidOperationException("No frame was decoded.");
 
-        return Shrink((MagickImage)frames[0], request.MaxSize);
+        var frame = (MagickImage)frames[0];
+        ThumbnailCache.ToneMapSceneLinear(frame, request.Path, request.MaxSize, request.ToneMap);
+        return Shrink(frame, request.MaxSize);
     }
 
     private static (int Width, int Height, byte[] Pixels) Shrink(MagickImage image, int maxSize)
@@ -209,6 +211,9 @@ internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame)
     /// <summary>The viewer read a <see cref="DecodeHostRequestKind.View"/> request carries.</summary>
     public ViewDecodeRequest? View { get; init; }
 
+    /// <summary>How a <see cref="DecodeHostRequestKind.Decode"/> request maps an EXR, Radiance HDR or PFM picture.</summary>
+    public ToneMapChoice ToneMap { get; init; }
+
     public static DecodeHostRequest ForSlideInfo(string path) => new(path, 1, 0) { Kind = DecodeHostRequestKind.SlideInfo };
 
     public static DecodeHostRequest ForSlideRegion(string path, SlideRegion region, byte[]? profile = null)
@@ -222,11 +227,12 @@ internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame)
 }
 
 /// <summary>
-/// What crosses the pipe. A request is the path, the longest edge, the frame and its kind; a slide
-/// region adds its rectangle and output size, an associated image its name, and both then carry a
-/// target colour profile as its length (0 for none) and its bytes. A view request adds its read, the
-/// extension, whether it's colour managed, the tone map operator, the display's label and profile,
-/// and the file's bytes (length 0 for a read by path). A reply starts with a byte: 0 and then width,
+/// What crosses the pipe. A request is the path, the longest edge, the frame and its kind; a
+/// thumbnail decode adds its tone map operator and view, a slide region adds its rectangle and
+/// output size, an associated image its name, and both of those then carry a target colour profile
+/// as its length (0 for none) and its bytes. A view request adds its read, the extension, whether
+/// it's colour managed, the tone map operator and view, the display's label and profile, and the
+/// file's bytes (length 0 for a read by path). A reply starts with a byte: 0 and then width,
 /// height and the BGRA bytes; 1 and then the error's type and message; 2 and a slide's description;
 /// or 3 and a view read's frames with what it found out about the picture.
 /// </summary>
@@ -249,7 +255,12 @@ internal static class DecodeHostProtocol
         writer.Write(request.MaxSize);
         writer.Write(request.Frame);
         writer.Write((byte)request.Kind);
-        if (request.Kind == DecodeHostRequestKind.SlideRegion)
+        if (request.Kind == DecodeHostRequestKind.Decode)
+        {
+            writer.Write((int)request.ToneMap.Operator);
+            writer.Write((byte)request.ToneMap.View);
+        }
+        else if (request.Kind == DecodeHostRequestKind.SlideRegion)
         {
             var region = request.Region ?? throw new ArgumentException("A slide request needs a region.", nameof(request));
             writer.Write(region.X);
@@ -272,6 +283,7 @@ internal static class DecodeHostProtocol
             writer.Write(view.Extension);
             writer.Write(view.ColorManaged);
             writer.Write((int)view.ToneMapOperator);
+            writer.Write((byte)view.ToneMapView);
             writer.Write(view.DestinationLabel);
             WriteProfile(writer, view.MonitorProfile);
             if (view.Bytes is { Length: > MaxViewBytes })
@@ -318,7 +330,13 @@ internal static class DecodeHostProtocol
         SlideRegion? region = null;
         string? name = null;
         byte[]? profile = null;
-        if (kind == DecodeHostRequestKind.SlideRegion)
+        ToneMapChoice toneMapChoice = default;
+        if (kind == DecodeHostRequestKind.Decode)
+        {
+            var toneMapOperator = (ToneMapOperator)reader.ReadInt32();
+            toneMapChoice = new ToneMapChoice(toneMapOperator, (ToneMapView)reader.ReadByte());
+        }
+        else if (kind == DecodeHostRequestKind.SlideRegion)
         {
             region = new SlideRegion(reader.ReadInt64(), reader.ReadInt64(), reader.ReadInt64(), reader.ReadInt64(), reader.ReadInt32(), reader.ReadInt32());
             profile = ReadProfile(reader);
@@ -336,6 +354,7 @@ internal static class DecodeHostProtocol
             var extension = reader.ReadString();
             var colorManaged = reader.ReadBoolean();
             var toneMap = (ToneMapOperator)reader.ReadInt32();
+            var toneMapView = (ToneMapView)reader.ReadByte();
             var label = reader.ReadString();
             var monitorProfile = ReadProfile(reader);
             var length = reader.ReadInt32();
@@ -352,12 +371,21 @@ internal static class DecodeHostProtocol
                 MaxEdge = maxSize,
                 ColorManaged = colorManaged,
                 ToneMapOperator = toneMap,
+                ToneMapView = toneMapView,
                 MonitorProfile = monitorProfile,
                 DestinationLabel = label,
             };
         }
 
-        return new DecodeHostRequest(path, maxSize, frame) { Kind = kind, Region = region, Name = name, Profile = profile, View = view };
+        return new DecodeHostRequest(path, maxSize, frame)
+        {
+            Kind = kind,
+            Region = region,
+            Name = name,
+            Profile = profile,
+            View = view,
+            ToneMap = toneMapChoice,
+        };
     }
 
     public static void WritePixels(BinaryWriter writer, int width, int height, byte[] pixels)

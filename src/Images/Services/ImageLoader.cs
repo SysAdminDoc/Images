@@ -95,6 +95,9 @@ public static class ImageLoader
         set => _toneMapOperator = value;
     }
 
+    /// <summary>The viewer's mapping for HDR pictures: its operator, and the view when that setting is on.</summary>
+    internal static ToneMapChoice HdrToneMap => new(HdrToneMapOperator, ToneMapService.CurrentView);
+
     public static LoadResult Load(
         string path,
         int pageIndex = 0,
@@ -1049,7 +1052,12 @@ public static class ImageLoader
     /// <summary>A view read with the viewer's tone map operator and, when colour managed, its display.</summary>
     private static ViewDecodeRequest ViewRequest(ViewDecodeMode mode, string extension, bool colorManaged = false)
     {
-        var request = new ViewDecodeRequest(mode, extension) { ColorManaged = colorManaged, ToneMapOperator = HdrToneMapOperator };
+        var request = new ViewDecodeRequest(mode, extension)
+        {
+            ColorManaged = colorManaged,
+            ToneMapOperator = HdrToneMapOperator,
+            ToneMapView = ToneMapService.CurrentView,
+        };
         if (!colorManaged)
             return request;
 

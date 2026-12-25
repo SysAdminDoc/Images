@@ -138,6 +138,7 @@ What the viewer does with colour today, the OpenColorIO view prototype for scene
 - **Speed** (min of 3 runs, CPU at 100% and about 1 GB free from other sessions, 14 logical CPUs): parsing the 97-point cube as text, once per session on the first EXR, 374 ms; mapping a 12 MP picture, 209 ms through the view against 3,035 ms through the Reinhard curve. Packed, the 129-point view loads in 16 ms, hash check included (best of 5 on 4 cores at below-normal priority, 2026-12-24; `OcioViewTransformTests.StagedView_IsAPackedTableThatLoadsInUnder50Milliseconds`).
 - **Status bar:** with the setting on, the decoder text says which transform ran, `<decoder> · ACES 2.0 - SDR 100 nits (Rec.709) view (OpenColorIO) tonemapped to SDR` or `<decoder> · <operator> tonemapped to SDR`, and a chip beside it in the Details panel says "Color managed" (green, from the theme's success brushes) or "Not color managed" (yellow, the warning brushes) when the curve ran instead: no bundle, or a file that isn't EXR, HDR or PFM, such as a 16-bit TIFF or a camera raw. Each chip has a tooltip saying why. The chip and the HDR desktop note read `LoadResult.ToneMapping` (none, curve or view), set by the decoder, so neither depends on the status text's words in any language (`OcioViewTransformTests.TheHdrNote_FollowsTheDecodersFlag_NotItsWords_UnderThePseudoLocale`). With the setting off, no chip shows.
 - **Tile pyramids:** a picture too large to open whole is cut into a cached tile pyramid, and its `pyramid.json` records how it was tone-mapped (`TilePyramidInfo.ToneMapKey`: the curve's operator, or the view's display, name and cube size). Opening it again after the operator, the view setting or the OpenColorIO display changed builds it again; with the same settings the cache serves, and a source that needed no mapping, such as an 8-bit TIFF, is reused under any setting.
+- **Outside the viewer's own process:** the viewer's choice (the operator, and the sRGB or Display P3 view when the setting is on) goes along with every read as a `ToneMapChoice`, so the decode host maps a picture the way the viewer would have. Gallery and filmstrip thumbnails of EXR, HDR and PFM files get the same mapping. The curve's white point is measured on the whole picture, the picture is averaged down to the tile, and the small one is mapped, which costs a fraction of mapping every pixel and keeps a resampling filter from ringing around a bright light. The thumbnail's cache key carries the mapping, so a changed setting makes new tiles the next time the folder loads. A batch copy of one of these files to JPEG, PNG or another display format is mapped before the preset's steps run. A preset that writes EXR, HDR or PFM keeps the values as they are.
 
 ### Soft-proof plan
 
@@ -151,10 +152,9 @@ This SDR view comes first: it is useful on every desktop and needs no swap chain
 
 Each is proposed as a roadmap item:
 
-1. **The view outside the viewer:** gallery thumbnails and batch export don't tone-map scene-linear files at all, so they get neither the curve nor the view.
-2. **Soft proof,** as planned above.
-3. **HDR views on an HDR output,** after V100-06.
-4. **A shipping decision:** bundle the two baked views in the installer (25.8 MB packed) or offer them as an opt-in download, like the OpenSlide Lab Pack.
+1. **Soft proof,** as planned above.
+2. **HDR views on an HDR output,** after V100-06.
+3. **A shipping decision:** bundle the two baked views in the installer (25.8 MB packed) or offer them as an opt-in download, like the OpenSlide Lab Pack.
 
 ## Adding a new optional decoder
 

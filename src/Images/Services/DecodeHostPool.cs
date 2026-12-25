@@ -142,14 +142,14 @@ public sealed class DecodeHostPool : IDisposable
     /// or <see cref="UnauthorizedAccessException"/>, a picture it can't decode, or a child that
     /// stops, throws <see cref="DecodeHostException"/>.
     /// </summary>
-    public DecodedPixels Decode(string path, int maxEdge, int frame = 0, CancellationToken cancellationToken = default)
+    public DecodedPixels Decode(string path, int maxEdge, int frame = 0, CancellationToken cancellationToken = default, ToneMapChoice toneMap = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxEdge, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maxEdge, MaxEdge);
         ArgumentOutOfRangeException.ThrowIfNegative(frame);
 
-        return Send(new DecodeHostRequest(Path.GetFullPath(path), maxEdge, frame), cancellationToken).Pixels
+        return Send(new DecodeHostRequest(Path.GetFullPath(path), maxEdge, frame) { ToneMap = toneMap }, cancellationToken).Pixels
             ?? throw new DecodeHostException("The decoder sent no pixels.");
     }
 

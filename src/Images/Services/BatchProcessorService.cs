@@ -270,6 +270,7 @@ public sealed class BatchProcessorService
 
         using var image = MagickSafeReader.Read(info.FullName);
         CodecMetadata.Restore(info.FullName, [image]);
+        ToneMapForOutput(image, info.FullName, preset);
         var originalWidth = image.Width;
         var originalHeight = image.Height;
         var messages = new List<string>();
@@ -351,6 +352,7 @@ public sealed class BatchProcessorService
             try
             {
                 CodecMetadata.Restore(sourcePath, [image]);
+                ToneMapForOutput(image, sourcePath, preset);
                 var scriptName = ApplyPipelineOperations(ref image, sourcePath, preset, messages, cancellationToken, scripts);
                 if (scriptName is not null)
                 {
@@ -381,6 +383,20 @@ public sealed class BatchProcessorService
         {
             Log.LogWarning(ex, "Batch operation chain failed for {Path}", sourcePath);
             return new MacroRunItemResult(sourcePath, currentPath, messages, ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// An EXR, Radiance HDR or PFM picture bound for a display format gets the mapping the viewer
+    /// shows it with. Written back to one of those three, it keeps its light as it is.
+    /// </summary>
+    private static void ToneMapForOutput(MagickImage image, string sourcePath, BatchProcessorPreset preset)
+    {
+        var extension = Path.GetExtension(sourcePath);
+        if (ToneMapService.IsSceneLinearExtension(extension) &&
+            !ToneMapService.IsSceneLinearExtension(ExportRequestFromPreset(preset).Extension))
+        {
+            ToneMapService.ApplyIfNeeded(image, extension, ImageLoader.HdrToneMap);
         }
     }
 

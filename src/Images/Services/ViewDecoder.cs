@@ -34,7 +34,7 @@ internal enum ViewDecodeMode : byte
 
 /// <summary>
 /// One read for the viewer: a file by path or its bytes, and what the decode needs to know that
-/// only the viewer does (the tone map operator and, when colour managed, the display's target).
+/// only the viewer does (the tone map operator and view and, when colour managed, the display's target).
 /// </summary>
 internal sealed record ViewDecodeRequest(ViewDecodeMode Mode, string Extension)
 {
@@ -49,6 +49,11 @@ internal sealed record ViewDecodeRequest(ViewDecodeMode Mode, string Extension)
     public bool ColorManaged { get; init; }
 
     public ToneMapOperator ToneMapOperator { get; init; }
+
+    /// <summary>The curve, or the OpenColorIO view the viewer's setting and monitor picked.</summary>
+    public ToneMapView ToneMapView { get; init; }
+
+    public ToneMapChoice ToneMap => new(ToneMapOperator, ToneMapView);
 
     /// <summary>The legacy monitor profile pictures are converted to, or null for sRGB.</summary>
     public byte[]? MonitorProfile { get; init; }
@@ -148,7 +153,7 @@ internal static class ViewDecoder
         using var image = request.Bytes is { } bytes
             ? MagickSafeReader.Read(bytes, request.Extension)
             : MagickSafeReader.Read(RequirePath(request));
-        var toneMapped = ToneMapService.ApplyIfNeeded(image, request.Extension, request.ToneMapOperator);
+        var toneMapped = ToneMapService.ApplyIfNeeded(image, request.Extension, request.ToneMap);
         if (request.Mode == ViewDecodeMode.ToneMappedStill && !toneMapped)
             return ViewDecodeResult.None;
 
@@ -176,7 +181,7 @@ internal static class ViewDecoder
             return ViewDecodeResult.None;
 
         using var frame = collection[0].Clone();
-        var toneMapped = ToneMapService.ApplyIfNeeded(frame, request.Extension, request.ToneMapOperator);
+        var toneMapped = ToneMapService.ApplyIfNeeded(frame, request.Extension, request.ToneMap);
         var target = ColorTarget(frame, request);
         return new ViewDecodeResult([ToFrame(frame)])
         {
@@ -310,7 +315,7 @@ internal static class ViewDecoder
         using var image = MagickSafeReader.Read(RequirePath(request));
         var edge = (uint)Math.Clamp(request.MaxEdge, 1, MagickSecurityPolicy.RenderDimensionLimitPixels);
         image.Resize(new MagickGeometry(edge, edge) { Greater = true });
-        var toneMapped = ToneMapService.ApplyIfNeeded(image, request.Extension, request.ToneMapOperator);
+        var toneMapped = ToneMapService.ApplyIfNeeded(image, request.Extension, request.ToneMap);
         return new ViewDecodeResult([ToFrame(image)]) { ToneMapped = toneMapped };
     }
 
