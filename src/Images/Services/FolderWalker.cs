@@ -35,13 +35,16 @@ public static class FolderWalker
             }
 
             foreach (var file in files)
-                yield return file;
+            {
+                if (!IsLeftover(file))
+                    yield return file;
+            }
 
             try
             {
                 foreach (var child in new DirectoryInfo(folder).EnumerateDirectories())
                 {
-                    if (!IsLink(child))
+                    if (!IsLink(child) && !IsSystemFolder(child.Name))
                         pending.Push(child.FullName);
                 }
             }
@@ -58,4 +61,17 @@ public static class FolderWalker
     /// </summary>
     internal static bool IsLink(FileSystemInfo entry)
         => (entry.Attributes & FileAttributes.ReparsePoint) != 0 && entry.LinkTarget is not null;
+
+    /// <summary>
+    /// True for a "._photo.jpg" file. macOS writes one beside each file it copies to a card or a
+    /// share. It holds Finder details, not a picture, whatever its extension says.
+    /// </summary>
+    internal static bool IsLeftover(string file)
+        => Path.GetFileName(file.AsSpan()).StartsWith("._", StringComparison.Ordinal);
+
+    // The Recycle Bin keeps deleted photos under $R names beside small $I records, and Windows
+    // keeps restore points in System Volume Information. Neither is part of anyone's library.
+    private static bool IsSystemFolder(string name)
+        => name.Equals("$RECYCLE.BIN", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("System Volume Information", StringComparison.OrdinalIgnoreCase);
 }

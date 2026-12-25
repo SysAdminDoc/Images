@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Folder walks skip the Recycle Bin, System Volume Information and the `._` files macOS leaves on cards and shares. Opening a drive used to fill the gallery with broken tiles, File Health flagged them as damaged, and a duplicate scan could pair a photo with its own deleted copy.
 - If another program deletes the open photo while Images is busy with an export or a batch, the name no longer jumps to the next file while the old picture is still on screen. The next photo loads when the work ends.
 - A full disk or a settings file held by another program at startup no longer resets your settings. Images leaves the file alone and runs on defaults for that session. Only a file that is really damaged is set aside.
 - One oversized XMP sidecar no longer stops the library from updating. A sidecar over 16 MB used to end every scan without a message, and new photos stopped appearing until the file was removed.

@@ -106,7 +106,7 @@ public sealed class DirectoryNavigator : IDisposable
         {
             var files = Directory
                 .EnumerateFiles(folder, "*.*", SearchOption.TopDirectoryOnly)
-                .Where(f => SupportedExtensions.Contains(Path.GetExtension(f)))
+                .Where(f => SupportedExtensions.Contains(Path.GetExtension(f)) && !FolderWalker.IsLeftover(f))
                 .ToList();
             if (files.Count == 0) return null;
 
@@ -563,7 +563,7 @@ public sealed class DirectoryNavigator : IDisposable
         try
         {
             found = _enumerateFiles(folder)
-                .Where(f => SupportedExtensions.Contains(Path.GetExtension(f)))
+                .Where(f => SupportedExtensions.Contains(Path.GetExtension(f)) && !FolderWalker.IsLeftover(f))
                 .ToList();
         }
         // IO/permission races: disk disconnect mid-enumeration, ACL denial, or path going away

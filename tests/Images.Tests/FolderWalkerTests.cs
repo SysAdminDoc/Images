@@ -28,6 +28,28 @@ public sealed class FolderWalkerTests
         Assert.False(FolderWalker.IsLink(new DirectoryInfo(nested)));
     }
 
+    // V140-212: the Recycle Bin, System Volume Information and the "._" files macOS leaves on
+    // cards and shares aren't photos, whatever their extensions say.
+    [Fact]
+    public void Walk_SkipsTheRecycleBinSystemVolumeInformationAndDotUnderscoreFiles()
+    {
+        using var temp = TestDirectory.Create();
+        var card = Directory.CreateDirectory(Path.Combine(temp.Path, "card")).FullName;
+        File.WriteAllText(Path.Combine(card, "a.jpg"), "a");
+        File.WriteAllText(Path.Combine(card, "._a.jpg"), "finder");
+        var bin = Directory.CreateDirectory(Path.Combine(card, "$RECYCLE.BIN", "S-1-5-21")).FullName;
+        File.WriteAllText(Path.Combine(bin, "$RABC123.jpg"), "deleted");
+        File.WriteAllText(Path.Combine(bin, "$IABC123.jpg"), "record");
+        var system = Directory.CreateDirectory(Path.Combine(card, "System Volume Information")).FullName;
+        File.WriteAllText(Path.Combine(system, "restore.jpg"), "s");
+
+        var found = FolderWalker.EnumerateFiles(card)
+            .Select(path => Path.GetRelativePath(card, path))
+            .ToArray();
+
+        Assert.Equal(["a.jpg"], found);
+    }
+
     private static void CreateJunction(string link, string target)
     {
         using var mklink = Process.Start(new ProcessStartInfo("cmd.exe")
