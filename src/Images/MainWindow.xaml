@@ -4513,7 +4513,7 @@
                                     AutomationProperties.Name="{x:Static loc:Strings.MainColorManagedChip}"
                                     AutomationProperties.HelpText="{x:Static loc:Strings.MainColorManagedChipTip}">
                                 <TextBlock Text="{x:Static loc:Strings.MainColorManagedChip}"
-                                           FontSize="12"
+                                           FontSize="13"
                                            FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextBrush}" />
                             </Border>
@@ -4527,7 +4527,7 @@
                                     AutomationProperties.Name="{x:Static loc:Strings.MainColorUnmanagedChip}"
                                     AutomationProperties.HelpText="{x:Static loc:Strings.MainColorUnmanagedChipTip}">
                                 <TextBlock Text="{x:Static loc:Strings.MainColorUnmanagedChip}"
-                                           FontSize="12"
+                                           FontSize="13"
                                            FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextBrush}" />
                             </Border>
@@ -6159,7 +6159,7 @@
                                  IsReadOnly="True"
                                  TextWrapping="Wrap"
                                  FontFamily="Consolas"
-                                 FontSize="11.5"
+                                 FontSize="12"
                                  MaxHeight="320"
                                  VerticalScrollBarVisibility="Auto"
                                  Margin="0,6,0,0"
