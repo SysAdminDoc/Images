@@ -364,21 +364,22 @@ internal readonly record struct GpsText(double Latitude, double Longitude, doubl
     }
 
     internal static bool TryFromExif(
-        (uint Numerator, uint Denominator)[]? latitude,
+        double[]? latitude,
         string? latitudeReference,
-        (uint Numerator, uint Denominator)[]? longitude,
+        double[]? longitude,
         string? longitudeReference,
-        (uint Numerator, uint Denominator)[]? altitude,
+        double[]? altitude,
         byte? altitudeReference,
         out GpsText position)
     {
         position = default;
-        if (ExifDegreesValue(latitude) is not { } north || ExifDegreesValue(longitude) is not { } east)
+        if (ExifDegreesValue(latitude, latitudeReference, "S") is not { } north ||
+            ExifDegreesValue(longitude, longitudeReference, "W") is not { } east)
             return false;
 
-        north *= string.Equals(latitudeReference?.Trim(), "S", StringComparison.OrdinalIgnoreCase) ? -1 : 1;
-        east *= string.Equals(longitudeReference?.Trim(), "W", StringComparison.OrdinalIgnoreCase) ? -1 : 1;
-        double? height = altitude is [var meters] && meters.Denominator != 0 ? meters.Numerator / (double)meters.Denominator * (altitudeReference == 1 ? -1 : 1) : null;
+        double? height = altitude is [var meters] && double.IsFinite(meters)
+            ? Math.Abs(meters) * (altitudeReference == 1 || meters < 0 ? -1 : 1)
+            : null;
         if (!double.IsFinite(north) || !double.IsFinite(east) || Math.Abs(north) > 90 || Math.Abs(east) > 180)
             return false;
 
@@ -440,11 +441,16 @@ internal readonly record struct GpsText(double Latitude, double Longitude, doubl
         return double.TryParse(parts[1], NumberStyles.Float, Invariant, out var denominator) && denominator != 0 ? numerator / denominator : null;
     }
 
-    private static double? ExifDegreesValue((uint Numerator, uint Denominator)[]? parts)
+    // Degrees, minutes and seconds. A camera that stores them signed can put south or west in the
+    // numbers, in the reference letter, or in both.
+    private static double? ExifDegreesValue(double[]? parts, string? reference, string negative)
     {
-        if (parts is not { Length: >= 1 and <= 3 } || parts.Any(part => part.Denominator == 0))
+        if (parts is not { Length: >= 1 and <= 3 } || !parts.All(double.IsFinite))
             return null;
 
-        return parts.Select((part, i) => part.Numerator / (double)part.Denominator / Math.Pow(60, i)).Sum();
+        var size = parts.Select((part, i) => Math.Abs(part) / Math.Pow(60, i)).Sum();
+        return parts.Any(part => part < 0) || string.Equals(reference?.Trim(), negative, StringComparison.OrdinalIgnoreCase)
+            ? -size
+            : size;
     }
 }

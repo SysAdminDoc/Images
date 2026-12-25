@@ -58,12 +58,17 @@ public static class CatalogExifExtractor
         if (exif is null)
             return CatalogExifFacts.Empty;
 
+        // Taken before any value is read: once the library has parsed the profile it hands back a
+        // rewritten copy without the values it set aside.
+        var bytes = exif.ToByteArray();
         var latitude = ToDecimalDegrees(
             ReadArray(exif, ExifTag.GPSLatitude),
             ReadString(exif, ExifTag.GPSLatitudeRef));
         var longitude = ToDecimalDegrees(
             ReadArray(exif, ExifTag.GPSLongitude),
             ReadString(exif, ExifTag.GPSLongitudeRef));
+        if ((latitude is null || longitude is null) && MetadataWriteService.TryReadExifLocation(bytes, out var stored))
+            (latitude, longitude) = (stored.Latitude, stored.Longitude);
 
         // A coordinate is only meaningful as a pair and inside the valid range; drop otherwise.
         if (latitude is null || longitude is null ||

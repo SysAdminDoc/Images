@@ -36,6 +36,9 @@ public static class ImageMetadataService
             var exif = image.GetExifProfile();
             if (exif is not null)
             {
+                // Taken before any value is read: once the library has parsed the profile it hands
+                // back a rewritten copy without the values it set aside.
+                var exifBytes = exif.ToByteArray();
                 var captured = MetadataDate.TryFromExif(
                     Clean(ReadString(exif, ExifTag.DateTimeOriginal)),
                     Clean(ReadString(exif, ExifTag.OffsetTimeOriginal)));
@@ -74,6 +77,8 @@ public static class ImageMetadataService
                 var longitude = ToDecimalDegrees(
                     ReadRationalArray(exif, ExifTag.GPSLongitude),
                     Clean(ReadString(exif, ExifTag.GPSLongitudeRef)));
+                if ((latitude is null || longitude is null) && MetadataWriteService.TryReadExifLocation(exifBytes, out var stored))
+                    (latitude, longitude) = (stored.Latitude, stored.Longitude);
                 // A coordinate that isn't a number or is off the globe gives no row and no map link.
                 if (PhotoLocation.TryCreate(latitude, longitude) is { } location)
                 {

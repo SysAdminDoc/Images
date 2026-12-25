@@ -12,6 +12,7 @@ internal sealed record ExifValue(ushort Type, uint Count, byte[] Data)
     public const ushort ShortType = 3;
     public const ushort LongType = 4;
     public const ushort RationalType = 5;
+    public const ushort SignedRationalType = 10;
 
     public static ExifValue Text(string text)
     {
@@ -43,11 +44,17 @@ internal sealed record ExifValue(ushort Type, uint Count, byte[] Data)
     /// <summary>The text of an ASCII value, without its closing zero.</summary>
     public string? AsText() => Type == AsciiType ? Encoding.UTF8.GetString(Data).TrimEnd('\0').Trim() : null;
 
-    public (uint Numerator, uint Denominator)[] AsRationals()
-        => Type != RationalType
+    /// <summary>
+    /// Each rational as a number, whether the file stored it unsigned (type 5) or signed (type 10).
+    /// A zero denominator gives a value that isn't a number.
+    /// </summary>
+    public double[] AsNumbers()
+        => Type is not (RationalType or SignedRationalType)
             ? []
             : Enumerable.Range(0, Data.Length / 8)
-                .Select(i => (BinaryPrimitives.ReadUInt32BigEndian(Data.AsSpan(i * 8)), BinaryPrimitives.ReadUInt32BigEndian(Data.AsSpan(i * 8 + 4))))
+                .Select(i => Type == SignedRationalType
+                    ? BinaryPrimitives.ReadInt32BigEndian(Data.AsSpan(i * 8)) / (double)BinaryPrimitives.ReadInt32BigEndian(Data.AsSpan(i * 8 + 4))
+                    : BinaryPrimitives.ReadUInt32BigEndian(Data.AsSpan(i * 8)) / (double)BinaryPrimitives.ReadUInt32BigEndian(Data.AsSpan(i * 8 + 4)))
                 .ToArray();
 
     public bool SameAs(ExifValue other) => Type == other.Type && Count == other.Count && Data.AsSpan().SequenceEqual(other.Data);

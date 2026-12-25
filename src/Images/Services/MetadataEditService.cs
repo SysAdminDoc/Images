@@ -299,7 +299,9 @@ public static class MetadataEditService
 
     private static List<ExifTag> FindTags(IExifProfile exif, MetadataStripCategory categories)
     {
-        var tags = exif.Values.Select(value => value.Tag).Where(tag => ShouldRemoveTag(tag, categories)).ToList();
+        // Values of a type the library doesn't expect (signed GPS degrees) sit in its invalid list.
+        // Writing the profile back leaves them out, so they only have to be counted here.
+        var tags = exif.Values.Select(value => value.Tag).Concat(exif.InvalidTags).Where(tag => ShouldRemoveTag(tag, categories)).ToList();
 
         // Cameras write which GPS version they use even when they don't know where they are.
         return tags is [var only] && only == ExifTag.GPSVersionID ? [] : tags;

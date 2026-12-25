@@ -1,3 +1,4 @@
+using System.IO;
 using Images.Services;
 using ImageMagick;
 
@@ -121,6 +122,68 @@ public sealed class CatalogExifExtractorTests
         var facts = CatalogExifExtractor.Extract(exif);
 
         Assert.Null(facts.FNumber);
+    }
+
+    // V140-153: some phones store GPS degrees as signed rationals (EXIF type 10) where the standard
+    // says unsigned (type 5). The same place written both ways reads the same in the catalog, the
+    // Details pane, the metadata editor and GPX matching, and removing the location removes it.
+    [Fact]
+    public void GpsStoredAsSignedRationals_ReadsLikeItsUnsignedTwin_AndCanBeRemoved()
+    {
+        using var temp = TestDirectory.Create();
+        var unsigned = WriteGpsJpeg(temp.Path, "unsigned.jpg", ExifValue.RationalType, [33, 51, 54], "S");
+        var signed = WriteGpsJpeg(temp.Path, "signed.jpg", ExifValue.SignedRationalType, [-33, 51, 54], "N");
+
+        var expected = CatalogLocation(unsigned);
+        Assert.Equal(-33.865, expected.Latitude!.Value, 3);
+        Assert.Equal(151.21, expected.Longitude!.Value, 3);
+        Assert.Equal(expected, CatalogLocation(signed));
+
+        var shown = ImageMetadataService.Read(unsigned).Rows.Single(row => row.HasLocation).Location;
+        Assert.Equal(shown, ImageMetadataService.Read(signed).Rows.Single(row => row.HasLocation).Location);
+        Assert.Equal(MetadataWriteService.Read(unsigned)[MetadataField.Location], MetadataWriteService.Read(signed)[MetadataField.Location]);
+        Assert.True(GpxMatchService.ReadFacts(signed).HasLocation);
+
+        Assert.True(MetadataEditService.StripGpsMetadata(signed) > 0);
+        Assert.Equal((null, null), CatalogLocation(signed));
+        Assert.False(GpxMatchService.ReadFacts(signed).HasLocation);
+    }
+
+    private static (double? Latitude, double? Longitude) CatalogLocation(string path)
+    {
+        using var image = new MagickImage(path);
+        var facts = CatalogExifExtractor.Extract(image);
+        return (facts.Latitude, facts.Longitude);
+    }
+
+    // A JPEG whose latitude and longitude are written as the given EXIF type.
+    private static string WriteGpsJpeg(string folder, string name, ushort type, int[] latitude, string latitudeReference)
+    {
+        static ExifValue Degrees(ushort type, int[] parts)
+        {
+            var data = new byte[parts.Length * 8];
+            for (var i = 0; i < parts.Length; i++)
+            {
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(i * 8), parts[i]);
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(i * 8 + 4), 1);
+            }
+
+            return new ExifValue(type, (uint)parts.Length, data);
+        }
+
+        var exif = ExifDirectoryEditor.Apply(null,
+        [
+            (ExifDirectory.Location, (ushort)0x0000, ExifValue.Bytes(2, 3, 0, 0)),
+            (ExifDirectory.Location, (ushort)0x0001, ExifValue.Text(latitudeReference)),
+            (ExifDirectory.Location, (ushort)0x0002, Degrees(type, latitude)),
+            (ExifDirectory.Location, (ushort)0x0003, ExifValue.Text("E")),
+            (ExifDirectory.Location, (ushort)0x0004, Degrees(type, [151, 12, 36])),
+        ]);
+        var path = Path.Combine(folder, name);
+        using var image = new MagickImage(MagickColors.SlateGray, 32, 24);
+        image.SetProfile(new ExifProfile(exif!));
+        image.Write(path);
+        return path;
     }
 
     private static Rational[] Dms(uint degrees, uint minutes, uint seconds)

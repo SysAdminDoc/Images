@@ -321,10 +321,13 @@ public static class GpxMatchService
                 var exif = image.GetExifProfile();
                 if (exif is not null)
                 {
+                    // Before any value is read, or the copy comes back without the values the library set aside.
+                    var exifBytes = exif.ToByteArray();
                     captured = MetadataDate.TryFromExif(
                         exif.GetValue(ExifTag.DateTimeOriginal)?.Value?.Trim(),
                         exif.GetValue(ExifTag.OffsetTimeOriginal)?.Value?.Trim()).Value;
-                    hasLocation = exif.GetValue(ExifTag.GPSLatitude) is not null && exif.GetValue(ExifTag.GPSLongitude) is not null;
+                    hasLocation = (exif.GetValue(ExifTag.GPSLatitude) is not null && exif.GetValue(ExifTag.GPSLongitude) is not null) ||
+                                  MetadataWriteService.TryReadExifLocation(exifBytes, out _);
                 }
             }
 

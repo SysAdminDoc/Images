@@ -310,19 +310,25 @@ public sealed class MetadataWriteService
         ];
     }
 
+    /// <summary>
+    /// The location in a block of EXIF data, read from its bytes. Magick.NET drops coordinates
+    /// stored as signed rationals (type 10), which some phones write, so its readers ask here
+    /// when their own values come back empty.
+    /// </summary>
+    internal static bool TryReadExifLocation(byte[]? exif, out GpsText position)
+        => GpsText.TryFromExif(
+            ExifDirectoryEditor.Read(exif, ExifDirectory.Location, GpsLatitudeTag)?.AsNumbers(),
+            ExifDirectoryEditor.Read(exif, ExifDirectory.Location, GpsLatitudeReferenceTag)?.AsText(),
+            ExifDirectoryEditor.Read(exif, ExifDirectory.Location, GpsLongitudeTag)?.AsNumbers(),
+            ExifDirectoryEditor.Read(exif, ExifDirectory.Location, GpsLongitudeReferenceTag)?.AsText(),
+            ExifDirectoryEditor.Read(exif, ExifDirectory.Location, GpsAltitudeTag)?.AsNumbers(),
+            ExifDirectoryEditor.Read(exif, ExifDirectory.Location, GpsAltitudeReferenceTag)?.Data.FirstOrDefault(),
+            out position);
+
     private static void ReadExif(byte[]? exif, Dictionary<MetadataField, string> values)
     {
-        if (GpsText.TryFromExif(
-                ExifDirectoryEditor.Read(exif, ExifDirectory.Location, GpsLatitudeTag)?.AsRationals(),
-                ExifDirectoryEditor.Read(exif, ExifDirectory.Location, GpsLatitudeReferenceTag)?.AsText(),
-                ExifDirectoryEditor.Read(exif, ExifDirectory.Location, GpsLongitudeTag)?.AsRationals(),
-                ExifDirectoryEditor.Read(exif, ExifDirectory.Location, GpsLongitudeReferenceTag)?.AsText(),
-                ExifDirectoryEditor.Read(exif, ExifDirectory.Location, GpsAltitudeTag)?.AsRationals(),
-                ExifDirectoryEditor.Read(exif, ExifDirectory.Location, GpsAltitudeReferenceTag)?.Data.FirstOrDefault(),
-                out var position))
-        {
+        if (TryReadExifLocation(exif, out var position))
             values[MetadataField.Location] = position.ToText();
-        }
 
         var taken = ExifDirectoryEditor.Read(exif, ExifDirectory.Details, DateTimeOriginalTag)?.AsText();
         var offset = ExifDirectoryEditor.Read(exif, ExifDirectory.Details, OffsetTimeOriginalTag)?.AsText();
