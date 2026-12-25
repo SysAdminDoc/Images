@@ -6,6 +6,52 @@ namespace Images.Tests;
 
 public sealed class ThumbnailCacheTests
 {
+    [Fact]
+    public void ThumbnailRead_ShrinksAJpegWhileDecoding_AndLeavesOtherFormatsAlone()
+    {
+        using var temp = TestDirectory.Create();
+        var jpegPath = Path.Combine(temp.Path, "photo.jpg");
+        var pngPath = Path.Combine(temp.Path, "photo.png");
+        var pixels = new byte[4000 * 3000 * 3];
+        for (var y = 0; y < 3000; y++)
+        for (var x = 0; x < 4000; x++)
+        {
+            var i = (y * 4000 + x) * 3;
+            pixels[i] = (byte)(128 + 100 * Math.Sin(x / 37.0) * Math.Cos(y / 53.0));
+            pixels[i + 1] = (byte)(x * 255 / 3999);
+            pixels[i + 2] = (byte)(y * 255 / 2999);
+        }
+
+        CodecRuntime.Configure();
+        using (var source = new MagickImage())
+        {
+            source.ReadPixels(pixels, new PixelReadSettings(4000, 3000, StorageType.Char, PixelMapping.RGB));
+            source.Quality = 92;
+            source.Write(jpegPath, MagickFormat.Jpeg);
+            source.Write(pngPath, MagickFormat.Png);
+        }
+
+        using var hinted = MagickSafeReader.ReadCollection(jpegPath, ThumbnailCache.ThumbnailReadSettings(0, 256));
+        using var full = MagickSafeReader.ReadCollection(jpegPath, new MagickReadSettings { FrameIndex = 0, FrameCount = 1 });
+        using var png = MagickSafeReader.ReadCollection(pngPath, ThumbnailCache.ThumbnailReadSettings(0, 256));
+
+        // libjpeg scales by eighths and never below the 512 px asked for.
+        Assert.InRange(hinted[0].Width, 512u, 2000u);
+        Assert.True(hinted[0].Height >= 512, $"The JPEG decoded {hinted[0].Width} x {hinted[0].Height}.");
+        Assert.Equal((4000u, 3000u), (full[0].Width, full[0].Height));
+        Assert.Equal((4000u, 3000u), (png[0].Width, png[0].Height));
+        // Shrunk to the thumbnail, the hinted and full decodes agree.
+        hinted[0].Resize(new MagickGeometry(256, 256) { Greater = true });
+        full[0].Resize(new MagickGeometry(256, 256) { Greater = true });
+        Assert.Equal((full[0].Width, full[0].Height), (hinted[0].Width, hinted[0].Height));
+        using var hintedPixels = hinted[0].GetPixels();
+        using var fullPixels = full[0].GetPixels();
+        var a = hintedPixels.ToByteArray(PixelMapping.RGB)!;
+        var b = fullPixels.ToByteArray(PixelMapping.RGB)!;
+        var meanDifference = Enumerable.Range(0, a.Length).Average(i => Math.Abs(a[i] - b[i]));
+        Assert.True(meanDifference < 1.5, $"The hinted thumbnail differs from the full decode by {meanDifference:0.00} on average.");
+    }
+
     // V140-57: a RAW file's preview is turned the way the RAW says when the preview carries no turn
     // of its own, is decoded only as large as the tile needs, and is used only when it covers it.
     [Fact]

@@ -68,14 +68,7 @@ public static class DecodeHostServer
                 return Shrink(preview, request.MaxSize);
         }
 
-        var settings = new MagickReadSettings
-        {
-            FrameIndex = (uint)request.Frame,
-            FrameCount = 1,
-            BackgroundColor = MagickColors.White
-        };
-
-        using var frames = MagickSafeReader.ReadCollection(request.Path, settings);
+        using var frames = MagickSafeReader.ReadCollection(request.Path, ThumbnailCache.ThumbnailReadSettings(request.Frame, request.MaxSize));
         if (frames.Count == 0)
             throw new InvalidOperationException("No frame was decoded.");
 

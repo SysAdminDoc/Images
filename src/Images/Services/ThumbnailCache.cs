@@ -300,18 +300,30 @@ public sealed class ThumbnailCache
         if (RawEmbeddedPreview.TryRead(sourcePath, thumbSize) is { } preview)
             return preview;
 
-        var settings = new MagickReadSettings
-        {
-            FrameIndex = 0,
-            FrameCount = 1,
-            BackgroundColor = MagickColors.White
-        };
-
-        using var frames = MagickSafeReader.ReadCollection(sourcePath, settings);
+        using var frames = MagickSafeReader.ReadCollection(sourcePath, ThumbnailReadSettings(0, thumbSize));
         if (frames.Count == 0)
             throw new InvalidOperationException("No thumbnail frame was decoded.");
 
         return (MagickImage)frames[0].Clone();
+    }
+
+    /// <summary>
+    /// How a thumbnail reads its frame, here and in the decode host. A JPEG is decoded at a reduced
+    /// scale (libjpeg's DCT scaling) no smaller than twice <paramref name="maxEdge"/>, which the final
+    /// resize then shrinks; other coders ignore the hint. It cut thumbnail CPU time by more than half
+    /// in the benchmark in docs/perf.md.
+    /// </summary>
+    internal static MagickReadSettings ThumbnailReadSettings(int frame, int maxEdge)
+    {
+        var settings = new MagickReadSettings
+        {
+            FrameIndex = (uint)frame,
+            FrameCount = 1,
+            BackgroundColor = MagickColors.White
+        };
+        var hint = 2L * Math.Max(1, maxEdge);
+        settings.SetDefine(MagickFormat.Jpeg, "size", $"{hint}x{hint}");
+        return settings;
     }
 
     /// <summary>

@@ -148,4 +148,4 @@ could only ever be a second engine for some sources, with Magick.NET still
 needed for the rest and a second decoder stack to keep patched. Two changes
 take most of the gain without it: a JPEG size hint when making thumbnails,
 and, for very large TIFFs, a pyramid built a strip at a time in the decode
-host instead of from one decoded copy per level.
+host instead of from one decoded copy per level. Thumbnails now use the size hint, reading a JPEG at no less than twice the thumbnail size, the setting measured above.
