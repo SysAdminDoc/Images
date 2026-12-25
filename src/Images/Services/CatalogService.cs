@@ -55,6 +55,9 @@ public sealed record CatalogRebuildResult(
     public int UpdatedCount { get; init; }
     public int RemovedCount { get; init; }
     public IReadOnlyList<string> OfflineRoots { get; init; } = [];
+
+    /// <summary>Online-only files the scan didn't read. One catalogued while it was on this PC keeps its row.</summary>
+    public int LeftInCloudCount { get; init; }
 }
 
 public sealed record CatalogRootRecord(
@@ -200,6 +203,7 @@ public sealed class CatalogService
         var failed = 0;
         var reused = 0;
         var updated = 0;
+        var leftInCloud = 0;
         var assets = new List<CatalogAssetRecord>();
         var resized = new List<(string Path, int Width, int Height)>();
         var rootStats = onlineRoots.ToDictionary(
@@ -213,6 +217,19 @@ public sealed class CatalogService
             var path = candidate.Path;
             var stats = rootStats[candidate.Root];
             currentPaths.Add(path);
+
+            // Reading an online-only file would download it. It is catalogued once it is on this
+            // PC, and a row made while it was keeps what it has.
+            if (CloudFileState.IsOnlineOnly(path))
+            {
+                leftInCloud++;
+                if (existing.ContainsKey(path))
+                {
+                    reused++;
+                    stats.IndexedCount++;
+                }
+                continue;
+            }
 
             var change = existing.TryGetValue(path, out var cached)
                 ? GetChangeState(path, cached)
@@ -277,7 +294,8 @@ public sealed class CatalogService
             ReusedCount = reused,
             UpdatedCount = updated,
             RemovedCount = removed,
-            OfflineRoots = offlineRoots
+            OfflineRoots = offlineRoots,
+            LeftInCloudCount = leftInCloud
         };
     }
 
@@ -300,6 +318,8 @@ public sealed class CatalogService
         foreach (var file in pending)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (CloudFileState.IsOnlineOnly(file.Path))
+                continue;
             var kind = ContentKindClassifier.Classify(file.Path, file.Width, file.Height, file.Format, file.HasCamera, file.Palette,
                 File.Exists(file.Path) ? () => _readTextStats(file.Path) : null);
             using var write = conn.CreateCommand();
@@ -326,6 +346,8 @@ public sealed class CatalogService
         foreach (var path in pending)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (CloudFileState.IsOnlineOnly(path))
+                continue;
             var grid = File.Exists(path) ? SketchSearchService.TryComputeGrid(path) : null;
             using var write = conn.CreateCommand();
             write.CommandText = "UPDATE catalog_assets SET color_grid = $grid, color_grid_state = 1 WHERE source_path = $path AND color_grid_state = 0;";

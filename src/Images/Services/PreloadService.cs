@@ -60,6 +60,8 @@ public sealed class PreloadService : IDisposable
         if (string.IsNullOrEmpty(path)) return;
         if (!DirectoryNavigator.SupportedExtensions.Contains(Path.GetExtension(path))) return;
         if (SupportedImageFormats.RequiresGhostscript(path)) return;
+        // A neighbor that is still in the cloud stays there until someone opens it.
+        if (CloudFileState.IsOnlineOnly(path)) return;
 
         _lastAccess[path] = DateTime.UtcNow;
         if (_cache.TryGetValue(path, out var existing))

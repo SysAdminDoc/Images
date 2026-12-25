@@ -94,6 +94,7 @@ Uninstalling removes the program and its **Open with** entries. It leaves `%LOCA
 
 - No telemetry, no analytics, no crash reporter that phones home. Crash dumps stay on your machine until you choose to attach them to a GitHub issue. The crash dialog's Open GitHub issue button puts only the app version, the .NET runtime, the Windows version and the error's type in the link. It copies the full details to your clipboard, so you decide what to paste.
 - No cloud sync, no account, no login.
+- No background downloads from a synced folder. In OneDrive, Dropbox or any other folder Windows syncs, a file marked online only stays that way while Images preloads neighbors, draws thumbnails, scans the library, looks for duplicates, checks file health, fills the Import Inbox or builds the search, text and face indexes. Each scan says how many files it left in the cloud. Opening one of those pictures yourself downloads it, the same as in Explorer. Deleting one sends it to your cloud provider's recycle bin, and Images says so instead of offering an Undo it can't keep.
 - No image is uploaded, indexed remotely, or fingerprinted off-device.
 - No EXIF/GPS data is transmitted.
 - No file paths or filenames are transmitted.

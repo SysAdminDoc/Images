@@ -191,7 +191,8 @@ public static class AssetSmartFilterService
     {
         try
         {
-            if (BackgroundDecodePolicy.GetHeldType(path) is not null)
+            // Asked first: the held check reads the start of the file, and that downloads it.
+            if (CloudFileState.IsOnlineOnly(path) || BackgroundDecodePolicy.GetHeldType(path) is not null)
                 return ImageSignals.Empty;
 
             CodecRuntime.Configure();
@@ -513,6 +514,9 @@ public static class AssetSmartFilterService
 
     private static string? TryHash(string path)
     {
+        if (CloudFileState.IsOnlineOnly(path))
+            return null;
+
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);

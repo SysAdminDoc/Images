@@ -269,6 +269,8 @@ public static class CatalogCli
             var roots = catalog.GetRoots();
             var rebuildResult = catalog.Rebuild(roots.Select(root => root.RootPath));
             error.WriteLine($"Catalog rescan indexed {rebuildResult.IndexedCount.ToString(CultureInfo.InvariantCulture)} assets; {rebuildResult.OfflineRoots.Count.ToString(CultureInfo.InvariantCulture)} roots offline (cached assets retained).");
+            if (rebuildResult.LeftInCloudCount > 0)
+                error.WriteLine(CloudFileState.LeftInCloudNote(rebuildResult.LeftInCloudCount));
             return 0;
         }
 

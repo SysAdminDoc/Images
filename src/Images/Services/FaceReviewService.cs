@@ -26,7 +26,11 @@ public sealed record FaceReviewEntry(FaceReviewKey Key, FaceReviewDecision Decis
 
 public sealed record FaceReviewAnalysis(
     IReadOnlyList<FaceReviewCandidate> Candidates,
-    IReadOnlyList<FaceRecognitionResult> Failures);
+    IReadOnlyList<FaceRecognitionResult> Failures)
+{
+    /// <summary>Online-only photos that weren't downloaded to look for faces.</summary>
+    public int LeftInCloudCount { get; init; }
+}
 
 public sealed record FaceReviewSidecarResult(
     string SourcePath,
@@ -61,6 +65,12 @@ public static class FaceReviewService
             .ToArray();
         if (paths.Length == 0)
             return new FaceReviewAnalysis([], []);
+
+        var everyPath = paths.Length;
+        paths = paths.Where(path => !CloudFileState.IsOnlineOnly(path)).ToArray();
+        var leftInCloud = everyPath - paths.Length;
+        if (paths.Length == 0)
+            return new FaceReviewAnalysis([], []) { LeftInCloudCount = leftInCloud };
 
         analyzer ??= paths => FaceRecognitionService.AnalyzeMany(
             paths,
@@ -110,7 +120,10 @@ public static class FaceReviewService
                 clusterIds.GetValueOrDefault(key),
                 cullingHints.GetValueOrDefault(key));
         }).ToArray();
-        return new FaceReviewAnalysis(candidates, analyses.Where(result => !result.Success).ToArray());
+        return new FaceReviewAnalysis(candidates, analyses.Where(result => !result.Success).ToArray())
+        {
+            LeftInCloudCount = leftInCloud
+        };
     }
 
     public static bool CanMerge(

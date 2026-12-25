@@ -43,12 +43,14 @@ public sealed class RecycleBinDeleteService
             ? Path.GetFileName(path)
             : Strings.Format(nameof(Strings.MainRawJpegPairNamesFormat), Path.GetFileName(path), Path.GetFileName(pairedPath));
 
+        // Asked before the delete: afterwards there is no file to ask.
+        var onlineOnly = images.Any(CloudFileState.IsOnlineOnly);
         try
         {
             string[] sent = images.Length == 1 ? images : [.. images, .. SidecarCompanionFiles.FindPairSidecars(path, images[1])];
             var recycledPaths = _sendToRecycleBin(sent);
             var recycled = sent.Select((file, index) => new RecycledFile(file, index < recycledPaths.Count ? recycledPaths[index] : null)).ToArray();
-            return RecycleBinDeleteResult.Deleted(fileName, recycled[0].RecycledPath) with { Recycled = recycled };
+            return RecycleBinDeleteResult.Deleted(fileName, recycled[0].RecycledPath) with { Recycled = recycled, WasOnlineOnly = onlineOnly };
         }
         catch (NoRecycleBinException)
         {
@@ -177,6 +179,12 @@ public readonly record struct RecycleBinDeleteResult(
     /// pair's sidecars.
     /// </summary>
     public IReadOnlyList<RecycledFile>? Recycled { get; init; }
+
+    /// <summary>
+    /// The picture was an online-only cloud file. Windows keeps no copy of one in its own Recycle
+    /// Bin, so it comes back from the provider's recycle bin and there is nothing here to undo.
+    /// </summary>
+    public bool WasOnlineOnly { get; init; }
 
     public static RecycleBinDeleteResult Deleted(string fileName, string? recycledPath = null) =>
         new(RecycleBinDeleteStatus.Deleted, fileName, RecycledPath: recycledPath);

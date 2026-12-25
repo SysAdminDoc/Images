@@ -44,6 +44,9 @@ public sealed class PhotoTextIndexer
     public int Done { get; private set; }
     public int Total { get; private set; }
 
+    /// <summary>Online-only photos the last run didn't download. They are read on a later run, once they are on this PC.</summary>
+    public int LeftInCloud { get; private set; }
+
     /// <summary>Starts reading, or returns the run already going.</summary>
     public Task Start()
     {
@@ -108,6 +111,7 @@ public sealed class PhotoTextIndexer
         {
             Done = 0;
             Total = 0;
+            LeftInCloud = 0;
             OcrMissing = !_ocrAvailable();
             if (OcrMissing)
                 return;
@@ -125,6 +129,14 @@ public sealed class PhotoTextIndexer
                     await paused.WaitAsync(token).ConfigureAwait(false);
 
                 token.ThrowIfCancellationRequested();
+                if (CloudFileState.IsOnlineOnly(file.Path))
+                {
+                    LeftInCloud++;
+                    Done++;
+                    Raise();
+                    continue;
+                }
+
                 var lines = _readLines(file.Path, token);
                 token.ThrowIfCancellationRequested();
                 catalog.StoreRecognizedText(file, lines is null ? null : string.Join('\n', lines));

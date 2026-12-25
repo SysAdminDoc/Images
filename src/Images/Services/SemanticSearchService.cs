@@ -27,7 +27,11 @@ public sealed record SemanticSearchIndexResult(
     int CatalogedCount,
     int IndexedCount,
     int FailedCount,
-    DateTimeOffset IndexedUtc);
+    DateTimeOffset IndexedUtc)
+{
+    /// <summary>Online-only photos the model didn't read. One indexed earlier keeps its place in the index.</summary>
+    public int LeftInCloudCount { get; init; }
+}
 
 public sealed record SemanticSearchResult(
     string SourcePath,
@@ -169,6 +173,8 @@ public sealed class SemanticSearchService : IDisposable
 
         var catalogResult = _catalog.Rebuild(rootList, cancellationToken);
         var rows = new List<SemanticIndexRow>();
+        var leftInCloud = 0;
+        Dictionary<string, float[]>? earlier = null;
         foreach (var asset in catalogResult.Assets)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -176,7 +182,18 @@ public sealed class SemanticSearchService : IDisposable
             {
                 var vector = Normalize(_provider.EmbedImage(new SemanticAssetEmbeddingInput(asset)));
                 if (vector.Length != _provider.Dimensions || IsZeroVector(vector))
-                    continue;
+                {
+                    // A provider that reads the picture leaves an online-only one alone. What the
+                    // index held for it before the rebuild stays.
+                    if (!CloudFileState.IsOnlineOnly(asset.SourcePath))
+                        continue;
+
+                    leftInCloud++;
+                    earlier ??= EarlierVectors();
+                    if (!earlier.TryGetValue(asset.SourcePath, out var kept) || kept.Length != _provider.Dimensions)
+                        continue;
+                    vector = kept;
+                }
 
                 rows.Add(new SemanticIndexRow(
                     asset.SourcePath,
@@ -213,7 +230,18 @@ public sealed class SemanticSearchService : IDisposable
             catalogResult.IndexedCount,
             rows.Count,
             catalogResult.FailedCount,
-            indexedUtc);
+            indexedUtc)
+        {
+            LeftInCloudCount = leftInCloud
+        };
+    }
+
+    private Dictionary<string, float[]> EarlierVectors()
+    {
+        var vectors = new Dictionary<string, float[]>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in EnsureVectorCache())
+            vectors.TryAdd(entry.SourcePath, entry.Vector);
+        return vectors;
     }
 
     /// <param name="maxCandidates">Overrides the bound from Settings when it is above zero.</param>

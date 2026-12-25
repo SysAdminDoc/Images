@@ -134,7 +134,8 @@ public sealed class ClipEmbeddingProvider : ISemanticEmbeddingProvider, IDisposa
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         var path = input.Asset.SourcePath;
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        // An online-only photo isn't downloaded to be indexed.
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path) || CloudFileState.IsOnlineOnly(path))
             return new float[EmbeddingDimensions];
 
         float[] pixelData;

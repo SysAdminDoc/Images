@@ -140,7 +140,9 @@ public partial class SemanticSearchWindow : Window
 
             RefreshStatus();
             SetStatus(
-                Strings.Format(nameof(Strings.SemanticSearchIndexedResultFormat), result.IndexedCount, result.CatalogedCount, Plural(result.CatalogedCount), result.FailedCount, Plural(result.FailedCount)),
+                CloudFileState.WithNote(
+                    Strings.Format(nameof(Strings.SemanticSearchIndexedResultFormat), result.IndexedCount, result.CatalogedCount, Plural(result.CatalogedCount), result.FailedCount, Plural(result.FailedCount)),
+                    result.LeftInCloudCount),
                 result.IndexedCount > 0 ? SearchStatus.Ready : SearchStatus.Warning);
         }
         catch (OperationCanceledException)

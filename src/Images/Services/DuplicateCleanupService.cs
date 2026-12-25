@@ -89,6 +89,9 @@ public sealed record DuplicateCleanupScanResult(
     int SimilarPairCount)
 {
     public bool HasFindings => Findings.Count > 0;
+
+    /// <summary>Online-only files the scan didn't download to compare.</summary>
+    public int LeftInCloudCount { get; init; }
 }
 
 public sealed record DuplicateCleanupMoveResult(
@@ -161,6 +164,7 @@ public sealed class DuplicateCleanupService
 
         var threshold = Math.Clamp(similarityThreshold, 0, 64);
         var failures = 0;
+        var leftInCloud = 0;
         var references = NormalizeReferenceRoots(referenceRoots);
         var paths = CollectCandidateFiles(scanRoots, ref failures, cancellationToken);
         var candidates = new List<DuplicateCleanupCandidate>(paths.Count);
@@ -176,6 +180,12 @@ public sealed class DuplicateCleanupService
                 if (!info.Exists || info.Length <= 0)
                 {
                     failures++;
+                    continue;
+                }
+
+                if (CloudFileState.IsOnlineOnly(path))
+                {
+                    leftInCloud++;
                     continue;
                 }
 
@@ -228,7 +238,10 @@ public sealed class DuplicateCleanupService
             candidates.Count,
             failures,
             exactFindings.Count,
-            similarFindings.Count);
+            similarFindings.Count)
+        {
+            LeftInCloudCount = leftInCloud
+        };
     }
 
     /// <summary>Puts the file to keep first in every group.</summary>

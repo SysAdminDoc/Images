@@ -111,7 +111,9 @@ public partial class ImportInboxWindow : Window
 
             UpdateCounts();
             SetStatus(
-                Strings.Format(nameof(Strings.ImportInboxStagedResultFormat), result.SourceCount, Plural(result.SourceCount), result.DuplicateCount, Plural(result.DuplicateCount), result.DestinationDuplicateCount, Plural(result.DestinationDuplicateCount)),
+                CloudFileState.WithNote(
+                    Strings.Format(nameof(Strings.ImportInboxStagedResultFormat), result.SourceCount, Plural(result.SourceCount), result.DuplicateCount, Plural(result.DuplicateCount), result.DestinationDuplicateCount, Plural(result.DestinationDuplicateCount)),
+                    result.LeftInCloudCount),
                 result.SourceCount > 0 ? ImportInboxStatus.Ready : ImportInboxStatus.Warning);
         }
         catch (OperationCanceledException)

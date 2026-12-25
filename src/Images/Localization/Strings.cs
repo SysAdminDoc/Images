@@ -1414,6 +1414,11 @@ public static class Strings
     public static string OiioExrHeldOldFormat => Get(nameof(OiioExrHeldOldFormat));
     public static string OiioExrHeldUnknownFormat => Get(nameof(OiioExrHeldUnknownFormat));
     public static string SettingsOiioOnDpxOnlyStatusFormat => Get(nameof(SettingsOiioOnDpxOnlyStatusFormat));
+    public static string CloudFilesLeftOne => Get(nameof(CloudFilesLeftOne));
+    public static string CloudFilesLeftManyFormat => Get(nameof(CloudFilesLeftManyFormat));
+    public static string MainToastDeletedCloudFile => Get(nameof(MainToastDeletedCloudFile));
+    public static string MainPreviewTileOnlineOnlyName => Get(nameof(MainPreviewTileOnlineOnlyName));
+    public static string MainPreviewTileOnlineOnlyStatus => Get(nameof(MainPreviewTileOnlineOnlyStatus));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

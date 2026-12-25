@@ -54,6 +54,35 @@ public sealed class FolderPreviewControllerTests
         });
     }
 
+    // A file still in the cloud isn't read for its tile. The path here doesn't exist, so the held
+    // check, which opens the file, would fail the tile if it ran. The tile gets a cloud mark that a
+    // screen reader announces.
+    [Fact]
+    public void Refresh_MarksATileOnlineOnly_WithoutReadingTheFile()
+    {
+        RunOnSta(() =>
+        {
+            const string cloud = @"C:\photos\still-in-the-cloud.jpg";
+            const string alsoCloud = @"C:\photos\still-in-the-cloud-2.jpg";
+            using var pretend = CloudFileState.Pretend(cloud, CloudFileState.RecallOnDataAccess);
+            using var pretendToo = CloudFileState.Pretend(alsoCloud, CloudFileState.RecallOnDataAccess);
+            using var controller = new FolderPreviewController(
+                Dispatcher.CurrentDispatcher,
+                isDisposed: () => false,
+                loadThumbnail: (_, _) => null);
+
+            // The strip shows from two pictures up.
+            controller.Refresh(new[] { cloud, alsoCloud }, currentIndex: 0);
+            for (var i = 0; i < 50 && !controller.Items[0].IsOnlineOnly && !controller.Items[0].ThumbnailFailed; i++)
+                PumpFor(TimeSpan.FromMilliseconds(100));
+
+            Assert.True(controller.Items[0].IsOnlineOnly);
+            Assert.False(controller.Items[0].ThumbnailFailed);
+            Assert.False(controller.Items[0].IsHeld);
+            Assert.Equal(Images.Localization.Strings.MainPreviewTileOnlineOnlyStatus, controller.Items[0].StatusText);
+        });
+    }
+
     [Fact]
     public void Refresh_MarksTheTilesOfRawJpegPairs_AndNamesThePairForScreenReaders()
     {

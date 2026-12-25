@@ -6080,6 +6080,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         _nav.RemovePath(toDelete);
+        if (result.WasOnlineOnly)
+        {
+            Toast(Strings.MainToastDeletedCloudFile);
+            AdvanceAfterRemovedCurrent();
+            return;
+        }
+
         var undo = RecordRecycleBinDelete(result, pairedPath is null ? 1 : 2);
         ToastWithUndo(
             Strings.Format(nameof(Strings.MainToastSentToRecycleBinFormat), result.FileName),

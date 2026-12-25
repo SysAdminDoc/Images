@@ -4347,6 +4347,21 @@ Details written to:
   <data name="SettingsOiioOnDpxOnlyStatusFormat" xml:space="preserve">
     <value>OpenImageIO is on for DPX and Cineon. {0}</value>
   </data>
+  <data name="CloudFilesLeftOne" xml:space="preserve">
+    <value>1 online-only file was left in the cloud.</value>
+  </data>
+  <data name="CloudFilesLeftManyFormat" xml:space="preserve">
+    <value>{0} online-only files were left in the cloud.</value>
+  </data>
+  <data name="MainToastDeletedCloudFile" xml:space="preserve">
+    <value>Deleted. Restore it from your cloud provider's recycle bin.</value>
+  </data>
+  <data name="MainPreviewTileOnlineOnlyName" xml:space="preserve">
+    <value>Online only</value>
+  </data>
+  <data name="MainPreviewTileOnlineOnlyStatus" xml:space="preserve">
+    <value>Online only, preview appears after you open it</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

@@ -62,9 +62,10 @@ public sealed class CatalogWatchService : IDisposable
             if (!_shutdown.IsCancellationRequested)
                 ConfigureWatchers(_catalog.GetRoots());
             Log.LogInformation(
-                "Catalog refresh completed: {IndexedCount} assets, {OfflineCount} offline roots",
+                "Catalog refresh completed: {IndexedCount} assets, {OfflineCount} offline roots, {LeftInCloud} online-only files left in the cloud",
                 result.IndexedCount,
-                result.OfflineRoots.Count);
+                result.OfflineRoots.Count,
+                result.LeftInCloudCount);
             return result;
         }
         finally

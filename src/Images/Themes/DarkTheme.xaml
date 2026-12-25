@@ -769,6 +769,11 @@
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="Foreground" Value="{DynamicResource SubtextBrush}" />
             </DataTrigger>
+            <DataTrigger Binding="{Binding IsOnlineOnly}" Value="True">
+                <Setter Property="Text" Value="&#xE753;" />
+                <Setter Property="Foreground" Value="{DynamicResource SubtextBrush}" />
+                <Setter Property="AutomationProperties.Name" Value="{loc:Loc MainPreviewTileOnlineOnlyName}" />
+            </DataTrigger>
             <DataTrigger Binding="{Binding ThumbnailFailed}" Value="True">
                 <Setter Property="Text" Value="&#xE783;" />
                 <Setter Property="Foreground" Value="{DynamicResource YellowBrush}" />

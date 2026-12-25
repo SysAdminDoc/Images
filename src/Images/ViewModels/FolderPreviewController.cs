@@ -291,8 +291,10 @@ public sealed class FolderPreviewController : IDisposable
                 token.ThrowIfCancellationRequested();
                 var thumbnail = _loadThumbnail(item.Path, token);
                 token.ThrowIfCancellationRequested();
-                var heldType = thumbnail is null ? BackgroundDecodePolicy.GetHeldType(item.Path) : null;
-                if (thumbnail is null && heldType is null)
+                // Asked before the held check, which reads the start of the file.
+                var onlineOnly = thumbnail is null && CloudFileState.IsOnlineOnly(item.Path);
+                var heldType = thumbnail is null && !onlineOnly ? BackgroundDecodePolicy.GetHeldType(item.Path) : null;
+                if (thumbnail is null && heldType is null && !onlineOnly)
                 {
                     RecordThumbnailFailure(item, generation, token);
                     return;
@@ -304,10 +306,12 @@ public sealed class FolderPreviewController : IDisposable
                     if (!Holds(item)) return;
 
                     ForgetThumbnailFailure(item);
-                    if (thumbnail is null)
-                        item.MarkThumbnailHeld(heldType!);
-                    else
+                    if (thumbnail is not null)
                         item.Thumbnail = thumbnail;
+                    else if (onlineOnly)
+                        item.MarkOnlineOnly();
+                    else
+                        item.MarkThumbnailHeld(heldType!);
                 });
             }
             catch (OperationCanceledException)
@@ -398,6 +402,7 @@ public sealed class FolderPreviewItem : ObservableObject
     private bool _thumbnailRequested;
     private bool _thumbnailFailed;
     private string? _heldType;
+    private bool _isOnlineOnly;
     private readonly int _position;
     private readonly int _count;
     private bool _isCurrent;
@@ -441,6 +446,7 @@ public sealed class FolderPreviewItem : ObservableObject
         {
             if (!Set(ref _thumbnail, value)) return;
             HeldType = null;
+            IsOnlineOnly = false;
             ThumbnailFailed = false;
             Raise(nameof(HasThumbnail));
         }
@@ -472,9 +478,21 @@ public sealed class FolderPreviewItem : ObservableObject
 
     public bool IsHeld => HeldType is not null;
 
+    /// <summary>The file is still in the cloud, so the tile shows a cloud mark until someone opens it.</summary>
+    public bool IsOnlineOnly
+    {
+        get => _isOnlineOnly;
+        private set
+        {
+            if (Set(ref _isOnlineOnly, value))
+                Raise(nameof(StatusText));
+        }
+    }
+
     /// <summary>What a screen reader adds after the name when the tile has no picture.</summary>
     public string StatusText
         => ThumbnailFailed ? Strings.MainPreviewTileFailedStatus
+            : IsOnlineOnly ? Strings.MainPreviewTileOnlineOnlyStatus
             : IsHeld ? string.Format(CultureInfo.CurrentCulture, Strings.MainPreviewTileHeldFormat, HeldType)
             : "";
 
@@ -489,6 +507,17 @@ public sealed class FolderPreviewItem : ObservableObject
     {
         ThumbnailFailed = false;
         HeldType = heldType;
+    }
+
+    /// <summary>
+    /// The tile may ask again later: once the file has been opened it is on this PC and gets its
+    /// picture like any other.
+    /// </summary>
+    public void MarkOnlineOnly()
+    {
+        _thumbnailRequested = false;
+        ThumbnailFailed = false;
+        IsOnlineOnly = true;
     }
 
     /// <summary>

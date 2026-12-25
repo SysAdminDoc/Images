@@ -94,7 +94,9 @@ public partial class FileHealthScanWindow : Window
                 : string.Empty;
 
             SetStatus(
-                Strings.Format(nameof(Strings.FileHealthScanResultFormat), result.ScannedCount, Plural(result.ScannedCount), _findings.Count, Plural(_findings.Count), failed),
+                CloudFileState.WithNote(
+                    Strings.Format(nameof(Strings.FileHealthScanResultFormat), result.ScannedCount, Plural(result.ScannedCount), _findings.Count, Plural(_findings.Count), failed),
+                    result.LeftInCloudCount),
                 _findings.Count > 0 ? FileHealthStatus.Ready : FileHealthStatus.Warning);
         }
         catch (OperationCanceledException)

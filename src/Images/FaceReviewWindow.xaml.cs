@@ -174,9 +174,11 @@ public partial class FaceReviewWindow : Window, INotifyPropertyChanged
             }
             CollectionViewSource.GetDefaultView(Items).Refresh();
             FaceList.SelectedIndex = Items.Count > 0 ? 0 : -1;
-            StatusText = analysis.Failures.Count == 0
-                ? Strings.Format("FaceReviewAnalyzedStatusFormat", Items.Count, paths.Count)
-                : Strings.Format("FaceReviewAnalyzedWithFailuresStatusFormat", Items.Count, analysis.Failures.Count);
+            StatusText = CloudFileState.WithNote(
+                analysis.Failures.Count == 0
+                    ? Strings.Format("FaceReviewAnalyzedStatusFormat", Items.Count, paths.Count)
+                    : Strings.Format("FaceReviewAnalyzedWithFailuresStatusFormat", Items.Count, analysis.Failures.Count),
+                analysis.LeftInCloudCount);
             RefreshGate();
         }
         catch (OperationCanceledException) when (analysisCts.IsCancellationRequested)

@@ -52,6 +52,9 @@ public sealed record FileHealthScanResult(
     int FailedCount)
 {
     public bool HasFindings => Findings.Count > 0;
+
+    /// <summary>Online-only files the scan didn't download to check.</summary>
+    public int LeftInCloudCount { get; init; }
 }
 
 public enum FileHealthActionStatus
@@ -101,6 +104,7 @@ public sealed class FileHealthScanService
         ArgumentNullException.ThrowIfNull(scanRoots);
 
         var failed = 0;
+        var leftInCloud = 0;
         var files = CollectFiles(scanRoots, ref failed, cancellationToken);
         var findings = new List<FileHealthFinding>();
 
@@ -114,6 +118,12 @@ public sealed class FileHealthScanService
                 if (!info.Exists)
                 {
                     failed++;
+                    continue;
+                }
+
+                if (CloudFileState.IsOnlineOnly(path))
+                {
+                    leftInCloud++;
                     continue;
                 }
 
@@ -138,7 +148,10 @@ public sealed class FileHealthScanService
                 .ThenBy(finding => finding.Path, StringComparer.OrdinalIgnoreCase)
                 .ToArray(),
             files.Count,
-            failed);
+            failed)
+        {
+            LeftInCloudCount = leftInCloud
+        };
     }
 
     public FileHealthActionResult RenameToSuggestedExtension(FileHealthFinding finding)

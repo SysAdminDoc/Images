@@ -130,7 +130,9 @@ public partial class DuplicateCleanupWindow : Window
                 : string.Empty;
 
             SetStatus(
-                Strings.Format(nameof(Strings.DuplicateCleanupScanResultFormat), result.FileCount, Plural(result.FileCount), result.ExactGroupCount, Plural(result.ExactGroupCount), result.SimilarPairCount, Plural(result.SimilarPairCount), failedText),
+                CloudFileState.WithNote(
+                    Strings.Format(nameof(Strings.DuplicateCleanupScanResultFormat), result.FileCount, Plural(result.FileCount), result.ExactGroupCount, Plural(result.ExactGroupCount), result.SimilarPairCount, Plural(result.SimilarPairCount), failedText),
+                    result.LeftInCloudCount),
                 _findings.Count > 0 ? CleanupStatus.Ready : CleanupStatus.Warning);
         }
         catch (OperationCanceledException)

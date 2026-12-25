@@ -31,7 +31,11 @@ public sealed record ImportInboxScanResult(
     int SourceCount,
     int FailedCount,
     int DuplicateCount,
-    int DestinationDuplicateCount);
+    int DestinationDuplicateCount)
+{
+    /// <summary>Online-only files, in the inbox or the destination, that weren't downloaded to be compared.</summary>
+    public int LeftInCloudCount { get; init; }
+}
 
 public sealed record ImportInboxCommitRequest(
     string SourcePath,
@@ -87,6 +91,7 @@ public sealed class ImportInboxService
         ArgumentNullException.ThrowIfNull(roots);
 
         var failed = 0;
+        var leftInCloud = 0;
         var files = CollectSupportedFiles(roots, ref failed, cancellationToken);
         var snapshots = new List<ImportSnapshot>(files.Count);
 
@@ -100,6 +105,12 @@ public sealed class ImportInboxService
                 if (!info.Exists || info.Length <= 0)
                 {
                     failed++;
+                    continue;
+                }
+
+                if (CloudFileState.IsOnlineOnly(path))
+                {
+                    leftInCloud++;
                     continue;
                 }
 
@@ -122,7 +133,7 @@ public sealed class ImportInboxService
             }
         }
 
-        var destinationHashes = HashDestination(destinationFolder, cancellationToken);
+        var destinationHashes = HashDestination(destinationFolder, ref leftInCloud, cancellationToken);
         var items = new List<ImportInboxItem>(snapshots.Count);
         foreach (var group in snapshots.GroupBy(snapshot => snapshot.Sha256, StringComparer.OrdinalIgnoreCase))
         {
@@ -163,7 +174,10 @@ public sealed class ImportInboxService
             snapshots.Count,
             failed,
             orderedItems.Count(item => item.IsDuplicateInInbox),
-            orderedItems.Count(item => item.IsDuplicateInDestination));
+            orderedItems.Count(item => item.IsDuplicateInDestination))
+        {
+            LeftInCloudCount = leftInCloud
+        };
     }
 
     public ImportInboxCommitResult Commit(
@@ -551,7 +565,7 @@ public sealed class ImportInboxService
         return files.OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    private static HashSet<string> HashDestination(string? destinationFolder, CancellationToken cancellationToken)
+    private static HashSet<string> HashDestination(string? destinationFolder, ref int leftInCloud, CancellationToken cancellationToken)
     {
         var hashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (string.IsNullOrWhiteSpace(destinationFolder))
@@ -578,6 +592,11 @@ public sealed class ImportInboxService
                         cancellationToken.ThrowIfCancellationRequested();
                         if (!SupportedImageFormats.IsSupported(file))
                             continue;
+                        if (CloudFileState.IsOnlineOnly(file))
+                        {
+                            leftInCloud++;
+                            continue;
+                        }
 
                         try
                         {

@@ -188,6 +188,7 @@ public sealed class ThumbnailCache
             cachePath = GetCachePath(sourcePath, fi.LastWriteTimeUtc.Ticks, fi.Length, editToken: "");
             if (File.Exists(cachePath)) return cachePath;
             if (_failedKeys.ContainsKey(cachePath)) return null;
+            if (CloudFileState.IsOnlineOnly(sourcePath)) return null;
             if (BackgroundDecodePolicy.GetHeldType(sourcePath) is not null) return null;
 
             CodecRuntime.Configure();
@@ -452,7 +453,14 @@ public sealed class ThumbnailCache
     }
 
     /// <summary>
-    /// Gets a frozen WPF thumbnail image, generating the cache entry first when needed.
+    /// The thumbnail Windows already holds for an online-only file, or null. Tests pass their own.
+    /// </summary>
+    internal Func<string, int, BitmapSource?> CloudThumbnail { get; set; } = ShellThumbnail.TryGetCached;
+
+    /// <summary>
+    /// Gets a frozen WPF thumbnail image, generating the cache entry first when needed. A file
+    /// that is still in the cloud is never downloaded for it: its tile gets the thumbnail Windows
+    /// already holds, or none.
     /// </summary>
     public ImageSource? GetOrCreateImageSource(string sourcePath, CancellationToken ct = default)
     {
@@ -467,6 +475,9 @@ public sealed class ThumbnailCache
             var cachePath = GetCachePath(sourcePath, fi.LastWriteTimeUtc.Ticks, fi.Length);
             if (!File.Exists(cachePath))
             {
+                if (CloudFileState.IsOnlineOnly(sourcePath))
+                    return CloudThumbnail(sourcePath, _thumbSize) is { } fromWindows ? StoreRendered(sourcePath, fromWindows) : null;
+
                 // Edits are drawn when the picture is opened, and its thumbnail is stored then.
                 // Until that has happened the tile shows the file as it is.
                 cachePath = GenerateAndCache(sourcePath, ct);

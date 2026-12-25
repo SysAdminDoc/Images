@@ -350,7 +350,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
                 return Strings.Format(nameof(Strings.SettingsPhotoTextIndexPausedFormat), indexer.Done, indexer.Total);
             if (indexer.IsRunning)
                 return Strings.Format(nameof(Strings.SettingsPhotoTextIndexProgressFormat), indexer.Done, indexer.Total);
-            return IndexPhotoText && indexer.Total > 0 && indexer.Done == indexer.Total ? Strings.SettingsPhotoTextIndexIdle : "";
+            return IndexPhotoText && indexer.Total > 0 && indexer.Done == indexer.Total
+                ? CloudFileState.WithNote(Strings.SettingsPhotoTextIndexIdle, indexer.LeftInCloud)
+                : "";
         }
     }
 
