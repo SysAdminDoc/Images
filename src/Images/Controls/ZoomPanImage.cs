@@ -804,9 +804,27 @@ public sealed class ZoomPanImage : ContentControl
     // V20-20: four zoom modes. All compute against the source image's pixel size in the
     // control's current available size. Stretch.Uniform on the inner Image handles the baseline
     // fit; our ScaleTransform multiplies on top. Fit = 1.0x (baseline Uniform is already fit);
-    // 1:1 = inverse of Uniform's baseline fit so each source pixel maps to one device pixel;
+    // 1:1 = inverse of Uniform's baseline fit, divided by the display scale, so each source pixel
+    // maps to one device pixel (a WPF unit is 1.5 device pixels at 150%);
     // FitWidth / FitHeight = force the chosen axis to exactly fill the viewport.
     public enum ZoomMode { Fit, OneToOne, FitWidth, FitHeight, Fill }
+
+    private double DeviceScale => VisualTreeHelper.GetDpi(this).DpiScaleX;
+
+    // Moved to a monitor with other scaling: a picture at 1:1 stays at one pixel per screen pixel.
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        if (!TryGetRenderedPixelSize(out var pixelWidth, out var pixelHeight) || ActualWidth <= 0 || ActualHeight <= 0)
+            return;
+        var fit = Math.Min(ActualWidth / pixelWidth, ActualHeight / pixelHeight);
+        if (fit > 0 && Math.Abs(_scale.ScaleX - 1.0 / (fit * oldDpi.DpiScaleX)) < 0.001)
+        {
+            _scale.ScaleX = _scale.ScaleY = 1.0 / (fit * newDpi.DpiScaleX);
+            QueueTileRefresh();
+            RaiseViewChanged();
+        }
+    }
 
     public void SetZoomMode(ZoomMode mode)
     {
@@ -820,7 +838,7 @@ public sealed class ZoomPanImage : ContentControl
         double s = mode switch
         {
             ZoomMode.Fit       => 1.0,
-            ZoomMode.OneToOne  => 1.0 / baselineFit,
+            ZoomMode.OneToOne  => 1.0 / (baselineFit * DeviceScale),
             ZoomMode.FitWidth  => (w / pixelWidth) / baselineFit,
             ZoomMode.FitHeight => (h / pixelHeight) / baselineFit,
             ZoomMode.Fill      => Math.Max(w / pixelWidth, h / pixelHeight) / baselineFit,
@@ -840,7 +858,7 @@ public sealed class ZoomPanImage : ContentControl
         if (w <= 0 || h <= 0) return;
         var fitScale = Math.Min(w / pixelWidth, h / pixelHeight);
         if (fitScale <= 0) return;
-        _scale.ScaleX = _scale.ScaleY = 1.0 / fitScale;
+        _scale.ScaleX = _scale.ScaleY = 1.0 / (fitScale * DeviceScale);
         _translate.X = _translate.Y = 0;
         QueueTileRefresh();
         RaiseViewChanged();

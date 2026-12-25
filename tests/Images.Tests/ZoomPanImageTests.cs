@@ -355,7 +355,9 @@ public sealed class ZoomPanImageTests
                 control.OneToOne();
                 control.UpdateLayout();
 
-                var row = MiddleRow(control);
+                // Captured in screen pixels: 1:1 means one picture pixel to each of them, whatever
+                // the display's scaling (this PC runs at 125%).
+                var row = MiddleRow(control, VisualTreeHelper.GetDpi(control).DpiScaleX);
                 for (var x = 0; x < row.Length; x++)
                     AssertNear((x % 2 == 0) != inverted ? 0 : 255, row[x], x);
             });
@@ -539,6 +541,18 @@ public sealed class ZoomPanImageTests
     {
         var (pixels, width, height) = RenderPixels(element);
         return Enumerable.Range(0, width).Select(x => pixels[(height / 2 * width + x) * 4]).ToArray();
+    }
+
+    // The same row at a display scale: 1.5 gives the screen pixels of a 150% display.
+    private static byte[] MiddleRow(FrameworkElement element, double deviceScale)
+    {
+        var width = (int)Math.Round(element.ActualWidth * deviceScale);
+        var height = (int)Math.Round(element.ActualHeight * deviceScale);
+        var target = new RenderTargetBitmap(width, height, 96 * deviceScale, 96 * deviceScale, PixelFormats.Pbgra32);
+        target.Render(element);
+        var row = new byte[width * 4];
+        target.CopyPixels(new Int32Rect(0, height / 2, width, 1), row, row.Length, 0);
+        return Enumerable.Range(0, width).Select(x => row[x * 4]).ToArray();
     }
 
     // The smallest box holding every pixel that is at least half opaque.
