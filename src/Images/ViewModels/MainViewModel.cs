@@ -54,6 +54,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly ArchiveReaderController _archiveReader;
     private readonly DispatcherTimer _toastTimer;
     private readonly DispatcherTimer _animationTimer;
+    private readonly AnimationClock _animationClock = new();
 
     private bool _isDisposed;
     private bool _isFilmstripVisible;
@@ -6887,22 +6888,33 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var next = CurrentAnimationFrameIndex + 1;
-        if (next >= sequence.Frames.Count)
+        // The clock says which frame is due now, so a slow draw or the timer's coarse ticks skip
+        // a frame instead of stretching the whole animation.
+        var step = _animationClock.Advance(
+            CurrentAnimationFrameIndex,
+            sequence.Frames.Count,
+            index => AnimationDelay(sequence, index),
+            sequence.LoopCount,
+            _animationCompletedLoops);
+        if (step.Ended)
         {
-            if (sequence.LoopCount > 0 && _animationCompletedLoops + 1 >= sequence.LoopCount)
-            {
-                SelectAnimationFrame(sequence.Frames.Count - 1, pause: false);
-                IsAnimationPlaying = false;
-                return;
-            }
-
-            _animationCompletedLoops++;
-            next = 0;
+            SelectAnimationFrame(sequence.Frames.Count - 1, pause: false);
+            IsAnimationPlaying = false;
+            return;
         }
 
-        SelectAnimationFrame(next, pause: false);
+        _animationCompletedLoops = step.CompletedLoops;
+        var clamped = AnimationWorkbenchService.ClampFrameIndex(sequence, step.Frame);
+        if (Set(ref _currentAnimationFrameIndex, clamped))
+        {
+            UpdateAnimationTimelineSelection();
+            RaiseAnimationFrameState();
+        }
+        _animationTimer.Interval = step.Wait;
     }
+
+    private TimeSpan AnimationDelay(AnimationSequence sequence, int index)
+        => AnimationWorkbenchService.DelayForSpeed(sequence.Delays[index], AnimationPlaybackSpeed);
 
     private void RestartAnimationTimer()
     {
@@ -6911,7 +6923,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             return;
 
         var index = AnimationWorkbenchService.ClampFrameIndex(sequence, CurrentAnimationFrameIndex);
-        _animationTimer.Interval = AnimationWorkbenchService.DelayForSpeed(sequence.Delays[index], AnimationPlaybackSpeed);
+        _animationTimer.Interval = _animationClock.Start(AnimationDelay(sequence, index));
         _animationTimer.Start();
     }
 
