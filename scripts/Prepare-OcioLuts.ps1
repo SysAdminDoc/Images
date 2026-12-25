@@ -9,7 +9,7 @@ param(
     [string] $Config = "ocio://studio-config-v4.0.0_aces-v2.0_ocio-v2.5",
     [string] $Display = "sRGB - Display",
     [string] $View = "ACES 2.0 - SDR 100 nits (Rec.709)",
-    [ValidateRange(17, 129)] [int] $CubeSize = 97,
+    [ValidateRange(17, 129)] [int] $CubeSize = 129,
     [switch] $Force
 )
 
@@ -18,10 +18,14 @@ param(
 # checked by SHA-256; nothing is pip-installed. The config is one built into that OCIO release, so
 # the bake needs no other download. Two files come out:
 #   aces2-sdr-srgb.cube  ACEScct in, the chosen display and view out (display-encoded), CubeSize^3.
-#                        97 points keep every channel within 1/255 of ocioconvert on the tests'
-#                        ramps and colour patches; 65 points miss by up to 2/255 on bright blues.
-#   ocio-view.json       the config, view and OCIO version, the cube's SHA-256, and the matrix from
-#                        "Linear Rec.709 (sRGB)" to ACEScg read from the same config.
+#                        129 points keep every channel within 1/255 of ocioconvert on the tests'
+#                        ramps and colour patches stored in Rec.709, ACES AP0 and AP1 primaries;
+#                        97 points miss by up to 3/255 on AP0 and 2/255 on AP1, 65 by 2/255 on
+#                        bright Rec.709 blues.
+#   ocio-view.json       the config, view and OCIO version, the cube's SHA-256, the matrix from
+#                        "Linear Rec.709 (sRGB)" to ACEScg read from the same config, and one such
+#                        matrix for every scene space in $sceneSpaces, with the primaries an EXR's
+#                        chromaticities attribute names it by.
 # The viewer encodes its linear pixels to ACEScct itself, so the cube needs no 1D shaper.
 
 $ErrorActionPreference = "Stop"
@@ -31,6 +35,16 @@ if ([string]::IsNullOrWhiteSpace($Destination)) {
 }
 
 $sceneSpace = "Linear Rec.709 (sRGB)"
+# The config's linear spaces an EXR can declare, each with its chromaticities as OpenEXR stores
+# them: red x, y, green x, y, blue x, y, white x, y. Other primaries get a matrix worked out in the app.
+$sceneSpaces = @(
+    [ordered]@{ space = $sceneSpace; chromaticities = @(0.64, 0.33, 0.30, 0.60, 0.15, 0.06, 0.3127, 0.3290) },
+    [ordered]@{ space = "ACES2065-1"; chromaticities = @(0.7347, 0.2653, 0.0, 1.0, 0.0001, -0.077, 0.32168, 0.33767) },
+    [ordered]@{ space = "ACEScg"; chromaticities = @(0.713, 0.293, 0.165, 0.830, 0.128, 0.044, 0.32168, 0.33767) },
+    [ordered]@{ space = "Linear P3-D65"; chromaticities = @(0.680, 0.320, 0.265, 0.690, 0.150, 0.060, 0.3127, 0.3290) },
+    [ordered]@{ space = "Linear Rec.2020"; chromaticities = @(0.708, 0.292, 0.170, 0.797, 0.131, 0.046, 0.3127, 0.3290) },
+    [ordered]@{ space = "Linear AdobeRGB"; chromaticities = @(0.64, 0.33, 0.21, 0.71, 0.15, 0.06, 0.3127, 0.3290) }
+)
 $inputSpace = "ACEScct"
 $workingSpace = "ACEScg"
 $lutName = "aces2-sdr-srgb.cube"
@@ -158,27 +172,42 @@ if ((Test-Path -LiteralPath $lutPath) -and -not $Force) {
 # The view cube.
 Invoke-Bake -Tool $bakeLut -Arguments @("--iconfig", $Config, "--inputspace", $inputSpace, "--displayview", $Display, $View, "--format", "iridas_cube", "--cubesize", "$CubeSize", $lutPath)
 
-# The scene-to-ACEScg matrix: a linear transform, so a two-point cube's corners are its columns.
-$matrixCube = Join-Path (Split-Path -Parent $tools) "scene-to-acescg.cube"
-Invoke-Bake -Tool $bakeLut -Arguments @("--iconfig", $Config, "--inputspace", $sceneSpace, "--outputspace", $workingSpace, "--format", "iridas_cube", "--cubesize", "2", $matrixCube)
-$corners = Read-CubeEntries -Path $matrixCube
-if ($corners.Count -ne 8) {
-    throw "The matrix bake gave $($corners.Count) entries, not 8."
+# A scene space's matrix to ACEScg: a linear transform, so a two-point cube's corners are its columns.
+function Get-SceneMatrix {
+    param([string] $Space)
+
+    $matrixCube = Join-Path (Split-Path -Parent $tools) "scene-to-acescg.cube"
+    Invoke-Bake -Tool $bakeLut -Arguments @("--iconfig", $Config, "--inputspace", $Space, "--outputspace", $workingSpace, "--format", "iridas_cube", "--cubesize", "2", $matrixCube)
+    $corners = Read-CubeEntries -Path $matrixCube
+    if ($corners.Count -ne 8) {
+        throw "The '$Space' matrix bake gave $($corners.Count) entries, not 8."
+    }
+    # Red changes fastest: entry 1 is (1,0,0), 2 is (0,1,0), 4 is (0,0,1), 7 is (1,1,1).
+    $columns = @($corners[1], $corners[2], $corners[4])
+    $result = @()
+    for ($row = 0; $row -lt 3; $row++) {
+        for ($column = 0; $column -lt 3; $column++) {
+            $result += $columns[$column][$row]
+        }
+    }
+    for ($channel = 0; $channel -lt 3; $channel++) {
+        $sum = $columns[0][$channel] + $columns[1][$channel] + $columns[2][$channel]
+        if ([Math]::Abs($corners[0][$channel]) -gt 1e-6 -or [Math]::Abs($corners[7][$channel] - $sum) -gt 1e-5) {
+            throw "'$Space' to '$workingSpace' is not linear in this config; the viewer's matrix would be wrong."
+        }
+    }
+    return , $result
 }
-# Red changes fastest: entry 1 is (1,0,0), 2 is (0,1,0), 4 is (0,0,1), 7 is (1,1,1).
-$columns = @($corners[1], $corners[2], $corners[4])
-$matrix = @()
-for ($row = 0; $row -lt 3; $row++) {
-    for ($column = 0; $column -lt 3; $column++) {
-        $matrix += $columns[$column][$row]
+
+$spaceEntries = @()
+foreach ($entry in $sceneSpaces) {
+    $spaceEntries += [ordered]@{
+        space = $entry.space
+        chromaticities = $entry.chromaticities
+        toInputMatrix = (Get-SceneMatrix -Space $entry.space)
     }
 }
-for ($channel = 0; $channel -lt 3; $channel++) {
-    $sum = $columns[0][$channel] + $columns[1][$channel] + $columns[2][$channel]
-    if ([Math]::Abs($corners[0][$channel]) -gt 1e-6 -or [Math]::Abs($corners[7][$channel] - $sum) -gt 1e-5) {
-        throw "'$sceneSpace' to '$workingSpace' is not linear in this config; the viewer's matrix would be wrong."
-    }
-}
+$matrix = $spaceEntries[0].toInputMatrix
 
 $lutHash = (Get-FileHash -LiteralPath $lutPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $manifest = [ordered]@{
@@ -192,10 +221,11 @@ $manifest = [ordered]@{
     lut = $lutName
     lutSha256 = $lutHash
     sceneToInputMatrix = $matrix
+    sceneSpaces = $spaceEntries
     ociobakelutSha256 = $bakeLutHash
     wheelSha256 = $WheelSha256.ToLowerInvariant()
 }
-$manifestText = ($manifest | ConvertTo-Json -Depth 3) -replace "`r`n", "`n"
+$manifestText = ($manifest | ConvertTo-Json -Depth 5) -replace "`r`n", "`n"
 [System.IO.File]::WriteAllText((Join-Path $destinationFull "ocio-view.json"), $manifestText + "`n", [System.Text.UTF8Encoding]::new($false))
 Copy-Item -LiteralPath (Join-Path $tools "LICENSE") -Destination (Join-Path $destinationFull "LICENSE-OpenColorIO.txt") -Force
 
@@ -207,4 +237,5 @@ Write-Host "Cube SHA-256:         $lutHash"
 Write-Host "ociobakelut SHA-256:  $bakeLutHash"
 Write-Host "OpenColorIO SHA-256:  $libraryHash"
 Write-Host "Matrix ($sceneSpace to $workingSpace): $($matrix -join ', ')"
+Write-Host "Scene spaces:         $(($sceneSpaces | ForEach-Object { $_.space }) -join ', ')"
 Write-Host "Turn on Settings > General > OpenColorIO view for EXR, HDR and PFM to use it."

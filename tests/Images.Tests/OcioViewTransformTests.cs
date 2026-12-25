@@ -178,33 +178,150 @@ public sealed class OcioViewTransformTests : IDisposable
 
             var shown = ImageLoader.Load(input);
             Assert.Contains("color managed", shown.DecoderUsed, StringComparison.Ordinal);
-            var actual = Bgra(shown);
-            using var expected = new MagickImage(reference);
-            var expectedValues = expected.GetPixelsUnsafe().ToArray()!;
-            var channels = (int)expected.ChannelCount;
-            var largest = 0;
-            var where = "";
-            for (var pixel = 0; pixel < picture.Width * picture.Height; pixel++)
-            {
-                for (var channel = 0; channel < 3; channel++)
-                {
-                    var want = (int)Math.Round(Math.Clamp(expectedValues[pixel * channels + channel] / Quantum.Max, 0f, 1f) * 255f);
-                    var got = actual[pixel * 4 + (2 - channel)];
-                    if (Math.Abs(want - got) <= largest)
-                        continue;
-                    largest = Math.Abs(want - got);
-                    where = $"pixel {pixel % picture.Width},{pixel / picture.Width} channel {channel}: {got} shown, {want} from ocioconvert";
-                }
-            }
-
-            report.Append(CultureInfo.InvariantCulture, $"{name}: largest difference {largest}/255 ({where}); ");
-            worst = Math.Max(worst, largest);
+            worst = Math.Max(worst, Compare(name, picture, shown, reference, report));
         }
 
         Assert.True(worst <= 1, report.ToString());
     }
 
-    private static void RunOcioconvert(string tool, string workingDirectory, string config, string input, string output, string display, string view)
+    [Theory]
+    [InlineData("ACES2065-1")]
+    [InlineData("ACEScg")]
+    public void AcesView_OfAnExrInAcesPrimaries_MatchesOcioconvertFromThatSpace_WithinOneLevelPerChannel(string space)
+    {
+        var bundle = Path.Combine(AppContext.BaseDirectory, OcioViewTransform.BundleFolder);
+        var manifestPath = Path.Combine(bundle, OcioViewTransform.ManifestFileName);
+        Assert.SkipUnless(File.Exists(manifestPath), $"No OpenColorIO view is staged in {bundle}; run scripts/Prepare-OcioLuts.ps1.");
+        var tools = Environment.GetEnvironmentVariable("IMAGES_OCIO_TOOLS");
+        var ocioconvert = string.IsNullOrWhiteSpace(tools) ? "" : Path.Combine(tools, "ocioconvert.exe");
+        Assert.SkipUnless(File.Exists(ocioconvert), "Set IMAGES_OCIO_TOOLS to a folder holding ocioconvert.exe and OpenColorIO_2_6.dll from the opencolorio 2.6.0 wheel.");
+
+        using var manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
+        var root = manifest.RootElement;
+        Assert.SkipUnless(root.TryGetProperty("sceneSpaces", out var spaces), "The staged view predates per-space matrices; rerun scripts/Prepare-OcioLuts.ps1.");
+        // The file names its space only by its primaries, as an EXR from a renderer or a camera does.
+        var chromaticities = spaces.EnumerateArray()
+            .Single(entry => entry.GetProperty("space").GetString() == space)
+            .GetProperty("chromaticities").EnumerateArray().Select(value => value.GetSingle()).ToArray();
+        ToneMapService.ViewTransformEnabled = true;
+
+        using var temp = TestDirectory.Create();
+        var report = new StringBuilder();
+        var worst = 0;
+        foreach (var (name, picture) in new[] { ("ramp", Ramp(256, 8)), ("colours", Colours()) })
+        {
+            var input = Path.Combine(temp.Path, name + ".exr");
+            ExrFile.Write(input, picture.Width, picture.Height, picture.Rgb, chromaticities);
+            var reference = Path.Combine(temp.Path, name + "-ocioconvert.exr");
+            RunOcioconvert(ocioconvert, temp.Path, root.GetProperty("config").GetString()!, input, reference,
+                root.GetProperty("display").GetString()!, root.GetProperty("view").GetString()!, space);
+
+            worst = Math.Max(worst, Compare(name, picture, ImageLoader.Load(input), reference, report));
+        }
+
+        Assert.True(worst <= 1, report.ToString());
+    }
+
+    [Fact]
+    public void ExrChromaticities_PickTheViewsMatrixForTheirSpace_AndMoveToRec709BeforeTheCurve()
+    {
+        // Matrices to ACEScg as ociobakelut 2.6.0 gives them from the studio config (2026-12-24):
+        // unlisted primaries must get the same Bradford-adapted matrix the config holds.
+        float[] p3 = [0.680f, 0.320f, 0.265f, 0.690f, 0.150f, 0.060f, 0.3127f, 0.3290f];
+        float[] rec2020 = [0.708f, 0.292f, 0.170f, 0.797f, 0.131f, 0.046f, 0.3127f, 0.3290f];
+        float[] ap0 = [0.7347f, 0.2653f, 0f, 1f, 0.0001f, -0.077f, 0.32168f, 0.33767f];
+        AssertMatrix([0.613097f, 0.339523f, 0.047379f, 0.070194f, 0.916354f, 0.013452f, 0.020616f, 0.10957f, 0.869815f], SceneChromaticities.Conversion(SceneChromaticities.Rec709, SceneChromaticities.AcesCg));
+        AssertMatrix([0.735798f, 0.212166f, 0.052036f, 0.04718f, 0.938046f, 0.014774f, 0.003564f, 0.041142f, 0.955294f], SceneChromaticities.Conversion(p3, SceneChromaticities.AcesCg));
+        AssertMatrix([0.974895f, 0.019599f, 0.005506f, 0.00218f, 0.995535f, 0.002285f, 0.004797f, 0.024532f, 0.970671f], SceneChromaticities.Conversion(rec2020, SceneChromaticities.AcesCg));
+        AssertMatrix([1.451439f, -0.236511f, -0.214929f, -0.076554f, 1.17623f, -0.099676f, 0.008316f, -0.006032f, 0.997716f], SceneChromaticities.Conversion(ap0, SceneChromaticities.AcesCg));
+
+        using var temp = TestDirectory.Create();
+        // ImageMagick refuses an EXR one pixel wide or one row tall, which the format allows, so 2 x 2.
+        float[] pixel = [0.5f, 0.1f, 0.02f, 3f, 1.5f, 0.25f, 0.05f, 0.2f, 0.6f, 0.18f, 0.18f, 0.18f];
+        var untagged = Path.Combine(temp.Path, "untagged.exr");
+        var aces = Path.Combine(temp.Path, "ap0.exr");
+        var wide = Path.Combine(temp.Path, "p3.exr");
+        ExrFile.Write(untagged, 2, 2, pixel, null);
+        ExrFile.Write(aces, 2, 2, pixel, ap0);
+        ExrFile.Write(wide, 2, 2, pixel, p3);
+
+        // An identity cube shows the ACEScct values themselves, so each file's matrix can be read back.
+        // The listed AP0 space carries a channel swap, which no worked-out matrix would give.
+        float[] swap = [0, 0, 1, 0, 1, 0, 1, 0, 0];
+        var view = OcioViewTransform.FromCube(new StringReader(Cube(2, (r, g, b) => (r, g, b))), Identity, "Identity",
+            [new OcioViewTransform.SceneSpace("ACES2065-1", ap0, swap)]);
+        ToneMapService.OverrideViewTransformForTests(view);
+        ToneMapService.ViewTransformEnabled = true;
+        AssertShownThrough(Identity, ImageLoader.Load(untagged), pixel);
+        AssertShownThrough(swap, ImageLoader.Load(aces), pixel);
+        AssertShownThrough(SceneChromaticities.Conversion(p3, SceneChromaticities.AcesCg)!, ImageLoader.Load(wide), pixel);
+
+        // With the view off, the AP0 file draws as the same scene stored in Rec.709 primaries does.
+        ToneMapService.ViewTransformEnabled = false;
+        var toRec709 = SceneChromaticities.Conversion(ap0, SceneChromaticities.Rec709)!;
+        var converted = new float[pixel.Length];
+        for (var i = 0; i < pixel.Length; i += 3)
+        {
+            for (var row = 0; row < 3; row++)
+                converted[i + row] = toRec709[row * 3] * pixel[i] + toRec709[row * 3 + 1] * pixel[i + 1] + toRec709[row * 3 + 2] * pixel[i + 2];
+        }
+        var rec709 = Path.Combine(temp.Path, "rec709.exr");
+        ExrFile.Write(rec709, 2, 2, converted, null);
+        var expected = Bgra(ImageLoader.Load(rec709));
+        var actual = Bgra(ImageLoader.Load(aces));
+        Assert.NotEqual(Bgra(ImageLoader.Load(untagged)), actual);
+        for (var i = 0; i < expected.Length; i++)
+            Assert.InRange(actual[i] - expected[i], -1, 1);
+    }
+
+    private static void AssertMatrix(float[] expected, float[]? actual)
+    {
+        Assert.NotNull(actual);
+        for (var i = 0; i < 9; i++)
+            Assert.True(Math.Abs(expected[i] - actual[i]) < 1e-4, $"Entry {i}: {actual[i]} worked out, {expected[i]} from the config.");
+    }
+
+    private static void AssertShownThrough(float[] matrix, ImageLoader.LoadResult shown, float[] scene)
+    {
+        var bytes = Bgra(shown);
+        for (var pixel = 0; pixel < scene.Length / 3; pixel++)
+        {
+            for (var row = 0; row < 3; row++)
+            {
+                var linear = matrix[row * 3] * scene[pixel * 3] + matrix[row * 3 + 1] * scene[pixel * 3 + 1] + matrix[row * 3 + 2] * scene[pixel * 3 + 2];
+                var want = (int)Math.Round(Math.Clamp(OcioViewTransform.ToAcesCct(linear), 0f, 1f) * 255f);
+                Assert.InRange(bytes[pixel * 4 + (2 - row)], want - 1, want + 1);
+            }
+        }
+    }
+
+    // The largest 8-bit difference between what the viewer shows and what ocioconvert wrote.
+    private static int Compare(string name, Picture picture, ImageLoader.LoadResult shown, string reference, StringBuilder report)
+    {
+        var actual = Bgra(shown);
+        using var expected = new MagickImage(reference);
+        var expectedValues = expected.GetPixelsUnsafe().ToArray()!;
+        var channels = (int)expected.ChannelCount;
+        var largest = 0;
+        var where = "";
+        for (var pixel = 0; pixel < picture.Width * picture.Height; pixel++)
+        {
+            for (var channel = 0; channel < 3; channel++)
+            {
+                var want = (int)Math.Round(Math.Clamp(expectedValues[pixel * channels + channel] / Quantum.Max, 0f, 1f) * 255f);
+                var got = actual[pixel * 4 + (2 - channel)];
+                if (Math.Abs(want - got) <= largest)
+                    continue;
+                largest = Math.Abs(want - got);
+                where = $"pixel {pixel % picture.Width},{pixel / picture.Width} channel {channel}: {got} shown, {want} from ocioconvert";
+            }
+        }
+
+        report.Append(CultureInfo.InvariantCulture, $"{name}: largest difference {largest}/255 ({where}); ");
+        return largest;
+    }
+
+    private static void RunOcioconvert(string tool, string workingDirectory, string config, string input, string output, string display, string view, string inputSpace = SceneSpace)
     {
         var start = new ProcessStartInfo(tool)
         {
@@ -214,7 +331,7 @@ public sealed class OcioViewTransformTests : IDisposable
             RedirectStandardError = true,
             CreateNoWindow = true,
         };
-        foreach (var argument in new[] { "--iconfig", config, "--view", input, SceneSpace, output, display, view })
+        foreach (var argument in new[] { "--iconfig", config, "--view", input, inputSpace, output, display, view })
             start.ArgumentList.Add(argument);
 
         using var process = Process.Start(start)!;
@@ -294,6 +411,86 @@ public sealed class OcioViewTransformTests : IDisposable
         var values = back.GetPixelsUnsafe().ToArray()!;
         Assert.Equal(picture.Rgb.Max(), values.Max() / Quantum.Max, 0.01 * picture.Rgb.Max());
         return path;
+    }
+
+    /// <summary>
+    /// Writes an uncompressed 32-bit float OpenEXR file, with a chromaticities attribute when given:
+    /// ImageMagick writes EXRs without one, and the attribute is what these tests are about.
+    /// </summary>
+    private static class ExrFile
+    {
+        public static void Write(string path, int width, int height, float[] rgb, IReadOnlyList<float>? chromaticities)
+        {
+            using var stream = File.Create(path);
+            using var writer = new BinaryWriter(stream);
+            writer.Write(20000630);
+            writer.Write(2);
+            Attribute(writer, "channels", "chlist", Bytes(channels =>
+            {
+                // Channels are listed by name, so blue, green, red; 2 is 32-bit float.
+                foreach (var name in "BGR")
+                {
+                    channels.Write((byte)name);
+                    channels.Write((byte)0);
+                    channels.Write(2);
+                    channels.Write(0);
+                    channels.Write(1);
+                    channels.Write(1);
+                }
+                channels.Write((byte)0);
+            }));
+            Attribute(writer, "compression", "compression", [0]);
+            var window = Bytes(box =>
+            {
+                box.Write(0);
+                box.Write(0);
+                box.Write(width - 1);
+                box.Write(height - 1);
+            });
+            Attribute(writer, "dataWindow", "box2i", window);
+            Attribute(writer, "displayWindow", "box2i", window);
+            Attribute(writer, "lineOrder", "lineOrder", [0]);
+            Attribute(writer, "pixelAspectRatio", "float", BitConverter.GetBytes(1f));
+            Attribute(writer, "screenWindowCenter", "v2f", new byte[8]);
+            Attribute(writer, "screenWindowWidth", "float", BitConverter.GetBytes(1f));
+            if (chromaticities is not null)
+                Attribute(writer, "chromaticities", "chromaticities", Bytes(values => { foreach (var value in chromaticities) values.Write(value); }));
+            writer.Write((byte)0);
+
+            // Without compression every scan line is its own block: its y, its size, then each channel's row.
+            var lineBytes = width * 3 * 4;
+            var firstLine = stream.Position + 8L * height;
+            for (var y = 0; y < height; y++)
+                writer.Write((ulong)(firstLine + (long)y * (8 + lineBytes)));
+            for (var y = 0; y < height; y++)
+            {
+                writer.Write(y);
+                writer.Write(lineBytes);
+                for (var channel = 2; channel >= 0; channel--)
+                {
+                    for (var x = 0; x < width; x++)
+                        writer.Write(rgb[(y * width + x) * 3 + channel]);
+                }
+            }
+        }
+
+        private static void Attribute(BinaryWriter writer, string name, string type, byte[] value)
+        {
+            writer.Write(Encoding.ASCII.GetBytes(name));
+            writer.Write((byte)0);
+            writer.Write(Encoding.ASCII.GetBytes(type));
+            writer.Write((byte)0);
+            writer.Write(value.Length);
+            writer.Write(value);
+        }
+
+        private static byte[] Bytes(Action<BinaryWriter> fill)
+        {
+            using var memory = new MemoryStream();
+            using (var writer = new BinaryWriter(memory))
+                fill(writer);
+            return memory.ToArray();
+        }
     }
 
     private static OcioViewTransform FlatView()

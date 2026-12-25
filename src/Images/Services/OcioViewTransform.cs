@@ -9,9 +9,11 @@ namespace Images.Services;
 /// The OpenColorIO view for scene-linear pictures (EXR, HDR, PFM). scripts/Prepare-OcioLuts.ps1
 /// bakes it with the pinned ociobakelut.exe from a pinned built-in OCIO config into a 3D LUT whose
 /// input is ACEScct. ACEScct is a log encoding, so one cube covers scene values from about 1/10000
-/// of diffuse white up to 222 times it. The app moves its linear Rec.709 pixels into ACEScg with
-/// the matrix the same config gives, encodes them as ACEScct, and looks them up; the result is
-/// already encoded for the display.
+/// of diffuse white up to 222 times it. The app moves its linear pixels into ACEScg with the matrix
+/// the same config gives for the picture's space, encodes them as ACEScct, and looks them up; the
+/// result is already encoded for the display. The manifest carries one matrix per scene space the
+/// config knows (ACES2065-1, ACEScg, Rec.709, P3-D65, Rec.2020, AdobeRGB), each with the primaries
+/// that identify it; any other primaries an EXR declares get a matrix worked out here.
 /// </summary>
 public sealed class OcioViewTransform
 {
@@ -21,13 +23,18 @@ public sealed class OcioViewTransform
 
     private readonly float[] _table;
     private readonly float[] _sceneToAcesCg;
+    private readonly IReadOnlyList<SceneSpace> _spaces;
 
-    private OcioViewTransform(int size, float[] table, float[] sceneToAcesCg, string view)
+    /// <summary>A scene space from the config: its name, the primaries that identify it, its matrix to ACEScg.</summary>
+    internal sealed record SceneSpace(string Name, float[] Chromaticities, float[] ToAcesCg);
+
+    private OcioViewTransform(int size, float[] table, float[] sceneToAcesCg, string view, IReadOnlyList<SceneSpace> spaces)
     {
         Size = size;
         _table = table;
         _sceneToAcesCg = sceneToAcesCg;
         View = view;
+        _spaces = spaces;
     }
 
     /// <summary>Points along each edge of the cube.</summary>
@@ -53,9 +60,20 @@ public sealed class OcioViewTransform
         if (!string.Equals(inputSpace, "ACEScct", StringComparison.Ordinal))
             throw new InvalidDataException($"The OCIO view LUT expects '{inputSpace}' input; only ACEScct is supported.");
 
-        var matrix = root.GetProperty("sceneToInputMatrix").EnumerateArray().Select(value => value.GetSingle()).ToArray();
-        if (matrix.Length != 9 || matrix.Any(value => !float.IsFinite(value)))
-            throw new InvalidDataException("The OCIO view manifest needs a 3 x 3 scene-to-ACEScg matrix.");
+        var matrix = ReadNumbers(root.GetProperty("sceneToInputMatrix"), 9, "The OCIO view manifest needs a 3 x 3 scene-to-ACEScg matrix.");
+        var spaces = new List<SceneSpace>();
+        // Older manifests carry only the Rec.709 matrix; their EXRs in other spaces get a worked-out one.
+        if (root.TryGetProperty("sceneSpaces", out var listed))
+        {
+            foreach (var space in listed.EnumerateArray())
+            {
+                var name = space.GetProperty("space").GetString() ?? "";
+                spaces.Add(new SceneSpace(
+                    name,
+                    ReadNumbers(space.GetProperty("chromaticities"), SceneChromaticities.Count, $"The OCIO view manifest's '{name}' needs eight chromaticities."),
+                    ReadNumbers(space.GetProperty("toInputMatrix"), 9, $"The OCIO view manifest's '{name}' needs a 3 x 3 matrix to ACEScg.")));
+            }
+        }
 
         var lutName = root.GetProperty("lut").GetString() ?? "";
         if (lutName.Length == 0 || Path.GetFileName(lutName) != lutName)
@@ -71,14 +89,39 @@ public sealed class OcioViewTransform
         using var reader = new StreamReader(new MemoryStream(bytes));
         var (size, table) = ParseCube(reader);
         var view = root.GetProperty("view").GetString() ?? "OCIO view";
-        return new OcioViewTransform(size, table, matrix, view);
+        return new OcioViewTransform(size, table, matrix, view, spaces);
     }
 
     /// <summary>A view built from a cube in memory, for tests and tools.</summary>
-    internal static OcioViewTransform FromCube(TextReader cube, float[] sceneToAcesCg, string view)
+    internal static OcioViewTransform FromCube(TextReader cube, float[] sceneToAcesCg, string view, IReadOnlyList<SceneSpace>? spaces = null)
     {
         var (size, table) = ParseCube(cube);
-        return new OcioViewTransform(size, table, (float[])sceneToAcesCg.Clone(), view);
+        return new OcioViewTransform(size, table, (float[])sceneToAcesCg.Clone(), view, spaces ?? []);
+    }
+
+    /// <summary>
+    /// The matrix from a picture with these primaries to ACEScg: the config's own for a space the
+    /// manifest lists, else one worked out with Bradford adaptation, else the Rec.709 matrix for a
+    /// picture that declares none or numbers that describe no RGB space.
+    /// </summary>
+    internal float[] MatrixFor(IReadOnlyList<float>? chromaticities)
+    {
+        if (chromaticities is null || SceneChromaticities.Same(chromaticities, SceneChromaticities.Rec709))
+            return _sceneToAcesCg;
+        foreach (var space in _spaces)
+        {
+            if (SceneChromaticities.Same(chromaticities, space.Chromaticities))
+                return space.ToAcesCg;
+        }
+        return SceneChromaticities.Conversion(chromaticities, SceneChromaticities.AcesCg) ?? _sceneToAcesCg;
+    }
+
+    private static float[] ReadNumbers(JsonElement array, int count, string error)
+    {
+        var values = array.EnumerateArray().Select(value => value.GetSingle()).ToArray();
+        if (values.Length != count || values.Any(value => !float.IsFinite(value)))
+            throw new InvalidDataException(error);
+        return values;
     }
 
     /// <summary>
@@ -140,9 +183,12 @@ public sealed class OcioViewTransform
             : (MathF.Log2(linear) + 9.72f) / 17.52f;
 
     /// <summary>Maps one linear Rec.709 pixel to display-encoded sRGB through the view.</summary>
-    public void Map(ref float red, ref float green, ref float blue)
+    public void Map(ref float red, ref float green, ref float blue) => Map(ref red, ref green, ref blue, _sceneToAcesCg);
+
+    /// <summary>Maps one linear pixel through the view, entering ACEScg with <paramref name="sceneToAcesCg"/>.</summary>
+    internal void Map(ref float red, ref float green, ref float blue, float[] sceneToAcesCg)
     {
-        var m = _sceneToAcesCg;
+        var m = sceneToAcesCg;
         var r = ToAcesCct(m[0] * red + m[1] * green + m[2] * blue);
         var g = ToAcesCct(m[3] * red + m[4] * green + m[5] * blue);
         var b = ToAcesCct(m[6] * red + m[7] * green + m[8] * blue);

@@ -121,11 +121,24 @@ public static class ToneMapService
         if (!IsHdrClass(image, extension))
             return false;
 
+        // Only an EXR says what its primaries are; the reader labels it from the file's header.
+        var chromaticities = NormalizeExtension(extension).Equals(".exr", StringComparison.OrdinalIgnoreCase)
+            ? SceneChromaticities.FromImage(image)
+            : null;
         if (ViewTransformEnabled && IsSceneLinearExtension(extension) && ViewTransform is { } view)
         {
-            ApplyView(image, view);
+            ApplyView(image, view, view.MatrixFor(chromaticities));
+            LabelRec709(image, chromaticities);
             return true;
         }
+
+        // The curve works on Rec.709 primaries, so an EXR in ACES, P3 or Rec.2020 is moved there first.
+        if (chromaticities is not null && !SceneChromaticities.Same(chromaticities, SceneChromaticities.Rec709) &&
+            SceneChromaticities.Conversion(chromaticities, SceneChromaticities.Rec709) is { } toRec709)
+        {
+            ConvertPrimaries(image, toRec709);
+        }
+        LabelRec709(image, chromaticities);
 
         var statistics = image.Statistics(Channels.RGB).Composite();
         var whitePoint = Math.Max(1d, statistics.Maximum / Quantum.Max);
@@ -140,7 +153,7 @@ public static class ToneMapService
     /// for an sRGB display, so the pixels go back in labelled sRGB rather than being converted.
     /// A gray picture feeds its one channel to all three and comes back as RGB.
     /// </summary>
-    private static void ApplyView(IMagickImage<float> image, OcioViewTransform view)
+    private static void ApplyView(IMagickImage<float> image, OcioViewTransform view, float[] sceneToAcesCg)
     {
         var width = checked((int)image.Width);
         var height = checked((int)image.Height);
@@ -173,7 +186,7 @@ public static class ToneMapService
                 var r = source[from + red] * scale;
                 var g = source[from + green] * scale;
                 var b = source[from + blue] * scale;
-                view.Map(ref r, ref g, ref b);
+                view.Map(ref r, ref g, ref b, sceneToAcesCg);
                 output[to] = r * Quantum.Max;
                 output[to + 1] = g * Quantum.Max;
                 output[to + 2] = b * Quantum.Max;
@@ -188,6 +201,40 @@ public static class ToneMapService
             StorageType.Quantum,
             alpha >= 0 ? PixelMapping.RGBA : PixelMapping.RGB));
         image.Depth = 8;
+    }
+
+    /// <summary>Multiplies every pixel by a 3 x 3 matrix in floating point, so highlights above 1 survive.</summary>
+    private static void ConvertPrimaries(IMagickImage<float> image, float[] m)
+    {
+        using var pixels = image.GetPixelsUnsafe();
+        var red = ChannelIndex(pixels, PixelChannel.Red);
+        var green = ChannelIndex(pixels, PixelChannel.Green);
+        var blue = ChannelIndex(pixels, PixelChannel.Blue);
+        // A gray picture has no primaries to convert.
+        if (red < 0 || green < 0 || blue < 0)
+            return;
+
+        var values = pixels.ToArray() ?? throw new InvalidOperationException("The picture has no pixels to convert.");
+        var channels = checked((int)pixels.Channels);
+        var count = values.Length / channels;
+        Parallel.For(0, count, pixel =>
+        {
+            var at = (long)pixel * channels;
+            var r = values[at + red];
+            var g = values[at + green];
+            var b = values[at + blue];
+            values[at + red] = m[0] * r + m[1] * g + m[2] * b;
+            values[at + green] = m[3] * r + m[4] * g + m[5] * b;
+            values[at + blue] = m[6] * r + m[7] * g + m[8] * b;
+        });
+        pixels.SetPixels(values);
+    }
+
+    // After either mapping the pixels are display sRGB, so an EXR's own primaries no longer describe them.
+    private static void LabelRec709(IMagickImage<float> image, float[]? chromaticities)
+    {
+        if (chromaticities is not null)
+            SceneChromaticities.Apply(image, SceneChromaticities.Rec709);
     }
 
     private static int ChannelIndex(IUnsafePixelCollection<float> pixels, PixelChannel channel)

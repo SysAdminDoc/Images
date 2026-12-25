@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- EXR files saved in ACES (AP0 or AP1), P3, Rec.2020 or other primaries now show their own colors. The file's chromaticities are read from its header, and the picture is converted with the matching matrix, both through the OpenColorIO view and before the usual tone-map curve.
 - A new setting, "Build huge TIFF tiles a band at a time" under Settings > Advanced, builds the zoom tiles of a very large TIFF from a band of rows at a time, so a 30,000 x 30,000 scan needs about 100 MB instead of several gigabytes. It's off by default.
 - JPEG thumbnails decode at a reduced scale before they're shrunk, which takes less than half the CPU time and memory they used to.
 - Whole-slide images fill the screen about three times faster: tiles between stored levels are shrunk with a cheaper area average, and they're read by several decode hosts at once, apart from the thumbnails.

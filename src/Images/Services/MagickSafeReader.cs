@@ -170,9 +170,31 @@ public static class MagickSafeReader
         }
 
         using var stream = OpenSharedRead(path);
-        return TurnUpright(Decode(stream, Path.GetExtension(path), settings, named => named is null
+        var frames = TurnUpright(Decode(stream, Path.GetExtension(path), settings, named => named is null
             ? new MagickImageCollection(stream)
             : new MagickImageCollection(stream, named)));
+        LabelExrChromaticities(frames, stream, 0);
+        return frames;
+    }
+
+    /// <summary>
+    /// ImageMagick doesn't read an OpenEXR file's primaries, so they're taken from its header here:
+    /// the "chromaticities" attribute, or Rec.709 when the file has none, as the format defines.
+    /// </summary>
+    private static void LabelExrChromaticities(IEnumerable<IMagickImage<float>> images, Stream stream, long start)
+    {
+        float[]? chromaticities = null;
+        foreach (var image in images)
+        {
+            if (image.Format != MagickFormat.Exr)
+                continue;
+            if (chromaticities is null)
+            {
+                stream.Position = start;
+                chromaticities = SceneChromaticities.ReadExr(stream) ?? [.. SceneChromaticities.Rec709];
+            }
+            SceneChromaticities.Apply(image, chromaticities);
+        }
     }
 
     public static MagickImageCollection ReadCollection(byte[] bytes, MagickReadSettings? settings = null)
@@ -388,6 +410,7 @@ public static class MagickSafeReader
     {
         if (!IsSvgExtension(extension))
         {
+            var start = stream.CanSeek ? stream.Position : -1;
             Decode(stream, extension, settings, named =>
             {
                 if (named is null)
@@ -396,6 +419,8 @@ public static class MagickSafeReader
                     image.Read(stream, named);
                 return image;
             });
+            if (start >= 0)
+                LabelExrChromaticities([image], stream, start);
             return;
         }
 
