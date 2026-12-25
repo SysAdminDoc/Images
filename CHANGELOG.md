@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Undo after a metadata template, a GPX match, a macro or an import now puts back every file, however many there were. The undo copies of a run over several files are kept until the next one starts. They used to be trimmed to the size limit while the run was still going, so its first files could lose theirs. When one run's copies are larger than the limit, the result says how much space they take.
 - A sidecar or embedded XMP packet with thousands of elements nested inside each other is refused as damaged. Reading one could close the viewer without a message.
 - Gallery and filmstrip thumbnails of EXR, HDR and PFM pictures are tone mapped the way the viewer shows them, with the chosen curve or with the OpenColorIO view when that's on. So are batch copies of them to JPEG, PNG and other display formats. Before, anything brighter than white was clipped. Those thumbnails are made again once.
 - DICOM whole-slide images open through the OpenSlide Lab Pack. Opening any file of a slide's series shows the whole slide with all its zoom levels, and a folder lists each slide once. Other DICOM files open the way they always did.

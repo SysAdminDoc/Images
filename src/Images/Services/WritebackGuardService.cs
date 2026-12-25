@@ -1,4 +1,5 @@
 using System.IO;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -15,6 +16,11 @@ public static class WritebackGuardService
     private static readonly ILogger _log = Log.Get("Images.WritebackGuard");
 
     public const int DefaultBackupCapMegabytes = 2048;
+
+    // The copies of the run in progress, or of the last one once it has ended.
+    private static readonly HashSet<string> BatchCopies = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly AsyncLocal<BackupBatch?> CurrentBatch = new();
+    private static int _openBatches;
 
     /// <summary>Off only when someone turned it off. Anything else keeps a copy.</summary>
     public static WritebackBackupMode GetBackupMode(SettingsService settings)
@@ -39,15 +45,96 @@ public static class WritebackGuardService
     {
         var mode = GetBackupMode(settings);
         var backupPath = EnsureBackup(sourcePath, mode);
-        if (mode == WritebackBackupMode.AppLocal && Path.GetDirectoryName(backupPath) is { } folder)
-            TrimBackups(folder, GetBackupCapBytes(settings), backupPath!);
+        if (mode == WritebackBackupMode.AppLocal && backupPath is not null && Path.GetDirectoryName(backupPath) is { } folder)
+        {
+            var capBytes = GetBackupCapBytes(settings);
+            CurrentBatch.Value?.Add(backupPath, capBytes);
+            TrimBackups(folder, capBytes, backupPath);
+        }
         return backupPath;
+    }
+
+    /// <summary>
+    /// Opens a run over many files that one Undo puts back. Its copies are never trimmed while it
+    /// runs, and they stay until the next run starts, however far past the cap they go.
+    /// </summary>
+    public static BackupBatch BeginBatch()
+    {
+        lock (BatchCopies)
+        {
+            if (_openBatches++ == 0)
+                BatchCopies.Clear();
+        }
+
+        var batch = new BackupBatch(CurrentBatch.Value);
+        CurrentBatch.Value = batch;
+        return batch;
+    }
+
+    /// <summary>The copies one run over many files made.</summary>
+    public sealed class BackupBatch : IDisposable
+    {
+        private readonly BackupBatch? _outer;
+        private long _copyBytes;
+        private long _capBytes;
+        private bool _closed;
+
+        internal BackupBatch(BackupBatch? outer) => _outer = outer;
+
+        public long CopyBytes => Interlocked.Read(ref _copyBytes);
+
+        /// <summary>What to tell the user when this run's copies alone are larger than the cap, else null.</summary>
+        public string? OverCapNote
+        {
+            get
+            {
+                var cap = Interlocked.Read(ref _capBytes);
+                return cap > 0 && CopyBytes > cap
+                    ? Strings.Format(nameof(Strings.WritebackBatchOverCapFormat), ImageExportService.FormatBytes(CopyBytes), ImageExportService.FormatBytes(cap))
+                    : null;
+            }
+        }
+
+        internal void Add(string backupPath, long capBytes)
+        {
+            // The sidecar's copy sits beside the photo's and has to outlive trimming with it.
+            var sidecar = backupPath + ".xmp";
+            long bytes = 0;
+            lock (BatchCopies)
+            {
+                foreach (var path in new[] { backupPath, sidecar })
+                {
+                    var file = new FileInfo(path);
+                    if (!file.Exists)
+                        continue;
+                    BatchCopies.Add(file.FullName);
+                    bytes += file.Length;
+                }
+            }
+
+            Interlocked.Add(ref _copyBytes, bytes);
+            Interlocked.Exchange(ref _capBytes, capBytes);
+            _outer?.Add(backupPath, capBytes);
+        }
+
+        public void Dispose()
+        {
+            if (_closed)
+                return;
+            _closed = true;
+            CurrentBatch.Value = _outer;
+            lock (BatchCopies)
+                _openBatches--;
+        }
     }
 
     internal static void TrimBackups(string folder, long capBytes, string keepPath)
     {
         try
         {
+            HashSet<string> kept;
+            lock (BatchCopies)
+                kept = new HashSet<string>(BatchCopies, StringComparer.OrdinalIgnoreCase) { keepPath };
             var files = new DirectoryInfo(folder).EnumerateFiles()
                 .OrderBy(file => file.CreationTimeUtc)
                 .ThenBy(file => file.Name, StringComparer.Ordinal)
@@ -57,7 +144,7 @@ public static class WritebackGuardService
             {
                 if (total <= capBytes)
                     break;
-                if (string.Equals(file.FullName, keepPath, StringComparison.OrdinalIgnoreCase))
+                if (kept.Contains(file.FullName))
                     continue;
 
                 var length = file.Length;

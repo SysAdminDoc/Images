@@ -54,6 +54,9 @@ public sealed record ImportInboxCommitResult(
 {
     public int ImportedCount => Imported.Count;
     public int FailedCount => Failed.Count;
+
+    /// <summary>Set when the run's undo copies alone are larger than the size cap.</summary>
+    public string? BackupNote { get; init; }
 }
 
 public sealed class ImportInboxService
@@ -171,6 +174,7 @@ public sealed class ImportInboxService
 
         var imported = new List<ImportInboxCommitMove>();
         var failed = new List<ImportInboxFailure>();
+        using var copies = WritebackGuardService.BeginBatch();
 
         foreach (var request in requests)
         {
@@ -263,7 +267,7 @@ public sealed class ImportInboxService
             }
         }
 
-        return new ImportInboxCommitResult(imported, failed);
+        return new ImportInboxCommitResult(imported, failed) { BackupNote = copies.OverCapNote };
     }
 
     private static List<SidecarCompanionFiles.SidecarMovePlan> FindSidecars(string sourcePath, string destinationPath)

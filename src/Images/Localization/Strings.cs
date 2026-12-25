@@ -1404,6 +1404,7 @@ public static class Strings
     public static string RecoveryCenterBatchMissingFormat => Get(nameof(RecoveryCenterBatchMissingFormat));
     public static string RecoveryCenterBatchMissingMoreFormat => Get(nameof(RecoveryCenterBatchMissingMoreFormat));
     public static string SettingsThemeWindowsHighContrastNote => Get(nameof(SettingsThemeWindowsHighContrastNote));
+    public static string WritebackBatchOverCapFormat => Get(nameof(WritebackBatchOverCapFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

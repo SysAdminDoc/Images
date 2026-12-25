@@ -51,6 +51,9 @@ public sealed record MacroRunResult(
 
     /// <summary>Every rename the run made, oldest first, so the run can be undone in one step.</summary>
     public IReadOnlyList<RenameService.UndoEntry> Renames { get; init; } = [];
+
+    /// <summary>Set when the run's undo copies alone are larger than the size cap.</summary>
+    public string? BackupNote { get; init; }
 }
 
 public sealed record MacroUndoResult(int Restored, int Failed);
@@ -157,6 +160,7 @@ public sealed class MacroActionService
         // Each script the plan uses compiles once and runs in one host for the whole batch.
         using var scripts = plan.Actions.Any(action => NormalizeKind(action.Kind) == ScriptKind) ? Scripts.OpenBatch() : null;
 
+        using var copies = WritebackGuardService.BeginBatch();
         var results = new List<MacroRunItemResult>(paths.Count);
         for (var index = 0; index < paths.Count; index++)
         {
@@ -164,7 +168,7 @@ public sealed class MacroActionService
             results.Add(RunOne(plan, paths[index], index + 1, options, renames, scripts, cancellationToken));
         }
 
-        return new MacroRunResult(results) { Renames = renamed };
+        return new MacroRunResult(results) { Renames = renamed, BackupNote = copies.OverCapNote };
     }
 
     /// <summary>

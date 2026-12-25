@@ -379,6 +379,9 @@ public partial class MacroActionWindow : Window
                     _resultRows.Add("  " + message);
             }
 
+            if (result.BackupNote is { } note)
+                _resultRows.Add(note);
+
             SetStatus(
                 Strings.Format(nameof(Strings.MacroCompleteFormat), result.SuccessCount, result.FailedCount),
                 result.FailedCount == 0 ? MacroActionStatus.Ready : MacroActionStatus.Warning);

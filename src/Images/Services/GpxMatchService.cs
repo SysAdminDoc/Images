@@ -332,6 +332,7 @@ public static class GpxMatchService
     public static MetadataBatchResult Apply(MetadataWriteService writer, IEnumerable<GpxMatch> matches, string title, CancellationToken cancellationToken = default)
     {
         var batchId = Guid.NewGuid().ToString("N");
+        using var copies = WritebackGuardService.BeginBatch();
         var changed = new List<string>();
         var failed = new List<MetadataWriteFailure>();
         var unchanged = 0;
@@ -355,7 +356,7 @@ public static class GpxMatchService
                 failed.Add(new MetadataWriteFailure(match.Path, ex.Message));
             }
         }
-        return new MetadataBatchResult(batchId, changed, unchanged, failed);
+        return new MetadataBatchResult(batchId, changed, unchanged, failed) { BackupNote = copies.OverCapNote };
     }
 
     /// <summary>A distance in feet and miles, or meters and kilometers in metric regions.</summary>

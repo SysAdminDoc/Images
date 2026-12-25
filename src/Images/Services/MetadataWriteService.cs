@@ -18,7 +18,11 @@ public sealed record MetadataBatchResult(
     string BatchId,
     IReadOnlyList<string> Changed,
     int UnchangedCount,
-    IReadOnlyList<MetadataWriteFailure> Failed);
+    IReadOnlyList<MetadataWriteFailure> Failed)
+{
+    /// <summary>Set when the run's undo copies alone are larger than the size cap.</summary>
+    public string? BackupNote { get; init; }
+}
 
 /// <summary>
 /// Writes <see cref="MetadataField"/> values. A JPEG gets them in its own XMP and IPTC segments
@@ -105,6 +109,7 @@ public sealed class MetadataWriteService
         CancellationToken cancellationToken = default)
     {
         var batchId = Guid.NewGuid().ToString("N");
+        using var copies = WritebackGuardService.BeginBatch();
         var changed = new List<string>();
         var failed = new List<MetadataWriteFailure>();
         var unchanged = 0;
@@ -130,7 +135,7 @@ public sealed class MetadataWriteService
             }
         }
 
-        return new MetadataBatchResult(batchId, changed, unchanged, failed);
+        return new MetadataBatchResult(batchId, changed, unchanged, failed) { BackupNote = copies.OverCapNote };
     }
 
     /// <summary>

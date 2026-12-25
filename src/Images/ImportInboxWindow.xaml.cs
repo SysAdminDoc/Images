@@ -354,10 +354,11 @@ public partial class ImportInboxWindow : Window
             if (_rows.Count == 0)
                 SetDetail(null);
 
+            var summary = result.FailedCount == 0
+                ? Strings.Format(nameof(Strings.ImportInboxImportedFormat), result.ImportedCount, Plural(result.ImportedCount))
+                : Strings.Format(nameof(Strings.ImportInboxImportedPartialFormat), result.ImportedCount, Plural(result.ImportedCount), result.FailedCount);
             SetStatus(
-                result.FailedCount == 0
-                    ? Strings.Format(nameof(Strings.ImportInboxImportedFormat), result.ImportedCount, Plural(result.ImportedCount))
-                    : Strings.Format(nameof(Strings.ImportInboxImportedPartialFormat), result.ImportedCount, Plural(result.ImportedCount), result.FailedCount),
+                result.BackupNote is { } note ? summary + " " + note : summary,
                 result.FailedCount == 0 ? ImportInboxStatus.Ready : ImportInboxStatus.Warning);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)

@@ -4317,6 +4317,9 @@ Details written to:
   <data name="SettingsThemeWindowsHighContrastNote" xml:space="preserve">
     <value>[!!!!!!!!!!!! Windows High Contrast is on, so Images uses its High Contrast theme whatever you pick here. !!!!!!!!!!!!]</value>
   </data>
+  <data name="WritebackBatchOverCapFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! This run's undo copies take {0}, more than the {1} limit. They stay until your next run over several files. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

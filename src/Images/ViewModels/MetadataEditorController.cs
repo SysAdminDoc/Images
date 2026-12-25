@@ -317,7 +317,7 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
             var reason = result.Failed[0].Message;
             _toast(changed == 0
                 ? Strings.Format(nameof(Strings.MetadataWriteFailedFormat), result.Failed.Count, Plural(result.Failed.Count), reason)
-                : Strings.Format(nameof(Strings.MetadataTemplateAppliedPartialFormat), template.Name, changed, Plural(changed), result.Failed.Count, reason), undo);
+                : WithNote(Strings.Format(nameof(Strings.MetadataTemplateAppliedPartialFormat), template.Name, changed, Plural(changed), result.Failed.Count, reason), result), undo);
         }
         else if (changed == 0)
         {
@@ -325,9 +325,12 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
         }
         else
         {
-            _toast(Strings.Format(nameof(Strings.MetadataTemplateAppliedFormat), template.Name, changed, Plural(changed)), undo);
+            _toast(WithNote(Strings.Format(nameof(Strings.MetadataTemplateAppliedFormat), template.Name, changed, Plural(changed)), result), undo);
         }
     }
+
+    private static string WithNote(string message, MetadataBatchResult result)
+        => result.BackupNote is { } note ? message + " " + note : message;
 
     /// <summary>
     /// V40-33: writes the positions a GPX track gave each photo, as one group with one Undo.
@@ -362,11 +365,11 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
             var reason = result.Failed[0].Message;
             _toast(changed == 0
                 ? Strings.Format(nameof(Strings.MetadataWriteFailedFormat), result.Failed.Count, Plural(result.Failed.Count), reason)
-                : Strings.Format(nameof(Strings.MetadataGpxAppliedPartialFormat), changed, Plural(changed), result.Failed.Count, reason), undo);
+                : WithNote(Strings.Format(nameof(Strings.MetadataGpxAppliedPartialFormat), changed, Plural(changed), result.Failed.Count, reason), result), undo);
         }
         else
         {
-            _toast(Strings.Format(nameof(Strings.MetadataGpxAppliedFormat), changed, Plural(changed)), undo);
+            _toast(WithNote(Strings.Format(nameof(Strings.MetadataGpxAppliedFormat), changed, Plural(changed)), result), undo);
         }
 
         await ReloadDetailsOfAsync(paths);

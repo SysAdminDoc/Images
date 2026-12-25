@@ -79,4 +79,26 @@ public sealed class WritebackGuardServiceTests
         Assert.True(File.Exists(middle));
         Assert.True(File.Exists(newest));
     }
+
+    [Fact]
+    public void TrimBackups_KeepsEveryCopyOfTheRunInProgress()
+    {
+        using var temp = TestDirectory.Create();
+        var earlier = temp.WriteFile("earlier_1.jpg", new string('e', 10));
+        File.SetCreationTimeUtc(earlier, DateTime.UtcNow.AddHours(-3));
+
+        using var run = WritebackGuardService.BeginBatch();
+        var first = temp.WriteFile("a_1.jpg", new string('a', 10));
+        File.SetCreationTimeUtc(first, DateTime.UtcNow.AddHours(-2));
+        run.Add(first, capBytes: 15);
+        var second = temp.WriteFile("b_2.jpg", new string('b', 10));
+        run.Add(second, capBytes: 15);
+
+        WritebackGuardService.TrimBackups(temp.Path, capBytes: 15, keepPath: second);
+
+        Assert.False(File.Exists(earlier));
+        Assert.Equal(new string('a', 10), File.ReadAllText(first));
+        Assert.Equal(20, run.CopyBytes);
+        Assert.NotNull(run.OverCapNote);
+    }
 }
