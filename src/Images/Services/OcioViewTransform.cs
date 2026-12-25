@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
@@ -8,7 +9,7 @@ namespace Images.Services;
 /// <summary>
 /// The OpenColorIO view for scene-linear pictures (EXR, HDR, PFM). scripts/Prepare-OcioLuts.ps1
 /// bakes it with the pinned ociobakelut.exe from a pinned built-in OCIO config into a 3D LUT whose
-/// input is ACEScct. ACEScct is a log encoding, so one cube covers scene values from about 1/10000
+/// input is ACEScct, and stages it as a packed table of 16-bit floats. ACEScct is a log encoding, so one cube covers scene values from about 1/10000
 /// of diffuse white up to 222 times it. The app moves its linear pixels into ACEScg with the matrix
 /// the same config gives for the picture's space, encodes them as ACEScct, and looks them up; the
 /// result is already encoded for the display. The manifest carries one matrix per scene space the
@@ -22,6 +23,7 @@ public sealed class OcioViewTransform
     public const string SrgbDisplay = "sRGB - Display";
     public const string DisplayP3Display = "Display P3 - Display";
     private const int MaxCubeSize = 129;
+    private const int PackedHeaderLength = 16;
 
     private readonly float[] _table;
     private readonly float[] _sceneToAcesCg;
@@ -55,7 +57,8 @@ public sealed class OcioViewTransform
     /// <summary>
     /// Reads the staged view from <paramref name="folder"/>, or returns null when nothing is staged.
     /// With <paramref name="display"/> given, reads the view baked for that OCIO display, or returns
-    /// null when the bundle has none. A manifest whose cube is missing, altered or malformed throws,
+    /// null when the bundle has none. The LUT may be a packed table or a text .cube, which older
+    /// bundles hold. A manifest whose LUT is missing, altered or malformed throws,
     /// so a damaged bundle is reported rather than drawn wrongly.
     /// </summary>
     public static OcioViewTransform? TryLoad(string folder, string? display = null)
@@ -108,8 +111,7 @@ public sealed class OcioViewTransform
         if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"The OCIO view LUT does not match its pinned SHA-256 (got {actual}).");
 
-        using var reader = new StreamReader(new MemoryStream(bytes));
-        var (size, table) = ParseCube(reader);
+        var (size, table) = IsPacked(bytes) ? ParsePacked(bytes) : ParseCubeText(bytes);
         var viewName = entry.GetProperty("view").GetString() ?? "OCIO view";
         var displayName = entry.TryGetProperty("display", out var named) ? named.GetString() ?? SrgbDisplay : SrgbDisplay;
         return new OcioViewTransform(size, table, matrix, viewName, spaces, displayName);
@@ -146,6 +148,61 @@ public sealed class OcioViewTransform
             throw new InvalidDataException(error);
         return values;
     }
+
+    private static bool IsPacked(ReadOnlySpan<byte> bytes) => bytes.StartsWith("IMGLUT3D"u8);
+
+    private static (int Size, float[] Table) ParseCubeText(byte[] bytes)
+    {
+        using var reader = new StreamReader(new MemoryStream(bytes));
+        return ParseCube(reader);
+    }
+
+    /// <summary>
+    /// Reads the packed form of a cube that Prepare-OcioLuts.ps1 stages: "IMGLUT3D", then the
+    /// version (1) and the cube size as 32-bit little-endian numbers, then every entry as three
+    /// 16-bit floats in the cube's order, red changing fastest. It is about a fifth the size of the
+    /// text and needs no parsing.
+    /// </summary>
+    internal static (int Size, float[] Table) ParsePacked(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.Length < PackedHeaderLength || !IsPacked(bytes))
+            throw new InvalidDataException("The packed LUT has no header.");
+
+        var version = BinaryPrimitives.ReadUInt32LittleEndian(bytes[8..]);
+        if (version != 1)
+            throw new InvalidDataException($"The packed LUT is version {version}; this build reads version 1.");
+
+        var size = BinaryPrimitives.ReadUInt32LittleEndian(bytes[12..]);
+        if (size < 2 || size > MaxCubeSize)
+            throw new InvalidDataException("The packed LUT's size is missing or out of range.");
+
+        var payload = bytes[PackedHeaderLength..];
+        var table = new float[size * size * size * 3];
+        if (payload.Length != table.Length * 2)
+            throw new InvalidDataException($"The packed LUT has {payload.Length / 6} entries; size {size} needs {size * size * size}.");
+
+        // One table lookup per value: converting 6.4 million 16-bit floats one by one costs more than reading them.
+        var toSingle = HalfToSingle.Value;
+        var infinite = 0;
+        for (var index = 0; index < table.Length; index++)
+        {
+            var half = BinaryPrimitives.ReadUInt16LittleEndian(payload[(index * 2)..]);
+            infinite |= (half & 0x7C00) == 0x7C00 ? 1 : 0;
+            table[index] = toSingle[half];
+        }
+
+        if (infinite != 0)
+            throw new InvalidDataException("The packed LUT has an entry that is not a number.");
+        return ((int)size, table);
+    }
+
+    private static readonly Lazy<float[]> HalfToSingle = new(() =>
+    {
+        var values = new float[ushort.MaxValue + 1];
+        for (var bits = 0; bits < values.Length; bits++)
+            values[bits] = (float)BitConverter.UInt16BitsToHalf((ushort)bits);
+        return values;
+    });
 
     /// <summary>
     /// Reads a 3D .cube (IRIDAS or Resolve): LUT_3D_SIZE, an optional 0-1 domain, then one

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -654,6 +655,102 @@ public sealed class OcioViewTransformTests : IDisposable
                 fill(writer);
             return memory.ToArray();
         }
+    }
+
+    [Fact]
+    public void PackedTable_LoadsAsTheSameViewAsItsCube_FasterAndHashChecked()
+    {
+        using var temp = TestDirectory.Create();
+        const int size = 65;
+        var cube = Cube(size, (r, g, b) => (MathF.Sqrt(r) * 0.9f + b * 0.1f, g * g, 1f - (r + g + b) / 3f * 0.999f));
+        var cubeBytes = Encoding.ASCII.GetBytes(cube);
+        var fromCube = OcioViewTransform.FromCube(new StringReader(cube), Identity, "Test view");
+        var packed = Packed(size, OcioViewTransform.ParseCube(new StringReader(cube)).Table);
+        StageView(temp.Path, packed);
+
+        var loaded = OcioViewTransform.TryLoad(temp.Path)!;
+
+        Assert.Equal((size, "Test view"), (loaded.Size, loaded.View));
+        Assert.Equal(16 + size * size * size * 6, packed.Length);
+        // A 16-bit float keeps 11 bits below 1.0, so no value moves by more than 1/4096.
+        for (var step = 0; step <= 40; step++)
+        {
+            var (red, green, blue) = (0.0002f * MathF.Pow(1.4f, step), 0.02f * step, 4f / (step + 1));
+            var (r, g, b) = (red, green, blue);
+            fromCube.Map(ref red, ref green, ref blue);
+            loaded.Map(ref r, ref g, ref b);
+            Assert.InRange(Math.Max(Math.Abs(red - r), Math.Max(Math.Abs(green - g), Math.Abs(blue - b))), 0f, 1f / 4096 + 1e-6f);
+        }
+
+        var asText = BestMilliseconds(() => OcioViewTransform.ParseCube(new StreamReader(new MemoryStream(cubeBytes))));
+        var asPacked = BestMilliseconds(() => OcioViewTransform.ParsePacked(packed));
+        Assert.True(asPacked * 4 < asText, $"packed {asPacked:F1} ms, text {asText:F1} ms");
+
+        // A changed byte fails the hash; a table cut short fails even when the manifest pins it.
+        packed[^1] ^= 1;
+        File.WriteAllBytes(Path.Combine(temp.Path, "view.lut3d"), packed);
+        Assert.Contains("SHA-256", Assert.Throws<InvalidDataException>(() => OcioViewTransform.TryLoad(temp.Path)).Message, StringComparison.Ordinal);
+        StageView(temp.Path, packed[..^6]);
+        Assert.Contains("entries", Assert.Throws<InvalidDataException>(() => OcioViewTransform.TryLoad(temp.Path)).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StagedView_IsAPackedTableThatLoadsInUnder50Milliseconds()
+    {
+        var bundle = Path.Combine(AppContext.BaseDirectory, OcioViewTransform.BundleFolder);
+        var manifestPath = Path.Combine(bundle, OcioViewTransform.ManifestFileName);
+        Assert.SkipUnless(File.Exists(manifestPath), $"No OpenColorIO view is staged in {bundle}; run scripts/Prepare-OcioLuts.ps1.");
+        using var manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
+        var lut = manifest.RootElement.GetProperty("lut").GetString()!;
+        Assert.SkipUnless(lut.EndsWith(".lut3d", StringComparison.Ordinal), "The staged view predates packed tables; rerun scripts/Prepare-OcioLuts.ps1 -Force.");
+
+        OcioViewTransform? view = null;
+        var best = BestMilliseconds(() => view = OcioViewTransform.TryLoad(bundle), runs: 5);
+
+        Assert.Equal(manifest.RootElement.GetProperty("cubeSize").GetInt32(), view!.Size);
+        Assert.Equal(16L + (long)view.Size * view.Size * view.Size * 6, new FileInfo(Path.Combine(bundle, lut)).Length);
+        var timings = Environment.GetEnvironmentVariable("IMAGES_OCIO_TIMINGS");
+        if (!string.IsNullOrWhiteSpace(timings))
+            File.AppendAllText(timings, $"staged view load: best of 5 {best:F1} ms, {view.Size} points\n");
+        Assert.True(best < 50, $"The staged view took {best:F1} ms to load.");
+    }
+
+    private static void StageView(string folder, byte[] packed)
+    {
+        File.WriteAllBytes(Path.Combine(folder, "view.lut3d"), packed);
+        File.WriteAllText(Path.Combine(folder, OcioViewTransform.ManifestFileName), JsonSerializer.Serialize(new
+        {
+            inputSpace = "ACEScct",
+            view = "Test view",
+            lut = "view.lut3d",
+            lutSha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(packed)),
+            sceneToInputMatrix = Identity,
+        }));
+    }
+
+    // The packed layout, written the way the staging script writes it.
+    private static byte[] Packed(int size, float[] table)
+    {
+        var bytes = new byte[16 + table.Length * 2];
+        "IMGLUT3D"u8.CopyTo(bytes);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), (uint)size);
+        for (var index = 0; index < table.Length; index++)
+            BinaryPrimitives.WriteHalfLittleEndian(bytes.AsSpan(16 + index * 2), (Half)table[index]);
+        return bytes;
+    }
+
+    private static double BestMilliseconds(Action action, int runs = 3)
+    {
+        var best = double.MaxValue;
+        for (var run = 0; run < runs; run++)
+        {
+            var clock = Stopwatch.StartNew();
+            action();
+            best = Math.Min(best, clock.Elapsed.TotalMilliseconds);
+        }
+
+        return best;
     }
 
     private static OcioViewTransform FlatView()

@@ -17,15 +17,21 @@ param(
 # 2.6.0 wheel from PyPI is a zip: ociobakelut.exe and OpenColorIO_2_6.dll are taken out of it and
 # checked by SHA-256; nothing is pip-installed. The config is one built into that OCIO release, so
 # the bake needs no other download. These files come out:
-#   aces2-sdr-srgb.cube  ACEScct in, the chosen display and view out (display-encoded), CubeSize^3.
-#   aces2-sdr-p3.cube    the same for "Display P3 - Display" with its "ACES 2.0 - SDR 100 nits (P3 D65)"
+#   aces2-sdr-srgb.lut3d ACEScct in, the chosen display and view out (display-encoded), CubeSize^3.
+#                        ociobakelut writes a text .cube (60 MB at 129 points) into the work folder;
+#                        what is staged is that cube packed as 16-bit floats (12.9 MB), which the
+#                        viewer loads without parsing. Layout: "IMGLUT3D", the version (1) and the
+#                        cube size as 32-bit little-endian numbers, then three 16-bit floats per
+#                        entry in the cube's order.
+#   aces2-sdr-p3.lut3d   the same for "Display P3 - Display" with its "ACES 2.0 - SDR 100 nits (P3 D65)"
 #                        view, which the viewer uses on a Display P3 monitor or when Settings picks it.
 #                        129 points keep every channel within 1/255 of ocioconvert on the tests'
 #                        ramps and colour patches stored in Rec.709, ACES AP0 and AP1 primaries;
 #                        97 points miss by up to 3/255 on AP0 and 2/255 on AP1, 65 by 2/255 on
 #                        bright Rec.709 blues.
-#   ocio-view.json       the config, the first view and OCIO version, the cube's SHA-256, every
-#                        view baked under "views" with its cube and SHA-256, the matrix from
+#   ocio-view.json       the config, the first view and OCIO version, the packed table's SHA-256,
+#                        every view baked under "views" with its table, its SHA-256 and the
+#                        SHA-256 of the text cube it was packed from, the matrix from
 #                        "Linear Rec.709 (sRGB)" to ACEScg read from the same config, and one such
 #                        matrix for every scene space in $sceneSpaces, with the primaries an EXR's
 #                        chromaticities attribute names it by.
@@ -53,8 +59,8 @@ $workingSpace = "ACEScg"
 # The views baked. The first is the default and is also described at the manifest's top level,
 # where builds from before the Display P3 view look for it.
 $viewSpecs = @(
-    [ordered]@{ display = $Display; view = $View; lut = "aces2-sdr-srgb.cube" },
-    [ordered]@{ display = "Display P3 - Display"; view = "ACES 2.0 - SDR 100 nits (P3 D65)"; lut = "aces2-sdr-p3.cube" }
+    [ordered]@{ display = $Display; view = $View; lut = "aces2-sdr-srgb.lut3d" },
+    [ordered]@{ display = "Display P3 - Display"; view = "ACES 2.0 - SDR 100 nits (P3 D65)"; lut = "aces2-sdr-p3.lut3d" }
 )
 
 function Assert-Sha256 {
@@ -159,6 +165,166 @@ function Read-CubeEntries {
     return $entries
 }
 
+# Packs a text .cube as 16-bit floats. Compiled C#, so two million lines take a second or two, and
+# written for the C# 5 compiler that Windows PowerShell 5.1 has.
+Add-Type -TypeDefinition @'
+using System;
+using System.Globalization;
+using System.IO;
+using System.Text;
+
+public static class ImagesLutPacker
+{
+    public static int Pack(string cubePath, string packedPath)
+    {
+        int size = 0;
+        int count = 0;
+        ushort[] table = null;
+        foreach (string raw in File.ReadLines(cubePath))
+        {
+            string line = raw.Trim();
+            if (line.Length == 0 || line[0] == '#')
+            {
+                continue;
+            }
+
+            string[] parts = line.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            if (parts[0] == "TITLE")
+            {
+                continue;
+            }
+
+            if (parts[0] == "LUT_3D_SIZE")
+            {
+                if (size != 0 || parts.Length != 2 || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out size) || size < 2 || size > 129)
+                {
+                    throw new InvalidDataException("The cube's LUT_3D_SIZE is missing or out of range.");
+                }
+
+                table = new ushort[size * size * size * 3];
+                continue;
+            }
+
+            if (parts[0] == "LUT_1D_SIZE" || parts[0] == "LUT_1D_INPUT_RANGE")
+            {
+                throw new InvalidDataException("The cube has a 1D shaper; bake it without --shaperspace.");
+            }
+
+            if (parts[0] == "DOMAIN_MIN" || parts[0] == "DOMAIN_MAX" || parts[0] == "LUT_3D_INPUT_RANGE")
+            {
+                RequireUnitDomain(parts);
+                continue;
+            }
+
+            if (table == null || parts.Length != 3)
+            {
+                throw new InvalidDataException("Unexpected line in the cube: '" + line + "'.");
+            }
+
+            if (count == table.Length)
+            {
+                throw new InvalidDataException("The cube has more entries than LUT_3D_SIZE allows.");
+            }
+
+            for (int channel = 0; channel < 3; channel++)
+            {
+                float value;
+                if (!float.TryParse(parts[channel], NumberStyles.Float, CultureInfo.InvariantCulture, out value) || float.IsNaN(value) || float.IsInfinity(value))
+                {
+                    throw new InvalidDataException("The cube has an entry that is not a number: '" + line + "'.");
+                }
+
+                ushort half = ToHalf(value);
+                if ((half & 0x7C00) == 0x7C00)
+                {
+                    throw new InvalidDataException("The cube has an entry too large for a 16-bit float: '" + line + "'.");
+                }
+
+                table[count++] = half;
+            }
+        }
+
+        if (table == null || count != table.Length)
+        {
+            throw new InvalidDataException("The cube has " + (count / 3) + " entries; LUT_3D_SIZE " + size + " needs " + (size * size * size) + ".");
+        }
+
+        byte[] bytes = new byte[16 + table.Length * 2];
+        Encoding.ASCII.GetBytes("IMGLUT3D", 0, 8, bytes, 0);
+        bytes[8] = 1;
+        bytes[12] = (byte)size;
+        for (int index = 0; index < table.Length; index++)
+        {
+            bytes[16 + index * 2] = (byte)table[index];
+            bytes[17 + index * 2] = (byte)(table[index] >> 8);
+        }
+
+        File.WriteAllBytes(packedPath, bytes);
+        return size;
+    }
+
+    private static void RequireUnitDomain(string[] parts)
+    {
+        float[] expected = parts[0] == "DOMAIN_MIN" ? new float[] { 0f, 0f, 0f }
+            : parts[0] == "DOMAIN_MAX" ? new float[] { 1f, 1f, 1f }
+            : new float[] { 0f, 1f };
+        bool same = parts.Length == expected.Length + 1;
+        for (int index = 0; same && index < expected.Length; index++)
+        {
+            float value;
+            same = float.TryParse(parts[index + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out value) && value == expected[index];
+        }
+
+        if (!same)
+        {
+            throw new InvalidDataException("The cube's " + parts[0] + " must be the 0-1 range.");
+        }
+    }
+
+    // IEEE 754 single to half, rounding to the nearest value and to even on a tie.
+    private static ushort ToHalf(float value)
+    {
+        int bits = BitConverter.ToInt32(BitConverter.GetBytes(value), 0);
+        int sign = (bits >> 16) & 0x8000;
+        int exponent = ((bits >> 23) & 0xFF) - 127 + 15;
+        int mantissa = bits & 0x7FFFFF;
+        if (exponent >= 31)
+        {
+            return (ushort)(sign | 0x7C00);
+        }
+
+        if (exponent <= 0)
+        {
+            if (exponent < -10)
+            {
+                return (ushort)sign;
+            }
+
+            mantissa |= 0x800000;
+            int shift = 14 - exponent;
+            int small = mantissa >> shift;
+            int rest = mantissa & ((1 << shift) - 1);
+            int middle = 1 << (shift - 1);
+            if (rest > middle || (rest == middle && (small & 1) == 1))
+            {
+                small++;
+            }
+
+            return (ushort)(sign | small);
+        }
+
+        int result = sign | (exponent << 10) | (mantissa >> 13);
+        int remainder = mantissa & 0x1FFF;
+        if (remainder > 0x1000 || (remainder == 0x1000 && (result & 1) == 1))
+        {
+            result++;
+        }
+
+        return (ushort)result;
+    }
+}
+'@
+
 $tools = Resolve-Tools
 $bakeLut = Join-Path $tools "ociobakelut.exe"
 $library = Join-Path $tools "OpenColorIO_2_6.dll"
@@ -172,22 +338,35 @@ $libraryHash = Assert-Sha256 -Path $library -Expected $LibrarySha256 -Label "Ope
 
 $destinationFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
 New-Item -ItemType Directory -Path $destinationFull -Force | Out-Null
+# A bundle staged before the packed tables holds each view as a text .cube of the same name.
 foreach ($spec in $viewSpecs) {
-    if ((Test-Path -LiteralPath (Join-Path $destinationFull $spec.lut)) -and -not $Force) {
-        throw "Destination already contains $($spec.lut). Re-run with -Force to overwrite it."
+    foreach ($name in @($spec.lut, [System.IO.Path]::ChangeExtension($spec.lut, ".cube"))) {
+        if ((Test-Path -LiteralPath (Join-Path $destinationFull $name)) -and -not $Force) {
+            throw "Destination already contains $name. Re-run with -Force to overwrite it."
+        }
     }
 }
 
-# The view cube.
+# The view cube, baked as text into the work folder and staged as a packed table.
 $viewEntries = @()
 foreach ($spec in $viewSpecs) {
-    $cubePath = Join-Path $destinationFull $spec.lut
+    $cubeName = [System.IO.Path]::ChangeExtension($spec.lut, ".cube")
+    $cubePath = Join-Path (Split-Path -Parent $tools) $cubeName
+    $packedPath = Join-Path $destinationFull $spec.lut
     Invoke-Bake -Tool $bakeLut -Arguments @("--iconfig", $Config, "--inputspace", $inputSpace, "--displayview", $spec.display, $spec.view, "--format", "iridas_cube", "--cubesize", "$CubeSize", $cubePath)
+    [ImagesLutPacker]::Pack($cubePath, $packedPath) | Out-Null
     $viewEntries += [ordered]@{
         display = $spec.display
         view = $spec.view
         lut = $spec.lut
-        lutSha256 = (Get-FileHash -LiteralPath $cubePath -Algorithm SHA256).Hash.ToLowerInvariant()
+        lutSha256 = (Get-FileHash -LiteralPath $packedPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        cubeSha256 = (Get-FileHash -LiteralPath $cubePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
+
+    # The text cube an older run left in the bundle is not read any more.
+    $staleCube = Join-Path $destinationFull $cubeName
+    if (Test-Path -LiteralPath $staleCube) {
+        Remove-Item -LiteralPath $staleCube -Force
     }
 }
 
@@ -254,7 +433,8 @@ Write-Host "Destination:          $destinationFull"
 Write-Host "Config:               $Config"
 foreach ($entry in $viewEntries) {
     Write-Host "View:                 $($entry.display) / $($entry.view) ($CubeSize-point cube, ACEScct in)"
-    Write-Host "Cube SHA-256:         $($entry.lutSha256)"
+    Write-Host "Packed LUT SHA-256:   $($entry.lutSha256)"
+    Write-Host "Text cube SHA-256:    $($entry.cubeSha256)"
 }
 Write-Host "ociobakelut SHA-256:  $bakeLutHash"
 Write-Host "OpenColorIO SHA-256:  $libraryHash"
