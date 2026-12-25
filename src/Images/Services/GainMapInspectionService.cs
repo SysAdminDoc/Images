@@ -246,7 +246,7 @@ public static partial class GainMapInspectionService
         double? result = null;
         foreach (Match match in pattern.Matches(text))
         {
-            foreach (var token in MatchedValue(match).Split([' ', ',', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+            foreach (var token in XmlTagPattern().Replace(MatchedValue(match), " ").Split([' ', ',', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
             {
                 if (!double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ||
                     double.IsNaN(value) || double.IsInfinity(value))
@@ -279,15 +279,19 @@ public static partial class GainMapInspectionService
     private static readonly Encoding Latin1 = Encoding.Latin1;
 
     // hdrgm fields appear as either XML attributes (hdrgm:GainMapMax="1.5") or elements
-    // (<hdrgm:GainMapMax>1.5</hdrgm:GainMapMax>); both forms are matched.
+    // (<hdrgm:GainMapMax>1.5</hdrgm:GainMapMax>); both forms are matched. A per-channel minimum or
+    // maximum is an rdf:Seq of three values inside the element, as libultrahdr writes it.
     [GeneratedRegex(@"hdrgm:Version\s*=\s*""([^""]*)""|<hdrgm:Version>([^<]*)</hdrgm:Version>", RegexOptions.IgnoreCase)]
     private static partial Regex VersionPattern();
 
-    [GeneratedRegex(@"hdrgm:GainMapMin\s*=\s*""([^""]*)""|<hdrgm:GainMapMin>([^<]*)</hdrgm:GainMapMin>", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"hdrgm:GainMapMin\s*=\s*""([^""]*)""|<hdrgm:GainMapMin>(.*?)</hdrgm:GainMapMin>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex GainMapMinPattern();
 
-    [GeneratedRegex(@"hdrgm:GainMapMax\s*=\s*""([^""]*)""|<hdrgm:GainMapMax>([^<]*)</hdrgm:GainMapMax>", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"hdrgm:GainMapMax\s*=\s*""([^""]*)""|<hdrgm:GainMapMax>(.*?)</hdrgm:GainMapMax>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex GainMapMaxPattern();
+
+    [GeneratedRegex(@"<[^>]*>")]
+    private static partial Regex XmlTagPattern();
 
     [GeneratedRegex(@"hdrgm:HDRCapacityMin\s*=\s*""([^""]*)""|<hdrgm:HDRCapacityMin>([^<]*)</hdrgm:HDRCapacityMin>", RegexOptions.IgnoreCase)]
     private static partial Regex HdrCapacityMinPattern();

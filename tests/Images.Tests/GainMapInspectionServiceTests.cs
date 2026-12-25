@@ -56,6 +56,20 @@ public sealed class GainMapInspectionServiceTests
 
         Assert.Equal(0.0, result.MinBoostStops);
         Assert.Equal(3.5, result.MaxBoostStops);
+
+        // libultrahdr writes each channel as an rdf:Seq item inside the element.
+        var sequence = GainMapInspectionService.Inspect(Encoding.Latin1.GetBytes("""
+            <x:xmpmeta xmlns:hdrgm="http://ns.adobe.com/hdr-gain-map/1.0/">
+               <hdrgm:GainMapMin>
+                <rdf:Seq>
+                 <rdf:li>-0.256907</rdf:li>
+                 <rdf:li>-0.280284</rdf:li>
+                </rdf:Seq>
+               </hdrgm:GainMapMin>
+               <hdrgm:GainMapMax><rdf:Seq><rdf:li>1.2</rdf:li><rdf:li>1.277969</rdf:li></rdf:Seq></hdrgm:GainMapMax>
+            </x:xmpmeta>
+            """));
+        Assert.Equal((-0.280284, 1.277969), (sequence.MinBoostStops, sequence.MaxBoostStops));
     }
 
     [Fact]
