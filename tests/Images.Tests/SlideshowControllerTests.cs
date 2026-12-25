@@ -1,5 +1,6 @@
 using System.Windows.Threading;
 using Images.Localization;
+using Images.Services;
 using Images.ViewModels;
 
 namespace Images.Tests;
@@ -58,5 +59,48 @@ public sealed class SlideshowControllerTests
             Assert.Equal(3, steps.Count);
             Assert.Equal(Strings.MainToastSlideshowStopped, toasts[^1]);
             Assert.Equal("", slideshow.StatusText);
+        });
+
+    // V140-152: Windows is told the display is in use while a slideshow plays, and told it isn't
+    // the moment the slideshow pauses, stops or its window goes away mid-show.
+    [Fact]
+    public void Display_IsHeldAwakeWhilePlaying_AndReleasedOnPause_Stop_AndClose()
+        => WindowThread.Run(() =>
+        {
+            const uint Hold = DisplayAwake.Continuous | DisplayAwake.DisplayRequired;
+            const uint Release = DisplayAwake.Continuous;
+            var power = new List<uint>();
+            var slideshow = new SlideshowController(
+                Dispatcher.CurrentDispatcher,
+                () => false,
+                () => false,
+                () => { },
+                () => (3, 0),
+                (_, _) => Task.FromResult(true),
+                _ => { },
+                new DisplayAwake(flags =>
+                {
+                    power.Add(flags);
+                    return 0;
+                }));
+            slideshow.IntervalSeconds = 60;
+
+            slideshow.Start();
+            Assert.Equal(new[] { Hold }, power);
+
+            slideshow.PauseResume();
+            slideshow.PauseResume();
+            Assert.Equal(new[] { Hold, Release, Hold }, power);
+
+            slideshow.Stop(showToast: false);
+            slideshow.Stop(showToast: false);
+            Assert.Equal(new[] { Hold, Release, Hold, Release }, power);
+
+            // The window closes in the middle of a show.
+            slideshow.Start();
+            slideshow.Dispose();
+            slideshow.Dispose();
+            Assert.Equal(new[] { Hold, Release, Hold, Release, Hold, Release }, power);
+            return Task.CompletedTask;
         });
 }

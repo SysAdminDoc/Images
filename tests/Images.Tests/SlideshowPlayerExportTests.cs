@@ -81,8 +81,15 @@ public sealed class SlideshowPlayerExportTests
             .Select(handle => metadata.GetString(metadata.GetTypeReference(handle).Namespace))
             .ToArray();
         Assert.DoesNotContain(namespaces, name => name.StartsWith("System.Net", StringComparison.Ordinal));
-        // No native calls of its own, so no socket or WinINet entry points either.
-        Assert.Equal(0, metadata.GetTableRowCount(TableIndex.ModuleRef));
+        // One native call of its own, the power request that keeps the screen on (V140-152), so
+        // no socket or WinINet entry point either.
+        var imports = metadata.MethodDefinitions
+            .Select(handle => metadata.GetMethodDefinition(handle).GetImport())
+            .Where(import => !import.Module.IsNil)
+            .Select(import => $"{metadata.GetString(metadata.GetModuleReference(import.Module).Name)}!{metadata.GetString(import.Name)}")
+            .ToArray();
+        Assert.Equal(new[] { "kernel32.dll!SetThreadExecutionState" }, imports);
+        Assert.Equal(1, metadata.GetTableRowCount(TableIndex.ModuleRef));
     }
 
     private static (int ExitCode, string[] Lines) RunCheck(string exe)

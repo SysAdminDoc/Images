@@ -34,6 +34,7 @@ public sealed class SlideshowController : ObservableObject, IDisposable
     private readonly Func<(int Count, int CurrentIndex)> _position;
     private readonly Func<SlideshowStep, int, Task<bool>> _move;
     private readonly Action<string> _toast;
+    private readonly DisplayAwake _display;
     private DispatcherTimer? _timer;
     private Random? _random;
     private bool _hoverPaused;
@@ -47,6 +48,7 @@ public sealed class SlideshowController : ObservableObject, IDisposable
     /// <param name="beforeStep">Runs before every step (a pending rename is committed first).</param>
     /// <param name="position">How many pictures there are and which one is showing.</param>
     /// <param name="move">Moves to the step's picture and loads it; false when the move didn't happen.</param>
+    /// <param name="display">Keeps the screen on while the slideshow plays.</param>
     public SlideshowController(
         Dispatcher uiDispatcher,
         Func<bool> isDisposed,
@@ -54,7 +56,8 @@ public sealed class SlideshowController : ObservableObject, IDisposable
         Action beforeStep,
         Func<(int Count, int CurrentIndex)> position,
         Func<SlideshowStep, int, Task<bool>> move,
-        Action<string> toast)
+        Action<string> toast,
+        DisplayAwake? display = null)
     {
         _uiDispatcher = uiDispatcher ?? throw new ArgumentNullException(nameof(uiDispatcher));
         _isDisposed = isDisposed ?? throw new ArgumentNullException(nameof(isDisposed));
@@ -63,6 +66,7 @@ public sealed class SlideshowController : ObservableObject, IDisposable
         _position = position ?? throw new ArgumentNullException(nameof(position));
         _move = move ?? throw new ArgumentNullException(nameof(move));
         _toast = toast ?? throw new ArgumentNullException(nameof(toast));
+        _display = display ?? new DisplayAwake();
     }
 
     public bool IsActive
@@ -131,6 +135,7 @@ public sealed class SlideshowController : ObservableObject, IDisposable
         _hoverPaused = false;
         _random = Shuffle ? new Random() : null;
         RestartTimer();
+        _display.Hold();
         _toast(Strings.MainToastSlideshowStarted);
     }
 
@@ -139,6 +144,7 @@ public sealed class SlideshowController : ObservableObject, IDisposable
         if (!IsActive) return;
         _timer?.Stop();
         _timer = null;
+        _display.Release();
         IsActive = false;
         IsPaused = false;
         _hoverPaused = false;
@@ -154,11 +160,13 @@ public sealed class SlideshowController : ObservableObject, IDisposable
         if (IsPaused)
         {
             _timer?.Stop();
+            _display.Release();
             _toast(Strings.MainToastSlideshowPaused);
         }
         else
         {
             RestartTimer();
+            _display.Hold();
             _toast(Strings.MainToastSlideshowResumed);
         }
     }
@@ -196,6 +204,7 @@ public sealed class SlideshowController : ObservableObject, IDisposable
     {
         _timer?.Stop();
         _timer = null;
+        _display.Release();
     }
 
     private void RestartTimer()

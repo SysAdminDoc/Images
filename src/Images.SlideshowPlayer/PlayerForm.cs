@@ -28,6 +28,7 @@ internal sealed class PlayerForm : Form
     private int _prefetchIndex = -1;
     private bool _showHint;
     private bool _cursorHidden;
+    private bool _displayHeld;
     private Point _lastMouse;
 
     public PlayerForm(SlideshowPackage package)
@@ -154,6 +155,7 @@ internal sealed class PlayerForm : Form
         _advance.Stop();
         _hintTimer.Stop();
         _cursorIdle.Stop();
+        KeepDisplayAwake(false);
         SetCursorHidden(false);
         DropPrefetch();
         _picture?.Dispose();
@@ -180,7 +182,11 @@ internal sealed class PlayerForm : Form
         {
             // The last picture stays up when the slideshow doesn't start over.
             if (fromTimer)
+            {
                 _advance.Stop();
+                KeepDisplayAwake(false);
+            }
+
             return;
         }
 
@@ -221,6 +227,7 @@ internal sealed class PlayerForm : Form
         _advance.Stop();
         if (_package.Count > 1 && (_package.Loop || index < _package.Count - 1))
             _advance.Start();
+        KeepDisplayAwake(_advance.Enabled);
 
         var following = NextIndex(index, 1);
         if (following >= 0 && following != index)
@@ -303,4 +310,20 @@ internal sealed class PlayerForm : Form
         else
             Cursor.Show();
     }
+
+    // Windows blanks the screen on its idle timer unless it's told the display is in use. The
+    // request is held while pictures are still to come and dropped once the show has ended.
+    private void KeepDisplayAwake(bool keep)
+    {
+        if (keep == _displayHeld)
+            return;
+
+        _displayHeld = keep;
+        const uint Continuous = 0x80000000;
+        const uint DisplayRequired = 0x00000002;
+        SetThreadExecutionState(keep ? Continuous | DisplayRequired : Continuous);
+    }
+
+    [DllImport("kernel32.dll", ExactSpelling = true)]
+    private static extern uint SetThreadExecutionState(uint flags);
 }
