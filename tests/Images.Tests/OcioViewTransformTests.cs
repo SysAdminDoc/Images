@@ -230,6 +230,49 @@ public sealed class OcioViewTransformTests : IDisposable
     }
 
     [Fact]
+    public void ACachedPyramid_IsRebuiltWhenTheMappingChanges_AndReusedWhileItDoesNot()
+    {
+        using var temp = TestDirectory.Create();
+        var cache = Path.Combine(temp.Path, "cache");
+        var exr = WriteSceneLinearExr(Path.Combine(temp.Path, "scene.exr"), Ramp(300, 40));
+        var tiff = Path.Combine(temp.Path, "plain.tif");
+        using (var plain = new MagickImage(new MagickColor(40000, 20000, 10000), 300, 40) { Depth = 8 })
+            plain.Write(tiff, MagickFormat.Tiff);
+
+        string Build(string path, out DateTime written)
+        {
+            var info = TileService.BuildPyramid(path, cache);
+            written = File.GetLastWriteTimeUtc(Path.Combine(info.CacheDirectory, "pyramid.json"));
+            return info.ToneMapKey!;
+        }
+
+        Assert.Equal("curve:Reinhard", Build(exr, out var first));
+        Assert.Equal("curve:Reinhard", Build(exr, out var again));
+        Assert.Equal(first, again);
+
+        ImageLoader.HdrToneMapOperator = ToneMapOperator.Hable;
+        Assert.Equal("curve:Hable", Build(exr, out _));
+
+        ToneMapService.ViewTransformEnabled = true;
+        ToneMapService.OverrideViewTransformForTests(FlatView());
+        Assert.Equal("view:sRGB - Display|Flat|2", Build(exr, out var viewed));
+        // The view ignores the operator, so changing it keeps the view's pyramid.
+        ImageLoader.HdrToneMapOperator = ToneMapOperator.Aces;
+        Build(exr, out var stillViewed);
+        Assert.Equal(viewed, stillViewed);
+
+        ToneMapService.OverrideViewTransformForTests(OcioViewTransform.FromCube(
+            new StringReader(Cube(2, (r, g, b) => (r, g, b))), Identity, "P3", display: OcioViewTransform.DisplayP3Display));
+        Assert.Equal("view:Display P3 - Display|P3|2", Build(exr, out _));
+
+        // An 8-bit TIFF needs no mapping, so its pyramid serves under any setting.
+        Assert.Equal(TileService.NotToneMapped, Build(tiff, out var plainFirst));
+        ToneMapService.ViewTransformEnabled = false;
+        Build(tiff, out var plainAgain);
+        Assert.Equal(plainFirst, plainAgain);
+    }
+
+    [Fact]
     public void TheHdrNote_FollowsTheDecodersFlag_NotItsWords_UnderThePseudoLocale()
     {
         var previous = Strings.Culture;

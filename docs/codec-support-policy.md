@@ -137,6 +137,7 @@ What the viewer does with colour today, the OpenColorIO view prototype for scene
 - **Accuracy:** `OcioViewTransformTests.AcesView_MatchesOcioconvertFromTheSameConfig_WithinOneLevelPerChannel` runs `ocioconvert` with the same config and view on two EXRs, a grey and tinted ramp from 2^-12 to 2^8 and 1,152 colours (36 hues, 8 saturations, 4 exposures), and compares 8-bit values. It runs when `IMAGES_OCIO_TOOLS` names the folder holding `ocioconvert.exe` and skips otherwise. `AcesView_OfAnExrInAcesPrimaries_MatchesOcioconvertFromThatSpace_WithinOneLevelPerChannel` writes the same two pictures as EXRs that carry only an AP0 or an AP1 `chromaticities` attribute and compares them with `ocioconvert` from "ACES2065-1" or "ACEScg". A 65-point cube missed by up to 2/255 on bright saturated Rec.709 blues. A 97-point cube held the Rec.709 files within 1/255 but missed the AP0 ramp by 3/255 and the AP1 colours by 2/255, because those inputs reach further into the curved edge of the ACES 2.0 gamut mapping. The 129-point cube stays within 1/255 on every pixel of all six files, so 129 is the default. `DisplayP3View_MatchesOcioconvertsP3View_WithinOneLevelPerChannel` checks the P3 view against `ocioconvert` the same way, also within 1/255, and `DisplayP3_IsPickedForAP3Monitor_AndItsOutputIsTaggedWithARealDisplayP3Profile` converts sRGB red through the built profile and gets 234, 51, 35, the Display P3 value CSS Color 4 gives. Each cube is 60.1 MB as text, against 24.4 MB for 97 points, and only the one in use is read, and the first view test took 692 ms rather than 415 ms with it, most of that the one-time parse.
 - **Speed** (min of 3 runs, CPU at 100% and about 1 GB free from other sessions, 14 logical CPUs): parsing the 97-point cube, once per session on the first EXR, 374 ms; mapping a 12 MP picture, 209 ms through the view against 3,035 ms through the Reinhard curve.
 - **Status bar:** with the setting on, the decoder text says which transform ran, `<decoder> · ACES 2.0 - SDR 100 nits (Rec.709) view (OpenColorIO) tonemapped to SDR` or `<decoder> · <operator> tonemapped to SDR`, and a chip beside it in the Details panel says "Color managed" (green, from the theme's success brushes) or "Not color managed" (yellow, the warning brushes) when the curve ran instead: no bundle, or a file that isn't EXR, HDR or PFM, such as a 16-bit TIFF or a camera raw. Each chip has a tooltip saying why. The chip and the HDR desktop note read `LoadResult.ToneMapping` (none, curve or view), set by the decoder, so neither depends on the status text's words in any language (`OcioViewTransformTests.TheHdrNote_FollowsTheDecodersFlag_NotItsWords_UnderThePseudoLocale`). With the setting off, no chip shows.
+- **Tile pyramids:** a picture too large to open whole is cut into a cached tile pyramid, and its `pyramid.json` records how it was tone-mapped (`TilePyramidInfo.ToneMapKey`: the curve's operator, or the view's display, name and cube size). Opening it again after the operator, the view setting or the OpenColorIO display changed builds it again; with the same settings the cache serves, and a source that needed no mapping, such as an 8-bit TIFF, is reused under any setting.
 
 ### Soft-proof plan
 
@@ -151,11 +152,10 @@ This SDR view comes first: it is useful on every desktop and needs no swap chain
 Each is proposed as a roadmap item:
 
 1. **A binary LUT cache:** keep each cube as packed half floats (about 12.9 MB at 129 points) next to the `.cube`, to cut the parse and most of the 60.1 MB.
-2. **Tile pyramids that follow the mapping:** a cached pyramid of a very large EXR is reused after the view setting or the tone-map operator changes, so it keeps the old mapping until the cache is cleared.
-3. **The view outside the viewer:** gallery thumbnails and batch export don't tone-map scene-linear files at all, so they get neither the curve nor the view.
-4. **Soft proof,** as planned above.
-5. **HDR views on an HDR output,** after V100-06.
-6. **A shipping decision:** bundle the two baked views in the installer (120.2 MB, or about 25.8 MB packed) or offer them as an opt-in download, like the OpenSlide Lab Pack.
+2. **The view outside the viewer:** gallery thumbnails and batch export don't tone-map scene-linear files at all, so they get neither the curve nor the view.
+3. **Soft proof,** as planned above.
+4. **HDR views on an HDR output,** after V100-06.
+5. **A shipping decision:** bundle the two baked views in the installer (120.2 MB, or about 25.8 MB packed) or offer them as an opt-in download, like the OpenSlide Lab Pack.
 
 ## Adding a new optional decoder
 

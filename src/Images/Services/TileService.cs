@@ -17,6 +17,8 @@ public sealed record TileKey(int Level, int Column, int Row);
 /// reading a whole-slide image region by region; such a pyramid has nothing on disk and starts at
 /// <see cref="MinLevel"/>, the coarsest level the slide's stored levels can serve.
 /// <see cref="SlideImages"/> names the slide's associated images, if it has any.
+/// <see cref="ToneMapKey"/> records how the source was brought into SDR (the curve's operator, or
+/// the OpenColorIO view and display), or "none" when it needed no mapping.
 /// </summary>
 public sealed record TilePyramidInfo(
     string SourcePath,
@@ -30,7 +32,8 @@ public sealed record TilePyramidInfo(
     bool ToneMappedToSdr = false,
     int MinLevel = 0,
     string? SlideVendor = null,
-    IReadOnlyList<string>? SlideImages = null)
+    IReadOnlyList<string>? SlideImages = null,
+    string? ToneMapKey = null)
 {
     public bool IsWholeSlide => SlideVendor is not null;
 }
@@ -67,6 +70,9 @@ public static class TileService
 {
     public const int DefaultTileSize = 256;
     public const int DefaultOverlap = 1;
+
+    /// <summary>The tone-map key of a pyramid whose source needed no mapping, which any setting can reuse.</summary>
+    internal const string NotToneMapped = "none";
     private static volatile bool _streamTiffs;
 
     /// <summary>
@@ -229,8 +235,10 @@ public static class TileService
             {
                 CodecRuntime.Configure();
                 if (StreamTiffs && Path.GetExtension(sourcePath).ToLowerInvariant() is ".tif" or ".tiff" &&
-                    StreamedTiffPyramid.TryBuild(sourcePath, cacheDir, tileSize, overlap, pageIndex, cancellationToken) is { } streamed)
+                    StreamedTiffPyramid.TryBuild(sourcePath, cacheDir, tileSize, overlap, pageIndex, cancellationToken) is { } built)
                 {
+                    // The band reader converts to 8 bits itself, so no tone-map setting changes it.
+                    var streamed = built with { ToneMapKey = NotToneMapped };
                     WritePyramidInfo(infoPath, streamed);
                     TouchCacheDirectory(cacheDir);
                     Task.Run(EvictIfOverCap);
@@ -310,7 +318,8 @@ public static class TileService
                     Overlap: overlap,
                     MaxLevel: maxLevel,
                     TotalTiles: totalTiles,
-                    ToneMappedToSdr: toneMapped);
+                    ToneMappedToSdr: toneMapped,
+                    ToneMapKey: toneMapped ? ToneMapKeyFor(Path.GetExtension(sourcePath)) : NotToneMapped);
 
                 WritePyramidInfo(infoPath, info);
                 TouchCacheDirectory(cacheDir);
@@ -864,10 +873,24 @@ public static class TileService
         var existing = TryReadPyramidInfo(infoPath);
         if (existing is null || !string.Equals(existing.SourcePath, sourcePath, StringComparison.OrdinalIgnoreCase))
             return null;
-        if (ToneMapService.IsCandidateExtension(Path.GetExtension(sourcePath)) && !existing.ToneMappedToSdr)
+        // A tone-mapped pyramid is kept only while the settings would map it the same way. One from
+        // before the key was recorded is built again once; one that needed no mapping always serves.
+        var extension = Path.GetExtension(sourcePath);
+        if (ToneMapService.IsCandidateExtension(extension) &&
+            existing.ToneMapKey != NotToneMapped &&
+            existing.ToneMapKey != ToneMapKeyFor(extension))
             return null;
 
         TouchCacheDirectory(existing.CacheDirectory);
         return existing;
     }
+
+    /// <summary>
+    /// How the current settings map a picture of this type that needs tone mapping: through the
+    /// OpenColorIO view, named with its display and cube size, or with the curve's operator.
+    /// </summary>
+    internal static string ToneMapKeyFor(string extension)
+        => ToneMapService.UsesViewTransform(extension) && ToneMapService.ViewTransform is { } view
+            ? $"view:{view.Display}|{view.View}|{view.Size}"
+            : $"curve:{ImageLoader.HdrToneMapOperator}";
 }
