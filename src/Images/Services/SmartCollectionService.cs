@@ -30,7 +30,10 @@ public sealed record SmartCollectionCriteria(
     string? ColorLabel = null,
     int? MinFaces = null,
     int? MaxFaces = null,
-    string? ContentKind = null)
+    string? ContentKind = null,
+    bool? NoTags = null,
+    bool? NoLocation = null,
+    bool? NoCaptureDate = null)
 {
     public bool IsEmpty =>
         (FolderRoots is null || FolderRoots.Count == 0) &&
@@ -42,7 +45,8 @@ public sealed record SmartCollectionCriteria(
         string.IsNullOrWhiteSpace(Camera) && string.IsNullOrWhiteSpace(Lens) &&
         MinIso is null && MaxIso is null && MapArea is null &&
         string.IsNullOrWhiteSpace(ColorLabel) && MinFaces is null && MaxFaces is null &&
-        string.IsNullOrWhiteSpace(ContentKind);
+        string.IsNullOrWhiteSpace(ContentKind) &&
+        NoTags is null && NoLocation is null && NoCaptureDate is null;
 
     public string ToSummary()
     {
@@ -65,6 +69,9 @@ public sealed record SmartCollectionCriteria(
         if (MinFaces is not null || MaxFaces is not null)
             parts.Add(MaxFaces is null ? $"{MinFaces}+ faces" : $"{MinFaces ?? 0}-{MaxFaces} faces");
         if (!string.IsNullOrWhiteSpace(ContentKind)) parts.Add(ContentKinds.Label(ContentKind));
+        if (NoTags == true) parts.Add("no keywords");
+        if (NoLocation == true) parts.Add("no location");
+        if (NoCaptureDate == true) parts.Add("no capture date");
         return parts.Count == 0 ? "All images" : string.Join(", ", parts);
     }
 
@@ -130,6 +137,10 @@ public sealed record SmartCollectionCriteria(
         if (!string.IsNullOrWhiteSpace(ContentKind) &&
             !ContentKind.Equals(item.ContentKind, StringComparison.OrdinalIgnoreCase))
             return false;
+
+        if (NoTags == true && !item.LacksTags) return false;
+        if (NoLocation == true && !item.LacksLocation) return false;
+        if (NoCaptureDate == true && !item.LacksCaptureDate) return false;
 
         return true;
     }

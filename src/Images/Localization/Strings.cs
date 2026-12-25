@@ -1460,6 +1460,9 @@ public static class Strings
     public static string SettingsCaptureGuardDescription => Get(nameof(SettingsCaptureGuardDescription));
     public static string SettingsCaptureGuardOnStatus => Get(nameof(SettingsCaptureGuardOnStatus));
     public static string SettingsCaptureGuardOffStatus => Get(nameof(SettingsCaptureGuardOffStatus));
+    public static string SmartRuleNoTags => Get(nameof(SmartRuleNoTags));
+    public static string SmartRuleNoLocation => Get(nameof(SmartRuleNoLocation));
+    public static string SmartRuleNoCaptureDate => Get(nameof(SmartRuleNoCaptureDate));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

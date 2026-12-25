@@ -86,6 +86,63 @@ public sealed class AssetSmartFilterServiceTests
         Assert.Equal("gray", item.Palette);
     }
 
+    [Fact]
+    public void Filter_FindsPhotosMissingKeywordsAPlaceOrACaptureDate_InTheSearchAndAsCollectionRules()
+    {
+        using var temp = TestDirectory.Create();
+        var now = new DateTimeOffset(2026, 5, 5, 12, 0, 0, TimeSpan.Zero);
+        var full = Path.Combine(temp.Path, "full.jpg");
+        using (var image = new MagickImage(MagickColors.Teal, 64, 48) { Format = MagickFormat.Jpeg })
+        {
+            var exif = new ExifProfile();
+            exif.SetValue(ExifTag.DateTimeOriginal, "2019:07:04 10:30:00");
+            exif.SetValue(ExifTag.GPSLatitude, [new Rational(27, 1), new Rational(5, 1), new Rational(0, 1)]);
+            exif.SetValue(ExifTag.GPSLatitudeRef, "N");
+            exif.SetValue(ExifTag.GPSLongitude, [new Rational(82, 1), new Rational(26, 1), new Rational(0, 1)]);
+            exif.SetValue(ExifTag.GPSLongitudeRef, "W");
+            image.SetProfile(exif);
+            image.Write(full);
+        }
+        File.WriteAllText(
+            full + ".xmp",
+            """
+            <x:xmpmeta xmlns:x="adobe:ns:meta/">
+              <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/">
+                <rdf:Description><dc:subject><rdf:Bag><rdf:li>Beach</rdf:li></rdf:Bag></dc:subject></rdf:Description>
+              </rdf:RDF>
+            </x:xmpmeta>
+            """);
+        var bare = Path.Combine(temp.Path, "bare.jpg");
+        using (var image = new MagickImage(MagickColors.Teal, 64, 48) { Format = MagickFormat.Jpeg })
+            image.Write(bare);
+
+        var index = AssetSmartFilterService.BuildIndex([full, bare], now);
+
+        foreach (var query in new[] { "tag:none", "location:none", "date:none" })
+        {
+            var result = AssetSmartFilterService.Filter(index, query);
+            Assert.Equal(bare, Assert.Single(result.Items).Path);
+            Assert.Contains(query, result.ActiveFilters);
+        }
+        Assert.Equal(full, Assert.Single(AssetSmartFilterService.Filter(index, "location:any").Items).Path);
+
+        foreach (var criteria in new[]
+                 {
+                     new SmartCollectionCriteria(NoTags: true),
+                     new SmartCollectionCriteria(NoLocation: true),
+                     new SmartCollectionCriteria(NoCaptureDate: true)
+                 })
+        {
+            Assert.False(criteria.IsEmpty);
+            Assert.Equal([bare], index.Where(criteria.Matches).Select(item => item.Path));
+        }
+
+        // A file whose metadata wasn't read is unknown, not missing.
+        var unread = index.Single(item => item.Path == bare) with { MetadataRead = false };
+        Assert.False(new SmartCollectionCriteria(NoCaptureDate: true).Matches(unread));
+        Assert.False(new SmartCollectionCriteria(NoLocation: true).Matches(unread));
+    }
+
     private static string WriteImage(
         string folder,
         string fileName,

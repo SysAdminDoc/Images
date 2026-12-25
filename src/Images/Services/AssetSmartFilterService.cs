@@ -47,6 +47,26 @@ public sealed record AssetSmartFilterItem(
 
     /// <summary>Face regions (MWG <c>Type</c> Face) saved in the sidecar.</summary>
     public int FaceCount { get; init; }
+
+    /// <summary>The EXIF capture time, or null when the file has none.</summary>
+    public DateTimeOffset? CapturedUtc { get; init; }
+
+    /// <summary>
+    /// False when the file's metadata couldn't be read (online only, held back, unreadable), so a
+    /// missing capture date or place there is unknown rather than absent.
+    /// </summary>
+    public bool MetadataRead { get; init; } = true;
+
+    public bool HasLocation => Latitude is not null && Longitude is not null;
+
+    /// <summary>Read and found with no keywords.</summary>
+    public bool LacksTags => Tags.Count == 0;
+
+    /// <summary>Read and found with no GPS position.</summary>
+    public bool LacksLocation => MetadataRead && !HasLocation;
+
+    /// <summary>Read and found with no EXIF capture date.</summary>
+    public bool LacksCaptureDate => MetadataRead && CapturedUtc is null;
 }
 
 public sealed record AssetSmartFilterResult(
@@ -181,6 +201,8 @@ public static class AssetSmartFilterService
             Iso = signals.Exif.Iso,
             Latitude = signals.Exif.Latitude,
             Longitude = signals.Exif.Longitude,
+            CapturedUtc = signals.Exif.CapturedUtc,
+            MetadataRead = !ReferenceEquals(signals, ImageSignals.Empty),
             ColorLabel = sidecar.Label,
             FaceCount = sidecar.FaceCount,
             ContentKind = contentKind
@@ -559,6 +581,9 @@ public static class AssetSmartFilterService
         private readonly List<string> _tags = [];
         private readonly List<RatingFilter> _ratings = [];
         private bool? _duplicate;
+        private bool _noTags;
+        private bool? _location;
+        private bool _noCaptureDate;
 
         public bool IsEmpty =>
             _textTerms.Count == 0 &&
@@ -570,7 +595,10 @@ public static class AssetSmartFilterService
             _palettes.Count == 0 &&
             _tags.Count == 0 &&
             _ratings.Count == 0 &&
-            _duplicate is null;
+            _duplicate is null &&
+            !_noTags &&
+            _location is null &&
+            !_noCaptureDate;
 
         public bool HasStructuredFilters => ActiveFilters.Count > 0;
 
@@ -584,8 +612,14 @@ public static class AssetSmartFilterService
                 AddFilter(filters, "orientation", _orientations);
                 AddFilter(filters, "dimensions", _dimensions);
                 AddFilter(filters, "date", _dates);
+                if (_noCaptureDate)
+                    filters.Add("date:none");
                 AddFilter(filters, "palette", _palettes);
                 AddFilter(filters, "tag", _tags);
+                if (_noTags)
+                    filters.Add("tag:none");
+                if (_location is not null)
+                    filters.Add(_location.Value ? "location:any" : "location:none");
                 if (_ratings.Count > 0)
                     filters.Add("rating");
                 if (_duplicate is not null)
@@ -627,7 +661,10 @@ public static class AssetSmartFilterService
                    MatchesAny(_palettes, item.Palette) &&
                    MatchesTags(item) &&
                    MatchesRating(item) &&
-                   (_duplicate is null || item.IsDuplicate == _duplicate.Value);
+                   (_duplicate is null || item.IsDuplicate == _duplicate.Value) &&
+                   (!_noTags || item.LacksTags) &&
+                   (_location is null || (_location.Value ? item.HasLocation : item.LacksLocation)) &&
+                   (!_noCaptureDate || item.LacksCaptureDate);
         }
 
         private void AddStructuredTerm(string key, string value)
@@ -656,15 +693,28 @@ public static class AssetSmartFilterService
                 case "size":
                     _dimensions.Add(normalized);
                     break;
+                case "date" when normalized is "none" or "missing":
+                case "taken" when normalized is "none" or "missing":
+                    _noCaptureDate = true;
+                    break;
                 case "date":
                 case "modified":
                 case "created":
                     _dates.Add(NormalizeDateAlias(normalized));
                     break;
+                case "location":
+                case "gps":
+                case "place":
+                    _location = normalized is "none" or "missing" or "no" ? false : ParseBool(normalized) ?? true;
+                    break;
                 case "palette":
                 case "color":
                 case "colour":
                     _palettes.Add(normalized);
+                    break;
+                case "tag" when normalized is "none" or "missing":
+                case "keyword" when normalized is "none" or "missing":
+                    _noTags = true;
                     break;
                 case "tag":
                 case "keyword":

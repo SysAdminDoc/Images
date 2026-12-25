@@ -4485,6 +4485,15 @@ Details written to:
   <data name="SettingsCaptureGuardOffStatus" xml:space="preserve">
     <value>Images windows show in screenshots and screen sharing again.</value>
   </data>
+  <data name="SmartRuleNoTags" xml:space="preserve">
+    <value>No keywords</value>
+  </data>
+  <data name="SmartRuleNoLocation" xml:space="preserve">
+    <value>No location</value>
+  </data>
+  <data name="SmartRuleNoCaptureDate" xml:space="preserve">
+    <value>No capture date</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>
@@ -6431,7 +6440,7 @@ Details written to:
     <value>Open gallery (G)</value>
   </data>
   <data name="MainGalleryFilterTooltip" xml:space="preserve">
-    <value>Filter by name/path or use smart filters such as format:png, orientation:landscape, size:large, date:week, duplicate:yes, rating:5, tag:portrait, or palette:blue.</value>
+    <value>Filter by name/path or use smart filters such as format:png, orientation:landscape, size:large, date:week, duplicate:yes, rating:5, tag:portrait, or palette:blue. Use tag:none, location:none or date:none to find photos missing keywords, a place or a capture date.</value>
   </data>
   <data name="MainFilmstripHideTooltip" xml:space="preserve">
     <value>Hide filmstrip (T)</value>
