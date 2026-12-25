@@ -232,17 +232,22 @@ public sealed class ExportEncoderIntegrationTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Encode_WithTheStagedCwebp_KeepsTheSourceColourProfile(bool lossless)
+    public void Encode_WithTheStagedCwebp_KeepsTheSourceColourProfileExifAndXmp(bool lossless)
     {
         var status = ExportEncoderRuntime.Inspect(ExportEncoderKind.Cwebp);
         Assert.SkipUnless(status.Available, "cwebp isn't staged in this checkout.");
         using var image = ExportEncoderServiceTests.SolidImage(16, 12);
         image.SetProfile(ColorProfiles.AdobeRGB1998);
+        WebPMetadataTests.AddMetadata(image);
+        image.Settings.SetDefine(MagickFormat.WebP, "lossless", lossless ? "true" : "false");
+        using var byMagick = new MagickImage(image.ToByteArray(MagickFormat.WebP));
 
         var bytes = ExportEncoderService.Encode(image, status, new ExportEncoderSettings(WebPLossless: lossless), 82);
 
         using var written = new MagickImage(bytes);
         Assert.Equal(ColorProfiles.AdobeRGB1998.ToByteArray(), written.GetColorProfile()?.ToByteArray());
+        Assert.Equal(byMagick.GetProfile("exif")!.ToByteArray(), written.GetProfile("exif")?.ToByteArray());
+        Assert.Equal(byMagick.GetProfile("xmp")!.ToByteArray(), written.GetProfile("xmp")?.ToByteArray());
     }
 
     [Fact]

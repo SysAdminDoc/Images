@@ -130,6 +130,33 @@ public sealed class ExportEncoderServiceTests
     }
 
     [Fact]
+    public void Encode_ThroughCwebp_PutsBackExifAndXmp_AndNothingOnceTheyAreStripped()
+    {
+        using var temp = TestDirectory.Create();
+        var encoder = StagedEncoder(temp.Path, ExportEncoderKind.Cwebp);
+        using var image = SolidImage(16, 12);
+        WebPMetadataTests.AddMetadata(image);
+        // What cwebp writes on Windows: the picture with no EXIF or XMP.
+        ExportEncoderProcessRunner bareWebP = (_, arguments, _) =>
+        {
+            using var bare = SolidImage(16, 12);
+            File.WriteAllBytes(arguments.SkipWhile(argument => argument != "-o").ElementAt(1), bare.ToByteArray(MagickFormat.WebP));
+            return Completed();
+        };
+
+        var kept = ExportEncoderService.Encode(image, encoder, ExportEncoderSettings.Default, 82, bareWebP);
+        ImageExportService.StripPhotoMetadata(image);
+        var stripped = ExportEncoderService.Encode(image, encoder, ExportEncoderSettings.Default, 82, bareWebP);
+
+        using var withMetadata = new MagickImage(kept);
+        using var without = new MagickImage(stripped);
+        Assert.Equal("Images test camera", withMetadata.GetExifProfile()?.GetValue(ExifTag.Make)?.Value);
+        Assert.NotNull(withMetadata.GetXmpProfile());
+        Assert.Null(without.GetExifProfile());
+        Assert.Null(without.GetXmpProfile());
+    }
+
+    [Fact]
     public void Encode_WhenTheEncoderFails_ReportsTheExitCodeAndItsFirstErrorLine()
     {
         using var temp = TestDirectory.Create();

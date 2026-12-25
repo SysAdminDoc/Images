@@ -150,6 +150,11 @@ internal static class ExportEncoderService
             var bytes = File.Exists(output) ? File.ReadAllBytes(output) : [];
             if (!HasSignature(encoder.Pin.Kind, bytes))
                 throw new InvalidOperationException($"{name} did not write a {encoder.Pin.Format} file.");
+
+            // cwebp reads its input through WIC and never sees EXIF or XMP, so they are put back here.
+            // A caller that strips metadata has already taken them off the image.
+            if (encoder.Pin.Kind == ExportEncoderKind.Cwebp)
+                bytes = WebPMetadata.Add(bytes, image.GetProfile("exif")?.ToByteArray(), image.GetProfile("xmp")?.ToByteArray());
             return bytes;
         }
         finally
