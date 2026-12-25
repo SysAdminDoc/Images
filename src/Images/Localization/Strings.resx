@@ -1186,7 +1186,7 @@ Details written to:
     <value>Contact sheet</value>
   </data>
   <data name="ContactSheetSubtitle" xml:space="preserve">
-    <value>Put the photos you are looking at together on one picture.</value>
+    <value>Put the photos you are looking at together on one picture, or on PDF pages you can print.</value>
   </data>
   <data name="ContactSheetColumns" xml:space="preserve">
     <value>Columns</value>
@@ -5315,6 +5315,78 @@ Details written to:
   </data>
   <data name="MainWatchFolderRuleOffFormat" xml:space="preserve">
     <value>Watching {0} is off. {1}</value>
+  </data>
+  <data name="ContactSheetOutput" xml:space="preserve">
+    <value>Save as</value>
+  </data>
+  <data name="ContactSheetOutputPicture" xml:space="preserve">
+    <value>One picture</value>
+  </data>
+  <data name="ContactSheetOutputPdf" xml:space="preserve">
+    <value>PDF pages for printing</value>
+  </data>
+  <data name="ContactSheetPaper" xml:space="preserve">
+    <value>Paper</value>
+  </data>
+  <data name="ContactSheetPaperLetter" xml:space="preserve">
+    <value>Letter (8.5 x 11 in)</value>
+  </data>
+  <data name="ContactSheetPaperLegal" xml:space="preserve">
+    <value>Legal (8.5 x 14 in)</value>
+  </data>
+  <data name="ContactSheetPaperTabloid" xml:space="preserve">
+    <value>Tabloid (11 x 17 in)</value>
+  </data>
+  <data name="ContactSheetPaperA4" xml:space="preserve">
+    <value>A4 (8.3 x 11.7 in)</value>
+  </data>
+  <data name="ContactSheetPaperA3" xml:space="preserve">
+    <value>A3 (11.7 x 16.5 in)</value>
+  </data>
+  <data name="ContactSheetLandscape" xml:space="preserve">
+    <value>Landscape</value>
+  </data>
+  <data name="ContactSheetRows" xml:space="preserve">
+    <value>Rows on each page</value>
+  </data>
+  <data name="ContactSheetMargins" xml:space="preserve">
+    <value>Margins</value>
+  </data>
+  <data name="ContactSheetMarginNarrow" xml:space="preserve">
+    <value>Narrow (0.25 in)</value>
+  </data>
+  <data name="ContactSheetMarginNormal" xml:space="preserve">
+    <value>Normal (0.5 in)</value>
+  </data>
+  <data name="ContactSheetMarginWide" xml:space="preserve">
+    <value>Wide (1 in)</value>
+  </data>
+  <data name="ContactSheetHeader" xml:space="preserve">
+    <value>Header</value>
+  </data>
+  <data name="ContactSheetFooter" xml:space="preserve">
+    <value>Footer</value>
+  </data>
+  <data name="ContactSheetTokensHint" xml:space="preserve">
+    <value>{folder}, {date}, {page} and {pages} are filled in on each page. Leave a line empty to drop it.</value>
+  </data>
+  <data name="ContactSheetShowDateTaken" xml:space="preserve">
+    <value>Date taken</value>
+  </data>
+  <data name="ContactSheetPdfLayoutFormat" xml:space="preserve">
+    <value>{0} photos on {1} pages, {2} across and {3} down.</value>
+  </data>
+  <data name="ContactSheetPdfLayoutOnePageFormat" xml:space="preserve">
+    <value>{0} photos on one page, {1} across and {2} down.</value>
+  </data>
+  <data name="ContactSheetPdfTooSmall" xml:space="preserve">
+    <value>The photos would print smaller than half an inch. Pick fewer columns or rows, narrower margins or bigger paper.</value>
+  </data>
+  <data name="ContactSheetPdfOnly" xml:space="preserve">
+    <value>Save the pages as a PDF file.</value>
+  </data>
+  <data name="ContactSheetSaveDialogPdfFilter" xml:space="preserve">
+    <value>PDF document (*.pdf)|*.pdf</value>
   </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>

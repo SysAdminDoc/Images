@@ -55,6 +55,55 @@ public sealed class ContactSheetWindowTests
             Assert.Equal(output, opened);
         });
 
+    // V50-30: PDF pages count the photos per page in the layout line, refuse a picture file name
+    // and hand the paper, margins, rows, header and footer to the writer.
+    [Fact]
+    public void PdfPages_ShowThePageCount_SaveOnlyAsPdf_AndHandThePageSetupToTheWriter()
+        => WindowThread.Run(async () =>
+        {
+            using var temp = TestDirectory.Create();
+            var output = Path.Combine(temp.Path, "sheet.png");
+            ContactSheetOptions? sent = null;
+            var photos = Enumerable.Range(1, 23).Select(i => $@"C:\shoot\{i}.jpg").ToArray();
+            var viewModel = new ContactSheetViewModel(
+                photos,
+                new ContactSheetOptions(),
+                () => output,
+                _ => { },
+                (list, options, path, _, _) =>
+                {
+                    sent = options;
+                    return new ContactSheetResult(true, path, list.Count, "");
+                });
+
+            viewModel.Output = viewModel.Outputs.Single(choice => choice.IsPdf);
+            viewModel.Columns = 3;
+            viewModel.Rows = 4;
+            viewModel.Paper = viewModel.Papers.Single(paper => paper.Paper == ContactSheetPaper.A4);
+            viewModel.Landscape = true;
+            viewModel.Margin = viewModel.Margins[0];
+            viewModel.Header = " Smith wedding ";
+            viewModel.ShowDateTaken = true;
+            Assert.True(viewModel.IsPdf);
+            Assert.Equal(Strings.Format(nameof(Strings.ContactSheetPdfLayoutFormat), 23, 2, 3, 4), viewModel.LayoutText);
+
+            await viewModel.SaveAsync();
+            Assert.Null(sent);
+            Assert.Equal(Strings.ContactSheetPdfOnly, viewModel.StatusText);
+
+            output = Path.Combine(temp.Path, "sheet.pdf");
+            await viewModel.SaveAsync();
+            Assert.NotNull(sent);
+            Assert.True(sent.ShowDateTaken);
+            Assert.Null(sent.WatermarkText);
+            Assert.Equal(new ContactSheetPageOptions(ContactSheetPaper.A4, true, 0.25, 4, "Smith wedding", ContactSheetPageOptions.DefaultFooter), sent.Page);
+
+            viewModel.Rows = 12;
+            viewModel.Columns = 12;
+            Assert.Equal(Strings.ContactSheetPdfTooSmall, viewModel.LayoutText);
+            Assert.False(viewModel.SaveCommand.CanExecute(null));
+        });
+
     [Fact]
     public void Save_WritesARealSheetAndReportsEmptyBoxes()
         => WindowThread.Run(async () =>

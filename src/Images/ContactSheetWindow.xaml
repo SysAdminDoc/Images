@@ -5,7 +5,7 @@
         xmlns:a11y="clr-namespace:Images.Services"
         Title="{x:Static loc:Strings.ContactSheetWindowTitle}"
         Width="640"
-        Height="560"
+        Height="680"
         MinWidth="560"
         MinHeight="480"
         WindowStartupLocation="CenterOwner">
@@ -37,42 +37,124 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="180" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
 
-                        <TextBlock Text="{x:Static loc:Strings.ContactSheetColumns}"
+                        <TextBlock Text="{x:Static loc:Strings.ContactSheetOutput}"
                                    Style="{StaticResource MetaLabel}"
                                    TextWrapping="Wrap"
                                    VerticalAlignment="Center" />
-                        <ComboBox x:Name="ColumnsCombo"
+                        <ComboBox x:Name="OutputCombo"
                                   Grid.Column="1"
+                                  ItemsSource="{Binding Outputs}"
+                                  SelectedItem="{Binding Output}"
+                                  DisplayMemberPath="Label"
+                                  AutomationProperties.Name="{x:Static loc:Strings.ContactSheetOutput}" />
+
+                        <TextBlock Grid.Row="1"
+                                   Text="{x:Static loc:Strings.ContactSheetColumns}"
+                                   Style="{StaticResource MetaLabel}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,12,12,0"
+                                   VerticalAlignment="Center" />
+                        <ComboBox x:Name="ColumnsCombo"
+                                  Grid.Row="1"
+                                  Grid.Column="1"
+                                  Margin="0,12,0,0"
                                   ItemsSource="{Binding ColumnChoices}"
                                   SelectedItem="{Binding Columns}"
                                   AutomationProperties.Name="{x:Static loc:Strings.ContactSheetColumns}" />
 
-                        <TextBlock Grid.Row="1"
+                        <TextBlock Grid.Row="2"
+                                   Text="{x:Static loc:Strings.ContactSheetRows}"
+                                   Style="{StaticResource MetaLabel}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,12,12,0"
+                                   VerticalAlignment="Center"
+                                   Visibility="{Binding IsPdf, Converter={StaticResource BoolToVis}}" />
+                        <ComboBox x:Name="RowsCombo"
+                                  Grid.Row="2"
+                                  Grid.Column="1"
+                                  Margin="0,12,0,0"
+                                  ItemsSource="{Binding RowChoices}"
+                                  SelectedItem="{Binding Rows}"
+                                  Visibility="{Binding IsPdf, Converter={StaticResource BoolToVis}}"
+                                  AutomationProperties.Name="{x:Static loc:Strings.ContactSheetRows}" />
+
+                        <TextBlock Grid.Row="3"
                                    Text="{x:Static loc:Strings.ContactSheetSize}"
                                    Style="{StaticResource MetaLabel}"
                                    TextWrapping="Wrap"
-                                   VerticalAlignment="Center" />
+                                   Margin="0,12,12,0"
+                                   VerticalAlignment="Center"
+                                   Visibility="{Binding IsPdf, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}" />
                         <ComboBox x:Name="SizeCombo"
-                                  Grid.Row="1"
+                                  Grid.Row="3"
                                   Grid.Column="1"
                                   Margin="0,12,0,0"
                                   ItemsSource="{Binding Sizes}"
                                   SelectedItem="{Binding Size}"
                                   DisplayMemberPath="Label"
+                                  Visibility="{Binding IsPdf, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}"
                                   AutomationProperties.Name="{x:Static loc:Strings.ContactSheetSize}" />
 
-                        <TextBlock Grid.Row="2"
+                        <TextBlock Grid.Row="4"
+                                   Text="{x:Static loc:Strings.ContactSheetPaper}"
+                                   Style="{StaticResource MetaLabel}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,12,12,0"
+                                   VerticalAlignment="Center"
+                                   Visibility="{Binding IsPdf, Converter={StaticResource BoolToVis}}" />
+                        <DockPanel Grid.Row="4"
+                                   Grid.Column="1"
+                                   Margin="0,12,0,0"
+                                   Visibility="{Binding IsPdf, Converter={StaticResource BoolToVis}}">
+                            <CheckBox x:Name="LandscapeCheckBox"
+                                      DockPanel.Dock="Right"
+                                      Margin="12,0,0,0"
+                                      VerticalAlignment="Center"
+                                      Content="{x:Static loc:Strings.ContactSheetLandscape}"
+                                      IsChecked="{Binding Landscape}"
+                                      AutomationProperties.Name="{x:Static loc:Strings.ContactSheetLandscape}" />
+                            <ComboBox x:Name="PaperCombo"
+                                      ItemsSource="{Binding Papers}"
+                                      SelectedItem="{Binding Paper}"
+                                      DisplayMemberPath="Label"
+                                      AutomationProperties.Name="{x:Static loc:Strings.ContactSheetPaper}" />
+                        </DockPanel>
+
+                        <TextBlock Grid.Row="5"
+                                   Text="{x:Static loc:Strings.ContactSheetMargins}"
+                                   Style="{StaticResource MetaLabel}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,12,12,0"
+                                   VerticalAlignment="Center"
+                                   Visibility="{Binding IsPdf, Converter={StaticResource BoolToVis}}" />
+                        <ComboBox x:Name="MarginsCombo"
+                                  Grid.Row="5"
+                                  Grid.Column="1"
+                                  Margin="0,12,0,0"
+                                  ItemsSource="{Binding Margins}"
+                                  SelectedItem="{Binding Margin}"
+                                  DisplayMemberPath="Label"
+                                  Visibility="{Binding IsPdf, Converter={StaticResource BoolToVis}}"
+                                  AutomationProperties.Name="{x:Static loc:Strings.ContactSheetMargins}" />
+
+                        <TextBlock Grid.Row="6"
                                    Text="{x:Static loc:Strings.ContactSheetLabels}"
                                    Style="{StaticResource MetaLabel}"
                                    TextWrapping="Wrap"
                                    Margin="0,16,12,0" />
-                        <StackPanel Grid.Row="2"
+                        <StackPanel Grid.Row="6"
                                     Grid.Column="1"
                                     Margin="0,14,0,0">
                             <CheckBox x:Name="FileNamesCheckBox"
@@ -84,19 +166,64 @@
                                       Margin="0,8,0,0"
                                       IsChecked="{Binding ShowDimensions}"
                                       AutomationProperties.Name="{x:Static loc:Strings.ContactSheetShowDimensions}" />
+                            <CheckBox x:Name="DateTakenCheckBox"
+                                      Content="{x:Static loc:Strings.ContactSheetShowDateTaken}"
+                                      Margin="0,8,0,0"
+                                      IsChecked="{Binding ShowDateTaken}"
+                                      AutomationProperties.Name="{x:Static loc:Strings.ContactSheetShowDateTaken}" />
                         </StackPanel>
 
-                        <TextBlock Grid.Row="3"
+                        <TextBlock Grid.Row="7"
+                                   Text="{x:Static loc:Strings.ContactSheetHeader}"
+                                   Style="{StaticResource MetaLabel}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,14,12,0"
+                                   VerticalAlignment="Center"
+                                   Visibility="{Binding IsPdf, Converter={StaticResource BoolToVis}}" />
+                        <TextBox x:Name="HeaderTextBox"
+                                 Grid.Row="7"
+                                 Grid.Column="1"
+                                 Margin="0,14,0,0"
+                                 MaxLength="160"
+                                 Text="{Binding Header, UpdateSourceTrigger=PropertyChanged}"
+                                 Visibility="{Binding IsPdf, Converter={StaticResource BoolToVis}}"
+                                 AutomationProperties.Name="{x:Static loc:Strings.ContactSheetHeader}" />
+
+                        <TextBlock Grid.Row="8"
+                                   Text="{x:Static loc:Strings.ContactSheetFooter}"
+                                   Style="{StaticResource MetaLabel}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,12,12,0"
+                                   VerticalAlignment="Top"
+                                   Visibility="{Binding IsPdf, Converter={StaticResource BoolToVis}}" />
+                        <StackPanel Grid.Row="8"
+                                    Grid.Column="1"
+                                    Margin="0,12,0,0"
+                                    Visibility="{Binding IsPdf, Converter={StaticResource BoolToVis}}">
+                            <TextBox x:Name="FooterTextBox"
+                                     MaxLength="160"
+                                     Text="{Binding Footer, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{x:Static loc:Strings.ContactSheetFooter}" />
+                            <TextBlock Text="{x:Static loc:Strings.ContactSheetTokensHint}"
+                                       Style="{StaticResource Text.Caption}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,6,0,0" />
+                        </StackPanel>
+
+                        <TextBlock Grid.Row="9"
                                    Text="{x:Static loc:Strings.ContactSheetCornerText}"
                                    Style="{StaticResource MetaLabel}"
                                    TextWrapping="Wrap"
-                                   VerticalAlignment="Center" />
+                                   Margin="0,14,12,0"
+                                   VerticalAlignment="Center"
+                                   Visibility="{Binding IsPdf, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}" />
                         <TextBox x:Name="CornerTextBox"
-                                 Grid.Row="3"
+                                 Grid.Row="9"
                                  Grid.Column="1"
                                  Margin="0,14,0,0"
                                  MaxLength="120"
                                  Text="{Binding CornerText, UpdateSourceTrigger=PropertyChanged}"
+                                 Visibility="{Binding IsPdf, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}"
                                  AutomationProperties.Name="{x:Static loc:Strings.ContactSheetCornerText}" />
                     </Grid>
 

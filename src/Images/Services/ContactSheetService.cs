@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using ImageMagick;
 using ImageMagick.Drawing;
@@ -16,11 +17,92 @@ public sealed record ContactSheetOptions(
     string? WatermarkText = null,
     MagickColor? BackgroundColor = null,
     MagickColor? TextColor = null,
-    MagickColor? PlaceholderColor = null)
+    MagickColor? PlaceholderColor = null,
+    bool ShowDateTaken = false,
+    ContactSheetPageOptions? Page = null)
 {
     public MagickColor EffectiveBackground => BackgroundColor ?? new MagickColor("#1E1E2E");
     public MagickColor EffectiveText => TextColor ?? new MagickColor("#CDD6F4");
     public MagickColor EffectivePlaceholder => PlaceholderColor ?? new MagickColor("#45475A");
+}
+
+public enum ContactSheetPaper
+{
+    Letter,
+    Legal,
+    Tabloid,
+    A4,
+    A3
+}
+
+/// <summary>
+/// V50-30: the sheet as printable PDF pages instead of one picture. The header and footer fill in
+/// <c>{folder}</c>, <c>{date}</c>, <c>{page}</c> and <c>{pages}</c> on each page.
+/// </summary>
+public sealed record ContactSheetPageOptions(
+    ContactSheetPaper Paper = ContactSheetPaper.Letter,
+    bool Landscape = false,
+    double MarginInches = 0.5,
+    int Rows = 5,
+    string Header = ContactSheetPageOptions.DefaultHeader,
+    string Footer = ContactSheetPageOptions.DefaultFooter)
+{
+    public const string DefaultHeader = "{folder}";
+    public const string DefaultFooter = "{date}      {page} / {pages}";
+
+    /// <summary>Width and height in PDF points (1/72 inch), turned for landscape.</summary>
+    public (float Width, float Height) PageSize
+    {
+        get
+        {
+            var (width, height) = Paper switch
+            {
+                ContactSheetPaper.Legal => (612f, 1008f),
+                ContactSheetPaper.Tabloid => (792f, 1224f),
+                ContactSheetPaper.A4 => (595.28f, 841.89f),
+                ContactSheetPaper.A3 => (841.89f, 1190.55f),
+                _ => (612f, 792f)
+            };
+            return Landscape ? (height, width) : (width, height);
+        }
+    }
+}
+
+/// <summary>Where everything sits on a page, in PDF points from the top left corner.</summary>
+public sealed record ContactSheetPageLayout(
+    float PageWidth,
+    float PageHeight,
+    float Margin,
+    float HeaderHeight,
+    float FooterHeight,
+    float Gutter,
+    int Columns,
+    int Rows,
+    float CellWidth,
+    float CellHeight,
+    int CaptionLines)
+{
+    public const float HeaderTextSize = 9f;
+    public const float CaptionTextSize = 7f;
+    public const float CaptionLineHeight = 8.5f;
+
+    public int PerPage => Columns * Rows;
+    public float CaptionHeight => CaptionLines == 0 ? 0f : CaptionLines * CaptionLineHeight + 3f;
+    public float PictureHeight => CellHeight - CaptionHeight;
+    public float CellX(int column) => Margin + column * (CellWidth + Gutter);
+    public float CellY(int row) => Margin + HeaderHeight + row * (CellHeight + Gutter);
+}
+
+public sealed record ContactSheetPagePlan(
+    IReadOnlyList<ContactSheetCell> Cells,
+    ContactSheetPageLayout? Layout,
+    int PageCount,
+    string Summary)
+{
+    public bool IsEmpty => Cells.Count == 0 || Layout is null;
+
+    public IReadOnlyList<ContactSheetCell> CellsOnPage(int page)
+        => Layout is null ? [] : Cells.Skip(page * Layout.PerPage).Take(Layout.PerPage).ToArray();
 }
 
 public sealed record ContactSheetPlan(
@@ -83,6 +165,56 @@ public sealed class ContactSheetService
 
         return new ContactSheetPlan(cells, cols, rows, sheetW, sheetH,
             $"{cells.Count} images in {cols}x{rows} grid ({sheetW}x{sheetH} px).");
+    }
+
+    /// <summary>Smallest picture box, in points, worth printing: half an inch.</summary>
+    internal const float MinPicturePoints = 36f;
+    private const float BandHeight = 16f;
+    private const float Gutter = 9f;
+
+    /// <summary>
+    /// Lays the photos out on pages of <see cref="ContactSheetOptions.Page"/>'s paper, Columns
+    /// across and that many rows down. Each cell's Row is its row on its own page. Captions are
+    /// read when the pages are written, so the plan never opens a photo.
+    /// </summary>
+    public ContactSheetPagePlan PlanPages(IReadOnlyList<string> imagePaths, ContactSheetOptions options)
+    {
+        var page = options.Page ?? new ContactSheetPageOptions();
+        if (imagePaths.Count == 0)
+            return new ContactSheetPagePlan([], null, 0, "No images selected.");
+
+        var columns = Math.Max(1, options.Columns);
+        var rows = Math.Max(1, page.Rows);
+        var (width, height) = page.PageSize;
+        var margin = (float)Math.Clamp(page.MarginInches, 0, 2) * 72f;
+        var header = string.IsNullOrWhiteSpace(page.Header) ? 0f : BandHeight;
+        var footer = string.IsNullOrWhiteSpace(page.Footer) ? 0f : BandHeight;
+        var captionLines = (options.ShowFilename ? 1 : 0) + (options.ShowDimensions ? 1 : 0) + (options.ShowDateTaken ? 1 : 0);
+        var layout = new ContactSheetPageLayout(
+            width,
+            height,
+            margin,
+            header,
+            footer,
+            Gutter,
+            columns,
+            rows,
+            (width - 2 * margin - Gutter * (columns - 1)) / columns,
+            (height - 2 * margin - header - footer - Gutter * (rows - 1)) / rows,
+            captionLines);
+        if (layout.CellWidth < MinPicturePoints || layout.PictureHeight < MinPicturePoints)
+            return new ContactSheetPagePlan([], null, 0, "The cells would be too small to print.");
+
+        var cells = new ContactSheetCell[imagePaths.Count];
+        for (var i = 0; i < cells.Length; i++)
+        {
+            var onPage = i % layout.PerPage;
+            cells[i] = new ContactSheetCell(imagePaths[i], Path.GetFileName(imagePaths[i]), "", onPage % columns, onPage / columns);
+        }
+
+        var pages = (cells.Length + layout.PerPage - 1) / layout.PerPage;
+        return new ContactSheetPagePlan(cells, layout, pages,
+            $"{cells.Length} images on {pages} pages, {columns}x{rows} per page.");
     }
 
     public ContactSheetResult Render(
@@ -186,15 +318,21 @@ public sealed class ContactSheetService
         var parts = new List<string>();
         if (options.ShowFilename) parts.Add(fileName);
 
-        if (options.ShowDimensions)
+        if (options.ShowDimensions || options.ShowDateTaken)
         {
             try
             {
                 if (BackgroundDecodePolicy.GetHeldType(path) is null)
                 {
                     using var probe = MagickSafeReader.Ping(path);
-                    var (width, height) = MagickSafeReader.GetUprightSize(probe);
-                    parts.Add($"{width}x{height}");
+                    if (options.ShowDimensions)
+                    {
+                        var (width, height) = MagickSafeReader.GetUprightSize(probe);
+                        parts.Add($"{width}x{height}");
+                    }
+
+                    if (options.ShowDateTaken && MetadataDate.FromExif(probe.GetExifProfile()).Value is { } taken)
+                        parts.Add(taken.ToString("d", CultureInfo.CurrentCulture));
                 }
             }
             catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)

@@ -10,7 +10,7 @@ using Microsoft.Win32;
 
 namespace Images;
 
-/// <summary>Saves the photos someone is looking at as one picture with labels.</summary>
+/// <summary>Saves the photos someone is looking at as one picture with labels, or as PDF pages to print.</summary>
 public partial class ContactSheetWindow : Window
 {
     private readonly ContactSheetViewModel _viewModel;
@@ -52,10 +52,10 @@ public partial class ContactSheetWindow : Window
         var dialog = new SaveFileDialog
         {
             Title = Strings.ContactSheetSaveDialogTitle,
-            Filter = Strings.ContactSheetSaveDialogFilter,
+            Filter = _viewModel.IsPdf ? Strings.ContactSheetSaveDialogPdfFilter : Strings.ContactSheetSaveDialogFilter,
             FileName = Strings.ContactSheetDefaultFileName,
             AddExtension = true,
-            DefaultExt = ".png"
+            DefaultExt = _viewModel.IsPdf ? ".pdf" : ".png"
         };
         if (Directory.Exists(_folder))
             dialog.InitialDirectory = _folder;

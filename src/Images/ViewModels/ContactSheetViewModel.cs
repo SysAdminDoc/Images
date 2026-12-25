@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Windows.Input;
 using Images.Localization;
@@ -8,6 +9,12 @@ namespace Images.ViewModels;
 
 public sealed record ContactSheetSize(string Label, int Width, int Height);
 
+public sealed record ContactSheetOutput(string Label, bool IsPdf);
+
+public sealed record ContactSheetPaperChoice(string Label, ContactSheetPaper Paper);
+
+public sealed record ContactSheetMarginChoice(string Label, double Inches);
+
 /// <summary>Draws the sheet. Runs off the UI thread and reports how many photos it has reached.</summary>
 internal delegate ContactSheetResult ContactSheetRenderer(
     IReadOnlyList<string> photos,
@@ -16,7 +23,7 @@ internal delegate ContactSheetResult ContactSheetRenderer(
     IProgress<int> progress,
     CancellationToken cancellationToken);
 
-/// <summary>Lays the photos someone is looking at out on one picture and saves it.</summary>
+/// <summary>Lays the photos someone is looking at out on one picture, or on PDF pages, and saves it.</summary>
 public sealed class ContactSheetViewModel : ObservableObject
 {
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(ContactSheetViewModel));
@@ -33,6 +40,14 @@ public sealed class ContactSheetViewModel : ObservableObject
     private bool _showFileNames = true;
     private bool _showDimensions;
     private string _cornerText = "";
+    private bool _showDateTaken;
+    private ContactSheetOutput _output;
+    private ContactSheetPaperChoice _paper;
+    private bool _landscape;
+    private int _rows = 5;
+    private ContactSheetMarginChoice _margin;
+    private string _header = ContactSheetPageOptions.DefaultHeader;
+    private string _footer = ContactSheetPageOptions.DefaultFooter;
     private string? _savedPath;
     private string _statusText = "";
     private ToolStatusTone _statusTone;
@@ -58,6 +73,24 @@ public sealed class ContactSheetViewModel : ObservableObject
         ];
         _size = Sizes[1];
         _columns = theme.Columns;
+        Outputs = [new(Strings.ContactSheetOutputPicture, false), new(Strings.ContactSheetOutputPdf, true)];
+        _output = Outputs[0];
+        Papers =
+        [
+            new(Strings.ContactSheetPaperLetter, ContactSheetPaper.Letter),
+            new(Strings.ContactSheetPaperLegal, ContactSheetPaper.Legal),
+            new(Strings.ContactSheetPaperTabloid, ContactSheetPaper.Tabloid),
+            new(Strings.ContactSheetPaperA4, ContactSheetPaper.A4),
+            new(Strings.ContactSheetPaperA3, ContactSheetPaper.A3)
+        ];
+        _paper = Papers.First(paper => paper.Paper == (IsMetricRegion() ? ContactSheetPaper.A4 : ContactSheetPaper.Letter));
+        Margins =
+        [
+            new(Strings.ContactSheetMarginNarrow, 0.25),
+            new(Strings.ContactSheetMarginNormal, 0.5),
+            new(Strings.ContactSheetMarginWide, 1.0)
+        ];
+        _margin = Margins[1];
 
         SaveCommand = new AsyncRelayCommand(SaveAsync, () => IsIdle && CanFit);
         CancelCommand = new RelayCommand(Cancel, () => !IsIdle);
@@ -68,6 +101,14 @@ public sealed class ContactSheetViewModel : ObservableObject
     public IReadOnlyList<int> ColumnChoices { get; } = [2, 3, 4, 5, 6, 8, 10, 12];
 
     public IReadOnlyList<ContactSheetSize> Sizes { get; }
+
+    public IReadOnlyList<ContactSheetOutput> Outputs { get; }
+
+    public IReadOnlyList<ContactSheetPaperChoice> Papers { get; }
+
+    public IReadOnlyList<ContactSheetMarginChoice> Margins { get; }
+
+    public IReadOnlyList<int> RowChoices { get; } = [2, 3, 4, 5, 6, 7, 8, 10, 12];
 
     public ICommand SaveCommand { get; }
     public ICommand CancelCommand { get; }
@@ -85,16 +126,73 @@ public sealed class ContactSheetViewModel : ObservableObject
         set { if (value is not null && Set(ref _size, value)) RaiseLayout(); }
     }
 
+    // Each caption line takes room from the pictures on a page, so the PDF layout is redone.
     public bool ShowFileNames
     {
         get => _showFileNames;
-        set => Set(ref _showFileNames, value);
+        set { if (Set(ref _showFileNames, value)) RaiseLayout(); }
     }
 
     public bool ShowDimensions
     {
         get => _showDimensions;
-        set => Set(ref _showDimensions, value);
+        set { if (Set(ref _showDimensions, value)) RaiseLayout(); }
+    }
+
+    public bool ShowDateTaken
+    {
+        get => _showDateTaken;
+        set { if (Set(ref _showDateTaken, value)) RaiseLayout(); }
+    }
+
+    public ContactSheetOutput Output
+    {
+        get => _output;
+        set
+        {
+            if (value is null || !Set(ref _output, value)) return;
+            Raise(nameof(IsPdf));
+            RaiseLayout();
+        }
+    }
+
+    /// <summary>V50-30: true when the sheet is saved as PDF pages instead of one picture.</summary>
+    public bool IsPdf => _output.IsPdf;
+
+    public ContactSheetPaperChoice Paper
+    {
+        get => _paper;
+        set { if (value is not null && Set(ref _paper, value)) RaiseLayout(); }
+    }
+
+    public bool Landscape
+    {
+        get => _landscape;
+        set { if (Set(ref _landscape, value)) RaiseLayout(); }
+    }
+
+    public int Rows
+    {
+        get => _rows;
+        set { if (Set(ref _rows, value)) RaiseLayout(); }
+    }
+
+    public ContactSheetMarginChoice Margin
+    {
+        get => _margin;
+        set { if (value is not null && Set(ref _margin, value)) RaiseLayout(); }
+    }
+
+    public string Header
+    {
+        get => _header;
+        set { if (Set(ref _header, value ?? "")) RaiseLayout(); }
+    }
+
+    public string Footer
+    {
+        get => _footer;
+        set { if (Set(ref _footer, value ?? "")) RaiseLayout(); }
     }
 
     public string CornerText
@@ -104,12 +202,22 @@ public sealed class ContactSheetViewModel : ObservableObject
     }
 
     /// <summary>False when the photos need a sheet that is larger than a picture may be.</summary>
-    public bool CanFit => !PlanLayout().IsEmpty;
+    public bool CanFit => IsPdf ? !PlanPages().IsEmpty : !PlanLayout().IsEmpty;
 
     public string LayoutText
     {
         get
         {
+            if (IsPdf)
+            {
+                var pages = PlanPages();
+                if (pages.IsEmpty)
+                    return Strings.ContactSheetPdfTooSmall;
+                return pages.PageCount == 1
+                    ? Strings.Format(nameof(Strings.ContactSheetPdfLayoutOnePageFormat), pages.Cells.Count, pages.Layout!.Columns, pages.Layout.Rows)
+                    : Strings.Format(nameof(Strings.ContactSheetPdfLayoutFormat), pages.Cells.Count, pages.PageCount, pages.Layout!.Columns, pages.Layout.Rows);
+            }
+
             var plan = PlanLayout();
             return plan.IsEmpty
                 ? Strings.ContactSheetTooLarge
@@ -142,12 +250,30 @@ public sealed class ContactSheetViewModel : ObservableObject
         ThumbnailHeight = Size.Height,
         ShowFilename = ShowFileNames,
         ShowDimensions = ShowDimensions,
-        WatermarkText = string.IsNullOrWhiteSpace(CornerText) ? null : CornerText.Trim()
+        ShowDateTaken = ShowDateTaken,
+        WatermarkText = IsPdf || string.IsNullOrWhiteSpace(CornerText) ? null : CornerText.Trim(),
+        Page = IsPdf ? new ContactSheetPageOptions(Paper.Paper, Landscape, Margin.Inches, Rows, Header.Trim(), Footer.Trim()) : null
     };
 
     // Captions read the photos, so the preview of the layout leaves them out.
     private ContactSheetPlan PlanLayout()
-        => new ContactSheetService().Plan(_photos, CreateOptions() with { ShowFilename = false, ShowDimensions = false });
+        => new ContactSheetService().Plan(_photos, CreateOptions() with { ShowFilename = false, ShowDimensions = false, ShowDateTaken = false });
+
+    // The page plan never opens a photo, so it can count the caption lines.
+    private ContactSheetPagePlan PlanPages()
+        => new ContactSheetService().PlanPages(_photos, CreateOptions());
+
+    private static bool IsMetricRegion()
+    {
+        try
+        {
+            return RegionInfo.CurrentRegion.IsMetric;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
 
     private void RaiseLayout()
     {
@@ -161,7 +287,14 @@ public sealed class ContactSheetViewModel : ObservableObject
         if (!IsIdle || !CanFit || _pickOutput() is not { Length: > 0 } picked) return;
 
         var output = Path.GetFullPath(picked);
-        if (!OutputExtensions.Contains(Path.GetExtension(output), StringComparer.OrdinalIgnoreCase))
+        var extension = Path.GetExtension(output);
+        if (IsPdf && !string.Equals(extension, ".pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            SetStatus(Strings.ContactSheetPdfOnly, ToolStatusTone.Warning);
+            return;
+        }
+
+        if (!IsPdf && !OutputExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
         {
             SetStatus(Strings.ContactSheetUnsupportedType, ToolStatusTone.Warning);
             return;
@@ -239,7 +372,9 @@ public sealed class ContactSheetViewModel : ObservableObject
         CancellationToken cancellationToken)
     {
         var service = new ContactSheetService();
-        return service.Render(service.Plan(photos, options), outputPath, options, cancellationToken, progress);
+        return options.Page is null
+            ? service.Render(service.Plan(photos, options), outputPath, options, cancellationToken, progress)
+            : PdfContactSheetWriter.Write(service.PlanPages(photos, options), outputPath, options, cancellationToken, progress);
     }
 
     private void SetSaving(CancellationTokenSource? saving)
