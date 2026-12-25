@@ -4320,6 +4320,12 @@ Details written to:
   <data name="CommandPalette_ExportSlideshowPlayer" xml:space="preserve">
     <value>[!!!!!!! Export slideshow as a player !!!!!!!]</value>
   </data>
+  <data name="RecoveryCenterBatchMissingFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! These weren't where they were kept anymore, so they couldn't come back: {0}. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RecoveryCenterBatchMissingMoreFormat" xml:space="preserve">
+    <value>[!!!! {0} and {1} more !!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

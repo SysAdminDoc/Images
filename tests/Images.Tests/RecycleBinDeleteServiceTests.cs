@@ -111,6 +111,33 @@ public sealed class RecycleBinDeleteServiceTests
         Assert.Equal(RecycleBinDeleteStatus.Missing, result.Status);
     }
 
+    // V140-86: one Undo after a Recycle Bin cleanup brings back what is still in the bin and names
+    // what was emptied from it since.
+    [Fact]
+    public void RestoreBatch_PutsBackWhatIsStillInTheBin_AndNamesWhatIsNot()
+    {
+        using var temp = TestDirectory.Create();
+        var recovery = new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery"));
+        var bin = Directory.CreateDirectory(Path.Combine(temp.Path, "bin")).FullName;
+        var kept = temp.WriteFile("kept.jpg");
+        var gone = temp.WriteFile("gone.jpg");
+        var keptInBin = Path.Combine(bin, "$RKEPT01.jpg");
+        var goneInBin = Path.Combine(bin, "$RGONE01.jpg");
+        File.Move(kept, keptInBin);
+        File.Move(gone, goneInBin);
+        recovery.RecordRecycleBin(kept, "Sent to Recycle Bin", "test", keptInBin, "batch-1");
+        recovery.RecordRecycleBin(gone, "Sent to Recycle Bin", "test", goneInBin, "batch-1");
+        File.Delete(goneInBin);
+
+        var result = recovery.RestoreBatch("batch-1");
+
+        Assert.Equal(1, result.RestoredCount);
+        Assert.Equal(1, result.FailedCount);
+        Assert.True(File.Exists(kept));
+        Assert.EndsWith("couldn't come back: gone.jpg.", result.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("kept.jpg", result.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Delete_WithoutARecycleBin_PutsTheQuarantineRecordInTheGivenGroup()
     {

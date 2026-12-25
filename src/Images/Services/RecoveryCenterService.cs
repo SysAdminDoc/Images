@@ -399,21 +399,41 @@ public sealed class RecoveryCenterService
     {
         var restored = 0;
         var failed = 0;
+        var missing = new List<string>();
         foreach (var record in ListRestorableBatch(batchId))
         {
-            if (Restore(record).Status != RecoveryRestoreStatus.Restored)
+            var status = Restore(record).Status;
+            if (status != RecoveryRestoreStatus.Restored)
+            {
                 failed++;
+                // Emptied from the Recycle Bin or deleted from quarantine since; say which.
+                if (status == RecoveryRestoreStatus.MissingCurrentPath)
+                    missing.Add(Path.GetFileName(record.OriginalPath));
+            }
             else if (record.Kind != RecoveryOperationKind.Writeback)
+            {
                 restored++;
+            }
         }
 
         var plural = restored == 1 ? "" : "s";
-        return new RecoveryBatchRestoreResult(
-            restored,
-            failed,
-            failed == 0
-                ? Strings.Format(nameof(Strings.RecoveryCenterBatchRestoredFormat), restored, plural)
-                : Strings.Format(nameof(Strings.RecoveryCenterBatchPartialFormat), restored, plural, failed));
+        var message = failed == 0
+            ? Strings.Format(nameof(Strings.RecoveryCenterBatchRestoredFormat), restored, plural)
+            : Strings.Format(nameof(Strings.RecoveryCenterBatchPartialFormat), restored, plural, failed);
+        if (missing.Count > 0)
+            message += " " + Strings.Format(nameof(Strings.RecoveryCenterBatchMissingFormat), NameList(missing));
+
+        return new RecoveryBatchRestoreResult(restored, failed, message);
+    }
+
+    private const int MaxNamedFiles = 5;
+
+    private static string NameList(IReadOnlyList<string> names)
+    {
+        var shown = string.Join(", ", names.Take(MaxNamedFiles));
+        return names.Count <= MaxNamedFiles
+            ? shown
+            : Strings.Format(nameof(Strings.RecoveryCenterBatchMissingMoreFormat), shown, names.Count - MaxNamedFiles);
     }
 
     private RecoveryRestoreResult Restore(RecoveryActionRecord record)

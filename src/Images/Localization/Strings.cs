@@ -1405,6 +1405,8 @@ public static class Strings
     public static string SlideshowExportOpenFailedFormat => Get(nameof(SlideshowExportOpenFailedFormat));
     public static string MainToastSlideshowExportNoPhotos => Get(nameof(MainToastSlideshowExportNoPhotos));
     public static string CommandPalette_ExportSlideshowPlayer => Get(nameof(CommandPalette_ExportSlideshowPlayer));
+    public static string RecoveryCenterBatchMissingFormat => Get(nameof(RecoveryCenterBatchMissingFormat));
+    public static string RecoveryCenterBatchMissingMoreFormat => Get(nameof(RecoveryCenterBatchMissingMoreFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));
