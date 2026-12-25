@@ -1570,6 +1570,14 @@ public static class Strings
     public static string BatchOpScriptSummaryFormat => Get(nameof(BatchOpScriptSummaryFormat));
     public static string BatchOperationCountOne => Get(nameof(BatchOperationCountOne));
     public static string BatchOperationCountManyFormat => Get(nameof(BatchOperationCountManyFormat));
+    public static string AnnotationsColorRed => Get(nameof(AnnotationsColorRed));
+    public static string AnnotationsColorYellow => Get(nameof(AnnotationsColorYellow));
+    public static string AnnotationsColorGreen => Get(nameof(AnnotationsColorGreen));
+    public static string AnnotationsColorBlue => Get(nameof(AnnotationsColorBlue));
+    public static string AnnotationsColorWhite => Get(nameof(AnnotationsColorWhite));
+    public static string MainPreviousImageHelp => Get(nameof(MainPreviousImageHelp));
+    public static string MainNextImageHelp => Get(nameof(MainNextImageHelp));
+    public static string ExportPreviewDividerTooltip => Get(nameof(ExportPreviewDividerTooltip));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

@@ -4815,6 +4815,30 @@ Details written to:
   <data name="BatchOperationCountManyFormat" xml:space="preserve">
     <value>{0} operations</value>
   </data>
+  <data name="AnnotationsColorRed" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="AnnotationsColorYellow" xml:space="preserve">
+    <value>Yellow</value>
+  </data>
+  <data name="AnnotationsColorGreen" xml:space="preserve">
+    <value>Green</value>
+  </data>
+  <data name="AnnotationsColorBlue" xml:space="preserve">
+    <value>Blue</value>
+  </data>
+  <data name="AnnotationsColorWhite" xml:space="preserve">
+    <value>White</value>
+  </data>
+  <data name="MainPreviousImageHelp" xml:space="preserve">
+    <value>Left arrow or Backspace</value>
+  </data>
+  <data name="MainNextImageHelp" xml:space="preserve">
+    <value>Right arrow or Space</value>
+  </data>
+  <data name="ExportPreviewDividerTooltip" xml:space="preserve">
+    <value>Drag to move the split, or use Widen original and Widen preview</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

@@ -2115,7 +2115,7 @@
                             Content="&#xE76B;"
                             Opacity="0"
                             AutomationProperties.Name="{loc:Loc AutomationMainWindowPreviousImage}"
-                            AutomationProperties.HelpText="Left arrow or Backspace" />
+                            AutomationProperties.HelpText="{loc:Loc MainPreviousImageHelp}" />
                     <Button x:Name="NextArrow"
                             Style="{StaticResource NavArrowButton}"
                             Command="{Binding NextCommand}"
@@ -2125,7 +2125,7 @@
                             Content="&#xE76C;"
                             Opacity="0"
                             AutomationProperties.Name="{loc:Loc AutomationMainWindowNextImage}"
-                            AutomationProperties.HelpText="Right arrow or Space" />
+                            AutomationProperties.HelpText="{loc:Loc MainNextImageHelp}" />
 
                     <!-- Position chip — elevated floating chrome -->
                     <Border Style="{StaticResource FloatingChrome}"

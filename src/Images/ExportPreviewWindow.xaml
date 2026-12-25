@@ -361,7 +361,7 @@
                               Background="{DynamicResource Surface0Brush}"
                               Cursor="SizeWE"
                               AutomationProperties.Name="{loc:Loc AutomationExportPreviewWindowComparisonDivider}"
-                              ToolTip="Drag to adjust comparison split, or use Widen original and Widen preview" />
+                              ToolTip="{loc:Loc ExportPreviewDividerTooltip}" />
 
                 <Border x:Name="PreviewPane" Grid.Column="2" Style="{StaticResource Card}" Padding="10,7">
                     <Grid>
