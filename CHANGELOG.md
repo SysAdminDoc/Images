@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Typing a filter, clearing it or changing the sort in a gallery of tens of thousands of photos no longer stalls the window.
 - New setting, "Keep the original modified date". Saving over the original, a lossless turn or crop, and applying edits to a selection leave the file's modified date as it was, so old scans don't jump to today in a date sort. Thumbnails and the library still pick up the change. It's off by default.
 - With zoom lock on, the next picture keeps the spot you were looking at as well as the zoom, so a burst can be compared detail by detail. A picture of another size keeps the same relative spot, kept inside its edges.
 - A zoomed picture pans sideways with a two-finger sideways swipe on a touchpad or a tilt of the mouse wheel, no Shift needed.

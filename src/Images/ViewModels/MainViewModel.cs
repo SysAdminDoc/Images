@@ -3823,7 +3823,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     // -------------------- Folder preview strip --------------------
 
     public ObservableCollection<FolderPreviewItem> FolderPreviewItems => _folderPreview.Items;
-    public ObservableCollection<FolderPreviewItem> GalleryItems { get; } = [];
+    public BulkObservableCollection<FolderPreviewItem> GalleryItems { get; } = [];
     private IReadOnlyList<AssetSmartFilterItem> _gallerySmartFilterIndex = [];
     private string _gallerySmartFilterSignature = "";
     private string? _gallerySmartFilterPendingSignature;
@@ -4093,21 +4093,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         GalleryFilterText = string.Join(' ', parts);
     }
 
-    private static bool AreSamePath(string? left, string? right)
-    {
-        if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right))
-            return false;
-
-        try
-        {
-            return string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), StringComparison.OrdinalIgnoreCase);
-        }
-        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException)
-        {
-            return string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
-        }
-    }
-
     private void InvalidateGallerySmartFilterIndex()
     {
         _gallerySmartFilterGeneration++;
@@ -4255,42 +4240,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     private void ApplyGalleryItems(IReadOnlyList<FolderPreviewItem> visible)
-    {
-        for (var targetIndex = 0; targetIndex < visible.Count; targetIndex++)
-        {
-            var desired = visible[targetIndex];
-            if (targetIndex < GalleryItems.Count && AreSamePath(GalleryItems[targetIndex].Path, desired.Path))
-            {
-                if (!ReferenceEquals(GalleryItems[targetIndex], desired))
-                    GalleryItems[targetIndex] = desired;
-                continue;
-            }
-
-            var existingIndex = -1;
-            for (var i = targetIndex + 1; i < GalleryItems.Count; i++)
-            {
-                if (!AreSamePath(GalleryItems[i].Path, desired.Path))
-                    continue;
-
-                existingIndex = i;
-                break;
-            }
-
-            if (existingIndex >= 0)
-            {
-                GalleryItems.Move(existingIndex, targetIndex);
-                if (!ReferenceEquals(GalleryItems[targetIndex], desired))
-                    GalleryItems[targetIndex] = desired;
-            }
-            else
-            {
-                GalleryItems.Insert(targetIndex, desired);
-            }
-        }
-
-        while (GalleryItems.Count > visible.Count)
-            GalleryItems.RemoveAt(GalleryItems.Count - 1);
-    }
+        => PathListReconciler.Apply(GalleryItems, visible, item => item.Path);
 
     private void SetGallerySmartFilterSummary(string summary)
     {
