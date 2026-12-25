@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.IO;
+using System.Text.RegularExpressions;
 using ImageMagick;
 
 namespace Images.Services;
@@ -65,6 +67,56 @@ public readonly struct MetadataDate : IEquatable<MetadataDate>
             : TryFromExif(
                 ImageMetadataService.Clean(exif.GetValue(ExifTag.DateTimeDigitized)?.Value),
                 ImageMetadataService.Clean(exif.GetValue(ExifTag.OffsetTimeDigitized)?.Value));
+    }
+
+    // A full date with optional time, standing alone in the name: IMG-20240131-WA0007,
+    // Screenshot_20240131-101500, PXL_20240131_101500123, 2024-01-31 10.15.00.
+    private static readonly Regex FileNameDatePattern = new(
+        @"(?<!\d)(?<y>(?:19|20)\d{2})[-_.]?(?<mo>0[1-9]|1[0-2])[-_.]?(?<d>0[1-9]|[12]\d|3[01])" +
+        @"(?:[-_ T.]?(?<h>[01]\d|2[0-3])[-_.:]?(?<mi>[0-5]\d)[-_.:]?(?<s>[0-5]\d)(?:\d{3})?)?(?!\d)",
+        RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
+        TimeSpan.FromMilliseconds(100));
+
+    /// <summary>
+    /// The last fallback after <see cref="FromExif"/> (V140-235): messaging apps strip the EXIF date
+    /// and leave it in the name. Only a full, real calendar date counts (February 30 and month 13
+    /// don't), and never one in the future. The time is local with no offset, like EXIF's.
+    /// </summary>
+    public static MetadataDate FromFileName(string? path, DateTime? today = null)
+    {
+        var name = Path.GetFileNameWithoutExtension(path);
+        if (string.IsNullOrEmpty(name))
+            return None;
+
+        var latest = (today ?? DateTime.Today).AddDays(1);
+        try
+        {
+            foreach (Match match in FileNameDatePattern.Matches(name))
+            {
+                var year = int.Parse(match.Groups["y"].Value, CultureInfo.InvariantCulture);
+                var month = int.Parse(match.Groups["mo"].Value, CultureInfo.InvariantCulture);
+                var day = int.Parse(match.Groups["d"].Value, CultureInfo.InvariantCulture);
+                if (day > DateTime.DaysInMonth(year, month))
+                    continue;
+
+                var date = new DateTime(year, month, day, 0, 0, 0, DateTimeKind.Local);
+                if (match.Groups["h"].Success)
+                {
+                    date = date.Add(new TimeSpan(
+                        int.Parse(match.Groups["h"].Value, CultureInfo.InvariantCulture),
+                        int.Parse(match.Groups["mi"].Value, CultureInfo.InvariantCulture),
+                        int.Parse(match.Groups["s"].Value, CultureInfo.InvariantCulture)));
+                }
+
+                if (date < latest)
+                    return new MetadataDate(new DateTimeOffset(date), hasOffset: false);
+            }
+        }
+        catch (RegexMatchTimeoutException)
+        {
+        }
+
+        return None;
     }
 
     /// <summary>

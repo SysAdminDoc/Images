@@ -272,7 +272,7 @@ public sealed class CatalogService
                 if (cached!.HasStoredSize && TryReadSize(path, out var width, out var height))
                     resized.Add((path, width, height));
                 if (dateRecheck.Contains(path))
-                    redated.Add((path, TryReadCaptureDate(path)));
+                    redated.Add((path, TryReadCaptureDate(path) ?? MetadataDate.FromFileName(path).Value?.ToUniversalTime()));
                 reused++;
                 stats.IndexedCount++;
                 continue;
@@ -2203,7 +2203,7 @@ public sealed class CatalogService
         var sidecar = ReadSidecarState(info.FullName);
 
         var palette = image is null ? null : TryExtractPalette(info.FullName);
-        var exif = WithSidecarLocation(CatalogExifExtractor.Extract(image), sidecar, info.FullName);
+        var exif = WithFileNameDate(WithSidecarLocation(CatalogExifExtractor.Extract(image), sidecar, info.FullName), info.FullName);
         var format = Path.GetExtension(info.Name).TrimStart('.').ToUpperInvariant();
         var contentKind = image is null
             ? null
@@ -2235,6 +2235,12 @@ public sealed class CatalogService
             ContentKind = contentKind
         };
     }
+
+    /// <summary>A photo with no EXIF date is filed under a date its name holds (V140-235).</summary>
+    private static CatalogExifFacts WithFileNameDate(CatalogExifFacts exif, string path)
+        => exif.CapturedUtc is null && MetadataDate.FromFileName(path).Value is { } named
+            ? exif with { CapturedUtc = named.ToUniversalTime() }
+            : exif;
 
     /// <summary>
     /// A location Lightroom, digiKam or Images wrote to the sidecar is the photo's location, as it

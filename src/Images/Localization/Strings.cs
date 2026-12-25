@@ -1463,6 +1463,7 @@ public static class Strings
     public static string SmartRuleNoTags => Get(nameof(SmartRuleNoTags));
     public static string SmartRuleNoLocation => Get(nameof(SmartRuleNoLocation));
     public static string SmartRuleNoCaptureDate => Get(nameof(SmartRuleNoCaptureDate));
+    public static string MetadataCapturedFromFileNameFormat => Get(nameof(MetadataCapturedFromFileNameFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

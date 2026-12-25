@@ -4494,6 +4494,9 @@ Details written to:
   <data name="SmartRuleNoCaptureDate" xml:space="preserve">
     <value>No capture date</value>
   </data>
+  <data name="MetadataCapturedFromFileNameFormat" xml:space="preserve">
+    <value>{0} (from the file name)</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

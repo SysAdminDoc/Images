@@ -14,6 +14,15 @@ public static class ImageMetadataService
 {
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(ImageMetadataService));
 
+    private static void AddFileNameDate(List<MetadataFact> rows, string path)
+    {
+        var named = MetadataDate.FromFileName(path);
+        if (named.HasValue)
+            rows.Add(new MetadataFact(
+                Strings.MetadataCaptured,
+                string.Format(CultureInfo.CurrentCulture, Strings.MetadataCapturedFromFileNameFormat, named.ToDisplay(CultureInfo.CurrentCulture))));
+    }
+
     public static PhotoMetadata Read(string path)
     {
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
@@ -42,6 +51,8 @@ public static class ImageMetadataService
                 var captured = MetadataDate.FromExif(exif);
                 if (captured.HasValue)
                     rows.Add(new MetadataFact(Strings.MetadataCaptured, captured.ToDisplay(CultureInfo.CurrentCulture)));
+                else
+                    AddFileNameDate(rows, path);
 
                 // ComfyUI borrows these two for its node graph.
                 var camera = FormatCamera(
@@ -85,6 +96,10 @@ public static class ImageMetadataService
                     if (ReverseGeocodeService.Shared.Lookup(location.Latitude, location.Longitude) is { } place)
                         rows.Add(new MetadataFact(Strings.MetadataPlace, place.Display));
                 }
+            }
+            else
+            {
+                AddFileNameDate(rows, path);
             }
 
             var extension = Path.GetExtension(path);
