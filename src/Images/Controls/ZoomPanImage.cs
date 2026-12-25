@@ -197,6 +197,9 @@ public sealed class ZoomPanImage : ContentControl
         nameof(Rotation), typeof(double), typeof(ZoomPanImage),
         new PropertyMetadata(0.0, (d, e) => ((ZoomPanImage)d).OnRotationChanged((double)e.NewValue)));
 
+    // The zoom ResetView last set: 1 for a picture as it lies, other than 1 after a quarter turn.
+    private double _lastFitScale = 1;
+
     public double Rotation
     {
         get => (double)GetValue(RotationProperty);
@@ -249,6 +252,13 @@ public sealed class ZoomPanImage : ContentControl
 
     private void OnRotationChanged(double target)
     {
+        // A picture shown fitted stays fitted: a quarter turn swaps its sides.
+        if (IsUntouchedFitView)
+        {
+            ResetView();
+            RaiseViewChanged();
+        }
+
         // 90-degree flips snap in the source model; animating the RotateTransform gives the
         // viewer a premium spin-to-new-orientation feel instead of a frame-one teleport.
         // Duration scales with angular delta so large jumps (e.g. 0 -> 270) still feel controlled.
@@ -632,9 +642,23 @@ public sealed class ZoomPanImage : ContentControl
 
     public void ResetView()
     {
-        _scale.ScaleX = _scale.ScaleY = 1;
+        _lastFitScale = FitScaleFor(Rotation);
+        _scale.ScaleX = _scale.ScaleY = _lastFitScale;
         _translate.X = _translate.Y = 0;
         QueueTileRefresh();
+    }
+
+    private static bool IsQuarterTurn(double rotation) => Math.Abs(Math.IEEERemainder(rotation, 180)) > 45;
+
+    // The zoom that fits the picture turned by rotation. Zoom 1 is the fit of the picture as it
+    // lies, so it is 1 unless a quarter turn swaps the sides.
+    private double FitScaleFor(double rotation)
+    {
+        if (!IsQuarterTurn(rotation) || !TryGetRenderedPixelSize(out var pixelWidth, out var pixelHeight) ||
+            pixelWidth <= 0 || pixelHeight <= 0 || ActualWidth <= 0 || ActualHeight <= 0)
+            return 1;
+        var asItLies = Math.Min(ActualWidth / pixelWidth, ActualHeight / pixelHeight);
+        return Math.Min(ActualWidth / pixelHeight, ActualHeight / pixelWidth) / asItLies;
     }
 
     private void HandleSizeChanged()
@@ -716,7 +740,7 @@ public sealed class ZoomPanImage : ContentControl
     }
 
     private bool IsUntouchedFitView =>
-        Math.Abs(_scale.ScaleX - 1.0) < 0.0001 &&
+        Math.Abs(_scale.ScaleX - _lastFitScale) < 0.0001 &&
         Math.Abs(_translate.X) < 0.0001 &&
         Math.Abs(_translate.Y) < 0.0001;
 
@@ -835,15 +859,19 @@ public sealed class ZoomPanImage : ContentControl
         var baselineFit = Math.Min(w / pixelWidth, h / pixelHeight);
         if (baselineFit <= 0) return;
 
+        // The sides the picture shows on screen: a quarter turn swaps them.
+        var (turnedWidth, turnedHeight) = IsQuarterTurn(Rotation) ? (pixelHeight, pixelWidth) : (pixelWidth, pixelHeight);
         double s = mode switch
         {
-            ZoomMode.Fit       => 1.0,
+            ZoomMode.Fit       => Math.Min(w / turnedWidth, h / turnedHeight) / baselineFit,
             ZoomMode.OneToOne  => 1.0 / (baselineFit * DeviceScale),
-            ZoomMode.FitWidth  => (w / pixelWidth) / baselineFit,
-            ZoomMode.FitHeight => (h / pixelHeight) / baselineFit,
-            ZoomMode.Fill      => Math.Max(w / pixelWidth, h / pixelHeight) / baselineFit,
+            ZoomMode.FitWidth  => (w / turnedWidth) / baselineFit,
+            ZoomMode.FitHeight => (h / turnedHeight) / baselineFit,
+            ZoomMode.Fill      => Math.Max(w / turnedWidth, h / turnedHeight) / baselineFit,
             _ => 1.0,
         };
+        if (mode == ZoomMode.Fit)
+            _lastFitScale = s;
         _scale.ScaleX = _scale.ScaleY = s;
         _translate.X = _translate.Y = 0;
         QueueTileRefresh();
@@ -1196,7 +1224,7 @@ public sealed class ZoomPanImage : ContentControl
         if (InspectorMode || e.ChangedButton != MouseButton.Left || IsInPanPad(e.OriginalSource))
             return;
 
-        if (Math.Abs(_scale.ScaleX - 1) > 0.001) ResetView(); else OneToOne();
+        if (Math.Abs(_scale.ScaleX - _lastFitScale) > 0.001) ResetView(); else OneToOne();
         e.Handled = true;
     }
 

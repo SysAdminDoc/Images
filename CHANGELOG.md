@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Turning a picture a quarter turn fits the turned picture in the window. A landscape photo turned upright used to keep its landscape size and lose its top and bottom, and Fit, Fit width, Fit height and Fill all measured the sides it had before the turn.
 - 1:1 shows one picture pixel per screen pixel on a display scaled to 125%, 150% or 200%. It used to count in Windows' scaled units, so at 150% each picture pixel covered one and a half screen pixels and photos looked soft just when you were checking sharpness. Moving the window to a monitor with other scaling keeps 1:1.
 - With Reuse window on, opening a large RAW, TIFF or PSD from Explorer no longer starts a second window. The open window now says yes as soon as it has checked the file, then loads it, where it used to answer only after the picture was decoded, by which time the new launch had given up and opened its own.
 - Canceling a macro or a batch export partway now lists the files it already did. A canceled macro used to show only "canceled" while its renames and strips were real, and Undo renames now puts back exactly the files it renamed before you stopped it.

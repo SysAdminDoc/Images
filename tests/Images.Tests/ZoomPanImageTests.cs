@@ -342,6 +342,41 @@ public sealed class ZoomPanImageTests
         });
     }
 
+    [Fact]
+    public void AQuarterTurn_FitsTheTurnedPicture_AndEveryZoomModeUsesTheTurnedSides()
+    {
+        RunOnSta(() =>
+        {
+            var control = new ZoomPanImage { Source = MakeSolid(1500, 1000) };
+            Hosted(control, (_, _) =>
+            {
+                control.Rotation = 90;
+
+                // Upright in a 400 x 300 view: 200 x 300, where 3:2 as it lies is drawn 400 x 267.
+                var state = control.GetViewState();
+                Assert.Equal(0.75, state.Scale, precision: 6);
+                var matrix = ImageViewportTransform.Calculate(1500, 1000, control.ActualWidth, control.ActualHeight, state.Scale, state.TranslateX, state.TranslateY, 90, false, false);
+                foreach (var corner in new[] { new Point(0, 0), new Point(1500, 0), new Point(0, 1000), new Point(1500, 1000) })
+                {
+                    var onScreen = matrix.Transform(corner);
+                    Assert.InRange(onScreen.X, -0.01, control.ActualWidth + 0.01);
+                    Assert.InRange(onScreen.Y, -0.01, control.ActualHeight + 0.01);
+                }
+
+                control.SetZoomMode(ZoomPanImage.ZoomMode.FitWidth);
+                Assert.Equal(1.5, control.GetViewState().Scale, precision: 6);
+                control.SetZoomMode(ZoomPanImage.ZoomMode.FitHeight);
+                Assert.Equal(0.75, control.GetViewState().Scale, precision: 6);
+                control.SetZoomMode(ZoomPanImage.ZoomMode.Fill);
+                Assert.Equal(1.5, control.GetViewState().Scale, precision: 6);
+
+                control.SetZoomMode(ZoomPanImage.ZoomMode.Fit);
+                control.Rotation = 180;
+                Assert.Equal(1.0, control.GetViewState().Scale, precision: 6);
+            });
+        });
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
