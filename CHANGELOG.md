@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- In Annotate, clicking a placed item selects it. Drag it to move it, and color, size and text changes apply to it before you press Apply. The new Placed items list reaches each item with Tab and the arrow keys, Delete removes the selected one, and Undo now steps back through moves, restyles and deletes as well as adds.
 - The folder sort adds date taken (newest or oldest first), width, height, megapixels and random. Capture dates and sizes are read in the background, so a big folder never holds up the window, and each photo sorts by its file date until its own is read. Online-only files are never downloaded for sorting. Random keeps its order while the folder is open, and picking it again reshuffles.
 - A new unticked installer box adds Convert or resize with Images to Explorer's right-click menu for photo files. Up to 100 selected photos open together in one batch window, and copies keep their metadata unless you add a strip step. Unticking it on a later install, or uninstalling, removes the entry. `Images.exe --batch <files>` does the same from a script.
 - Shift capture time (File actions and the command palette) moves the date taken of a selection or folder by the same amount, to fix a camera clock that was off or to line up two cameras. It lists every photo's time now and after the shift first, moves the digitized dates along with it, skips photos with no date, refuses a result before 1826 or in the future, and one Undo puts every file back.

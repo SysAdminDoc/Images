@@ -1639,6 +1639,12 @@ public static class Strings
     public static string SortShortHeight => Get(nameof(SortShortHeight));
     public static string SortShortMegapixels => Get(nameof(SortShortMegapixels));
     public static string SortShortRandom => Get(nameof(SortShortRandom));
+    public static string AnnotationPlacedItems => Get(nameof(AnnotationPlacedItems));
+    public static string AnnotationDeleteSelected => Get(nameof(AnnotationDeleteSelected));
+    public static string AnnotationSelectHint => Get(nameof(AnnotationSelectHint));
+    public static string AnnotationSelectedStatusFormat => Get(nameof(AnnotationSelectedStatusFormat));
+    public static string AnnotationListItemFormat => Get(nameof(AnnotationListItemFormat));
+    public static string AnnotationListTextItemFormat => Get(nameof(AnnotationListTextItemFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

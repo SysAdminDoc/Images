@@ -5022,6 +5022,24 @@ Details written to:
   <data name="SortShortRandom" xml:space="preserve">
     <value>[!!! Sort: Random !!!]</value>
   </data>
+  <data name="AnnotationPlacedItems" xml:space="preserve">
+    <value>[!!! Placed items !!!]</value>
+  </data>
+  <data name="AnnotationDeleteSelected" xml:space="preserve">
+    <value>[!! Delete !!]</value>
+  </data>
+  <data name="AnnotationSelectHint" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Click an item to select it, then drag it, or change its color, size or text. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="AnnotationSelectedStatusFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Selected {0}. Drag it to move it. Color, size and text changes apply to it. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="AnnotationListItemFormat" xml:space="preserve">
+    <value>[!! {0}. {1} !!]</value>
+  </data>
+  <data name="AnnotationListTextItemFormat" xml:space="preserve">
+    <value>[!!!! {0}. {1}: {2} !!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

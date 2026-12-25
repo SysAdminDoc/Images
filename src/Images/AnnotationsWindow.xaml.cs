@@ -29,6 +29,16 @@ public partial class AnnotationsWindow : Window
     private Point? _pendingStart;
     private bool _hasLoadError;
 
+    // V140-226: a placed item can be selected, dragged and restyled. Undo steps back through every
+    // change (add, move, restyle, delete, reset), one snapshot of the list each.
+    private readonly Stack<List<ImageAnnotationItem>> _history = new();
+    private int _selected = -1;
+    private bool _moving;
+    private bool _moveRemembered;
+    private Point _moveLast;
+    private int _restyleRememberedFor = -1;
+    private bool _syncingControls;
+
     public AnnotationsWindow(string imagePath, Action<ImageAnnotationPlan> apply)
     {
         _imagePath = imagePath;
@@ -95,14 +105,145 @@ public partial class AnnotationsWindow : Window
     private void ColorButton_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string tag })
-        {
-            _color = tag;
-            UpdateToolStatus();
-        }
+            PickColor(tag);
+    }
+
+    /// <summary>The color for the next item, and for the selected one when there is one.</summary>
+    internal void PickColor(string color)
+    {
+        _color = color;
+        if (_selected >= 0)
+            Restyle(item => item with { Color = color });
+        UpdateToolStatus();
     }
 
     private void StyleSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-        => UpdateStyleText();
+    {
+        UpdateStyleText();
+        if (!_syncingControls && _selected >= 0 && StrokeSlider is not null && FontSlider is not null)
+            Restyle(item => item with { StrokeWidth = StrokeSlider.Value, FontSize = FontSlider.Value });
+    }
+
+    private void AnnotationTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!_syncingControls && _selected >= 0 && _items[_selected].Kind == ImageAnnotationKind.Text && !string.IsNullOrWhiteSpace(AnnotationTextBox.Text))
+            Restyle(item => item with { Text = AnnotationTextBox.Text });
+    }
+
+    // A run of changes to one selected item is one Undo step.
+    private void Restyle(Func<ImageAnnotationItem, ImageAnnotationItem> change)
+    {
+        if (_restyleRememberedFor != _selected)
+        {
+            Remember();
+            _restyleRememberedFor = _selected;
+        }
+
+        _items[_selected] = change(_items[_selected]);
+        Redraw();
+        RefreshItemList();
+    }
+
+    private void Remember() => _history.Push(_items.ToList());
+
+    internal int SelectedIndex => _selected;
+
+    internal ImageAnnotationItem Item(int index) => _items[index];
+
+    /// <summary>Selects a placed item (or none with -1) and shows its color, size and text.</summary>
+    internal void Select(int index)
+    {
+        _selected = index >= 0 && index < _items.Count ? index : -1;
+        _restyleRememberedFor = -1;
+        _syncingControls = true;
+        try
+        {
+            if (_selected >= 0)
+            {
+                var item = _items[_selected];
+                _color = item.Color;
+                StrokeSlider.Value = Math.Clamp(item.StrokeWidth, StrokeSlider.Minimum, StrokeSlider.Maximum);
+                FontSlider.Value = Math.Clamp(item.FontSize, FontSlider.Minimum, FontSlider.Maximum);
+                if (item.Kind == ImageAnnotationKind.Text)
+                    AnnotationTextBox.Text = item.Text;
+            }
+
+            ItemList.SelectedIndex = _selected;
+        }
+        finally
+        {
+            _syncingControls = false;
+        }
+
+        DeleteButton.IsEnabled = _selected >= 0;
+        Redraw();
+        if (_selected >= 0)
+            StatusText.Text = Strings.Format(nameof(Strings.AnnotationSelectedStatusFormat), Describe(_items[_selected], _selected));
+        else
+            UpdateStatus();
+    }
+
+    /// <summary>Removes the selected item.</summary>
+    internal void DeleteSelected()
+    {
+        if (_selected < 0)
+            return;
+
+        Remember();
+        _items.RemoveAt(_selected);
+        _selected = -1;
+        RefreshItemList();
+        Select(-1);
+    }
+
+    private void DeleteButton_Click(object sender, RoutedEventArgs e) => DeleteSelected();
+
+    private void ItemList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_syncingControls && ItemList.SelectedIndex != _selected)
+            Select(ItemList.SelectedIndex);
+    }
+
+    private void ItemList_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Delete && _selected >= 0)
+        {
+            DeleteSelected();
+            e.Handled = true;
+        }
+    }
+
+    private void RefreshItemList()
+    {
+        _syncingControls = true;
+        try
+        {
+            ItemList.ItemsSource = _items.Select(Describe).ToList();
+            ItemList.SelectedIndex = _selected;
+        }
+        finally
+        {
+            _syncingControls = false;
+        }
+    }
+
+    internal static string Describe(ImageAnnotationItem item, int index)
+    {
+        var kind = item.Kind switch
+        {
+            ImageAnnotationKind.Text => Strings.Get("AnnotationTextTool"),
+            ImageAnnotationKind.Rectangle => Strings.Get("AnnotationBoxTool"),
+            ImageAnnotationKind.Ellipse => Strings.Get("AnnotationCircleTool"),
+            ImageAnnotationKind.Number => Strings.Get("AnnotationStepTool") + " " + item.Number.ToString(CultureInfo.CurrentCulture),
+            ImageAnnotationKind.Freehand => Strings.Get("AnnotationPenTool"),
+            ImageAnnotationKind.Blur => Strings.Get("AnnotationBlurTool"),
+            ImageAnnotationKind.Pixelate => Strings.Get("AnnotationPixelateTool"),
+            _ => Strings.Get("AnnotationArrowTool")
+        };
+        return item.Kind == ImageAnnotationKind.Text
+            ? Strings.Format(nameof(Strings.AnnotationListTextItemFormat), index + 1, kind, item.Text)
+            : Strings.Format(nameof(Strings.AnnotationListItemFormat), index + 1, kind);
+    }
 
     private void PreviewCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
     {
@@ -121,6 +262,20 @@ public partial class AnnotationsWindow : Window
     {
         if (_imageWidth <= 0 || _imageHeight <= 0 || !TryGetImagePoint(canvasPoint, out var imagePoint))
             return false;
+
+        // A press on a placed item selects it and starts moving it, whatever the tool.
+        if (_pendingStart is null &&
+            ImageAnnotationEditing.HitTest(_items, imagePoint.X, imagePoint.Y, 6 / Math.Max(CurrentScale(), 0.0001)) is var hit and >= 0)
+        {
+            Select(hit);
+            _moving = true;
+            _moveRemembered = false;
+            _moveLast = imagePoint;
+            return true;
+        }
+
+        if (_selected >= 0)
+            Select(-1);
 
         if (_tool is ImageAnnotationKind.Text)
         {
@@ -159,6 +314,23 @@ public partial class AnnotationsWindow : Window
 
     internal void MoveTo(Point canvasPoint)
     {
+        if (_moving && _selected >= 0 && TryGetImagePoint(canvasPoint, out var to))
+        {
+            var (dx, dy) = (to.X - _moveLast.X, to.Y - _moveLast.Y);
+            if (dx == 0 && dy == 0)
+                return;
+            if (!_moveRemembered)
+            {
+                Remember();
+                _moveRemembered = true;
+            }
+
+            _items[_selected] = ImageAnnotationEditing.Move(_items[_selected], dx, dy);
+            _moveLast = to;
+            Redraw();
+            return;
+        }
+
         if (!_isDragging || _dragStart is not { } start)
             return;
 
@@ -182,6 +354,15 @@ public partial class AnnotationsWindow : Window
 
     internal void ReleaseAt(Point canvasPoint)
     {
+        if (_moving)
+        {
+            _moving = false;
+            if (PreviewCanvas.IsMouseCaptured)
+                PreviewCanvas.ReleaseMouseCapture();
+            RefreshItemList();
+            return;
+        }
+
         if (!_isDragging || _dragStart is not { } start)
             return;
 
@@ -212,6 +393,7 @@ public partial class AnnotationsWindow : Window
 
     private void PreviewCanvas_LostMouseCapture(object sender, MouseEventArgs e)
     {
+        _moving = false;
         _isDragging = false;
         _dragStart = null;
         _freehandPoints.Clear();
@@ -220,22 +402,30 @@ public partial class AnnotationsWindow : Window
 
     private void ApplyButton_Click(object sender, RoutedEventArgs e) => ApplyAndClose();
 
-    private void UndoButton_Click(object sender, RoutedEventArgs e)
+    private void UndoButton_Click(object sender, RoutedEventArgs e) => Undo();
+
+    /// <summary>Steps back one change: an add, a move, a restyle, a delete or a reset.</summary>
+    internal void Undo()
     {
-        if (_items.Count == 0)
+        if (_history.Count == 0)
             return;
 
-        _items.RemoveAt(_items.Count - 1);
-        Redraw();
-        UpdateStatus();
+        _items.Clear();
+        _items.AddRange(_history.Pop());
+        _selected = -1;
+        RefreshItemList();
+        Select(-1);
     }
 
     private void ResetButton_Click(object sender, RoutedEventArgs e)
     {
+        if (_items.Count > 0)
+            Remember();
         _items.Clear();
         _nextNumber = 1;
-        Redraw();
-        UpdateStatus();
+        _selected = -1;
+        RefreshItemList();
+        Select(-1);
     }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
@@ -257,6 +447,16 @@ public partial class AnnotationsWindow : Window
             UpdateStatus();
             e.Handled = true;
         }
+        else if (e.Key == Key.Escape && _selected >= 0)
+        {
+            Select(-1);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Delete && _selected >= 0)
+        {
+            DeleteSelected();
+            e.Handled = true;
+        }
         else if (e.Key == Key.Escape)
         {
             Close();
@@ -265,7 +465,7 @@ public partial class AnnotationsWindow : Window
     }
 
     internal static bool ShouldHandleWindowKey(Key key, object? focusedElement)
-        => key is Key.Enter or Key.Escape && !MainWindow.IsTextEntryElement(focusedElement);
+        => key is Key.Enter or Key.Escape or Key.Delete && !MainWindow.IsTextEntryElement(focusedElement);
 
     private void ApplyAndClose()
     {
@@ -292,11 +492,13 @@ public partial class AnnotationsWindow : Window
             return;
         }
 
+        Remember();
         _items.Add(plan.Items[0]);
         if (item.Kind is ImageAnnotationKind.Number)
             _nextNumber++;
 
         Redraw();
+        RefreshItemList();
         UpdateStatus();
     }
 
@@ -379,6 +581,9 @@ public partial class AnnotationsWindow : Window
         if (preview is not null)
             DrawOverlayItem(preview, isPreview: true);
 
+        if (_selected >= 0 && _selected < _items.Count)
+            DrawSelection(_items[_selected]);
+
         if (_pendingStart is { } first)
         {
             var center = ToCanvasPoint(first);
@@ -405,6 +610,32 @@ public partial class AnnotationsWindow : Window
         _tool = tool;
         _pendingStart = null;
         UpdateToolStatus();
+    }
+
+    // A dashed outline around the selected item, with a handle on its corner to drag it by.
+    private void DrawSelection(ImageAnnotationItem item)
+    {
+        var (x, y, width, height) = ImageAnnotationEditing.Bounds(item);
+        var topLeft = ToCanvasPoint(new Point(x, y));
+        var bottomRight = ToCanvasPoint(new Point(x + width, y + height));
+        var accent = TryFindResource("AccentBrush") as Brush ?? Brushes.DeepSkyBlue;
+        var outline = new Rectangle
+        {
+            Width = Math.Max(8, bottomRight.X - topLeft.X + 8),
+            Height = Math.Max(8, bottomRight.Y - topLeft.Y + 8),
+            Stroke = accent,
+            StrokeThickness = 1.5,
+            StrokeDashArray = [4, 3],
+            IsHitTestVisible = false,
+        };
+        Canvas.SetLeft(outline, topLeft.X - 4);
+        Canvas.SetTop(outline, topLeft.Y - 4);
+        PreviewCanvas.Children.Add(outline);
+
+        var handle = new Rectangle { Width = 9, Height = 9, Fill = accent, IsHitTestVisible = false };
+        Canvas.SetLeft(handle, topLeft.X - 8.5);
+        Canvas.SetTop(handle, topLeft.Y - 8.5);
+        PreviewCanvas.Children.Add(handle);
     }
 
     private void DrawOverlayItem(ImageAnnotationItem item, bool isPreview)
@@ -694,7 +925,7 @@ public partial class AnnotationsWindow : Window
         ApplyButton.IsEnabled = _items.Count > 0;
         StatusText.Text = _items.Count == 0
             ? Strings.AnnotationNoItemsStatus
-            : Strings.Format("AnnotationReadyStatusFormat", _items.Count, _items.Count == 1 ? "" : "s");
+            : Strings.Format("AnnotationReadyStatusFormat", _items.Count, _items.Count == 1 ? "" : "s") + " " + Strings.AnnotationSelectHint;
     }
 
     private void ShowLoadErrorStatus()
