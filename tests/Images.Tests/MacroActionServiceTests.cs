@@ -187,22 +187,26 @@ public sealed class MacroActionServiceTests
                     new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["pattern"] = pattern })
             ]);
 
+    // V140-174: the folder is left for the preview to make, so the test can see one that's made.
     [Fact]
     public void Run_DryRun_DoesNotWriteOutput()
     {
         using var temp = TestDirectory.Create();
         var source = WriteImage(temp.Path, "source.png", 4, 4);
-        var output = Directory.CreateDirectory(Path.Combine(temp.Path, "out")).FullName;
+        var output = Path.Combine(temp.Path, "out");
 
         var result = new MacroActionService().Run(
             MacroActionPlan.Default,
             [source],
             new MacroRunOptions(output, DryRun: true));
+        var beside = new MacroActionService().Run(MacroActionPlan.Default, [source], new MacroRunOptions(null, DryRun: true));
 
         var item = Assert.Single(result.Items);
         Assert.True(item.Success);
+        Assert.True(Assert.Single(beside.Items).Success);
         Assert.Contains(item.Messages, message => message.Contains("Would export", StringComparison.OrdinalIgnoreCase));
-        Assert.Empty(Directory.EnumerateFiles(output));
+        Assert.False(Directory.Exists(output));
+        Assert.False(Directory.Exists(Path.Combine(temp.Path, "Images macro output")));
     }
 
     [Theory]

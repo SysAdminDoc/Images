@@ -551,14 +551,12 @@ public sealed class MacroActionService
     private static string ApplyPattern(string pattern, string path, int index)
         => Services.RenamePattern.Apply(pattern, Services.RenamePattern.ReadFacts(path), index, new RenameCounter(Start: 0, Padding: 3));
 
+    // Only names the folder. WriteAtomically makes it just before the first real write, so a
+    // preview leaves nothing behind and works beside photos in a read-only folder.
     private static string ResolveOutputFolder(string sourcePath, string? configuredOutputFolder)
-    {
-        var folder = string.IsNullOrWhiteSpace(configuredOutputFolder)
+        => string.IsNullOrWhiteSpace(configuredOutputFolder)
             ? Path.Combine(Path.GetDirectoryName(sourcePath) ?? Path.GetTempPath(), "Images macro output")
             : Path.GetFullPath(configuredOutputFolder);
-        Directory.CreateDirectory(folder);
-        return folder;
-    }
 
     private static string ResolveUniqueDestination(string folder, string fileName)
     {

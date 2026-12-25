@@ -29,21 +29,25 @@ public sealed class BatchProcessorServiceTests
         Assert.Contains("Export JPG", item.StatusText, StringComparison.OrdinalIgnoreCase);
     }
 
+    // V140-174: the folder is left for the preview to make, so the test can see one that's made.
     [Fact]
     public void Run_DryRun_DoesNotWriteOutput()
     {
         using var temp = TestDirectory.Create();
         var source = WriteImage(temp.Path, "source.png", 4, 4);
-        var output = Directory.CreateDirectory(Path.Combine(temp.Path, "out")).FullName;
+        var output = Path.Combine(temp.Path, "out");
 
-        var result = new BatchProcessorService().Run(
-            [source],
-            new BatchProcessorPreset("PNG", ".png", 92, 0, 0),
-            output,
-            dryRun: true);
+        var preset = new BatchProcessorPreset("PNG", ".png", 92, 0, 0);
+        var result = new BatchProcessorService().Run([source], preset, output, dryRun: true);
+        var beside = new BatchProcessorService().Run([source], preset, null, dryRun: true);
 
         Assert.Equal(1, result.SuccessCount);
-        Assert.Empty(Directory.EnumerateFiles(output));
+        Assert.Equal(1, beside.SuccessCount);
+        Assert.False(Directory.Exists(output));
+        Assert.False(Directory.Exists(Path.Combine(temp.Path, "Images batch output")));
+
+        Assert.Equal(1, new BatchProcessorService().Run([source], preset, output, dryRun: false).SuccessCount);
+        Assert.Single(Directory.EnumerateFiles(output));
     }
 
     [Fact]

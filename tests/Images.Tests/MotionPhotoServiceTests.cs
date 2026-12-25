@@ -171,6 +171,20 @@ public sealed class MotionPhotoServiceTests
         Assert.Equal(videoPart, extracted);
     }
 
+    // V140-174: a video cut short leaves no partial file; the delete used to run with it still open.
+    [Fact]
+    public void ExtractEmbeddedVideo_ThatComesUpShort_LeavesNoFile()
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "motion.jpg");
+        File.WriteAllBytes(path, [0xFF, 0xD8, .. new byte[98], 0, 1, 2, 3]);
+        var output = Directory.CreateDirectory(Path.Combine(temp.Path, "out")).FullName;
+
+        Assert.Null(MotionPhotoService.ExtractEmbeddedVideo(path, new MotionPhotoInfo(100, 4096, "isom"), output));
+
+        Assert.Empty(Directory.EnumerateFileSystemEntries(output));
+    }
+
     [Fact]
     public void ExtractEmbeddedVideo_ReturnsNullForMissingFile()
     {

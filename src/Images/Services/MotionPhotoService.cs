@@ -76,6 +76,7 @@ public static class MotionPhotoService
     /// </summary>
     public static string? ExtractEmbeddedVideo(string imagePath, MotionPhotoInfo info, string? outputDir = null)
     {
+        string? created = null;
         try
         {
             var dir = outputDir ?? Path.GetDirectoryName(imagePath) ?? Path.GetTempPath();
@@ -89,32 +90,51 @@ public static class MotionPhotoService
                 suffix++;
             }
 
-            using var input = new FileStream(imagePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            input.Seek(info.VideoOffset, SeekOrigin.Begin);
-
-            using var output = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write);
             var remaining = info.VideoLength;
-            var buffer = new byte[81920];
-            while (remaining > 0)
+            using (var input = new FileStream(imagePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
-                var toRead = (int)Math.Min(buffer.Length, remaining);
-                var read = input.Read(buffer, 0, toRead);
-                if (read == 0) break;
-                output.Write(buffer, 0, read);
-                remaining -= read;
+                input.Seek(info.VideoOffset, SeekOrigin.Begin);
+                using var output = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write);
+                created = outputPath;
+                var buffer = new byte[81920];
+                while (remaining > 0)
+                {
+                    var toRead = (int)Math.Min(buffer.Length, remaining);
+                    var read = input.Read(buffer, 0, toRead);
+                    if (read == 0) break;
+                    output.Write(buffer, 0, read);
+                    remaining -= read;
+                }
             }
 
+            // The file is closed by now, so the delete of a short copy can work.
             if (remaining > 0)
             {
-                try { File.Delete(outputPath); } catch { }
+                TryDeletePartial(created);
                 return null;
             }
 
             return outputPath;
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
         {
+            // A full disk or a pulled drive midway: no partial video is left beside the photo.
+            TryDeletePartial(created);
             return null;
+        }
+    }
+
+    private static void TryDeletePartial(string? path)
+    {
+        if (path is null)
+            return;
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Nothing more can be done for it; the caller already reports the extract as failed.
         }
     }
 

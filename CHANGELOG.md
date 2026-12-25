@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- A motion photo video that fails to save partway no longer leaves a partial video beside the photo, and batch and macro previews no longer create an empty output folder (they now work beside photos in a read-only folder too).
 - Paths in the `\??\` form, such as one pointing at a network share, are refused by listen mode, the command line and Recovery Center restores, the same as the `\\?\` and `\\.\` forms already were, before anything touches the disk.
 - Importing a settings file that switches off backups before writing, or the prompt before the first write to an original, now names that setting beside Undo. A number given for a setting that takes a name is refused as invalid.
 - Metadata templates no longer replace a template file that couldn't be read. It's kept under a dated name before the first save, a damaged entry is passed over, and a template change that can't be written to disk says so.
