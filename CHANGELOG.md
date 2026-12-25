@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- People tagged in Windows Live Photo Gallery now show up. Face review fills in the name a file already gives a face, and a catalog search for a name finds the photos where Live Photo Gallery, Lightroom, digiKam or face review tagged that person. The photo isn't changed. Photos already in the catalog pick up the names the next time they change or the catalog is rebuilt.
 - In Annotate, clicking a placed item selects it. Drag it to move it, and color, size and text changes apply to it before you press Apply. The new Placed items list reaches each item with Tab and the arrow keys, Delete removes the selected one, and Undo now steps back through moves, restyles and deletes as well as adds.
 - The folder sort adds date taken (newest or oldest first), width, height, megapixels and random. Capture dates and sizes are read in the background, so a big folder never holds up the window, and each photo sorts by its file date until its own is read. Online-only files are never downloaded for sorting. Random keeps its order while the folder is open, and picking it again reshuffles.
 - A new unticked installer box adds Convert or resize with Images to Explorer's right-click menu for photo files. Up to 100 selected photos open together in one batch window, and copies keep their metadata unless you add a strip step. Unticking it on a later install, or uninstalling, removes the entry. `Images.exe --batch <files>` does the same from a script.

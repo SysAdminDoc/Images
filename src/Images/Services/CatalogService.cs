@@ -916,6 +916,7 @@ public sealed class CatalogService
         {
             var normalizedPath = Path.GetFullPath(sourcePath);
             var sidecar = ReadSidecarState(normalizedPath);
+            var tags = WithPeople(sidecar.Tags, ReadEmbeddedPeople(normalizedPath));
             using var conn = Open();
             using var tx = conn.BeginTransaction();
             using var cmd = conn.CreateCommand();
@@ -942,7 +943,7 @@ public sealed class CatalogService
             cmd.CommandText = "DELETE FROM catalog_tags WHERE asset_id = $assetId;";
             cmd.Parameters.AddWithValue("$assetId", assetId);
             cmd.ExecuteNonQuery();
-            foreach (var tag in sidecar.Tags)
+            foreach (var tag in tags)
             {
                 cmd.Parameters.Clear();
                 cmd.CommandText = "INSERT OR IGNORE INTO catalog_tags (asset_id, tag) VALUES ($assetId, $tag);";
@@ -2233,6 +2234,7 @@ public sealed class CatalogService
         using var image = ReadHeader(info.FullName, out var heldType);
         var (width, height) = GetSize(image);
         var sidecar = ReadSidecarState(info.FullName);
+        var tags = WithPeople(sidecar.Tags, PeopleRegions.FromProfile(image));
 
         var palette = image is null ? null : TryExtractPalette(info.FullName);
         var exif = WithFileNameDate(WithSidecarLocation(CatalogExifExtractor.Extract(image), sidecar, info.FullName), info.FullName);
@@ -2256,7 +2258,7 @@ public sealed class CatalogService
             format,
             heldType ?? image!.Format.ToString(),
             sidecar.Rating,
-            sidecar.Tags,
+            tags,
             sidecar.Path,
             sidecar.ModifiedUtc,
             scannedUtc,
@@ -2845,15 +2847,39 @@ public sealed class CatalogService
         => XmpRating.Read(document, minRating: -1);
 
     private static IReadOnlyList<string> ReadTags(XDocument document)
-        => document.Descendants()
-            .Where(IsKeywordElement)
-            .SelectMany(element => SplitTagValues(element.Value))
-            .Select(NormalizeTagOrNull)
-            .Where(tag => tag is not null)
-            .Select(tag => tag!)
+        => WithPeople(
+            document.Descendants()
+                .Where(IsKeywordElement)
+                .SelectMany(element => SplitTagValues(element.Value))
+                .Select(NormalizeTagOrNull)
+                .Where(tag => tag is not null)
+                .Select(tag => tag!),
+            PeopleRegions.Read(document));
+
+    /// <summary>
+    /// People named on face regions (Windows Live Photo Gallery, Lightroom, digiKam, face review)
+    /// are found by a search for the name, as <c>person:</c> tags.
+    /// </summary>
+    private static IReadOnlyList<string> WithPeople(IEnumerable<string> tags, IEnumerable<PeopleRegion> people)
+        => tags
+            .Concat(PeopleRegions.PersonTags(people))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(tag => tag, StringComparer.OrdinalIgnoreCase)
             .ToList();
+
+    private static IReadOnlyList<PeopleRegion> ReadEmbeddedPeople(string path)
+    {
+        try
+        {
+            using var header = ReadHeader(path, out _);
+            return PeopleRegions.FromProfile(header);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or MagickException or InvalidDataException)
+        {
+            Log.LogDebug(ex, "Could not read the people named in {Path}", path);
+            return [];
+        }
+    }
 
     private static bool IsKeywordElement(XElement element)
     {

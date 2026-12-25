@@ -20,7 +20,8 @@ public sealed record FaceReviewCandidate(
     FaceEmbeddingQuality EmbeddingQuality,
     string? QualityNote,
     int? ClusterId,
-    FaceCullingHint? CullingHint = null);
+    FaceCullingHint? CullingHint = null,
+    string? KnownName = null);
 
 public sealed record FaceReviewEntry(FaceReviewKey Key, FaceReviewDecision Decision, string? Name);
 
@@ -108,6 +109,7 @@ public static class FaceReviewService
         }
 
         cancellationToken.ThrowIfCancellationRequested();
+        var knownPeople = ReadKnownPeople(successful, cancellationToken);
 
         var candidates = embeddings.Select(face =>
         {
@@ -118,12 +120,40 @@ public static class FaceReviewService
                 face.Quality,
                 face.RejectionReason,
                 clusterIds.GetValueOrDefault(key),
-                cullingHints.GetValueOrDefault(key));
+                cullingHints.GetValueOrDefault(key),
+                knownPeople.TryGetValue(face.SourcePath, out var people) ? PeopleRegions.NameFor(people, face.Detection) : null);
         }).ToArray();
         return new FaceReviewAnalysis(candidates, analyses.Where(result => !result.Success).ToArray())
         {
             LeftInCloudCount = leftInCloud
         };
+    }
+
+    /// <summary>
+    /// Names other programs already gave these faces (Windows Live Photo Gallery, Lightroom,
+    /// digiKam), so review starts from them instead of a blank box.
+    /// </summary>
+    private static Dictionary<string, PeopleOnFile> ReadKnownPeople(
+        IEnumerable<FaceRecognitionResult> results,
+        CancellationToken cancellationToken)
+    {
+        var known = new Dictionary<string, PeopleOnFile>(StringComparer.OrdinalIgnoreCase);
+        foreach (var result in results.Where(result => result.Faces.Count > 0 && File.Exists(result.SourcePath)))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                var people = PeopleRegions.ReadFile(result.SourcePath);
+                if (people.Regions.Count > 0)
+                    known[result.SourcePath] = people;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or MagickException)
+            {
+                // A name hint is optional; review still lists the face with an empty name.
+            }
+        }
+
+        return known;
     }
 
     public static bool CanMerge(

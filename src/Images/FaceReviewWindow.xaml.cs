@@ -377,7 +377,11 @@ public sealed class FaceReviewItemViewModel : ObservableObject
     private string _name = string.Empty;
     private BitmapSource? _thumbnail;
 
-    public FaceReviewItemViewModel(FaceReviewCandidate candidate) => Candidate = candidate;
+    public FaceReviewItemViewModel(FaceReviewCandidate candidate)
+    {
+        Candidate = candidate;
+        _name = candidate.KnownName ?? string.Empty;
+    }
 
     public FaceReviewCandidate Candidate { get; }
     public string SourceFileName => Path.GetFileName(Candidate.Key.SourcePath);
