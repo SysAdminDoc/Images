@@ -307,7 +307,8 @@ public sealed class WpfSmokeTests : IDisposable
 
         var name = canvas.Name;
         Assert.NotNull(name);
-        Assert.Matches(@"Image, \d+ by \d+ pixels", name);
+        // The canvas names the open photo (its description, else its file name) before its size.
+        Assert.Matches(System.Text.RegularExpressions.Regex.Escape(Path.GetFileName(FixtureImage)) + @", \d+ by \d+ pixels", name);
 
         var help = canvas.Properties.HelpText.ValueOrDefault;
         Assert.NotNull(help);
