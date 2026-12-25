@@ -337,7 +337,6 @@ public static class FaceReviewService
         root.SetAttributeValue(XNamespace.Xmlns + "imv", Imv.NamespaceName);
     }
 
-
     private sealed class FaceReviewKeyComparer : IEqualityComparer<FaceReviewKey>
     {
         public static FaceReviewKeyComparer Instance { get; } = new();

@@ -475,7 +475,7 @@ Details written to:
     <value>[!!! virtual-copy !!!]</value>
   </data>
   <data name="EditVirtualCopyWithDateFormat" xml:space="preserve">
-    <value>[!!!!!! {0} operation{1} - {2:g} !!!!!!]</value>
+    <value>[!!!!!! {0} operation{1} · {2:g} !!!!!!]</value>
   </data>
   <data name="ExportEditedCopyDialogTitle" xml:space="preserve">
     <value>[!!!!! Export edited copy !!!!!]</value>
@@ -1426,13 +1426,13 @@ Details written to:
     <value>[!!!!!!!! Running batch for {0} file{1}... !!!!!!!!]</value>
   </data>
   <data name="BatchProgressFormat" xml:space="preserve">
-    <value>[!!!! {0}/{1} — {2} !!!!]</value>
+    <value>[!!!! {0}/{1} · {2} !!!!]</value>
   </data>
   <data name="BatchResultOkFormat" xml:space="preserve">
     <value>[!!!! OK: {0} -&gt; {1} !!!!]</value>
   </data>
   <data name="BatchResultFailedFormat" xml:space="preserve">
-    <value>[!!!!! Failed: {0} - {1} !!!!!]</value>
+    <value>[!!!!! Failed: {0} ({1}) !!!!!]</value>
   </data>
   <data name="BatchCompleteFormat" xml:space="preserve">
     <value>[!!!!!!!!!!! Batch complete: {0} succeeded, {1} failed. !!!!!!!!!!!]</value>
@@ -2818,7 +2818,7 @@ Details written to:
     <value>[!!!! OK: {0} -&gt; {1} !!!!]</value>
   </data>
   <data name="MacroResultFailedFormat" xml:space="preserve">
-    <value>[!!!!! Failed: {0} - {1} !!!!!]</value>
+    <value>[!!!!! Failed: {0} ({1}) !!!!!]</value>
   </data>
   <data name="MacroCompleteFormat" xml:space="preserve">
     <value>[!!!!!!!!!!! Macro complete: {0} succeeded, {1} failed. !!!!!!!!!!!]</value>
@@ -4903,7 +4903,7 @@ Details written to:
     <value>[!!! {0} → {1} !!!]</value>
   </data>
   <data name="MacroPreviewItemFailedFormat" xml:space="preserve">
-    <value>[!!!! {0} — Error: {1} !!!!]</value>
+    <value>[!!!! {0} (error: {1}) !!!!]</value>
   </data>
   <data name="MacroSourceMissing" xml:space="preserve">
     <value>[!!!!!!!! Source file no longer exists. !!!!!!!!]</value>
@@ -6697,7 +6697,7 @@ Details written to:
     <value>[!!!! Reverted to {0} !!!!]</value>
   </data>
   <data name="MainToastCommandFailed" xml:space="preserve">
-    <value>[!!!!!!!!!!! Something went wrong — see log for details !!!!!!!!!!!]</value>
+    <value>[!!!!!!!!!!!! Something went wrong. See the log for details. !!!!!!!!!!!!]</value>
   </data>
   <data name="MainToastCouldNotOpenProvidedFiles" xml:space="preserve">
     <value>[!!!!!!!!! Could not open the provided files. !!!!!!!!!]</value>
@@ -7532,7 +7532,7 @@ Details written to:
     <value>[!!!!!! Enter password for {0}: !!!!!!]</value>
   </data>
   <data name="MainFormatMismatch" xml:space="preserve">
-    <value>[!!!!!!!!!!!! File content is {0} but extension is {1} — expected {2} !!!!!!!!!!!!]</value>
+    <value>[!!!!!!!!!!!! The file holds {0} but its extension is {1}. Expected {2}. !!!!!!!!!!!!]</value>
   </data>
   <data name="MainAnimationTooLong" xml:space="preserve">
     <value>[!!!!!!!!!!!! This animation has {0} frames, more than fit in memory, so only the first one is shown. !!!!!!!!!!!!]</value>
@@ -8549,10 +8549,10 @@ Details written to:
     <value>[!!!!!!!! Adjust compare overlay opacity !!!!!!!!]</value>
   </data>
   <data name="MainUiLoupeMagnifyPixelsUnderTheCursor" xml:space="preserve">
-    <value>[!!!!!!!!!! Loupe — magnify pixels under the cursor !!!!!!!!!!]</value>
+    <value>[!!!!!!!!!! Loupe (magnify pixels under the cursor) !!!!!!!!!!]</value>
   </data>
   <data name="MainUiLoupeCenteredLensPanToMove" xml:space="preserve">
-    <value>[!!!!!!!!! Loupe — centered lens, pan to move !!!!!!!!!]</value>
+    <value>[!!!!!!!!! Loupe (centered lens, pan to move) !!!!!!!!!]</value>
   </data>
   <data name="MainUiZoomToSelection" xml:space="preserve">
     <value>[!!!!! Zoom to selection !!!!!]</value>
@@ -9314,7 +9314,7 @@ Details written to:
     <value>[!!!!!!!!! [{0:yyyy-MM-dd HH:mm:ss.fff zzz}] !!!!!!!!!]</value>
   </data>
   <data name="NetworkClipboardTitleFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!! Images — Network activity log ({0} entries) !!!!!!!!!!!]</value>
+    <value>[!!!!!!!!!!! Images network activity log ({0} entries) !!!!!!!!!!!]</value>
   </data>
   <data name="NetworkClipboardUrlFormat" xml:space="preserve">
     <value>[!!!!   URL:      {0} !!!!]</value>
@@ -9338,7 +9338,7 @@ Details written to:
     <value>[!!!!!!!!! No Windows OCR languages installed !!!!!!!!!]</value>
   </data>
   <data name="OcrCapabilityOverviewReadyFormat" xml:space="preserve">
-    <value>[!!! Ready — {0} !!!]</value>
+    <value>[!!! Ready ({0}) !!!]</value>
   </data>
   <data name="OcrCapabilityQueryFailedFormat" xml:space="preserve">
     <value>[!!!!!!!!!! Windows OCR could not be queried: {0} !!!!!!!!!!]</value>
@@ -9860,7 +9860,7 @@ Details written to:
     <value>[!!!!!!!! CLIP provider creation failed. !!!!!!!!]</value>
   </data>
   <data name="ModelValidationProviderNull" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Provider returned null — ONNX Runtime or model load failure !!!!!!!!!!!!]</value>
+    <value>[!!!!!!!!!!!! The provider returned nothing. ONNX Runtime or the model failed to load. !!!!!!!!!!!!]</value>
   </data>
   <data name="ModelValidationReady" xml:space="preserve">
     <value>[!! Ready !!]</value>
@@ -9980,13 +9980,13 @@ Details written to:
     <value>[!!!!!! Exposure clipping off !!!!!!]</value>
   </data>
   <data name="MainFocusPeakingStatus" xml:space="preserve">
-    <value>[!!!!!!! Focus peaking — green edges !!!!!!!]</value>
+    <value>[!!!!!!! Focus peaking (green edges) !!!!!!!]</value>
   </data>
   <data name="MainExposureClippingStatus" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Exposure clipping — red highlights, blue shadows !!!!!!!!!!!!]</value>
+    <value>[!!!!!!!!!!!! Exposure clipping (red highlights, blue shadows) !!!!!!!!!!!!]</value>
   </data>
   <data name="MainPhotoCullingBothStatus" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Focus — green edges · Clipping — red highlights, blue shadows !!!!!!!!!!!!]</value>
+    <value>[!!!!!!!!!!!! Focus (green edges) · Clipping (red highlights, blue shadows) !!!!!!!!!!!!]</value>
   </data>
   <data name="SettingsArchiveContinuousTitle" xml:space="preserve">
     <value>[!!!!!!! Continuous archive reading !!!!!!!]</value>
@@ -10070,14 +10070,14 @@ Details written to:
   <data name="FaceReviewAnalyzeFailedFormat" xml:space="preserve"><value>[!!!! Face analysis failed: {0} !!!!]</value></data>
   <data name="FaceReviewAnalyzeCanceled" xml:space="preserve"><value>[!!!! Face analysis canceled. No files were modified. !!!!]</value></data>
   <data name="FaceReviewMergingStatus" xml:space="preserve"><value>[!!!! Merging only the fully reviewed face regions into XMP sidecars... !!!!]</value></data>
-  <data name="FaceReviewSummaryFormat" xml:space="preserve"><value>[!!!! {0} total - {1} accepted - {2} rejected - {3} pending !!!!]</value></data>
+  <data name="FaceReviewSummaryFormat" xml:space="preserve"><value>[!!!! {0} total · {1} accepted · {2} rejected · {3} pending !!!!]</value></data>
   <data name="FaceReviewPreviewFailedFormat" xml:space="preserve"><value>[!!!! Could not preview this face region: {0} !!!!]</value></data>
-  <data name="FaceReviewRegionFormat" xml:space="preserve"><value>[!!!! {0} - face {1} !!!!]</value></data>
+  <data name="FaceReviewRegionFormat" xml:space="preserve"><value>[!!!! {0}, face {1} !!!!]</value></data>
   <data name="FaceReviewConfidenceFormat" xml:space="preserve"><value>[!!!! Detection confidence {0:P1} !!!!]</value></data>
   <data name="FaceReviewClusterFormat" xml:space="preserve"><value>[!!!! Local cluster {0} !!!!]</value></data>
   <data name="FaceReviewUnclustered" xml:space="preserve"><value>[!!!! Unclustered or quality-gated !!!!]</value></data>
   <data name="FaceReviewAccepted" xml:space="preserve"><value>[!!!! Accepted for named XMP region !!!!]</value></data>
-  <data name="FaceReviewRejected" xml:space="preserve"><value>[!!!! Rejected - omitted from XMP !!!!]</value></data>
+  <data name="FaceReviewRejected" xml:space="preserve"><value>[!!!! Rejected, left out of XMP !!!!]</value></data>
   <data name="FaceReviewPending" xml:space="preserve"><value>[!!!! Pending review !!!!]</value></data>
   <data name="FaceReviewNoCullingHints" xml:space="preserve"><value>[!!!! No blur or closed-eye hint !!!!]</value></data>
 </root>
