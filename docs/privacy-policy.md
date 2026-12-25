@@ -69,6 +69,7 @@ All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\I
 | `plugin-runs/` | Rebuildable temporary media | The copy of a picture an export action works on, deleted when the action ends; cleared by privacy reset |
 | `filter-results/` | Derived image data | The pictures 8BF and G'MIC filters made. Edit histories point at them, so a privacy reset keeps them; deleting one drops that filter step from its picture |
 | `gmic/` | Rebuildable program copy | A copy of the gmic.exe you picked and the DLLs beside it, the only copy the filters run; made again on the next run and cleared by privacy reset |
+| `hugin-runs/` | Rebuildable temporary media | Copies of the photos Hugin stitches or merges and the files it makes along the way, deleted when the job ends; cleared by privacy reset |
 | `gmic-runs/` | Rebuildable temporary media | The copy of a picture a G'MIC filter works on, deleted when the run ends; cleared by privacy reset |
 | `scripts/` | Preserved, user-managed | C# script files you copied in or added as samples; each stays off until you turn it on in Settings, and the privacy reset leaves them |
 | `script-runs/` | Rebuildable temporary media | A copy of each picture a script works on and the pixels passed to and from the script host, deleted when the macro ends; cleared by privacy reset |

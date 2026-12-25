@@ -675,6 +675,7 @@ public static class Keys
     public const string BioFormatsJava = "viewer.bioformats-java";
     public const string FilterPluginFolder = "plugins.8bf-folder";
     public const string GmicPath = "plugins.gmic-path";
+    public const string HuginFolder = "plugins.hugin-folder";
     public const string OiioSidecar = "viewer.oiio-sidecar";
     public const string WasmWebpSandbox = "viewer.wasm-webp-sandbox";
     public const string StreamTiffPyramids = "viewer.stream-tiff-pyramids";

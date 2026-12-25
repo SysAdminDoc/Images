@@ -285,6 +285,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OpenEffectsCommand = new RelayCommand(OpenEffects, () => CanUseEffects);
         OpenFilterPluginsCommand = new RelayCommand(OpenFilterPlugins, () => CanUseEffects);
         OpenGmicFiltersCommand = new RelayCommand(OpenGmicFilters, () => CanUseEffects);
+        StitchPanoramaCommand = new RelayCommand(StitchPanorama, () => !IsOperationBusy);
         AutoEnhanceCommand = new RelayCommand(ApplyAutoEnhance, () => CanUseAutoEnhance);
         OpenAnnotationsCommand = new RelayCommand(OpenAnnotations, () => CanUseAnnotations);
         OpenPerspectiveCommand = new RelayCommand(OpenPerspective, () => CanUsePerspective);
@@ -1651,6 +1652,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             new() { Name = Strings.CommandPalette_SmartCollections, Category = advancedTools, Priority = 80, SearchText = "saved search rules rating tag folder filter", Command = OpenSmartCollectionsCommand },
             new() { Name = Strings.MainRenameFromPattern, Category = advancedTools, Priority = 80, SearchText = "rename batch pattern counter date camera tokens files", Command = OpenRenamePatternCommand },
             new() { Name = Strings.MainFilterPlugins, Category = advancedTools, Priority = 79, SearchText = "8bf photoshop plugin filter nik topaz plug-in", Command = OpenFilterPluginsCommand },
+            new() { Name = Strings.MainStitchPanorama, Category = advancedTools, Priority = 78, SearchText = "panorama stitch hugin merge overlapping photos wide", Command = StitchPanoramaCommand },
             new() { Name = Strings.MainGmicFilters, Category = advancedTools, Priority = 79, SearchText = "gmic g'mic filter denoise smooth local contrast sharpen painting cartoon pencil sketch glow old photo", Command = OpenGmicFiltersCommand },
             new() { Name = Strings.MainMatchGpxTrack, Category = advancedTools, Priority = 80, SearchText = "gpx track geotag location gps phone watch logger match time offset", Command = OpenGpxMatchCommand },
             new() { Name = Strings.MainShiftCaptureTime, Category = advancedTools, Priority = 79, SearchText = "shift capture time date taken camera clock offset hour time zone sync two cameras", Command = OpenShiftCaptureTimeCommand },
@@ -4713,6 +4715,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand OpenEffectsCommand { get; }
     public ICommand OpenFilterPluginsCommand { get; }
     public ICommand OpenGmicFiltersCommand { get; }
+    public ICommand StitchPanoramaCommand { get; }
     public ICommand AutoEnhanceCommand { get; }
     public ICommand OpenAnnotationsCommand { get; }
     public ICommand OpenPerspectiveCommand { get; }
@@ -7946,6 +7949,25 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         var imagePath = CurrentPath;
         var window = new Images.FilterPluginsWindow((filter, owner, token) => ApplyFilterPluginAsync(imagePath, filter, owner, token))
+        {
+            Owner = TryGetApplicationMainWindow()
+        };
+        window.Show();
+    }
+
+    // V100-03: the gallery's selected photos go to Hugin; the panorama is saved beside the first and opened.
+    private void StitchPanorama()
+    {
+        var picked = (SelectedGalleryPaths?.Invoke() ?? [])
+            .Where(path => !SupportedImageFormats.IsArchive(path))
+            .ToList();
+        if (picked.Count < 2)
+        {
+            Toast(Strings.MainToastPanoramaSelect);
+            return;
+        }
+
+        var window = new Images.HuginWindow(Images.HuginJob.Panorama(), picked, OpenFile)
         {
             Owner = TryGetApplicationMainWindow()
         };

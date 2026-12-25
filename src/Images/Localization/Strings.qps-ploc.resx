@@ -5658,6 +5658,99 @@ Details written to:
   <data name="GmicParameterStrokeSize" xml:space="preserve">
     <value>[!!! Stroke size !!!]</value>
   </data>
+  <data name="MainStitchPanorama" xml:space="preserve">
+    <value>[!!!!! Stitch panorama... !!!!!]</value>
+  </data>
+  <data name="MainToastPanoramaSelect" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Select two or more overlapping photos in the gallery first. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="HuginPanoramaTitle" xml:space="preserve">
+    <value>[!!!! Stitch panorama !!!!]</value>
+  </data>
+  <data name="HuginPanoramaSubtitle" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Hugin finds where the photos overlap, lines them up and blends them into one picture. It's saved beside the first photo as a TIFF and opens when it's done. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="HuginPanoramaSuffix" xml:space="preserve">
+    <value>[!! panorama !!]</value>
+  </data>
+  <data name="HuginStartPanorama" xml:space="preserve">
+    <value>[!! Stitch !!]</value>
+  </data>
+  <data name="HuginFolder" xml:space="preserve">
+    <value>[!!! Hugin folder !!!]</value>
+  </data>
+  <data name="HuginChooseFolder" xml:space="preserve">
+    <value>[!!!! Choose folder !!!!]</value>
+  </data>
+  <data name="HuginChooseFolderTitle" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Choose the bin folder inside your Hugin install !!!!!!!!!!!!]</value>
+  </data>
+  <data name="HuginPhotos" xml:space="preserve">
+    <value>[!! Photos !!]</value>
+  </data>
+  <data name="HuginProgress" xml:space="preserve">
+    <value>[!! Progress !!]</value>
+  </data>
+  <data name="HuginCancel" xml:space="preserve">
+    <value>[!! Cancel !!]</value>
+  </data>
+  <data name="HuginNotFoundFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Hugin isn't installed here. Get it from {0} and install it, or choose the bin folder of an install you already have. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="HuginFolderMissingTools" xml:space="preserve">
+    <value>[!!!!!!!!!!!! That folder doesn't hold Hugin's tools. Pick the bin folder inside the Hugin install. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="HuginReadyFormat" xml:space="preserve">
+    <value>[!!!!!! Ready for {0} photos. !!!!!!]</value>
+  </data>
+  <data name="HuginStepFormat" xml:space="preserve">
+    <value>[!!!!!! Step {0} of {1}. {2}... !!!!!!]</value>
+  </data>
+  <data name="HuginStepCopying" xml:space="preserve">
+    <value>[!!!!! Copying the photos !!!!!]</value>
+  </data>
+  <data name="HuginStepProject" xml:space="preserve">
+    <value>[!!!!! Reading the lenses !!!!!]</value>
+  </data>
+  <data name="HuginStepMatching" xml:space="preserve">
+    <value>[!!!!!!!! Finding where the photos overlap !!!!!!!!]</value>
+  </data>
+  <data name="HuginStepCleaning" xml:space="preserve">
+    <value>[!!!!! Dropping bad matches !!!!!]</value>
+  </data>
+  <data name="HuginStepAligning" xml:space="preserve">
+    <value>[!!!!! Lining the photos up !!!!!]</value>
+  </data>
+  <data name="HuginStepFraming" xml:space="preserve">
+    <value>[!!!!! Framing the result !!!!!]</value>
+  </data>
+  <data name="HuginStepRemapping" xml:space="preserve">
+    <value>[!!!!!!!! Bending each photo into place !!!!!!!!]</value>
+  </data>
+  <data name="HuginStepBlending" xml:space="preserve">
+    <value>[!!!!! Blending the seams !!!!!]</value>
+  </data>
+  <data name="HuginSavedFormat" xml:space="preserve">
+    <value>[!!!! Saved as {0}. !!!!]</value>
+  </data>
+  <data name="HuginNoOverlap" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Hugin couldn't find where these photos overlap. Pick photos that share about a third of the scene. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="HuginTimedOutFormat" xml:space="preserve">
+    <value>[!!!!!!!!! {0} took too long and was stopped. !!!!!!!!!]</value>
+  </data>
+  <data name="HuginFailedFormat" xml:space="preserve">
+    <value>[!!!!!! That didn't work. {0} !!!!!!]</value>
+  </data>
+  <data name="HuginCanceled" xml:space="preserve">
+    <value>[!!!!!!! Stopped. Nothing was saved. !!!!!!!]</value>
+  </data>
+  <data name="HuginNeedTwo" xml:space="preserve">
+    <value>[!!!!!! Pick two or more photos. !!!!!!]</value>
+  </data>
+  <data name="HuginNoOutput" xml:space="preserve">
+    <value>[!!!!!!! Hugin didn't make a picture. !!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

@@ -59,7 +59,7 @@ The rest of the app follows the same idea. The image stays central while folder 
 | --- | --- |
 | Viewer | Smooth zoom and pan, deep zoom for huge files, color-managed display, animated media, focus peaking, and clipping overlays |
 | Folder flow | Natural sorting, filmstrip, virtualized gallery, quick filters, file reveal, compare mode, a Light Table for bursts, and multi-path sessions |
-| Editing | Crop, resize, adjustments, effects, annotations, local exposure, red-eye correction, retouching, edit history, batch copies, watch folders that convert new arrivals, contact sheets as one picture or printable PDF pages, and slideshows saved as one .exe anyone can play |
+| Editing | Crop, resize, adjustments, effects, annotations, local exposure, red-eye correction, retouching, edit history, batch copies, watch folders that convert new arrivals, contact sheets as one picture or printable PDF pages, panoramas stitched with your own Hugin, and slideshows saved as one .exe anyone can play |
 | Library tools | Local SQLite catalog, duplicate cleanup, file health checks, Import Inbox, tags, star ratings, color labels, pick and reject, smart collections, events, trips, and near-duplicate stacks |
 | Inspection | EXIF with offline place names for GPS photos, ICC profiles, soft proofing against a print or press profile, HDR gain maps, histograms, pixel sampling, archive pages, document previews, and C2PA inspection |
 | Optional local analysis | OCR plus user-imported models for semantic search, faces, objects, orientation, scenes, and aesthetic review |

@@ -37,6 +37,7 @@ public sealed class SecondaryWindowXamlTests
             ["FaceReviewWindow.xaml"] = ["StatusValueText"],
             ["FilterPluginsWindow.xaml"] = ["StatusText"],
             ["GmicFiltersWindow.xaml"] = ["StatusText"],
+            ["HuginWindow.xaml"] = ["StatusText"],
             ["GpxMatchWindow.xaml"] = ["StatusText"],
             ["ImportInboxWindow.xaml"] = ["StatusText"],
             ["LightTableWindow.xaml"] = ["StatusText"],
@@ -477,6 +478,16 @@ public sealed class SecondaryWindowXamlTests
                 Strings.GmicPreviewLabel,
                 Strings.GmicApply,
                 Strings.GmicCancel
+            ]),
+        new(
+            Strings.HuginPanoramaTitle,
+            static () => new Images.HuginWindow(Images.HuginJob.Panorama(), [@"C:\photos\a.jpg", @"C:\photos\b.jpg"], static _ => { }),
+            [
+                Strings.HuginFolder,
+                Strings.HuginChooseFolder,
+                Strings.HuginPhotos,
+                Strings.HuginStartPanorama,
+                Strings.HuginCancel
             ]),
         new(
             Strings.ScanWindowTitle,

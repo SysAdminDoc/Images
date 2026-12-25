@@ -519,6 +519,7 @@
                             <MenuItem Header="{loc:Loc BatchHeading}" Command="{Binding OpenBatchProcessorCommand}" InputGestureText="{Binding ShortcutTexts[batch-processor]}" />
                             <MenuItem Header="{loc:Loc ContactSheetHeading}" Command="{Binding OpenContactSheetCommand}" />
                             <MenuItem Header="{loc:Loc SlideshowExportHeading}" Command="{Binding ExportSlideshowPlayerCommand}" />
+                            <MenuItem Header="{loc:Loc MainStitchPanorama}" Command="{Binding StitchPanoramaCommand}" />
                             <Separator />
                             <MenuItem Header="{loc:Loc FileHealthScanHeading}" Command="{Binding OpenFileHealthScanCommand}" InputGestureText="{Binding ShortcutTexts[file-health-scan]}" />
                             <MenuItem Header="{loc:Loc RecoveryCenterHeading}" Command="{Binding OpenRecoveryCenterCommand}" />
