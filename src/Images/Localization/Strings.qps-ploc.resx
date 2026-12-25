@@ -4497,6 +4497,18 @@ Details written to:
   <data name="MetadataCapturedFromFileNameFormat" xml:space="preserve">
     <value>[!!!!!! {0} (from the file name) !!!!!!]</value>
   </data>
+  <data name="SettingsKeepModifiedDateTitle" xml:space="preserve">
+    <value>[!!!!!!!! Keep the original modified date !!!!!!!!]</value>
+  </data>
+  <data name="SettingsKeepModifiedDateDescription" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Saving an edit over the original, a lossless turn or crop, and applying edits to a selection leave the file's modified date as it was, so old scans don't move to today in a date sort. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsKeepModifiedDateOnStatus" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Saved files keep their original modified date. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsKeepModifiedDateOffStatus" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Saved files get today's date as their modified date. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

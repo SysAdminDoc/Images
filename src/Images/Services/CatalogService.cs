@@ -965,6 +965,38 @@ public sealed class CatalogService
     /// Sets one indexed photo's map position after the app wrote a new location, or clears it.
     /// Returns false when the photo isn't indexed.
     /// </summary>
+    /// <summary>
+    /// Makes the next scan read a photo again although its size and modified date look the same,
+    /// as after a save that keeps the original date (V140-227).
+    /// </summary>
+    public bool MarkChanged(string sourcePath)
+    {
+        if (!_isAvailable || string.IsNullOrWhiteSpace(sourcePath))
+            return false;
+
+        try
+        {
+            using var conn = Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "UPDATE catalog_assets SET size_bytes = -1 WHERE source_path = $path;";
+            cmd.Parameters.AddWithValue("$path", Path.GetFullPath(sourcePath));
+            return cmd.ExecuteNonQuery() > 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or SqliteException)
+        {
+            Log.LogWarning(ex, "Could not mark catalog asset {Path} as changed", sourcePath);
+            return false;
+        }
+    }
+
+    /// <summary>Never creates a catalog; only tells one that's already there.</summary>
+    public static void MarkChangedInExisting(string sourcePath)
+    {
+        var path = DefaultCatalogPath;
+        if (path is not null && File.Exists(path))
+            new CatalogService(path).MarkChanged(sourcePath);
+    }
+
     public bool RefreshLocation(string sourcePath, double? latitude, double? longitude)
     {
         if (!_isAvailable || string.IsNullOrWhiteSpace(sourcePath))

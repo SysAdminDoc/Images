@@ -287,6 +287,50 @@ public sealed class ImageExportServiceTests
         Assert.True(File.GetLastWriteTimeUtc(source) > previousWriteTime);
     }
 
+    [Theory]
+    [InlineData("scan.jpg")]
+    [InlineData("scan.png")]
+    public void Overwrite_WithKeepTheModifiedDateOn_LeavesTheDate_ButTheThumbnailKeyStillChanges(string name)
+    {
+        using var temp = TestDirectory.Create();
+        var source = Path.Combine(temp.Path, name);
+        using (var image = new ImageMagick.MagickImage(ImageMagick.MagickColors.SteelBlue, 16, 8))
+            image.Write(source);
+        var original = new DateTime(2015, 3, 1, 9, 30, 15, DateTimeKind.Utc).AddTicks(1234);
+        File.SetLastWriteTimeUtc(source, original);
+        var cache = new ThumbnailCache(Path.Combine(temp.Path, "thumbs"), 64, 1024 * 1024);
+        var keyBefore = cache.GetCachePath(source, original.Ticks, new FileInfo(source).Length);
+        var rotate = new EditOperation(
+            "rotate-test", "rotate", DateTimeOffset.UtcNow, Enabled: true,
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["degrees"] = "90" }, "Rotate test");
+
+        ModifiedDatePolicy.TestOverride.Value = true;
+        try
+        {
+            ImageExportService.Overwrite(source, [rotate]);
+        }
+        finally
+        {
+            ModifiedDatePolicy.TestOverride.Value = null;
+        }
+
+        var kept = new FileInfo(source);
+        Assert.Equal((8, 16), ReadImageSize(source));
+        Assert.Equal(original.Ticks / TimeSpan.TicksPerSecond, kept.LastWriteTimeUtc.Ticks / TimeSpan.TicksPerSecond);
+        Assert.NotEqual(keyBefore, cache.GetCachePath(source, kept.LastWriteTimeUtc.Ticks, kept.Length));
+
+        ModifiedDatePolicy.TestOverride.Value = false;
+        try
+        {
+            ImageExportService.Overwrite(source, [rotate]);
+        }
+        finally
+        {
+            ModifiedDatePolicy.TestOverride.Value = null;
+        }
+        Assert.True(File.GetLastWriteTimeUtc(source) > DateTime.UtcNow.AddMinutes(-10));
+    }
+
     [Fact]
     public void SaveWithC2paHandoff_FromTheOriginal_KeepsSixteenBitsTheProfileAndExifUnlessAskedNotTo()
     {

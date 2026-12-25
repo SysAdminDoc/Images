@@ -1,0 +1,44 @@
+using System.IO;
+
+namespace Images.Services;
+
+/// <summary>
+/// "Keep the original modified date" (V140-227). An in-place save, a lossless rotate or crop and a
+/// batch overwrite stamp the current time unless this is on; then the file keeps the date it had,
+/// so an old scan with no capture date doesn't jump to today in a date sort.
+/// </summary>
+public static class ModifiedDatePolicy
+{
+    /// <summary>Tests turn it on for their own flow only, so parallel tests keep the setting's value.</summary>
+    internal static readonly AsyncLocal<bool?> TestOverride = new();
+
+    // Read on every save, so a change in Settings or an imported settings file applies at once.
+    private static bool IsOn() => TestOverride.Value ?? SettingsService.Instance.GetBool(Keys.KeepModifiedDate, false);
+
+    /// <summary>Called before the write: the date to put back, or null to stamp the current time.</summary>
+    public static DateTime? Capture(string path)
+        => IsOn() && File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
+
+    /// <summary>
+    /// Called after the write. A kept date stays in the same second but moves by its fraction, so
+    /// the thumbnail cache, which is keyed on the exact time, still sees that the pixels changed;
+    /// the catalog compares whole seconds and is told directly.
+    /// </summary>
+    public static void Stamp(string path, DateTime? kept)
+    {
+        if (kept is not { } original)
+        {
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+            return;
+        }
+
+        File.SetLastWriteTimeUtc(path, SameSecondButDifferent(original));
+        CatalogService.MarkChangedInExisting(path);
+    }
+
+    internal static DateTime SameSecondButDifferent(DateTime original)
+    {
+        var fraction = original.Ticks % TimeSpan.TicksPerSecond;
+        return new DateTime(original.Ticks - fraction + (fraction == 0 ? 1 : 0), DateTimeKind.Utc);
+    }
+}

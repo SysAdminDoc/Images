@@ -654,6 +654,7 @@ public static class Keys
     public const string LosslessJpegTrimPreferred = "viewer.jpeg.lossless-trim-preferred";
     public const string AccessibilityReduceMotion = "accessibility.reduce-motion";
     public const string ExcludeFromCapture = "privacy.exclude-from-capture";
+    public const string KeepModifiedDate = "viewer.writeback.keep-modified-date";
     // Legacy: read once and moved into ThemeMode by ThemeService.MigrateHighContrastPreference.
     public const string AccessibilityHighContrast = "accessibility.high-contrast";
     public const string RecentTransferFolders = "viewer.transfer.recent-folders";

@@ -418,9 +418,10 @@ public static class ImageExportService
         InPlaceImageFile.KeepCompression([image]);
 
         cancellationToken.ThrowIfCancellationRequested();
+        var keptDate = ModifiedDatePolicy.Capture(normalizedSourcePath);
         WriteAtomically(normalizedSourcePath, image);
         XmpRegions.MoveInSidecar(normalizedSourcePath, regions, sourceOrientation);
-        File.SetLastWriteTimeUtc(normalizedSourcePath, DateTime.UtcNow);
+        ModifiedDatePolicy.Stamp(normalizedSourcePath, keptDate);
         return normalizedSourcePath;
     }
 
@@ -456,8 +457,9 @@ public static class ImageExportService
 
         InPlaceImageFile.KeepCompression(frames);
         cancellationToken.ThrowIfCancellationRequested();
+        var keptDate = ModifiedDatePolicy.Capture(path);
         WriteAtomically(path, stream => InPlaceImageFile.Write(frames, stream));
-        File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+        ModifiedDatePolicy.Stamp(path, keptDate);
         XmpRegions.MoveInSidecar(path, firstFrame, sourceOrientation: 0);
     }
 

@@ -547,6 +547,19 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool KeepModifiedDate
+    {
+        get => _settings.GetBool(Keys.KeepModifiedDate, false);
+        set
+        {
+            _settings.SetBool(Keys.KeepModifiedDate, value);
+            Raise(nameof(KeepModifiedDate));
+            SetStatus(
+                value ? Strings.SettingsKeepModifiedDateOnStatus : Strings.SettingsKeepModifiedDateOffStatus,
+                SettingsStatusToneKind.Success);
+        }
+    }
+
     public bool ExcludeFromCapture
     {
         get => _settings.GetBool(Keys.ExcludeFromCapture, false);

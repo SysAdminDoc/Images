@@ -1464,6 +1464,10 @@ public static class Strings
     public static string SmartRuleNoLocation => Get(nameof(SmartRuleNoLocation));
     public static string SmartRuleNoCaptureDate => Get(nameof(SmartRuleNoCaptureDate));
     public static string MetadataCapturedFromFileNameFormat => Get(nameof(MetadataCapturedFromFileNameFormat));
+    public static string SettingsKeepModifiedDateTitle => Get(nameof(SettingsKeepModifiedDateTitle));
+    public static string SettingsKeepModifiedDateDescription => Get(nameof(SettingsKeepModifiedDateDescription));
+    public static string SettingsKeepModifiedDateOnStatus => Get(nameof(SettingsKeepModifiedDateOnStatus));
+    public static string SettingsKeepModifiedDateOffStatus => Get(nameof(SettingsKeepModifiedDateOffStatus));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

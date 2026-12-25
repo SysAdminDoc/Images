@@ -280,6 +280,7 @@ internal static class JpegTranTransformService
     private static void ReplaceAtomically(string outputPath, string targetPath, string backupPath)
     {
         var replaced = false;
+        var keptDate = ModifiedDatePolicy.Capture(targetPath);
         try
         {
             if (File.Exists(targetPath))
@@ -292,7 +293,7 @@ internal static class JpegTranTransformService
                 File.Move(outputPath, targetPath);
             }
 
-            File.SetLastWriteTimeUtc(targetPath, DateTime.UtcNow);
+            ModifiedDatePolicy.Stamp(targetPath, keptDate);
         }
         catch
         {
