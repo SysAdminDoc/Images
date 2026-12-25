@@ -751,6 +751,7 @@ public sealed class MainViewModelStateTests
             using var viewModel = CreateViewModel(temp, clipboardImport);
 
             viewModel.PasteFromClipboardCommand.Execute(null);
+            PumpUntil(() => !viewModel.IsImageLoading, timeoutSeconds: 15);
 
             var expected = Path.Combine(temp.Path, "clipboard-20260505-123456789-00112233445566778899aabbccddeeff.png");
             Assert.Equal(expected, viewModel.CurrentPath);
@@ -803,6 +804,7 @@ public sealed class MainViewModelStateTests
             using var viewModel = CreateViewModel(temp, clipboardImport);
 
             viewModel.PasteFromClipboardCommand.Execute(null);
+            PumpUntil(() => !viewModel.IsImageLoading, timeoutSeconds: 15);
 
             Assert.Equal(archive, viewModel.CurrentPath);
             Assert.True(viewModel.IsArchiveBook);
@@ -834,6 +836,29 @@ public sealed class MainViewModelStateTests
             // Larger than the 1620-pixel preview and the 160-pixel thumbnail the file also holds.
             var shown = Assert.IsAssignableFrom<BitmapSource>(viewModel.CurrentImage);
             Assert.True(Math.Max(shown.PixelWidth, shown.PixelHeight) >= ViewDecoder.RawPreviewViewerEdge);
+        });
+    }
+
+    [Fact]
+    public void AFilmstripClick_ReturnsBeforeTheDecode_AndShowsTheLoadingState()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var first = WritePng(temp.Path, "a.png");
+            var second = WriteJpeg(temp.Path, "b.jpg", 2400, 1600);
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+            viewModel.OpenFile(first);
+
+            viewModel.OpenPreviewItemCommand.Execute(viewModel.FolderPreviewItems.Single(i => i.Path == second));
+
+            // Back on the UI thread before the photo is read: the old picture is down and the
+            // loading state is up.
+            Assert.True(viewModel.IsImageLoading);
+            PumpUntil(() => !viewModel.IsImageLoading, timeoutSeconds: 15);
+            Assert.Equal(second, viewModel.CurrentPath);
+            Assert.Equal(2400, viewModel.PixelWidth);
+            Assert.False(viewModel.HasLoadError);
         });
     }
 

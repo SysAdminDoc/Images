@@ -460,7 +460,7 @@ public partial class MainWindow : Window
     {
         if (explorerSort is { } mode)
             Vm.FollowExplorerSort(mode);
-        Vm.OpenFile(path);
+        Vm.BeginOpenFile(path);
     }
 
     public void OpenPathList(IReadOnlyList<string> paths) => Vm.OpenFileList(paths);
@@ -508,7 +508,7 @@ public partial class MainWindow : Window
         ResizeMode = ResizeMode.NoResize;
         WindowState = WindowState.Maximized;
         Topmost = true;                  // floats over whatever invoked us
-        Vm.OpenFile(path);
+        Vm.BeginOpenFile(path);
     }
 
     private readonly CubicEase _easeOut = new() { EasingMode = EasingMode.EaseOut };
@@ -2006,7 +2006,7 @@ public partial class MainWindow : Window
         if (request.Kind == DropOpenKind.FileList)
             Vm.OpenFileList(request.Paths);
         else
-            Vm.OpenFile(request.FirstPath!);
+            Vm.BeginOpenFile(request.FirstPath!);
 
         e.Handled = true;
     }

@@ -134,9 +134,14 @@ public sealed class DirectoryNavigator : IDisposable
     }
 
     public bool OpenExplicitList(IReadOnlyList<string> paths, int startIndex = 0)
-    {
-        if (paths is null || paths.Count == 0) return false;
+        => paths is { Count: > 0 } && OpenCheckedList(ResolveExplicitList(paths), startIndex);
 
+    /// <summary>
+    /// The paths that are files Images opens, as full paths. One disk check each, so callers on
+    /// the UI thread run it in the background and hand the result to <see cref="OpenCheckedList"/>.
+    /// </summary>
+    public static List<string> ResolveExplicitList(IReadOnlyList<string> paths)
+    {
         var resolved = new List<string>(paths.Count);
         foreach (var p in paths)
         {
@@ -151,7 +156,14 @@ public sealed class DirectoryNavigator : IDisposable
             }
         }
 
-        if (resolved.Count == 0) return false;
+        return resolved;
+    }
+
+    /// <summary>Opens a list whose files were already checked, without touching the disk.</summary>
+    public bool OpenCheckedList(IReadOnlyList<string> paths, int startIndex = 0)
+    {
+        if (paths is null || paths.Count == 0) return false;
+        var resolved = paths as List<string> ?? [.. paths];
 
         DetachWatcher();
         _folder = null;

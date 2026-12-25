@@ -1823,7 +1823,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (_listenService is not null) return;
 
         _listenService = new ListenService(
-            path => _uiDispatcher.BeginInvoke(() => OpenFile(path)));
+            path => _uiDispatcher.BeginInvoke(() => BeginOpenFile(path)));
         try
         {
             _listenService.Start(port);
@@ -3956,7 +3956,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void OpenPreviewItem(FolderPreviewItem? item)
     {
         if (item is null || !File.Exists(item.Path)) return;
-        OpenFile(item.Path);
+        BeginOpenFile(item.Path);
     }
 
     private void RevealPreviewItem(FolderPreviewItem? item)
@@ -4792,6 +4792,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     // -------------------- Navigation --------------------
 
+    /// <summary>Opens a file and decodes it before returning. The window's own opens use <see cref="BeginOpenFile"/>.</summary>
     public void OpenFile(string path)
     {
         if (!TryPrepareOpenFile(path, out var resumedArchivePage))
@@ -4801,18 +4802,30 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         CompletePreparedOpenFile(path, resumedArchivePage, loaded);
     }
 
+    /// <summary>
+    /// Opens a file the way the arrow keys move: the decode runs in the background, so a filmstrip
+    /// click, a drop, a paste or a hand-off from Explorer returns at once and the loading state
+    /// shows. Async void on purpose: a failure reaches the dispatcher as the blocking open's did.
+    /// </summary>
+    public async void BeginOpenFile(string path) => await OpenFileAsync(path);
+
     public void OpenFileList(IReadOnlyList<string> paths)
         => _ = OpenFileListAsync(paths);
 
     public Task OpenFileListAsync(IReadOnlyList<string> paths)
         => OpenFileListAsync(paths, showOperationStatus: true);
 
-    private async Task OpenFileListAsync(IReadOnlyList<string> paths, bool showOperationStatus)
+    private async Task OpenFileListAsync(IReadOnlyList<string> paths, bool showOperationStatus, bool alreadyChecked = false)
     {
         if (paths is null || paths.Count == 0) return;
 
         FlushPendingRename();
-        if (!_nav.OpenExplicitList(paths))
+        // One check per file, which on a share is a round trip each, so not on the UI thread. A
+        // list a background walk just found skips it.
+        var resolved = alreadyChecked
+            ? paths
+            : await Task.Run(() => DirectoryNavigator.ResolveExplicitList(paths));
+        if (!_nav.OpenCheckedList(resolved))
         {
             ShowToast(Strings.MainToastCouldNotOpenProvidedFiles);
             return;
@@ -5005,7 +5018,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         try
         {
-            OpenFile(first!);
+            await OpenFileAsync(first!);
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
         {
@@ -5071,7 +5084,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         var result = _clipboardImport.Import();
         if (result.Path is not null)
-            OpenFile(result.Path);
+            BeginOpenFile(result.Path);
         else
             ShowClipboardImportStatus(result);
 
@@ -5269,7 +5282,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            await OpenFileListAsync(files, showOperationStatus: false);
+            await OpenFileListAsync(files, showOperationStatus: false, alreadyChecked: true);
             IsGalleryOpen = true;
             Toast(Strings.Format(nameof(Strings.MainToastLoadedImagesFormat), files.Count, Plural(files.Count), Path.GetFileName(folder)));
         }
@@ -8942,7 +8955,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (Directory.Exists(CurrentFolder))
             semanticSearch.AddSearchRoot(CurrentFolder);
 
-        semanticSearch.OpenRequested += (_, args) => OpenFile(args.Path);
+        semanticSearch.OpenRequested += (_, args) => BeginOpenFile(args.Path);
         semanticSearch.Show();
     }
 
@@ -8955,7 +8968,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             Owner = TryGetApplicationMainWindow()
         };
-        semanticSearch.OpenRequested += (_, args) => OpenFile(args.Path);
+        semanticSearch.OpenRequested += (_, args) => BeginOpenFile(args.Path);
         semanticSearch.Show();
         _ = semanticSearch.FindSimilarToAsync(path);
     }
