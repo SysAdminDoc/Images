@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- A first library scan of a big folder saves as it goes. Closing Images partway used to throw the whole scan away so the next start began again, and now it carries on from where it stopped. Photos saved into the folder during a scan no longer restart it either; the scan finishes and one more picks up the new files.
 - When the network share or drive of the folder you're viewing drops, the picture and the folder's list stay up with a note, and Images reconnects on its own once the folder answers again. The picture used to vanish as if every photo had been deleted, and the folder stopped updating until you opened it again.
 - Turning a picture a quarter turn fits the turned picture in the window. A landscape photo turned upright used to keep its landscape size and lose its top and bottom, and Fit, Fit width, Fit height and Fill all measured the sides it had before the turn.
 - 1:1 shows one picture pixel per screen pixel on a display scaled to 125%, 150% or 200%. It used to count in Windows' scaled units, so at 150% each picture pixel covered one and a half screen pixels and photos looked soft just when you were checking sharpness. Moving the window to a monitor with other scaling keeps 1:1.

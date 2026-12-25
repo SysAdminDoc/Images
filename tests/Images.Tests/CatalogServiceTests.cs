@@ -785,6 +785,35 @@ public sealed class CatalogServiceTests
         return path;
     }
 
+    [Fact]
+    public void Rebuild_StoppedPartway_KeepsWhatItRead_AndTheNextScanDoesNotReadItAgain()
+    {
+        using var temp = TestDirectory.Create();
+        var library = Directory.CreateDirectory(Path.Combine(temp.Path, "library")).FullName;
+        for (var i = 0; i < 10; i++)
+            WriteImage(library, $"p{i}.png", 4 + (uint)i, 4);
+        var dbPath = Path.Combine(temp.Path, "catalog.db");
+        using var stop = new CancellationTokenSource();
+        var hashed = 0;
+        string Hash(string path, CancellationToken token)
+        {
+            if (++hashed == 7)
+                stop.Cancel();
+            token.ThrowIfCancellationRequested();
+            return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path)));
+        }
+
+        var first = new CatalogService(dbPath, CatalogService.ReadSidecarFileSummary, Hash) { ScanSaveBatchSize = 3 };
+        Assert.ThrowsAny<OperationCanceledException>(() => first.Rebuild([library], stop.Token));
+        Assert.Equal(6, first.GetAllAssets().Count);
+
+        hashed = 0;
+        var next = new CatalogService(dbPath, CatalogService.ReadSidecarFileSummary, Hash).Rebuild([library]);
+
+        Assert.Equal(4, hashed);
+        Assert.Equal(10, next.Assets.Count);
+    }
+
     private static string WriteImage(string folder, string name, uint width, uint height)
     {
         var path = Path.Combine(folder, name);

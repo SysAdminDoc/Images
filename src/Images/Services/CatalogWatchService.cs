@@ -22,6 +22,8 @@ public sealed class CatalogWatchService : IDisposable
     private readonly List<FileSystemWatcher> _watchers = [];
     private readonly Dictionary<string, bool> _rootOnline = new(StringComparer.OrdinalIgnoreCase);
     private CancellationTokenSource? _debounceCancellation;
+    // 1 while a refresh after a folder change waits for a running scan to finish.
+    private int _refreshWaiting;
     private volatile bool _rescanOwed;
     private int _refreshCount;
     private Task? _monitorTask;
@@ -67,7 +69,8 @@ public sealed class CatalogWatchService : IDisposable
         _monitorTask = BackgroundTaskTracker.Queue("catalog-root-monitor", MonitorRootsAsync, _shutdown.Token);
     }
 
-    internal async Task<CatalogRebuildResult?> RefreshNowAsync(CancellationToken cancellationToken = default)
+    /// <param name="started">Runs once this refresh has the scan to itself.</param>
+    internal async Task<CatalogRebuildResult?> RefreshNowAsync(CancellationToken cancellationToken = default, Action? started = null)
     {
         if (!_catalog.IsAvailable && !(_catalog.IsInUse && _catalog.Reopen()))
             return null;
@@ -75,6 +78,7 @@ public sealed class CatalogWatchService : IDisposable
         await _scanGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            started?.Invoke();
             var roots = _catalog.GetRoots();
             var result = await Task.Run(
                 () => _catalog.Rebuild(roots.Select(root => root.RootPath), cancellationToken),
@@ -216,8 +220,13 @@ public sealed class CatalogWatchService : IDisposable
         {
             try
             {
+                // The debounce covers the wait only. A newer change mustn't cancel a scan that is
+                // running, or someone saving into the folder could keep it from ever finishing.
                 await Task.Delay(_debounce, next.Token).ConfigureAwait(false);
-                await RefreshNowAsync(next.Token).ConfigureAwait(false);
+                // One refresh waits behind a running scan; changes after it ride along with it.
+                if (Interlocked.Exchange(ref _refreshWaiting, 1) == 1)
+                    return;
+                await RefreshNowAsync(_shutdown.Token, () => Volatile.Write(ref _refreshWaiting, 0)).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (next.IsCancellationRequested)
             {

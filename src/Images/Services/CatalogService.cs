@@ -183,6 +183,12 @@ public sealed class CatalogService
     public bool IsAvailable => _isAvailable;
     internal string ConnectionStringForTests => _connectionString;
 
+    /// <summary>
+    /// New and changed files a scan has read are saved this many at a time, so a scan stopped
+    /// partway keeps them and the next one doesn't read them again.
+    /// </summary>
+    internal int ScanSaveBatchSize { get; set; } = 200;
+
     public CatalogRebuildResult Rebuild(
         IEnumerable<string> roots,
         CancellationToken cancellationToken = default)
@@ -256,6 +262,8 @@ public sealed class CatalogService
                 assets.Add(BuildAsset(path, scannedUtc, cancellationToken));
                 updated++;
                 stats.IndexedCount++;
+                if (assets.Count >= ScanSaveBatchSize)
+                    SaveScanBatch(assets, resized, redated, dateRecheck);
             }
             catch (OperationCanceledException)
             {
@@ -322,6 +330,29 @@ public sealed class CatalogService
             LeftInCloudCount = leftInCloud,
             UnreadableFolderCount = unreadable.Count
         };
+    }
+
+    // Rows only go in here. Sweeping the rows of files that are gone waits for a complete walk,
+    // since a walk stopped partway hasn't seen everything that is still there.
+    private void SaveScanBatch(
+        List<CatalogAssetRecord> assets,
+        List<(string Path, int Width, int Height)> resized,
+        List<(string Path, DateTimeOffset? CapturedUtc)> redated,
+        HashSet<string> dateRecheck)
+    {
+        using var conn = Open();
+        using var tx = conn.BeginTransaction();
+        foreach (var asset in assets)
+            UpsertAsset(conn, tx, asset);
+        foreach (var (path, width, height) in resized)
+            UpdateSize(conn, tx, path, width, height);
+        foreach (var asset in assets)
+            dateRecheck.Remove(asset.SourcePath);
+        UpdateRecheckedDates(conn, tx, redated, anyLeft: false);
+        tx.Commit();
+        assets.Clear();
+        resized.Clear();
+        redated.Clear();
     }
 
     // Files catalogued before version 6, or added by a path that doesn't classify, get sorted

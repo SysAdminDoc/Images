@@ -26,6 +26,57 @@ public sealed class CatalogWatchServiceTests
         Assert.NotNull(catalog.GetByPath(path));
     }
 
+    [Fact]
+    public async Task AFileArrivingDuringAScan_WaitsForIt_AndThenOneMoreRuns()
+    {
+        using var temp = TestDirectory.Create();
+        var library = Directory.CreateDirectory(Path.Combine(temp.Path, "library")).FullName;
+        using (var image = new MagickImage(MagickColors.Green, 4, 4) { Format = MagickFormat.Png })
+            image.Write(Path.Combine(library, "first.png"));
+        using var hashing = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim(true);
+        string Hash(string path, CancellationToken token)
+        {
+            hashing.Set();
+            release.Wait(TimeSpan.FromSeconds(30));
+            return Path.GetFileName(path);
+        }
+
+        var catalog = new CatalogService(Path.Combine(temp.Path, "catalog.db"), CatalogService.ReadSidecarFileSummary, Hash);
+        Assert.True(catalog.RegisterRoot(library));
+        using var watcher = new CatalogWatchService(catalog, TimeSpan.FromMilliseconds(40), TimeSpan.FromHours(1));
+        await watcher.StartAsync();
+        Assert.Equal(1, watcher.RefreshCount);
+
+        // A slow file holds the next scan, and three more arrive while it runs.
+        release.Reset();
+        hashing.Reset();
+        var slow = Path.Combine(library, "slow.png");
+        using (var image = new MagickImage(MagickColors.Red, 5, 4) { Format = MagickFormat.Png })
+            image.Write(slow);
+        Assert.True(hashing.Wait(TimeSpan.FromSeconds(15)));
+        var late = new List<string>();
+        for (var i = 0; i < 3; i++)
+        {
+            var path = Path.Combine(library, $"late{i}.png");
+            using (var image = new MagickImage(MagickColors.Blue, 6 + (uint)i, 4) { Format = MagickFormat.Png })
+                image.Write(path);
+            late.Add(path);
+            await Task.Delay(100);
+        }
+
+        release.Set();
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
+        while (late.Any(path => catalog.GetByPath(path) is null) && DateTime.UtcNow < deadline)
+            await Task.Delay(50);
+        await Task.Delay(500);
+
+        Assert.NotNull(catalog.GetByPath(slow));
+        Assert.All(late, path => Assert.NotNull(catalog.GetByPath(path)));
+        // The first scan, the slow one that wasn't canceled, and one more for the late files.
+        Assert.Equal(3, watcher.RefreshCount);
+    }
+
     // V140-209: the watchers report changes, so a tick with nothing to notice must not scan. A
     // folder that goes away and comes back is scanned once for each change.
     [Fact]
