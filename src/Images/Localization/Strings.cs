@@ -1411,6 +1411,9 @@ public static class Strings
     public static string ImportInboxPicasaUndoneFormat => Get(nameof(ImportInboxPicasaUndoneFormat));
     public static string ImportInboxPicasaUndonePartialFormat => Get(nameof(ImportInboxPicasaUndonePartialFormat));
     public static string CodecWindowsMissingFixesFormat => Get(nameof(CodecWindowsMissingFixesFormat));
+    public static string OiioExrHeldOldFormat => Get(nameof(OiioExrHeldOldFormat));
+    public static string OiioExrHeldUnknownFormat => Get(nameof(OiioExrHeldUnknownFormat));
+    public static string SettingsOiioOnDpxOnlyStatusFormat => Get(nameof(SettingsOiioOnDpxOnlyStatusFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

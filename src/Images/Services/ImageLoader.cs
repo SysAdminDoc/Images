@@ -106,6 +106,8 @@ public static class ImageLoader
         string? archivePassword = null)
     {
         var result = LoadFile(path, pageIndex, archiveSpreadMode, archiveRightToLeft, archivePassword);
+        if (OiioToolRuntime.ExrHoldNoteFor(path) is { } held)
+            result = result with { DecoderUsed = $"{result.DecoderUsed} · {held}" };
         return SupportedImageFormats.IsCropWritableRaster(path)
             ? result with { FrameLayout = InPlaceImageFile.Inspect(path) }
             : result;

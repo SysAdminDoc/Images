@@ -103,12 +103,27 @@ try {
         throw "Staged oiiotool reports '$version', expected '$ExpectedVersion'."
     }
 
+    # Images sends multi-part and deep EXR to oiiotool only when the bundle's OpenEXR has the
+    # fixes for GHSA-frx8-5p4h-j8m7 and GHSA-hjw7-cqx6-rwq5. It reads the version the same way,
+    # from the DLL names, and the oldest one counts.
+    $minimumOpenExr = [version]"3.5.5"
+    $openExr = Get-ChildItem -LiteralPath $destinationFull -Filter "OpenEXR*.dll" |
+        ForEach-Object {
+            if ($_.Name -match '^OpenEXR(?:Core|Util)?_v_(\d+)_(\d+)_(\d+)_') {
+                [version]("{0}.{1}.{2}" -f $Matches[1], $Matches[2], $Matches[3])
+            }
+        } |
+        Sort-Object |
+        Select-Object -First 1
+    $openExrText = if ($openExr) { $openExr.ToString() } else { "unknown" }
+
     $files = Get-ChildItem -LiteralPath $destinationFull -File | Sort-Object Name
     $sizeMiB = [math]::Round((($files | Measure-Object Length -Sum).Sum) / 1MB, 1)
     $lines = @(
         "OpenImageIO $version command-line tools (oiiotool, idiff)",
         "Source: $ArtifactUrl",
         "Wheel SHA-256: $artifactHash",
+        "OpenEXR: $openExrText",
         "License: Apache-2.0 (licenses\LICENSE.md); bundled libraries in licenses\THIRD-PARTY.md",
         "Visual C++ runtime copied from this PC's System32.",
         "Size: $sizeMiB MiB",
@@ -127,6 +142,10 @@ try {
     Write-Host "Version:          $version"
     Write-Host "Wheel SHA-256:    $artifactHash"
     Write-Host "Size:             $sizeMiB MiB"
+    Write-Host "OpenEXR:          $openExrText"
+    if (-not $openExr -or $openExr -lt $minimumOpenExr) {
+        Write-Warning "This bundle's OpenEXR is older than $minimumOpenExr, so Images keeps multi-part and deep EXR on its built-in decoder. DPX, Cineon and idiff work as usual."
+    }
 }
 finally {
     Remove-Item -LiteralPath $workRoot -Recurse -Force -ErrorAction SilentlyContinue

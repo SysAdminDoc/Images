@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- The optional OpenImageIO tools now run offline, in the same container as plugins, on a copy of the picture. A hostile DPX or EXR that got control of the tool could have reached your files and the network. Multi-part and deep EXR stay on the built-in decoder while the bundle's OpenEXR is older than 3.5.5, and Settings says so. A file with the wrong extension is no longer handed to another decoder in the bundle. The export preview's score tools run in that container too.
 - About and the system report check the Windows codec extensions against Microsoft's fixes through December 2026. HEIF, HEVC and WebP extensions with known flaws used to pass as fine, and an up-to-date Windows 10 PC got a Raw Image Extension warning it could never clear. They also say when Windows itself is missing its newest codec fixes, and name the month.
 - Content Credentials are checked with c2patool 0.29.1. It catches a kind of file that was changed after signing and still read as trusted with the older tool. A c2patool older than 0.28.0 is now reported as too old.
 - A Picasa import can be undone. Undo in the Import Inbox puts every sidecar it changed back the way it was and removes the ones it created, and the import shows up in the Recovery Center. It also keeps the face regions digiKam, Lightroom or face review already wrote and adds Picasa's beside them. It used to replace them. A sidecar that stored its rating as an element no longer ends up with two ratings.

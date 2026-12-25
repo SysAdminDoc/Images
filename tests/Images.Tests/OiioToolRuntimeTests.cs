@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.IO;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using ImageMagick;
 using Images.Services;
 
@@ -11,6 +13,8 @@ public sealed class OiioToolRuntimeTests
 
     // With the tools staged and the setting on, a DPX and a two-part EXR open through oiiotool
     // (the EXR as two pages), and idiff tells a copy from a changed file with its largest error.
+    // The floor is lowered here so the multi-part path stays covered while the pinned wheel still
+    // carries an OpenEXR older than the fixes.
     [Fact]
     public void StagedTools_OpenDpxAndMultiPartExr_AndMeasureDifferences()
     {
@@ -31,8 +35,10 @@ public sealed class OiioToolRuntimeTests
         Assert.Equal(1, ImageLoader.Load(exr).Pages?.PageCount ?? 1);
 
         var previousCache = OiioToolRuntime.CacheDirectory;
+        var previousFloor = OiioToolRuntime.MinimumOpenExr;
         OiioToolRuntime.DirectoryOverride = StagedDirectory;
         OiioToolRuntime.CacheDirectory = Path.Combine(temp.Path, "oiio");
+        OiioToolRuntime.MinimumOpenExr = new Version(3, 5, 0);
         OiioToolRuntime.Enabled = true;
         try
         {
@@ -63,6 +69,104 @@ public sealed class OiioToolRuntimeTests
             OiioToolRuntime.Enabled = false;
             OiioToolRuntime.DirectoryOverride = null;
             OiioToolRuntime.CacheDirectory = previousCache;
+            OiioToolRuntime.MinimumOpenExr = previousFloor;
+        }
+    }
+
+    // Multi-part and deep EXR go to the tools only once their OpenEXR is 3.5.5 or newer, read from
+    // the names the wheel gives its DLLs. A bundle that doesn't say is treated as too old.
+    [Theory]
+    [InlineData("OpenEXR_v_3_5_2_OpenImageIO_v3_2.dll", "3.5.2", true)]
+    [InlineData("OpenEXRCore_v_3_5_4_OpenImageIO_v3_2.dll", "3.5.4", true)]
+    [InlineData("OpenEXR_v_3_5_5_OpenImageIO_v3_2.dll", "3.5.5", false)]
+    [InlineData("OpenEXR_v_3_6_0_OpenImageIO_v3_3.dll", "3.6.0", false)]
+    [InlineData("OpenEXR-3_5.dll", null, true)]
+    public void ExrIsHeldBack_UntilTheStagedOpenExrHasTheFixes(string dllName, string? version, bool held)
+    {
+        using var temp = TestDirectory.Create();
+        File.WriteAllBytes(Path.Combine(temp.Path, dllName), []);
+        OiioToolRuntime.DirectoryOverride = temp.Path;
+        try
+        {
+            Assert.Equal(version is null ? null : Version.Parse(version), OiioToolRuntime.OpenExrVersion);
+            Assert.Equal(held, OiioToolRuntime.HoldsExrBack);
+            Assert.Equal(held, OiioToolRuntime.ExrHoldNote is not null);
+        }
+        finally
+        {
+            OiioToolRuntime.DirectoryOverride = null;
+        }
+    }
+
+    // The tools run in the offline container: a picture is read from a copy in the run folder and
+    // nothing is written or read beside it. While their OpenEXR is too old a two-part EXR opens
+    // the usual way with a line saying why, DPX still converts, and a JPEG XL named .dpx is refused.
+    [Fact]
+    public void StagedTools_RunOffline_HoldExrBack_AndRefuseARenamedFile()
+    {
+        if (!File.Exists(Path.Combine(StagedDirectory, "oiiotool.exe")))
+            Assert.Skip("Stage the OpenImageIO tools with scripts/Prepare-OiioBundle.ps1 to run this.");
+
+        using var temp = TestDirectory.Create();
+        var dpx = Path.Combine(temp.Path, "plate.dpx");
+        var exr = Path.Combine(temp.Path, "render.exr");
+        var renamed = Path.Combine(temp.Path, "renamed.dpx");
+        Oiiotool("--pattern", "fill:top=0.1,0.2,0.3:bottom=0.8,0.7,0.6", "64x48", "3", "-d", "uint10", "-o", dpx);
+        Oiiotool("--pattern", "constant:color=1,0.5,0.25", "64x48", "3", "--attrib", "oiio:subimagename", "beauty",
+            "--pattern", "constant:color=0.5", "64x48", "1", "--chnames", "Z", "--attrib", "oiio:subimagename", "depth",
+            "--siappend", "-d", "half", "-o", exr);
+        var photo = Path.Combine(temp.Path, "photo.jxl");
+        Oiiotool("--pattern", "constant:color=1,0,0", "64x48", "3", "-o", photo);
+        File.Move(photo, renamed);
+
+        var previousCache = OiioToolRuntime.CacheDirectory;
+        var previousFloor = OiioToolRuntime.MinimumOpenExr;
+        OiioToolRuntime.DirectoryOverride = StagedDirectory;
+        OiioToolRuntime.CacheDirectory = Path.Combine(temp.Path, "oiio");
+        OiioToolRuntime.MinimumOpenExr = new Version(99, 0, 0);
+        OiioToolRuntime.Enabled = true;
+        try
+        {
+            Assert.False(OiioToolRuntime.Handles(exr));
+            var render = ImageLoader.Load(exr);
+            Assert.DoesNotContain("OpenImageIO (oiiotool)", render.DecoderUsed);
+            Assert.Equal(1, render.Pages?.PageCount ?? 1);
+            Assert.Contains("99.0.0", render.DecoderUsed);
+            Assert.EndsWith(OiioToolRuntime.ExrHoldNote!, render.DecoderUsed);
+
+            // DPX still converts, its run folder is gone afterwards, and the copy that is kept
+            // no longer lets the container change it.
+            var converted = OiioToolRuntime.ConvertForViewing(dpx);
+            Assert.Empty(Directory.GetDirectories(OiioToolRuntime.CacheDirectory));
+            Assert.DoesNotContain(
+                new FileInfo(converted).GetAccessControl().GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>(),
+                rule => rule.IdentityReference.Equals(OfflineSandbox.ContainerSid));
+
+            Assert.Throws<InvalidOperationException>(() => OiioToolRuntime.ConvertForViewing(renamed));
+
+            // Straight at the tool: it writes in its run folder, and can neither write nor read beside it.
+            var tool = OiioToolRuntime.OiioTool!;
+            var run = Directory.CreateDirectory(Path.Combine(temp.Path, "run")).FullName;
+            OfflineSandbox.Allow(run, FileSystemRights.Modify);
+            var inside = Path.Combine(run, "plate.dpx");
+            File.Copy(dpx, inside);
+            var limit = TimeSpan.FromSeconds(30);
+            Assert.Equal(0, OiioToolRuntime.Run(OiioToolRuntime.BuildConversion(tool, inside, Path.Combine(run, "inside.tif"), 0), run, limit, 65536).ExitCode);
+
+            var outside = Path.Combine(temp.Path, "outside.tif");
+            Assert.NotEqual(0, OiioToolRuntime.Run(OiioToolRuntime.BuildConversion(tool, inside, outside, 0), run, limit, 65536).ExitCode);
+            Assert.False(File.Exists(outside));
+
+            var fromOutside = Path.Combine(run, "from-outside.tif");
+            Assert.NotEqual(0, OiioToolRuntime.Run(OiioToolRuntime.BuildConversion(tool, dpx, fromOutside, 0), run, limit, 65536).ExitCode);
+            Assert.False(File.Exists(fromOutside));
+        }
+        finally
+        {
+            OiioToolRuntime.Enabled = false;
+            OiioToolRuntime.DirectoryOverride = null;
+            OiioToolRuntime.CacheDirectory = previousCache;
+            OiioToolRuntime.MinimumOpenExr = previousFloor;
         }
     }
 

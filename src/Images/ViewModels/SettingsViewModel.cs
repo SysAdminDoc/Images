@@ -827,10 +827,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             Raise(nameof(OpenImageIoSidecar));
             if (!value)
                 SetStatus(Strings.SettingsOiioOffStatus, SettingsStatusToneKind.Success);
-            else if (OiioToolRuntime.IsStaged)
-                SetStatus(Strings.SettingsOiioOnStatus, SettingsStatusToneKind.Success);
-            else
+            else if (!OiioToolRuntime.IsStaged)
                 SetStatus(Strings.SettingsOiioMissingStatus, SettingsStatusToneKind.Warning);
+            else if (OiioToolRuntime.ExrHoldNote is { } held)
+                SetStatus(Strings.Format(nameof(Strings.SettingsOiioOnDpxOnlyStatusFormat), held), SettingsStatusToneKind.Warning);
+            else
+                SetStatus(Strings.SettingsOiioOnStatus, SettingsStatusToneKind.Success);
         }
     }
 

@@ -4338,6 +4338,15 @@ Details written to:
   <data name="CodecWindowsMissingFixesFormat" xml:space="preserve">
     <value>Windows is missing codec fixes from {0}. Install the latest updates from Windows Update.</value>
   </data>
+  <data name="OiioExrHeldOldFormat" xml:space="preserve">
+    <value>Multi-part and deep EXR open the usual way, because the staged OpenEXR {0} is older than {1}.</value>
+  </data>
+  <data name="OiioExrHeldUnknownFormat" xml:space="preserve">
+    <value>Multi-part and deep EXR open the usual way, because the staged OpenEXR doesn't say its version. It needs {0} or newer.</value>
+  </data>
+  <data name="SettingsOiioOnDpxOnlyStatusFormat" xml:space="preserve">
+    <value>OpenImageIO is on for DPX and Cineon. {0}</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

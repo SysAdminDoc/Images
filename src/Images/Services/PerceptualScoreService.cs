@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Security.AccessControl;
 using ImageMagick;
 using Microsoft.Extensions.Logging;
 
@@ -143,9 +144,12 @@ public static class PerceptualScoreService
         start.ArgumentList.Add(pair.EncodedPath);
 
         CancellationTokenRegistration registration = default;
-        using var job = ChildProcessJob.Create(MemoryLimitBytes);
+        using var job = ChildProcessJob.Create(MemoryLimitBytes, offline: true);
         try
         {
+            // Offline, in the plugins' AppContainer: the tool reads its own folder and the pair's, nothing else.
+            OfflineSandbox.Allow(Path.GetDirectoryName(executable)!, FileSystemRights.ReadAndExecute);
+            OfflineSandbox.Allow(pair.Folder, FileSystemRights.Read);
             var result = BoundedProcessRunner.Run(
                 start,
                 TimeoutMilliseconds,
@@ -160,6 +164,11 @@ public static class PerceptualScoreService
                 return null;
             }
             return result.StandardOutput;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
+        {
+            Log.LogWarning(ex, "{Tool} could not start offline", Path.GetFileName(executable));
+            return null;
         }
         finally
         {
