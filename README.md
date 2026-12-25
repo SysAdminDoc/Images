@@ -88,6 +88,8 @@ A third box, unticked by default, downloads Windows OCR language data from Windo
 
 Another unticked box, **Show Images thumbnails in Explorer**, gives Explorer thumbnails for PSD files, plus RAW, JPEG XL, AVIF and HEIC photos when Windows has no codec for them on that PC. Formats that Windows or another app already previews are left alone. Nothing is decoded inside Explorer, because each thumbnail comes from the same low-integrity decoder Images uses, and a file it can't read just keeps its generic icon. Untick the box on a later install, or uninstall, and every key it added goes away.
 
+The last unticked box adds **Convert or resize with Images** to the right-click menu of photo files. Select up to 100 photos in Explorer, pick it, and they all land in one batch window, where copies keep their metadata unless you add a strip step.
+
 Uninstalling keeps your data in `%LOCALAPPDATA%\Images`, since it can hold quarantined originals, unsent email drafts and writeback backups. The [privacy policy](docs/privacy-policy.md#uninstalling) says what's in there and when it's safe to delete.
 
 ### Portable

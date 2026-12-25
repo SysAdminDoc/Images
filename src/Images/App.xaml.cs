@@ -13,6 +13,7 @@ public partial class App : Application
     private readonly Microsoft.Extensions.Logging.ILogger _log = Log.For<App>();
     private CatalogWatchService? _catalogWatch;
     private SingleInstanceService? _singleInstance;
+    private SingleInstanceService? _batchHost;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -79,6 +80,27 @@ public partial class App : Application
             var exitCode = SafetyCli.Run(e.Args);
             Shutdown(exitCode);
             return;
+        }
+
+        // V140-233: Explorer's "Convert or resize with Images" starts one launch per selected file.
+        // The first opens the batch window; the rest hand their files to it and end here.
+        IReadOnlyList<string>? batchFiles = null;
+        BatchLaunch.Inbox? batchInbox = null;
+        if (BatchLaunch.IsBatchCommand(e.Args))
+        {
+            batchFiles = BatchLaunch.Files(e.Args, raw => TryResolveArgPath(raw, out var path) ? path : null);
+            var inbox = new BatchLaunch.Inbox();
+            _batchHost = SingleInstanceService.Listen(
+                path => Task.FromResult(TryResolveArgPath(path, out var resolved) && inbox.Accept(resolved)),
+                BatchLaunch.PipeName);
+            if (_batchHost is null && BatchLaunch.TryJoin(batchFiles))
+            {
+                LaunchTiming.Log(_log, "batch-files-handed-off", $"{batchFiles.Count} files");
+                Shutdown(0);
+                return;
+            }
+
+            batchInbox = inbox;
         }
 
         // With window reuse on, one file goes to the window that's already open, and this launch ends.
@@ -196,6 +218,7 @@ public partial class App : Application
         {
             _catalogWatch?.Dispose();
             _singleInstance?.Dispose();
+            _batchHost?.Dispose();
             _ = PhotoTextIndexer.Shared.Stop();
             Log.Shutdown();
         };
@@ -228,6 +251,18 @@ public partial class App : Application
 
         ThemeService.Initialize(this, SettingsService.Instance);
         WindowCaptureGuard.Initialize(SettingsService.Instance.GetBool(Keys.ExcludeFromCapture, false));
+
+        if (batchFiles is not null && batchInbox is not null)
+        {
+            var batch = new BatchProcessorWindow();
+            MainWindow = batch;
+            foreach (var file in batchFiles)
+                batch.AddSource(file);
+            batchInbox.Attach(path => batch.Dispatcher.InvokeAsync(() => batch.AddSource(path)));
+            batch.Show();
+            LaunchTiming.Log(_log, "batch-window-shown", $"{batchFiles.Count} files");
+            return;
+        }
 
         var window = new MainWindow();
         var uiaBackground = IsUiaBackgroundLaunch(e.Args);

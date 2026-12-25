@@ -195,6 +195,10 @@ public static class CliReport
         sb.AppendLine("  Images.exe --peek <path>");
         sb.AppendLine("    Chromeless, topmost, maximized preview of <path>. Esc closes.");
         sb.AppendLine();
+        sb.AppendLine("  Images.exe --batch <path> [<path> ...]");
+        sb.AppendLine("    Open the batch window with those files. Launches started together");
+        sb.AppendLine("    (one per file, as Explorer's right-click entry does) share one window.");
+        sb.AppendLine();
         sb.AppendLine("  Images.exe --listen <port>  |  -l <port>");
         sb.AppendLine("    Start the viewer with a loopback TCP listener on <port>.");
         sb.AppendLine("    Send the session token as the first line, then UTF-8 file paths.");

@@ -143,6 +143,9 @@ Name: "windowsocr"; Description: "Download Windows OCR language data from Window
 ; Off by default. Claims only the formats nothing else on the PC previews (PSD, and RAW, JPEG XL or
 ; AVIF when Windows has no codec for them); unticking it on a reinstall takes them back.
 Name: "explorerthumbnails"; Description: "Show Images thumbnails in Explorer for formats Windows can't preview, such as PSD"; GroupDescription: "Explorer:"; Flags: unchecked
+; Off by default. Adds the batch window to the right-click menu of photo files; unticking it on a
+; reinstall takes it back.
+Name: "batchverb"; Description: "Add ""Convert or resize with Images"" to Explorer's right-click menu for photos"; GroupDescription: "Explorer:"; Flags: unchecked
 
 [Files]
 ; ..\publish is the self-contained dotnet publish output the workflow generates
@@ -215,6 +218,28 @@ Root: HKA; Subkey: "Software\Classes\{#Ext}\OpenWithProgids"; ValueType: none; V
 #endsub
 
 #for {Rest = StaleExtensions; Rest != ""; Rest = OtherWords(Rest)} ForgetGenericType
+
+; V140-233: "Convert or resize with Images" on photo files, whatever app opens them. SystemFileAssociations
+; applies to the extension itself, so another app's default choice is left alone. Explorer runs a command
+; verb once per selected file; Player raises the limit on how many files show the entry from 15 to 100,
+; and the launches gather in one batch window (BatchLaunch). Comic archives and documents are left out.
+#sub RegisterBatchVerb
+  #define Ext FirstWord(Rest)
+  #define BatchKey "Software\Classes\SystemFileAssociations\" + Ext + "\shell\Images.Batch"
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\{#Ext}"; Flags: uninsdeletekeyifempty; Tasks: batchverb
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\{#Ext}\shell"; Flags: uninsdeletekeyifempty; Tasks: batchverb
+Root: HKA; Subkey: "{#BatchKey}"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Convert or resize with Images"; Flags: uninsdeletekey; Tasks: batchverb
+Root: HKA; Subkey: "{#BatchKey}"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#MyAppExeName}"",0"; Tasks: batchverb
+Root: HKA; Subkey: "{#BatchKey}"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"; Tasks: batchverb
+Root: HKA; Subkey: "{#BatchKey}\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" --batch ""%1"""; Tasks: batchverb
+Root: HKA; Subkey: "{#BatchKey}"; ValueType: none; Flags: deletekey; Tasks: not batchverb
+#endsub
+
+#sub RegisterBatchType
+  #for {Rest = Field(FileTypes[Row], 3); Rest != ""; Rest = OtherWords(Rest)} RegisterBatchVerb
+#endsub
+
+#for {Row = 0; Row < 12; Row++} RegisterBatchType
 
 [Run]
 ; The Explorer thumbnail handler registers itself machine-wide for the formats it finds unclaimed,
