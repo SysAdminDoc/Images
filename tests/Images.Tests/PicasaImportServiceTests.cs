@@ -188,6 +188,62 @@ public sealed class PicasaImportServiceTests
     }
 
     [Fact]
+    public void ImportFolder_KeepsOtherProgramsFacesAndOneRating_AndUndoPutsEverySidecarBack()
+    {
+        using var temp = TestDirectory.Create();
+        var tagged = temp.WriteFile("tagged.jpg", "image bytes");
+        var fresh = temp.WriteFile("fresh.jpg", "image bytes");
+        // One region in each XMP spelling, and the rating as an element.
+        var before = """
+            <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+            <rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:mwg-rs="http://www.metadataworkinggroup.com/schemas/regions/" xmlns:stArea="http://ns.adobe.com/xmp/sType/Area#">
+            <xmp:Rating>2</xmp:Rating>
+            <mwg-rs:Regions rdf:parseType="Resource"><mwg-rs:RegionList><rdf:Bag>
+            <rdf:li><rdf:Description mwg-rs:Name="Grace Hopper" mwg-rs:Type="Face"><mwg-rs:Area stArea:x="0.2" stArea:y="0.2" stArea:w="0.1" stArea:h="0.1" stArea:unit="normalized"/></rdf:Description></rdf:li>
+            <rdf:li rdf:parseType="Resource"><mwg-rs:Name>Alan Turing</mwg-rs:Name><mwg-rs:Type>Face</mwg-rs:Type><mwg-rs:Area rdf:parseType="Resource"><stArea:x>0.8</stArea:x><stArea:y>0.8</stArea:y><stArea:w>0.1</stArea:w><stArea:h>0.1</stArea:h><stArea:unit>normalized</stArea:unit></mwg-rs:Area></rdf:li>
+            </rdf:Bag></mwg-rs:RegionList></mwg-rs:Regions>
+            </rdf:Description></rdf:RDF></x:xmpmeta>
+            """;
+        File.WriteAllText(tagged + ".xmp", before);
+        temp.WriteFile(".picasa.ini", """
+        [tagged.jpg]
+        rating=4
+        faces=rect64(1000200050006000),abc123
+
+        [fresh.jpg]
+        star=yes
+        """);
+        var contacts = temp.WriteFile("contacts.xml", """<contacts><contact id="abc123" name="Ada Lovelace" /></contacts>""");
+        var service = new PicasaImportService(
+            new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery")),
+            new SettingsService(Path.Combine(temp.Path, "settings.db")));
+
+        var result = service.ImportFolder(temp.Path, contacts);
+
+        Assert.True(result.Success, result.Message);
+        XNamespace rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+        XNamespace mwg = "http://www.metadataworkinggroup.com/schemas/regions/";
+        XNamespace xmp = "http://ns.adobe.com/xap/1.0/";
+        var document = XDocument.Load(tagged + ".xmp");
+        var names = document.Descendants(mwg + "RegionList").Elements(rdf + "Bag").Elements(rdf + "li")
+            .Select(item => item.Element(rdf + "Description") ?? item)
+            .Select(region => region.Attribute(mwg + "Name")?.Value ?? region.Element(mwg + "Name")?.Value)
+            .Order()
+            .ToList();
+        Assert.Equal(["Ada Lovelace", "Alan Turing", "Grace Hopper"], names);
+        var ratings = document.Descendants().Attributes(xmp + "Rating").Select(rating => rating.Value)
+            .Concat(document.Descendants(xmp + "Rating").Select(rating => rating.Value))
+            .ToList();
+        Assert.Equal(["4"], ratings);
+        Assert.True(File.Exists(fresh + ".xmp"));
+
+        Assert.Equal((2, 0), service.Undo(Assert.IsType<string>(result.BatchId)));
+
+        Assert.Equal(before, File.ReadAllText(tagged + ".xmp"));
+        Assert.False(File.Exists(fresh + ".xmp"));
+    }
+
+    [Fact]
     public void ReadFaces_AcceptsRect64WithOmittedLeadingZeros()
     {
         var faces = PicasaImportService.ReadFaces(

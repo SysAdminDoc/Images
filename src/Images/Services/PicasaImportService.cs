@@ -35,7 +35,14 @@ public sealed record PicasaImportSummary(
     int FacesWritten,
     int ContactsResolved,
     int MissingImages,
-    string Message);
+    string Message)
+{
+    /// <summary>The Recovery Center group of the sidecars this import wrote, or null when it wrote none.</summary>
+    public string? BatchId { get; init; }
+
+    /// <summary>Set when the import's undo copies alone are larger than the size cap.</summary>
+    public string? BackupNote { get; init; }
+}
 
 public sealed class PicasaImportService
 {
@@ -52,6 +59,27 @@ public sealed class PicasaImportService
     private static readonly XNamespace MwgRs = "http://www.metadataworkinggroup.com/schemas/regions/";
     private static readonly XNamespace StArea = "http://ns.adobe.com/xmp/sType/Area#";
     private static readonly XNamespace Imv = "https://github.com/SysAdminDoc/Images/ns/1.0/";
+
+    // A face counts as already there when its middle is within this much of the picture.
+    private const double SameFaceTolerance = 0.02;
+
+    private readonly RecoveryCenterService _recoveryCenter;
+    private readonly Func<string, string?> _backup;
+
+    public PicasaImportService(RecoveryCenterService? recoveryCenter = null, SettingsService? settings = null)
+    {
+        _recoveryCenter = recoveryCenter ?? new RecoveryCenterService();
+        var backupSettings = settings ?? SettingsService.Instance;
+        _backup = path => WritebackGuardService.EnsureBackup(path, backupSettings);
+    }
+
+    /// <summary>Puts back every sidecar one import changed and removes the ones it created.</summary>
+    public (int Restored, int Failed) Undo(string batchId)
+    {
+        var restorable = _recoveryCenter.ListRestorableBatch(batchId).Count;
+        var result = _recoveryCenter.RestoreBatch(batchId);
+        return (restorable - result.FailedCount, result.FailedCount);
+    }
 
     public PicasaImportSummary ImportFolder(
         string folderPath,
@@ -84,6 +112,8 @@ public sealed class PicasaImportService
             var contacts = LoadContacts(contactsPath);
             var entries = ParseIni(iniPath);
             var albumNames = BuildAlbumNameMap(entries);
+            var batchId = Guid.NewGuid().ToString("N");
+            using var copies = WritebackGuardService.BeginBatch();
             var results = new List<PicasaImageImportResult>();
             var sidecarsWritten = 0;
             var ratingsWritten = 0;
@@ -152,7 +182,7 @@ public sealed class PicasaImportService
                     continue;
                 }
 
-                WriteSidecar(imagePath, rating, albums, faces);
+                WriteSidecar(imagePath, rating, albums, faces, batchId);
                 sidecarsWritten++;
                 if (rating is not null) ratingsWritten++;
                 albumsWritten += albums.Count;
@@ -201,7 +231,11 @@ public sealed class PicasaImportService
                 FacesWritten: facesWritten,
                 ContactsResolved: contactsResolved,
                 MissingImages: missingImages,
-                Message: message);
+                Message: message)
+            {
+                BatchId = sidecarsWritten > 0 ? batchId : null,
+                BackupNote = copies.OverCapNote,
+            };
         }
         catch (OperationCanceledException)
         {
@@ -447,21 +481,27 @@ public sealed class PicasaImportService
         }
     }
 
-    private static void WriteSidecar(
+    private void WriteSidecar(
         string imagePath,
         int? rating,
         IReadOnlyList<string> albums,
-        IReadOnlyList<PicasaFaceRegion> faces)
+        IReadOnlyList<PicasaFaceRegion> faces,
+        string batchId)
     {
         var sidecarPath = imagePath + ".xmp";
-        var document = File.Exists(sidecarPath)
+        var exists = File.Exists(sidecarPath);
+        var document = exists
             ? BoundedXmlReader.Load(sidecarPath, LoadOptions.None)
             : CreateEmptySidecar();
         var description = EnsureDescription(document);
         EnsureNamespaces(document);
 
         if (rating is not null)
+        {
+            // Another program may have stored it as an element; two ratings would disagree.
+            XmpRating.RemoveAll(document);
             description.SetAttributeValue(Xmp + "Rating", rating.Value.ToString(CultureInfo.InvariantCulture));
+        }
 
         var faceNames = faces
             .Select(face => face.Name)
@@ -480,10 +520,18 @@ public sealed class PicasaImportService
             MergeExisting(description, Lr + "hierarchicalSubject", hierarchicalTags, "Picasa|Albums|", "Picasa|People|"));
 
         if (faces.Count > 0)
-            ReplaceRegions(description, faces);
+            MergeRegions(description, faces);
 
         description.SetAttributeValue(Imv + "PicasaImportedUtc", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+
+        var title = Images.Localization.Strings.PicasaImportRecoveryTitle;
+        var detail = Images.Localization.Strings.Format(nameof(Images.Localization.Strings.PicasaImportRecoveryDetailFormat), Path.GetFileName(imagePath));
+        var backup = exists ? _backup(sidecarPath) : null;
         SidecarWriter.SaveAtomically(document, sidecarPath);
+        if (exists)
+            _recoveryCenter.RecordWriteback(sidecarPath, title, detail, backup, batchId);
+        else
+            _recoveryCenter.RecordCreatedFile(sidecarPath, title, detail, batchId);
     }
 
     private static IReadOnlyList<string> MergeExisting(
@@ -531,28 +579,83 @@ public sealed class PicasaImportService
         description.Add(new XElement(name, new XElement(arrayType, values.Select(value => new XElement(Rdf + "li", value)))));
     }
 
-    private static void ReplaceRegions(XElement description, IReadOnlyList<PicasaFaceRegion> faces)
+    /// <summary>
+    /// Adds the Picasa faces to the photo's region list. Regions digiKam, Lightroom or face review
+    /// wrote stay. This importer's own earlier ones are replaced, and a face that's already there
+    /// under the same name in the same place isn't added a second time.
+    /// </summary>
+    private static void MergeRegions(XElement description, IReadOnlyList<PicasaFaceRegion> faces)
     {
-        description.Elements(MwgRs + "Regions").Remove();
-        description.Add(
-            new XElement(MwgRs + "Regions",
+        var container = description.Element(MwgRs + "Regions");
+        if (container is null)
+        {
+            container = new XElement(MwgRs + "Regions", new XAttribute(Rdf + "parseType", "Resource"));
+            description.Add(container);
+        }
+
+        // Both XMP spellings: the fields straight inside, or inside an rdf:Description.
+        var root = container.Element(Rdf + "Description") ?? container;
+        var list = root.Element(MwgRs + "RegionList");
+        if (list is null)
+        {
+            list = new XElement(MwgRs + "RegionList");
+            root.Add(list);
+        }
+
+        var bag = list.Element(Rdf + "Bag") ?? list.Element(Rdf + "Seq");
+        if (bag is null)
+        {
+            bag = new XElement(Rdf + "Bag");
+            list.Add(bag);
+        }
+
+        bag.Elements(Rdf + "li")
+            .Where(item => ReadField(item.Element(Rdf + "Description") ?? item, Imv + "PicasaContactId") is not null)
+            .Remove();
+        var kept = bag.Elements(Rdf + "li").Select(ReadRegion).OfType<(string Name, double X, double Y)>().ToList();
+
+        foreach (var face in faces)
+        {
+            var name = string.IsNullOrWhiteSpace(face.Name) ? face.ContactId : face.Name;
+            if (kept.Any(region => string.Equals(region.Name, name, StringComparison.OrdinalIgnoreCase) &&
+                                   Math.Abs(region.X - face.X) <= SameFaceTolerance &&
+                                   Math.Abs(region.Y - face.Y) <= SameFaceTolerance))
+            {
+                continue;
+            }
+
+            bag.Add(new XElement(Rdf + "li",
                 new XAttribute(Rdf + "parseType", "Resource"),
-                new XElement(MwgRs + "RegionList",
-                    new XElement(Rdf + "Bag",
-                        faces.Select(face =>
-                            new XElement(Rdf + "li",
-                                new XAttribute(Rdf + "parseType", "Resource"),
-                                new XElement(MwgRs + "Name", string.IsNullOrWhiteSpace(face.Name) ? face.ContactId : face.Name),
-                                new XElement(MwgRs + "Type", "Face"),
-                                new XElement(MwgRs + "Area",
-                                    new XAttribute(Rdf + "parseType", "Resource"),
-                                    new XAttribute(StArea + "x", FormatUnit(face.X)),
-                                    new XAttribute(StArea + "y", FormatUnit(face.Y)),
-                                    new XAttribute(StArea + "w", FormatUnit(face.Width)),
-                                    new XAttribute(StArea + "h", FormatUnit(face.Height)),
-                                    new XAttribute(StArea + "unit", "normalized")),
-                                new XElement(Imv + "PicasaContactId", face.ContactId)))))));
+                new XElement(MwgRs + "Name", name),
+                new XElement(MwgRs + "Type", "Face"),
+                new XElement(MwgRs + "Area",
+                    new XAttribute(Rdf + "parseType", "Resource"),
+                    new XAttribute(StArea + "x", FormatUnit(face.X)),
+                    new XAttribute(StArea + "y", FormatUnit(face.Y)),
+                    new XAttribute(StArea + "w", FormatUnit(face.Width)),
+                    new XAttribute(StArea + "h", FormatUnit(face.Height)),
+                    new XAttribute(StArea + "unit", "normalized")),
+                new XElement(Imv + "PicasaContactId", face.ContactId)));
+        }
     }
+
+    private static (string Name, double X, double Y)? ReadRegion(XElement item)
+    {
+        var region = item.Element(Rdf + "Description") ?? item;
+        var area = region.Element(MwgRs + "Area");
+        var areaRoot = area?.Element(Rdf + "Description") ?? area;
+        if (areaRoot is null ||
+            !double.TryParse(ReadField(areaRoot, StArea + "x"), NumberStyles.Float, CultureInfo.InvariantCulture, out var x) ||
+            !double.TryParse(ReadField(areaRoot, StArea + "y"), NumberStyles.Float, CultureInfo.InvariantCulture, out var y))
+        {
+            return null;
+        }
+
+        return ((ReadField(region, MwgRs + "Name") ?? "").Trim(), x, y);
+    }
+
+    private static string? ReadField(XElement element, XName name)
+        => element.Attribute(name)?.Value ?? element.Element(name)?.Value;
 
     private static XElement EnsureDescription(XDocument document)
     {

@@ -4323,6 +4323,18 @@ Details written to:
   <data name="BatchWebGalleryDoneInSubfolderFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!! Web gallery ready: {0} photos, {1} failed. The folder you picked already had files of its own, so the gallery is in its "{2}" folder. Open index.html there. !!!!!!!!!!!!]</value>
   </data>
+  <data name="PicasaImportRecoveryTitle" xml:space="preserve">
+    <value>[!!!! Picasa import !!!!]</value>
+  </data>
+  <data name="PicasaImportRecoveryDetailFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Wrote Picasa's rating, albums and faces to the sidecar of {0}. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ImportInboxPicasaUndoneFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Put back {0} sidecar{1} the Picasa import changed. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ImportInboxPicasaUndonePartialFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Put back {0} sidecar{1} the Picasa import changed. {2} couldn't be put back. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

@@ -1406,6 +1406,10 @@ public static class Strings
     public static string SettingsThemeWindowsHighContrastNote => Get(nameof(SettingsThemeWindowsHighContrastNote));
     public static string WritebackBatchOverCapFormat => Get(nameof(WritebackBatchOverCapFormat));
     public static string BatchWebGalleryDoneInSubfolderFormat => Get(nameof(BatchWebGalleryDoneInSubfolderFormat));
+    public static string PicasaImportRecoveryTitle => Get(nameof(PicasaImportRecoveryTitle));
+    public static string PicasaImportRecoveryDetailFormat => Get(nameof(PicasaImportRecoveryDetailFormat));
+    public static string ImportInboxPicasaUndoneFormat => Get(nameof(ImportInboxPicasaUndoneFormat));
+    public static string ImportInboxPicasaUndonePartialFormat => Get(nameof(ImportInboxPicasaUndonePartialFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

@@ -14,7 +14,7 @@ namespace Images;
 public partial class ImportInboxWindow : Window
 {
     private readonly ImportInboxService _inbox = new();
-    private readonly PicasaImportService _picasaImport = new();
+    private readonly PicasaImportService _picasaImport;
     private readonly RecycleBinDeleteService _deleteService;
     private readonly RecoveryCenterService _recoveryCenter;
     private readonly TimedUndo _statusUndo = new();
@@ -34,6 +34,7 @@ public partial class ImportInboxWindow : Window
 
         _deleteService = deleteService ?? new RecycleBinDeleteService();
         _recoveryCenter = recoveryCenter ?? new RecoveryCenterService();
+        _picasaImport = new PicasaImportService(_recoveryCenter);
         StatusUndoButton.DataContext = _statusUndo;
         InboxList.ItemsSource = _rows;
         UpdateCounts();
@@ -186,7 +187,32 @@ public partial class ImportInboxWindow : Window
             await ReloadAsync();
         }
 
-        SetStatus(result.Message, result.Success ? ImportInboxStatus.Ready : ImportInboxStatus.Warning);
+        SetStatus(
+            result.BackupNote is { } note ? result.Message + " " + note : result.Message,
+            result.Success ? ImportInboxStatus.Ready : ImportInboxStatus.Warning);
+        if (result.BatchId is { } batchId)
+            _statusUndo.Offer(() => _ = UndoPicasaImportAsync(batchId));
+    }
+
+    private async Task UndoPicasaImportAsync(string batchId)
+    {
+        SetBusy(true);
+        (int Restored, int Failed) undone;
+        try
+        {
+            undone = await Task.Run(() => _picasaImport.Undo(batchId));
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+
+        await ReloadAsync();
+        SetStatus(
+            undone.Failed == 0
+                ? Strings.Format(nameof(Strings.ImportInboxPicasaUndoneFormat), undone.Restored, Plural(undone.Restored))
+                : Strings.Format(nameof(Strings.ImportInboxPicasaUndonePartialFormat), undone.Restored, Plural(undone.Restored), undone.Failed),
+            undone.Failed == 0 ? ImportInboxStatus.Ready : ImportInboxStatus.Warning);
     }
 
     private async void ChooseDestinationButton_Click(object sender, RoutedEventArgs e)
