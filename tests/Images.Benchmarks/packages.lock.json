@@ -98,6 +98,11 @@
           "System.Numerics.Tensors": "9.0.0"
         }
       },
+      "NTwain": {
+        "type": "Transitive",
+        "resolved": "3.7.6",
+        "contentHash": "eVE5ZNoz42ur9r0Y2YCnf4IArDH8vyt57K0CYEaDIrnL5qCjhyUjZWTrrifrkLyH1u5wFl9If0kKXRpp6z0eBA=="
+      },
       "OpenTK": {
         "type": "Transitive",
         "resolved": "4.3.0",
@@ -311,6 +316,7 @@
           "Microsoft.Data.Sqlite": "[10.0.16, )",
           "Microsoft.Extensions.Logging": "[10.0.16, )",
           "Microsoft.Windows.AI.MachineLearning": "[2.6.93, )",
+          "NTwain": "[3.7.6, )",
           "SQLitePCLRaw.bundle_e_sqlite3": "[3.0.5, )",
           "Serilog": "[4.4.2, )",
           "Serilog.Extensions.Logging": "[10.0.0, )",
