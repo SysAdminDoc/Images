@@ -22,6 +22,15 @@ public static class NetworkEgressService
     /// <summary>All recorded entries, newest first. Observable for WPF binding.</summary>
     public static ReadOnlyObservableCollection<NetworkEgressEntry> Entries { get; } = new(_entries);
 
+    /// <summary>
+    /// Called on the thread that binds <see cref="Entries"/>, before binding: WPF keeps this
+    /// registration per thread. Every change is made under _lock, so the view then takes changes
+    /// made on another thread (with no Application to marshal through, as in tests) instead of
+    /// throwing.
+    /// </summary>
+    internal static void AllowBindingOnThisThread()
+        => System.Windows.Data.BindingOperations.EnableCollectionSynchronization(Entries, _lock);
+
     /// <summary>Record an outbound network call.</summary>
     public static void Record(string url, string purpose, long bytes, long durationMs)
         => Record(url, purpose, bytes, durationMs, "outbound");

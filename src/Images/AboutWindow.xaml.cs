@@ -296,6 +296,7 @@ public partial class AboutWindow : Window
 
     private void PopulateNetworkActivity()
     {
+        NetworkEgressService.AllowBindingOnThisThread();
         NetworkActivityItems.ItemsSource = NetworkEgressService.Entries;
         var count = NetworkEgressService.Entries.Count;
         if (count == 0)
