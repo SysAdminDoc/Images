@@ -213,6 +213,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OiioToolRuntime.Enabled = _settings.GetBool(Keys.OiioSidecar, false);
         WasmDecodeSandbox.Enabled = _settings.GetBool(Keys.WasmWebpSandbox, false);
         ToneMapService.ViewTransformEnabled = _hdrOcioViewApplied = _settings.GetBool(Keys.HdrOcioView, false);
+        ToneMapService.ViewDisplay = _hdrOcioDisplayApplied = ToneMapService.ParseDisplay(
+            _settings.GetString(Keys.HdrOcioDisplay, nameof(OcioDisplay.Automatic)));
         _archiveRightToLeft = _settings.GetBool(Keys.ArchiveRightToLeft, false);
         _archiveOldScanFilterEnabled = _settings.GetBool(Keys.ArchiveOldScanFilter, false);
         _archiveContinuousModeEnabled = _settings.GetBool(Keys.ArchiveContinuousMode, false);
@@ -3334,6 +3336,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private bool _archiveContinuousModeEnabled;
     private bool _wholeSlidesListed;
     private bool _hdrOcioViewApplied;
+    private OcioDisplay _hdrOcioDisplayApplied;
     public bool ArchiveContinuousModeEnabled
     {
         get => _archiveContinuousModeEnabled;
@@ -8718,7 +8721,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     internal void OnDisplayColorStateChanged()
     {
         Raise(nameof(HdrDisplayStatus));
-        if (!ImageLoader.ColorManagedDisplay)
+        // The automatic OpenColorIO display follows the monitor even with color management off.
+        var ocioFollowsMonitor = ToneMapService.ViewTransformEnabled && ToneMapService.ViewDisplay == OcioDisplay.Automatic;
+        if (!ImageLoader.ColorManagedDisplay && !ocioFollowsMonitor)
             return;
 
         _preload.Reset();
@@ -9357,12 +9362,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var toneMapOperator = ToneMapService.ParseOperator(
             _settings.GetString(Keys.HdrToneMapOperator, ToneMapOperator.Reinhard.ToString()));
         var hdrOcioView = _settings.GetBool(Keys.HdrOcioView, false);
+        var hdrOcioDisplay = ToneMapService.ParseDisplay(_settings.GetString(Keys.HdrOcioDisplay, nameof(OcioDisplay.Automatic)));
         if (ImageLoader.ColorManagedDisplay != colorManaged || ImageLoader.HdrToneMapOperator != toneMapOperator ||
-            _hdrOcioViewApplied != hdrOcioView)
+            _hdrOcioViewApplied != hdrOcioView || _hdrOcioDisplayApplied != hdrOcioDisplay)
         {
             ImageLoader.ColorManagedDisplay = colorManaged;
             ImageLoader.HdrToneMapOperator = toneMapOperator;
             ToneMapService.ViewTransformEnabled = _hdrOcioViewApplied = hdrOcioView;
+            ToneMapService.ViewDisplay = _hdrOcioDisplayApplied = hdrOcioDisplay;
             _preload.Reset();
             if (HasDisplayImage && !IsOperationBusy && !IsTilePyramidActive)
                 ReloadCurrentPreservingViewState(resetPreload: true);

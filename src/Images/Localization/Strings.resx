@@ -4179,6 +4179,24 @@ Details written to:
   <data name="SettingsStreamTiffDescription" xml:space="preserve">
     <value>Experimental. A TIFF too big to open whole is read a band of rows at a time with the Windows decoder, so a 30,000 pixel scan needs a fraction of the memory. Zoomed-out levels are averaged from the level above and look a little softer. TIFFs Windows can't read, floating point TIFFs and turned ones are built the usual way.</value>
   </data>
+  <data name="SettingsOcioDisplayTitle" xml:space="preserve">
+    <value>OpenColorIO display</value>
+  </data>
+  <data name="SettingsOcioDisplayDescription" xml:space="preserve">
+    <value>The screen the OpenColorIO view is made for. Automatic uses Display P3 when the monitor's color profile has P3 primaries and Windows' Advanced Color is off, and sRGB otherwise.</value>
+  </data>
+  <data name="SettingsOcioDisplayAutomatic" xml:space="preserve">
+    <value>Automatic</value>
+  </data>
+  <data name="SettingsOcioDisplaySrgb" xml:space="preserve">
+    <value>sRGB</value>
+  </data>
+  <data name="SettingsOcioDisplayP3" xml:space="preserve">
+    <value>Display P3</value>
+  </data>
+  <data name="SettingsOcioDisplayChangedStatusFormat" xml:space="preserve">
+    <value>The OpenColorIO view will be made for {0}.</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

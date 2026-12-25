@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- The OpenColorIO view now has a Display P3 version. It's picked automatically when the monitor's color profile is Display P3 and Windows' Advanced Color is off, and a new "OpenColorIO display" setting can pin it to sRGB or Display P3.
 - EXR files saved in ACES (AP0 or AP1), P3, Rec.2020 or other primaries now show their own colors. The file's chromaticities are read from its header, and the picture is converted with the matching matrix, both through the OpenColorIO view and before the usual tone-map curve.
 - A new setting, "Build huge TIFF tiles a band at a time" under Settings > Advanced, builds the zoom tiles of a very large TIFF from a band of rows at a time, so a 30,000 x 30,000 scan needs about 100 MB instead of several gigabytes. It's off by default.
 - JPEG thumbnails decode at a reduced scale before they're shrunk, which takes less than half the CPU time and memory they used to.

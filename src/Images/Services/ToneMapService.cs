@@ -13,6 +13,14 @@ public enum ToneMapOperator
     Aces
 }
 
+/// <summary>Which screen the OpenColorIO view is baked for.</summary>
+public enum OcioDisplay
+{
+    Automatic,
+    Srgb,
+    DisplayP3
+}
+
 /// <summary>
 /// Maps scene-linear/high-bit-depth pixels into the SDR range before BGRA8 quantization.
 /// The Magick.NET HDRI build is required so samples above <see cref="Quantum.Max"/> survive decode.
@@ -24,8 +32,10 @@ public static class ToneMapService
         [".exr", ".hdr", ".pfm", ".avif", ".heic", ".heif", ".hif", ".jxl", ".tif", ".tiff"]),
         StringComparer.OrdinalIgnoreCase);
 
-    private static readonly Lazy<OcioViewTransform?> BundledView = new(LoadBundledView);
+    private static readonly Lazy<OcioViewTransform?> BundledView = new(() => LoadBundledView(null));
+    private static readonly Lazy<OcioViewTransform?> BundledP3View = new(() => LoadBundledView(OcioViewTransform.DisplayP3Display));
     private static volatile bool _viewTransformEnabled;
+    private static volatile OcioDisplay _viewDisplay;
     private static volatile bool _viewOverridden;
     private static OcioViewTransform? _viewOverride;
 
@@ -39,8 +49,38 @@ public static class ToneMapService
         set => _viewTransformEnabled = value;
     }
 
-    /// <summary>The view staged beside the app by scripts/Prepare-OcioLuts.ps1, or null.</summary>
-    public static OcioViewTransform? ViewTransform => _viewOverridden ? _viewOverride : BundledView.Value;
+    /// <summary>
+    /// Settings: the screen the view is for. Automatic takes Display P3 when the monitor's profile has
+    /// P3 primaries and Windows' Advanced Color is off, so the app itself targets that profile, and
+    /// sRGB otherwise.
+    /// </summary>
+    public static OcioDisplay ViewDisplay
+    {
+        get => _viewDisplay;
+        set => _viewDisplay = value;
+    }
+
+    /// <summary>
+    /// The view staged beside the app by scripts/Prepare-OcioLuts.ps1 for the current display, or
+    /// null. A bundle without a Display P3 view gives its sRGB one.
+    /// </summary>
+    public static OcioViewTransform? ViewTransform
+        => _viewOverridden
+            ? _viewOverride
+            : UsesDisplayP3(DisplayColorService.Current) ? BundledP3View.Value ?? BundledView.Value : BundledView.Value;
+
+    /// <summary>True when the view should be the Display P3 one on <paramref name="display"/>.</summary>
+    internal static bool UsesDisplayP3(DisplayColorState display) => ViewDisplay switch
+    {
+        OcioDisplay.DisplayP3 => true,
+        OcioDisplay.Srgb => false,
+        _ => display.AdvancedColorKnown && !display.AdvancedColorEnabled && display.IsDisplayP3Profile,
+    };
+
+    public static OcioDisplay ParseDisplay(string? value)
+        => Enum.TryParse<OcioDisplay>(value, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed)
+            ? parsed
+            : OcioDisplay.Automatic;
 
     /// <summary>True when the picture is scene-linear by format: EXR, Radiance HDR or PFM.</summary>
     public static bool IsSceneLinearExtension(string extension)
@@ -128,7 +168,16 @@ public static class ToneMapService
         if (ViewTransformEnabled && IsSceneLinearExtension(extension) && ViewTransform is { } view)
         {
             ApplyView(image, view, view.MatrixFor(chromaticities));
-            LabelRec709(image, chromaticities);
+            if (view.OutputIsDisplayP3)
+            {
+                // Tagged, the Display P3 result goes on to the monitor's profile like any wide-gamut file.
+                image.SetProfile(new ColorProfile(IccMatrixProfile.DisplayP3));
+                SceneChromaticities.Apply(image, SceneChromaticities.DisplayP3);
+            }
+            else
+            {
+                LabelRec709(image, chromaticities);
+            }
             return true;
         }
 
@@ -240,12 +289,12 @@ public static class ToneMapService
     private static int ChannelIndex(IUnsafePixelCollection<float> pixels, PixelChannel channel)
         => pixels.GetChannelIndex(channel) is { } index ? checked((int)index) : -1;
 
-    private static OcioViewTransform? LoadBundledView()
+    private static OcioViewTransform? LoadBundledView(string? display)
     {
         var folder = Path.Combine(AppContext.BaseDirectory, OcioViewTransform.BundleFolder);
         try
         {
-            return OcioViewTransform.TryLoad(folder);
+            return OcioViewTransform.TryLoad(folder, display);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {

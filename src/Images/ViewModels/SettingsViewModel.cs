@@ -200,6 +200,33 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    public IReadOnlyList<OcioDisplayOption> AvailableOcioDisplays { get; } =
+    [
+        new OcioDisplayOption(Strings.SettingsOcioDisplayAutomatic, OcioDisplay.Automatic),
+        new OcioDisplayOption(Strings.SettingsOcioDisplaySrgb, OcioDisplay.Srgb),
+        new OcioDisplayOption(Strings.SettingsOcioDisplayP3, OcioDisplay.DisplayP3),
+    ];
+
+    public OcioDisplayOption SelectedOcioDisplay
+    {
+        get
+        {
+            var persisted = ToneMapService.ParseDisplay(_settings.GetString(Keys.HdrOcioDisplay, nameof(OcioDisplay.Automatic)));
+            return AvailableOcioDisplays.First(option => option.Display == persisted);
+        }
+        set
+        {
+            if (value is null) return;
+            _settings.SetString(Keys.HdrOcioDisplay, value.Display.ToString());
+            // The main window re-decodes the open picture when settings close.
+            ToneMapService.ViewDisplay = value.Display;
+            Raise(nameof(SelectedOcioDisplay));
+            SetStatus(
+                Strings.Format(nameof(Strings.SettingsOcioDisplayChangedStatusFormat), value.DisplayName),
+                SettingsStatusToneKind.Success);
+        }
+    }
+
     public bool HdrOcioView
     {
         get => _settings.GetBool(Keys.HdrOcioView, false);
@@ -1107,6 +1134,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Raise(nameof(BioFormatsJava));
         ToneMapService.ViewTransformEnabled = _settings.GetBool(Keys.HdrOcioView, false);
         Raise(nameof(HdrOcioView));
+        ToneMapService.ViewDisplay = ToneMapService.ParseDisplay(_settings.GetString(Keys.HdrOcioDisplay, nameof(OcioDisplay.Automatic)));
+        Raise(nameof(SelectedOcioDisplay));
         RefreshShortcutRows();
     }
 
@@ -1387,6 +1416,11 @@ public sealed record LoupeMagnificationOption(string DisplayName, double Factor)
 }
 
 public sealed record ToneMapOption(string DisplayName, ToneMapOperator Operator)
+{
+    public override string ToString() => DisplayName;
+}
+
+public sealed record OcioDisplayOption(string DisplayName, OcioDisplay Display)
 {
     public override string ToString() => DisplayName;
 }

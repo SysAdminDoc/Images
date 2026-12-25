@@ -4,13 +4,17 @@ Optional OpenColorIO view
 With Settings > General > "OpenColorIO view for EXR, HDR and PFM" turned on,
 Images shows scene-linear pictures through the ACES 2.0 SDR 100 nits (Rec.709)
 view of the OpenColorIO studio config instead of the tone-map curve, and the
-status bar says "color managed". Without the files below the setting changes
-nothing but the status text, which then says "not color managed".
+status bar says "color managed". Settings > General > "OpenColorIO display"
+picks the sRGB view or the Display P3 one; Automatic takes Display P3 on a
+monitor whose color profile has P3 primaries. Without the files below the
+setting changes nothing but the status text, which then says "not color
+managed".
 
 Expected layout after staging:
 
   Images.exe
   Codecs\Ocio\aces2-sdr-srgb.cube
+  Codecs\Ocio\aces2-sdr-p3.cube
   Codecs\Ocio\ocio-view.json
   Codecs\Ocio\LICENSE-OpenColorIO.txt
 

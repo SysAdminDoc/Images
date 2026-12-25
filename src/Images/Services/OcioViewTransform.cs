@@ -19,6 +19,8 @@ public sealed class OcioViewTransform
 {
     public const string BundleFolder = @"Codecs\Ocio";
     public const string ManifestFileName = "ocio-view.json";
+    public const string SrgbDisplay = "sRGB - Display";
+    public const string DisplayP3Display = "Display P3 - Display";
     private const int MaxCubeSize = 129;
 
     private readonly float[] _table;
@@ -28,14 +30,21 @@ public sealed class OcioViewTransform
     /// <summary>A scene space from the config: its name, the primaries that identify it, its matrix to ACEScg.</summary>
     internal sealed record SceneSpace(string Name, float[] Chromaticities, float[] ToAcesCg);
 
-    private OcioViewTransform(int size, float[] table, float[] sceneToAcesCg, string view, IReadOnlyList<SceneSpace> spaces)
+    private OcioViewTransform(int size, float[] table, float[] sceneToAcesCg, string view, IReadOnlyList<SceneSpace> spaces, string display)
     {
         Size = size;
         _table = table;
         _sceneToAcesCg = sceneToAcesCg;
         View = view;
         _spaces = spaces;
+        Display = display;
     }
+
+    /// <summary>The OCIO display the cube was baked for, such as "sRGB - Display".</summary>
+    public string Display { get; }
+
+    /// <summary>True when the cube's output is encoded for a Display P3 screen rather than sRGB.</summary>
+    public bool OutputIsDisplayP3 => string.Equals(Display, DisplayP3Display, StringComparison.Ordinal);
 
     /// <summary>Points along each edge of the cube.</summary>
     public int Size { get; }
@@ -45,10 +54,11 @@ public sealed class OcioViewTransform
 
     /// <summary>
     /// Reads the staged view from <paramref name="folder"/>, or returns null when nothing is staged.
-    /// A manifest whose cube is missing, altered or malformed throws, so a damaged bundle is reported
-    /// rather than drawn wrongly.
+    /// With <paramref name="display"/> given, reads the view baked for that OCIO display, or returns
+    /// null when the bundle has none. A manifest whose cube is missing, altered or malformed throws,
+    /// so a damaged bundle is reported rather than drawn wrongly.
     /// </summary>
-    public static OcioViewTransform? TryLoad(string folder)
+    public static OcioViewTransform? TryLoad(string folder, string? display = null)
     {
         var manifestPath = Path.Combine(folder, ManifestFileName);
         if (!File.Exists(manifestPath))
@@ -75,28 +85,41 @@ public sealed class OcioViewTransform
             }
         }
 
-        var lutName = root.GetProperty("lut").GetString() ?? "";
+        // The top level describes the first view; "views" lists every view baked, that one included.
+        var entry = root;
+        if (display is not null)
+        {
+            if (!root.TryGetProperty("views", out var views))
+                return null;
+            var match = views.EnumerateArray().Where(view => view.GetProperty("display").GetString() == display).ToArray();
+            if (match.Length == 0)
+                return null;
+            entry = match[0];
+        }
+
+        var lutName = entry.GetProperty("lut").GetString() ?? "";
         if (lutName.Length == 0 || Path.GetFileName(lutName) != lutName)
             throw new InvalidDataException("The OCIO view manifest names no LUT file beside it.");
 
         var lutPath = Path.Combine(folder, lutName);
         var bytes = File.ReadAllBytes(lutPath);
-        var expected = root.GetProperty("lutSha256").GetString() ?? "";
+        var expected = entry.GetProperty("lutSha256").GetString() ?? "";
         var actual = Convert.ToHexStringLower(SHA256.HashData(bytes));
         if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"The OCIO view LUT does not match its pinned SHA-256 (got {actual}).");
 
         using var reader = new StreamReader(new MemoryStream(bytes));
         var (size, table) = ParseCube(reader);
-        var view = root.GetProperty("view").GetString() ?? "OCIO view";
-        return new OcioViewTransform(size, table, matrix, view, spaces);
+        var viewName = entry.GetProperty("view").GetString() ?? "OCIO view";
+        var displayName = entry.TryGetProperty("display", out var named) ? named.GetString() ?? SrgbDisplay : SrgbDisplay;
+        return new OcioViewTransform(size, table, matrix, viewName, spaces, displayName);
     }
 
     /// <summary>A view built from a cube in memory, for tests and tools.</summary>
-    internal static OcioViewTransform FromCube(TextReader cube, float[] sceneToAcesCg, string view, IReadOnlyList<SceneSpace>? spaces = null)
+    internal static OcioViewTransform FromCube(TextReader cube, float[] sceneToAcesCg, string view, IReadOnlyList<SceneSpace>? spaces = null, string display = SrgbDisplay)
     {
         var (size, table) = ParseCube(cube);
-        return new OcioViewTransform(size, table, (float[])sceneToAcesCg.Clone(), view, spaces ?? []);
+        return new OcioViewTransform(size, table, (float[])sceneToAcesCg.Clone(), view, spaces ?? [], display);
     }
 
     /// <summary>

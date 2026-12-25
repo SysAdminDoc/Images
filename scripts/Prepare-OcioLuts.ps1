@@ -16,13 +16,16 @@ param(
 # Bakes the OpenColorIO view the viewer can use for EXR, HDR and PFM pictures. The opencolorio
 # 2.6.0 wheel from PyPI is a zip: ociobakelut.exe and OpenColorIO_2_6.dll are taken out of it and
 # checked by SHA-256; nothing is pip-installed. The config is one built into that OCIO release, so
-# the bake needs no other download. Two files come out:
+# the bake needs no other download. These files come out:
 #   aces2-sdr-srgb.cube  ACEScct in, the chosen display and view out (display-encoded), CubeSize^3.
+#   aces2-sdr-p3.cube    the same for "Display P3 - Display" with its "ACES 2.0 - SDR 100 nits (P3 D65)"
+#                        view, which the viewer uses on a Display P3 monitor or when Settings picks it.
 #                        129 points keep every channel within 1/255 of ocioconvert on the tests'
 #                        ramps and colour patches stored in Rec.709, ACES AP0 and AP1 primaries;
 #                        97 points miss by up to 3/255 on AP0 and 2/255 on AP1, 65 by 2/255 on
 #                        bright Rec.709 blues.
-#   ocio-view.json       the config, view and OCIO version, the cube's SHA-256, the matrix from
+#   ocio-view.json       the config, the first view and OCIO version, the cube's SHA-256, every
+#                        view baked under "views" with its cube and SHA-256, the matrix from
 #                        "Linear Rec.709 (sRGB)" to ACEScg read from the same config, and one such
 #                        matrix for every scene space in $sceneSpaces, with the primaries an EXR's
 #                        chromaticities attribute names it by.
@@ -47,7 +50,12 @@ $sceneSpaces = @(
 )
 $inputSpace = "ACEScct"
 $workingSpace = "ACEScg"
-$lutName = "aces2-sdr-srgb.cube"
+# The views baked. The first is the default and is also described at the manifest's top level,
+# where builds from before the Display P3 view look for it.
+$viewSpecs = @(
+    [ordered]@{ display = $Display; view = $View; lut = "aces2-sdr-srgb.cube" },
+    [ordered]@{ display = "Display P3 - Display"; view = "ACES 2.0 - SDR 100 nits (P3 D65)"; lut = "aces2-sdr-p3.cube" }
+)
 
 function Assert-Sha256 {
     param(
@@ -164,13 +172,24 @@ $libraryHash = Assert-Sha256 -Path $library -Expected $LibrarySha256 -Label "Ope
 
 $destinationFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
 New-Item -ItemType Directory -Path $destinationFull -Force | Out-Null
-$lutPath = Join-Path $destinationFull $lutName
-if ((Test-Path -LiteralPath $lutPath) -and -not $Force) {
-    throw "Destination already contains $lutName. Re-run with -Force to overwrite it."
+foreach ($spec in $viewSpecs) {
+    if ((Test-Path -LiteralPath (Join-Path $destinationFull $spec.lut)) -and -not $Force) {
+        throw "Destination already contains $($spec.lut). Re-run with -Force to overwrite it."
+    }
 }
 
 # The view cube.
-Invoke-Bake -Tool $bakeLut -Arguments @("--iconfig", $Config, "--inputspace", $inputSpace, "--displayview", $Display, $View, "--format", "iridas_cube", "--cubesize", "$CubeSize", $lutPath)
+$viewEntries = @()
+foreach ($spec in $viewSpecs) {
+    $cubePath = Join-Path $destinationFull $spec.lut
+    Invoke-Bake -Tool $bakeLut -Arguments @("--iconfig", $Config, "--inputspace", $inputSpace, "--displayview", $spec.display, $spec.view, "--format", "iridas_cube", "--cubesize", "$CubeSize", $cubePath)
+    $viewEntries += [ordered]@{
+        display = $spec.display
+        view = $spec.view
+        lut = $spec.lut
+        lutSha256 = (Get-FileHash -LiteralPath $cubePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
+}
 
 # A scene space's matrix to ACEScg: a linear transform, so a two-point cube's corners are its columns.
 function Get-SceneMatrix {
@@ -209,17 +228,18 @@ foreach ($entry in $sceneSpaces) {
 }
 $matrix = $spaceEntries[0].toInputMatrix
 
-$lutHash = (Get-FileHash -LiteralPath $lutPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$lutHash = $viewEntries[0].lutSha256
 $manifest = [ordered]@{
     opencolorio = "2.6.0"
     config = $Config
     sceneSpace = $sceneSpace
     inputSpace = $inputSpace
-    display = $Display
-    view = $View
+    display = $viewEntries[0].display
+    view = $viewEntries[0].view
     cubeSize = $CubeSize
-    lut = $lutName
+    lut = $viewEntries[0].lut
     lutSha256 = $lutHash
+    views = $viewEntries
     sceneToInputMatrix = $matrix
     sceneSpaces = $spaceEntries
     ociobakelutSha256 = $bakeLutHash
@@ -232,8 +252,10 @@ Copy-Item -LiteralPath (Join-Path $tools "LICENSE") -Destination (Join-Path $des
 Write-Host "OpenColorIO view staged."
 Write-Host "Destination:          $destinationFull"
 Write-Host "Config:               $Config"
-Write-Host "View:                 $Display / $View ($CubeSize-point cube, ACEScct in)"
-Write-Host "Cube SHA-256:         $lutHash"
+foreach ($entry in $viewEntries) {
+    Write-Host "View:                 $($entry.display) / $($entry.view) ($CubeSize-point cube, ACEScct in)"
+    Write-Host "Cube SHA-256:         $($entry.lutSha256)"
+}
 Write-Host "ociobakelut SHA-256:  $bakeLutHash"
 Write-Host "OpenColorIO SHA-256:  $libraryHash"
 Write-Host "Matrix ($sceneSpace to $workingSpace): $($matrix -join ', ')"

@@ -20,6 +20,12 @@ internal static class SceneChromaticities
     /// <summary>ACES AP1 primaries with the ACES white: ACEScg, the view's working space.</summary>
     public static IReadOnlyList<float> AcesCg { get; } = [0.713f, 0.293f, 0.165f, 0.830f, 0.128f, 0.044f, 0.32168f, 0.33767f];
 
+    /// <summary>Display P3: P3 primaries with a D65 white.</summary>
+    public static IReadOnlyList<float> DisplayP3 { get; } = [0.680f, 0.320f, 0.265f, 0.690f, 0.150f, 0.060f, 0.3127f, 0.3290f];
+
+    // The ICC profile connection space's white, D50, as ICC profiles store it.
+    private static readonly double[] IccD50 = [0.9642, 1.0, 0.8249];
+
     private const uint ExrMagic = 20000630;
     private const long MaxHeaderBytes = 16L * 1024 * 1024;
     private const float Tolerance = 0.001f;
@@ -97,9 +103,16 @@ internal static class SceneChromaticities
         if (ToXyz(from) is not { } source || ToXyz(to) is not { } target || Invert(target) is not { } fromXyz)
             return null;
 
-        var matrix = Multiply(fromXyz, Multiply(Adaptation(from, to), source));
+        var matrix = Multiply(fromXyz, Multiply(Adaptation(WhiteXyz(from), WhiteXyz(to)), source));
         return matrix.All(double.IsFinite) ? matrix.Select(value => (float)value).ToArray() : null;
     }
+
+    /// <summary>
+    /// RGB to XYZ for these primaries with the white adapted to the ICC D50 white by Bradford, row
+    /// major: its columns are the red, green and blue colorants an ICC display profile stores.
+    /// </summary>
+    public static double[]? ToD50Xyz(IReadOnlyList<float> chromaticities)
+        => ToXyz(chromaticities) is { } xyz ? Multiply(Adaptation(WhiteXyz(chromaticities), IccD50), xyz) : null;
 
     private static float[]? ReadExrHeader(Stream stream)
     {
@@ -186,13 +199,13 @@ internal static class SceneChromaticities
     private static double[] WhiteXyz(IReadOnlyList<float> c)
         => [c[6] / (double)c[7], 1, (1 - c[6] - c[7]) / (double)c[7]];
 
-    private static double[] Adaptation(IReadOnlyList<float> from, IReadOnlyList<float> to)
+    private static double[] Adaptation(double[] fromWhite, double[] toWhite)
     {
-        if (Math.Abs(from[6] - to[6]) < 1e-6 && Math.Abs(from[7] - to[7]) < 1e-6)
+        if (Math.Abs(fromWhite[0] - toWhite[0]) < 1e-6 && Math.Abs(fromWhite[2] - toWhite[2]) < 1e-6)
             return [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
-        var source = Transform(Bradford, WhiteXyz(from));
-        var target = Transform(Bradford, WhiteXyz(to));
+        var source = Transform(Bradford, fromWhite);
+        var target = Transform(Bradford, toWhite);
         double[] gain = [target[0] / source[0], 0, 0, 0, target[1] / source[1], 0, 0, 0, target[2] / source[2]];
         return Multiply(Invert(Bradford)!, Multiply(gain, Bradford));
     }

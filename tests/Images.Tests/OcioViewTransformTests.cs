@@ -28,6 +28,7 @@ public sealed class OcioViewTransformTests : IDisposable
 
     public void Dispose()
     {
+        ToneMapService.ViewDisplay = OcioDisplay.Automatic;
         ToneMapService.ViewTransformEnabled = false;
         ToneMapService.ResetViewTransformForTests();
         ImageLoader.HdrToneMapOperator = _operator;
@@ -220,6 +221,87 @@ public sealed class OcioViewTransformTests : IDisposable
         }
 
         Assert.True(worst <= 1, report.ToString());
+    }
+
+    [Fact]
+    public void DisplayP3View_MatchesOcioconvertsP3View_WithinOneLevelPerChannel()
+    {
+        var bundle = Path.Combine(AppContext.BaseDirectory, OcioViewTransform.BundleFolder);
+        var manifestPath = Path.Combine(bundle, OcioViewTransform.ManifestFileName);
+        Assert.SkipUnless(File.Exists(manifestPath), $"No OpenColorIO view is staged in {bundle}; run scripts/Prepare-OcioLuts.ps1.");
+        var tools = Environment.GetEnvironmentVariable("IMAGES_OCIO_TOOLS");
+        var ocioconvert = string.IsNullOrWhiteSpace(tools) ? "" : Path.Combine(tools, "ocioconvert.exe");
+        Assert.SkipUnless(File.Exists(ocioconvert), "Set IMAGES_OCIO_TOOLS to a folder holding ocioconvert.exe and OpenColorIO_2_6.dll from the opencolorio 2.6.0 wheel.");
+
+        using var manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
+        var root = manifest.RootElement;
+        Assert.SkipUnless(root.TryGetProperty("views", out var views), "The staged view predates the Display P3 view; rerun scripts/Prepare-OcioLuts.ps1.");
+        var p3 = views.EnumerateArray().Single(entry => entry.GetProperty("display").GetString() == OcioViewTransform.DisplayP3Display);
+        ToneMapService.ViewDisplay = OcioDisplay.DisplayP3;
+        ToneMapService.ViewTransformEnabled = true;
+        Assert.True(ToneMapService.ViewTransform?.OutputIsDisplayP3);
+
+        using var temp = TestDirectory.Create();
+        var report = new StringBuilder();
+        var worst = 0;
+        foreach (var (name, picture) in new[] { ("ramp", Ramp(256, 8)), ("colours", Colours()) })
+        {
+            var input = WriteSceneLinearExr(Path.Combine(temp.Path, name + ".exr"), picture);
+            var reference = Path.Combine(temp.Path, name + "-ocioconvert.exr");
+            RunOcioconvert(ocioconvert, temp.Path, root.GetProperty("config").GetString()!, input, reference,
+                OcioViewTransform.DisplayP3Display, p3.GetProperty("view").GetString()!);
+
+            // Color management is off here, so the P3-encoded values reach the bitmap as they are.
+            var shown = ImageLoader.Load(input);
+            Assert.Contains("(P3 D65) view (OpenColorIO)", shown.DecoderUsed, StringComparison.Ordinal);
+            worst = Math.Max(worst, Compare(name, picture, shown, reference, report));
+        }
+
+        Assert.True(worst <= 1, report.ToString());
+    }
+
+    [Fact]
+    public void DisplayP3_IsPickedForAP3Monitor_AndItsOutputIsTaggedWithARealDisplayP3Profile()
+    {
+        // CSS Color 4 gives sRGB red as color(display-p3 0.9175 0.2003 0.1386): 234, 51, 35 in 8 bits.
+        var displayP3 = new ColorProfile(IccMatrixProfile.DisplayP3);
+        Assert.Equal("Display P3", displayP3.Description);
+        using (var red = new MagickImage(new MagickColor(Quantum.Max, 0, 0), 1, 1))
+        {
+            red.TransformColorSpace(ColorProfiles.SRGB, displayP3);
+            var pixel = red.GetPixels().GetPixel(0, 0).ToColor()!;
+            Assert.InRange(pixel.R / 257.0, 233, 235);
+            Assert.InRange(pixel.G / 257.0, 50, 52);
+            Assert.InRange(pixel.B / 257.0, 34, 36);
+        }
+
+        var p3Monitor = DisplayColorService.CreateStateForTest("P3", true, false, "p3.icc", IccMatrixProfile.DisplayP3);
+        var srgbMonitor = DisplayColorService.CreateStateForTest("sRGB", true, false, "srgb.icc", ColorProfiles.SRGB.ToByteArray());
+        var adobeMonitor = DisplayColorService.CreateStateForTest("Adobe", true, false, "adobe.icc", ColorProfiles.AdobeRGB1998.ToByteArray());
+        var advancedColor = DisplayColorService.CreateStateForTest("P3 ACM", true, true, "p3.icc", IccMatrixProfile.DisplayP3);
+        Assert.True(ToneMapService.UsesDisplayP3(p3Monitor));
+        Assert.False(ToneMapService.UsesDisplayP3(srgbMonitor));
+        Assert.False(ToneMapService.UsesDisplayP3(adobeMonitor));
+        // With Advanced Color on, Windows takes the app's sRGB to the screen itself.
+        Assert.False(ToneMapService.UsesDisplayP3(advancedColor));
+        ToneMapService.ViewDisplay = OcioDisplay.Srgb;
+        Assert.False(ToneMapService.UsesDisplayP3(p3Monitor));
+        ToneMapService.ViewDisplay = OcioDisplay.DisplayP3;
+        Assert.True(ToneMapService.UsesDisplayP3(srgbMonitor));
+
+        // The P3 view's result carries the profile, so color management takes it on to the screen.
+        using var temp = TestDirectory.Create();
+        var exr = WriteSceneLinearExr(Path.Combine(temp.Path, "scene.exr"), Ramp(16, 4));
+        ToneMapService.OverrideViewTransformForTests(OcioViewTransform.FromCube(
+            new StringReader(Cube(2, (_, _, _) => (1f, 0f, 0f))), Identity, "P3 red", display: OcioViewTransform.DisplayP3Display));
+        ToneMapService.ViewTransformEnabled = true;
+        ImageLoader.ColorManagedDisplay = true;
+        var shown = ImageLoader.Load(exr);
+        Assert.Contains("wider colors clipped", shown.DecoderUsed, StringComparison.Ordinal);
+        var pixels = Bgra(shown);
+        Assert.InRange(pixels[2], 254, 255); // P3 red, clipped to sRGB red
+        Assert.InRange(pixels[1], 0, 1);
+        Assert.InRange(pixels[0], 0, 1);
     }
 
     [Fact]

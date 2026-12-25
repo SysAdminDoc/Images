@@ -556,6 +556,10 @@ internal sealed record DisplayColorState(
            && !IsStandardSrgbProfile
            && ProfileData is { Length: > 0 };
 
+    /// <summary>True when the monitor's ICC profile has Display P3 primaries.</summary>
+    internal bool IsDisplayP3Profile
+        => ProfileData is { Length: > 0 } profile && IccMatrixProfile.HasPrimaries(profile, SceneChromaticities.DisplayP3);
+
     internal string DestinationLabel
         => UseLegacyMonitorProfile
             ? $"monitor ICC ({ProfileFileName ?? ProfileDescription ?? "custom profile"})"
