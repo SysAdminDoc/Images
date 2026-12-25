@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- A full disk or a settings file held by another program at startup no longer resets your settings. Images leaves the file alone and runs on defaults for that session. Only a file that is really damaged is set aside.
 - One oversized XMP sidecar no longer stops the library from updating. A sidecar over 16 MB used to end every scan without a message, and new photos stopped appearing until the file was removed.
 - A folder that can't be read for a moment, such as a dropped network share or one that answers access denied, keeps its place in the library. Its photos used to be treated as deleted and everything worked out for them was thrown away.
 - Paste no longer closes Images when another program is holding the clipboard, which happens with remote desktop sessions and clipboard managers. It says the clipboard is busy and you can paste again.

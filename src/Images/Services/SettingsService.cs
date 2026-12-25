@@ -73,9 +73,17 @@ public sealed class SettingsService
         }
         catch (Exception ex) when (IsRecoverableStorageFailure(ex))
         {
-            // Corrupt / locked / unreadable DB — quarantine and retry fresh. SCH-01: sidecars
-            // are authoritative; losing the settings cache is recoverable.
-            _log.LogError(ex, "settings.db unavailable — quarantining and starting fresh");
+            // Busy, locked, out of disk space or unreadable right now. The file may be perfectly
+            // good, so it stays where it is and this session runs on defaults.
+            if (!IsDamaged(ex))
+            {
+                _log.LogError(ex, "settings.db could not be opened; leaving it alone and running on defaults for this session");
+                return false;
+            }
+
+            // SQLite says the file itself is damaged. Set it aside and start fresh. SCH-01:
+            // sidecars are authoritative; losing the settings cache is recoverable.
+            _log.LogError(ex, "settings.db is damaged; setting it aside and starting fresh");
             if (!TryQuarantineAndReset(dbPath))
                 return false;
         }
@@ -139,6 +147,10 @@ public sealed class SettingsService
 
         // Hop migrations, never jump — SCH-04.
         if (current < 1) Migrate_0_to_1(conn);
+
+        // A file written by a newer build keeps its own version number.
+        if (current >= CurrentSchemaVersion)
+            return;
 
         cmd.CommandText = $"PRAGMA user_version = {CurrentSchemaVersion};";
         cmd.ExecuteNonQuery();
@@ -570,6 +582,11 @@ public sealed class SettingsService
 
     private static bool IsRecoverableStorageFailure(Exception ex)
         => ex is SqliteException or IOException or UnauthorizedAccessException or InvalidOperationException;
+
+    // SQLITE_CORRUPT (11) and SQLITE_NOTADB (26). Everything else, such as busy, locked, full or
+    // can't-open, says nothing about the file's contents.
+    private static bool IsDamaged(Exception ex)
+        => ex is SqliteException { SqliteErrorCode: 11 or 26 };
 }
 
 public sealed record HotkeyOverride(string Action, string Key, string Modifiers);

@@ -138,6 +138,30 @@ public sealed class SettingsServiceTests
     }
 
     [Fact]
+    public void Constructor_WhenAnotherProgramHoldsTheDatabaseLock_LeavesTheFileAloneAndRunsOnDefaults()
+    {
+        using var temp = TestDirectory.Create();
+        var dbPath = Path.Combine(temp.Path, "settings.db");
+        new SettingsService(dbPath).SetBool(Keys.FilmstripVisible, false);
+        SqliteConnection.ClearAllPools();
+
+        SettingsService busy;
+        // SQLite's own lock bytes, held the way a writer in another process holds them. The handle
+        // shares delete access, so nothing but the new rule stops the file from being renamed.
+        using (var other = new FileStream(dbPath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete))
+        {
+            other.Lock(0x40000000, 512);
+            busy = new SettingsService(dbPath);
+            other.Unlock(0x40000000, 512);
+        }
+
+        Assert.True(busy.GetBool(Keys.FilmstripVisible, true));
+        Assert.Empty(Directory.GetFiles(temp.Path, "settings.db.corrupt-*"));
+        SqliteConnection.ClearAllPools();
+        Assert.False(new SettingsService(dbPath).GetBool(Keys.FilmstripVisible, true));
+    }
+
+    [Fact]
     public void Constructor_WhenDatabaseIsNew_MigratesSchemaToCurrentVersion()
     {
         using var temp = TestDirectory.Create();
