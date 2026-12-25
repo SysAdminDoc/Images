@@ -1473,6 +1473,11 @@ public static class Strings
     public static string MainToastWallpaperMonitorFellBack => Get(nameof(MainToastWallpaperMonitorFellBack));
     public static string SmartCollectionOnThisDay => Get(nameof(SmartCollectionOnThisDay));
     public static string SmartCollectionOnThisDayEmptyFormat => Get(nameof(SmartCollectionOnThisDayEmptyFormat));
+    public static string ExportPreviewKeepUnder => Get(nameof(ExportPreviewKeepUnder));
+    public static string ExportPreviewKeepUnderHint => Get(nameof(ExportPreviewKeepUnderHint));
+    public static string ExportPreviewKeepUnderInvalid => Get(nameof(ExportPreviewKeepUnderInvalid));
+    public static string ExportPreviewSavedUnderLimitFormat => Get(nameof(ExportPreviewSavedUnderLimitFormat));
+    public static string ExportSizeLimitUnreachableFormat => Get(nameof(ExportSizeLimitUnreachableFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

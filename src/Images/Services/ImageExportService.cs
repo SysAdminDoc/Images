@@ -8,7 +8,11 @@ using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
 
-public sealed record ImageExportResult(string OutputPath, C2paExportHandoff C2paHandoff);
+public sealed record ImageExportResult(string OutputPath, C2paExportHandoff C2paHandoff)
+{
+    /// <summary>The quality and size used when the export had a size limit; null without one.</summary>
+    public ExportSizeFit? SizeFit { get; init; }
+}
 
 public static class ImageExportService
 {
@@ -91,6 +95,21 @@ public static class ImageExportService
         ExportEncoderProcessRunner? encoderRunner = null,
         ExportOriginal? original = null,
         bool keepMetadata = true)
+        => SaveCore(source, path, quality, maxWidth, maxHeight, encoderSettings, inspectEncoder, encoderRunner, original, keepMetadata, maxBytes: 0).Path;
+
+    /// <param name="maxBytes">Above 0, the file is kept at or under this many bytes, or nothing is written.</param>
+    private static (string Path, ExportSizeFit? Fit) SaveCore(
+        BitmapSource source,
+        string path,
+        uint quality,
+        int maxWidth,
+        int maxHeight,
+        ExportEncoderSettings? encoderSettings,
+        Func<ExportEncoderKind, ExportEncoderStatus>? inspectEncoder,
+        ExportEncoderProcessRunner? encoderRunner,
+        ExportOriginal? original,
+        bool keepMetadata,
+        long maxBytes)
     {
         var target = ResolveWritableTarget(path);
 
@@ -103,6 +122,13 @@ public static class ImageExportService
             StripPhotoMetadata(image);
 
         var encoder = ChooseEncoder(Path.GetExtension(target.Path), encoderSettings, inspectEncoder);
+        if (maxBytes > 0)
+        {
+            var fit = ExportSizeLimit.FitOrThrow(image, clampedQuality, maxBytes, SizeLimitEncoder(encoder, encoderSettings, encoderRunner));
+            WriteAtomically(target.Path, stream => stream.Write(fit.Bytes));
+            return (target.Path, fit);
+        }
+
         if (encoder is null)
         {
             WriteAtomically(target.Path, image);
@@ -113,8 +139,26 @@ public static class ImageExportService
             WriteAtomically(target.Path, stream => stream.Write(encoded));
         }
 
-        return target.Path;
+        return (target.Path, null);
     }
+
+    /// <summary>
+    /// V140-190: how a size-limited export measures each try. These are the bytes that get written,
+    /// metadata included, so the size checked is the size saved.
+    /// </summary>
+    internal static Func<IMagickImage<float>, uint, byte[]> SizeLimitEncoder(
+        ExportEncoderStatus? encoder,
+        ExportEncoderSettings? encoderSettings,
+        ExportEncoderProcessRunner? encoderRunner)
+        => encoder is null
+            ? (image, quality) =>
+            {
+                image.Quality = quality;
+                using var stream = new MemoryStream();
+                CodecMetadata.Write([image], stream, image.Write);
+                return stream.ToArray();
+            }
+            : (image, quality) => ExportEncoderService.Encode(image, encoder, encoderSettings!, (int)quality, encoderRunner);
 
     /// <summary>
     /// Reads the file an export comes from and replays its saved edits, so the color profile, EXIF
@@ -214,14 +258,15 @@ public static class ImageExportService
         Func<ExportEncoderKind, ExportEncoderStatus>? inspectEncoder = null,
         ExportEncoderProcessRunner? encoderRunner = null,
         ExportOriginal? original = null,
-        bool keepMetadata = true)
+        bool keepMetadata = true,
+        long maxBytes = 0)
     {
         var target = ResolveWritableTarget(path);
         var c2pa = (planC2paExport ?? C2paManifestService.PlanExportHandoff)(
             sourcePath,
             Path.GetExtension(target.Path));
-        var savedPath = Save(source, target.Path, quality, maxWidth, maxHeight, encoderSettings, inspectEncoder, encoderRunner, original, keepMetadata);
-        return new ImageExportResult(savedPath, c2pa);
+        var (savedPath, fit) = SaveCore(source, target.Path, quality, maxWidth, maxHeight, encoderSettings, inspectEncoder, encoderRunner, original, keepMetadata, maxBytes);
+        return new ImageExportResult(savedPath, c2pa) { SizeFit = fit };
     }
 
     /// <summary>

@@ -4524,6 +4524,21 @@ Details written to:
   <data name="SmartCollectionOnThisDayEmptyFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!! No photos were taken on {0} in earlier years. !!!!!!!!!!!!]</value>
   </data>
+  <data name="ExportPreviewKeepUnder" xml:space="preserve">
+    <value>[!!! Keep under !!!]</value>
+  </data>
+  <data name="ExportPreviewKeepUnderHint" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Leave empty for no limit. For example 1 MB or 500 KB; a plain number means KB. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ExportPreviewKeepUnderInvalid" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Type a size like 1 MB or 500 KB in Keep under, or leave it empty. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ExportPreviewSavedUnderLimitFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Saved copy to {0} at quality {1}, {2} x {3}, {4}. {5} !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ExportSizeLimitUnreachableFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! This picture can't get under {0}, even at quality {1} and a smaller size. Nothing was saved. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>[!! Place !!]</value>
   </data>

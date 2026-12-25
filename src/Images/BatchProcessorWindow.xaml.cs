@@ -446,6 +446,11 @@ public partial class BatchProcessorWindow : Window
         QualityText.Text = preset.Quality.ToString(CultureInfo.InvariantCulture);
         MaxWidthBox.Text = preset.MaxWidth.ToString(CultureInfo.InvariantCulture);
         MaxHeightBox.Text = preset.MaxHeight.ToString(CultureInfo.InvariantCulture);
+        var export = preset.Operations?.LastOrDefault(operation => operation.Kind == BatchOperationKinds.ExportCopy);
+        KeepUnderBox.Text = export is not null && export.Parameters.TryGetValue("max-bytes", out var limit) &&
+                            long.TryParse(limit, NumberStyles.Integer, CultureInfo.InvariantCulture, out var limitBytes) && limitBytes > 0
+            ? ExportSizeLimit.Describe(limitBytes)
+            : "";
         LoadOperations(preset.Operations ?? []);
         _loadingPreset = false;
         PreviewSummaryText.Text = Strings.BatchPresetReady;
@@ -483,14 +488,14 @@ public partial class BatchProcessorWindow : Window
         var maxWidth = Math.Max(0, ParseInt(MaxWidthBox.Text));
         var maxHeight = Math.Max(0, ParseInt(MaxHeightBox.Text));
 
-        UpsertOperation(
-            BatchOperationKinds.ExportCopy,
-            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["extension"] = extension,
-                ["quality"] = quality.ToString(CultureInfo.InvariantCulture)
-            },
-            insertBeforeExport: false);
+        var exportParameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["extension"] = extension,
+            ["quality"] = quality.ToString(CultureInfo.InvariantCulture)
+        };
+        if (ExportSizeLimit.TryParse(KeepUnderBox.Text, out var maxBytes) && maxBytes > 0)
+            exportParameters["max-bytes"] = maxBytes.ToString(CultureInfo.InvariantCulture);
+        UpsertOperation(BatchOperationKinds.ExportCopy, exportParameters, insertBeforeExport: false);
 
         var resizeIndex = FindOperationIndex(BatchOperationKinds.Resize);
         if (maxWidth > 0 || maxHeight > 0)

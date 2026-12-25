@@ -297,7 +297,26 @@ public sealed class BatchProcessorService
         using var encodedImage = (MagickImage)image.Clone();
         ImageExportService.PrepareForExport(encodedImage, format, (uint)request.Quality);
         using var encoded = new MemoryStream();
-        CodecMetadata.Write([encodedImage], encoded, encodedImage.Write);
+        var outputWidth = encodedImage.Width;
+        var outputHeight = encodedImage.Height;
+        if (request.MaxBytes > 0)
+        {
+            var fit = ExportSizeLimit.Fit(encodedImage, (uint)request.Quality, request.MaxBytes, ImageExportService.SizeLimitEncoder(null, null, null), cancellationToken);
+            if (fit is null)
+            {
+                messages.Add($"Can't get under {ExportSizeLimit.Describe(request.MaxBytes)}; this file would be skipped.");
+            }
+            else
+            {
+                encoded.Write(fit.Bytes);
+                (outputWidth, outputHeight) = (fit.Width, fit.Height);
+                messages.Add($"Quality {fit.Quality} keeps it under {ExportSizeLimit.Describe(request.MaxBytes)}.");
+            }
+        }
+        else
+        {
+            CodecMetadata.Write([encodedImage], encoded, encodedImage.Write);
+        }
 
         // Reuse the run/caller's already-reserved destination when given one; otherwise resolve
         // against the shared reservation set so a preview never reports a name a sibling will take.
@@ -315,7 +334,7 @@ public sealed class BatchProcessorService
             outputPath,
             extension.TrimStart('.').ToUpperInvariant(),
             FormatDimensions(originalWidth, originalHeight),
-            FormatDimensions(encodedImage.Width, encodedImage.Height),
+            FormatDimensions(outputWidth, outputHeight),
             FormatBytes(info.Length),
             FormatBytes(encoded.Length),
             FormatDelta(encoded.Length - info.Length),
@@ -378,8 +397,18 @@ public sealed class BatchProcessorService
 
                 var format = ImageExportService.TryResolveFormat(request.Extension) ?? MagickFormat.Png;
                 ImageExportService.PrepareForExport(image, format, (uint)request.Quality);
-                ImageExportService.WriteAtomically(outputPath, image);
-                messages.Add($"Wrote {Path.GetFileName(outputPath)}.");
+                if (request.MaxBytes > 0)
+                {
+                    // Nothing is written when it can't fit; the error names the limit.
+                    var fit = ExportSizeLimit.FitOrThrow(image, (uint)request.Quality, request.MaxBytes, ImageExportService.SizeLimitEncoder(null, null, null), cancellationToken);
+                    ImageExportService.WriteAtomically(outputPath, stream => stream.Write(fit.Bytes));
+                    messages.Add($"Wrote {Path.GetFileName(outputPath)} at quality {fit.Quality}, {fit.Width} x {fit.Height}, {ExportSizeLimit.Describe(fit.Bytes.LongLength)}.");
+                }
+                else
+                {
+                    ImageExportService.WriteAtomically(outputPath, image);
+                    messages.Add($"Wrote {Path.GetFileName(outputPath)}.");
+                }
                 return new MacroRunItemResult(sourcePath, outputPath, messages, null);
             }
             finally
@@ -633,6 +662,13 @@ public sealed class BatchProcessorService
                 extension = ".png";
             parameters["extension"] = extension;
             parameters["quality"] = ParseInt(GetParameter(parameters, "quality", "92"), 1, 100, 92).ToString(CultureInfo.InvariantCulture);
+            if (parameters.TryGetValue("max-bytes", out var maxBytesText))
+            {
+                if (long.TryParse(maxBytesText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var maxBytes) && maxBytes > 0)
+                    parameters["max-bytes"] = maxBytes.ToString(CultureInfo.InvariantCulture);
+                else
+                    parameters.Remove("max-bytes");
+            }
         }
 
         if (kind == BatchOperationKinds.Resize)
@@ -665,7 +701,8 @@ public sealed class BatchProcessorService
 
         return ExportPreviewService.NormalizeRequest(new ExportPreviewRequest(
             GetParameter(export.Parameters, "extension", preset.Extension),
-            ParseInt(GetParameter(export.Parameters, "quality", preset.Quality.ToString(CultureInfo.InvariantCulture)), 1, 100, preset.Quality)));
+            ParseInt(GetParameter(export.Parameters, "quality", preset.Quality.ToString(CultureInfo.InvariantCulture)), 1, 100, preset.Quality),
+            MaxBytes: long.TryParse(GetParameter(export.Parameters, "max-bytes", "0"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var maxBytes) ? maxBytes : 0));
     }
 
     private static string BuildOutputFileName(string sourcePath, int sourceIndex, BatchProcessorPreset preset)
@@ -756,7 +793,10 @@ public sealed class BatchProcessorService
             BatchOperationKinds.FlipVertical => "Flip vertical",
             BatchOperationKinds.StripMetadata => $"Strip {GetParameter(operation.Parameters, "categories", "all")} metadata",
             BatchOperationKinds.RenamePattern => $"Rename pattern {GetParameter(operation.Parameters, "pattern", "{name}")}",
-            BatchOperationKinds.ExportCopy => $"Export {GetParameter(operation.Parameters, "extension", ".png").TrimStart('.').ToUpperInvariant()} q{GetParameter(operation.Parameters, "quality", "92")}",
+            BatchOperationKinds.ExportCopy => $"Export {GetParameter(operation.Parameters, "extension", ".png").TrimStart('.').ToUpperInvariant()} q{GetParameter(operation.Parameters, "quality", "92")}"
+                + (long.TryParse(GetParameter(operation.Parameters, "max-bytes", "0"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var limit) && limit > 0
+                    ? $" under {ExportSizeLimit.Describe(limit)}"
+                    : ""),
             BatchOperationKinds.Script => $"Run script {GetParameter(operation.Parameters, "script", "")}",
             _ => operation.Kind
         };

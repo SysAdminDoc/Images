@@ -111,6 +111,9 @@ public partial class ExportPreviewWindow : Window
 
     private async void SaveCopyButton_Click(object sender, RoutedEventArgs e)
     {
+        if (!KeepUnderIsValid())
+            return;
+
         var request = ReadRequest();
         if (!_hasPreview)
             await BuildPreviewAsync();
@@ -154,10 +157,24 @@ public partial class ExportPreviewWindow : Window
                 planC2paExport: null,
                 request.Encoder,
                 original: _original,
-                keepMetadata: request.KeepMetadata));
+                keepMetadata: request.KeepMetadata,
+                maxBytes: request.MaxBytes));
             SetStatus(
-                Strings.Format(nameof(Strings.ExportPreviewSavedWithC2paFormat), result.OutputPath, result.C2paHandoff.Summary),
+                result.SizeFit is { } fit
+                    ? Strings.Format(
+                        nameof(Strings.ExportPreviewSavedUnderLimitFormat),
+                        result.OutputPath,
+                        fit.Quality,
+                        fit.Width,
+                        fit.Height,
+                        ExportSizeLimit.Describe(fit.Bytes.LongLength),
+                        result.C2paHandoff.Summary)
+                    : Strings.Format(nameof(Strings.ExportPreviewSavedWithC2paFormat), result.OutputPath, result.C2paHandoff.Summary),
                 result.C2paHandoff.RequiresAttention ? ExportPreviewStatus.Warning : ExportPreviewStatus.Ready);
+        }
+        catch (ExportSizeLimitException ex)
+        {
+            SetStatus(ex.Message, ExportPreviewStatus.Warning);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException or ImageMagick.MagickException)
         {
@@ -347,6 +364,9 @@ public partial class ExportPreviewWindow : Window
 
     internal async Task BuildPreviewAsync()
     {
+        if (!KeepUnderIsValid())
+            return;
+
         using var previewOperation = BeginPreviewOperation();
         SetBusy(true);
         SetStatus(Strings.ExportPreviewEncoding, ExportPreviewStatus.Busy);
@@ -536,6 +556,16 @@ public partial class ExportPreviewWindow : Window
         DifferenceToggleText.Text = Strings.ExportPreviewSideBySide;
     }
 
+    /// <summary>False, with a note, when "Keep under" holds something that isn't a size.</summary>
+    private bool KeepUnderIsValid()
+    {
+        if (ExportSizeLimit.TryParse(KeepUnderBox.Text, out _))
+            return true;
+
+        SetStatus(Strings.ExportPreviewKeepUnderInvalid, ExportPreviewStatus.Warning);
+        return false;
+    }
+
     private ExportPreviewRequest ReadRequest()
     {
         var request = ExportPreviewService.NormalizeRequest(new ExportPreviewRequest(
@@ -543,7 +573,8 @@ public partial class ExportPreviewWindow : Window
             (int)Math.Round(QualitySlider.Value),
             Math.Max(0, ParseInt(MaxWidthBox.Text)),
             Math.Max(0, ParseInt(MaxHeightBox.Text)),
-            KeepMetadata: KeepMetadataCheck.IsChecked != false));
+            KeepMetadata: KeepMetadataCheck.IsChecked != false,
+            MaxBytes: ExportSizeLimit.TryParse(KeepUnderBox.Text, out var maxBytes) ? maxBytes : 0));
 
         if (!ExtensionBox.Text.Equals(request.Extension, StringComparison.OrdinalIgnoreCase))
             ExtensionBox.Text = request.Extension;

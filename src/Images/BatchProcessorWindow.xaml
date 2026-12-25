@@ -137,6 +137,19 @@
                                              TextChanged="SettingsChanged"
                                              AutomationProperties.Name="{x:Static loc:Strings.BatchMaxHeightAutomationName}" />
                                 </Grid>
+                                <TextBlock x:Name="KeepUnderLabel"
+                                           Text="{x:Static loc:Strings.ExportPreviewKeepUnder}"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextBrush}"
+                                           Margin="0,10,0,0" />
+                                <TextBox x:Name="KeepUnderBox"
+                                         TextChanged="SettingsChanged"
+                                         AutomationProperties.LabeledBy="{Binding ElementName=KeepUnderLabel}"
+                                         AutomationProperties.HelpText="{x:Static loc:Strings.ExportPreviewKeepUnderHint}" />
+                                <TextBlock Text="{x:Static loc:Strings.ExportPreviewKeepUnderHint}"
+                                           Style="{StaticResource Text.Caption}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,4,0,0" />
                             </StackPanel>
                         </Border>
 

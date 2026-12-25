@@ -26,13 +26,15 @@ public sealed record ExportPreviewPreset(
 
 /// <param name="Encoder">Per-format controls for a staged encoder; null keeps Magick.NET.</param>
 /// <param name="KeepMetadata">False drops EXIF, IPTC and XMP from an export made from the original file.</param>
+/// <param name="MaxBytes">Above 0, the export is kept at or under this many bytes (V140-190).</param>
 public sealed record ExportPreviewRequest(
     string Extension,
     int Quality,
     int MaxWidth = 0,
     int MaxHeight = 0,
     ExportEncoderSettings? Encoder = null,
-    bool KeepMetadata = true);
+    bool KeepMetadata = true,
+    long MaxBytes = 0);
 
 /// <summary>The file an export is read from, with the saved edits to replay on it.</summary>
 public sealed record ExportOriginal(string Path, int PageIndex, IReadOnlyList<EditOperation> Operations);
@@ -208,7 +210,8 @@ public sealed class ExportPreviewService
             Quality = Math.Clamp(request.Quality, 1, 100),
             MaxWidth = Math.Max(0, request.MaxWidth),
             MaxHeight = Math.Max(0, request.MaxHeight),
-            Encoder = request.Encoder?.Normalize()
+            Encoder = request.Encoder?.Normalize(),
+            MaxBytes = Math.Max(0, request.MaxBytes)
         };
     }
 
@@ -231,7 +234,7 @@ public sealed class ExportPreviewService
             encoded.Width,
             encoded.Height,
             request.Extension.TrimStart('.').ToUpperInvariant(),
-            request.Quality.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            encoded.Quality.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ImageExportService.FormatBytes(sourceBytes),
             ImageExportService.FormatBytes(encoded.Bytes.LongLength),
             FormatDelta(delta),
@@ -257,11 +260,33 @@ public sealed class ExportPreviewService
         // The preview and the size estimate come from the encoder that Save copy will run.
         var encoder = ImageExportService.ChooseEncoder(request.Extension, request.Encoder, _inspectEncoder);
         byte[] bytes;
+        var quality = (uint)request.Quality;
+        var width = copy.Width;
+        var height = copy.Height;
         try
         {
-            bytes = encoder is null
-                ? copy.ToByteArray(format)
-                : ExportEncoderService.Encode(copy, encoder, request.Encoder!, request.Quality, _encoderRunner);
+            if (request.MaxBytes > 0)
+            {
+                var fit = ExportSizeLimit.FitOrThrow(
+                    copy,
+                    quality,
+                    request.MaxBytes,
+                    ImageExportService.SizeLimitEncoder(encoder, request.Encoder, _encoderRunner),
+                    cancellationToken);
+                (bytes, quality, width, height) = (fit.Bytes, fit.Quality, fit.Width, fit.Height);
+                if (scorePair is not null && (width != copy.Width || height != copy.Height))
+                {
+                    // The scores compare same-size pictures; a shrunk fit has nothing to line up with.
+                    scorePair.Dispose();
+                    scorePair = null;
+                }
+            }
+            else
+            {
+                bytes = encoder is null
+                    ? copy.ToByteArray(format)
+                    : ExportEncoderService.Encode(copy, encoder, request.Encoder!, request.Quality, _encoderRunner);
+            }
             cancellationToken.ThrowIfCancellationRequested();
         }
         catch
@@ -270,7 +295,7 @@ public sealed class ExportPreviewService
             throw;
         }
 
-        return new EncodedPreview(bytes, copy.Width, copy.Height) { ScorePair = scorePair };
+        return new EncodedPreview(bytes, width, height, quality) { ScorePair = scorePair };
     }
 
     // The reference is the picture the encoder is given: resized, flattened and stripped the same way.
@@ -346,7 +371,7 @@ public sealed class ExportPreviewService
         return sign + ImageExportService.FormatBytes(Math.Abs(bytes));
     }
 
-    private sealed record EncodedPreview(byte[] Bytes, uint Width, uint Height)
+    private sealed record EncodedPreview(byte[] Bytes, uint Width, uint Height, uint Quality)
     {
         public PerceptualScorePair? ScorePair { get; init; }
     }
