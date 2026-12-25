@@ -332,6 +332,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         PrintCommand = new RelayCommand(PrintCurrent, () => CanUseDisplayImageCommands);
         PrintDefaultCommand = new RelayCommand(PrintCurrentToDefault, () => CanUseDisplayImageCommands);
         SendToEmailCommand = new RelayCommand(SendCurrentToEmail, () => CanUseImageCommands);
+        ShareCommand = new AsyncRelayCommand(ShareAsync, () => CanUseImageCommands && CanShare);
         RunExportActionCommand = new AsyncRelayCommand(p => RunExportActionAsync(p as PluginMenuItem), p => p is PluginMenuItem && CanUseImageCommands);
         SaveAsCopyCommand = new AsyncRelayCommand(SaveAsCopyAsync, () => CanUseDisplayImageCommands);
         OpenExportWorkbenchCommand = new RelayCommand(OpenExportWorkbench, () => CanUseDisplayImageCommands);
@@ -4749,6 +4750,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public IReadOnlyList<ExternalProgram> OpenWithPrograms => ExternalProgramService.Load(_settings);
 
     internal Func<System.Diagnostics.ProcessStartInfo, bool> StartProgram { get; init; } = StartProgramDefault;
+
+    /// <summary>V140-186: opens Windows' share sheet with the gallery's picked photos, or the photo on screen.</summary>
+    public ICommand ShareCommand { get; }
+
+    /// <summary>False where Windows has no share sheet; the Share entry is hidden then.</summary>
+    public bool CanShare => ShareSheetService.IsAvailable;
+
+    internal Func<IReadOnlyList<string>, Task<SharePreparation>>? ShowShareSheet { get; init; }
     internal Func<string?> PickProgram { get; init; } = PickProgramWithDialog;
     public ICommand StripLocationCommand { get; }
     public ICommand StripDeviceInfoCommand { get; }
@@ -5149,7 +5158,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     // The gallery's picked photos when it's open with some picked, else the photo on screen.
-    private IReadOnlyList<string> OpenWithPhotos()
+    private IReadOnlyList<string> PickedOrCurrentPhotos()
     {
         var picked = IsGalleryOpen ? SelectedGalleryPaths?.Invoke() ?? [] : [];
         if (picked.Count > 0)
@@ -5159,7 +5168,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void OpenWithProgram(ExternalProgram? program)
     {
-        var photos = OpenWithPhotos();
+        var photos = PickedOrCurrentPhotos();
         if (program is null || photos.Count == 0)
             return;
 
@@ -5183,6 +5192,32 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             ReportOperationFailure(ex, "Open with", Strings.Format(nameof(Strings.MainToastOpenWithFailedFormat), program.Name));
+        }
+    }
+
+    private async Task ShareAsync()
+    {
+        var photos = PickedOrCurrentPhotos();
+        if (photos.Count == 0)
+            return;
+
+        try
+        {
+            var prepared = ShowShareSheet is not null
+                ? await ShowShareSheet(photos)
+                : await ShareSheetService.ShowAsync(
+                    TryGetApplicationMainWindow() ?? throw new InvalidOperationException(Strings.ShareWindowNotReady),
+                    photos);
+            if (prepared.LocationLeftOut)
+                Toast(Strings.MainToastShareWithoutLocation);
+        }
+        catch (EmailLocationNotRemovedException ex)
+        {
+            Toast(ex.Message);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
+        {
+            ReportOperationFailure(ex, "Share", Strings.MainToastShareFailed);
         }
     }
 

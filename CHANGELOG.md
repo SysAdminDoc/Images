@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Share... opens the Windows share sheet (Nearby Share, Phone Link, Mail and other apps) with the photo on screen or the photos picked in the gallery. Photos that carry a location are shared as copies without it, the same as email drafts, and those copies are cleared after a week.
 - File actions has an Open with menu. Add the programs you use (an editor, say) and send the photo on screen, or up to 25 photos picked in the gallery, to one of them in a single launch. Programs can be removed from the same menu, and one that's been uninstalled gives a message instead of failing quietly.
 - The update check, the batch window's list of operations, and messages from moving and copying files, Picasa import, renaming, Recovery Center, archive books, wallpaper and email drafts can now be translated like the rest of the app.
 - A plugin can now only leave pictures, sidecars and text files beside a photo, up to 32 files and 1 GB. Shortcuts, programs and other files it makes are left out and named in the result. Plugin runs also take turns, so one run can't read another's work folder.

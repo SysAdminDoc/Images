@@ -583,6 +583,9 @@
                             <MenuItem Header="{loc:Loc MainUiPrint}" Command="{Binding PrintCommand}" InputGestureText="{Binding ShortcutTexts[print]}" />
                             <MenuItem Header="{loc:Loc MainUiPrintToDefaultPrinter}" Command="{Binding PrintDefaultCommand}" />
                             <MenuItem Header="{loc:Loc MainUiSendToEmail}" Command="{Binding SendToEmailCommand}" />
+                            <MenuItem Header="{loc:Loc MainUiShare}"
+                                      Command="{Binding ShareCommand}"
+                                      Visibility="{Binding CanShare, Converter={StaticResource BoolToVis}}" />
                             <MenuItem Header="{loc:Loc MainUiExportActions}"
                                       Tag="{Binding}"
                                       ItemsSource="{Binding ExportActions}"

@@ -4869,6 +4869,21 @@ Details written to:
   <data name="MainToastOpenWithRemovedFormat" xml:space="preserve">
     <value>{0} removed from Open with.</value>
   </data>
+  <data name="MainUiShare" xml:space="preserve">
+    <value>Share...</value>
+  </data>
+  <data name="ShareTitleManyFormat" xml:space="preserve">
+    <value>{0} photos</value>
+  </data>
+  <data name="ShareWindowNotReady" xml:space="preserve">
+    <value>The window isn't ready to share from yet. Try again in a moment.</value>
+  </data>
+  <data name="MainToastShareWithoutLocation" xml:space="preserve">
+    <value>Shared without the location. Your photo itself is unchanged.</value>
+  </data>
+  <data name="MainToastShareFailed" xml:space="preserve">
+    <value>Couldn't open the Windows share window.</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

@@ -1588,6 +1588,11 @@ public static class Strings
     public static string MainToastOpenWithTrimmedFormat => Get(nameof(MainToastOpenWithTrimmedFormat));
     public static string MainToastOpenWithAddedFormat => Get(nameof(MainToastOpenWithAddedFormat));
     public static string MainToastOpenWithRemovedFormat => Get(nameof(MainToastOpenWithRemovedFormat));
+    public static string MainUiShare => Get(nameof(MainUiShare));
+    public static string ShareTitleManyFormat => Get(nameof(ShareTitleManyFormat));
+    public static string ShareWindowNotReady => Get(nameof(ShareWindowNotReady));
+    public static string MainToastShareWithoutLocation => Get(nameof(MainToastShareWithoutLocation));
+    public static string MainToastShareFailed => Get(nameof(MainToastShareFailed));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));
