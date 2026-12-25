@@ -1,0 +1,384 @@
+using System.IO;
+using ImageMagick;
+using Microsoft.Extensions.Logging;
+
+namespace Images.Services;
+
+/// <summary>Which of the viewer's ImageMagick and Ghostscript reads a <see cref="ViewDecodeRequest"/> asks for.</summary>
+internal enum ViewDecodeMode : byte
+{
+    /// <summary>A picture's first frame, tone mapped when it's HDR and colour managed when asked.</summary>
+    Still = 0,
+
+    /// <summary>Like <see cref="Still"/>, but no frame comes back unless the picture needed tone mapping.</summary>
+    ToneMappedStill = 1,
+
+    /// <summary>One page of a multi-page raster; no frame for a file with one page.</summary>
+    Page = 2,
+
+    /// <summary>One page of a PDF, PostScript or similar document, rendered by Ghostscript on white.</summary>
+    Document = 3,
+
+    /// <summary>Every frame of an animation, coalesced; no frame for a still picture.</summary>
+    Animation = 4,
+
+    /// <summary>Every frame of an animated PNG, laid on its canvas.</summary>
+    Apng = 5,
+
+    /// <summary>A picture shrunk to fit <see cref="ViewDecodeRequest.MaxEdge"/>.</summary>
+    Preview = 6,
+
+    /// <summary>The thumbnail a camera RAW file carries in its EXIF, upright.</summary>
+    RawPreview = 7,
+}
+
+/// <summary>
+/// One read for the viewer: a file by path or its bytes, and what the decode needs to know that
+/// only the viewer does (the tone map operator and, when colour managed, the display's target).
+/// </summary>
+internal sealed record ViewDecodeRequest(ViewDecodeMode Mode, string Extension)
+{
+    public string? Path { get; init; }
+
+    public byte[]? Bytes { get; init; }
+
+    public int PageIndex { get; init; }
+
+    public int MaxEdge { get; init; } = MagickSecurityPolicy.RenderDimensionLimitPixels;
+
+    public bool ColorManaged { get; init; }
+
+    public ToneMapOperator ToneMapOperator { get; init; }
+
+    /// <summary>The legacy monitor profile pictures are converted to, or null for sRGB.</summary>
+    public byte[]? MonitorProfile { get; init; }
+
+    public string DestinationLabel { get; init; } = "";
+}
+
+/// <summary>Straight 8-bit BGRA, top row first, and how long it shows in an animation.</summary>
+internal sealed record ViewFrame(int Width, int Height, byte[] Bgra, int DelayMs = 0);
+
+/// <summary>
+/// What a view read produced. No frames means the read didn't apply (a still picture asked for as an
+/// animation, a single page asked for as a page, a picture that needed no tone mapping), or with
+/// <see cref="UnplayedFrameCount"/> set, an animation too big to hold in memory.
+/// </summary>
+internal sealed record ViewDecodeResult(IReadOnlyList<ViewFrame> Frames)
+{
+    public bool ToneMapped { get; init; }
+
+    /// <summary>The colour management label the decoder status shows, or null when not colour managed.</summary>
+    public string? ColorTarget { get; init; }
+
+    public int PageIndex { get; init; }
+
+    public int PageCount { get; init; } = 1;
+
+    public int LoopCount { get; init; }
+
+    public int UnplayedFrameCount { get; init; }
+
+    public static ViewDecodeResult None { get; } = new([]);
+}
+
+/// <summary>
+/// The viewer's ImageMagick and Ghostscript reads. <see cref="Run"/> sends each to the decode host,
+/// a low-integrity child that can be stopped, when Images.DecodeHost.exe sits beside the app, and
+/// reads inside the viewer otherwise (a plain build). The host runs <see cref="Decode"/>, so both
+/// ways produce the same pixels.
+/// </summary>
+internal static class ViewDecoder
+{
+    internal const int DocumentPreviewDpi = 144;
+
+    private static readonly AsyncLocal<PoolChoice?> ChosenPool = new();
+    private static int _unavailableLogged;
+
+    private sealed record PoolChoice(DecodeHostPool? Pool);
+
+    public static ViewDecodeResult Run(ViewDecodeRequest request)
+    {
+        var pool = ChosenPool.Value is { } choice ? choice.Pool : DecodeHostPool.ViewDefault;
+        if (pool is null)
+            return Decode(request);
+
+        try
+        {
+            return pool.DecodeView(request);
+        }
+        catch (DecodeHostUnavailableException ex)
+        {
+            // The picture still opens; it's read here until the child can start again.
+            if (Interlocked.Exchange(ref _unavailableLogged, 1) == 0)
+                Log.For<DecodeHostPool>().LogWarning(ex, "The decode host could not start, so pictures are read inside the viewer.");
+            return Decode(request);
+        }
+    }
+
+    /// <summary>For tests: reads go to <paramref name="pool"/>, or stay in the process with null, until disposed.</summary>
+    internal static IDisposable UsePool(DecodeHostPool? pool)
+    {
+        var previous = ChosenPool.Value;
+        ChosenPool.Value = new PoolChoice(pool);
+        return new Restore(() => ChosenPool.Value = previous);
+    }
+
+    private sealed class Restore(Action restore) : IDisposable
+    {
+        public void Dispose() => restore();
+    }
+
+    /// <summary>The read itself, in whichever process runs it.</summary>
+    public static ViewDecodeResult Decode(ViewDecodeRequest request)
+        => request.Mode switch
+        {
+            ViewDecodeMode.Still or ViewDecodeMode.ToneMappedStill => DecodeStill(request),
+            ViewDecodeMode.Page => DecodePage(request),
+            ViewDecodeMode.Document => DecodeDocument(request),
+            ViewDecodeMode.Animation => DecodeAnimation(request),
+            ViewDecodeMode.Apng => DecodeApng(request),
+            ViewDecodeMode.Preview => DecodePreview(request),
+            ViewDecodeMode.RawPreview => DecodeRawPreview(request),
+            _ => throw new InvalidDataException($"Unknown view read {request.Mode}."),
+        };
+
+    private static ViewDecodeResult DecodeStill(ViewDecodeRequest request)
+    {
+        using var image = request.Bytes is { } bytes
+            ? MagickSafeReader.Read(bytes, request.Extension)
+            : MagickSafeReader.Read(RequirePath(request));
+        var toneMapped = ToneMapService.ApplyIfNeeded(image, request.Extension, request.ToneMapOperator);
+        if (request.Mode == ViewDecodeMode.ToneMappedStill && !toneMapped)
+            return ViewDecodeResult.None;
+
+        var target = ColorTarget(image, request);
+        return new ViewDecodeResult([ToFrame(image)]) { ToneMapped = toneMapped, ColorTarget = target };
+    }
+
+    private static ViewDecodeResult DecodePage(ViewDecodeRequest request)
+    {
+        var path = RequirePath(request);
+        var pageCount = CountFrames(path, null);
+        if (pageCount <= 1)
+            return ViewDecodeResult.None;
+
+        var pageIndex = ClampPageIndex(request.PageIndex, pageCount);
+        var settings = new MagickReadSettings
+        {
+            FrameIndex = (uint)pageIndex,
+            FrameCount = 1,
+            BackgroundColor = MagickColors.White
+        };
+
+        using var collection = MagickSafeReader.ReadCollection(path, settings);
+        if (collection.Count == 0)
+            return ViewDecodeResult.None;
+
+        using var frame = collection[0].Clone();
+        var toneMapped = ToneMapService.ApplyIfNeeded(frame, request.Extension, request.ToneMapOperator);
+        var target = ColorTarget(frame, request);
+        return new ViewDecodeResult([ToFrame(frame)])
+        {
+            ToneMapped = toneMapped,
+            ColorTarget = target,
+            PageIndex = pageIndex,
+            PageCount = pageCount,
+        };
+    }
+
+    private static ViewDecodeResult DecodeDocument(ViewDecodeRequest request)
+    {
+        var path = RequirePath(request);
+        var pageCount = CountFrames(path, new MagickReadSettings { Density = new Density(72), BackgroundColor = MagickColors.White });
+        var pageIndex = ClampPageIndex(request.PageIndex, pageCount);
+        var settings = new MagickReadSettings
+        {
+            Density = new Density(DocumentPreviewDpi),
+            FrameIndex = (uint)pageIndex,
+            FrameCount = 1,
+            BackgroundColor = MagickColors.White
+        };
+
+        using var collection = MagickSafeReader.ReadCollection(path, settings);
+        if (collection.Count == 0)
+            throw new InvalidOperationException("The document did not produce a preview page.");
+
+        using var first = collection[0].Clone();
+        first.BackgroundColor = MagickColors.White;
+        first.Alpha(AlphaAction.Remove);
+        return new ViewDecodeResult([ToFrame(first)]) { PageIndex = pageIndex, PageCount = pageCount };
+    }
+
+    private static ViewDecodeResult DecodeAnimation(ViewDecodeRequest request)
+    {
+        var bytes = RequireBytes(request);
+        var frameCount = 0;
+        try
+        {
+            using (var headers = MagickSafeReader.PingCollection(bytes))
+            {
+                if (headers.Count < 2)
+                    return ViewDecodeResult.None;
+
+                // Every frame is drawn on the full canvas, whatever its own size.
+                frameCount = headers.Count;
+                var canvas = headers.Max(frame => Math.Max((ulong)frame.Page.Width * frame.Page.Height, (ulong)frame.Width * frame.Height));
+                if (canvas * 4 * (ulong)frameCount > MagickSecurityPolicy.MemoryLimitBytes)
+                    return ViewDecodeResult.None with { UnplayedFrameCount = frameCount };
+            }
+
+            using var collection = MagickSafeReader.ReadCollection(bytes);
+            if (collection.Count < 2)
+                return ViewDecodeResult.None;
+
+            // Coalesce rewrites every frame to full canvas size with disposal methods resolved.
+            // Without this, partial "DoNotDispose" frames paint only their changed rectangle and
+            // the animation glitches into a pile of fragments.
+            MagickSafeReader.Coalesce(collection);
+
+            var frames = new List<ViewFrame>(collection.Count);
+            string? target = null;
+            foreach (var frame in collection)
+            {
+                var frameTarget = ColorTarget(frame, request);
+                target ??= frameTarget;
+
+                // The tick length depends on the format: GIF counts in 1/100 s, WebP in 1/1000 s.
+                // AnimationDelay is a uint, so this is computed in long and capped before the
+                // viewer clamps it the way browsers do.
+                var ticksPerSecond = Math.Max(1L, frame.AnimationTicksPerSecond);
+                frames.Add(ToFrame(frame, DelayMs(frame.AnimationDelay * 1000L / ticksPerSecond)));
+            }
+
+            return new ViewDecodeResult(frames)
+            {
+                ColorTarget = target,
+                LoopCount = (int)Math.Min(collection[0].AnimationIterations, int.MaxValue),
+            };
+        }
+        catch (MagickResourceLimitErrorException)
+        {
+            return ViewDecodeResult.None with { UnplayedFrameCount = frameCount > 0 ? frameCount : MagickSecurityPolicy.ListLengthLimit };
+        }
+    }
+
+    private static ViewDecodeResult DecodeApng(ViewDecodeRequest request)
+    {
+        var animation = ApngReader.Split(RequireBytes(request));
+        if (animation is null)
+            return ViewDecodeResult.None;
+
+        var canvas = (ulong)animation.Width * (ulong)animation.Height * 4;
+        if (canvas * (ulong)animation.Frames.Count > MagickSecurityPolicy.MemoryLimitBytes ||
+            animation.Frames.Count > MagickSecurityPolicy.ListLengthLimit)
+            return ViewDecodeResult.None with { UnplayedFrameCount = animation.Frames.Count };
+
+        IColorProfile? profile = null;
+        string? target = null;
+        var frames = new List<ViewFrame>(animation.Frames.Count);
+        var index = 0;
+        foreach (var pixels in ApngReader.Compose(animation, png =>
+        {
+            using var decoded = MagickSafeReader.Read(png, ".png");
+            profile ??= decoded.GetColorProfile();
+            decoded.Alpha(AlphaAction.Set);
+            return ((int)decoded.Width, (int)decoded.Height, decoded.GetPixels().ToByteArray(PixelMapping.BGRA)!);
+        }))
+        {
+            var delay = DelayMs((long)animation.Frames[index++].Delay.TotalMilliseconds);
+            if (!request.ColorManaged)
+            {
+                frames.Add(new ViewFrame(animation.Width, animation.Height, pixels, delay));
+                continue;
+            }
+
+            using var frame = new MagickImage();
+            frame.ReadPixels(pixels, new PixelReadSettings((uint)animation.Width, (uint)animation.Height, StorageType.Char, PixelMapping.BGRA));
+            if (profile is not null)
+                frame.SetProfile(profile);
+            var frameTarget = ColorTarget(frame, request);
+            target ??= frameTarget;
+            frames.Add(ToFrame(frame, delay));
+        }
+
+        return new ViewDecodeResult(frames) { ColorTarget = target, LoopCount = animation.LoopCount };
+    }
+
+    private static ViewDecodeResult DecodePreview(ViewDecodeRequest request)
+    {
+        using var image = MagickSafeReader.Read(RequirePath(request));
+        var edge = (uint)Math.Clamp(request.MaxEdge, 1, MagickSecurityPolicy.RenderDimensionLimitPixels);
+        image.Resize(new MagickGeometry(edge, edge) { Greater = true });
+        var toneMapped = ToneMapService.ApplyIfNeeded(image, request.Extension, request.ToneMapOperator);
+        return new ViewDecodeResult([ToFrame(image)]) { ToneMapped = toneMapped };
+    }
+
+    private static ViewDecodeResult DecodeRawPreview(ViewDecodeRequest request)
+    {
+        using var image = MagickSafeReader.Ping(RequirePath(request));
+        var exifProfile = image.GetExifProfile();
+        if (exifProfile is null || exifProfile.ThumbnailLength <= 0)
+            return ViewDecodeResult.None;
+
+        using var thumb = exifProfile.CreateThumbnail();
+        if (thumb is null || thumb.Width == 0 || thumb.Height == 0)
+            return ViewDecodeResult.None;
+
+        // The preview is stored the same way as the photo it belongs to.
+        thumb.Orientation = image.Orientation;
+        thumb.AutoOrient();
+        return new ViewDecodeResult([ToFrame(thumb)]);
+    }
+
+    private static string? ColorTarget(IMagickImage<float> image, ViewDecodeRequest request)
+        => request.ColorManaged
+            ? ImageLoader.TransformForDisplay(image, request.MonitorProfile, request.DestinationLabel)
+            : null;
+
+    /// <summary>The picture as straight BGRA, after the same checks the viewer has always made.</summary>
+    internal static ViewFrame ToFrame(IMagickImage<float> image, int delayMs = 0)
+    {
+        image.Format = MagickFormat.Bgra;
+        image.Alpha(AlphaAction.Set);
+
+        if (!MagickSecurityPolicy.IsRenderableDimensions((long)image.Width, (long)image.Height))
+            throw new InvalidOperationException("Decoded image dimensions are not supported.");
+
+        var width = (int)image.Width;
+        var height = (int)image.Height;
+        var expectedLength = (long)width * height * 4;
+        if (width <= 0 || height <= 0 || expectedLength > int.MaxValue)
+            throw new InvalidOperationException("Decoded image is too large to render.");
+
+        var pixels = image.GetPixelsUnsafe().ToByteArray(PixelMapping.BGRA)
+                     ?? throw new InvalidOperationException("Magick.NET returned null pixel buffer");
+        if (pixels.LongLength != expectedLength)
+            throw new InvalidOperationException("Magick.NET returned an unexpected pixel buffer size.");
+
+        return new ViewFrame(width, height, pixels, delayMs);
+    }
+
+    internal static int ClampPageIndex(int requestedPageIndex, int pageCount)
+        => Math.Clamp(requestedPageIndex, 0, Math.Max(1, pageCount) - 1);
+
+    private static int CountFrames(string path, MagickReadSettings? settings)
+    {
+        try
+        {
+            return MagickSafeReader.CountFrames(path, settings);
+        }
+        catch
+        {
+            return 1;
+        }
+    }
+
+    private static int DelayMs(long milliseconds) => (int)Math.Clamp(milliseconds, 0, 60_000);
+
+    private static string RequirePath(ViewDecodeRequest request)
+        => string.IsNullOrEmpty(request.Path) ? throw new InvalidDataException($"A {request.Mode} read came without a path.") : request.Path;
+
+    private static byte[] RequireBytes(ViewDecodeRequest request)
+        => request.Bytes ?? throw new InvalidDataException($"A {request.Mode} read came without the file's bytes.");
+}

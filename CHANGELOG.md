@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Pictures that open through ImageMagick or Ghostscript (PSD, HEIC, PDF pages, animated GIFs and the rest that Windows can't decode itself) are now read by the same low-integrity helper as thumbnails, not inside the viewer. If a damaged file crashes the decoder or makes it hang, that one picture shows an error and Images keeps running. Opening a 24 MP photo takes the same time as before.
 - Copy to folder copies a RAW+JPEG pair as one photo, the way move, rename and delete already treat it. Both files and their sidecars land in the destination under a name that's free for both.
 - Switching a RAW+JPEG pair between its RAW and its JPEG no longer reloads every thumbnail in the folder strip. Only that one tile changes.
 - High Contrast now has one control, the Theme list. The separate "Prefer high-contrast surfaces" switch is gone, so picking another theme always takes effect; if you had it ticked, your theme becomes High Contrast. While Windows High Contrast is on, the Theme list says that Windows decides.

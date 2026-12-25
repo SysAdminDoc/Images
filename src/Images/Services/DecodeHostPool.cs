@@ -13,6 +13,9 @@ public sealed class DecodeHostException(string message, Exception? inner = null,
     public string Reason { get; } = reason ?? message;
 }
 
+/// <summary>The child could not be started at all: something about this PC, not the picture.</summary>
+public sealed class DecodeHostUnavailableException(string message, Exception inner) : IOException(message, inner);
+
 /// <summary>
 /// Decodes pictures in Images.DecodeHost.exe instead of in the viewer. Each child runs in its own job
 /// object, which caps its memory, stops it from starting programs and ends it when the viewer
@@ -26,14 +29,29 @@ public sealed class DecodeHostPool : IDisposable
     public const long DefaultMemoryLimitBytes = 3L * 1024 * 1024 * 1024;
     public const int MaxEdge = 8192;
     public static readonly TimeSpan DefaultDeadline = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan IdleLifetime = TimeSpan.FromSeconds(30);
 
-    private static readonly Lazy<DecodeHostPool?> DefaultPool = new(CreateDefault);
+    /// <summary>
+    /// How long a picture being opened may take: ImageMagick's own time limit and a little more, so
+    /// a big document or panorama that opened inside the viewer still opens in the child.
+    /// </summary>
+    public static readonly TimeSpan ViewDeadline = TimeSpan.FromSeconds(MagickSecurityPolicy.TimeLimitSeconds + 10);
+    private static readonly TimeSpan DefaultIdleLifetime = TimeSpan.FromSeconds(30);
+
+    // Starting a child costs about 150 ms, which someone looking through a folder with pauses would
+    // pay on every picture at the thumbnail pool's 30 seconds.
+    private static readonly TimeSpan ViewIdleLifetime = TimeSpan.FromMinutes(10);
+
+    private static readonly Lazy<string?> DefaultHostPath = new(() => FindHost(AppContext.BaseDirectory));
+    private static readonly Lazy<DecodeHostPool?> DefaultPool = new(() => DefaultHostPath.Value is { } path ? new DecodeHostPool(path) : null);
+
+    // Pictures being opened get their own children, so a folder's thumbnails never hold one up.
+    private static readonly Lazy<DecodeHostPool?> ViewPool = new(() => DefaultHostPath.Value is { } path ? new DecodeHostPool(path, deadline: ViewDeadline, idleLifetime: ViewIdleLifetime) : null);
     private static int _workDirectorySwept;
 
     private readonly string _hostPath;
     private readonly long _memoryLimitBytes;
     private readonly TimeSpan _deadline;
+    private readonly TimeSpan _idleLifetime;
     private readonly SemaphoreSlim _slots;
     private readonly object _sync = new();
     private readonly List<DecodeHostProcess> _idle = [];
@@ -41,19 +59,73 @@ public sealed class DecodeHostPool : IDisposable
     private readonly ILogger _log = Log.For<DecodeHostPool>();
     private bool _disposed;
 
-    public DecodeHostPool(string hostPath, int maxHosts = 2, TimeSpan? deadline = null, long memoryLimitBytes = DefaultMemoryLimitBytes)
+    public DecodeHostPool(
+        string hostPath,
+        int maxHosts = 2,
+        TimeSpan? deadline = null,
+        long memoryLimitBytes = DefaultMemoryLimitBytes,
+        TimeSpan? idleLifetime = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(hostPath);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxHosts, 1);
         _hostPath = Path.GetFullPath(hostPath);
         _memoryLimitBytes = memoryLimitBytes;
         _deadline = deadline ?? DefaultDeadline;
+        _idleLifetime = idleLifetime ?? DefaultIdleLifetime;
         _slots = new SemaphoreSlim(maxHosts, maxHosts);
         _trimTimer = new Timer(_ => TrimIdle());
     }
 
     /// <summary>The pool for the decode host beside Images.exe, or null when it isn't there (a plain build).</summary>
     public static DecodeHostPool? Default => DefaultPool.Value;
+
+    /// <summary>The pool that opens pictures for viewing, or null in a plain build.</summary>
+    internal static DecodeHostPool? ViewDefault => ViewPool.Value;
+
+    /// <summary>
+    /// Starts the child that opens pictures ahead of the first one, so that open doesn't wait for a
+    /// process to start. Does nothing in a plain build or when the child can't start.
+    /// </summary>
+    public static void WarmViewHost()
+    {
+        try
+        {
+            ViewDefault?.Warm();
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            Log.For<DecodeHostPool>().LogDebug(ex, "The decode host was not started ahead of the first picture.");
+        }
+    }
+
+    internal void Warm()
+    {
+        lock (_sync)
+        {
+            if (_disposed || _idle.Count > 0)
+                return;
+        }
+
+        if (!_slots.Wait(0))
+            return;
+        try
+        {
+            Return(DecodeHostProcess.Start(_hostPath, _memoryLimitBytes, WorkDirectory(), _log));
+        }
+        finally
+        {
+            _slots.Release();
+        }
+    }
+
+    internal int IdleHostCount
+    {
+        get
+        {
+            lock (_sync)
+                return _idle.Count(host => host.IsUsable);
+        }
+    }
 
     /// <summary>The decode host this pool starts.</summary>
     internal string HostPath => _hostPath;
@@ -126,6 +198,19 @@ public sealed class DecodeHostPool : IDisposable
             ?? throw new DecodeHostException("The decoder sent no pixels.");
     }
 
+    /// <summary>
+    /// Runs one of the viewer's reads (<see cref="ViewDecoder.Decode"/>) in the child. Fails like
+    /// <see cref="Decode"/>; a read ImageMagick or Ghostscript refuses throws
+    /// <see cref="DecodeHostException"/> with their words in <see cref="DecodeHostException.Reason"/>.
+    /// </summary>
+    internal ViewDecodeResult DecodeView(ViewDecodeRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var wire = request.Path is null ? request : request with { Path = Path.GetFullPath(request.Path) };
+        return Send(DecodeHostRequest.ForView(wire), cancellationToken).View
+            ?? throw new DecodeHostException("The decoder sent no picture.");
+    }
+
     private DecodeHostReply Send(DecodeHostRequest request, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -162,11 +247,8 @@ public sealed class DecodeHostPool : IDisposable
             host.Dispose();
     }
 
-    private static DecodeHostPool? CreateDefault()
-        => FindHost(AppContext.BaseDirectory) is { } path ? new DecodeHostPool(path) : null;
-
     // The app host starts nothing without its assembly and runtimeconfig. A copy without them failed
-    // every thumbnail, so it counts as missing and thumbnails decode inside the viewer.
+    // every thumbnail, so it counts as missing and pictures decode inside the viewer.
     internal static string? FindHost(string directory)
     {
         var path = Path.Combine(directory, HostFileName);
@@ -176,7 +258,7 @@ public sealed class DecodeHostPool : IDisposable
         if (missing is null)
             return path;
 
-        Log.For<DecodeHostPool>().LogWarning("{File} is missing, so thumbnails decode inside the viewer.", missing);
+        Log.For<DecodeHostPool>().LogWarning("{File} is missing, so pictures and thumbnails decode inside the viewer.", missing);
         return null;
     }
 
@@ -204,7 +286,7 @@ public sealed class DecodeHostPool : IDisposable
             if (!_disposed && host.IsUsable)
             {
                 _idle.Add(host);
-                _trimTimer.Change(IdleLifetime, Timeout.InfiniteTimeSpan);
+                _trimTimer.Change(_idleLifetime, Timeout.InfiniteTimeSpan);
                 return;
             }
         }
@@ -217,11 +299,11 @@ public sealed class DecodeHostPool : IDisposable
         var expired = new List<DecodeHostProcess>();
         lock (_sync)
         {
-            var cutoff = DateTime.UtcNow - IdleLifetime;
+            var cutoff = DateTime.UtcNow - _idleLifetime;
             expired.AddRange(_idle.Where(host => host.LastUsedUtc <= cutoff || !host.IsUsable));
             _idle.RemoveAll(expired.Contains);
             if (!_disposed && _idle.Count > 0)
-                _trimTimer.Change(IdleLifetime, Timeout.InfiniteTimeSpan);
+                _trimTimer.Change(_idleLifetime, Timeout.InfiniteTimeSpan);
         }
 
         foreach (var host in expired)
@@ -353,9 +435,7 @@ internal sealed class DecodeHostProcess : IDisposable
             child?.Dispose();
             job?.Dispose();
             // Something about this PC, not the file, so the file isn't marked as undecodable.
-            if (ex is IOException)
-                throw;
-            throw new IOException($"The decoder could not start: {ex.Message}", ex);
+            throw new DecodeHostUnavailableException($"The decoder could not start: {ex.Message}", ex);
         }
     }
 
@@ -392,7 +472,7 @@ internal sealed class DecodeHostProcess : IDisposable
         LastUsedUtc = DateTime.UtcNow;
         if (Interlocked.CompareExchange(ref state, answered, running) == late)
             _broken = true;
-        if (reply.Pixels is not null || reply.Text is not null)
+        if (reply.Pixels is not null || reply.Text is not null || reply.View is not null)
             return reply;
 
         // A file that can't be opened right now may open later, so it isn't a decode failure.

@@ -194,6 +194,132 @@ public sealed class DecodeHostTests
 
     private const int LowIntegrity = 0x1000;
 
+    // V140-94: opening a picture reads it in the child too, and shows what the viewer's own read shows.
+    [Fact]
+    public void OpeningAPicture_ThroughTheChild_ShowsWhatReadingInTheViewerShows()
+    {
+        using var temp = TestDirectory.Create();
+        var still = WritePicture(temp.Path, "still.tga", 300, 200, MagickFormat.Tga);
+        // Wider than the 8192 px a thumbnail request may ask for.
+        var wide = WritePicture(temp.Path, "wide.tga", 9000, 40, MagickFormat.Tga);
+        var pages = WriteFrames(temp.Path, "pages.tif", MagickFormat.Tiff);
+        var animation = WriteFrames(temp.Path, "moving.gif", MagickFormat.Gif);
+        using var pool = new DecodeHostPool(HostPath());
+        var requests = 0;
+        pool.RequestSent += _ => Interlocked.Increment(ref requests);
+        var cases = new List<(string Path, int Page)> { (still, 0), (wide, 0), (pages, 1), (animation, 0) };
+        // A document is drawn by Ghostscript, which a build stages only where its download is allowed.
+        if (CodecRuntime.Configure().GhostscriptAvailable)
+            cases.Add((temp.WriteFile("two-pages.pdf", TwoPagePdf), 1));
+
+        foreach (var (path, page) in cases)
+        {
+            ImageLoader.LoadResult inViewer;
+            ImageLoader.LoadResult inChild;
+            using (ViewDecoder.UsePool(null))
+                inViewer = ImageLoader.Load(path, page);
+            var before = requests;
+            using (ViewDecoder.UsePool(pool))
+                inChild = ImageLoader.Load(path, page);
+
+            var name = Path.GetFileName(path);
+            Assert.True(requests > before, $"{name} was never read in the child.");
+            Assert.Contains("Magick.NET", inViewer.DecoderUsed, StringComparison.Ordinal);
+            Assert.Equal(inViewer.DecoderUsed, inChild.DecoderUsed);
+            Assert.Equal(inViewer.Pages, inChild.Pages);
+            Assert.Equal(PixelsOf(inViewer.Image), PixelsOf(inChild.Image));
+            Assert.Equal(inViewer.Animation?.Delays, inChild.Animation?.Delays);
+            Assert.Equal(
+                inViewer.Animation?.Frames.Select(PixelsOf).ToArray(),
+                inChild.Animation?.Frames.Select(PixelsOf).ToArray());
+        }
+
+        using (ViewDecoder.UsePool(pool))
+        {
+            Assert.Equal((9000, 40), (ImageLoader.Load(wide).PixelWidth, ImageLoader.Load(wide).PixelHeight));
+            Assert.Equal(new PageSequence(1, 3, "Page"), ImageLoader.Load(pages, 1).Pages);
+            Assert.Equal(3, ImageLoader.Load(animation).Animation?.Frames.Count);
+        }
+    }
+
+    [Fact]
+    public void KillingTheChildWhileAPictureOpens_FailsThatOpen_AndTheNextOneOpens()
+    {
+        using var temp = TestDirectory.Create();
+        var picture = WritePicture(temp.Path, "big.tga", 3000, 2000, MagickFormat.Tga);
+        using var pool = new DecodeHostPool(HostPath(), maxHosts: 1);
+        var kill = true;
+        pool.RequestSent += id =>
+        {
+            if (kill)
+                Process.GetProcessById(id).Kill();
+        };
+        using var chosen = ViewDecoder.UsePool(pool);
+
+        var failure = Assert.Throws<InvalidOperationException>(() => ImageLoader.Load(picture));
+        kill = false;
+        var opened = ImageLoader.Load(picture);
+
+        Assert.Contains("stopped", failure.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal((3000, 2000), (opened.PixelWidth, opened.PixelHeight));
+    }
+
+    // Something about the PC keeps the child from starting: the picture is read in the viewer instead.
+    [Fact]
+    public void WarmingThePool_StartsOneChild_ThatTheFirstPictureThenUses()
+    {
+        using var temp = TestDirectory.Create();
+        var path = WritePicture(temp.Path, "photo.tga", 64, 48, MagickFormat.Tga);
+        using var pool = new DecodeHostPool(HostPath(), deadline: DecodeHostPool.ViewDeadline);
+
+        pool.Warm();
+        pool.Warm();
+        Assert.Equal(1, pool.IdleHostCount);
+
+        var opened = pool.DecodeView(new ViewDecodeRequest(ViewDecodeMode.Still, ".tga") { Bytes = File.ReadAllBytes(path) });
+
+        Assert.Equal((64, 48), (opened.Frames[0].Width, opened.Frames[0].Height));
+        Assert.Equal(1, pool.IdleHostCount);
+    }
+
+    [Fact]
+    public void AChildThatCannotStart_LeavesThePictureOpeningInTheViewer()
+    {
+        using var temp = TestDirectory.Create();
+        var picture = WritePicture(temp.Path, "still.tga", 64, 48, MagickFormat.Tga);
+        using var pool = new DecodeHostPool(Path.Combine(temp.Path, "nothing-here.exe"));
+        using var chosen = ViewDecoder.UsePool(pool);
+
+        var opened = ImageLoader.Load(picture);
+
+        Assert.Equal((64, 48), (opened.PixelWidth, opened.PixelHeight));
+    }
+
+    private static byte[] PixelsOf(System.Windows.Media.ImageSource source)
+    {
+        var bitmap = new System.Windows.Media.Imaging.FormatConvertedBitmap(
+            Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(source), System.Windows.Media.PixelFormats.Bgra32, null, 0);
+        var pixels = new byte[bitmap.PixelWidth * bitmap.PixelHeight * 4];
+        bitmap.CopyPixels(pixels, bitmap.PixelWidth * 4, 0);
+        return pixels;
+    }
+
+    // Three frames of different colours: pages in a TIFF, an animation in a GIF.
+    private static string WriteFrames(string directory, string name, MagickFormat format)
+    {
+        CodecRuntime.Configure();
+        using var frames = new MagickImageCollection();
+        foreach (var color in new[] { MagickColors.Firebrick, MagickColors.SeaGreen, MagickColors.RoyalBlue })
+        {
+            var frame = new MagickImage(color, 48, 32) { AnimationDelay = 12 };
+            frames.Add(frame);
+        }
+
+        var path = Path.Combine(directory, name);
+        frames.Write(path, format);
+        return path;
+    }
+
     private static string HostPath()
     {
         var configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent?.Name ?? "Release";
@@ -208,7 +334,20 @@ public sealed class DecodeHostTests
     }
 
     // Pixels with a different value in every channel, built directly so no coder is involved.
-    private static string WritePicture(string directory, string name, int width, int height)
+    private const string TwoPagePdf = """
+        %PDF-1.4
+        1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+        2 0 obj<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>endobj
+        3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 100 100]>>endobj
+        4 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 100 100]/Contents 5 0 R>>endobj
+        5 0 obj<</Length 27>>stream
+        1 0 0 rg 0 0 100 100 re f
+        endstream endobj
+        trailer<</Root 1 0 R>>
+        %%EOF
+        """;
+
+    private static string WritePicture(string directory, string name, int width, int height, MagickFormat format = MagickFormat.Png)
     {
         var pixels = new byte[width * height * 3];
         for (var y = 0; y < height; y++)
@@ -224,7 +363,7 @@ public sealed class DecodeHostTests
         using var image = new MagickImage();
         image.ReadPixels(pixels, new PixelReadSettings((uint)width, (uint)height, StorageType.Char, PixelMapping.RGB));
         var path = Path.Combine(directory, name);
-        image.Write(path, MagickFormat.Png);
+        image.Write(path, format);
         return path;
     }
 

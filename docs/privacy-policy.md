@@ -80,7 +80,7 @@ All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\I
 | `motion-video/` | Rebuildable temporary media | Extracted embedded motion-photo video; cleared by privacy reset |
 | `c2patool/` | Rebuildable service metadata | Generated no-network settings for the optional C2PA tool; cleared by privacy reset |
 
-Thumbnails are decoded by `Images.DecodeHost.exe`, a helper that runs at low integrity and can write only to `%LOCALAPPDATA%Low\Images\DecodeHost\`. That folder holds the decoders' temporary files; leftovers older than a day are deleted the next time the helper starts.
+Thumbnails are decoded by `Images.DecodeHost.exe`, a helper that runs at low integrity and can write only to `%LOCALAPPDATA%Low\Images\DecodeHost\`. A picture you open is read by the same helper whenever ImageMagick or Ghostscript decodes it. Formats Windows decodes itself are read in the viewer. That folder holds the decoders' temporary files; leftovers older than a day are deleted the next time the helper starts.
 
 When Explorer thumbnails are turned on, Explorer hands the thumbnail handler each file it wants a picture for. The handler copies it to `%LOCALAPPDATA%Low\Images\ThumbnailTemp\` so the same low-integrity helper can read it, and deletes the copy as soon as the thumbnail is back. A copy left behind when Explorer stops mid-thumbnail is deleted after an hour. Nothing leaves the PC.
 

@@ -11,6 +11,8 @@ namespace Images.Services;
 /// request at a time until the parent closes the pipe: the parent sends a path, the longest edge it
 /// wants and a frame number; this sends back that frame as straight BGRA pixels, or the error.
 /// With the OpenSlide Lab Pack staged it also describes whole-slide images and reads their tiles.
+/// It also runs the viewer's own reads (<see cref="ViewDecoder"/>), so opening a picture with
+/// ImageMagick or Ghostscript happens here too.
 /// </summary>
 public static class DecodeHostServer
 {
@@ -28,11 +30,16 @@ public static class DecodeHostServer
         using var writer = new BinaryWriter(output, Encoding.UTF8, leaveOpen: true);
         while (DecodeHostProtocol.TryReadRequest(reader) is { } request)
         {
+            var sentBigPicture = false;
             try
             {
                 if (request.Kind == DecodeHostRequestKind.SlideInfo)
                 {
                     DecodeHostProtocol.WriteText(writer, SlideHostReader.Describe(request.Path));
+                }
+                else if (request.Kind == DecodeHostRequestKind.View)
+                {
+                    sentBigPicture = WriteView(writer, request);
                 }
                 else
                 {
@@ -53,9 +60,23 @@ public static class DecodeHostServer
             }
 
             writer.Flush();
+
+            // The child for opening pictures waits minutes for the next one. Without this it would
+            // sit on the last picture's pixels the whole time.
+            if (sentBigPicture)
+                GC.Collect();
         }
 
         return 0;
+    }
+
+    private const long BigPictureBytes = 16L * 1024 * 1024;
+
+    private static bool WriteView(BinaryWriter writer, DecodeHostRequest request)
+    {
+        var result = ViewDecoder.Decode(request.View ?? throw new InvalidDataException("A view request came without its details."));
+        DecodeHostProtocol.WriteView(writer, result);
+        return result.Frames.Sum(frame => (long)frame.Bgra.Length) >= BigPictureBytes;
     }
 
     /// <summary>Reads one frame the way a thumbnail has always read it, then shrinks it to the size asked for.</summary>
@@ -170,6 +191,7 @@ internal enum DecodeHostRequestKind : byte
     SlideInfo = 1,
     SlideRegion = 2,
     SlideAssociated = 3,
+    View = 4,
 }
 
 internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame)
@@ -184,6 +206,9 @@ internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame)
     /// <summary>The ICC profile a slide read is converted to, or null to leave its colours alone.</summary>
     public byte[]? Profile { get; init; }
 
+    /// <summary>The viewer read a <see cref="DecodeHostRequestKind.View"/> request carries.</summary>
+    public ViewDecodeRequest? View { get; init; }
+
     public static DecodeHostRequest ForSlideInfo(string path) => new(path, 1, 0) { Kind = DecodeHostRequestKind.SlideInfo };
 
     public static DecodeHostRequest ForSlideRegion(string path, SlideRegion region, byte[]? profile = null)
@@ -191,19 +216,29 @@ internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame)
 
     public static DecodeHostRequest ForSlideAssociated(string path, string name, int maxEdge, byte[]? profile = null)
         => new(path, maxEdge, 0) { Kind = DecodeHostRequestKind.SlideAssociated, Name = name, Profile = profile };
+
+    public static DecodeHostRequest ForView(ViewDecodeRequest view)
+        => new(view.Path ?? "", view.MaxEdge, view.PageIndex) { Kind = DecodeHostRequestKind.View, View = view };
 }
 
 /// <summary>
 /// What crosses the pipe. A request is the path, the longest edge, the frame and its kind; a slide
 /// region adds its rectangle and output size, an associated image its name, and both then carry a
-/// target colour profile as its length (0 for none) and its bytes. A reply starts with a byte: 0 and then width, height
-/// and the BGRA bytes; 1 and then the error's type and message; or 2 and a slide's description.
+/// target colour profile as its length (0 for none) and its bytes. A view request adds its read, the
+/// extension, whether it's colour managed, the tone map operator, the display's label and profile,
+/// and the file's bytes (length 0 for a read by path). A reply starts with a byte: 0 and then width,
+/// height and the BGRA bytes; 1 and then the error's type and message; 2 and a slide's description;
+/// or 3 and a view read's frames with what it found out about the picture.
 /// </summary>
 internal static class DecodeHostProtocol
 {
     private const byte Pixels = 0;
     private const byte Error = 1;
     private const byte Text = 2;
+    private const byte View = 3;
+
+    /// <summary>The largest file a view request carries; bigger ones are read by path.</summary>
+    public const int MaxViewBytes = 1024 * 1024 * 1024;
 
     /// <summary>The largest ICC profile that crosses the pipe or is read from a slide.</summary>
     public const int MaxProfileBytes = 16 * 1024 * 1024;
@@ -229,6 +264,21 @@ internal static class DecodeHostProtocol
         {
             writer.Write(request.Name ?? throw new ArgumentException("An associated image request needs a name.", nameof(request)));
             WriteProfile(writer, request.Profile);
+        }
+        else if (request.Kind == DecodeHostRequestKind.View)
+        {
+            var view = request.View ?? throw new ArgumentException("A view request needs its details.", nameof(request));
+            writer.Write((byte)view.Mode);
+            writer.Write(view.Extension);
+            writer.Write(view.ColorManaged);
+            writer.Write((int)view.ToneMapOperator);
+            writer.Write(view.DestinationLabel);
+            WriteProfile(writer, view.MonitorProfile);
+            if (view.Bytes is { Length: > MaxViewBytes })
+                throw new ArgumentException("The file is too big to send to the decoder.", nameof(request));
+            writer.Write(view.Bytes?.Length ?? 0);
+            if (view.Bytes is not null)
+                WriteLarge(writer, view.Bytes);
         }
 
         writer.Flush();
@@ -279,7 +329,35 @@ internal static class DecodeHostProtocol
             profile = ReadProfile(reader);
         }
 
-        return new DecodeHostRequest(path, maxSize, frame) { Kind = kind, Region = region, Name = name, Profile = profile };
+        ViewDecodeRequest? view = null;
+        if (kind == DecodeHostRequestKind.View)
+        {
+            var mode = (ViewDecodeMode)reader.ReadByte();
+            var extension = reader.ReadString();
+            var colorManaged = reader.ReadBoolean();
+            var toneMap = (ToneMapOperator)reader.ReadInt32();
+            var label = reader.ReadString();
+            var monitorProfile = ReadProfile(reader);
+            var length = reader.ReadInt32();
+            if (length is < 0 or > MaxViewBytes)
+                throw new InvalidDataException($"A {length}-byte file is out of range.");
+            var bytes = length == 0 ? null : ReadLarge(reader, length);
+            if (bytes is not null && bytes.Length != length)
+                throw new EndOfStreamException("The viewer stopped while sending the file.");
+            view = new ViewDecodeRequest(mode, extension)
+            {
+                Path = path.Length == 0 ? null : path,
+                Bytes = bytes,
+                PageIndex = frame,
+                MaxEdge = maxSize,
+                ColorManaged = colorManaged,
+                ToneMapOperator = toneMap,
+                MonitorProfile = monitorProfile,
+                DestinationLabel = label,
+            };
+        }
+
+        return new DecodeHostRequest(path, maxSize, frame) { Kind = kind, Region = region, Name = name, Profile = profile, View = view };
     }
 
     public static void WritePixels(BinaryWriter writer, int width, int height, byte[] pixels)
@@ -288,7 +366,53 @@ internal static class DecodeHostProtocol
         writer.Write(width);
         writer.Write(height);
         writer.Write(pixels.Length);
-        writer.Write(pixels);
+        WriteLarge(writer, pixels);
+    }
+
+    // A pipe copies each write and each read through a kernel buffer of the same size. One call for
+    // a 96 MB picture makes that buffer 96 MB on both ends; pieces this small stay in the CPU cache.
+    private const int PipeChunkBytes = 256 * 1024;
+
+    private static void WriteLarge(BinaryWriter writer, byte[] bytes)
+    {
+        for (var offset = 0; offset < bytes.Length; offset += PipeChunkBytes)
+            writer.Write(bytes, offset, Math.Min(PipeChunkBytes, bytes.Length - offset));
+    }
+
+    /// <summary>Shorter than <paramref name="length"/> when the other end stopped early.</summary>
+    private static byte[] ReadLarge(BinaryReader reader, int length)
+    {
+        var bytes = GC.AllocateUninitializedArray<byte>(length);
+        var offset = 0;
+        while (offset < length)
+        {
+            var read = reader.Read(bytes, offset, Math.Min(PipeChunkBytes, length - offset));
+            if (read == 0)
+                return bytes[..offset];
+            offset += read;
+        }
+
+        return bytes;
+    }
+
+    public static void WriteView(BinaryWriter writer, ViewDecodeResult result)
+    {
+        writer.Write(View);
+        writer.Write(result.ToneMapped);
+        writer.Write(result.ColorTarget ?? "");
+        writer.Write(result.PageIndex);
+        writer.Write(result.PageCount);
+        writer.Write(result.LoopCount);
+        writer.Write(result.UnplayedFrameCount);
+        writer.Write(result.Frames.Count);
+        foreach (var frame in result.Frames)
+        {
+            writer.Write(frame.Width);
+            writer.Write(frame.Height);
+            writer.Write(frame.DelayMs);
+            writer.Write(frame.Bgra.Length);
+            WriteLarge(writer, frame.Bgra);
+        }
     }
 
     public static void WriteText(BinaryWriter writer, string text)
@@ -315,6 +439,8 @@ internal static class DecodeHostProtocol
             return new DecodeHostReply(null, ReadShortString(reader), ReadShortString(reader));
         if (status == Text)
             return new DecodeHostReply(null, null, null) { Text = ReadShortString(reader) };
+        if (status == View)
+            return new DecodeHostReply(null, null, null) { View = ReadView(reader) };
         if (status != Pixels)
             throw new InvalidDataException($"The decoder sent an unknown reply ({status}).");
 
@@ -324,11 +450,56 @@ internal static class DecodeHostProtocol
         if (width < 1 || height < 1 || width > maxSize || height > maxSize || length != width * height * 4)
             throw new InvalidDataException($"The decoder sent {width} x {height} pixels in {length} bytes.");
 
-        var pixels = reader.ReadBytes(length);
+        var pixels = ReadLarge(reader, length);
         if (pixels.Length != length)
             throw new EndOfStreamException("The decoder stopped while sending pixels.");
 
         return new DecodeHostReply(new DecodedPixels(width, height, pixels), null, null);
+    }
+
+    // Checked like pixels: within the sizes the viewer renders, and no more in all than ImageMagick
+    // may hold, so a child that misbehaves can't make the viewer allocate without bound.
+    private static ViewDecodeResult ReadView(BinaryReader reader)
+    {
+        var toneMapped = reader.ReadBoolean();
+        var colorTarget = ReadShortString(reader);
+        var pageIndex = reader.ReadInt32();
+        var pageCount = reader.ReadInt32();
+        var loopCount = reader.ReadInt32();
+        var unplayed = reader.ReadInt32();
+        var count = reader.ReadInt32();
+        if (count < 0 || count > MagickSecurityPolicy.ListLengthLimit || pageCount < 1 || pageIndex < 0 || pageIndex >= pageCount)
+            throw new InvalidDataException($"The decoder sent {count} frames for page {pageIndex} of {pageCount}.");
+
+        var frames = new List<ViewFrame>(count);
+        var total = 0L;
+        for (var index = 0; index < count; index++)
+        {
+            var width = reader.ReadInt32();
+            var height = reader.ReadInt32();
+            var delay = reader.ReadInt32();
+            var length = reader.ReadInt32();
+            total += length;
+            if (width < 1 || height < 1 || width > MagickSecurityPolicy.RenderDimensionLimitPixels ||
+                height > MagickSecurityPolicy.RenderDimensionLimitPixels || length != (long)width * height * 4 ||
+                delay < 0 || total > (long)MagickSecurityPolicy.MemoryLimitBytes)
+                throw new InvalidDataException($"The decoder sent a {width} x {height} frame in {length} bytes.");
+
+            var pixels = ReadLarge(reader, length);
+            if (pixels.Length != length)
+                throw new EndOfStreamException("The decoder stopped while sending pixels.");
+            frames.Add(new ViewFrame(width, height, pixels, delay));
+        }
+
+        return new ViewDecodeResult(frames)
+        {
+            ToneMapped = toneMapped,
+            ColorTarget = colorTarget.Length == 0 ? null : colorTarget,
+            PageIndex = pageIndex,
+            PageCount = pageCount,
+            LoopCount = loopCount,
+            UnplayedFrameCount = unplayed,
+        };
     }
 
     private static string ReadShortString(BinaryReader reader)
@@ -348,6 +519,8 @@ internal static class DecodeHostProtocol
 internal sealed record DecodeHostReply(DecodedPixels? Pixels, string? ErrorKind, string? ErrorMessage)
 {
     public string? Text { get; init; }
+
+    public ViewDecodeResult? View { get; init; }
 }
 
 /// <summary>Straight (not premultiplied) 8-bit BGRA, top row first.</summary>

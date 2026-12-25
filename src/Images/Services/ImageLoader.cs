@@ -369,9 +369,9 @@ public static class ImageLoader
             bypassWicJpeg ? "Magick.NET (WIC JPEG security fallback)" : "Magick.NET");
         try
         {
-            using var image = MagickSafeReader.Read(bytes, extension);
-            var toneMapped = ToneMapService.ApplyIfNeeded(image, extension, HdrToneMapOperator);
-            var wb = MagickToBitmap(image);
+            var decoded = ViewDecoder.Run(ViewRequest(ViewDecodeMode.Still, extension) with { Bytes = bytes });
+            var toneMapped = decoded.ToneMapped;
+            var wb = ToBitmap(decoded.Frames[0]);
 
             sw.Stop();
             evtSrc.RecordMagickFallbackDecode();
@@ -392,8 +392,8 @@ public static class ImageLoader
         {
             sw.Stop();
             evtSrc.RecordDecodeFailure();
-            evtSrc.DecodeFailed(displayName, ex.Message);
-            throw new InvalidOperationException($"Could not decode '{displayName}': {ex.Message}", ex);
+            evtSrc.DecodeFailed(displayName, ReasonOf(ex));
+            throw new InvalidOperationException($"Could not decode '{displayName}': {ReasonOf(ex)}", ex);
         }
     }
 
@@ -405,12 +405,12 @@ public static class ImageLoader
         evtSrc.DecodeStarted(displayName, "Magick.NET (HDRI)");
         try
         {
-            using var image = MagickSafeReader.Read(bytes, extension);
-            if (!ToneMapService.ApplyIfNeeded(image, extension, HdrToneMapOperator))
+            var decoded = ViewDecoder.Run(ViewRequest(ViewDecodeMode.ToneMappedStill, extension, ColorManagedDisplay) with { Bytes = bytes });
+            if (decoded.Frames.Count == 0)
                 return null;
 
-            var colorTarget = ColorManagedDisplay ? TransformForDisplayIfProfiled(image) : null;
-            var wb = MagickToBitmap(image);
+            var colorTarget = decoded.ColorTarget;
+            var wb = ToBitmap(decoded.Frames[0]);
             sw.Stop();
             evtSrc.RecordMagickFallbackDecode();
             evtSrc.RecordDecodeDuration(sw.Elapsed.TotalMilliseconds);
@@ -418,7 +418,7 @@ public static class ImageLoader
             evtSrc.DecodeCompleted(displayName, decoder, (long)sw.Elapsed.TotalMilliseconds);
             return new LoadResult(wb, wb.PixelWidth, wb.PixelHeight, decoder) { ToneMapping = ToneMappingOf(true, extension) };
         }
-        catch (Exception ex) when (ex is MagickException or NotSupportedException or InvalidOperationException or ArgumentException)
+        catch (Exception ex) when (ex is MagickException or DecodeHostException or NotSupportedException or InvalidOperationException or ArgumentException)
         {
             return null;
         }
@@ -576,25 +576,10 @@ public static class ImageLoader
 
         try
         {
-            var pageCount = CountImageFrames(path, CreateDocumentReadSettings(countOnly: true));
-            var pageIndex = ClampPageIndex(requestedPageIndex, pageCount);
-            var settings = new MagickReadSettings
-            {
-                Density = new Density(DocumentPreviewDpi),
-                FrameIndex = (uint)pageIndex,
-                FrameCount = 1,
-                BackgroundColor = MagickColors.White
-            };
-
-            using var collection = MagickSafeReader.ReadCollection(path, settings);
-            if (collection.Count == 0)
-                throw new InvalidOperationException("The document did not produce a preview page.");
-
-            using var first = collection[0].Clone();
-            first.BackgroundColor = MagickColors.White;
-            first.Alpha(AlphaAction.Remove);
-
-            var wb = MagickToBitmap(first);
+            var decoded = ViewDecoder.Run(ViewRequest(ViewDecodeMode.Document, Path.GetExtension(path)) with { Path = path, PageIndex = requestedPageIndex });
+            var pageCount = decoded.PageCount;
+            var pageIndex = decoded.PageIndex;
+            var wb = ToBitmap(decoded.Frames[0]);
             var pageSuffix = pageCount > 1 ? $", page {pageIndex + 1} of {pageCount}" : "";
             return new LoadResult(
                 wb,
@@ -603,10 +588,10 @@ public static class ImageLoader
                 $"Magick.NET + Ghostscript ({SupportedImageFormats.FormatFamily(path)} preview, {DocumentPreviewDpi} DPI{pageSuffix})",
                 Pages: pageCount > 1 ? new PageSequence(pageIndex, pageCount, "Page") : null);
         }
-        catch (MagickException ex)
+        catch (Exception ex) when (ex is MagickException or DecodeHostException)
         {
             throw new InvalidOperationException(
-                $"Could not render '{Path.GetFileName(path)}' with Ghostscript: {ex.Message}", ex);
+                $"Could not render '{Path.GetFileName(path)}' with Ghostscript: {ReasonOf(ex)}", ex);
         }
     }
 
@@ -652,24 +637,14 @@ public static class ImageLoader
     {
         try
         {
-            var pageCount = CountImageFrames(path);
-            if (pageCount <= 1) return null;
+            var decoded = ViewDecoder.Run(ViewRequest(ViewDecodeMode.Page, Path.GetExtension(path), ColorManagedDisplay) with { Path = path, PageIndex = requestedPageIndex });
+            if (decoded.Frames.Count == 0) return null;
 
-            var pageIndex = ClampPageIndex(requestedPageIndex, pageCount);
-            var settings = new MagickReadSettings
-            {
-                FrameIndex = (uint)pageIndex,
-                FrameCount = 1,
-                BackgroundColor = MagickColors.White
-            };
-
-            using var collection = MagickSafeReader.ReadCollection(path, settings);
-            if (collection.Count == 0) return null;
-
-            using var frame = collection[0].Clone();
-            var toneMapped = ToneMapService.ApplyIfNeeded(frame, Path.GetExtension(path), HdrToneMapOperator);
-            var colorTarget = ColorManagedDisplay ? TransformForDisplayIfProfiled(frame) : null;
-            var wb = MagickToBitmap(frame);
+            var pageCount = decoded.PageCount;
+            var pageIndex = decoded.PageIndex;
+            var toneMapped = decoded.ToneMapped;
+            var colorTarget = decoded.ColorTarget;
+            var wb = ToBitmap(decoded.Frames[0]);
             var label = PageLabelFor(path);
             return new LoadResult(
                 wb,
@@ -684,11 +659,7 @@ public static class ImageLoader
                 Pages: new PageSequence(pageIndex, pageCount, label))
             { ToneMapping = ToneMappingOf(toneMapped, Path.GetExtension(path)) };
         }
-        catch (MagickException)
-        {
-            return null;
-        }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is MagickException or DecodeHostException or IOException or InvalidOperationException or UnauthorizedAccessException)
         {
             return null;
         }
@@ -741,13 +712,6 @@ public static class ImageLoader
         { ToneMapping = ToneMappingOf(pyramid.ToneMappedToSdr, Path.GetExtension(path)) };
     }
 
-    private static MagickReadSettings CreateDocumentReadSettings(bool countOnly)
-        => new()
-        {
-            Density = new Density(countOnly ? 72 : DocumentPreviewDpi),
-            BackgroundColor = MagickColors.White
-        };
-
     private static int CountImageFrames(string path, MagickReadSettings? settings = null)
     {
         try
@@ -761,7 +725,7 @@ public static class ImageLoader
     }
 
     private static int ClampPageIndex(int requestedPageIndex, int pageCount)
-        => Math.Clamp(requestedPageIndex, 0, Math.Max(1, pageCount) - 1);
+        => ViewDecoder.ClampPageIndex(requestedPageIndex, pageCount);
 
     private static string PageLabelFor(string path)
     {
@@ -855,10 +819,10 @@ public static class ImageLoader
                     : "Magick.NET (memory-mapped)");
             try
             {
-                using var view = mmf.CreateViewStream(0, 0, MemoryMappedFileAccess.Read);
-                using var image = MagickSafeReader.Read(view, Path.GetExtension(path));
-                var toneMapped = ToneMapService.ApplyIfNeeded(image, Path.GetExtension(path), HdrToneMapOperator);
-                var wb = MagickToBitmap(image);
+                // Too big to send, so the decoder reads the file itself.
+                var decoded = ViewDecoder.Run(ViewRequest(ViewDecodeMode.Still, Path.GetExtension(path)) with { Path = path });
+                var toneMapped = decoded.ToneMapped;
+                var wb = ToBitmap(decoded.Frames[0]);
 
                 sw.Stop();
                 evtSrc.RecordMagickFallbackDecode();
@@ -879,8 +843,8 @@ public static class ImageLoader
             {
                 sw.Stop();
                 evtSrc.RecordDecodeFailure();
-                evtSrc.DecodeFailed(displayName, ex.Message);
-                throw new InvalidOperationException($"Could not decode '{displayName}': {ex.Message}", ex);
+                evtSrc.DecodeFailed(displayName, ReasonOf(ex));
+                throw new InvalidOperationException($"Could not decode '{displayName}': {ReasonOf(ex)}", ex);
             }
         }
         finally
@@ -911,54 +875,21 @@ public static class ImageLoader
         unplayedFrameCount = 0;
         try
         {
-            var animation = ApngReader.Split(bytes);
-            if (animation is null)
+            var decoded = ViewDecoder.Run(ViewRequest(ViewDecodeMode.Apng, ".png", ColorManagedDisplay) with { Bytes = bytes });
+            unplayedFrameCount = decoded.UnplayedFrameCount;
+            if (decoded.Frames.Count == 0)
                 return null;
 
-            var canvas = (ulong)animation.Width * (ulong)animation.Height * 4;
-            if (canvas * (ulong)animation.Frames.Count > MagickSecurityPolicy.MemoryLimitBytes ||
-                animation.Frames.Count > MagickSecurityPolicy.ListLengthLimit)
-            {
-                unplayedFrameCount = animation.Frames.Count;
-                return null;
-            }
-
-            IColorProfile? profile = null;
-            var frames = new List<BitmapSource>(animation.Frames.Count);
-            string? colorTarget = null;
-            foreach (var pixels in ApngReader.Compose(animation, png =>
-            {
-                using var decoded = MagickSafeReader.Read(png, ".png");
-                profile ??= decoded.GetColorProfile();
-                decoded.Alpha(AlphaAction.Set);
-                return ((int)decoded.Width, (int)decoded.Height, decoded.GetPixels().ToByteArray(PixelMapping.BGRA)!);
-            }))
-            {
-                if (!ColorManagedDisplay)
-                {
-                    var bitmap = BitmapSource.Create(animation.Width, animation.Height, 96, 96, PixelFormats.Bgra32, null, pixels, animation.Width * 4);
-                    bitmap.Freeze();
-                    frames.Add(bitmap);
-                    continue;
-                }
-
-                using var frame = new MagickImage();
-                frame.ReadPixels(pixels, new PixelReadSettings((uint)animation.Width, (uint)animation.Height, StorageType.Char, PixelMapping.BGRA));
-                if (profile is not null)
-                    frame.SetProfile(profile);
-                colorTarget ??= TransformForDisplayIfProfiled(frame);
-                frames.Add(MagickToBitmap(frame));
-            }
-
-            var delays = animation.Frames.Select(frame => ClampFrameDelay((long)frame.Delay.TotalMilliseconds)).ToList();
+            var frames = decoded.Frames.Select(frame => (BitmapSource)ToBitmap(frame)).ToList();
+            var delays = decoded.Frames.Select(frame => ClampFrameDelay(frame.DelayMs)).ToList();
             return new LoadResult(
                 frames[0],
-                animation.Width,
-                animation.Height,
-                WithColorManagementStatus($"APNG ({frames.Count} frames)", colorTarget),
-                new AnimationSequence(frames, delays, animation.LoopCount));
+                frames[0].PixelWidth,
+                frames[0].PixelHeight,
+                WithColorManagementStatus($"APNG ({frames.Count} frames)", decoded.ColorTarget),
+                new AnimationSequence(frames, delays, decoded.LoopCount));
         }
-        catch (Exception ex) when (ex is MagickException or InvalidDataException or InvalidOperationException or ArgumentException or OverflowException)
+        catch (Exception ex) when (ex is MagickException or DecodeHostException or InvalidDataException or InvalidOperationException or ArgumentException or OverflowException)
         {
             return null;
         }
@@ -972,88 +903,26 @@ public static class ImageLoader
     /// </summary>
     private static LoadResult? TryLoadAnimated(byte[] bytes, out int unplayedFrameCount)
     {
-        var frameCount = 0;
         unplayedFrameCount = 0;
         try
         {
-            using (var headers = MagickSafeReader.PingCollection(bytes))
-            {
-                if (headers.Count < 2) return null;
+            var decoded = ViewDecoder.Run(ViewRequest(ViewDecodeMode.Animation, "", ColorManagedDisplay) with { Bytes = bytes });
+            unplayedFrameCount = decoded.UnplayedFrameCount;
+            if (decoded.Frames.Count < 2) return null;
 
-                // Every frame is drawn on the full canvas, whatever its own size.
-                frameCount = headers.Count;
-                var canvas = headers.Max(frame => Math.Max((ulong)frame.Page.Width * frame.Page.Height, (ulong)frame.Width * frame.Height));
-                if (canvas * 4 * (ulong)frameCount > MagickSecurityPolicy.MemoryLimitBytes)
-                {
-                    unplayedFrameCount = frameCount;
-                    return null;
-                }
-            }
-
-            using var collection = MagickSafeReader.ReadCollection(bytes);
-            if (collection.Count < 2) return null;
-
-            // Coalesce rewrites every frame to full canvas size with disposal methods resolved.
-            // Without this, partial "DoNotDispose" frames paint only their changed rectangle and
-            // the animation glitches into a pile of fragments.
-            MagickSafeReader.Coalesce(collection);
-
-            var frames = new List<BitmapSource>(collection.Count);
-            var delays = new List<TimeSpan>(collection.Count);
-            int firstWidth = 0;
-            int firstHeight = 0;
-            int iterations = 0;
-            bool first = true;
-
-            string? colorTarget = null;
-            foreach (var frame in collection)
-            {
-                if (ColorManagedDisplay)
-                {
-                    var frameTarget = TransformForDisplayIfProfiled(frame);
-                    colorTarget ??= frameTarget;
-                }
-                var wb = MagickToBitmap(frame);
-                if (first)
-                {
-                    firstWidth = wb.PixelWidth;
-                    firstHeight = wb.PixelHeight;
-                    iterations = (int)frame.AnimationIterations;
-                    first = false;
-                }
-                frames.Add(wb);
-
-                // The tick length depends on the format: GIF counts in 1/100 s, WebP in 1/1000 s.
-                // Browsers clamp anything under 20 ms up to 100 ms to stop "0-delay" GIFs from
-                // pinning a CPU core — we match that convention rather than shipping a
-                // faster-than-browser playback. AnimationDelay is a uint (32-bit for WebP/APNG);
-                // compute in long so a large/malformed field cannot overflow int into a negative
-                // delay, and cap absurd values at 60 s.
-                var ticksPerSecond = Math.Max(1L, frame.AnimationTicksPerSecond);
-                delays.Add(ClampFrameDelay(frame.AnimationDelay * 1000L / ticksPerSecond));
-            }
-
-            if (frames.Count < 2) return null;
-
-            var seq = new AnimationSequence(frames, delays, iterations);
+            // Browsers clamp anything under 20 ms up to 100 ms to stop "0-delay" GIFs from pinning
+            // a CPU core; playback matches that rather than running faster than a browser.
+            var frames = decoded.Frames.Select(frame => (BitmapSource)ToBitmap(frame)).ToList();
+            var delays = decoded.Frames.Select(frame => ClampFrameDelay(frame.DelayMs)).ToList();
             return new LoadResult(
                 frames[0],
-                firstWidth,
-                firstHeight,
-                WithColorManagementStatus($"Magick.NET (animated, {frames.Count} frames)", colorTarget),
-                seq);
-        }
-        catch (MagickResourceLimitErrorException)
-        {
-            unplayedFrameCount = frameCount > 0 ? frameCount : MagickSecurityPolicy.ListLengthLimit;
-            return null;
+                frames[0].PixelWidth,
+                frames[0].PixelHeight,
+                WithColorManagementStatus($"Magick.NET (animated, {frames.Count} frames)", decoded.ColorTarget),
+                new AnimationSequence(frames, delays, decoded.LoopCount));
         }
         // Missing codec / unknown format / corrupt header — fall back to the regular single-image path.
-        catch (MagickException)
-        {
-            return null;
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
+        catch (Exception ex) when (ex is MagickException or DecodeHostException or InvalidOperationException or IOException or ArgumentException)
         {
             return null;
         }
@@ -1072,10 +941,10 @@ public static class ImageLoader
         evtSrc.DecodeStarted(displayName, "Magick.NET (color-managed)");
         try
         {
-            using var image = MagickSafeReader.Read(bytes, extension);
-            var toneMapped = ToneMapService.ApplyIfNeeded(image, extension, HdrToneMapOperator);
-            var colorTarget = TransformForDisplayIfProfiled(image);
-            var wb = MagickToBitmap(image);
+            var decoded = ViewDecoder.Run(ViewRequest(ViewDecodeMode.Still, extension, colorManaged: true) with { Bytes = bytes });
+            var toneMapped = decoded.ToneMapped;
+            var colorTarget = decoded.ColorTarget;
+            var wb = ToBitmap(decoded.Frames[0]);
 
             sw.Stop();
             evtSrc.RecordMagickFallbackDecode();
@@ -1086,6 +955,7 @@ public static class ImageLoader
         }
         catch (Exception ex) when (
             ex is MagickException or
+                  DecodeHostException or
                   NotSupportedException or
                   InvalidOperationException or
                   ArgumentException)
@@ -1123,11 +993,16 @@ public static class ImageLoader
         DisplayColorState? display = null)
     {
         display ??= DisplayColorService.Current;
-        var embedded = image.GetColorProfile();
-        var monitorProfile = display.UseLegacyMonitorProfile && display.ProfileData is { Length: > 0 }
-            ? display.ProfileData
-            : null;
+        return TransformForDisplay(image, MonitorProfileOf(display), display.DestinationLabel);
+    }
 
+    /// <summary>
+    /// <see cref="TransformForDisplayIfProfiled"/> with the display already worked out, which is how
+    /// the decode host gets it: the legacy monitor profile, or null for sRGB, and its label.
+    /// </summary>
+    internal static string TransformForDisplay(IMagickImage<float> image, byte[]? monitorProfile, string destinationLabel)
+    {
+        var embedded = image.GetColorProfile();
         if (embedded is null)
         {
             if (monitorProfile is null)
@@ -1135,13 +1010,13 @@ public static class ImageLoader
 
             // The first profile stands in for the missing embedded one.
             image.TransformColorSpace(ColorProfiles.SRGB, new ColorProfile(monitorProfile));
-            return $"{display.DestinationLabel} (untagged, read as sRGB)";
+            return $"{destinationLabel} (untagged, read as sRGB)";
         }
 
         if (monitorProfile is not null)
         {
             image.TransformColorSpace(ColorProfiles.SRGB, new ColorProfile(monitorProfile));
-            return display.DestinationLabel;
+            return destinationLabel;
         }
 
         image.TransformColorSpace(ColorProfiles.SRGB, ColorProfiles.SRGB);
@@ -1163,44 +1038,38 @@ public static class ImageLoader
     private static string WithColorManagementStatus(string decoder, string? target)
         => target is null ? decoder : $"{decoder} · color-managed → {target}";
 
-    internal static WriteableBitmap MagickToBitmap(IMagickImage<float> image)
+    private static byte[]? MonitorProfileOf(DisplayColorState display)
+        => display.UseLegacyMonitorProfile && display.ProfileData is { Length: > 0 } ? display.ProfileData : null;
+
+    /// <summary>A view read with the viewer's tone map operator and, when colour managed, its display.</summary>
+    private static ViewDecodeRequest ViewRequest(ViewDecodeMode mode, string extension, bool colorManaged = false)
     {
-        image.Format = MagickFormat.Bgra;
-        image.Alpha(AlphaAction.Set);
+        var request = new ViewDecodeRequest(mode, extension) { ColorManaged = colorManaged, ToneMapOperator = HdrToneMapOperator };
+        if (!colorManaged)
+            return request;
 
-        if (!MagickSecurityPolicy.IsRenderableDimensions((long)image.Width, (long)image.Height))
-            throw new InvalidOperationException("Decoded image dimensions are not supported.");
+        var display = DisplayColorService.Current;
+        return request with { MonitorProfile = MonitorProfileOf(display), DestinationLabel = display.DestinationLabel };
+    }
 
-        var w = (int)image.Width;
-        var h = (int)image.Height;
-        int stride;
-        try
-        {
-            stride = checked(w * 4);
-        }
-        catch (OverflowException ex)
-        {
-            throw new InvalidOperationException("Decoded image is too large to render.", ex);
-        }
+    // The decoder's own words; a read in the decode host carries the exception type in front of them.
+    private static string ReasonOf(Exception ex) => ex is DecodeHostException host ? host.Reason : ex.Message;
 
-        if (stride <= 0)
-            throw new InvalidOperationException("Decoded image is too large to render.");
+    internal static WriteableBitmap MagickToBitmap(IMagickImage<float> image)
+        => ToBitmap(ViewDecoder.ToFrame(image));
 
-        var expectedLength = (long)stride * h;
-        if (expectedLength > int.MaxValue)
-            throw new InvalidOperationException("Decoded image is too large to render.");
+    /// <summary>A frozen BGRA32 bitmap of a decoded frame.</summary>
+    private static WriteableBitmap ToBitmap(ViewFrame frame)
+    {
+        if (frame.Bgra.LongLength != (long)frame.Width * frame.Height * 4)
+            throw new InvalidOperationException("The decoded frame has an unexpected pixel buffer size.");
 
-        var pixels = image.GetPixelsUnsafe().ToByteArray(PixelMapping.BGRA)
-                     ?? throw new InvalidOperationException("Magick.NET returned null pixel buffer");
-        if (pixels.LongLength != expectedLength)
-            throw new InvalidOperationException("Magick.NET returned an unexpected pixel buffer size.");
-
-        var wb = new WriteableBitmap(w, h, 96, 96, PixelFormats.Bgra32, null);
+        var wb = new WriteableBitmap(frame.Width, frame.Height, 96, 96, PixelFormats.Bgra32, null);
         wb.Lock();
         try
         {
-            Marshal.Copy(pixels, 0, wb.BackBuffer, pixels.Length);
-            wb.AddDirtyRect(new Int32Rect(0, 0, w, h));
+            Marshal.Copy(frame.Bgra, 0, wb.BackBuffer, frame.Bgra.Length);
+            wb.AddDirtyRect(new Int32Rect(0, 0, frame.Width, frame.Height));
         }
         finally
         {
@@ -1358,11 +1227,12 @@ public static class ImageLoader
             TryLoadWicPreview(path, maxPixelDimension) is { } preview)
             return preview;
 
-        CodecRuntime.Configure();
-        using var image = MagickSafeReader.Read(path);
-        image.Resize(new MagickGeometry((uint)maxPixelDimension, (uint)maxPixelDimension) { Greater = true });
-        ToneMapService.ApplyIfNeeded(image, Path.GetExtension(path), HdrToneMapOperator);
-        return MagickToBitmap(image);
+        var decoded = ViewDecoder.Run(ViewRequest(ViewDecodeMode.Preview, Path.GetExtension(path)) with
+        {
+            Path = path,
+            MaxEdge = Math.Min(maxPixelDimension, MagickSecurityPolicy.RenderDimensionLimitPixels),
+        });
+        return ToBitmap(decoded.Frames[0]);
     }
 
     internal static BitmapSource? TryLoadWicPreview(string path, int maxPixelDimension)
@@ -1413,31 +1283,11 @@ public static class ImageLoader
 
         try
         {
-            using var image = MagickSafeReader.Ping(path);
-
-            var exifProfile = image.GetExifProfile();
-            if (exifProfile is null || exifProfile.ThumbnailLength <= 0)
+            var decoded = ViewDecoder.Run(ViewRequest(ViewDecodeMode.RawPreview, Path.GetExtension(path)) with { Path = path });
+            if (decoded.Frames.Count == 0)
                 return null;
 
-            using var thumb = exifProfile.CreateThumbnail();
-            if (thumb is null)
-                return null;
-
-            // The preview is stored the same way as the photo it belongs to.
-            thumb.Orientation = image.Orientation;
-            thumb.AutoOrient();
-            var thumbBytes = thumb.ToByteArray(MagickFormat.Jpeg);
-            if (thumbBytes is null || thumbBytes.Length < 100)
-                return null;
-
-            using var ms = new MemoryStream(thumbBytes, writable: false);
-            var bmp = new BitmapImage();
-            bmp.BeginInit();
-            bmp.CacheOption = BitmapCacheOption.OnLoad;
-            bmp.CreateOptions = BitmapCreateOptions.PreservePixelFormat;
-            bmp.StreamSource = ms;
-            bmp.EndInit();
-            bmp.Freeze();
+            var bmp = ToBitmap(decoded.Frames[0]);
 
             return new LoadResult(
                 bmp,

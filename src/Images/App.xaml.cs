@@ -281,6 +281,7 @@ public partial class App : Application
         if (!uiaBackground)
             _singleInstance = SingleInstanceService.Listen(path => window.Dispatcher.InvokeAsync(() => window.OpenHandedOffPath(path)).Task);
 
+        _ = Task.Run(DecodeHostPool.WarmViewHost);
         _ = Task.Run(EmailShareService.PruneOldDrafts);
         _ = Task.Run(() => NetworkEgressService.LoadPersistedEntries());
         if (!uiaBackground)
