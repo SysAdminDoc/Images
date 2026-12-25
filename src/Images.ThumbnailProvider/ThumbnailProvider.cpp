@@ -266,19 +266,27 @@ bool StartHost(Host& host)
         return false;
 
     ScopedHandle thread(process.hThread);
+    // The decoder only ever runs inside its job: a memory cap, and ended when the surrogate goes.
+    // If the job can't be made or joined, the suspended child is ended before it runs a line.
     HANDLE job = CreateJobObjectW(nullptr, nullptr);
+    bool contained = false;
     if (job)
     {
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
         limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE |
             JOB_OBJECT_LIMIT_PROCESS_MEMORY | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION;
         limits.ProcessMemoryLimit = kHostMemoryLimit;
-        if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits)) ||
-            !AssignProcessToJobObject(job, process.hProcess))
-        {
+        contained = SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits)) &&
+            AssignProcessToJobObject(job, process.hProcess);
+    }
+    if (!contained)
+    {
+        TerminateProcess(process.hProcess, 1);
+        WaitForSingleObject(process.hProcess, 5000);
+        CloseHandle(process.hProcess);
+        if (job)
             CloseHandle(job);
-            job = nullptr;
-        }
+        return false;
     }
 
     ResumeThread(process.hThread);
@@ -627,10 +635,16 @@ public:
             if (FAILED(hr))
                 return hr;
 
+            // Deleted on every way out, a memory failure mid-decode included.
+            struct DeleteCopy
+            {
+                const std::wstring& path;
+                ~DeleteCopy() { DeleteFileW(path.c_str()); }
+            } deleteCopy{ path };
+
             UINT width = 0, height = 0;
             std::vector<BYTE> pixels;
             hr = Decode(path, std::min(size, kMaxEdge), width, height, pixels);
-            DeleteFileW(path.c_str());
             return SUCCEEDED(hr) ? CreateThumbnailBitmap(width, height, pixels, bitmap, alpha) : hr;
         }
         catch (const std::bad_alloc&)

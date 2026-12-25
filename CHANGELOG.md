@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- The Explorer thumbnail handler no longer starts its decoder without the memory cap when Windows won't set one up, and it always deletes its temporary copy of the file, even when a decode runs out of memory.
 - A new privacy switch, Keep Images out of screenshots and Recall, asks Windows to leave every Images window out of Recall snapshots, screen sharing and screenshots. It's off unless you turn it on, and the setting says it also hides the window from your own screenshots and possibly from magnifiers.
 - Sakura `.svslide` slides stay closed with the current OpenSlide Lab Pack, whose bundled SQLite is older than the release that fixed flaws a crafted slide could reach. The viewer names the file and says a newer pack opens it. Other slide formats open as before.
 - A motion photo video that fails to save partway no longer leaves a partial video beside the photo, and batch and macro previews no longer create an empty output folder (they now work beside photos in a read-only folder too).
