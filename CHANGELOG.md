@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Content Credentials are checked with c2patool 0.29.1. It catches a kind of file that was changed after signing and still read as trusted with the older tool. A c2patool older than 0.28.0 is now reported as too old.
 - A Picasa import can be undone. Undo in the Import Inbox puts every sidecar it changed back the way it was and removes the ones it created, and the import shows up in the Recovery Center. It also keeps the face regions digiKam, Lightroom or face review already wrote and adds Picasa's beside them. It used to replace them. A sidecar that stored its rating as an element no longer ends up with two ratings.
 - Five inputs that could close the app now give a message and leave the window open: a damaged .svgz in a batch, macro or rename preview, a huge number in the GPX camera offset box, a contacts.xml over 16 MB during a Picasa import, a JPEG whose list of extra pictures points near 4 GB, and a hand-edited web gallery list.
 - Web gallery thumbnails of Display P3 and Adobe RGB photos keep their color. They came out duller than the large copy beside them.

@@ -356,14 +356,28 @@ public sealed class C2paManifestServiceTests
     }
 
     [Theory]
-    [InlineData("c2patool 0.27.5", true)]
+    [InlineData("c2patool 0.27.23", true)]
     [InlineData("c2patool 0.26.10", true)]
-    [InlineData("c2patool 0.27.6", false)]
+    [InlineData("c2patool 0.28.0", false)]
     [InlineData("c2patool 0.29.1", false)]
     [InlineData("test", false)]
     [InlineData(null, false)]
     public void IsTooOld_ComparesAgainstTheFixedRelease(string? version, bool expected)
         => Assert.Equal(expected, C2paManifestService.IsTooOld(version));
+
+    [Fact]
+    public void SettingsFolder_LosesTrustFilesTheToolWouldLoadOnItsOwn()
+    {
+        using var temp = TestDirectory.Create();
+        var planted = C2paManifestService.AutoLoadedTrustFileNames.Select(name => temp.WriteFile(name, "planted")).ToList();
+        var mine = temp.WriteFile("notes.txt", "kept");
+
+        var settings = C2paManifestService.EnsureNoRemoteManifestSettingsFile(temp.Path);
+
+        Assert.True(File.Exists(settings));
+        Assert.All(planted, path => Assert.False(File.Exists(path)));
+        Assert.True(File.Exists(mine));
+    }
 
     private static string SignedManifest(string validation) => $$"""
         {

@@ -106,13 +106,13 @@ This policy applies to:
 
 ## Integration Review: c2patool
 
-- Version: c2patool 0.27.23 for Windows x64, the newest c2patool release with a published Windows build (0.28 and 0.29 exist on crates.io only). Staged by `scripts/Prepare-C2paToolBundle.ps1` into `src/Images/Codecs/C2paTool/`, where `C2paToolRuntime` looks first.
-- Source and pins: `https://github.com/contentauth/c2pa-rs/releases/download/c2patool-v0.27.23/c2patool-v0.27.23-x86_64-pc-windows-msvc.zip`, SHA-256 `b3fba7bdfb6f9c0b43d47e50d1db66785404f3e4b687e7127991157852b29cb5` (the digest GitHub lists for the asset); `c2patool.exe` SHA-256 `f82c756cff5be13cdae696b6dbe5bda838346b3bb98c199697d56ffd1fd82ac1`. The script refuses anything else.
+- Version: c2patool 0.29.1 for Windows x64 (2026-12-11). Since 0.28 the releases come from the tool's own repository, `contentauth/c2patool`, and no longer from `contentauth/c2pa-rs`. Staged by `scripts/Prepare-C2paToolBundle.ps1` into `src/Images/Codecs/C2paTool/`, where `C2paToolRuntime` looks first.
+- Source and pins: `https://github.com/contentauth/c2patool/releases/download/v0.29.1/v0.29.1-x86_64-pc-windows-msvc.zip`, SHA-256 `3cbcdd94b351df5024b6a36c9569624ce7d45ea730f7fbb024f4ea0f7ff1d93e` (the digest GitHub lists for the asset); `c2patool.exe` SHA-256 `83977351b9fb8c2ff662efca60e316bf7e69ffd547a721103c0c252cd69a6b51`. The script refuses anything else.
 - License: MIT or Apache-2.0. `Codecs\C2paTool\PROVENANCE.txt` ships beside the exe with the source, pins and license.
 - Signing: upstream doesn't Authenticode-sign the exe, so the pinned hash is the integrity check.
 - Process boundary: a child process per inspection, with a 10 second timeout, a 4 MiB output cap, the `C2PATOOL_*` variables removed and the no-network settings file. A crash or hang in the parser can't take the viewer down.
 - Network behavior: none. Remote manifest and OCSP fetches are off, and the firewall gives a new exe no network anyway.
-- Update cadence: at each release, check for a newer c2patool release with a Windows asset, then update the script's pins, `PROVENANCE.txt` and this section together.
+- Update cadence: at each release, check `contentauth/c2patool` for a newer release with a Windows asset, then update the script's pins, `PROVENANCE.txt` and this section together.
 - Failure mode: without the staged exe or an `IMAGES_C2PATOOL_EXE` override, the Content Credentials badge reports c2patool unavailable and nothing else changes.
 - Test corpus: `C2paToolRuntimeTests` runs the staged exe, when present, on the c2patool sample `C.jpg` (an unknown signer, so untrusted) and on a copy with one changed byte (invalid).
 

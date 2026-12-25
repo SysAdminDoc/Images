@@ -12,8 +12,17 @@ public static class C2paManifestService
 {
     private const int ReadTimeoutMilliseconds = 10_000;
 
-    // CVE-2026-48387 is fixed in 0.27.6; anything older isn't run.
-    internal static readonly Version MinimumToolVersion = new(0, 27, 6);
+    // 0.28.0 is the first release that refuses a file changed after signing through a data hash
+    // exclusion that doesn't match where the manifest sits (c2pa-rs #2653). Anything older isn't run.
+    internal static readonly Version MinimumToolVersion = new(0, 28, 0);
+
+    // From 0.28 on, c2patool loads these when they sit beside the settings file, without being
+    // asked, and trusts every signer they name. Images never writes them, so one found there is
+    // removed before each run.
+    internal static readonly string[] AutoLoadedTrustFileNames =
+    [
+        "c2pa-trust-list.pem", "c2pa-trust-list-legacy.pem", "c2pa-trust-store.cfg", "c2pa-trust-allowed.sha256.txt"
+    ];
     internal const string C2paTrustListFileName = "C2PA-TRUST-LIST.pem";
     internal const string InterimAnchorsFileName = "interim-anchors.pem";
     internal const string InterimAllowedFileName = "interim-allowed.pem";
@@ -665,13 +674,26 @@ public static class C2paManifestService
         }
     }
 
-    private static string? EnsureNoRemoteManifestSettingsFile()
+    /// <summary>
+    /// Writes the settings file c2patool runs with and clears the folder of trust files it would
+    /// pick up on its own. Null when either can't be done, and the file is then not inspected.
+    /// </summary>
+    internal static string? EnsureNoRemoteManifestSettingsFile(string? directory = null)
     {
         try
         {
-            var settingsDirectory = AppStorage.TryGetAppDirectory("c2patool");
+            var settingsDirectory = directory ?? AppStorage.TryGetAppDirectory("c2patool");
             if (settingsDirectory is null)
                 return null;
+
+            foreach (var name in AutoLoadedTrustFileNames)
+            {
+                var planted = Path.Combine(settingsDirectory, name);
+                if (!File.Exists(planted))
+                    continue;
+                _log.LogWarning("Removing {Name} from the c2patool settings folder; Images didn't put it there", name);
+                File.Delete(planted);
+            }
 
             var settingsPath = Path.Combine(settingsDirectory, NoRemoteSettingsFileName);
             // No byte order mark: c2patool refuses a settings file that starts with one ("Could not

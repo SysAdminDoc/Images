@@ -2,9 +2,9 @@
 param(
     [string] $Source,
     [string] $Destination = "",
-    [string] $ArtifactUrl = "https://github.com/contentauth/c2pa-rs/releases/download/c2patool-v0.27.23/c2patool-v0.27.23-x86_64-pc-windows-msvc.zip",
-    [string] $ArtifactSha256 = "b3fba7bdfb6f9c0b43d47e50d1db66785404f3e4b687e7127991157852b29cb5",
-    [string] $ExpectedC2paToolSha256 = "f82c756cff5be13cdae696b6dbe5bda838346b3bb98c199697d56ffd1fd82ac1",
+    [string] $ArtifactUrl = "https://github.com/contentauth/c2patool/releases/download/v0.29.1/v0.29.1-x86_64-pc-windows-msvc.zip",
+    [string] $ArtifactSha256 = "3cbcdd94b351df5024b6a36c9569624ce7d45ea730f7fbb024f4ea0f7ff1d93e",
+    [string] $ExpectedC2paToolSha256 = "83977351b9fb8c2ff662efca60e316bf7e69ffd547a721103c0c252cd69a6b51",
     [switch] $Force
 )
 
@@ -59,7 +59,11 @@ try {
 
     $extractRoot = Join-Path $workRoot "extracted"
     Expand-Archive -LiteralPath $artifact -DestinationPath $extractRoot -Force
-    $tool = Get-ChildItem -LiteralPath $extractRoot -Recurse -File -Filter "c2patool.exe" | Select-Object -First 1
+    # The 0.29 zip carries the exe twice, once packaged and once among its build output. The
+    # packaged one sits nearest the top.
+    $tool = Get-ChildItem -LiteralPath $extractRoot -Recurse -File -Filter "c2patool.exe" |
+        Sort-Object { $_.FullName.Length } |
+        Select-Object -First 1
     if (-not $tool) {
         throw "The release zip has no c2patool.exe."
     }
