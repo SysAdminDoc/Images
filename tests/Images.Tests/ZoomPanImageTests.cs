@@ -1077,6 +1077,10 @@ public sealed class ZoomPanImageTests
             {
                 failure = ex;
             }
+            finally
+            {
+                WindowThread.EndDispatcher();
+            }
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();

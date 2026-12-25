@@ -48,6 +48,7 @@ public sealed class SecondaryWindowXamlTests
             ["ScanWindow.xaml"] = ["StatusText"],
             ["RenamePatternWindow.xaml"] = ["StatusText"],
             ["SemanticSearchWindow.xaml"] = ["IndexStatusText", "ProviderStatusText", "StatusText"],
+            ["SlideshowExportWindow.xaml"] = ["StatusText"],
             ["SmartCollectionsWindow.xaml"] = ["StatusText"],
             ["TagGraphWindow.xaml"] = ["StatusText"],
         };
@@ -186,6 +187,10 @@ public sealed class SecondaryWindowXamlTests
             {
                 exception = ex;
             }
+            finally
+            {
+                WindowThread.EndDispatcher();
+            }
         });
 
         thread.SetApartmentState(ApartmentState.STA);
@@ -224,6 +229,10 @@ public sealed class SecondaryWindowXamlTests
             catch (Exception ex)
             {
                 exception = ex;
+            }
+            finally
+            {
+                WindowThread.EndDispatcher();
             }
         });
 
@@ -300,6 +309,10 @@ public sealed class SecondaryWindowXamlTests
             catch (Exception ex)
             {
                 exception = ex;
+            }
+            finally
+            {
+                WindowThread.EndDispatcher();
             }
         });
 

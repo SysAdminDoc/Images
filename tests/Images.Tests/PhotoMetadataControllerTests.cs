@@ -151,6 +151,10 @@ public sealed class PhotoMetadataControllerTests
             {
                 exception = ex;
             }
+            finally
+            {
+                WindowThread.EndDispatcher();
+            }
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();

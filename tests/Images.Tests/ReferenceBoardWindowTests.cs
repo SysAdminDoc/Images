@@ -114,37 +114,36 @@ public sealed class ReferenceBoardWindowTests
             var splitter = new GridSplitter { Style = (Style)Application.Current.FindResource("VerticalGridSplitter") };
             Grid.SetColumn(splitter, 1);
             grid.Children.Add(splitter);
-            var window = new Window { Width = 800, Height = 300, Left = -20000, Top = -20000, ShowActivated = false, ShowInTaskbar = false, Content = grid };
-            try
+            // Its own window handle, never shown. A Window won't do: once any window test has run, the
+            // shared Application counts as shutting down and Show() quietly does nothing.
+            const int popupNotVisible = unchecked((int)0x80000000);
+            using var source = new System.Windows.Interop.HwndSource(
+                new System.Windows.Interop.HwndSourceParameters("divider", 800, 300) { WindowStyle = popupNotVisible, PositionX = -20000, PositionY = -20000 })
             {
-                window.Show();
-                window.UpdateLayout();
-                var menu = Assert.IsType<ContextMenu>(splitter.ContextMenu);
-                var items = menu.Items.Cast<MenuItem>().ToArray();
-                Assert.Equal(
-                    new[] { Images.Localization.Strings.SplitterMoveLeft, Images.Localization.Strings.SplitterMoveRight },
-                    items.Select(item => (string)item.Header).ToArray());
+                RootVisual = grid,
+            };
+            grid.UpdateLayout();
+            var menu = Assert.IsType<ContextMenu>(splitter.ContextMenu);
+            var items = menu.Items.Cast<MenuItem>().ToArray();
+            Assert.Equal(
+                new[] { Images.Localization.Strings.SplitterMoveLeft, Images.Localization.Strings.SplitterMoveRight },
+                items.Select(item => (string)item.Header).ToArray());
 
-                var moveLeft = Assert.IsAssignableFrom<System.Windows.Input.RoutedCommand>(items[0].Command);
-                var moveRight = Assert.IsAssignableFrom<System.Windows.Input.RoutedCommand>(items[1].Command);
-                moveRight.Execute(null, splitter);
-                window.UpdateLayout();
-                var step = splitter.KeyboardIncrement * Images.Services.GridSplitterNudge.StepsPerClick;
-                Assert.Equal(200 + step, side.ActualWidth, 1);
+            var moveLeft = Assert.IsAssignableFrom<System.Windows.Input.RoutedCommand>(items[0].Command);
+            var moveRight = Assert.IsAssignableFrom<System.Windows.Input.RoutedCommand>(items[1].Command);
+            moveRight.Execute(null, splitter);
+            grid.UpdateLayout();
+            var step = splitter.KeyboardIncrement * Images.Services.GridSplitterNudge.StepsPerClick;
+            Assert.Equal(200 + step, side.ActualWidth, 1);
 
-                // Left clicks walk it back past where it started, but never below the column's MinWidth.
-                for (var click = 0; click < 4; click++)
-                {
-                    moveLeft.Execute(null, splitter);
-                    window.UpdateLayout();
-                }
-
-                Assert.Equal(120, side.ActualWidth, 1);
-            }
-            finally
+            // Left clicks walk it back past where it started, but never below the column's MinWidth.
+            for (var click = 0; click < 4; click++)
             {
-                window.Close();
+                moveLeft.Execute(null, splitter);
+                grid.UpdateLayout();
             }
+
+            Assert.Equal(120, side.ActualWidth, 1);
         });
     }
 
@@ -203,6 +202,10 @@ public sealed class ReferenceBoardWindowTests
             catch (Exception ex)
             {
                 failure = ex;
+            }
+            finally
+            {
+                WindowThread.EndDispatcher();
             }
         });
         thread.SetApartmentState(ApartmentState.STA);

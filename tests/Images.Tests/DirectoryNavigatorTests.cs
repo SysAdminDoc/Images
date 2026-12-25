@@ -586,7 +586,13 @@ public sealed class DirectoryNavigatorTests
                 var added = temp.WriteFile("b.jpg");
 
                 watchers[0].Fail(new InternalBufferOverflowException());
-                PumpDispatcher(TimeSpan.FromMilliseconds(800));
+                // The rescan runs off the dispatcher and lands when it lands; a loaded PC took longer than a fixed 800 ms.
+                var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
+                do
+                {
+                    PumpDispatcher(TimeSpan.FromMilliseconds(100));
+                }
+                while ((nav.Files.Count < 2 || watchers.Count < 2) && DateTime.UtcNow < deadline);
 
                 Assert.Equal([first, added], nav.Files);
                 Assert.Equal(first, nav.CurrentPath);
@@ -595,6 +601,10 @@ public sealed class DirectoryNavigatorTests
             catch (Exception ex)
             {
                 failure = ex;
+            }
+            finally
+            {
+                WindowThread.EndDispatcher();
             }
         });
         thread.SetApartmentState(ApartmentState.STA);
@@ -663,6 +673,10 @@ public sealed class DirectoryNavigatorTests
             catch (Exception ex)
             {
                 failure = ex;
+            }
+            finally
+            {
+                WindowThread.EndDispatcher();
             }
         });
         thread.SetApartmentState(ApartmentState.STA);

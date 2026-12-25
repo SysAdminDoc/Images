@@ -123,6 +123,10 @@ public sealed class TimedUndoTests
             {
                 failure = ex;
             }
+            finally
+            {
+                WindowThread.EndDispatcher();
+            }
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();

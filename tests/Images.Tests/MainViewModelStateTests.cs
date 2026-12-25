@@ -3156,6 +3156,10 @@ public sealed class MainViewModelStateTests
             {
                 exception = ex;
             }
+            finally
+            {
+                WindowThread.EndDispatcher();
+            }
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();

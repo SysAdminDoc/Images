@@ -435,6 +435,7 @@ public sealed class WholeSlideTests
         {
             try { body(); }
             catch (Exception ex) { failure = ex; }
+            finally { WindowThread.EndDispatcher(); }
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();

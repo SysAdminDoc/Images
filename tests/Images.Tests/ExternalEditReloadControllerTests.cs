@@ -252,6 +252,10 @@ public sealed class ExternalEditReloadControllerTests
             {
                 exception = ex;
             }
+            finally
+            {
+                WindowThread.EndDispatcher();
+            }
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();

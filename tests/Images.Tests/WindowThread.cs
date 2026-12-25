@@ -59,6 +59,7 @@ internal static class WindowThread
                 // its end and later tests go on using this Application. Pumping it would make every
                 // later window throw "The Application object is being shut down".
                 createdApplication?.Shutdown();
+                EndDispatcher();
             }
         })
         {
@@ -77,6 +78,21 @@ internal static class WindowThread
 
         if (failure is not null)
             ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+
+    /// <summary>
+    /// Shuts the calling thread's dispatcher down; every test thread that may have one calls this
+    /// last. At process exit WPF asks each dispatcher still running on an ended thread to clear its
+    /// weak events and waits up to 300 ms for an answer that never comes, so a few hundred test
+    /// threads left that way kept the test process from exiting before the runner forced it out.
+    /// The dispatcher of the shared Application stays up, since later tests keep using it.
+    /// </summary>
+    public static void EndDispatcher()
+    {
+        var dispatcher = Dispatcher.FromThread(Thread.CurrentThread);
+        if (dispatcher is null || dispatcher.HasShutdownStarted || ReferenceEquals(Application.Current?.Dispatcher, dispatcher))
+            return;
+        dispatcher.InvokeShutdown();
     }
 
     /// <summary>Lays a window's content out without showing the window.</summary>
