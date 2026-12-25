@@ -105,7 +105,19 @@ public sealed class EncoderBundleScriptTests
 
     [Theory]
     [InlineData("oxipng", "LICENSE.oxipng.txt", "LICENSE.oxipng.libdeflate.txt", "LICENSE.oxipng.libdeflate-sys.txt",
-        "LICENSE.oxipng.libdeflater.txt", "LICENSE.oxipng.zopfli.txt")]
+        "LICENSE.oxipng.libdeflater.txt", "LICENSE.oxipng.zopfli.txt",
+        "LICENSE.oxipng.anstream.txt", "LICENSE.oxipng.anstyle.txt", "LICENSE.oxipng.anstyle-parse.txt",
+        "LICENSE.oxipng.anstyle-query.txt", "LICENSE.oxipng.anstyle-wincon.txt", "LICENSE.oxipng.bumpalo.txt",
+        "LICENSE.oxipng.bytemuck.txt", "LICENSE.oxipng.clap.txt", "LICENSE.oxipng.clap_builder.txt",
+        "LICENSE.oxipng.clap_lex.txt", "LICENSE.oxipng.colorchoice.txt", "LICENSE.oxipng.crossbeam-deque.txt",
+        "LICENSE.oxipng.crossbeam-epoch.txt", "LICENSE.oxipng.crossbeam-utils.txt", "LICENSE.oxipng.either.txt",
+        "LICENSE.oxipng.env_filter.txt", "LICENSE.oxipng.env_logger.txt", "LICENSE.oxipng.equivalent.txt",
+        "LICENSE.oxipng.glob.txt", "LICENSE.oxipng.hashbrown.txt", "LICENSE.oxipng.indexmap.txt",
+        "LICENSE.oxipng.is_terminal_polyfill.txt", "LICENSE.oxipng.log.txt", "LICENSE.oxipng.once_cell_polyfill.txt",
+        "LICENSE.oxipng.parse-size.txt", "LICENSE.oxipng.rayon.txt", "LICENSE.oxipng.rayon-core.txt",
+        "LICENSE.oxipng.rgb.txt", "LICENSE.oxipng.rustc-hash.txt", "LICENSE.oxipng.simd-adler32.txt",
+        "LICENSE.oxipng.strsim.txt", "LICENSE.oxipng.terminal_size.txt", "LICENSE.oxipng.utf8parse.txt",
+        "LICENSE.oxipng.windows-link.txt", "LICENSE.oxipng.windows-sys.txt")]
     [InlineData("cwebp", "LICENSE.libwebp.txt")]
     [InlineData("avifenc", "LICENSE.libavif.txt", "LICENSE.avifenc.aom.txt", "PATENTS.avifenc.aom.txt", "LICENSE.avifenc.dav1d.txt",
         "LICENSE.avifenc.libjpeg-turbo.txt", "README.avifenc.libjpeg-turbo.ijg.txt", "LICENSE.avifenc.libpng.txt",
