@@ -373,8 +373,12 @@ public sealed class CatalogServiceTests
         Assert.Equal(8, ReadInt(dbPath, "PRAGMA user_version;"));
         Assert.Equal(8, ReadInt(dbPath, "SELECT schema_version FROM catalog_schema_canary WHERE id = 1;"));
         Assert.Equal(1, ReadInt(dbPath, "SELECT COUNT(*) FROM pragma_table_info('catalog_assets') WHERE name = 'perceptual_hash';"));
-        var backupPath = dbPath + ".bak.v0-1";
+        // V140-206: after an upgrade that goes through, only the copy made last is kept. It still
+        // holds what the catalog had before the upgrade.
+        var backupPath = dbPath + ".bak.v7-8";
         Assert.True(File.Exists(backupPath));
+        Assert.False(File.Exists(dbPath + ".bak.v0-1"));
+        Assert.Single(Directory.GetFiles(temp.Path, "catalog.db.bak.v*"));
         Assert.Equal("kept-before-migration", ReadString(backupPath, "SELECT value FROM legacy_marker LIMIT 1;"));
     }
 

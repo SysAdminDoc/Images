@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Catalog backups made by upgrades and catalogs set aside after damage now count in the local-data list and are cleared by a privacy reset. After an upgrade only the newest backup is kept, where every upgrade step used to leave a full copy.
 - The recent-folder list no longer waits on a network share that's asleep. The window opens straight away, and a folder that doesn't answer stays in the list marked as not available instead of disappearing.
 - The library no longer rescans every folder every 30 seconds. It checks which folders are connected and scans only when one comes back or goes away, so a big library or a NAS gets to rest and its drives can sleep.
 - Open folder now lists the tree in the order the Sort menu shows. Name order counts numbers the way Explorer does, so IMG_2 comes before IMG_10, and each folder's photos stay together. Picking the sort the menu already shows now sorts a set of dropped files too.

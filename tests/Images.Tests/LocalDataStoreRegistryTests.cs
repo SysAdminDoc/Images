@@ -60,6 +60,33 @@ public sealed class LocalDataStoreRegistryTests
         Assert.Equal(LocalDataClearAction.ClearOnPrivacyReset, semantic.Definition.ClearAction);
     }
 
+    // V140-206: upgrade copies and set-aside catalogs hold the same paths and places as the
+    // catalog itself. The list counts them and a privacy reset takes them too.
+    [Fact]
+    public void StoreSizeAndPrivacyReset_IncludeBackupsAndSetAsideCopies()
+    {
+        using var temp = TestDirectory.Create();
+        File.WriteAllText(Path.Combine(temp.Path, "catalog.db"), "1234");
+        File.WriteAllText(Path.Combine(temp.Path, "catalog.db-wal"), "12");
+        File.WriteAllText(Path.Combine(temp.Path, "catalog.db.bak.v4-5"), "12345678");
+        File.WriteAllText(Path.Combine(temp.Path, "catalog.db.set-aside-20261225-010101"), "123");
+        File.WriteAllText(Path.Combine(temp.Path, "settings.db"), "12");
+        File.WriteAllText(Path.Combine(temp.Path, "settings.db.corrupt-20261225-010101"), "123456");
+        File.WriteAllText(Path.Combine(temp.Path, "catalog.dbx"), "not ours");
+        var registry = new LocalDataStoreRegistry(() => temp.Path);
+
+        var snapshots = registry.GetSnapshots();
+        Assert.Equal(17, snapshots.Single(item => item.Definition.Id == "catalog").SizeBytes);
+        Assert.Equal(8, snapshots.Single(item => item.Definition.Id == "settings").SizeBytes);
+
+        var result = registry.QuarantinePrivacyResetStores();
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(["catalog.dbx"], Directory.GetFiles(temp.Path, "catalog.db*").Select(Path.GetFileName));
+        Assert.True(File.Exists(Path.Combine(temp.Path, "settings.db.corrupt-20261225-010101")));
+        Assert.True(File.Exists(Path.Combine(result.BatchDirectory!, "catalog.db.bak.v4-5")));
+    }
+
     [Fact]
     public void QuarantinePrivacyResetStores_MovesRegisteredTargetsAsideAndRestoreQuarantinedPutsThemBack()
     {

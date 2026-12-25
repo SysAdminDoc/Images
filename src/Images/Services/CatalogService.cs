@@ -1414,13 +1414,44 @@ public sealed class CatalogService
         if (current > CurrentSchemaVersion)
             throw new UnreadableCatalogException($"catalog.db schema v{current} is newer than this app supports (v{CurrentSchemaVersion}).");
 
+        string? newestBackup = null;
         for (var version = current; version < CurrentSchemaVersion; version++)
-            ApplyGuardedMigration(dbPath, version, version + 1, hadExistingDatabase || version > 0);
+            newestBackup = ApplyGuardedMigration(dbPath, version, version + 1, hadExistingDatabase || version > 0) ?? newestBackup;
 
-        using var conn = Open();
-        EnsureSchemaCanary(conn, CurrentSchemaVersion);
-        AssertSchemaCanary(conn, CurrentSchemaVersion);
-        ValidateIntegrity(conn);
+        using (var conn = Open())
+        {
+            EnsureSchemaCanary(conn, CurrentSchemaVersion);
+            AssertSchemaCanary(conn, CurrentSchemaVersion);
+            ValidateIntegrity(conn);
+        }
+
+        if (newestBackup is not null)
+            PruneMigrationBackups(dbPath, newestBackup);
+    }
+
+    // Each upgrade step copies the whole catalog first, and every copy holds file paths and photo
+    // places. Once an upgrade has gone through, the copy made last is the only one worth keeping.
+    private static void PruneMigrationBackups(string dbPath, string keep)
+    {
+        var folder = Path.GetDirectoryName(dbPath);
+        if (string.IsNullOrEmpty(folder))
+            return;
+
+        var prefix = Path.GetFileName(dbPath) + ".bak.v";
+        foreach (var backup in Directory.EnumerateFiles(folder, prefix + "*"))
+        {
+            if (!Path.GetFileName(backup).StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(backup, keep, StringComparison.OrdinalIgnoreCase))
+                continue;
+            try
+            {
+                File.Delete(backup);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.LogWarning(ex, "Could not delete an older catalog backup {Backup}", backup);
+            }
+        }
     }
 
     private int ReadSchemaVersion()
@@ -1432,7 +1463,8 @@ public sealed class CatalogService
         return Convert.ToInt32(cmd.ExecuteScalar() ?? 0, CultureInfo.InvariantCulture);
     }
 
-    private void ApplyGuardedMigration(string dbPath, int fromVersion, int toVersion, bool createBackup)
+    /// <returns>The copy made before this step, or null when none was needed.</returns>
+    private string? ApplyGuardedMigration(string dbPath, int fromVersion, int toVersion, bool createBackup)
     {
         string? backupPath = null;
         try
@@ -1460,6 +1492,8 @@ public sealed class CatalogService
                 AssertSchemaCanary(conn, toVersion);
                 ValidateIntegrity(conn);
             }
+
+            return backupPath;
         }
         catch
         {

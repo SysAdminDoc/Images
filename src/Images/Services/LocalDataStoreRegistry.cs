@@ -168,7 +168,7 @@ public sealed class LocalDataStoreRegistry
         {
             var paths = snapshot.Definition.IsDirectory
                 ? [snapshot.FullPath!]
-                : new[] { snapshot.FullPath!, snapshot.FullPath + "-wal", snapshot.FullPath + "-shm" }.Where(System.IO.File.Exists).ToArray();
+                : StoreFiles(snapshot.FullPath!);
             var error = paths.Select(path => MoveIntoBatch(root, path, batch, moved)).FirstOrDefault(message => message is not null);
             if (error is null)
             {
@@ -318,24 +318,50 @@ public sealed class LocalDataStoreRegistry
         var fullPath = Path.Combine(root, definition.RelativePath);
         try
         {
+            var files = definition.IsDirectory ? [] : StoreFiles(fullPath);
             var exists = definition.IsDirectory
                 ? System.IO.Directory.Exists(fullPath)
-                : System.IO.File.Exists(fullPath) ||
-                  System.IO.File.Exists(fullPath + "-wal") ||
-                  System.IO.File.Exists(fullPath + "-shm");
+                : files.Length > 0;
             if (!exists)
                 return new LocalDataStoreSnapshot(definition, fullPath, false, 0);
 
             var size = definition.IsDirectory
                 ? System.IO.Directory.EnumerateFiles(fullPath, "*", SearchOption.AllDirectories)
                     .Sum(path => TryGetFileSize(path))
-                : TryGetFileSize(fullPath) + TryGetFileSize(fullPath + "-wal") + TryGetFileSize(fullPath + "-shm");
+                : files.Sum(TryGetFileSize);
             return new LocalDataStoreSnapshot(definition, fullPath, true, size);
         }
         catch (Exception ex) when (IsStorageFailure(ex))
         {
             return new LocalDataStoreSnapshot(definition, fullPath, true, 0);
         }
+    }
+
+    /// <summary>
+    /// The store's file and every copy Images keeps beside it: SQLite's -wal and -shm files, the
+    /// copy a schema upgrade makes first (catalog.db.bak.v4-5), and a damaged file set aside under
+    /// a dated name (catalog.db.set-aside-..., settings.db.corrupt-...). The list's size and the
+    /// privacy reset both count them, so neither leaves file paths or photo places behind.
+    /// </summary>
+    internal static string[] StoreFiles(string fullPath)
+    {
+        var folder = Path.GetDirectoryName(fullPath);
+        var name = Path.GetFileName(fullPath);
+        if (string.IsNullOrEmpty(folder) || !System.IO.Directory.Exists(folder))
+            return [];
+
+        // The name test runs here rather than in the search pattern, because Windows matches a
+        // pattern against short 8.3 names as well, and "catalog.db.*" also matches "catalog.db".
+        return System.IO.Directory.EnumerateFiles(folder, name + "*")
+            .Where(path =>
+            {
+                var file = Path.GetFileName(path);
+                return file.Equals(name, StringComparison.OrdinalIgnoreCase)
+                    || file.Equals(name + "-wal", StringComparison.OrdinalIgnoreCase)
+                    || file.Equals(name + "-shm", StringComparison.OrdinalIgnoreCase)
+                    || file.StartsWith(name + ".", StringComparison.OrdinalIgnoreCase);
+            })
+            .ToArray();
     }
 
     private static long TryGetFileSize(string path)
