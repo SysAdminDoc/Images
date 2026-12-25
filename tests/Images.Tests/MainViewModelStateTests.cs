@@ -1813,6 +1813,38 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
+    public void Straighten_SnapsNearLevel_ResetsToZero_AndApplyWritesTheStraightenedFrame()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var image = WriteJpeg(temp.Path, "horizon.jpg", 400, 300);
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+            viewModel.OpenFile(image);
+            Assert.True(viewModel.IsCropMode);
+
+            viewModel.StraightenDegrees = 0.15;
+            Assert.Equal(0, viewModel.StraightenDegrees);
+            viewModel.StraightenDegrees = 2.5;
+            Assert.Equal(2.5, viewModel.CropStraightenPreview);
+            Assert.True(viewModel.IsStraightenGridVisible);
+            viewModel.ResetStraightenCommand.Execute(null);
+            Assert.Equal(0, viewModel.StraightenDegrees);
+            Assert.False(viewModel.ApplyCropCommand.CanExecute(null));
+
+            // Straightened with no crop drawn, Apply keeps the whole straightened frame.
+            viewModel.StraightenDegrees = 2.5;
+            Assert.True(viewModel.ApplyCropCommand.CanExecute(null));
+            viewModel.ApplyCropCommand.Execute(null);
+            PumpUntil(() => !viewModel.IsOperationBusy, timeoutSeconds: 30);
+
+            Assert.Equal(StraightenGeometry.KeptSize(400, 300, 2.5), ReadImageSize(image));
+            Assert.False(viewModel.IsCropMode);
+            Assert.Equal(0, viewModel.StraightenDegrees);
+        });
+    }
+
+    [Fact]
     public void CropMode_StartsAutomaticallyAfterBusyWrappedNavigation()
     {
         RunOnSta(() =>

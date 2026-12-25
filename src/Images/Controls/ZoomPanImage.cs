@@ -193,6 +193,36 @@ public sealed class ZoomPanImage : ContentControl
         set => SetValue(AnalysisOverlaySourceProperty, value);
     }
 
+    public static readonly DependencyProperty StraightenProperty = DependencyProperty.Register(
+        nameof(Straighten), typeof(double), typeof(ZoomPanImage),
+        new PropertyMetadata(0.0, (d, _) => ((ZoomPanImage)d).ApplyStraighten()));
+
+    /// <summary>
+    /// Degrees the crop tool's straighten slider turns the picture. It turns inside its own frame
+    /// and is enlarged until no corner of the frame is blank, so overlays keep the frame's pixels.
+    /// </summary>
+    public double Straighten
+    {
+        get => (double)GetValue(StraightenProperty);
+        set => SetValue(StraightenProperty, value);
+    }
+
+    private readonly RotateTransform _straightenTurn = new(0);
+    private readonly ScaleTransform _straightenScale = new(1, 1);
+
+    private void ApplyStraighten()
+    {
+        var degrees = Straighten;
+        var scale = degrees != 0 && TryGetRenderedPixelSize(out var width, out var height)
+            ? 1 / StraightenGeometry.KeptScale(width, height, degrees)
+            : 1;
+        _straightenTurn.Angle = degrees;
+        _straightenScale.ScaleX = _straightenScale.ScaleY = scale;
+        _visual.ClipToBounds = degrees != 0;
+    }
+
+    internal bool TryGetPixelSize(out int width, out int height) => TryGetRenderedPixelSize(out width, out height);
+
     public static readonly DependencyProperty RotationProperty = DependencyProperty.Register(
         nameof(Rotation), typeof(double), typeof(ZoomPanImage),
         new PropertyMetadata(0.0, (d, e) => ((ZoomPanImage)d).OnRotationChanged((double)e.NewValue)));
@@ -413,6 +443,15 @@ public sealed class ZoomPanImage : ContentControl
         _translate.Changed += (_, _) => RaiseViewChanged();
 
         _root.ClipToBounds = true;
+        var straighten = new TransformGroup();
+        straighten.Children.Add(_straightenTurn);
+        straighten.Children.Add(_straightenScale);
+        foreach (var presenter in new UIElement[] { _transparencyGrid, _skiaImage, _image, _redrawnImage })
+        {
+            presenter.RenderTransformOrigin = new Point(0.5, 0.5);
+            presenter.RenderTransform = straighten;
+        }
+
         _tileViewbox.Child = _tileCanvas;
         _visual.Children.Add(_transparencyGrid);
         _visual.Children.Add(_skiaImage);
@@ -432,6 +471,7 @@ public sealed class ZoomPanImage : ContentControl
         _image.SizeChanged += (_, _) =>
         {
             UpdateTransparencyGrid();
+            ApplyStraighten();
             RequestRedraw();
         };
         _skiaImage.SizeChanged += (_, _) => UpdateTransparencyGrid();

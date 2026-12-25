@@ -50,6 +50,10 @@
 
         <Canvas x:Name="ActionCanvas"
                 Background="{x:Null}">
+            <Path x:Name="StraightenGrid"
+                  Stroke="{DynamicResource OverlayGuideBrush}"
+                  StrokeThickness="1"
+                  IsHitTestVisible="False" />
             <Button x:Name="ApplyButton"
                     Command="{Binding RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Path=ApplyCommand}"
                     Style="{StaticResource ChromeButton}"

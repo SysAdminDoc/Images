@@ -55,6 +55,38 @@ public sealed class NonDestructiveEditServiceTests
     }
 
     [Fact]
+    public void AStraightenAndItsCrop_ReopenFromTheSidecarToTheSamePicture_WithNoBlankCorners()
+    {
+        using var temp = TestDirectory.Create();
+        var source = Path.Combine(temp.Path, "horizon.png");
+        using (var picture = new MagickImage(MagickColors.Red, 400, 300))
+            picture.Write(source);
+
+        // A crop of the right half of the straightened frame.
+        var kept = StraightenGeometry.ToKept(new PixelSelection(200, 0, 200, 300), 400, 300, 2.5);
+        var service = new NonDestructiveEditService();
+        Assert.True(service.AppendOperation(source, "straighten", new Dictionary<string, string> { ["degrees"] = "2.5" }, "Straighten").Success);
+        Assert.True(service.AppendOperation(source, "crop", CropSelectionService.ToEditParameters(kept), "Crop").Success);
+
+        var reopened = new NonDestructiveEditService().LoadSnapshot(source).Operations;
+        Assert.Equal(["straighten", "crop"], reopened.Select(operation => operation.Kind));
+        using var first = new MagickImage(source);
+        using var second = new MagickImage(source);
+        NonDestructiveEditService.ApplyOperations(first, reopened);
+        NonDestructiveEditService.ApplyOperations(second, reopened);
+
+        Assert.Equal((kept.Width, kept.Height), ((int)first.Width, (int)first.Height));
+        Assert.Equal(0, first.Compare(second, ErrorMetric.Absolute));
+        // Every corner is the red picture, none the clear canvas the turn leaves around it.
+        using var pixels = first.GetPixels();
+        foreach (var (x, y) in new[] { (0, 0), (kept.Width - 1, 0), (0, kept.Height - 1), (kept.Width - 1, kept.Height - 1) })
+        {
+            var color = pixels.GetPixel(x, y).ToColor()!;
+            Assert.True(color.A >= Quantum.Max * 0.99 && color.R >= Quantum.Max * 0.99 && color.G <= Quantum.Max * 0.01, $"corner {x},{y} is {color}");
+        }
+    }
+
+    [Fact]
     public void Export_AppliesEnabledOperationsAndWritesProvenanceSidecar()
     {
         using var temp = TestDirectory.Create();

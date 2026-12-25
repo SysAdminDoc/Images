@@ -1440,6 +1440,10 @@ public static class Strings
     public static string MainSecondaryFolderUnavailable => Get(nameof(MainSecondaryFolderUnavailable));
     public static string MainSecondaryFolderUnavailableDetail => Get(nameof(MainSecondaryFolderUnavailableDetail));
     public static string MainDecoderCameraPreview => Get(nameof(MainDecoderCameraPreview));
+    public static string MainCropStraighten => Get(nameof(MainCropStraighten));
+    public static string MainCropStraightenValueFormat => Get(nameof(MainCropStraightenValueFormat));
+    public static string MainCropStraightenReset => Get(nameof(MainCropStraightenReset));
+    public static string AutomationMainWindowCropStraighten => Get(nameof(AutomationMainWindowCropStraighten));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

@@ -652,6 +652,7 @@
                                    WheelNextCommand="{Binding NextCommand}"
                                    WheelPreviousCommand="{Binding PrevCommand}"
                                    Drawing="{Binding CurrentDrawing}"
+                                   Straighten="{Binding CropStraightenPreview}"
                                    AnalysisOverlaySource="{Binding PhotoCullingOverlay}"
                                    GainMapOverlaySource="{Binding GainMapOverlay}"
                                    AutomationProperties.AutomationId="ImageCanvas"
@@ -956,6 +957,7 @@
                 <ctl:CropOverlay Visibility="{Binding ShowCropOverlay, Converter={StaticResource BoolToVis}}"
                                  Target="{Binding ElementName=Canvas}"
                                  Selection="{Binding CropSelection}"
+                                 ShowGrid="{Binding IsStraightenGridVisible}"
                                  ApplyCommand="{Binding ApplyCropCommand}"
                                  Opacity="0.98"
                                  AutomationProperties.Name="{loc:Loc AutomationMainWindowCropSelectionOverlay}" />
@@ -5315,6 +5317,34 @@
                                     Margin="0,8,0,0"
                                     AutomationProperties.Name="{loc:Loc MainCropLargest}">
                                 <TextBlock Text="{loc:Loc MainCropLargest}" />
+                            </Button>
+
+                            <Grid Margin="0,12,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{loc:Loc MainCropStraighten}"
+                                           Style="{StaticResource Text.Caption}" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding StraightenText}"
+                                           Style="{StaticResource Text.Caption}" />
+                            </Grid>
+                            <Slider Minimum="-15"
+                                    Maximum="15"
+                                    SmallChange="0.25"
+                                    LargeChange="1"
+                                    IsSnapToTickEnabled="True"
+                                    TickFrequency="0.05"
+                                    Value="{Binding StraightenDegrees}"
+                                    IsEnabled="{Binding IsCropMode}"
+                                    AutomationProperties.Name="{loc:Loc AutomationMainWindowCropStraighten}" />
+                            <Button Command="{Binding ResetStraightenCommand}"
+                                    Style="{StaticResource ChromeButton}"
+                                    HorizontalAlignment="Left"
+                                    Margin="0,8,0,0"
+                                    AutomationProperties.Name="{loc:Loc MainCropStraightenReset}">
+                                <TextBlock Text="{loc:Loc MainCropStraightenReset}" />
                             </Button>
 
                             <TextBlock Text="{loc:Loc MainUiAspectRatio}"

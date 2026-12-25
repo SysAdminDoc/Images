@@ -273,6 +273,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ClearSelectionCommand = new RelayCommand(ClearCanvasSelection, () => HasCanvasSelection);
         SelectWholePictureCommand = new RelayCommand(SelectWholePicture, () => CanUseSelection && PixelWidth > 0);
         CropWholePictureCommand = new RelayCommand(CropWholePicture, () => CanUseCrop && PixelWidth > 0);
+        ResetStraightenCommand = new RelayCommand(() => StraightenDegrees = 0, () => StraightenDegrees != 0);
         MeasureByClicksCommand = new RelayCommand(ToggleMeasureByClicks, () => IsMeasuringByClicks || (CurrentImage is BitmapSource && !IsTilePyramidActive));
         CancelSelectionCommand = new RelayCommand(CancelSelectionMode, () => IsSelectionMode || HasCanvasSelection);
         ToggleCropModeCommand = new RelayCommand(() => IsCropMode = !IsCropMode, () => CanUseCrop);
@@ -2379,9 +2380,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 ClearRetouchState(showToast: false);
                 CropStatusText = Strings.MainCropReady;
             }
-            else if (!HasCropSelection)
+            else
             {
-                CropStatusText = Strings.MainCropPaused;
+                StraightenDegrees = 0;
+                if (!HasCropSelection)
+                    CropStatusText = Strings.MainCropPaused;
             }
 
             RaiseCropModeState();
@@ -2452,7 +2455,30 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     public bool HasCropSelection => CropSelection is { Width: > 0, Height: > 0 };
-    public bool CanApplyCrop => IsCropMode && HasCropSelection && CanUseCrop;
+    public bool CanApplyCrop => IsCropMode && (HasCropSelection || StraightenDegrees != 0) && CanUseCrop;
+
+    private double _straightenDegrees;
+
+    /// <summary>The crop tool's straighten angle, -15 to 15 degrees; near level it settles on zero.</summary>
+    public double StraightenDegrees
+    {
+        get => _straightenDegrees;
+        set
+        {
+            if (!Set(ref _straightenDegrees, StraightenGeometry.Snap(value)))
+                return;
+
+            Raise(nameof(CropStraightenPreview));
+            Raise(nameof(IsStraightenGridVisible));
+            Raise(nameof(StraightenText));
+            Raise(nameof(CanApplyCrop));
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    public double CropStraightenPreview => IsCropMode ? StraightenDegrees : 0;
+    public bool IsStraightenGridVisible => IsCropMode && StraightenDegrees != 0;
+    public string StraightenText => Strings.Format(nameof(Strings.MainCropStraightenValueFormat), StraightenDegrees);
     public bool ShowCropOverlay => IsCropMode || HasCropSelection;
     public bool IsCanvasSelectionMode => IsInspectorMode || IsSelectionMode || IsCropMode || IsExposureBrushMode || IsRedEyeCorrectionMode || IsRetouchMode;
     public string CropModeText => IsCropMode ? Strings.MainCropOn : Strings.MainCropOff;
@@ -4556,6 +4582,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand ClearSelectionCommand { get; }
     public ICommand SelectWholePictureCommand { get; }
     public ICommand CropWholePictureCommand { get; }
+    public ICommand ResetStraightenCommand { get; }
     public ICommand MeasureByClicksCommand { get; }
     public ICommand CancelSelectionCommand { get; }
     public ICommand ToggleCropModeCommand { get; }
@@ -5737,6 +5764,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 IsRetouchMode = false;
                 ClearRetouchState(showToast: false);
                 Rotation = 0;
+                StraightenDegrees = 0;
                 FlipHorizontal = false;
                 FlipVertical = false;
                 ClearLoadError();
@@ -7410,13 +7438,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private async Task ApplyCropSelectionAsync()
     {
-        if (!CanApplyCrop || CurrentPath is null || CropSelection is not { } crop)
+        if (!CanApplyCrop || CurrentPath is null)
             return;
 
+        // Straightened with no crop drawn keeps the whole straightened frame.
+        var straighten = StraightenDegrees;
+        var crop = CropSelection ?? new PixelSelection(0, 0, PixelWidth, PixelHeight);
         var path = CurrentPath;
         var existingOperations = GetEnabledDisplayEditOperations(path, isArchiveBookPage: false);
         // See ApplyRotationToFileAsync: go the remembered way and offer the other in the toast.
-        var canTrim = ImageExportService.TryPlanLosslessJpegCropTrimConfirmation(
+        var canTrim = straighten == 0 && ImageExportService.TryPlanLosslessJpegCropTrimConfirmation(
             path,
             crop,
             PixelWidth,
@@ -7425,15 +7456,30 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             _jpegTranRuntime) is not null;
         var allowLosslessJpegTrim = canTrim && PrefersLosslessJpegTrim;
 
-        var operations = existingOperations
-            .Append(new EditOperation(
+        var operations = existingOperations.ToList();
+        var kept = crop;
+        if (straighten != 0)
+        {
+            operations.Add(new EditOperation(
                 Guid.NewGuid().ToString("N"),
-                "crop",
+                "straighten",
                 DateTimeOffset.UtcNow,
                 Enabled: true,
-                CropSelectionService.ToEditParameters(crop),
-                $"Crop {crop.Width}x{crop.Height} at {crop.X},{crop.Y}"))
-            .ToList();
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["degrees"] = straighten.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)
+                },
+                $"Straighten {straighten.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} degrees"));
+            kept = StraightenGeometry.ToKept(crop, PixelWidth, PixelHeight, straighten);
+        }
+
+        operations.Add(new EditOperation(
+            Guid.NewGuid().ToString("N"),
+            "crop",
+            DateTimeOffset.UtcNow,
+            Enabled: true,
+            CropSelectionService.ToEditParameters(kept),
+            $"Crop {kept.Width}x{kept.Height} at {kept.X},{kept.Y}"));
 
         BeginOperationStatus(Strings.MainOpApplyingCrop, Strings.Format(nameof(Strings.MainOpDetailOverwritingFormat), Path.GetFileName(path)));
         var cancel = BeginWriteback();
@@ -8112,6 +8158,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Raise(nameof(CropModeText));
         Raise(nameof(CropModeHelpText));
         Raise(nameof(CanApplyCrop));
+        Raise(nameof(CropStraightenPreview));
+        Raise(nameof(IsStraightenGridVisible));
         CommandManager.InvalidateRequerySuggested();
     }
 

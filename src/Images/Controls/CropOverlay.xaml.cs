@@ -24,6 +24,19 @@ public partial class CropOverlay : UserControl
         typeof(CropOverlay),
         new PropertyMetadata(null, OnSelectionChanged));
 
+    public static readonly DependencyProperty ShowGridProperty = DependencyProperty.Register(
+        nameof(ShowGrid),
+        typeof(bool),
+        typeof(CropOverlay),
+        new PropertyMetadata(false, (d, _) => ((CropOverlay)d).ApplyOverlayState()));
+
+    /// <summary>A grid over the whole picture, for lining up a horizon while it's straightened.</summary>
+    public bool ShowGrid
+    {
+        get => (bool)GetValue(ShowGridProperty);
+        set => SetValue(ShowGridProperty, value);
+    }
+
     public static readonly DependencyProperty ApplyCommandProperty = DependencyProperty.Register(
         nameof(ApplyCommand),
         typeof(ICommand),
@@ -98,6 +111,9 @@ public partial class CropOverlay : UserControl
             ? Transform.Identity
             : new MatrixTransform(Target.GetImageToViewportMatrix());
         OverlayCanvas.RenderTransform = imageToViewport;
+        StraightenGrid.Data = ShowGrid && Target?.TryGetPixelSize(out var width, out var height) == true
+            ? GridLines(width, height, imageToViewport.Value)
+            : null;
 
         if (Selection is not { } selection || selection.Width <= 0 || selection.Height <= 0)
         {
@@ -114,6 +130,23 @@ public partial class CropOverlay : UserControl
         SelectionBox.Visibility = Visibility.Visible;
         ApplyButton.Visibility = Visibility.Visible;
         PositionApplyButton(selection, imageToViewport.Value);
+    }
+
+    // Drawn in window pixels, so the lines stay one pixel wide at any zoom.
+    private static Geometry GridLines(int width, int height, Matrix imageToViewport)
+    {
+        const int Cells = 8;
+        var lines = new GeometryGroup();
+        for (var i = 1; i < Cells; i++)
+        {
+            var x = width * i / (double)Cells;
+            var y = height * i / (double)Cells;
+            lines.Children.Add(new LineGeometry(imageToViewport.Transform(new Point(x, 0)), imageToViewport.Transform(new Point(x, height))));
+            lines.Children.Add(new LineGeometry(imageToViewport.Transform(new Point(0, y)), imageToViewport.Transform(new Point(width, y))));
+        }
+
+        lines.Freeze();
+        return lines;
     }
 
     private void PositionApplyButton(PixelSelection selection, Matrix imageToViewport)

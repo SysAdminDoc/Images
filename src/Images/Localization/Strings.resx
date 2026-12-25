@@ -4425,6 +4425,18 @@ Details written to:
   <data name="MainDecoderCameraPreview" xml:space="preserve">
     <value>Camera preview (the RAW data couldn't be read)</value>
   </data>
+  <data name="MainCropStraighten" xml:space="preserve">
+    <value>Straighten</value>
+  </data>
+  <data name="MainCropStraightenValueFormat" xml:space="preserve">
+    <value>{0:0.##}°</value>
+  </data>
+  <data name="MainCropStraightenReset" xml:space="preserve">
+    <value>Reset angle</value>
+  </data>
+  <data name="AutomationMainWindowCropStraighten" xml:space="preserve">
+    <value>Straighten angle in degrees</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

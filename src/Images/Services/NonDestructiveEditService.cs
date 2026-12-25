@@ -427,6 +427,10 @@ public sealed class NonDestructiveEditService
                     if (ApplyRotate(image, operation.Parameters) is var degrees and not 0)
                         regions.Rotate(degrees, (int)image.Width, (int)image.Height);
                     break;
+                case "straighten":
+                    if (ApplyStraighten(image, operation.Parameters))
+                        regions.Lose();
+                    break;
                 case "flip-horizontal":
                     image.Flop();
                     regions.FlipHorizontal();
@@ -529,6 +533,24 @@ public sealed class NonDestructiveEditService
             "bicubic" or "cubic" => FilterType.Cubic,
             _ => FilterType.Lanczos
         };
+    }
+
+    // Turns the picture and keeps the largest rectangle of its shape inside it, centered. The turn
+    // is a distort about the exact center on the same canvas: Rotate grows the canvas by its own
+    // rounding, which put the kept rectangle a pixel or two off and let a blank corner in.
+    private static bool ApplyStraighten(MagickImage image, IReadOnlyDictionary<string, string> parameters)
+    {
+        var degrees = StraightenGeometry.Snap(ParseDouble(parameters, "degrees", 0));
+        if (degrees == 0)
+            return false;
+
+        var (canvasWidth, canvasHeight) = ((int)image.Width, (int)image.Height);
+        var (width, height) = StraightenGeometry.KeptSize(canvasWidth, canvasHeight, degrees);
+        image.VirtualPixelMethod = VirtualPixelMethod.Transparent;
+        image.Distort(DistortMethod.ScaleRotateTranslate, degrees);
+        image.Crop(new MagickGeometry((canvasWidth - width) / 2, (canvasHeight - height) / 2, (uint)width, (uint)height));
+        image.ResetPage();
+        return true;
     }
 
     private static double ApplyRotate(MagickImage image, IReadOnlyDictionary<string, string> parameters)
@@ -1016,7 +1038,7 @@ public sealed class NonDestructiveEditService
             return false;
         }
 
-        if (normalized is RawDevelopService.OperationKind or "crop" or "resize" or "adjust" or "effects" or "auto-enhance" or "annotation" or "perspective" or "local-exposure" or "red-eye" or "retouch" or "rotate" or "flip-horizontal" or "flip-vertical" or FilterPluginService.OperationKind)
+        if (normalized is RawDevelopService.OperationKind or "crop" or "resize" or "adjust" or "effects" or "auto-enhance" or "annotation" or "perspective" or "local-exposure" or "red-eye" or "retouch" or "rotate" or "straighten" or "flip-horizontal" or "flip-vertical" or FilterPluginService.OperationKind)
             return true;
 
         error = $"Unsupported edit operation: {kind}.";
@@ -1041,6 +1063,7 @@ public sealed class NonDestructiveEditService
             "red-eye" => "Red-eye correction",
             "retouch" => "Retouch",
             "rotate" => "Rotate",
+            "straighten" => "Straighten",
             "flip-horizontal" => "Flip horizontal",
             "flip-vertical" => "Flip vertical",
             FilterPluginService.OperationKind => "8BF filter",
