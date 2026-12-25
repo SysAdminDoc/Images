@@ -831,8 +831,7 @@ public sealed class RecoveryCenterService
         if (string.IsNullOrWhiteSpace(normalized))
             throw new IOException("Restore target path is not available.");
 
-        if (normalized.StartsWith("\\\\?\\", StringComparison.Ordinal) ||
-            normalized.StartsWith("\\\\.\\", StringComparison.Ordinal))
+        if (DevicePath.IsDeviceNamespace(normalized))
             throw new IOException("Restore target uses a device-namespace path.");
 
         if (!Path.IsPathFullyQualified(normalized))

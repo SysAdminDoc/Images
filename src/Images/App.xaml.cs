@@ -356,8 +356,7 @@ public partial class App : Application
         resolved = string.Empty;
         if (string.IsNullOrWhiteSpace(raw)) return false;
         // Reject device-namespace / UNC-style / registry-ish shapes before any Path API touches them.
-        if (raw.StartsWith("\\\\?\\", StringComparison.Ordinal) ||
-            raw.StartsWith("\\\\.\\", StringComparison.Ordinal))
+        if (DevicePath.IsDeviceNamespace(raw))
             return false;
 
         string full;

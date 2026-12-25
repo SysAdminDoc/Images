@@ -50,10 +50,34 @@ public sealed class ListenServiceTests
     [InlineData("//server/share/photo.png")]
     [InlineData(@"\\?\UNC\server\share\photo.png")]
     [InlineData(@"//server\share/photo.png")]
+    [InlineData(@"\??\UNC\server\share\photo.png")]
+    [InlineData(@"\??\C:\photo.png")]
     public void TryNormalizeIncomingPath_RejectsUnsafeOrAmbiguousPaths(string input)
     {
         var accepted = ListenService.TryNormalizeIncomingPath(input, out _);
 
         Assert.False(accepted);
+    }
+
+    // V140-177: the NT object-namespace form counts as fully qualified, so every check that
+    // refuses \\?\ and \\.\ has to refuse \??\ too, and an ordinary path to the same file still opens.
+    [Fact]
+    public void DeviceNamespacePaths_AreRefusedEverywhere_AndOrdinaryPathsStillOpen()
+    {
+        using var temp = TestDirectory.Create();
+        var photo = Path.Combine(temp.Path, "photo.png");
+        File.WriteAllBytes(photo, [1]);
+
+        foreach (var device in new[] { @"\??\" + photo, @"\\?\" + photo, @"\\.\" + photo, @"/??/" + photo, @"  \??\UNC\server\share\x.jpg" })
+        {
+            Assert.True(DevicePath.IsDeviceNamespace(device), device);
+            Assert.False(App.TryResolveArgPath(device, out _), device);
+            Assert.False(ListenService.TryNormalizeIncomingPath(device, out _), device);
+        }
+
+        Assert.False(DevicePath.IsDeviceNamespace(photo));
+        Assert.False(DevicePath.IsDeviceNamespace(@"\\server\share\photo.png"));
+        Assert.True(App.TryResolveArgPath(photo, out var resolved));
+        Assert.Equal(photo, resolved);
     }
 }

@@ -220,6 +220,12 @@ public sealed class ListenService : IDisposable
     {
         path = input.Trim();
 
+        if (DevicePath.IsDeviceNamespace(path))
+        {
+            _log.LogDebug("listen-mode: rejected device-namespace path");
+            return false;
+        }
+
         if (!Path.IsPathFullyQualified(path))
         {
             _log.LogDebug("listen-mode: rejected non-qualified path");
