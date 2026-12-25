@@ -118,7 +118,7 @@ public sealed record RecoveryActionRecord(
     [JsonIgnore]
     public string ExpirationText => ExpiresUtc is null
         ? Strings.Format(nameof(Strings.RecoveryCenterRecordRetentionFormat), RecoveryCenterService.MaxRecordAge.Days)
-        : "Expires " + ExpiresUtc.Value.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+        : Strings.Format(nameof(Strings.RecoveryCenterExpiresFormat), ExpiresUtc.Value.ToLocalTime().ToString("g", CultureInfo.CurrentCulture));
 
     public const string StatusOpen = "Open";
     public const string StatusPartial = "Partial";
@@ -482,7 +482,7 @@ public sealed class RecoveryCenterService
             var targetPath = ResolveRestorePath(record.OriginalPath);
             var targetFolder = Path.GetDirectoryName(targetPath);
             if (string.IsNullOrWhiteSpace(targetFolder))
-                throw new IOException("Original destination folder is not available.");
+                throw new IOException(Strings.RecoveryCenterOriginalFolderMissing);
 
             Directory.CreateDirectory(targetFolder);
             File.Move(record.CurrentPath, targetPath);
@@ -570,11 +570,11 @@ public sealed class RecoveryCenterService
         {
             var folder = Path.GetDirectoryName(targetPath);
             if (string.IsNullOrWhiteSpace(folder) || !Path.IsPathFullyQualified(targetPath))
-                throw new IOException("The file's folder is not available.");
+                throw new IOException(Strings.RecoveryCenterFileFolderMissing);
 
             var changedCopy = File.Exists(targetPath)
                 ? WritebackGuardService.CreateBackup(targetPath, WritebackBackupMode.AppLocal)
-                  ?? throw new IOException("The current file couldn't be copied first, so nothing was changed.")
+                  ?? throw new IOException(Strings.RecoveryCenterCopyFirstFailed)
                 : null;
 
             Directory.CreateDirectory(folder);
@@ -829,20 +829,20 @@ public sealed class RecoveryCenterService
     {
         var normalized = NormalizePathForStorage(preferredPath);
         if (string.IsNullOrWhiteSpace(normalized))
-            throw new IOException("Restore target path is not available.");
+            throw new IOException(Strings.RecoveryCenterTargetMissing);
 
         if (DevicePath.IsDeviceNamespace(normalized))
-            throw new IOException("Restore target uses a device-namespace path.");
+            throw new IOException(Strings.RecoveryCenterTargetDevicePath);
 
         if (!Path.IsPathFullyQualified(normalized))
-            throw new IOException("Restore target path is not fully qualified.");
+            throw new IOException(Strings.RecoveryCenterTargetNotQualified);
 
         if (!File.Exists(normalized) && !Directory.Exists(normalized))
             return normalized;
 
         var folder = Path.GetDirectoryName(normalized);
         if (string.IsNullOrWhiteSpace(folder))
-            throw new IOException("Restore target folder is not available.");
+            throw new IOException(Strings.RecoveryCenterTargetFolderMissing);
 
         var stem = Path.GetFileNameWithoutExtension(normalized);
         var extension = Path.GetExtension(normalized);

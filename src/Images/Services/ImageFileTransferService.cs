@@ -1,5 +1,6 @@
 using System.IO;
 using System.Security;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -35,16 +36,16 @@ public sealed record ImageFileTransferResult(
     public IReadOnlyList<string> PairedSidecarDestinationPaths { get; init; } = [];
 
     public static ImageFileTransferResult SourceMissing(ImageFileTransferMode mode, string sourcePath)
-        => new(ImageFileTransferStatus.SourceMissing, mode, sourcePath, "", [], "Source file no longer exists.");
+        => new(ImageFileTransferStatus.SourceMissing, mode, sourcePath, "", [], Strings.TransferSourceMissing);
 
     public static ImageFileTransferResult DestinationMissing(ImageFileTransferMode mode, string sourcePath, string destinationFolder)
-        => new(ImageFileTransferStatus.DestinationMissing, mode, sourcePath, destinationFolder, [], "Destination folder no longer exists.");
+        => new(ImageFileTransferStatus.DestinationMissing, mode, sourcePath, destinationFolder, [], Strings.TransferDestinationMissing);
 
     public static ImageFileTransferResult UnsupportedSource(ImageFileTransferMode mode, string sourcePath)
-        => new(ImageFileTransferStatus.UnsupportedSource, mode, sourcePath, "", [], "File type is not supported by Images.");
+        => new(ImageFileTransferStatus.UnsupportedSource, mode, sourcePath, "", [], Strings.TransferUnsupportedSource);
 
     public static ImageFileTransferResult AlreadyInDestination(ImageFileTransferMode mode, string sourcePath, string destinationFolder)
-        => new(ImageFileTransferStatus.AlreadyInDestination, mode, sourcePath, destinationFolder, [], "Image is already in that folder.");
+        => new(ImageFileTransferStatus.AlreadyInDestination, mode, sourcePath, destinationFolder, [], Strings.TransferAlreadyInFolder);
 
     public static ImageFileTransferResult Failed(ImageFileTransferMode mode, string sourcePath, string destinationPath, string message)
         => new(ImageFileTransferStatus.Failed, mode, sourcePath, destinationPath, [], message);
@@ -220,7 +221,7 @@ public sealed class ImageFileTransferService
     {
         var folder = Path.GetDirectoryName(destinationPath);
         if (string.IsNullOrWhiteSpace(folder))
-            throw new IOException("Transfer destination has no folder.");
+            throw new IOException(Strings.TransferDestinationHasNoFolder);
         Directory.CreateDirectory(folder);
     }
 
@@ -246,7 +247,7 @@ public sealed class ImageFileTransferService
             }
         }
 
-        throw new IOException("Could not find an available destination filename.");
+        throw new IOException(Strings.TransferNoFreeName);
 
         static bool Free(string candidate, IReadOnlyList<ExistingSidecar> sidecars)
             => !DestinationExists(candidate) &&
@@ -287,7 +288,7 @@ public sealed class ImageFileTransferService
         var directory = Path.GetDirectoryName(destinationPath);
         var stem = Path.GetFileNameWithoutExtension(destinationPath);
         if (string.IsNullOrWhiteSpace(directory) || string.IsNullOrWhiteSpace(stem))
-            throw new IOException("Sidecar destination has no folder.");
+            throw new IOException(Strings.TransferSidecarHasNoFolder);
 
         return Path.Combine(directory, stem + ".xmp");
     }

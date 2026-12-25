@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -57,7 +58,7 @@ public static class EmailShareService
         }
         catch (Exception ex) when (ex is InvalidOperationException or MagickException)
         {
-            throw new EmailLocationNotRemovedException("The location can't be taken out of this file type.", ex);
+            throw new EmailLocationNotRemovedException(Strings.EmailLocationNotRemoved, ex);
         }
     }
 
@@ -96,10 +97,10 @@ public static class EmailShareService
 
         var sourcePath = Path.GetFullPath(imagePath);
         if (!File.Exists(sourcePath))
-            throw new FileNotFoundException("Image file not found.", sourcePath);
+            throw new FileNotFoundException(Strings.ShareImageFileNotFound, sourcePath);
 
         var draftDirectory = getDraftDirectory()
-            ?? throw new InvalidOperationException("Could not create an email draft folder.");
+            ?? throw new InvalidOperationException(Strings.EmailDraftFolderFailed);
         Directory.CreateDirectory(draftDirectory);
 
         PruneOldDraftFiles(draftDirectory, now);
@@ -153,7 +154,7 @@ public static class EmailShareService
         writer.NewLine = "\r\n";
         writer.WriteLine("X-Unsent: 1");
         writer.WriteLine("To:");
-        writer.WriteLine("Subject: " + EncodeHeaderValue("Image: " + fileName));
+        writer.WriteLine("Subject: " + EncodeHeaderValue(Strings.Format(nameof(Strings.EmailSubjectFormat), fileName)));
         writer.WriteLine("MIME-Version: 1.0");
         writer.WriteLine($"Content-Type: multipart/mixed; boundary=\"{boundary}\"");
         writer.WriteLine();
@@ -161,7 +162,7 @@ public static class EmailShareService
         writer.WriteLine("Content-Type: text/plain; charset=utf-8");
         writer.WriteLine("Content-Transfer-Encoding: quoted-printable");
         writer.WriteLine();
-        writer.WriteLine(EncodeQuotedPrintable("Attached from Images."));
+        writer.WriteLine(EncodeQuotedPrintable(Strings.EmailBody));
         writer.WriteLine();
         writer.WriteLine($"--{boundary}");
         writer.WriteLine($"Content-Type: application/octet-stream; {EncodeFileNameParameter("name", fileName)}");

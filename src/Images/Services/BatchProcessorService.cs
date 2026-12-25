@@ -781,23 +781,30 @@ public sealed class BatchProcessorService
         if (messages.Count > 0)
             return string.Join(" -> ", messages.Distinct(StringComparer.OrdinalIgnoreCase));
 
-        return $"{preset.Operations?.Count ?? 0} operation{Plural(preset.Operations?.Count ?? 0)}";
+        var count = preset.Operations?.Count ?? 0;
+        return count == 1 ? Strings.BatchOperationCountOne : Strings.Format(nameof(Strings.BatchOperationCountManyFormat), count);
     }
 
     public static string DescribeOperation(BatchOperationStep operation)
         => NormalizeKind(operation.Kind) switch
         {
-            BatchOperationKinds.Resize => $"Resize max {GetParameter(operation.Parameters, "maxWidth", "0")} x {GetParameter(operation.Parameters, "maxHeight", "0")}",
-            BatchOperationKinds.Rotate => $"Rotate {GetParameter(operation.Parameters, "degrees", "90")} degrees",
-            BatchOperationKinds.FlipHorizontal => "Flip horizontal",
-            BatchOperationKinds.FlipVertical => "Flip vertical",
-            BatchOperationKinds.StripMetadata => $"Strip {GetParameter(operation.Parameters, "categories", "all")} metadata",
-            BatchOperationKinds.RenamePattern => $"Rename pattern {GetParameter(operation.Parameters, "pattern", "{name}")}",
-            BatchOperationKinds.ExportCopy => $"Export {GetParameter(operation.Parameters, "extension", ".png").TrimStart('.').ToUpperInvariant()} q{GetParameter(operation.Parameters, "quality", "92")}"
-                + (long.TryParse(GetParameter(operation.Parameters, "max-bytes", "0"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var limit) && limit > 0
-                    ? $" under {ExportSizeLimit.Describe(limit)}"
-                    : ""),
-            BatchOperationKinds.Script => $"Run script {GetParameter(operation.Parameters, "script", "")}",
+            BatchOperationKinds.Resize => Strings.Format(nameof(Strings.BatchOpResizeSummaryFormat), GetParameter(operation.Parameters, "maxWidth", "0"), GetParameter(operation.Parameters, "maxHeight", "0")),
+            BatchOperationKinds.Rotate => Strings.Format(nameof(Strings.BatchOpRotateSummaryFormat), GetParameter(operation.Parameters, "degrees", "90")),
+            BatchOperationKinds.FlipHorizontal => Strings.BatchOpFlipHorizontal,
+            BatchOperationKinds.FlipVertical => Strings.BatchOpFlipVertical,
+            BatchOperationKinds.StripMetadata => Strings.Format(nameof(Strings.BatchOpStripSummaryFormat), GetParameter(operation.Parameters, "categories", "all")),
+            BatchOperationKinds.RenamePattern => Strings.Format(nameof(Strings.BatchOpRenameSummaryFormat), GetParameter(operation.Parameters, "pattern", "{name}")),
+            BatchOperationKinds.ExportCopy => long.TryParse(GetParameter(operation.Parameters, "max-bytes", "0"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var limit) && limit > 0
+                ? Strings.Format(
+                    nameof(Strings.BatchOpExportUnderSummaryFormat),
+                    GetParameter(operation.Parameters, "extension", ".png").TrimStart('.').ToUpperInvariant(),
+                    GetParameter(operation.Parameters, "quality", "92"),
+                    ExportSizeLimit.Describe(limit))
+                : Strings.Format(
+                    nameof(Strings.BatchOpExportSummaryFormat),
+                    GetParameter(operation.Parameters, "extension", ".png").TrimStart('.').ToUpperInvariant(),
+                    GetParameter(operation.Parameters, "quality", "92")),
+            BatchOperationKinds.Script => Strings.Format(nameof(Strings.BatchOpScriptSummaryFormat), GetParameter(operation.Parameters, "script", "")),
             _ => operation.Kind
         };
 

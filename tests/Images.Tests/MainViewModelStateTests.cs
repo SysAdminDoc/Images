@@ -2915,7 +2915,7 @@ public sealed class MainViewModelStateTests
             Assert.Equal("Update check unavailable", viewModel.UpdateCheckIssueTitle);
             Assert.True(viewModel.HasSecondaryStatus);
             Assert.Equal("Update check unavailable", viewModel.SecondaryStatusTitle);
-            Assert.Contains("no image files were uploaded", viewModel.SecondaryStatusDetail);
+            Assert.Contains("No image files were uploaded", viewModel.SecondaryStatusDetail);
             Assert.Equal(MainViewModel.SecondaryStatusToneKind.Warning, viewModel.SecondaryStatusTone);
         });
     }

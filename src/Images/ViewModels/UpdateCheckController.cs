@@ -1,10 +1,11 @@
+using Images.Localization;
 using Images.Services;
 
 namespace Images.ViewModels;
 
 public sealed class UpdateCheckController : ObservableObject
 {
-    public const string LatestVersionMessage = "You're on the latest version";
+    public static string LatestVersionMessage => Strings.UpdateCheckLatestVersion;
 
     private readonly Func<bool> _isDueForBackgroundCheck;
     private readonly Func<CancellationToken, Task<UpdateCheckService.CheckResult>> _checkAsync;
@@ -104,14 +105,14 @@ public sealed class UpdateCheckController : ObservableObject
         if (IsCheckingForUpdates)
         {
             if (userInitiated)
-                _notify("Update check already in progress");
+                _notify(Strings.UpdateCheckAlreadyRunning);
             return;
         }
 
         IsCheckingForUpdates = true;
         UpdateCheckStatusText = userInitiated
-            ? "Checking GitHub Releases..."
-            : "Checking GitHub Releases in the background...";
+            ? Strings.UpdateCheckChecking
+            : Strings.UpdateCheckCheckingInBackground;
 
         try
         {
@@ -125,7 +126,7 @@ public sealed class UpdateCheckController : ObservableObject
             {
                 SetUpdateCheckIssue(result);
                 if (userInitiated)
-                    _notify($"Update check failed: {result.Error}");
+                    _notify(Strings.Format(nameof(Strings.UpdateCheckFailedFormat), result.Error));
                 return;
             }
 
@@ -134,7 +135,7 @@ public sealed class UpdateCheckController : ObservableObject
             {
                 LatestUpdateUrl = result.LatestHtmlUrl;
                 LatestUpdateTag = result.LatestTag;
-                _notify($"New version {result.LatestTag} available");
+                _notify(Strings.Format(nameof(Strings.UpdateCheckNewVersionFormat), result.LatestTag ?? ""));
             }
             else if (userInitiated)
             {
@@ -150,17 +151,17 @@ public sealed class UpdateCheckController : ObservableObject
 
     private void SetUpdateCheckIssue(UpdateCheckService.CheckResult result)
     {
-        var error = result.Error ?? "Unknown error";
+        var error = result.Error ?? Strings.UpdateCheckUnknownError;
         var transient = !result.ShouldUpdateLastChecked
             || error.StartsWith("network:", StringComparison.OrdinalIgnoreCase)
             || error.Contains("timed out", StringComparison.OrdinalIgnoreCase);
 
         UpdateCheckIssueTitle = transient
-            ? "Update check unavailable"
-            : "Update check failed";
+            ? Strings.UpdateCheckUnavailableTitle
+            : Strings.UpdateCheckFailedTitle;
         UpdateCheckIssueDetail = transient
-            ? "Images could not reach GitHub Releases. Check your connection and try again; no image files were uploaded."
-            : $"GitHub Releases returned: {error}. Try again later.";
+            ? Strings.UpdateCheckUnavailableDetail
+            : Strings.Format(nameof(Strings.UpdateCheckFailedDetailFormat), error);
     }
 
     private void ClearUpdateCheckIssue()

@@ -2,9 +2,10 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
-using System.Windows;
-using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Media;
+using System.Windows;
+using Images.Localization;
 using Microsoft.Win32;
 
 namespace Images.Services;
@@ -78,12 +79,12 @@ public static class WallpaperService
     {
         var sourcePath = Path.GetFullPath(imagePath);
         if (!File.Exists(sourcePath))
-            throw new FileNotFoundException("Image file not found.", sourcePath);
+            throw new FileNotFoundException(Strings.ShareImageFileNotFound, sourcePath);
 
         // Copy to a stable location so the wallpaper doesn't break if the user later renames
         // or deletes the source file from their folder.
         var wallpaperDir = getWallpaperDirectory()
-            ?? throw new InvalidOperationException("Could not create a stable wallpaper folder.");
+            ?? throw new InvalidOperationException(Strings.WallpaperFolderFailed);
 
         // Single wallpaper slot — overwrite any prior one. "current" is enough of a handle for
         // Windows; we don't need to retain a history here.
@@ -174,10 +175,10 @@ public static class WallpaperService
     {
         var sourcePath = Path.GetFullPath(imagePath);
         if (!File.Exists(sourcePath))
-            throw new FileNotFoundException("Image file not found.", sourcePath);
+            throw new FileNotFoundException(Strings.ShareImageFileNotFound, sourcePath);
 
         var wallpaperDir = getWallpaperDirectory()
-            ?? throw new InvalidOperationException("Could not create a stable wallpaper folder.");
+            ?? throw new InvalidOperationException(Strings.WallpaperFolderFailed);
         var slot = MonitorSlot(monitor.Id);
         var stableTarget = Path.Combine(wallpaperDir, slot + (shown is null ? Path.GetExtension(sourcePath) : ".png"));
         if (shown is null)
@@ -332,7 +333,7 @@ public static class WallpaperService
     {
         var style = RegistryStyleFor(layout);
         using var desktop = Registry.CurrentUser.OpenSubKey(DesktopRegistryPath, writable: true)
-            ?? throw new InvalidOperationException("Could not open the Windows wallpaper settings key.");
+            ?? throw new InvalidOperationException(Strings.WallpaperKeyFailed);
         desktop.SetValue(WallpaperStyleName, style.WallpaperStyle, RegistryValueKind.String);
         desktop.SetValue(TileWallpaperName, style.TileWallpaper, RegistryValueKind.String);
     }
@@ -353,7 +354,7 @@ public static class WallpaperService
     private static void WriteAtomically(string stableTarget, Action<Stream>? write, string? sourcePath = null)
     {
         var directory = Path.GetDirectoryName(stableTarget)
-            ?? throw new IOException("Wallpaper destination has no directory.");
+            ?? throw new IOException(Strings.WallpaperNoFolder);
         Directory.CreateDirectory(directory);
 
         var tempPath = Path.Combine(directory, $".images-wallpaper-{Guid.NewGuid():N}{Path.GetExtension(stableTarget)}.tmp");

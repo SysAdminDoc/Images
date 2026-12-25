@@ -1,5 +1,6 @@
 using System.IO;
 using System.Runtime.InteropServices;
+using Images.Localization;
 using SharpCompress.Archives;
 using SharpCompress.Common;
 using SharpCompress.Readers;
@@ -62,7 +63,7 @@ public static class ArchiveBookService
     public static ArchivePage LoadPage(string path, int requestedPageIndex, string? password = null)
     {
         if (!IsSupportedArchive(path))
-            throw new InvalidOperationException("This file is not a supported archive book.");
+            throw new InvalidOperationException(Strings.ArchiveNotSupported);
 
         var fileName = Path.GetFileName(path);
 
@@ -86,14 +87,14 @@ public static class ArchiveBookService
         }
         catch (Exception ex) when (IsArchiveReadException(ex))
         {
-            throw new InvalidOperationException($"Could not read archive '{fileName}': {ex.Message}", ex);
+            throw new InvalidOperationException(Strings.Format(nameof(Strings.ArchiveReadFailedFormat), fileName, ex.Message), ex);
         }
     }
 
     public static ArchiveSpread LoadSpread(string path, int requestedPageIndex, string? password = null)
     {
         if (!IsSupportedArchive(path))
-            throw new InvalidOperationException("This file is not a supported archive book.");
+            throw new InvalidOperationException(Strings.ArchiveNotSupported);
 
         var fileName = Path.GetFileName(path);
 
@@ -126,7 +127,7 @@ public static class ArchiveBookService
         }
         catch (Exception ex) when (IsArchiveReadException(ex))
         {
-            throw new InvalidOperationException($"Could not read archive '{fileName}': {ex.Message}", ex);
+            throw new InvalidOperationException(Strings.Format(nameof(Strings.ArchiveReadFailedFormat), fileName, ex.Message), ex);
         }
     }
 
@@ -211,7 +212,7 @@ public static class ArchiveBookService
     public sealed class ArchivePasswordRequiredException : InvalidOperationException
     {
         public ArchivePasswordRequiredException(string entryName)
-            : base($"Archive page '{entryName}' is encrypted. A password is required to preview this archive.") { }
+            : base(Strings.Format(nameof(Strings.ArchivePageEncryptedFormat), entryName)) { }
     }
 
     private static ArchivePage ReadPage(ArchiveEntrySource entry, int pageIndex, int pageCount, bool hasPassword = false)
@@ -221,7 +222,7 @@ public static class ArchiveBookService
 
         if (entry.DeclaredSize > MaxArchivePageBytes)
             throw new InvalidOperationException(
-                $"Archive page '{entry.Name}' is too large to preview safely.");
+                Strings.Format(nameof(Strings.ArchivePageTooLargeFormat), entry.Name));
 
         try
         {
@@ -230,7 +231,7 @@ public static class ArchiveBookService
             if (entry.ExpectedCrc is { } expectedCrc &&
                 Crc32Checksum.Compute(bytes) != unchecked((uint)expectedCrc))
             {
-                throw new InvalidDataException($"Archive page '{entry.Name}' failed CRC validation.");
+                throw new InvalidDataException(Strings.Format(nameof(Strings.ArchivePageCorruptFormat), entry.Name));
             }
             return new ArchivePage(entry.Name, bytes, pageIndex, pageCount, IsCoverEntry(entry.Name));
         }
@@ -254,7 +255,7 @@ public static class ArchiveBookService
             total += read;
             if (total > MaxArchivePageBytes)
                 throw new InvalidOperationException(
-                    $"Archive page '{entryName}' is too large to preview safely.");
+                    Strings.Format(nameof(Strings.ArchivePageTooLargeFormat), entryName));
 
             bytes.Write(buffer, 0, read);
         }

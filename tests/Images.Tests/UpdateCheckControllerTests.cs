@@ -170,7 +170,7 @@ public sealed class UpdateCheckControllerTests
         Assert.True(controller.HasUpdateCheckIssue);
         Assert.Equal("Update check unavailable", controller.UpdateCheckIssueTitle);
         Assert.Contains("could not reach GitHub Releases", controller.UpdateCheckIssueDetail);
-        Assert.Contains("no image files were uploaded", controller.UpdateCheckIssueDetail);
+        Assert.Contains("No image files were uploaded", controller.UpdateCheckIssueDetail);
         Assert.Equal("Update check failed: network: offline", Assert.Single(messages));
     }
 

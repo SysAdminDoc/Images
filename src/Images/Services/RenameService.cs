@@ -277,7 +277,7 @@ public sealed class RenameService
 
             try
             {
-                var result = MoveTransaction(currentPath, target, "Renamed image");
+                var result = MoveTransaction(currentPath, target, Strings.RenameRecordRenamed);
                 var entry = new UndoEntry(currentPath, target, DateTime.Now, result.RecoveryRecord);
                 _undo.AddFirst(entry);
                 while (_undo.Count > MaxUndo) _undo.RemoveLast();
@@ -327,22 +327,22 @@ public sealed class RenameService
                 continue;
 
             var batchId = Guid.NewGuid().ToString("N");
-            var result = MoveTransaction(currentPath, target, "Renamed image", batchId);
+            var result = MoveTransaction(currentPath, target, Strings.RenameRecordRenamed, batchId);
             CommitResult paired;
             try
             {
-                paired = MoveTransaction(pairedPath, pairedTarget, "Renamed image", batchId);
+                paired = MoveTransaction(pairedPath, pairedTarget, Strings.RenameRecordRenamed, batchId);
             }
             catch (Exception ex) when (IsMoveFailure(ex))
             {
                 try
                 {
-                    MoveTransaction(target, currentPath, "Reverted rename", batchId);
+                    MoveTransaction(target, currentPath, Strings.RenameRecordReverted, batchId);
                 }
                 catch (Exception rollbackEx) when (IsMoveFailure(rollbackEx))
                 {
                     throw new RenameTransactionException(
-                        "Rename left files in a partial state. Open Recovery Center before making further changes.",
+                        Strings.RenamePartialState,
                         result,
                         isPartialState: true,
                         rollbackEx);
@@ -401,7 +401,7 @@ public sealed class RenameService
     /// </summary>
     public UndoEntry? CommitBatch(IReadOnlyList<(string From, string To)> moves, CancellationToken cancellationToken = default)
     {
-        var done = ExecuteMoves(moves, "Renamed image", Guid.NewGuid().ToString("N"), cancellationToken);
+        var done = ExecuteMoves(moves, Strings.RenameRecordRenamed, Guid.NewGuid().ToString("N"), cancellationToken);
         if (done.Count == 0)
             return null;
 
@@ -432,7 +432,7 @@ public sealed class RenameService
             return (entry.ToPath, target);
         }).ToList();
 
-        var done = ExecuteMoves(moves, "Reverted rename", Guid.NewGuid().ToString("N"), CancellationToken.None);
+        var done = ExecuteMoves(moves, Strings.RenameRecordReverted, Guid.NewGuid().ToString("N"), CancellationToken.None);
         _undo.Remove(head);
         var now = DateTime.Now;
         var reverted = done.Select(move => new UndoEntry(move.From, move.To, now, move.Record)).ToList();
@@ -498,13 +498,13 @@ public sealed class RenameService
                 .ToList();
             try
             {
-                ExecuteMoves(back, "Reverted rename", batchId, CancellationToken.None, rollingBack: true);
+                ExecuteMoves(back, Strings.RenameRecordReverted, batchId, CancellationToken.None, rollingBack: true);
             }
             catch (Exception rollbackEx) when (IsMoveFailure(rollbackEx))
             {
                 var first = done.Count > 0 ? done[0] : (pending[0].Original, pending[0].To, null);
                 throw new RenameTransactionException(
-                    "Rename left files in a partial state. Open Recovery Center before making further changes.",
+                    Strings.RenamePartialState,
                     new CommitResult(first.From, first.To, true, new MoveOutcome(first.From, first.To, MoveStatus.RollbackFailed, rollbackEx.Message), [], first.Record),
                     isPartialState: true,
                     rollbackEx);
@@ -534,7 +534,7 @@ public sealed class RenameService
             restoreTo = ResolveTargetPath(folder, originalStem, originalExt, entry.ToPath);
             try
             {
-                moved = MoveTransaction(entry.ToPath, restoreTo, "Reverted rename");
+                moved = MoveTransaction(entry.ToPath, restoreTo, Strings.RenameRecordReverted);
                 break;
             }
             catch (IOException) when (File.Exists(restoreTo) && !IsSame(restoreTo, entry.ToPath))
@@ -657,7 +657,7 @@ public sealed class RenameService
                 partialRecord = _recoveryCenter.RecordPartialRename(
                     sourcePath,
                     primaryCurrentPath,
-                    "One or more image or XMP moves could not be rolled back; the recorded paths require manual inspection.",
+                    Strings.RenameRollbackIncomplete,
                     remainingSidecars);
             }
 
@@ -669,8 +669,8 @@ public sealed class RenameService
                 sidecarOutcomes,
                 partialRecord);
             var message = rollbackFailed
-                ? "Rename left files in a partial state. Open Recovery Center before making further changes."
-                : "Rename transaction could not be completed; all image and XMP moves were restored.";
+                ? Strings.RenamePartialState
+                : Strings.RenameRolledBack;
             throw new RenameTransactionException(message, result, rollbackFailed, ex);
         }
 

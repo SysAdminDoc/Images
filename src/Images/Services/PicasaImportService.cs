@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -87,7 +88,7 @@ public sealed class PicasaImportService
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(folderPath))
-            return Failure("", "", contactsXmlPath, "Choose a Picasa folder before importing.");
+            return Failure("", "", contactsXmlPath, Strings.PicasaChooseFolder);
 
         string folder;
         try
@@ -96,15 +97,15 @@ public sealed class PicasaImportService
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException or UnauthorizedAccessException)
         {
-            return Failure(folderPath, "", contactsXmlPath, "Picasa folder path is not valid.");
+            return Failure(folderPath, "", contactsXmlPath, Strings.PicasaFolderInvalid);
         }
 
         if (!Directory.Exists(folder))
-            return Failure(folder, "", contactsXmlPath, "Picasa folder does not exist.");
+            return Failure(folder, "", contactsXmlPath, Strings.PicasaFolderMissing);
 
         var iniPath = Path.Combine(folder, ".picasa.ini");
         if (!File.Exists(iniPath))
-            return Failure(folder, iniPath, contactsXmlPath, "No .picasa.ini file was found in this folder.");
+            return Failure(folder, iniPath, contactsXmlPath, Strings.PicasaNoIni);
 
         try
         {
@@ -146,7 +147,7 @@ public sealed class PicasaImportService
                         null,
                         [],
                         [],
-                        "Image file referenced by .picasa.ini was outside the selected folder."));
+                        Strings.PicasaImageOutsideFolder));
                     continue;
                 }
 
@@ -161,7 +162,7 @@ public sealed class PicasaImportService
                         null,
                         [],
                         [],
-                        "Image file referenced by .picasa.ini was not found."));
+                        Strings.PicasaImageMissing));
                     continue;
                 }
 
@@ -178,7 +179,7 @@ public sealed class PicasaImportService
                         null,
                         [],
                         [],
-                        "No importable Picasa metadata was found for this image."));
+                        Strings.PicasaNothingToImport));
                     continue;
                 }
 
@@ -195,7 +196,7 @@ public sealed class PicasaImportService
                     rating,
                     albums,
                     faces,
-                    $"Wrote Picasa metadata sidecar with {DescribeImageMetadata(rating, albums.Count, faces.Count)}."));
+                    Strings.Format(nameof(Strings.PicasaWroteSidecarFormat), DescribeImageMetadata(rating, albums.Count, faces.Count))));
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.Xml.XmlException or InvalidDataException or ArgumentException or NotSupportedException)
                 {
@@ -211,13 +212,18 @@ public sealed class PicasaImportService
                         null,
                         [],
                         [],
-                        $"Could not write metadata sidecar: {ex.Message}"));
+                        Strings.Format(nameof(Strings.PicasaSidecarWriteFailedFormat), ex.Message)));
                 }
             }
 
             var message = sidecarsWritten == 0
-                ? $"No Picasa metadata sidecars were written. {missingImages} missing image{Plural(missingImages)}."
-                : $"Imported Picasa metadata for {sidecarsWritten} image{Plural(sidecarsWritten)}: {ratingsWritten} rating{Plural(ratingsWritten)}, {albumsWritten} album tag{Plural(albumsWritten)}, {facesWritten} face region{Plural(facesWritten)}.";
+                ? Strings.Format(nameof(Strings.PicasaNothingWrittenFormat), Count(missingImages, nameof(Strings.PicasaMissingImagesOne), nameof(Strings.PicasaMissingImagesManyFormat)))
+                : Strings.Format(
+                    nameof(Strings.PicasaImportedFormat),
+                    Count(sidecarsWritten, nameof(Strings.PicasaImagesOne), nameof(Strings.PicasaImagesManyFormat)),
+                    Count(ratingsWritten, nameof(Strings.PicasaRatingsOne), nameof(Strings.PicasaRatingsManyFormat)),
+                    Count(albumsWritten, nameof(Strings.PicasaAlbumTagsOne), nameof(Strings.PicasaAlbumTagsManyFormat)),
+                    Count(facesWritten, nameof(Strings.PicasaFaceRegionsOne), nameof(Strings.PicasaFaceRegionsManyFormat)));
 
             return new PicasaImportSummary(
                 Success: sidecarsWritten > 0,
@@ -244,7 +250,7 @@ public sealed class PicasaImportService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.Xml.XmlException or InvalidDataException or InvalidOperationException or ArgumentException or NotSupportedException)
         {
             Log.LogWarning(ex, "Could not import Picasa metadata from {Folder}", folder);
-            return Failure(folder, iniPath, contactsXmlPath, "Picasa metadata could not be imported.");
+            return Failure(folder, iniPath, contactsXmlPath, Strings.PicasaImportFailed);
         }
     }
 
@@ -729,13 +735,14 @@ public sealed class PicasaImportService
     private static string DescribeImageMetadata(int? rating, int albumCount, int faceCount)
     {
         var parts = new List<string>();
-        if (rating is not null) parts.Add("rating");
-        if (albumCount > 0) parts.Add($"{albumCount} album tag{Plural(albumCount)}");
-        if (faceCount > 0) parts.Add($"{faceCount} face region{Plural(faceCount)}");
-        return parts.Count == 0 ? "no metadata" : string.Join(", ", parts);
+        if (rating is not null) parts.Add(Strings.PicasaRatingPart);
+        if (albumCount > 0) parts.Add(Count(albumCount, nameof(Strings.PicasaAlbumTagsOne), nameof(Strings.PicasaAlbumTagsManyFormat)));
+        if (faceCount > 0) parts.Add(Count(faceCount, nameof(Strings.PicasaFaceRegionsOne), nameof(Strings.PicasaFaceRegionsManyFormat)));
+        return parts.Count == 0 ? Strings.PicasaNoMetadataPart : string.Join(", ", parts);
     }
 
-    private static string Plural(int count) => count == 1 ? "" : "s";
+    private static string Count(int count, string oneKey, string manyKey)
+        => count == 1 ? Strings.Get(oneKey) : Strings.Format(manyKey, count);
 
     internal sealed record PicasaIniEntry(string FileName, IReadOnlyDictionary<string, string> Values);
 

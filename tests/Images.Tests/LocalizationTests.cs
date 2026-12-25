@@ -193,6 +193,38 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public void PseudoLocale_LocalizesUpdateCheckBatchOperationsAndServiceMessages()
+    {
+        var previousCulture = Strings.Culture;
+        try
+        {
+            Strings.Culture = CultureInfo.GetCultureInfo("qps-ploc");
+            var resize = new BatchOperationStep(
+                BatchOperationKinds.Resize,
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["maxWidth"] = "8", ["maxHeight"] = "8" });
+            var export = new BatchOperationStep(
+                BatchOperationKinds.ExportCopy,
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["extension"] = ".jpg", ["quality"] = "80", ["max-bytes"] = "1000000" });
+
+            Assert.All(
+                new[]
+                {
+                    UpdateCheckController.LatestVersionMessage,
+                    BatchProcessorService.DescribeOperation(resize),
+                    BatchProcessorService.DescribeOperation(export),
+                    ImageFileTransferResult.SourceMissing(ImageFileTransferMode.Copy, "a.jpg").Message,
+                    Strings.RenamePartialState,
+                    Strings.Format(nameof(Strings.ArchivePageTooLargeFormat), "page.png"),
+                },
+                AssertPseudo);
+        }
+        finally
+        {
+            Strings.Culture = previousCulture;
+        }
+    }
+
+    [Fact]
     public void PseudoLocale_LocalizesCodecSummariesAndToastToneReadsEnglish()
     {
         var previousCulture = Strings.Culture;

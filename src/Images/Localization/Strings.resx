@@ -4542,6 +4542,279 @@ Details written to:
   <data name="PluginRunRefusedFormat" xml:space="preserve">
     <value>Not saved: {0}. A plugin can only leave pictures, sidecars and text files, up to {1} files and {2} MB in all.</value>
   </data>
+  <data name="UpdateCheckLatestVersion" xml:space="preserve">
+    <value>You're on the latest version</value>
+  </data>
+  <data name="UpdateCheckAlreadyRunning" xml:space="preserve">
+    <value>Update check already in progress</value>
+  </data>
+  <data name="UpdateCheckChecking" xml:space="preserve">
+    <value>Checking GitHub Releases...</value>
+  </data>
+  <data name="UpdateCheckCheckingInBackground" xml:space="preserve">
+    <value>Checking GitHub Releases in the background...</value>
+  </data>
+  <data name="UpdateCheckFailedFormat" xml:space="preserve">
+    <value>Update check failed: {0}</value>
+  </data>
+  <data name="UpdateCheckNewVersionFormat" xml:space="preserve">
+    <value>New version {0} available</value>
+  </data>
+  <data name="UpdateCheckUnknownError" xml:space="preserve">
+    <value>Unknown error</value>
+  </data>
+  <data name="UpdateCheckUnavailableTitle" xml:space="preserve">
+    <value>Update check unavailable</value>
+  </data>
+  <data name="UpdateCheckFailedTitle" xml:space="preserve">
+    <value>Update check failed</value>
+  </data>
+  <data name="UpdateCheckUnavailableDetail" xml:space="preserve">
+    <value>Images could not reach GitHub Releases. Check your connection and try again. No image files were uploaded.</value>
+  </data>
+  <data name="UpdateCheckFailedDetailFormat" xml:space="preserve">
+    <value>GitHub Releases returned: {0}. Try again later.</value>
+  </data>
+  <data name="TransferSourceMissing" xml:space="preserve">
+    <value>Source file no longer exists.</value>
+  </data>
+  <data name="TransferDestinationMissing" xml:space="preserve">
+    <value>Destination folder no longer exists.</value>
+  </data>
+  <data name="TransferUnsupportedSource" xml:space="preserve">
+    <value>File type is not supported by Images.</value>
+  </data>
+  <data name="TransferAlreadyInFolder" xml:space="preserve">
+    <value>Image is already in that folder.</value>
+  </data>
+  <data name="TransferDestinationHasNoFolder" xml:space="preserve">
+    <value>Transfer destination has no folder.</value>
+  </data>
+  <data name="TransferNoFreeName" xml:space="preserve">
+    <value>Could not find an available destination filename.</value>
+  </data>
+  <data name="TransferSidecarHasNoFolder" xml:space="preserve">
+    <value>Sidecar destination has no folder.</value>
+  </data>
+  <data name="PicasaChooseFolder" xml:space="preserve">
+    <value>Choose a Picasa folder before importing.</value>
+  </data>
+  <data name="PicasaFolderInvalid" xml:space="preserve">
+    <value>Picasa folder path is not valid.</value>
+  </data>
+  <data name="PicasaFolderMissing" xml:space="preserve">
+    <value>Picasa folder does not exist.</value>
+  </data>
+  <data name="PicasaNoIni" xml:space="preserve">
+    <value>No .picasa.ini file was found in this folder.</value>
+  </data>
+  <data name="PicasaImageOutsideFolder" xml:space="preserve">
+    <value>Image file referenced by .picasa.ini was outside the selected folder.</value>
+  </data>
+  <data name="PicasaImageMissing" xml:space="preserve">
+    <value>Image file referenced by .picasa.ini was not found.</value>
+  </data>
+  <data name="PicasaNothingToImport" xml:space="preserve">
+    <value>No importable Picasa metadata was found for this image.</value>
+  </data>
+  <data name="PicasaImportFailed" xml:space="preserve">
+    <value>Picasa metadata could not be imported.</value>
+  </data>
+  <data name="PicasaWroteSidecarFormat" xml:space="preserve">
+    <value>Wrote Picasa metadata sidecar with {0}.</value>
+  </data>
+  <data name="PicasaSidecarWriteFailedFormat" xml:space="preserve">
+    <value>Could not write metadata sidecar: {0}</value>
+  </data>
+  <data name="PicasaNothingWrittenFormat" xml:space="preserve">
+    <value>No Picasa metadata sidecars were written. {0}.</value>
+  </data>
+  <data name="PicasaImportedFormat" xml:space="preserve">
+    <value>Imported Picasa metadata for {0}: {1}, {2}, {3}.</value>
+  </data>
+  <data name="PicasaMissingImagesOne" xml:space="preserve">
+    <value>1 missing image</value>
+  </data>
+  <data name="PicasaMissingImagesManyFormat" xml:space="preserve">
+    <value>{0} missing images</value>
+  </data>
+  <data name="PicasaImagesOne" xml:space="preserve">
+    <value>1 image</value>
+  </data>
+  <data name="PicasaImagesManyFormat" xml:space="preserve">
+    <value>{0} images</value>
+  </data>
+  <data name="PicasaRatingsOne" xml:space="preserve">
+    <value>1 rating</value>
+  </data>
+  <data name="PicasaRatingsManyFormat" xml:space="preserve">
+    <value>{0} ratings</value>
+  </data>
+  <data name="PicasaAlbumTagsOne" xml:space="preserve">
+    <value>1 album tag</value>
+  </data>
+  <data name="PicasaAlbumTagsManyFormat" xml:space="preserve">
+    <value>{0} album tags</value>
+  </data>
+  <data name="PicasaFaceRegionsOne" xml:space="preserve">
+    <value>1 face region</value>
+  </data>
+  <data name="PicasaFaceRegionsManyFormat" xml:space="preserve">
+    <value>{0} face regions</value>
+  </data>
+  <data name="PicasaRatingPart" xml:space="preserve">
+    <value>rating</value>
+  </data>
+  <data name="PicasaNoMetadataPart" xml:space="preserve">
+    <value>no metadata</value>
+  </data>
+  <data name="RenameRecordRenamed" xml:space="preserve">
+    <value>Renamed image</value>
+  </data>
+  <data name="RenameRecordReverted" xml:space="preserve">
+    <value>Reverted rename</value>
+  </data>
+  <data name="RenamePartialState" xml:space="preserve">
+    <value>Rename left files in a partial state. Open Recovery Center before making further changes.</value>
+  </data>
+  <data name="RenameRolledBack" xml:space="preserve">
+    <value>The rename could not be completed. Every image and XMP move was put back.</value>
+  </data>
+  <data name="RenameRollbackIncomplete" xml:space="preserve">
+    <value>One or more image or XMP moves could not be put back. Check the recorded paths by hand.</value>
+  </data>
+  <data name="RecoveryCenterExpiresFormat" xml:space="preserve">
+    <value>Expires {0}</value>
+  </data>
+  <data name="RecoveryCenterOriginalFolderMissing" xml:space="preserve">
+    <value>Original destination folder is not available.</value>
+  </data>
+  <data name="RecoveryCenterFileFolderMissing" xml:space="preserve">
+    <value>The file's folder is not available.</value>
+  </data>
+  <data name="RecoveryCenterCopyFirstFailed" xml:space="preserve">
+    <value>The current file couldn't be copied first, so nothing was changed.</value>
+  </data>
+  <data name="RecoveryCenterTargetMissing" xml:space="preserve">
+    <value>Restore target path is not available.</value>
+  </data>
+  <data name="RecoveryCenterTargetDevicePath" xml:space="preserve">
+    <value>Restore target uses a device-namespace path.</value>
+  </data>
+  <data name="RecoveryCenterTargetNotQualified" xml:space="preserve">
+    <value>Restore target path is not fully qualified.</value>
+  </data>
+  <data name="RecoveryCenterTargetFolderMissing" xml:space="preserve">
+    <value>Restore target folder is not available.</value>
+  </data>
+  <data name="ArchiveNotSupported" xml:space="preserve">
+    <value>This file is not a supported archive book.</value>
+  </data>
+  <data name="ArchiveReadFailedFormat" xml:space="preserve">
+    <value>Could not read archive '{0}': {1}</value>
+  </data>
+  <data name="ArchivePageEncryptedFormat" xml:space="preserve">
+    <value>Archive page '{0}' is encrypted. A password is required to preview this archive.</value>
+  </data>
+  <data name="ArchivePageTooLargeFormat" xml:space="preserve">
+    <value>Archive page '{0}' is too large to preview safely.</value>
+  </data>
+  <data name="ArchivePageCorruptFormat" xml:space="preserve">
+    <value>Archive page '{0}' failed CRC validation.</value>
+  </data>
+  <data name="WallpaperFolderFailed" xml:space="preserve">
+    <value>Could not create a stable wallpaper folder.</value>
+  </data>
+  <data name="WallpaperKeyFailed" xml:space="preserve">
+    <value>Could not open the Windows wallpaper settings key.</value>
+  </data>
+  <data name="WallpaperNoFolder" xml:space="preserve">
+    <value>Wallpaper destination has no folder.</value>
+  </data>
+  <data name="ShareImageFileNotFound" xml:space="preserve">
+    <value>Image file not found.</value>
+  </data>
+  <data name="EmailLocationNotRemoved" xml:space="preserve">
+    <value>The location can't be taken out of this file type.</value>
+  </data>
+  <data name="EmailDraftFolderFailed" xml:space="preserve">
+    <value>Could not create an email draft folder.</value>
+  </data>
+  <data name="EmailSubjectFormat" xml:space="preserve">
+    <value>Image: {0}</value>
+  </data>
+  <data name="EmailBody" xml:space="preserve">
+    <value>Attached from Images.</value>
+  </data>
+  <data name="BatchOpResize" xml:space="preserve">
+    <value>Resize</value>
+  </data>
+  <data name="BatchOpMaxWidth" xml:space="preserve">
+    <value>Max width</value>
+  </data>
+  <data name="BatchOpMaxHeight" xml:space="preserve">
+    <value>Max height</value>
+  </data>
+  <data name="BatchOpRotate" xml:space="preserve">
+    <value>Rotate</value>
+  </data>
+  <data name="BatchOpDegrees" xml:space="preserve">
+    <value>Degrees</value>
+  </data>
+  <data name="BatchOpFlipHorizontal" xml:space="preserve">
+    <value>Flip horizontal</value>
+  </data>
+  <data name="BatchOpFlipVertical" xml:space="preserve">
+    <value>Flip vertical</value>
+  </data>
+  <data name="BatchOpStripMetadata" xml:space="preserve">
+    <value>Strip metadata</value>
+  </data>
+  <data name="BatchOpCategories" xml:space="preserve">
+    <value>Categories</value>
+  </data>
+  <data name="BatchOpRenamePattern" xml:space="preserve">
+    <value>Rename pattern</value>
+  </data>
+  <data name="BatchOpPattern" xml:space="preserve">
+    <value>Pattern</value>
+  </data>
+  <data name="BatchOpExportCopy" xml:space="preserve">
+    <value>Export copy</value>
+  </data>
+  <data name="BatchOpExtension" xml:space="preserve">
+    <value>Extension</value>
+  </data>
+  <data name="BatchOpQuality" xml:space="preserve">
+    <value>Quality</value>
+  </data>
+  <data name="BatchOpResizeSummaryFormat" xml:space="preserve">
+    <value>Resize max {0} x {1}</value>
+  </data>
+  <data name="BatchOpRotateSummaryFormat" xml:space="preserve">
+    <value>Rotate {0} degrees</value>
+  </data>
+  <data name="BatchOpStripSummaryFormat" xml:space="preserve">
+    <value>Strip {0} metadata</value>
+  </data>
+  <data name="BatchOpRenameSummaryFormat" xml:space="preserve">
+    <value>Rename pattern {0}</value>
+  </data>
+  <data name="BatchOpExportSummaryFormat" xml:space="preserve">
+    <value>Export {0} q{1}</value>
+  </data>
+  <data name="BatchOpExportUnderSummaryFormat" xml:space="preserve">
+    <value>Export {0} q{1} under {2}</value>
+  </data>
+  <data name="BatchOpScriptSummaryFormat" xml:space="preserve">
+    <value>Run script {0}</value>
+  </data>
+  <data name="BatchOperationCountOne" xml:space="preserve">
+    <value>1 operation</value>
+  </data>
+  <data name="BatchOperationCountManyFormat" xml:space="preserve">
+    <value>{0} operations</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

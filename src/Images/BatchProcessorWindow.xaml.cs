@@ -19,14 +19,14 @@ public partial class BatchProcessorWindow : Window
     private readonly ObservableCollection<string> _resultRows = [];
     private readonly IReadOnlyList<BatchOperationOption> _operationOptions =
     [
-        new(BatchOperationKinds.Resize, "Resize", "Max width", "2400", "Max height", "2400"),
-        new(BatchOperationKinds.Rotate, "Rotate", "Degrees", "90", null, null),
-        new(BatchOperationKinds.FlipHorizontal, "Flip horizontal", null, null, null, null),
-        new(BatchOperationKinds.FlipVertical, "Flip vertical", null, null, null, null),
-        new(BatchOperationKinds.StripMetadata, "Strip metadata", "Categories", "all", null, null),
-        new(BatchOperationKinds.RenamePattern, "Rename pattern", "Pattern", "{name}-{index}", null, null),
+        new(BatchOperationKinds.Resize, Strings.BatchOpResize, Strings.BatchOpMaxWidth, "2400", Strings.BatchOpMaxHeight, "2400"),
+        new(BatchOperationKinds.Rotate, Strings.BatchOpRotate, Strings.BatchOpDegrees, "90", null, null),
+        new(BatchOperationKinds.FlipHorizontal, Strings.BatchOpFlipHorizontal, null, null, null, null),
+        new(BatchOperationKinds.FlipVertical, Strings.BatchOpFlipVertical, null, null, null, null),
+        new(BatchOperationKinds.StripMetadata, Strings.BatchOpStripMetadata, Strings.BatchOpCategories, "all", null, null),
+        new(BatchOperationKinds.RenamePattern, Strings.BatchOpRenamePattern, Strings.BatchOpPattern, "{name}-{index}", null, null),
         new(BatchOperationKinds.Script, Strings.MacroScript, Strings.MacroScriptLabel, "", null, null),
-        new(BatchOperationKinds.ExportCopy, "Export copy", "Extension", ".jpg", "Quality", "88")
+        new(BatchOperationKinds.ExportCopy, Strings.BatchOpExportCopy, Strings.BatchOpExtension, ".jpg", Strings.BatchOpQuality, "88")
     ];
     private string? _outputFolder;
     private CancellationTokenSource? _batchCts;
@@ -676,14 +676,14 @@ public partial class BatchProcessorWindow : Window
         public BatchOperationStep Step { get; } = step;
         public string Name => Step.Kind switch
         {
-            BatchOperationKinds.Resize => "Resize",
-            BatchOperationKinds.Rotate => "Rotate",
-            BatchOperationKinds.FlipHorizontal => "Flip horizontal",
-            BatchOperationKinds.FlipVertical => "Flip vertical",
-            BatchOperationKinds.StripMetadata => "Strip metadata",
-            BatchOperationKinds.RenamePattern => "Rename pattern",
+            BatchOperationKinds.Resize => Strings.BatchOpResize,
+            BatchOperationKinds.Rotate => Strings.BatchOpRotate,
+            BatchOperationKinds.FlipHorizontal => Strings.BatchOpFlipHorizontal,
+            BatchOperationKinds.FlipVertical => Strings.BatchOpFlipVertical,
+            BatchOperationKinds.StripMetadata => Strings.BatchOpStripMetadata,
+            BatchOperationKinds.RenamePattern => Strings.BatchOpRenamePattern,
             BatchOperationKinds.Script => Strings.MacroScript,
-            BatchOperationKinds.ExportCopy => "Export copy",
+            BatchOperationKinds.ExportCopy => Strings.BatchOpExportCopy,
             _ => Step.Kind
         };
 
