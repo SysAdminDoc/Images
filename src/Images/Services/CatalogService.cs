@@ -58,6 +58,9 @@ public sealed record CatalogRebuildResult(
 
     /// <summary>Online-only files the scan didn't read. One catalogued while it was on this PC keeps its row.</summary>
     public int LeftInCloudCount { get; init; }
+
+    /// <summary>Folders the scan couldn't list. Everything catalogued under one keeps its row.</summary>
+    public int UnreadableFolderCount { get; init; }
 }
 
 public sealed record CatalogRootRecord(
@@ -211,7 +214,8 @@ public sealed class CatalogService
             _ => new CatalogRootScanStats(),
             StringComparer.OrdinalIgnoreCase);
 
-        foreach (var candidate in CollectCandidateFiles(onlineRoots, cancellationToken))
+        var unreadable = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var candidate in CollectCandidateFiles(onlineRoots, unreadable, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var path = candidate.Path;
@@ -253,11 +257,23 @@ public sealed class CatalogService
             {
                 throw;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or MagickException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or MagickException or InvalidDataException or System.Xml.XmlException)
             {
                 failed++;
                 stats.FailedCount++;
                 Log.LogDebug(ex, "Could not catalog asset {Path}", path);
+            }
+        }
+
+        // A folder the walk couldn't list says nothing about the photos in it. Without this they
+        // would be swept below as deleted, along with everything worked out for them.
+        if (unreadable.Count > 0)
+        {
+            Log.LogWarning("The catalog scan could not list {Count} folders; their photos keep their rows", unreadable.Count);
+            foreach (var path in existing.Keys)
+            {
+                if (unreadable.Any(folder => IsPathWithinRoot(path, folder)))
+                    currentPaths.Add(path);
             }
         }
 
@@ -295,7 +311,8 @@ public sealed class CatalogService
             UpdatedCount = updated,
             RemovedCount = removed,
             OfflineRoots = offlineRoots,
-            LeftInCloudCount = leftInCloud
+            LeftInCloudCount = leftInCloud,
+            UnreadableFolderCount = unreadable.Count
         };
     }
 
@@ -2093,6 +2110,7 @@ public sealed class CatalogService
 
     private static IEnumerable<CatalogCandidateFile> CollectCandidateFiles(
         IEnumerable<string> roots,
+        HashSet<string> unreadable,
         CancellationToken cancellationToken)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -2106,10 +2124,14 @@ public sealed class CatalogService
                 continue;
             }
 
+            // The root answered when the scan began and doesn't now, so it dropped out mid-scan.
             if (!Directory.Exists(root))
+            {
+                unreadable.Add(root);
                 continue;
+            }
 
-            foreach (var file in FolderWalker.EnumerateFiles(root))
+            foreach (var file in FolderWalker.EnumerateFiles(root, (folder, _) => unreadable.Add(folder)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (SupportedImageFormats.IsSupported(file) && seen.Add(file))
@@ -2406,7 +2428,9 @@ public sealed class CatalogService
                         : null
                 };
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or System.Xml.XmlException or InvalidOperationException)
+            // InvalidDataException is the bounded reader refusing a sidecar over its size limit. It
+            // isn't an IOException, and letting it out would end the whole scan over one file.
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or System.Xml.XmlException or InvalidOperationException or InvalidDataException)
             {
                 Log.LogDebug(ex, "Could not read catalog sidecar {Path}", sidecarPath);
                 return new SidecarState(sidecarPath, null, null, []);

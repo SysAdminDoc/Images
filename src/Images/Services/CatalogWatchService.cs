@@ -43,7 +43,18 @@ public sealed class CatalogWatchService : IDisposable
 
         _started = true;
         CatalogService.RootRegistryChanged += CatalogRootRegistryChanged;
-        await RefreshNowAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await RefreshNowAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // One scan that fails must not leave the library unwatched for the whole session.
+            Log.LogWarning(ex, "The first catalog scan failed; folder watching starts anyway");
+            if (!_shutdown.IsCancellationRequested && _catalog.IsAvailable)
+                ConfigureWatchers(_catalog.GetRoots());
+        }
+
         _monitorTask = BackgroundTaskTracker.Queue("catalog-root-monitor", MonitorRootsAsync, _shutdown.Token);
     }
 
@@ -62,10 +73,11 @@ public sealed class CatalogWatchService : IDisposable
             if (!_shutdown.IsCancellationRequested)
                 ConfigureWatchers(_catalog.GetRoots());
             Log.LogInformation(
-                "Catalog refresh completed: {IndexedCount} assets, {OfflineCount} offline roots, {LeftInCloud} online-only files left in the cloud",
+                "Catalog refresh completed: {IndexedCount} assets, {OfflineCount} offline roots, {LeftInCloud} online-only files left in the cloud, {Unreadable} folders that couldn't be listed",
                 result.IndexedCount,
                 result.OfflineRoots.Count,
-                result.LeftInCloudCount);
+                result.LeftInCloudCount,
+                result.UnreadableFolderCount);
             return result;
         }
         finally
@@ -78,7 +90,18 @@ public sealed class CatalogWatchService : IDisposable
     {
         using var timer = new PeriodicTimer(_rootPollInterval);
         while (await timer.WaitForNextTickAsync(_shutdown.Token).ConfigureAwait(false))
-            await RefreshNowAsync(_shutdown.Token).ConfigureAwait(false);
+        {
+            try
+            {
+                await RefreshNowAsync(_shutdown.Token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // The next tick tries again. Ending the loop here would stop the library from
+                // updating until the app restarts, with only a log line to show for it.
+                Log.LogWarning(ex, "A catalog refresh failed; the next tick tries again");
+            }
+        }
     }
 
     private void ConfigureWatchers(IReadOnlyList<CatalogRootRecord> roots)

@@ -274,6 +274,45 @@ public sealed class CatalogServiceTests
     }
 
     [Fact]
+    public void Rebuild_WhenAFolderCannotBeListed_KeepsItsRowsUntilItIsReallyGone()
+    {
+        using var temp = TestDirectory.Create();
+        WriteImage(temp.Path, "open.png", 8, 8);
+        var closed = Directory.CreateDirectory(Path.Combine(temp.Path, "closed"));
+        var hidden = WriteImage(closed.FullName, "hidden.png", 8, 8);
+        var service = new CatalogService(Path.Combine(temp.Path, "catalog.db"));
+        service.Rebuild([temp.Path]);
+
+        var deny = new System.Security.AccessControl.FileSystemAccessRule(
+            System.Security.Principal.WindowsIdentity.GetCurrent().User!,
+            System.Security.AccessControl.FileSystemRights.ListDirectory,
+            System.Security.AccessControl.AccessControlType.Deny);
+        var security = closed.GetAccessControl();
+        security.AddAccessRule(deny);
+        closed.SetAccessControl(security);
+        CatalogRebuildResult result;
+        try
+        {
+            result = service.Rebuild([temp.Path]);
+        }
+        finally
+        {
+            security.RemoveAccessRule(deny);
+            closed.SetAccessControl(security);
+        }
+
+        Assert.Equal(1, result.UnreadableFolderCount);
+        Assert.Equal(0, result.RemovedCount);
+        Assert.NotNull(service.GetByPath(hidden));
+
+        closed.Delete(recursive: true);
+        var after = service.Rebuild([temp.Path]);
+
+        Assert.Equal(0, after.UnreadableFolderCount);
+        Assert.Null(service.GetByPath(hidden));
+    }
+
+    [Fact]
     public void RegisterAndRemoveRoot_PersistsLifecycleAndDeletesOnlyOwnedAssets()
     {
         using var temp = TestDirectory.Create();

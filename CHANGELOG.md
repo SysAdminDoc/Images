@@ -4,6 +4,8 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- One oversized XMP sidecar no longer stops the library from updating. A sidecar over 16 MB used to end every scan without a message, and new photos stopped appearing until the file was removed.
+- A folder that can't be read for a moment, such as a dropped network share or one that answers access denied, keeps its place in the library. Its photos used to be treated as deleted and everything worked out for them was thrown away.
 - Paste no longer closes Images when another program is holding the clipboard, which happens with remote desktop sessions and clipboard managers. It says the clipboard is busy and you can paste again.
 - Building the search index while a library drive is unplugged no longer removes that folder from the library. The folder and everything known about its photos used to be dropped, and didn't come back when the drive did.
 - Rebuilding the search index reads only the photos that changed since last time. A photo the model can't read keeps the entry it had and is counted as failed, and canceling keeps the work already done. Every rebuild used to start from nothing.
