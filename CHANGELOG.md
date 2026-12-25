@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Export slideshow as a player (Workflow tools menu and the command palette) saves the pictures you're looking at as one .exe that plays them full screen on any Windows 10 or 11 PC, with your timing and start-over choice. Nothing gets installed, the player never goes online, and location and camera details stay out of the pictures.
 - A reference board group can be resized without dragging its corner grip: pick the group, press Resize, then click where its bottom-right corner should go.
 - Tool window dividers can be moved without dragging: right-click one for Move divider left and Move divider right, or focus it and use the arrow keys.
 - Zoom tiles of a very large TIFF or other picture that needs no tone mapping are reused when it's opened again. Before, an 8-bit TIFF's tiles were rebuilt on every open.

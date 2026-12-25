@@ -30,6 +30,26 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- V30-34: the slideshow player (.NET Framework 4.8, so it runs on any Windows 10 or 11 PC with
+         nothing to install) is built first and embedded below. Exporting a slideshow copies it and
+         appends the pictures, so dev, test and published builds all carry it. -->
+    <ProjectReference Include="..\Images.SlideshowPlayer\Images.SlideshowPlayer.csproj"
+                      ReferenceOutputAssembly="false"
+                      SkipGetTargetFrameworkProperties="true"
+                      GlobalPropertiesToRemove="TargetFramework;RuntimeIdentifier;SelfContained;PublishReadyToRun"
+                      OutputItemType="SlideshowPlayerBuild"
+                      Private="false" />
+  </ItemGroup>
+
+  <Target Name="EmbedSlideshowPlayer" AfterTargets="ResolveProjectReferences">
+    <ItemGroup>
+      <_SlideshowPlayerExe Include="@(SlideshowPlayerBuild)" Condition="'%(Extension)' == '.exe'" />
+      <EmbeddedResource Include="@(_SlideshowPlayerExe)" LogicalName="Images.SlideshowPlayer.exe" WithCulture="false" Type="Non-Resx" />
+    </ItemGroup>
+    <Error Condition="'@(_SlideshowPlayerExe)' == ''" Text="Images.SlideshowPlayer was not built, so the slideshow export has no player to embed." />
+  </Target>
+
+  <ItemGroup>
     <!-- The manuals in doc are 23 MB; COPYING is the AGPL text and has to ship with the binaries. -->
     <None Include="Codecs\Ghostscript\**\*" Exclude="Codecs\Ghostscript\doc\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="Codecs\Ghostscript\doc\COPYING" Condition="Exists('Codecs\Ghostscript\doc\COPYING')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

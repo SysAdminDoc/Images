@@ -360,6 +360,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OpenMacroActionsCommand = new RelayCommand(OpenMacroActions);
         OpenBatchProcessorCommand = new RelayCommand(OpenBatchProcessor);
         OpenContactSheetCommand = new RelayCommand(OpenContactSheet, () => CanOpenContactSheet);
+        ExportSlideshowPlayerCommand = new RelayCommand(OpenSlideshowExport, () => CanOpenContactSheet);
         OpenEditStackCommand = new RelayCommand(OpenEditStack, () => HasImage);
         OpenRecentFolderCommand = new RelayCommand(p => OpenRecentFolder(p as string), p => p is string);
         OpenRecentArchiveCommand = new AsyncRelayCommand(
@@ -1614,6 +1615,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             PaletteCommand(CommandIds.MacroActions, OpenMacroActionsCommand, priority: 80, category: advancedTools, searchText: "advanced tool automation json actions"),
             PaletteCommand(CommandIds.BatchProcessor, OpenBatchProcessorCommand, priority: 80, category: advancedTools, searchText: "advanced tool bulk export convert resize pipeline multiple files"),
             new() { Name = Strings.CommandPalette_ContactSheet, Category = advancedTools, Priority = 80, SearchText = "thumbnail grid index print proof overview", Command = OpenContactSheetCommand },
+            new() { Name = Strings.CommandPalette_ExportSlideshowPlayer, Category = advancedTools, Priority = 81, SearchText = "slideshow player exe standalone send share presentation package", Command = ExportSlideshowPlayerCommand },
             PaletteCommand(CommandIds.EditStack, OpenEditStackCommand, priority: 80, category: advancedTools, searchText: "advanced tool history non destructive xmp"),
 
             // Compare
@@ -4983,6 +4985,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand OpenMacroActionsCommand { get; }
     public ICommand OpenBatchProcessorCommand { get; }
     public ICommand OpenContactSheetCommand { get; }
+    public ICommand ExportSlideshowPlayerCommand { get; }
 
     public bool CanOpenContactSheet => HasImage && !IsPeekMode;
     public ICommand OpenEditStackCommand { get; }
@@ -9213,9 +9216,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void OpenContactSheet()
     {
-        // The gallery may show only some of the open photos. What people see is what goes on the sheet.
-        var shown = IsGalleryOpen && HasGalleryFilter ? GalleryItems.Select(item => item.Path) : _nav.Files;
-        var photos = shown.Where(path => !SupportedImageFormats.IsArchive(path)).ToArray();
+        var photos = PhotosShown();
         if (photos.Length == 0)
         {
             Toast(Strings.MainToastContactSheetNoPhotos);
@@ -9223,6 +9224,29 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         _showContactSheet(photos);
+    }
+
+    // The gallery may show only some of the open photos. What people see is what goes on a sheet or in a player.
+    private string[] PhotosShown()
+    {
+        var shown = IsGalleryOpen && HasGalleryFilter ? GalleryItems.Select(item => item.Path) : _nav.Files;
+        return shown.Where(path => !SupportedImageFormats.IsArchive(path)).ToArray();
+    }
+
+    // V30-34: the player keeps the slideshow's pace and its start-over choice.
+    private void OpenSlideshowExport()
+    {
+        var photos = PhotosShown();
+        if (photos.Length == 0)
+        {
+            Toast(Strings.MainToastSlideshowExportNoPhotos);
+            return;
+        }
+
+        new Images.SlideshowExportWindow(photos, SlideshowIntervalSeconds, SlideshowLoop)
+        {
+            Owner = TryGetApplicationMainWindow()
+        }.Show();
     }
 
     private void ShowContactSheetWindow(IReadOnlyList<string> photos)

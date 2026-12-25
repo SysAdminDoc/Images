@@ -4227,6 +4227,99 @@ Details written to:
   <data name="ReferenceBoardResizeStatus" xml:space="preserve">
     <value>Click where the group's bottom-right corner goes.</value>
   </data>
+  <data name="SlideshowExportWindowTitle" xml:space="preserve">
+    <value>Slideshow player</value>
+  </data>
+  <data name="SlideshowExportHeading" xml:space="preserve">
+    <value>Export slideshow as a player</value>
+  </data>
+  <data name="SlideshowExportSubtitle" xml:space="preserve">
+    <value>Packs these pictures and a small player into one program you can send. It plays them full screen on any Windows 10 or 11 PC. Nothing gets installed and it never goes online.</value>
+  </data>
+  <data name="SlideshowExportSeconds" xml:space="preserve">
+    <value>Seconds per picture</value>
+  </data>
+  <data name="SlideshowExportSize" xml:space="preserve">
+    <value>Picture size</value>
+  </data>
+  <data name="SlideshowExportSizeFullHd" xml:space="preserve">
+    <value>Full HD, 1920 pixels (smallest file)</value>
+  </data>
+  <data name="SlideshowExportSizeQhd" xml:space="preserve">
+    <value>QHD, 2560 pixels</value>
+  </data>
+  <data name="SlideshowExportSize4K" xml:space="preserve">
+    <value>4K, 3840 pixels (largest file)</value>
+  </data>
+  <data name="SlideshowExportLoop" xml:space="preserve">
+    <value>Start over after the last picture</value>
+  </data>
+  <data name="SlideshowExportSummaryFormat" xml:space="preserve">
+    <value>Pictures: {0}. Running time: {1}.</value>
+  </data>
+  <data name="SlideshowExportNote" xml:space="preserve">
+    <value>Windows may warn whoever opens it, since the player isn't signed. They can pick More info, then Run anyway. Location and camera details stay out of the pictures.</value>
+  </data>
+  <data name="SlideshowExportSave" xml:space="preserve">
+    <value>Save player</value>
+  </data>
+  <data name="SlideshowExportShowInFolder" xml:space="preserve">
+    <value>Show in folder</value>
+  </data>
+  <data name="SlideshowExportReady" xml:space="preserve">
+    <value>Pick the timing and size, then save.</value>
+  </data>
+  <data name="SlideshowExportProgressFormat" xml:space="preserve">
+    <value>Packing picture {0} of {1}</value>
+  </data>
+  <data name="SlideshowExportSavedFormat" xml:space="preserve">
+    <value>Saved {0} ({1:0.0} MB) with {2} pictures.</value>
+  </data>
+  <data name="SlideshowExportSavedWithSkipsFormat" xml:space="preserve">
+    <value>Saved {0} ({1:0.0} MB) with {2} pictures. {3} couldn't be read and were left out.</value>
+  </data>
+  <data name="SlideshowExportNothingReadable" xml:space="preserve">
+    <value>None of these pictures could be read, so nothing was saved.</value>
+  </data>
+  <data name="SlideshowExportFailedFormat" xml:space="preserve">
+    <value>Couldn't save the slideshow: {0}</value>
+  </data>
+  <data name="SlideshowExportCanceled" xml:space="preserve">
+    <value>Canceled. Nothing was saved.</value>
+  </data>
+  <data name="SlideshowExportNeedsExe" xml:space="preserve">
+    <value>Save the player as an .exe file.</value>
+  </data>
+  <data name="SlideshowExportWouldReplacePhoto" xml:space="preserve">
+    <value>That name belongs to one of the pictures. Pick another.</value>
+  </data>
+  <data name="SlideshowExportSaveDialogTitle" xml:space="preserve">
+    <value>Save slideshow player</value>
+  </data>
+  <data name="SlideshowExportSaveDialogFilter" xml:space="preserve">
+    <value>Program (*.exe)|*.exe</value>
+  </data>
+  <data name="SlideshowExportDefaultFileName" xml:space="preserve">
+    <value>Slideshow.exe</value>
+  </data>
+  <data name="SlideshowExportPlayerHint" xml:space="preserve">
+    <value>Escape closes the slideshow. Arrow keys or a click move between pictures.</value>
+  </data>
+  <data name="SlideshowExportPlayerUnreadable" xml:space="preserve">
+    <value>This picture couldn't be shown.</value>
+  </data>
+  <data name="SlideshowExportPlayerMissing" xml:space="preserve">
+    <value>The slideshow player isn't part of this build.</value>
+  </data>
+  <data name="SlideshowExportOpenFailedFormat" xml:space="preserve">
+    <value>Couldn't show the file: {0}</value>
+  </data>
+  <data name="MainToastSlideshowExportNoPhotos" xml:space="preserve">
+    <value>There are no pictures to put in a slideshow.</value>
+  </data>
+  <data name="CommandPalette_ExportSlideshowPlayer" xml:space="preserve">
+    <value>Export slideshow as a player</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

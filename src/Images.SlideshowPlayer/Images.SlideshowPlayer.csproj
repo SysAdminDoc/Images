@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The player an exported slideshow runs in. It targets .NET Framework 4.8, which every Windows 10
+       and 11 PC already has, so the person a slideshow is sent to installs nothing. Images embeds this
+       exe and appends the pictures to a copy of it (SlideshowPlayerExportService); the player reads
+       them back from its own file. It references nothing that can reach a network. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Images.SlideshowPlayer</RootNamespace>
+    <AssemblyName>Images.SlideshowPlayer</AssemblyName>
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\Images\Images.csproj')), '&lt;Version&gt;([^&lt;]+)&lt;/Version&gt;').Groups[1].Value)</Version>
+    <FileVersion>$(Version).0</FileVersion>
+    <AssemblyVersion>$(Version).0</AssemblyVersion>
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <Product>Images Slideshow</Product>
+    <Company>SysAdminDoc</Company>
+    <Copyright>Copyright (c) 2026 SysAdminDoc</Copyright>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\Images\Resources\icon.ico</ApplicationIcon>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+  </PropertyGroup>
+
+</Project>
