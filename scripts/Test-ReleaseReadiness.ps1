@@ -258,8 +258,15 @@ Write-Host "Validating pinned .NET SDK..."
 $sdkOutput = Invoke-RepoNativeCommand { dotnet --version }
 $sdkExitCode = $script:LastNativeExitCode
 $sdkVersion = ($sdkOutput | Select-Object -First 1).ToString().Trim()
-if ($sdkExitCode -ne 0 -or $sdkVersion -notmatch '^10\.0\.3\d{2}$') {
-    throw "Pinned .NET SDK feature band 10.0.3xx is required; resolved '$sdkVersion'."
+# The feature band comes from global.json, so bumping the pin never leaves this check behind.
+$pinnedSdk = [string](Read-RepoText "global.json" | ConvertFrom-Json).sdk.version
+if ($pinnedSdk -notmatch '^(\d+)\.(\d+)\.(\d)\d{2}$') {
+    throw "global.json SDK pin '$pinnedSdk' is not a release SDK version."
+}
+$sdkBand = "$($Matches[1]).$($Matches[2]).$($Matches[3])xx"
+$sdkBandPattern = "^$($Matches[1])\.$($Matches[2])\.$($Matches[3])\d{2}$"
+if ($sdkExitCode -ne 0 -or $sdkVersion -notmatch $sdkBandPattern) {
+    throw "Pinned .NET SDK feature band $sdkBand is required; resolved '$sdkVersion'."
 }
 
 Write-Host "Validating NuGet package resolution..."
