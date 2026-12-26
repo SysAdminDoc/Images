@@ -98,8 +98,8 @@ internal static class CodecProbeRunner
         var stdout = await stdoutTask.WaitAsync(TimeSpan.FromSeconds(5));
         var stderr = await stderrTask.WaitAsync(TimeSpan.FromSeconds(5));
         var peakWorkingSet = Math.Max(
-            await workingSetTask.WaitAsync(TimeSpan.FromSeconds(5)),
-            ReadPeakWorkingSet(process));
+            Math.Max(await workingSetTask.WaitAsync(TimeSpan.FromSeconds(5)), ReadPeakWorkingSet(process)),
+            job.PeakProcessMemoryBytes());
         if (timedOut)
         {
             return new CodecProbeExecution(
@@ -265,7 +265,31 @@ internal static class CodecProbeRunner
                 throw new InvalidOperationException($"AssignProcessToJobObject failed with Win32 error {Marshal.GetLastWin32Error()}.");
         }
 
+        // The job's own record of the most memory the probe committed. Unlike sampling the process,
+        // it can't miss a probe that exits before the first sample.
+        public long PeakProcessMemoryBytes()
+        {
+            var information = new JobObjectExtendedLimitInformation();
+            return QueryInformationJobObject(
+                _handle,
+                JobObjectExtendedLimitInformationClass,
+                ref information,
+                (uint)Marshal.SizeOf<JobObjectExtendedLimitInformation>(),
+                IntPtr.Zero)
+                ? (long)information.PeakProcessMemoryUsed
+                : 0;
+        }
+
         public void Dispose() => _handle.Dispose();
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool QueryInformationJobObject(
+            SafeFileHandle job,
+            int informationClass,
+            ref JobObjectExtendedLimitInformation information,
+            uint informationLength,
+            IntPtr returnLength);
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern IntPtr CreateJobObject(IntPtr jobAttributes, string? name);
