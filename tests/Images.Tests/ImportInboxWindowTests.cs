@@ -76,6 +76,9 @@ public sealed class ImportInboxWindowTests
 
                 undoButton.Command.Execute(null);
 
+                // The restore message names a recycled file that went missing or changed, so check it first.
+                var status = Assert.IsType<TextBlock>(window.FindName("StatusText")).Text;
+                Assert.Equal(Images.Localization.Strings.Format(nameof(Images.Localization.Strings.RecoveryCenterBatchRestoredFormat), 2, "s"), status);
                 Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(first));
                 Assert.Equal(new byte[] { 4, 5, 6, 7 }, File.ReadAllBytes(second));
                 Assert.Equal(2, list.Items.Count);
