@@ -1,12 +1,12 @@
 {
-  "version": "0.2.27",
+  "version": "0.2.33",
   "description": "Local-first Windows image viewer with broad codec support and inline rename.",
   "homepage": "https://github.com/SysAdminDoc/Images",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/SysAdminDoc/Images/releases/download/v0.2.27/Images-v0.2.27-win-x64.zip",
-      "hash": "7163161BE10AA29AD7C4B438D4570CD7108429809555408462FE50E283257D3F"
+      "url": "https://github.com/SysAdminDoc/Images/releases/download/v0.2.33/Images-v0.2.33-win-x64.zip",
+      "hash": "3D465A10694279EC067414919F64D99500D8078A0039C043CA2D316DF031BE02"
     }
   },
   "bin": "Images.exe",
