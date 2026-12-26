@@ -1128,8 +1128,10 @@ public sealed class ZoomPanImageTests
             var shown = Assert.IsAssignableFrom<BitmapSource>(control.ShownStill);
             var pixel = new byte[4];
             shown.CopyPixels(new Int32Rect(5, 5, 1, 1), pixel, 4, 0);
-            // Pure blue is past a press's reach, so the gamut warning paints it (magenta with no theme).
-            Assert.Equal((Colors.Magenta.B, Colors.Magenta.G, Colors.Magenta.R), (pixel[0], pixel[1], pixel[2]));
+            // Pure blue is past a press's reach, so the gamut warning paints it: the theme's mauve when
+            // an earlier test left the themed Application running, magenta with no theme.
+            var warning = (control.TryFindResource("MauveBrush") as SolidColorBrush)?.Color ?? Colors.Magenta;
+            Assert.Equal((warning.B, warning.G, warning.R), (pixel[0], pixel[1], pixel[2]));
 
             control.SoftProof = null;
             Assert.Same(blue, control.ShownStill);
