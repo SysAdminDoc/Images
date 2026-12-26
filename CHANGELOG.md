@@ -287,13 +287,13 @@ All notable changes to **Images** are documented here.
 - Updated the image codecs (Magick.NET 15.1.2). This closes three critical flaws in HEIC decoding that a crafted photo could use to run code. Animated WebP files keep their original speed.
 - Updated the bundled Ghostscript to 10.08.1. It fixes seven security flaws in PDF and PostScript handling, including one that let a crafted file run code.
 - Picasa imports write their XMP fields under the same namespace as face review and object tags.
-- The in-app face-review workbench now sends a folder through the existing batched YuNet/SFace inference path, reuses one session per model, and can cancel analysis from the workbench or when the window closes without publishing partial results.
 
 ## v0.2.32 - 2026-09-13
 
 - Replaced the generic picture-frame icon with the Focus Prism identity across the app, installer, and public project assets.
 - Rebuilt the project page around a clear product promise, direct downloads, and genuine captures of the viewer and editing tools.
 - Corrected the theme contract test so High Contrast verifies the operating system's paired highlight colors instead of rejecting a valid system palette because of a rounding boundary.
+- Face review in the app analyzes a folder in batches and loads each model once. You can cancel the analysis from the workbench, and closing the window cancels it too, with no half-finished results saved.
 
 ## v0.2.31 - 2026-07-20
 
