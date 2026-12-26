@@ -47,7 +47,7 @@ public sealed class ReproducibleBuildConfigurationTests
 
         Assert.Contains("dotnet restore $slnPath --locked-mode", readiness, StringComparison.Ordinal);
         Assert.Contains("dotnet --version", readiness, StringComparison.Ordinal);
-        Assert.Contains("^10\\.0\\.3\\d{2}$", readiness, StringComparison.Ordinal);
+        Assert.Contains("Read-RepoText \"global.json\" | ConvertFrom-Json).sdk.version", readiness, StringComparison.Ordinal);
         Assert.Contains("dotnet tool restore --tool-manifest $toolManifestPath", sbom, StringComparison.Ordinal);
         Assert.Contains("dotnet tool run dotnet-CycloneDX", sbom, StringComparison.Ordinal);
         Assert.DoesNotContain("& dotnet-CycloneDX", sbom, StringComparison.Ordinal);
