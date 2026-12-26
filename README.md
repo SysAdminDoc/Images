@@ -1,6 +1,6 @@
 ![Images, a focused Windows image workspace](assets/marketing/hero.png)
 
-[![Version](https://img.shields.io/badge/version-0.2.32-4f8cff?style=flat-square)](https://github.com/SysAdminDoc/Images/releases/latest)
+[![Version](https://img.shields.io/badge/version-0.2.33-4f8cff?style=flat-square)](https://github.com/SysAdminDoc/Images/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-22d3ee?style=flat-square)](#requirements)
 [![.NET](https://img.shields.io/badge/.NET-10.0-a855f7?style=flat-square)](https://dotnet.microsoft.com/)
@@ -23,7 +23,7 @@ Your pictures stay on your computer. There is no account, no telemetry, and no a
 
 Browsing never writes into your photo folders, since thumbnails, the catalog, settings and safety copies live in `%LOCALAPPDATA%\Images` (or a `Data` folder beside the portable exe). Ratings, labels, picks and edit history go in a standard `.xmp` sidecar next to the photo, which Lightroom and digiKam read too. Anything that changes the photo itself, like a caption typed into a JPEG or a stripped location, happens only when you ask and keeps a backup you can restore from Recovery Center.
 
-[**Download the Windows installer**](https://github.com/SysAdminDoc/Images/releases/latest/download/Images-v0.2.32-setup-win-x64.exe) · [Portable ZIP](https://github.com/SysAdminDoc/Images/releases/latest/download/Images-v0.2.32-win-x64.zip) · [All releases](https://github.com/SysAdminDoc/Images/releases)
+[**Download the Windows installer**](https://github.com/SysAdminDoc/Images/releases/latest/download/Images-v0.2.33-setup-win-x64.exe) · [Portable ZIP](https://github.com/SysAdminDoc/Images/releases/latest/download/Images-v0.2.33-win-x64.zip) · [All releases](https://github.com/SysAdminDoc/Images/releases)
 
 ## Why Images
 
@@ -82,7 +82,7 @@ PDF, EPS, PS, and AI previews use the Ghostscript runtime included in official b
 
 ### Installer
 
-[Download `Images-v0.2.32-setup-win-x64.exe`](https://github.com/SysAdminDoc/Images/releases/latest/download/Images-v0.2.32-setup-win-x64.exe), run it, then choose whether to add a desktop icon or an **Open with** entry. It installs under Program Files and removes older Images installations during an upgrade.
+[Download `Images-v0.2.33-setup-win-x64.exe`](https://github.com/SysAdminDoc/Images/releases/latest/download/Images-v0.2.33-setup-win-x64.exe), run it, then choose whether to add a desktop icon or an **Open with** entry. It installs under Program Files and removes older Images installations during an upgrade.
 
 A third box, unticked by default, downloads Windows OCR language data from Windows Update. Leave it off and setup makes no network request. For a silent install that includes it, run the setup with `/VERYSILENT /MERGETASKS="windowsocr"`. If Windows Update can't be reached, setup still finishes and Images works without OCR.
 
@@ -94,7 +94,7 @@ Uninstalling keeps your data in `%LOCALAPPDATA%\Images`, since it can hold quara
 
 ### Portable
 
-[Download `Images-v0.2.32-win-x64.zip`](https://github.com/SysAdminDoc/Images/releases/latest/download/Images-v0.2.32-win-x64.zip), extract it anywhere, and run `Images.exe`. The portable build does not register file associations or write an installer record. To get the Explorer thumbnails anyway, run `regsvr32 Images.ThumbnailProvider.dll` in that folder (it registers for your account only, no administrator needed), and `regsvr32 /u Images.ThumbnailProvider.dll` to take them back.
+[Download `Images-v0.2.33-win-x64.zip`](https://github.com/SysAdminDoc/Images/releases/latest/download/Images-v0.2.33-win-x64.zip), extract it anywhere, and run `Images.exe`. The portable build does not register file associations or write an installer record. To get the Explorer thumbnails anyway, run `regsvr32 Images.ThumbnailProvider.dll` in that folder (it registers for your account only, no administrator needed), and `regsvr32 /u Images.ThumbnailProvider.dll` to take them back.
 
 The ZIP keeps its settings, library and caches in a `Data` folder beside `Images.exe`, so the whole folder can go on a USB drive. The `portable.txt` file next to the exe is what does that. Delete it and the data goes to `%LOCALAPPDATA%\Images`, the same place the installer uses. A copy that already kept its data there (an older ZIP, or the installed app) carries on there, and About shows which folder is in use. To start fresh beside the exe instead, make an empty `Data` folder next to it. Temporary files still go to Windows' temp folders.
 

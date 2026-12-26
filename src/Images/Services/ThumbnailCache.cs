@@ -924,8 +924,8 @@ public sealed class ThumbnailCache
 
     private static string ComputeKey(string sourcePath, long mtimeTicks, long sizeBytes, string editToken)
     {
-        // Up to 0.2.32 a turned photo was cached the way it's stored, and up to 0.2.33 transparency
-        // was stored lossy, so older entries don't count. A picture without edits keeps the key it had.
+        // Up to 0.2.32 a turned photo was cached the way it's stored and transparency was stored
+        // lossy, so older entries don't count. A picture without edits keeps the key it had.
         // An EXR, Radiance HDR or PFM thumbnail is tone mapped, so it belongs to the mapping that made it.
         var extension = Path.GetExtension(sourcePath);
         var raw = sourcePath.ToLowerInvariant() + "|" + mtimeTicks + "|" + sizeBytes + "|upright|exact-alpha"
