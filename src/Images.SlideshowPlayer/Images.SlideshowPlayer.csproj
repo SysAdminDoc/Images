@@ -8,6 +8,9 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>
     <PlatformTarget>AnyCPU</PlatformTarget>
+    <!-- The lock file carries a win-x64 target from the app's publish restore, so a plain solution
+         restore needs the same list or locked mode fails with NU1004. The build stays AnyCPU. -->
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <Prefer32Bit>false</Prefer32Bit>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>

@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## v0.2.33 - 2026-12-25
 
+- A locked restore of the solution no longer fails after a release publish. The slideshow player now lists the same win-x64 runtime its lock file records.
 - The release check takes the .NET SDK feature band from global.json, so it no longer rejects the pinned 10.0.405 SDK.
 - Screen readers read the Smart Collections rule choices and Duplicate Cleanup's keep choices by their names. They used to hear the internal record text, like "SmartRuleChoice { Value = 5, Label = Five stars }".
 - After recycling files in Import Inbox or Duplicate Cleanup, or after a Macro actions or Batch processor run, the finished message no longer flips back to a progress count like "2 of 2" a moment later. In Import Inbox that late count also took the Undo button away.
