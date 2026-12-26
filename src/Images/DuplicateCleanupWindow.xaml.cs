@@ -340,7 +340,7 @@ public partial class DuplicateCleanupWindow : Window
         _scanCancellation?.Dispose();
         _scanCancellation = new CancellationTokenSource();
         var token = _scanCancellation.Token;
-        var progress = new Progress<int>(done => SetStatus(
+        var progress = new UiProgress<int>(done => SetStatus(
             Strings.Format(nameof(Strings.RecycleProgressFormat), done, removals.Count), CleanupStatus.Busy));
         SetBusy(true);
         _recycling = true;
@@ -362,6 +362,7 @@ public partial class DuplicateCleanupWindow : Window
         }
         finally
         {
+            progress.Finish();
             _recycling = false;
             SetBusy(false);
         }

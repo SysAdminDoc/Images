@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- After recycling files in Import Inbox or Duplicate Cleanup, or after a Macro actions or Batch processor run, the finished message no longer flips back to a progress count like "2 of 2" a moment later. In Import Inbox that late count also took the Undo button away.
 - The Open image and Paste buttons on the empty window now show their full tooltip, like "Open image (Ctrl+O)", where they used to show only the shortcut. Recognized text boxes on a photo say "OCR text:" or "Select and copy:" before the words.
 - Screen readers now hear the labels on the viewer's chips and status areas, like the folder position, Color managed and Slideshow, along with the side panel's tool groups and the empty-state headings in several windows. Those labels were always set but never reached Narrator or other UI Automation tools.
 - Printing one wide photo now starts the print dialog on a landscape page. Tall and square photos still start on portrait, and you can switch either one in the dialog.

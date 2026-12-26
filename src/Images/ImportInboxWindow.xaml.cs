@@ -360,7 +360,7 @@ public partial class ImportInboxWindow : Window
 
         var batchId = Guid.NewGuid().ToString("N");
         var paths = selected.Select(row => row.Path).ToArray();
-        var progress = new Progress<int>(done => SetStatus(
+        var progress = new UiProgress<int>(done => SetStatus(
             Strings.Format(nameof(Strings.RecycleProgressFormat), done, paths.Length), ImportInboxStatus.Busy));
         SetBusy(true);
         SetStatus(Strings.Format(nameof(Strings.RecycleProgressFormat), 0, paths.Length), ImportInboxStatus.Busy);
@@ -371,6 +371,7 @@ public partial class ImportInboxWindow : Window
         }
         finally
         {
+            progress.Finish();
             SetBusy(false);
         }
 

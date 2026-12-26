@@ -174,11 +174,11 @@ public partial class BatchProcessorWindow : Window
         SetStatus(Strings.Format("BatchRunningFormat", sources.Count, Plural(sources.Count)), BatchProcessorStatus.Busy);
         _batchCts = new CancellationTokenSource();
 
+        var progress = new UiProgress<BatchProgressUpdate>(update =>
+            SetStatus(Strings.Format("BatchProgressFormat", update.CompletedCount, update.TotalCount, update.FileName), BatchProcessorStatus.Busy));
         try
         {
             var token = _batchCts.Token;
-            var progress = new Progress<BatchProgressUpdate>(update =>
-                SetStatus(Strings.Format("BatchProgressFormat", update.CompletedCount, update.TotalCount, update.FileName), BatchProcessorStatus.Busy));
             var result = await _batch.RunAsync(sources, preset, _outputFolder, dryRun, progress: progress, cancellationToken: token);
             foreach (var row in BuildResultRows(result.Items))
                 _resultRows.Add(row);
@@ -206,6 +206,7 @@ public partial class BatchProcessorWindow : Window
         }
         finally
         {
+            progress.Finish();
             _batchCts?.Dispose();
             _batchCts = null;
             SetBusy(false);
@@ -228,11 +229,11 @@ public partial class BatchProcessorWindow : Window
         SetBusy(true);
         _resultRows.Clear();
         _batchCts = new CancellationTokenSource();
+        var progress = new UiProgress<(int Done, int Total, string Name)>(update =>
+            SetStatus(Strings.Format("BatchProgressFormat", update.Done, update.Total, update.Name), BatchProcessorStatus.Busy));
         try
         {
             var token = _batchCts.Token;
-            var progress = new Progress<(int Done, int Total, string Name)>(update =>
-                SetStatus(Strings.Format("BatchProgressFormat", update.Done, update.Total, update.Name), BatchProcessorStatus.Busy));
             var options = new WebGalleryOptions(new DirectoryInfo(folder).Name);
             var result = await Task.Run(() => WebGalleryService.Export(sources, folder, options, progress, token), token);
             _resultRows.Add(result.IndexPath);
@@ -257,6 +258,7 @@ public partial class BatchProcessorWindow : Window
         }
         finally
         {
+            progress.Finish();
             _batchCts?.Dispose();
             _batchCts = null;
             SetBusy(false);

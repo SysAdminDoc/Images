@@ -373,7 +373,7 @@ public partial class MacroActionWindow : Window
         _resultRows.Clear();
         ShowUndo(null);
 
-        var progress = new Progress<int>(done => SetStatus(
+        var progress = new UiProgress<int>(done => SetStatus(
             Strings.Format(nameof(Strings.MacroProgressFormat), done, sources.Count), MacroActionStatus.Busy));
         try
         {
@@ -414,6 +414,7 @@ public partial class MacroActionWindow : Window
         }
         finally
         {
+            progress.Finish();
             SetBusy(false);
         }
     }
