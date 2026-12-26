@@ -5820,6 +5820,27 @@ Details written to:
   <data name="SemanticSearchSigLipNotReady" xml:space="preserve">
     <value>SigLIP 2 isn't set up yet. Import its three files in Model Manager to search with it.</value>
   </data>
+  <data name="MainOpenImageTooltipFormat" xml:space="preserve">
+    <value>Open image ({0})</value>
+  </data>
+  <data name="MainOpenImageHelpFormat" xml:space="preserve">
+    <value>Choose an image file from disk. Shortcut: {0}.</value>
+  </data>
+  <data name="MainPasteTooltipFormat" xml:space="preserve">
+    <value>Paste image or supported file from clipboard ({0})</value>
+  </data>
+  <data name="MainPasteHelpFormat" xml:space="preserve">
+    <value>Open a supported image file from the clipboard or save and open clipboard bitmap data. Shortcut: {0}.</value>
+  </data>
+  <data name="MainOpenSettingsTooltipFormat" xml:space="preserve">
+    <value>Open Settings ({0})</value>
+  </data>
+  <data name="MainSettingsTooltipFormat" xml:space="preserve">
+    <value>Settings ({0})</value>
+  </data>
+  <data name="MainUpdateAvailableFormat" xml:space="preserve">
+    <value>Update {0} is available</value>
+  </data>
   <data name="MetadataPlace" xml:space="preserve">
     <value>Place</value>
   </data>

@@ -1905,6 +1905,15 @@ public static class Strings
     public static string SemanticSearchLoadingModelFormat => Get(nameof(SemanticSearchLoadingModelFormat));
     public static string SemanticSearchRebuildingForModelFormat => Get(nameof(SemanticSearchRebuildingForModelFormat));
     public static string SemanticSearchSigLipNotReady => Get(nameof(SemanticSearchSigLipNotReady));
+    public static string BatchEstimatedOutputFormat => Get(nameof(BatchEstimatedOutputFormat));
+    public static string BatchDeltaFormat => Get(nameof(BatchDeltaFormat));
+    public static string MainOpenImageTooltipFormat => Get(nameof(MainOpenImageTooltipFormat));
+    public static string MainOpenImageHelpFormat => Get(nameof(MainOpenImageHelpFormat));
+    public static string MainPasteTooltipFormat => Get(nameof(MainPasteTooltipFormat));
+    public static string MainPasteHelpFormat => Get(nameof(MainPasteHelpFormat));
+    public static string MainOpenSettingsTooltipFormat => Get(nameof(MainOpenSettingsTooltipFormat));
+    public static string MainSettingsTooltipFormat => Get(nameof(MainSettingsTooltipFormat));
+    public static string MainUpdateAvailableFormat => Get(nameof(MainUpdateAvailableFormat));
     public static string MetadataPlace => Get(nameof(MetadataPlace));
     public static string MetadataFieldTitle => Get(nameof(MetadataFieldTitle));
     public static string MetadataFieldDescription => Get(nameof(MetadataFieldDescription));

@@ -31,7 +31,7 @@
                             Width="{Binding BoundingBox.Width}"
                             Height="{Binding BoundingBox.Height}"
                             Focusable="False"
-                            ToolTip="{Binding Text, StringFormat={x:Static loc:Strings.OcrTextTooltipFormat}}"
+                            ToolTip="{Binding Text, Converter={x:Static vm:FormatConverter.Instance}, ConverterParameter={x:Static loc:Strings.OcrTextTooltipFormat}}"
                             AutomationProperties.Name="{Binding Text}"
                             AutomationProperties.HelpText="{loc:Loc OcrTextRegionHelpText}">
                         <Border.Style>
@@ -62,7 +62,7 @@
                                  VerticalContentAlignment="Center"
                                  HorizontalContentAlignment="Left"
                                  Cursor="IBeam"
-                                 ToolTip="{Binding Text, StringFormat={x:Static loc:Strings.OcrSelectCopyTooltipFormat}}"
+                                 ToolTip="{Binding Text, Converter={x:Static vm:FormatConverter.Instance}, ConverterParameter={x:Static loc:Strings.OcrSelectCopyTooltipFormat}}"
                                  AutomationProperties.Name="{Binding Text}"
                                  AutomationProperties.HelpText="{loc:Loc OcrTextBoxHelpText}" />
                     </a11y:GroupBorder>

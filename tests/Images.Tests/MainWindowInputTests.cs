@@ -63,6 +63,34 @@ public sealed class MainWindowInputTests
         });
     }
 
+    // A ToolTip is typed object, and Binding.StringFormat only applies to string targets, so a
+    // tooltip bound that way shows the bare shortcut. Open and Paste must name their action.
+    [Fact]
+    public void EmptyStateButtons_ToolTipsNameTheActionAndItsShortcut()
+    {
+        WindowThread.Run(() =>
+        {
+            var window = new MainWindow();
+            try
+            {
+                var shortcuts = Assert.IsType<MainViewModel>(window.DataContext).ShortcutTexts;
+                var buttons = FindLogicalDescendants<Button>(window).ToList();
+                Button Named(string key) => buttons.Single(button => AutomationProperties.GetName(button) == Strings.Get(key));
+
+                Assert.Equal(
+                    Strings.Format(nameof(Strings.MainOpenImageTooltipFormat), shortcuts["open"]),
+                    Named("AutomationMainWindowOpenImage").ToolTip);
+                Assert.Equal(
+                    Strings.Format(nameof(Strings.MainPasteTooltipFormat), shortcuts["paste"]),
+                    Named("AutomationMainWindowPasteFromClipboard").ToolTip);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     [Fact]
     public void PremiumShell_UsesCompactImageFirstHierarchy()
     {

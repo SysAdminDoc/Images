@@ -1218,9 +1218,9 @@
                             <Button Command="{Binding OpenCommand}"
                                     Style="{StaticResource PrimaryButton}"
                                     Margin="0,0,10,8"
-                                    ToolTip="{Binding ShortcutTexts[open], StringFormat=Open image ({0})}"
+                                    ToolTip="{Binding ShortcutTexts[open], Converter={x:Static vm:FormatConverter.Instance}, ConverterParameter={x:Static loc:Strings.MainOpenImageTooltipFormat}}"
                                     AutomationProperties.Name="{loc:Loc AutomationMainWindowOpenImage}"
-                                    AutomationProperties.HelpText="{Binding ShortcutTexts[open], StringFormat=Choose an image file from disk. Shortcut: {0}.}">
+                                    AutomationProperties.HelpText="{Binding ShortcutTexts[open], StringFormat={x:Static loc:Strings.MainOpenImageHelpFormat}}">
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                     <TextBlock Text="&#xE8E5;"
                                                FontFamily="{StaticResource IconFontFamily}"
@@ -1236,9 +1236,9 @@
                             <Button Command="{Binding PasteFromClipboardCommand}"
                                     Style="{StaticResource ChromeButton}"
                                     Margin="0,0,10,8"
-                                    ToolTip="{Binding ShortcutTexts[paste], StringFormat=Paste image or supported file from clipboard ({0})}"
+                                    ToolTip="{Binding ShortcutTexts[paste], Converter={x:Static vm:FormatConverter.Instance}, ConverterParameter={x:Static loc:Strings.MainPasteTooltipFormat}}"
                                     AutomationProperties.Name="{loc:Loc AutomationMainWindowPasteFromClipboard}"
-                                    AutomationProperties.HelpText="{Binding ShortcutTexts[paste], StringFormat=Open a supported image file from the clipboard or save and open clipboard bitmap data. Shortcut: {0}.}">
+                                    AutomationProperties.HelpText="{Binding ShortcutTexts[paste], StringFormat={x:Static loc:Strings.MainPasteHelpFormat}}">
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                     <TextBlock Text="&#xE77F;"
                                                FontFamily="{StaticResource IconFontFamily}"
@@ -1252,7 +1252,7 @@
                                     Style="{StaticResource ChromeButton}"
                                     Visibility="Collapsed"
                                     Margin="0,0,10,8"
-                                    ToolTip="{Binding ShortcutTexts[settings], StringFormat=Open Settings ({0})}"
+                                    ToolTip="{Binding ShortcutTexts[settings], Converter={x:Static vm:FormatConverter.Instance}, ConverterParameter={x:Static loc:Strings.MainOpenSettingsTooltipFormat}}"
                                     AutomationProperties.Name="{loc:Loc AutomationMainWindowOpenSettings}">
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                     <TextBlock Text="&#xE713;"
@@ -3514,7 +3514,7 @@
                             <Button Command="{Binding SettingsCommand}"
                                     Style="{StaticResource ToolbarButton}"
                                     Content="&#xE713;"
-                                    ToolTip="{Binding ShortcutTexts[settings], StringFormat=Settings ({0})}"
+                                    ToolTip="{Binding ShortcutTexts[settings], Converter={x:Static vm:FormatConverter.Instance}, ConverterParameter={x:Static loc:Strings.MainSettingsTooltipFormat}}"
                                     AutomationProperties.Name="{loc:Loc AutomationMainWindowSettings}" />
                             <Button Command="{Binding AboutCommand}"
                                     Style="{StaticResource ToolbarButton}"
@@ -3605,7 +3605,7 @@
                                        Margin="0,1,10,0"
                                        VerticalAlignment="Top" />
                             <StackPanel Grid.Column="1">
-                                <TextBlock Text="{Binding LatestUpdateTag, StringFormat=Update {0} is available}"
+                                <TextBlock Text="{Binding LatestUpdateTag, StringFormat={x:Static loc:Strings.MainUpdateAvailableFormat}}"
                                            FontSize="13.5"
                                            FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextBrush}" />

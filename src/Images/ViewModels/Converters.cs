@@ -69,6 +69,21 @@ public sealed class DropAcceptedIconConverter : IValueConverter
         => throw new NotSupportedException();
 }
 
+/// <summary>
+/// Formats the bound value with the format string in ConverterParameter. Binding.StringFormat only
+/// applies when the target property is a string, so a ToolTip (typed object) needs this instead.
+/// </summary>
+public sealed class FormatConverter : IValueConverter
+{
+    public static FormatConverter Instance { get; } = new();
+
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => parameter is string format ? string.Format(culture, format, value) : value;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => throw new NotSupportedException();
+}
+
 public sealed class DirectorySortModeMatchesConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
