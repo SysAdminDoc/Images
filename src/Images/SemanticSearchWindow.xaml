@@ -310,7 +310,7 @@
                     </Border>
 
                     <Grid Grid.Row="1">
-                        <Border x:Name="EmptyState"
+                        <a11y:GroupBorder x:Name="EmptyState"
                                 Style="{StaticResource EmptyStateCard}"
                                 AutomationProperties.Name="{loc:Loc AutomationSemanticSearchWindowSemanticSearchEmptyState}">
                             <StackPanel>
@@ -331,7 +331,7 @@
                                            TextWrapping="Wrap"
                                            Margin="0,10,0,0" />
                             </StackPanel>
-                        </Border>
+                        </a11y:GroupBorder>
 
                         <ListBox x:Name="ResultsList"
                                  Visibility="Collapsed"

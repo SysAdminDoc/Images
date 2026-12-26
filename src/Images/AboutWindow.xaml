@@ -704,7 +704,7 @@
                 </StackPanel>
             </Button>
 
-            <Border Style="{StaticResource Card}"
+            <a11y:GroupBorder Style="{StaticResource Card}"
                     Padding="16,14"
                     Margin="0,14,0,0"
                     AutomationProperties.Name="{loc:Loc AutomationAboutWindowBackgroundJobs}">
@@ -751,7 +751,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </StackPanel>
-            </Border>
+            </a11y:GroupBorder>
 
             <Button Style="{StaticResource PrimaryButton}"
                     Click="CloseButton_Click"

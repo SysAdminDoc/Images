@@ -338,7 +338,7 @@
                         </StackPanel>
 
                         <TextBlock Text="{x:Static loc:Strings.ExportPreviewC2pa}" Style="{StaticResource SectionLabel}" />
-                        <Border Style="{StaticResource Card}"
+                        <a11y:GroupBorder Style="{StaticResource Card}"
                                 Padding="10,7"
                                 AutomationProperties.Name="{x:Static loc:Strings.ExportPreviewC2pa}">
                             <StackPanel>
@@ -353,7 +353,7 @@
                                            TextWrapping="Wrap"
                                            Margin="0,6,0,0" />
                             </StackPanel>
-                        </Border>
+                        </a11y:GroupBorder>
 
                         <Border Style="{StaticResource Divider}" />
 

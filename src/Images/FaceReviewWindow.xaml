@@ -132,7 +132,7 @@
 
             <Border Grid.Column="2" Style="{StaticResource ToolWindowWorkspace}">
                 <Grid>
-                    <Border x:Name="PreviewEmptyState"
+                    <a11y:GroupBorder x:Name="PreviewEmptyState"
                             Style="{StaticResource EmptyStateCard}"
                             AutomationProperties.Name="{loc:Loc FaceReviewSelectRegion}">
                         <StackPanel>
@@ -151,7 +151,7 @@
                                        TextAlignment="Center"
                                        Margin="0,10,0,0" />
                         </StackPanel>
-                    </Border>
+                    </a11y:GroupBorder>
                     <Grid x:Name="PreviewPanel" Visibility="Collapsed">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />

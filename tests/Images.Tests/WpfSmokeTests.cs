@@ -119,7 +119,56 @@ public sealed class WpfSmokeTests : IDisposable
     {
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("RUN_SMOKE_TESTS")))
             Assert.Skip("Set RUN_SMOKE_TESTS=1 to run foreground-only input smoke tests.");
+        // SendInput reaches only the desktop that owns the keyboard and mouse. A run on a private
+        // desktop gets "Access is denied" from it, so these tests need the interactive one.
+        if (!OnInputDesktop())
+            Assert.Skip("Foreground input smoke tests need the interactive desktop.");
     }
+
+    private static bool OnInputDesktop()
+    {
+        var input = OpenInputDesktop(0, false, DesktopReadObjects);
+        if (input == IntPtr.Zero)
+            return false;
+        try
+        {
+            var mine = DesktopName(GetThreadDesktop(GetCurrentThreadId()));
+            return mine is not null && string.Equals(mine, DesktopName(input), StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            CloseDesktop(input);
+        }
+    }
+
+    private static string? DesktopName(IntPtr desktop)
+    {
+        GetUserObjectInformation(desktop, UoiName, null, 0, out var needed);
+        if (needed <= 0)
+            return null;
+        var buffer = new byte[needed];
+        return GetUserObjectInformation(desktop, UoiName, buffer, needed, out _)
+            ? System.Text.Encoding.Unicode.GetString(buffer).TrimEnd('\0')
+            : null;
+    }
+
+    private const uint DesktopReadObjects = 0x0001;
+    private const int UoiName = 2;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint desiredAccess);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr GetThreadDesktop(uint threadId);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool CloseDesktop(IntPtr desktop);
+
+    [DllImport("user32.dll", EntryPoint = "GetUserObjectInformationW", SetLastError = true)]
+    private static extern bool GetUserObjectInformation(IntPtr handle, int index, byte[]? info, int length, out int needed);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
 
     private static void SkipUnlessAnySmoke()
     {
@@ -162,9 +211,34 @@ public sealed class WpfSmokeTests : IDisposable
         System.Threading.Thread.Sleep(300);
     }
 
+    private static void InvokeWhenEnabled(Button button, string description)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
+        while (true)
+        {
+            try
+            {
+                if (button.IsEnabled)
+                {
+                    button.Invoke();
+                    return;
+                }
+            }
+            catch (FlaUI.Core.Exceptions.ElementNotEnabledException) when (DateTime.UtcNow < deadline)
+            {
+                // Disabled between the check and the press; try again.
+            }
+
+            if (DateTime.UtcNow >= deadline)
+                throw new TimeoutException($"Timed out waiting for {description} to be enabled.");
+            System.Threading.Thread.Sleep(100);
+        }
+    }
+
+    // A capped run at below-normal priority can take several seconds to fill the window after it appears.
     private static AutomationElement WaitForElement(Func<AutomationElement?> find, string description)
     {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
         AutomationElement? element;
         while ((element = find()) is null)
         {
@@ -272,8 +346,10 @@ public sealed class WpfSmokeTests : IDisposable
         var previous = WaitForElement(
             () => window.FindFirstDescendant(cf => cf.ByName("Previous image")),
             "Previous image button").AsButton();
-        next.Invoke();
-        previous.Invoke();
+        // The buttons stay disabled until the folder around the photo has been listed, and go
+        // off again for a moment while a step decodes, so each press waits for them like a person would.
+        InvokeWhenEnabled(next, "Next image button");
+        InvokeWhenEnabled(previous, "Previous image button");
 
         Assert.False(app.HasExited);
         CloseApp(app, window);
@@ -359,16 +435,12 @@ public sealed class WpfSmokeTests : IDisposable
     {
         SkipUnlessAnySmoke();
         var (app, window) = LaunchApp();
-        System.Threading.Thread.Sleep(1000);
 
-        var openBtn = window.FindFirstDescendant(cf => cf.ByName("Open image"));
-        Assert.NotNull(openBtn);
-
-        var settingsBtn = window.FindFirstDescendant(cf => cf.ByName("Open settings"));
-        Assert.NotNull(settingsBtn);
-
-        var diagBtn = window.FindFirstDescendant(cf => cf.ByName("Open diagnostics"));
-        Assert.NotNull(diagBtn);
+        // The empty window's Open image button and the rail's Settings button. Since the July
+        // workspace layout, the empty state's own Settings and Diagnostics buttons stay collapsed
+        // and About lives in the menu, so neither is in the automation tree.
+        WaitForElement(() => window.FindFirstDescendant(cf => cf.ByName(Strings.Get("AutomationMainWindowOpenImage"))), "Open image button");
+        WaitForElement(() => window.FindFirstDescendant(cf => cf.ByName(Strings.Get("AutomationMainWindowSettings"))), "Settings button");
 
         CloseApp(app, window);
     }
@@ -382,10 +454,11 @@ public sealed class WpfSmokeTests : IDisposable
 
         var folder = CreateSmokeFolder(2);
         var (app, window) = LaunchApp(Path.Combine(folder, "smoke-1.png"));
-        System.Threading.Thread.Sleep(1500);
 
-        var posChip = window.FindFirstDescendant(cf => cf.ByName("Folder position"));
-        Assert.NotNull(posChip);
+        // The chip is a named group (a plain Border never reached UI Automation) holding the position text.
+        var chip = WaitForElement(() => window.FindFirstDescendant(cf => cf.ByName(Strings.Get("AutomationMainWindowFolderPosition"))), "folder position chip");
+        Assert.Equal(ControlType.Group, chip.ControlType);
+        WaitForElement(() => chip.FindFirstDescendant(cf => cf.ByName("1 / 2")), "position text 1 / 2");
 
         CloseApp(app, window);
     }

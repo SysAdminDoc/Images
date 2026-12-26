@@ -144,7 +144,7 @@
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <Border x:Name="WorkflowRail"
+        <a11y:GroupBorder x:Name="WorkflowRail"
                 Grid.Column="0"
                 Width="52"
                 Background="{DynamicResource NavRailBrush}"
@@ -203,7 +203,7 @@
                     </Button>
                 </StackPanel>
             </Grid>
-        </Border>
+        </a11y:GroupBorder>
 
         <!-- ============ LEFT: Viewport, floating chrome, bottom toolbar ============ -->
         <Grid Grid.Column="1" Background="{DynamicResource ViewportBrush}">
@@ -215,7 +215,7 @@
 
             <!-- Quiet file context: keeps location and the highest-frequency image actions
                  visible without competing with the image. Hidden for immersive modes. -->
-            <Border x:Name="ImageContextBar"
+            <a11y:GroupBorder x:Name="ImageContextBar"
                     Grid.Row="0"
                     KeyboardNavigation.TabNavigation="Local"
                     KeyboardNavigation.TabIndex="2"
@@ -291,7 +291,7 @@
                                 AutomationProperties.Name="{loc:Loc AutomationMainWindowViewportContextMenu}" />
                     </StackPanel>
                 </Grid>
-            </Border>
+            </a11y:GroupBorder>
 
             <Grid x:Name="Viewport"
                   Grid.Row="1"
@@ -758,7 +758,7 @@
                         </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:ArchiveContinuousPageItem}">
-                                <Border MinHeight="240"
+                                <a11y:GroupBorder MinHeight="240"
                                         MaxWidth="1600"
                                         HorizontalAlignment="Center"
                                         Background="{DynamicResource MantleBrush}"
@@ -816,7 +816,7 @@
                                                        Foreground="{DynamicResource FloatingChromeTextBrush}" />
                                         </Border>
                                     </Grid>
-                                </Border>
+                                </a11y:GroupBorder>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
@@ -1027,7 +1027,7 @@
                                a11y:LiveRegionBehavior.AnnounceChanges="True" />
                 </Border>
 
-                <Border HorizontalAlignment="Center"
+                <a11y:GroupBorder HorizontalAlignment="Center"
                         VerticalAlignment="Top"
                         MaxWidth="760"
                         Margin="24,18,24,0"
@@ -1068,7 +1068,7 @@
                                        Margin="0,2,0,0" />
                         </StackPanel>
                     </StackPanel>
-                </Border>
+                </a11y:GroupBorder>
 
                 <!-- Empty state — first-run guidance and recovery links -->
                 <Border Style="{StaticResource ElevatedCard}"
@@ -1515,7 +1515,7 @@
                     </Border>
                 </Border>
 
-                <Border x:Name="GalleryWorkbench"
+                <a11y:GroupBorder x:Name="GalleryWorkbench"
                         Background="{DynamicResource ViewerSurfaceBrush}"
                         Padding="24,20"
                         Visibility="{Binding ShowGallery, Converter={StaticResource BoolToVis}}"
@@ -1560,7 +1560,7 @@
                                            Margin="0,3,0,0"
                                            AutomationProperties.LiveSetting="Polite"
                                            a11y:LiveRegionBehavior.AnnounceChanges="True" />
-                                <Border Margin="0,6,0,0"
+                                <a11y:GroupBorder Margin="0,6,0,0"
                                         Padding="8,2"
                                         HorizontalAlignment="Left"
                                         CornerRadius="{StaticResource Radius.Sm.CR}"
@@ -1579,7 +1579,7 @@
                                                    Style="{StaticResource Text.Hint}"
                                                    VerticalAlignment="Center" />
                                     </StackPanel>
-                                </Border>
+                                </a11y:GroupBorder>
                             </StackPanel>
                             <Button Grid.Column="2"
                                     Style="{StaticResource ChromeButton}"
@@ -2047,7 +2047,7 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <Border Grid.Row="3"
+                        <a11y:GroupBorder Grid.Row="3"
                                 Background="{DynamicResource BaseBrush}"
                                 Visibility="{Binding ShowGalleryFilterEmpty, Converter={StaticResource BoolToVis}}"
                                 AutomationProperties.Name="{loc:Loc AutomationMainWindowNoGalleryFilterMatches}">
@@ -2069,9 +2069,9 @@
                                            TextAlignment="Center"
                                            Margin="0,5,0,0" />
                             </StackPanel>
-                        </Border>
+                        </a11y:GroupBorder>
                     </Grid>
-                </Border>
+                </a11y:GroupBorder>
 
                 <!-- Floating chrome (only when an image is present) -->
                 <Grid Style="{StaticResource CoveredByGallery}"
@@ -2156,7 +2156,7 @@
                             AutomationProperties.HelpText="{loc:Loc MainNextImageHelp}" />
 
                     <!-- Position chip — elevated floating chrome -->
-                    <Border Style="{StaticResource FloatingChrome}"
+                    <a11y:GroupBorder Style="{StaticResource FloatingChrome}"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Top"
                             Margin="0,18,0,0"
@@ -2167,9 +2167,9 @@
                                    FontWeight="SemiBold"
                                    AutomationProperties.LiveSetting="Polite"
                                    a11y:LiveRegionBehavior.AnnounceChanges="True" />
-                    </Border>
+                    </a11y:GroupBorder>
 
-                    <Border Style="{StaticResource FloatingChrome}"
+                    <a11y:GroupBorder Style="{StaticResource FloatingChrome}"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Top"
                             Margin="0,60,0,0"
@@ -2215,10 +2215,10 @@
                                     ToolTip="{loc:Loc AutomationMainWindowNextPage}"
                                     AutomationProperties.Name="{loc:Loc AutomationMainWindowNextPage}" />
                         </StackPanel>
-                    </Border>
+                    </a11y:GroupBorder>
 
                     <!-- V20-22: optional EXIF HUD. Reads from the same local metadata rows as the side panel. -->
-                    <Border Style="{StaticResource FloatingChrome}"
+                    <a11y:GroupBorder Style="{StaticResource FloatingChrome}"
                             HorizontalAlignment="Left"
                             VerticalAlignment="Top"
                             Margin="22,20,0,0"
@@ -2331,10 +2331,10 @@
                                            VerticalAlignment="Center" />
                             </StackPanel>
                         </StackPanel>
-                    </Border>
+                    </a11y:GroupBorder>
 
                     <!-- OCR status — persistent while extraction is busy or selectable text is active. -->
-                    <Border HorizontalAlignment="Left"
+                    <a11y:GroupBorder HorizontalAlignment="Left"
                             VerticalAlignment="Top"
                             Margin="28,24,0,0"
                             MaxWidth="360"
@@ -2417,7 +2417,7 @@
                                     VerticalAlignment="Top"
                                     AutomationProperties.Name="{Binding OcrModeTooltip}" />
                         </Grid>
-                    </Border>
+                    </a11y:GroupBorder>
 
                     <!-- First-run gesture hint — fades in + slides up, auto-dismisses after 2.4s -->
                     <Border HorizontalAlignment="Center"
@@ -2752,7 +2752,7 @@
                     </Grid>
 
                     <!-- Loading indicator — centered pill while image is decoding -->
-                    <Border HorizontalAlignment="Center"
+                    <a11y:GroupBorder HorizontalAlignment="Center"
                             VerticalAlignment="Center"
                             Visibility="{Binding IsImageLoading, Converter={StaticResource BoolToVis}}"
                             IsHitTestVisible="False"
@@ -2792,10 +2792,10 @@
                                            a11y:LiveRegionBehavior.AnnounceChanges="True" />
                             </StackPanel>
                         </Border>
-                    </Border>
+                    </a11y:GroupBorder>
 
                     <!-- Operation status — short live-region feedback for reload/export/edit work. -->
-                    <Border HorizontalAlignment="Center"
+                    <a11y:GroupBorder HorizontalAlignment="Center"
                             VerticalAlignment="Top"
                             Margin="0,24,0,0"
                             MaxWidth="420"
@@ -2873,7 +2873,7 @@
                                            Margin="0,3,0,0" />
                             </StackPanel>
                         </Grid>
-                    </Border>
+                    </a11y:GroupBorder>
 
                 </Grid>
 
@@ -3253,7 +3253,7 @@
                                            Foreground="{DynamicResource SubtextBrush}"
                                            VerticalAlignment="Center" />
 
-                                <Border Margin="10,0,0,0"
+                                <a11y:GroupBorder Margin="10,0,0,0"
                                         Padding="8,2"
                                         CornerRadius="{StaticResource Radius.Sm.CR}"
                                         Background="{DynamicResource MauvePanelBrush}"
@@ -3275,12 +3275,12 @@
                                                    Foreground="{DynamicResource MauveBrush}"
                                                    VerticalAlignment="Center" />
                                     </StackPanel>
-                                </Border>
+                                </a11y:GroupBorder>
 
                                 <!-- Animated-image chip — only surfaces when CurrentAnimation is non-null.
                                      Small green status chip so the GIF/APNG/animated-WebP state reads at a glance
                                      without competing with the primary command row. -->
-                                <Border Margin="10,0,0,0"
+                                <a11y:GroupBorder Margin="10,0,0,0"
                                         Padding="8,2"
                                         CornerRadius="{StaticResource Radius.Sm.CR}"
                                         Background="{DynamicResource SuccessPanelBrush}"
@@ -3302,11 +3302,11 @@
                                                    Foreground="{DynamicResource GreenBrush}"
                                                    VerticalAlignment="Center" />
                                     </StackPanel>
-                                </Border>
+                                </a11y:GroupBorder>
 
                                 <!-- Channel-isolation chip (V20-28) — shows the active R/G/B/A filter.
                                      Click cycles to the next channel mode. -->
-                                <Border Margin="10,0,0,0"
+                                <a11y:GroupBorder Margin="10,0,0,0"
                                         Padding="8,2"
                                         MinHeight="24"
                                         CornerRadius="{StaticResource Radius.Sm.CR}"
@@ -3323,10 +3323,10 @@
                                                FontWeight="SemiBold"
                                                Foreground="{DynamicResource AccentBrush}"
                                                VerticalAlignment="Center" />
-                                </Border>
+                                </a11y:GroupBorder>
 
                                 <!-- V20-31: listen-mode chip — shows the active loopback TCP port. -->
-                                <Border Margin="10,0,0,0"
+                                <a11y:GroupBorder Margin="10,0,0,0"
                                         Padding="8,2"
                                         CornerRadius="{StaticResource Radius.Sm.CR}"
                                         Background="{DynamicResource SuccessPanelBrush}"
@@ -3349,10 +3349,10 @@
                                                    Foreground="{DynamicResource GreenBrush}"
                                                    VerticalAlignment="Center" />
                                     </StackPanel>
-                                </Border>
+                                </a11y:GroupBorder>
 
                                 <!-- V30-33: slideshow indicator chip -->
-                                <Border x:Name="SlideshowChip"
+                                <a11y:GroupBorder x:Name="SlideshowChip"
                                         Margin="10,0,0,0"
                                         Padding="8,2"
                                         MinHeight="24"
@@ -3381,7 +3381,7 @@
                                                    Foreground="{DynamicResource GreenBrush}"
                                                    VerticalAlignment="Center" />
                                     </StackPanel>
-                                </Border>
+                                </a11y:GroupBorder>
                             </StackPanel>
 
                             <StackPanel Orientation="Horizontal"
@@ -3633,7 +3633,7 @@
                         </Grid>
                     </Border>
 
-                    <Border Style="{StaticResource Card}"
+                    <a11y:GroupBorder Style="{StaticResource Card}"
                             BorderBrush="{DynamicResource AccentBrush}"
                             Margin="0,0,0,20"
                             Visibility="{Binding IsCheckingForUpdates, Converter={StaticResource BoolToVis}}"
@@ -3674,9 +3674,9 @@
                                            a11y:LiveRegionBehavior.AnnounceChanges="True" />
                             </StackPanel>
                         </Grid>
-                    </Border>
+                    </a11y:GroupBorder>
 
-                    <Border Margin="0,0,0,20"
+                    <a11y:GroupBorder Margin="0,0,0,20"
                             Visibility="{Binding HasSecondaryStatus, Converter={StaticResource BoolToVis}}"
                             AutomationProperties.Name="{Binding SecondaryStatusTitle}">
                         <Border.Style>
@@ -3770,9 +3770,9 @@
                                            Margin="0,4,0,0" />
                             </StackPanel>
                         </Grid>
-                    </Border>
+                    </a11y:GroupBorder>
 
-                    <Border Margin="0,0,0,20"
+                    <a11y:GroupBorder Margin="0,0,0,20"
                             Visibility="{Binding HasBackgroundActivity, Converter={StaticResource BoolToVis}}"
                             AutomationProperties.Name="{Binding ActivitySummaryText}">
                         <Border.Style>
@@ -3865,7 +3865,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </StackPanel>
-                    </Border>
+                    </a11y:GroupBorder>
 
                     <!-- FOLDER PREVIEW fallback — remains in the side panel when the bottom
                          filmstrip is hidden so thumbnail jumping is never lost. -->
@@ -4079,7 +4079,7 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Border Grid.Column="0"
+                        <a11y:GroupBorder Grid.Column="0"
                                 Padding="9,3"
                                 VerticalAlignment="Center"
                                 Background="{DynamicResource Surface0Brush}"
@@ -4093,7 +4093,7 @@
                                        FontFamily="Consolas"
                                        FontSize="13"
                                        FontWeight="SemiBold" />
-                        </Border>
+                        </a11y:GroupBorder>
                         <Button Grid.Column="2"
                                 Style="{StaticResource ChromeButton}"
                                 Padding="11,0"
@@ -4205,7 +4205,7 @@
                         <Border Style="{StaticResource Divider}" />
                         <TextBlock Text="{loc:Loc MainUiBookControls}" Style="{StaticResource SectionLabel}" />
 
-                        <Border Style="{StaticResource Card}"
+                        <a11y:GroupBorder Style="{StaticResource Card}"
                                 AutomationProperties.Name="{loc:Loc AutomationMainWindowArchiveBookControls}">
                             <StackPanel>
                                 <Grid>
@@ -4342,7 +4342,7 @@
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
-                        </Border>
+                        </a11y:GroupBorder>
                     </StackPanel>
 
                     <Border Style="{StaticResource Divider}" Visibility="Collapsed" />
@@ -4589,7 +4589,7 @@
                                            FontWeight="SemiBold"
                                            Foreground="{DynamicResource SubtextBrush}" />
                             </Border>
-                            <Border Style="{StaticResource Badge}"
+                            <a11y:GroupBorder Style="{StaticResource Badge}"
                                     Margin="0,5,0,0"
                                     HorizontalAlignment="Left"
                                     Background="{DynamicResource SuccessPanelBrush}"
@@ -4602,8 +4602,8 @@
                                            FontSize="13"
                                            FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextBrush}" />
-                            </Border>
-                            <Border Style="{StaticResource Badge}"
+                            </a11y:GroupBorder>
+                            <a11y:GroupBorder Style="{StaticResource Badge}"
                                     Margin="0,5,0,0"
                                     HorizontalAlignment="Left"
                                     Background="{DynamicResource WarningPanelBrush}"
@@ -4616,8 +4616,8 @@
                                            FontSize="13"
                                            FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextBrush}" />
-                            </Border>
-                            <Border Style="{StaticResource Badge}"
+                            </a11y:GroupBorder>
+                            <a11y:GroupBorder Style="{StaticResource Badge}"
                                     Margin="0,5,0,0"
                                     HorizontalAlignment="Left"
                                     Background="{DynamicResource SurfacePanelBrush}"
@@ -4631,8 +4631,8 @@
                                            FontWeight="SemiBold"
                                            TextTrimming="CharacterEllipsis"
                                            Foreground="{DynamicResource TextBrush}" />
-                            </Border>
-                            <Border Style="{StaticResource Badge}"
+                            </a11y:GroupBorder>
+                            <a11y:GroupBorder Style="{StaticResource Badge}"
                                     Margin="0,5,0,0"
                                     Background="{DynamicResource WarningPanelBrush}"
                                     BorderBrush="{DynamicResource YellowBrush}"
@@ -4646,7 +4646,7 @@
                                            Foreground="{DynamicResource TextBrush}"
                                            AutomationProperties.LiveSetting="Polite"
                                            a11y:LiveRegionBehavior.AnnounceChanges="True" />
-                            </Border>
+                            </a11y:GroupBorder>
                             <Button x:Name="GainMapToggle"
                                     Margin="0,6,0,0"
                                     Padding="10,3"
@@ -4679,7 +4679,7 @@
 
                     <!-- ORGANIZATION section -->
                     <TextBlock Text="{loc:Loc MainUiOrganization}" Style="{StaticResource SectionLabel}" />
-                    <Border Style="{StaticResource Card}"
+                    <a11y:GroupBorder Style="{StaticResource Card}"
                             Padding="10,8"
                             AutomationProperties.Name="{loc:Loc AutomationMainWindowOrganizationControls}">
                         <Grid>
@@ -4717,13 +4717,13 @@
                                 </Button>
                             </StackPanel>
                         </Grid>
-                    </Border>
+                    </a11y:GroupBorder>
 
                     <Border Style="{StaticResource Divider}" />
 
                     <!-- AUTOMATION section -->
                     <TextBlock Text="{loc:Loc MainUiAutomation}" Style="{StaticResource SectionLabel}" />
-                    <Border Style="{StaticResource Card}"
+                    <a11y:GroupBorder Style="{StaticResource Card}"
                             Padding="10,8"
                             AutomationProperties.Name="{loc:Loc AutomationMainWindowAutomationControls}">
                         <Grid>
@@ -4779,13 +4779,13 @@
                                 </Button>
                             </StackPanel>
                         </Grid>
-                    </Border>
+                    </a11y:GroupBorder>
 
                     <Border Style="{StaticResource Divider}" />
 
                     <!-- CLEANUP section -->
                     <TextBlock Text="{loc:Loc MainUiCleanup}" Style="{StaticResource SectionLabel}" />
-                    <Border Style="{StaticResource Card}"
+                    <a11y:GroupBorder Style="{StaticResource Card}"
                             Padding="10,8"
                             AutomationProperties.Name="{loc:Loc AutomationMainWindowCleanupControls}">
                         <Grid>
@@ -4832,13 +4832,13 @@
                                 </Button>
                             </StackPanel>
                         </Grid>
-                    </Border>
+                    </a11y:GroupBorder>
 
                     <Border Style="{StaticResource Divider}" />
 
                     <!-- COMPARE section -->
                     <TextBlock Text="{loc:Loc DuplicateCleanupCompareButton}" Style="{StaticResource SectionLabel}" />
-                    <Border Style="{StaticResource Card}"
+                    <a11y:GroupBorder Style="{StaticResource Card}"
                             Padding="10,8"
                             AutomationProperties.Name="{loc:Loc AutomationMainWindowCompareControls}">
                         <StackPanel>
@@ -4923,13 +4923,13 @@
                                            Margin="10,0,0,0" />
                             </Grid>
                         </StackPanel>
-                    </Border>
+                    </a11y:GroupBorder>
 
                     <Border Style="{StaticResource Divider}" />
 
                     <!-- OVERLAY section -->
                     <TextBlock Text="{loc:Loc MainCompareOverlay}" Style="{StaticResource SectionLabel}" />
-                    <Border Style="{StaticResource Card}"
+                    <a11y:GroupBorder Style="{StaticResource Card}"
                             Padding="10,8"
                             AutomationProperties.Name="{loc:Loc AutomationMainWindowPinnedOverlayControls}">
                         <StackPanel>
@@ -5022,14 +5022,14 @@
                                 </Button>
                             </WrapPanel>
                         </StackPanel>
-                    </Border>
+                    </a11y:GroupBorder>
 
                     <StackPanel Visibility="{Binding IsAnimated, Converter={StaticResource BoolToVis}}">
                         <Border Style="{StaticResource Divider}" />
 
                         <!-- ANIMATION section -->
                         <TextBlock Text="{loc:Loc MainUiAnimation}" Style="{StaticResource SectionLabel}" />
-                        <Border Style="{StaticResource Card}"
+                        <a11y:GroupBorder Style="{StaticResource Card}"
                                 Padding="10,8"
                                 AutomationProperties.Name="{loc:Loc AutomationMainWindowAnimationFrameWorkbench}">
                             <StackPanel>
@@ -5211,7 +5211,7 @@
                                     </Button>
                                 </WrapPanel>
                             </StackPanel>
-                        </Border>
+                        </a11y:GroupBorder>
                     </StackPanel>
 
                     <Border Style="{StaticResource Divider}" />

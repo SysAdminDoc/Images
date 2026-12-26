@@ -57,7 +57,7 @@
                            TextAlignment="Left" />
             </StackPanel>
 
-            <Border Grid.Column="1"
+            <a11y:GroupBorder Grid.Column="1"
                     Style="{StaticResource SettingsIconTile}"
                     Margin="16,0,0,0"
                     Visibility="Collapsed"
@@ -68,7 +68,7 @@
                            Foreground="{DynamicResource AccentBrush}"
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center" />
-            </Border>
+            </a11y:GroupBorder>
         </Grid>
 
         <TabControl Grid.Row="1"
@@ -1389,7 +1389,7 @@
                                                                  ToolTip="{x:Static loc:Strings.SettingsHotkeyShortcutHelp}"
                                                                  AutomationProperties.Name="{Binding ActionName}"
                                                                  AutomationProperties.HelpText="{x:Static loc:Strings.SettingsHotkeyShortcutHelp}" />
-                                                        <Border Grid.Column="1"
+                                                        <a11y:GroupBorder Grid.Column="1"
                                                                 Padding="6,2"
                                                                 Margin="8,0,0,0"
                                                                 VerticalAlignment="Center"
@@ -1418,7 +1418,7 @@
                                                                     </Style>
                                                                 </TextBlock.Style>
                                                             </TextBlock>
-                                                        </Border>
+                                                        </a11y:GroupBorder>
                                                     </Grid>
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>

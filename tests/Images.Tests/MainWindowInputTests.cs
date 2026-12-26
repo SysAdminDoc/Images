@@ -71,7 +71,7 @@ public sealed class MainWindowInputTests
             var window = new MainWindow();
             try
             {
-                Assert.Equal(52, Assert.IsType<Border>(window.FindName("WorkflowRail")).Width);
+                Assert.Equal(52, Assert.IsType<GroupBorder>(window.FindName("WorkflowRail")).Width);
                 Assert.Equal(316, Assert.IsType<Border>(window.FindName("RightSidePanel")).Width);
                 Assert.Equal(74, Assert.IsType<ListBox>(window.FindName("FilmstripItems")).MaxHeight);
 
@@ -93,7 +93,7 @@ public sealed class MainWindowInputTests
                 Assert.False(Assert.IsType<Expander>(window.FindName("FileDetailsExpander")).IsExpanded);
                 Assert.False(Assert.IsType<Expander>(window.FindName("MoreDetailsExpander")).IsExpanded);
 
-                var gallery = Assert.IsType<Border>(window.FindName("GalleryWorkbench"));
+                var gallery = Assert.IsType<GroupBorder>(window.FindName("GalleryWorkbench"));
                 Assert.Equal(new Thickness(24, 20, 24, 20), gallery.Padding);
             }
             finally

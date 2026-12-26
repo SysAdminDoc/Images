@@ -36,6 +36,8 @@ The window title is bound to `WindowTitle` (format: `"{filename} -- Images"`), s
 
 The position chip and gallery workbench use `AutomationProperties.LiveSetting="Polite"` so Narrator announces changes without interrupting the current utterance.
 
+Named chips, status surfaces, side-panel groups and empty states are `GroupBorder` elements (`Services/GroupBorder.cs`), which UI Automation lists as named groups around their content. A plain `Border` has no automation peer, so a name set on one never reaches Narrator. Use `a11y:GroupBorder` whenever a border needs `AutomationProperties.Name`.
+
 ### Filmstrip
 
 The bottom filmstrip is a virtualizing ListBox:
@@ -90,7 +92,7 @@ Key toolbar buttons expose `AutomationProperties.Name`:
 
 - `"Open image"` (HelpText: "Choose an image file from disk. Shortcut: Ctrl+O.")
 - `"Paste from clipboard"` (HelpText: clipboard paste behavior)
-- `"Open settings"`, `"Open diagnostics"`, `"Previous image"`, `"Next image"`, `"Toggle filmstrip"`
+- `"Settings"` on the left rail, `"Previous image"`, `"Next image"`, `"Toggle filmstrip"`. About and diagnostics open from the menu.
 
 Side-panel tool sections are grouped:
 

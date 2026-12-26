@@ -227,7 +227,7 @@
             <Border Grid.Column="2"
                     Style="{StaticResource ToolWindowWorkspace}">
                 <Grid>
-                    <Border x:Name="EmptyState"
+                    <a11y:GroupBorder x:Name="EmptyState"
                             Style="{StaticResource EmptyStateCard}"
                             AutomationProperties.Name="{x:Static loc:Strings.ModelManagerNoModelSelected}">
                         <StackPanel>
@@ -247,7 +247,7 @@
                                        TextAlignment="Center"
                                        Margin="0,10,0,0" />
                         </StackPanel>
-                    </Border>
+                    </a11y:GroupBorder>
 
                     <Grid x:Name="DetailPanel" Visibility="Collapsed">
                         <Grid.RowDefinitions>
