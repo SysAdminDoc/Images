@@ -14,7 +14,11 @@ public enum SmartRuleInput
 }
 
 /// <param name="Value">The stored value. An empty one means the rule is off.</param>
-public sealed record SmartRuleChoice(string Value, string Label);
+public sealed record SmartRuleChoice(string Value, string Label)
+{
+    // A list item's automation name comes from ToString, so screen readers hear the label.
+    public override string ToString() => Label;
+}
 
 /// <summary>
 /// One thing a smart collection can ask for: what to call it, how to edit it, and where its value

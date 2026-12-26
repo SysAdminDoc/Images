@@ -3,7 +3,11 @@ using Images.Services;
 
 namespace Images.ViewModels;
 
-public sealed record DuplicateKeepChoice(string DisplayName, string Value);
+public sealed record DuplicateKeepChoice(string DisplayName, string Value)
+{
+    // A list item's automation name comes from ToString, so screen readers hear the choice.
+    public override string ToString() => DisplayName;
+}
 
 /// <summary>One keep rule as a row that can be turned on, changed and moved.</summary>
 public sealed class DuplicateKeepRuleRow : ObservableObject
