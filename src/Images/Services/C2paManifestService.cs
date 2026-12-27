@@ -339,11 +339,7 @@ public static class C2paManifestService
             }
             else
             {
-                var result = BoundedProcessRunner.Run(
-                    psi,
-                    ReadTimeoutMilliseconds,
-                    BoundedProcessRunner.OperationOutputLimitBytes,
-                    BoundedProcessRunner.OperationOutputLimitBytes);
+                var result = C2paToolRuntime.Run(psi, ReadTimeoutMilliseconds, BoundedProcessRunner.OperationOutputLimitBytes);
                 stdout = result.StandardOutput;
                 stderr = result.StandardError;
                 if (result.Status == BoundedProcessStatus.StartFailed)

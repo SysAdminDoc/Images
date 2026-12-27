@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
@@ -9,8 +10,15 @@ public static class C2paToolRuntime
 {
     public const string EnvironmentVariable = "IMAGES_C2PATOOL_EXE";
 
+    /// <summary>c2patool parses untrusted manifests, so it runs under this memory cap.</summary>
+    internal const long MemoryLimitBytes = 1L * 1024 * 1024 * 1024;
+
     private const int VersionTimeoutMilliseconds = 3000;
     private static readonly ILogger _log = Log.Get(nameof(C2paToolRuntime));
+
+    // The hash and version of each c2patool seen this session, until its size or write time changes.
+    private static readonly ConcurrentDictionary<string, (long Length, DateTime LastWriteUtc, C2paToolRuntimeStatus Status)> Checked =
+        new(StringComparer.OrdinalIgnoreCase);
 
     public static C2paToolRuntimeStatus Inspect()
         => Inspect(AppContext.BaseDirectory, Environment.GetEnvironmentVariable(EnvironmentVariable));
@@ -18,7 +26,8 @@ public static class C2paToolRuntime
     internal static C2paToolRuntimeStatus Inspect(
         string baseDirectory,
         string? environmentExecutablePath,
-        Func<string, string?>? versionReader = null)
+        Func<string, string?>? versionReader = null,
+        Func<string, string?>? hasher = null)
     {
         var location = ResolveExecutable(baseDirectory, environmentExecutablePath);
         if (location is null)
@@ -34,15 +43,53 @@ public static class C2paToolRuntime
                 $"place under Codecs\\C2paTool, or set {EnvironmentVariable}");
         }
 
-        var sha256 = GetSha256(location.ExecutablePath);
+        var stamp = FileStamp(location.ExecutablePath);
+        if (stamp is { } current &&
+            Checked.TryGetValue(location.ExecutablePath, out var seen) &&
+            seen.Length == current.Length &&
+            seen.LastWriteUtc == current.LastWriteUtc &&
+            seen.Status.Source == location.Source)
+        {
+            return seen.Status;
+        }
+
+        var sha256 = (hasher ?? GetSha256)(location.ExecutablePath);
         var version = (versionReader ?? TryReadVersion)(location.ExecutablePath);
-        return new C2paToolRuntimeStatus(
+        var status = new C2paToolRuntimeStatus(
             Available: true,
             ExecutablePath: location.ExecutablePath,
             Source: location.Source,
             Version: version,
             Sha256: sha256,
             StatusText: $"c2patool available via {location.Source}");
+        // A probe that failed, perhaps only because the PC was busy, is tried again next time.
+        if (stamp is { } stamped && version is not null)
+            Checked[location.ExecutablePath] = (stamped.Length, stamped.LastWriteUtc, status);
+        return status;
+    }
+
+    private static (long Length, DateTime LastWriteUtc)? FileStamp(string path)
+    {
+        try
+        {
+            var file = new FileInfo(path);
+            return (file.Length, file.LastWriteTimeUtc);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or NotSupportedException)
+        {
+            _log.LogDebug(ex, "Could not read the size and write time of c2patool {Path}", path);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Runs c2patool inside a job of its own: one process, <see cref="MemoryLimitBytes"/> of memory,
+    /// and ended if Images exits. The program must be given by its full path.
+    /// </summary>
+    internal static BoundedProcessResult Run(ProcessStartInfo psi, int timeoutMilliseconds, int outputLimitBytes)
+    {
+        using var job = ChildProcessJob.Create(MemoryLimitBytes);
+        return BoundedProcessRunner.Run(psi, timeoutMilliseconds, outputLimitBytes, outputLimitBytes, job: job);
     }
 
     internal static C2paToolRuntimeLocation? ResolveExecutable(
@@ -118,11 +165,7 @@ public static class C2paToolRuntime
             };
             psi.ArgumentList.Add("--version");
 
-            var result = BoundedProcessRunner.Run(
-                psi,
-                VersionTimeoutMilliseconds,
-                BoundedProcessRunner.VersionProbeOutputLimitBytes,
-                BoundedProcessRunner.VersionProbeOutputLimitBytes);
+            var result = Run(psi, VersionTimeoutMilliseconds, BoundedProcessRunner.VersionProbeOutputLimitBytes);
             if (result.Status != BoundedProcessStatus.Completed || result.ExitCode != 0)
             {
                 _log.LogWarning("c2patool version probe failed with status {Status}: {Path}", result.Status, executablePath);

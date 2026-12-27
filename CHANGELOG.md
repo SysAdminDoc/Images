@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Checking Content Credentials on many photos is faster, because the credentials tool is checked once per session instead of before every photo. The tool now runs with a memory limit and cannot start other programs. (V140-271)
 - A photo with valid Content Credentials no longer shows as Invalid just because the creator's identity couldn't be checked. It shows as signed by an untrusted signer, with a line saying the creator's identity couldn't be verified. (V140-254)
 - With "Keep the original modified date" on, adding keywords or other details to a JPEG, or removing its metadata, keeps the file's date, so a folder sorted by date no longer reorders during a culling session. (V140-266)
 - Rating, labeling, face tagging, removing location or importing Google Takeout details for a JPEG shot alongside a RAW file no longer changes the RAW's sidecar; the JPEG gets a sidecar of its own. If Strip location changes the photo but cannot change its sidecar, Undo still puts the photo back. (V140-250)
