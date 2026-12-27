@@ -160,16 +160,17 @@ public sealed class DecodeHostPool : IDisposable
     /// Decodes <paramref name="frame"/> of <paramref name="path"/>, shrunk so neither edge passes
     /// <paramref name="maxEdge"/>. A file the child can't open throws <see cref="IOException"/>
     /// or <see cref="UnauthorizedAccessException"/>, a picture it can't decode, or a child that
-    /// stops, throws <see cref="DecodeHostException"/>.
+    /// stops, throws <see cref="DecodeHostException"/>. A <paramref name="background"/> read of a
+    /// file <see cref="BackgroundDecodePolicy"/> holds is refused before any decoder sees it.
     /// </summary>
-    public DecodedPixels Decode(string path, int maxEdge, int frame = 0, CancellationToken cancellationToken = default, ToneMapChoice toneMap = default)
+    public DecodedPixels Decode(string path, int maxEdge, int frame = 0, CancellationToken cancellationToken = default, ToneMapChoice toneMap = default, bool background = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxEdge, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maxEdge, MaxEdge);
         ArgumentOutOfRangeException.ThrowIfNegative(frame);
 
-        return Send(new DecodeHostRequest(Path.GetFullPath(path), maxEdge, frame) { ToneMap = toneMap }, cancellationToken).Pixels
+        return Send(new DecodeHostRequest(Path.GetFullPath(path), maxEdge, frame) { ToneMap = toneMap, Background = background }, cancellationToken).Pixels
             ?? throw new DecodeHostException("The decoder sent no pixels.");
     }
 

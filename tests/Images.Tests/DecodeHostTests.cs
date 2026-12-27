@@ -192,6 +192,25 @@ public sealed class DecodeHostTests
         Assert.Equal(2, requests);
     }
 
+    // V140-251: an Explorer thumbnail is a background read, so PostScript named .tga is refused by
+    // its first bytes before any decoder (and so Ghostscript) runs, and a real TGA still decodes.
+    [Fact]
+    public void ABackgroundRead_RefusesPostScriptNamedAsAPicture_AndStillDecodesARealOne()
+    {
+        using var temp = TestDirectory.Create();
+        var disguised = temp.WriteFile("disguised.tga", "%!PS-Adobe-3.0\n0 0 moveto 100 100 lineto stroke showpage\n");
+        var picture = WritePicture(temp.Path, "real.tga", 40, 30, MagickFormat.Tga);
+        using var pool = new DecodeHostPool(HostPath(), maxHosts: 1);
+
+        var refused = Assert.Throws<DecodeHostException>(() => pool.Decode(disguised, 64, background: true));
+        var decoded = pool.Decode(picture, 64, background: true);
+
+        Assert.StartsWith(nameof(BackgroundDecodeRefusedException) + ":", refused.Message, StringComparison.Ordinal);
+        Assert.Equal(new BackgroundDecodeRefusedException("PS").Message, refused.Reason);
+        Assert.False(refused.ChildStopped);
+        Assert.Equal((40, 30), (decoded.Width, decoded.Height));
+    }
+
     private const int LowIntegrity = 0x1000;
 
     // V140-94: opening a picture reads it in the child too, and shows what the viewer's own read shows.

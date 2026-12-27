@@ -33,6 +33,12 @@ public static class DecodeHostServer
             var sentBigPicture = false;
             try
             {
+                // V140-251: a read nobody asked for, such as an Explorer thumbnail, never reaches
+                // Ghostscript or a held decoder, whatever the file is called. The check reads the
+                // first bytes the way ImageMagick picks its decoder, before any decoder runs.
+                if (request.Background && BackgroundDecodePolicy.GetHeldType(request.Path) is { } held)
+                    throw new BackgroundDecodeRefusedException(held);
+
                 if (request.Kind == DecodeHostRequestKind.SlideInfo)
                 {
                     DecodeHostProtocol.WriteText(writer, SlideHostReader.Describe(request.Path));
@@ -240,6 +246,12 @@ internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame)
 {
     public DecodeHostRequestKind Kind { get; init; }
 
+    /// <summary>
+    /// A read nobody asked for (an Explorer thumbnail, a watch folder): the host refuses a file
+    /// <see cref="BackgroundDecodePolicy"/> holds before any decoder sees it.
+    /// </summary>
+    public bool Background { get; init; }
+
     public SlideRegion? Region { get; init; }
 
     /// <summary>The associated image a <see cref="DecodeHostRequestKind.SlideAssociated"/> request asks for.</summary>
@@ -273,7 +285,8 @@ internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame)
 }
 
 /// <summary>
-/// What crosses the pipe. A request is the path, the longest edge, the frame and its kind; a
+/// What crosses the pipe. A request is the path, the longest edge, the frame, its kind and whether
+/// it's a background read (one byte, 1 for <see cref="DecodeHostRequest.Background"/>); a
 /// thumbnail decode adds its tone map operator and view, a slide region adds its rectangle and
 /// output size, an associated image its name, and both of those then carry a target colour profile
 /// as its length (0 for none) and its bytes. A view request adds its read, the extension, whether
@@ -304,6 +317,7 @@ internal static class DecodeHostProtocol
         writer.Write(request.MaxSize);
         writer.Write(request.Frame);
         writer.Write((byte)request.Kind);
+        writer.Write(request.Background);
         if (request.Kind is DecodeHostRequestKind.Decode or DecodeHostRequestKind.Pyramid)
         {
             writer.Write((int)request.ToneMap.Operator);
@@ -379,6 +393,7 @@ internal static class DecodeHostProtocol
         var maxSize = reader.ReadInt32();
         var frame = reader.ReadInt32();
         var kind = (DecodeHostRequestKind)reader.ReadByte();
+        var background = reader.ReadBoolean();
         SlideRegion? region = null;
         string? name = null;
         byte[]? profile = null;
@@ -443,6 +458,7 @@ internal static class DecodeHostProtocol
         return new DecodeHostRequest(path, maxSize, frame)
         {
             Kind = kind,
+            Background = background,
             Region = region,
             Name = name,
             Profile = profile,

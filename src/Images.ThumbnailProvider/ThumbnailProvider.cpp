@@ -3,7 +3,8 @@
 // Explorer loads this DLL in its thumbnail surrogate and hands it the file as a stream. Nothing is
 // decoded here: the bytes go to a temporary file and Images.DecodeHost.exe, which runs at low
 // integrity in a job with a memory cap, sends back the shrunken picture as BGRA pixels. A file the
-// decoder can't read, or one it takes too long on, gets Explorer's generic icon.
+// decoder can't read, one it takes too long on, or one it refuses to read unasked (a document or a
+// format Images holds back), gets Explorer's generic icon.
 //
 // Registration (regsvr32 /n /i:user or /i:machine, or plain regsvr32 for the current user) claims
 // only the extensions no installed WIC codec or other thumbnail handler covers, and removal deletes
@@ -266,15 +267,18 @@ bool StartHost(Host& host)
         return false;
 
     ScopedHandle thread(process.hThread);
-    // The decoder only ever runs inside its job: a memory cap, and ended when the surrogate goes.
-    // If the job can't be made or joined, the suspended child is ended before it runs a line.
+    // The decoder only ever runs inside its job: a memory cap, no process but itself (so a decoder
+    // bug can't start a program, Ghostscript's included), and ended when the surrogate goes. If the
+    // job can't be made or joined, the suspended child is ended before it runs a line.
     HANDLE job = CreateJobObjectW(nullptr, nullptr);
     bool contained = false;
     if (job)
     {
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
         limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE |
-            JOB_OBJECT_LIMIT_PROCESS_MEMORY | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION;
+            JOB_OBJECT_LIMIT_PROCESS_MEMORY | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION |
+            JOB_OBJECT_LIMIT_ACTIVE_PROCESS;
+        limits.BasicLimitInformation.ActiveProcessLimit = 1;
         limits.ProcessMemoryLimit = kHostMemoryLimit;
         contained = SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits)) &&
             AssignProcessToJobObject(job, process.hProcess);
@@ -392,6 +396,9 @@ SendResult SendRequest(const Host& host, const std::wstring& path, UINT maxEdge)
     const BYTE* fieldBytes = reinterpret_cast<const BYTE*>(fields);
     message.insert(message.end(), fieldBytes, fieldBytes + sizeof(fields));
     message.push_back(0);  // a plain decode
+    // A background read: the host refuses a document, an archive or a held format by its first
+    // bytes, whatever the file is called, so a renamed PostScript file never reaches Ghostscript.
+    message.push_back(1);
     // A plain decode also says how to bring HDR down: the curve (Reinhard, 4 bytes) and no
     // OpenColorIO view (1 byte). The host waits for both.
     message.insert(message.end(), 5, 0);

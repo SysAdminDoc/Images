@@ -117,6 +117,78 @@ public sealed class ThumbnailProviderTests
         Assert.Equal(128, Math.Max(again.Width, again.Height));
     }
 
+    // V140-251: PostScript named .tga (a claimed extension) gets no thumbnail, a claimed format still
+    // does, and the decoder child's job lets it start no process of its own.
+    [Fact]
+    public void PostScriptNamedAsAClaimedFormat_GetsNoThumbnail_AndTheDecoderMayStartNoProcess()
+    {
+        var disguised = Path.Combine(Path.GetTempPath(), $"images-thumb-{Guid.NewGuid():N}.tga");
+        File.WriteAllText(disguised, "%!PS-Adobe-3.0\n0 0 moveto 100 100 lineto stroke showpage\n");
+        try
+        {
+            var refused = GetThumbnail(disguised, 128);
+            Assert.True(refused.Result < 0, $"PostScript named .tga gave 0x{refused.Result:X8}.");
+        }
+        finally
+        {
+            File.Delete(disguised);
+        }
+
+        var psd = Path.Combine(AppContext.BaseDirectory, "Fixtures", "codec-corpus", "20110626_213900.psd");
+        Assert.Equal(0, GetThumbnail(psd, 64).Result);
+
+        // The provider keeps its child between thumbnails, so its job is open in this process now.
+        var jobs = DecodeHostJobLimits();
+        Assert.NotEmpty(jobs);
+        Assert.All(jobs, job =>
+        {
+            Assert.True((job.Flags & JobLimitActiveProcess) != 0, $"A decoder job has limit flags 0x{job.Flags:X}.");
+            Assert.Equal(1u, job.ActiveProcessLimit);
+        });
+    }
+
+    private const uint JobLimitActiveProcess = 0x00000008;
+
+    /// <summary>
+    /// The limits of every job this process holds a handle to that has an Images.DecodeHost.exe in
+    /// it: the provider's, and those of any decode host pool a test left running.
+    /// </summary>
+    private static List<(uint Flags, uint ActiveProcessLimit)> DecodeHostJobLimits()
+    {
+        const int basicProcessIdList = 3, extendedLimitInformation = 9;
+        var found = new List<(uint, uint)>();
+        var ids = new byte[8 + 8 * 64];
+        var limits = new byte[144];
+        // Handle values are multiples of four; asking a handle of another type for job information fails.
+        for (var value = 4; value < 1 << 20; value += 4)
+        {
+            var handle = (IntPtr)value;
+            if (!QueryInformationJobObject(handle, basicProcessIdList, ids, (uint)ids.Length, out _))
+                continue;
+            var count = Math.Min(BitConverter.ToInt32(ids, 4), 64);
+            var holdsDecodeHost = Enumerable.Range(0, count)
+                .Select(index => (int)BitConverter.ToInt64(ids, 8 + index * 8))
+                .Any(IsDecodeHost);
+            if (holdsDecodeHost && QueryInformationJobObject(handle, extendedLimitInformation, limits, (uint)limits.Length, out _))
+                found.Add((BitConverter.ToUInt32(limits, 16), BitConverter.ToUInt32(limits, 40)));
+        }
+
+        return found;
+    }
+
+    private static bool IsDecodeHost(int processId)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            return string.Equals(process.ProcessName, Path.GetFileNameWithoutExtension(DecodeHostPool.HostFileName), StringComparison.OrdinalIgnoreCase);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
     private static (int Result, int Width, int Height, byte[] Pixels) GetThumbnail(string path, uint size)
     {
         var getClassObject = Export<DllGetClassObjectFunction>("DllGetClassObject");
@@ -209,6 +281,10 @@ public sealed class ThumbnailProviderTests
 
     [DllImport("advapi32.dll")]
     private static extern int RegOverridePredefKey(IntPtr key, IntPtr newKey);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool QueryInformationJobObject(IntPtr job, int informationClass, byte[] information, uint length, out uint returnLength);
 
     [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
     private static extern int SHCreateStreamOnFileEx(string file, uint mode, uint attributes, bool create, IntPtr template, out IntPtr stream);
