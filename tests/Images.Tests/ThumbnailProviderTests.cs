@@ -79,7 +79,7 @@ public sealed class ThumbnailProviderTests
             // .psb has no codec or handler on a stock Windows, so it is always one of them.
             Assert.Contains(".psb", claimed);
             Assert.DoesNotContain(".psd", claimed);
-            Assert.Equal(before, Snapshot(scratch));
+            Assert.Equal(before, WithoutAssociationChangeCounter(Snapshot(scratch)));
         }
         finally
         {
@@ -257,6 +257,29 @@ public sealed class ThumbnailProviderTests
 
         Walk(key, "");
         return lines;
+    }
+
+    private const string ExplorerKey = @"\Software\Microsoft\Windows\CurrentVersion\Explorer";
+
+    // Install and removal call SHChangeNotify(SHCNE_ASSOCCHANGED) so Explorer rereads the handlers,
+    // and Windows counts each call in HKCU's Explorer\GlobalAssocChangedCounter. That value is
+    // Windows' own, so it and the keys made only to hold it are left out; any other key or value the
+    // provider leaves still fails the comparison.
+    private static List<string> WithoutAssociationChangeCounter(List<string> lines)
+    {
+        var kept = lines
+            .Where(line => !line.StartsWith(ExplorerKey + "|GlobalAssocChangedCounter=", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        for (var key = ExplorerKey; key.LastIndexOf('\\') > 0; key = key[..key.LastIndexOf('\\')])
+        {
+            var holdsMore = kept.Any(line => line.Length > key.Length &&
+                line.StartsWith(key, StringComparison.OrdinalIgnoreCase) &&
+                line[key.Length] is '\\' or '|');
+            if (holdsMore)
+                break;
+            kept.RemoveAll(line => string.Equals(line, key, StringComparison.OrdinalIgnoreCase));
+        }
+        return kept;
     }
 
     private const uint StgmReadDenyWrite = 0x20;

@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- The thumbnail provider's registration test no longer fails on the association change counter Windows itself keeps. (V140-307)
 - When an interrupted rotate or crop leaves a backup that doesn't say which photo it holds, the Recovery Center now shows it once as a kept backup. You can restore it under a name you choose, or send it to the Recycle Bin with Undo. (V140-308)
 - A photo whose saved edits hold an absurd number of retouch strokes, red-eye fixes or annotations now opens unedited with a short message, instead of keeping the app busy for minutes. (V140-309)
 - Removing all metadata from an HDR photo now keeps the small marker that tells other apps the photo has HDR brightness data, so it still shows in HDR elsewhere. (V140-296)
