@@ -84,7 +84,7 @@ public sealed class NonDestructiveEditService
     public EditStackSnapshot LoadSnapshot(string imagePath)
     {
         var normalizedPath = NormalizeImagePath(imagePath, requireExistingImage: false);
-        var sidecarPath = SidecarPaths(normalizedPath).First();
+        var sidecarPath = PrimarySidecarPath(normalizedPath);
         var document = LoadDocumentOrDefault(normalizedPath);
         return ToSnapshot(document, sidecarPath, normalizedPath);
     }
@@ -99,8 +99,8 @@ public sealed class NonDestructiveEditService
         try
         {
             var normalizedPath = NormalizeImagePath(imagePath, requireExistingImage: false);
-            // Most pictures have no sidecar, and they cost two file checks here.
-            if (!SidecarPaths(normalizedPath).Any(File.Exists))
+            // Most pictures have no sidecar, and they cost a few file checks here.
+            if (!File.Exists(ReadSidecarPath(normalizedPath)))
                 return "";
 
             var operations = ToSnapshot(LoadDocumentOrDefault(normalizedPath), "", normalizedPath).Operations
@@ -671,34 +671,30 @@ public sealed class NonDestructiveEditService
     /// </summary>
     private static EditStackDocument LoadDocumentForEdit(string imagePath)
     {
-        foreach (var sidecarPath in SidecarPaths(imagePath))
+        var sidecarPath = ReadSidecarPath(imagePath);
+        if (!File.Exists(sidecarPath))
+            return CreateEmptyDocument(imagePath);
+
+        try
         {
-            if (!File.Exists(sidecarPath))
-                continue;
-
-            try
-            {
-                var xmpDocument = LoadSidecar(sidecarPath);
-                var stackJson = FindJsonElement(xmpDocument, "EditStack")?.Value;
-                if (string.IsNullOrWhiteSpace(stackJson))
-                    return CreateEmptyDocument(imagePath);
-
-                var loaded = JsonSerializer.Deserialize<EditStackDocument>(stackJson, JsonOptions);
-                if (loaded is null)
-                    return CreateEmptyDocument(imagePath);
-
-                MoveEditsToUprightPicture(loaded, imagePath);
-                NormalizeDocument(loaded, imagePath);
-                return loaded;
-            }
-            catch (Exception ex) when (IsDamage(ex))
-            {
-                Log.LogWarning(ex, "Could not read edit sidecar {Path}", sidecarPath);
+            var xmpDocument = LoadSidecar(sidecarPath);
+            var stackJson = FindJsonElement(xmpDocument, "EditStack")?.Value;
+            if (string.IsNullOrWhiteSpace(stackJson))
                 return CreateEmptyDocument(imagePath);
-            }
-        }
 
-        return CreateEmptyDocument(imagePath);
+            var loaded = JsonSerializer.Deserialize<EditStackDocument>(stackJson, JsonOptions);
+            if (loaded is null)
+                return CreateEmptyDocument(imagePath);
+
+            MoveEditsToUprightPicture(loaded, imagePath);
+            NormalizeDocument(loaded, imagePath);
+            return loaded;
+        }
+        catch (Exception ex) when (IsDamage(ex))
+        {
+            Log.LogWarning(ex, "Could not read edit sidecar {Path}", sidecarPath);
+            return CreateEmptyDocument(imagePath);
+        }
     }
 
     /// <summary>
@@ -1116,15 +1112,12 @@ public sealed class NonDestructiveEditService
         return normalizedPath;
     }
 
-    private static IEnumerable<string> SidecarPaths(string imagePath)
-    {
-        yield return PrimarySidecarPath(imagePath);
-
-        var directory = Path.GetDirectoryName(imagePath);
-        var basename = Path.GetFileNameWithoutExtension(imagePath);
-        if (!string.IsNullOrWhiteSpace(directory) && !string.IsNullOrWhiteSpace(basename))
-            yield return Path.Combine(directory, basename + ".xmp");
-    }
+    /// <summary>
+    /// The sidecar the edits are read from. A "photo.xmp" counts only when it is this picture's,
+    /// so a JPEG shot along with photo.cr3 never shows the RAW's edits.
+    /// </summary>
+    private static string ReadSidecarPath(string imagePath)
+        => SidecarCompanionFiles.SidecarPathFor(imagePath);
 
     private static string PrimarySidecarPath(string imagePath)
         => imagePath + ".xmp";

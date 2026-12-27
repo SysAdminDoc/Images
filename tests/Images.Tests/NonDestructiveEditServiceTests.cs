@@ -578,4 +578,23 @@ public sealed class NonDestructiveEditServiceTests
         Assert.Equal(before, File.ReadAllBytes(source + ".xmp"));
         Assert.False(File.Exists(source + ".xmp.bak"));
     }
+
+    [Fact]
+    public void ARawFilesStemSidecar_AppliesItsEditStackToTheRawOnly_NotToItsJpegTwin()
+    {
+        using var temp = TestDirectory.Create();
+        var donor = WriteImage(temp.Path, "donor.png", 8, 4);
+        var service = new NonDestructiveEditService();
+        Assert.True(service.AppendOperation(donor, "rotate", new Dictionary<string, string> { ["degrees"] = "90" }).Success);
+        File.Move(donor + ".xmp", Path.Combine(temp.Path, "photo.xmp"));
+        var raw = Path.Combine(temp.Path, "photo.cr3");
+        var jpeg = Path.Combine(temp.Path, "photo.jpg");
+        File.WriteAllBytes(raw, [0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70]);
+        File.Copy(donor, jpeg);
+
+        Assert.Equal("rotate", Assert.Single(service.LoadSnapshot(raw).Operations).Kind);
+        Assert.NotEqual("", NonDestructiveEditService.DisplayToken(raw));
+        Assert.Empty(service.LoadSnapshot(jpeg).Operations);
+        Assert.Equal("", NonDestructiveEditService.DisplayToken(jpeg));
+    }
 }
