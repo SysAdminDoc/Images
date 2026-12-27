@@ -74,6 +74,7 @@
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button x:Name="StartButton"
+                            AutomationProperties.Name="{Binding Text, ElementName=StartText}"
                             Style="{StaticResource PrimaryButton}"
                             IsEnabled="False"
                             Click="StartButton_Click">

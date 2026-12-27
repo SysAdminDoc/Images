@@ -25,7 +25,7 @@ public sealed class MapPane : FrameworkElement
 
     private const double DragThreshold = 4;
     private const double SinglePinRadius = 6.5;
-    private const double BadgeFontSize = 12;
+    private const double BadgeFontSize = 13;
     private const double FitMargin = 48;
     private const int FitMaxZoom = 12;
 

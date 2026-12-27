@@ -361,7 +361,7 @@ public partial class ReferenceBoardWindow : Window
         var detail = new TextBlock
         {
             Text = $"{pixelWidth} x {pixelHeight} - {family}",
-            FontSize = 12,
+            FontSize = 13,
             TextTrimming = TextTrimming.CharacterEllipsis,
             Margin = new Thickness(0, 2, 0, 0)
         };
@@ -541,7 +541,7 @@ public partial class ReferenceBoardWindow : Window
         var titleBlock = new TextBlock
         {
             Text = title,
-            FontSize = 12,
+            FontSize = 13,
             FontWeight = FontWeights.SemiBold,
             VerticalAlignment = VerticalAlignment.Center
         };

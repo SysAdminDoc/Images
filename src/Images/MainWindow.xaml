@@ -4119,7 +4119,9 @@
                                 <TextBlock Text="{Binding RenameStatusText}"
                                            Foreground="{DynamicResource TextBrush}"
                                            FontSize="13.5"
-                                           FontWeight="SemiBold" />
+                                           FontWeight="SemiBold"
+                                           AutomationProperties.LiveSetting="Polite"
+                                           a11y:LiveRegionBehavior.AnnounceChanges="True" />
                                 <TextBlock Text="{Binding RenamePreview}"
                                            Foreground="{DynamicResource SubtextBrush}"
                                            FontSize="13"
@@ -4580,6 +4582,7 @@
                                            a11y:LiveRegionBehavior.AnnounceChanges="True" />
                             </a11y:GroupBorder>
                             <Button x:Name="GainMapToggle"
+                                    AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}"
                                     Margin="0,6,0,0"
                                     Padding="10,3"
                                     HorizontalAlignment="Left"

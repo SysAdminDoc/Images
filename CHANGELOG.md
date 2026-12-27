@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Narrator now reads rename results as they happen, small labels drawn in code are at least 13 pt, and preview pictures and buttons labelled at run time have spoken names. (V140-280)
 - Face review, the zoom selection box, the loupe ring and the transparency checkerboard now use the current theme's colours and update at once when you switch themes. (V140-278)
 - Reduce motion now covers every fade, pulse, spin and menu animation, and until you change it, it follows the Animation effects switch in Windows. (V140-279)
 - A new setting, "Don't enlarge small pictures", opens a picture smaller than the window at its own size in the middle instead of stretching it. Larger pictures still shrink to fit. (V140-262)

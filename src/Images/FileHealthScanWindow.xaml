@@ -270,6 +270,7 @@
                                         CornerRadius="{StaticResource Radius.Sm.CR}"
                                         ClipToBounds="True">
                                     <Image x:Name="PreviewImage"
+                                           AutomationProperties.Name="{Binding Text, ElementName=FileNameText}"
                                            Stretch="Uniform"
                                            RenderOptions.BitmapScalingMode="HighQuality" />
                                 </Border>

@@ -106,7 +106,9 @@
                                             BorderThickness="1"
                                             CornerRadius="6"
                                             ClipToBounds="True">
-                                        <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                                        <Image Source="{Binding Thumbnail}"
+                                               AutomationProperties.Name="{Binding DisplayName}"
+                                               Stretch="UniformToFill" />
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding DisplayName}"
@@ -188,6 +190,7 @@
                             <Viewbox Stretch="Uniform">
                                 <Grid Width="{Binding SelectedImageWidth}" Height="{Binding SelectedImageHeight}">
                                     <Image Source="{Binding SelectedImageSource}"
+                                           AutomationProperties.Name="{Binding SelectedItem.SourceFileName}"
                                            Width="{Binding SelectedImageWidth}"
                                            Height="{Binding SelectedImageHeight}"
                                            Stretch="Fill"
@@ -247,7 +250,9 @@
                                         Background="{DynamicResource Surface0Brush}"
                                         CornerRadius="8"
                                         ClipToBounds="True">
-                                    <Image Source="{Binding SelectedItem.Thumbnail}" Stretch="Uniform" />
+                                    <Image Source="{Binding SelectedItem.Thumbnail}"
+                                           AutomationProperties.Name="{Binding SelectedItem.DisplayName}"
+                                           Stretch="Uniform" />
                                 </Border>
                                 <TextBlock Text="{Binding SelectedItem.ClusterLabel}"
                                            FontWeight="SemiBold"

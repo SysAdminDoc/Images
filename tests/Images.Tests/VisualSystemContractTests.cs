@@ -301,6 +301,85 @@ public sealed partial class VisualSystemContractTests
         Assert.DoesNotContain("new SolidColorBrush(Color.From", viewer, StringComparison.Ordinal);
     }
 
+    // V140-280: the 13 pt floor holds for text built in code too, BadgeFontSize and the like included.
+    [Fact]
+    public void TextBuiltInCodeIsNeverSmallerThanThirteenPoints()
+    {
+        Assert.Matches(AnyFontSizeInCode(), "    private const double BadgeFontSize = 12;");
+        Assert.Matches(AnyFontSizeInCode(), "            FontSize = 12,");
+
+        var sourceRoot = Path.Combine(RepositoryRoot(), "src", "Images");
+        var failures = new List<string>();
+        var sizes = 0;
+        foreach (var path in SourceFiles(sourceRoot, "*.cs"))
+        {
+            var lines = File.ReadAllLines(path);
+            for (var index = 0; index < lines.Length; index++)
+            {
+                foreach (Match match in AnyFontSizeInCode().Matches(lines[index]))
+                {
+                    if (!double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var size))
+                        continue;
+
+                    sizes++;
+                    if (size < 13 && !lines[index].Contains("IconFontFamily", StringComparison.Ordinal))
+                        failures.Add($"{Path.GetFileName(path)}:{index + 1} uses {size:0.#} pt text.");
+                }
+            }
+        }
+
+        Assert.True(sizes > 3, $"Only {sizes} font sizes found in code.");
+        Assert.Empty(failures);
+    }
+
+    // V140-280: Narrator reads a picture by its name, and a button by its name when its label is
+    // only filled in at run time. The logo sits beside the app's name, and a picture inside a
+    // button is named by the button.
+    [Fact]
+    public void EveryContentImageAndRuntimeLabelledButtonHasAName()
+    {
+        var sourceRoot = Path.Combine(RepositoryRoot(), "src", "Images");
+        var failures = new List<string>();
+        var images = 0;
+        foreach (var path in SourceFiles(sourceRoot, "*.xaml"))
+        {
+            var document = XDocument.Load(path, LoadOptions.SetLineInfo);
+            foreach (var image in document.Descendants(Presentation + "Image"))
+            {
+                images++;
+                if (HasName(image) || image.Ancestors(Presentation + "Button").Any() ||
+                    (string?)image.Attribute("Source") == "Resources/logo.png")
+                    continue;
+                failures.Add($"{Path.GetFileName(path)}:{((IXmlLineInfo)image).LineNumber} shows a picture with no name.");
+            }
+
+            foreach (var button in document.Descendants(Presentation + "Button"))
+            {
+                if (HasName(button) || button.Attribute("Content") is not null)
+                    continue;
+                var content = button.Elements().Where(element => !element.Name.LocalName.Contains('.', StringComparison.Ordinal)).ToList();
+                if (content.Count == 0 ||
+                    (content.Count == 1 && content[0].Name == Presentation + "TextBlock" && content[0].Attribute("Text") is null))
+                    failures.Add($"{Path.GetFileName(path)}:{((IXmlLineInfo)button).LineNumber} is a button labelled at run time with no name.");
+            }
+        }
+
+        Assert.True(images > 10, $"Only {images} pictures found.");
+        Assert.Empty(failures);
+
+        static bool HasName(XElement element) => element.Attribute("AutomationProperties.Name") is not null;
+    }
+
+    [Fact]
+    public void RenameResultsAreAnnounced()
+    {
+        var document = XDocument.Load(Path.Combine(RepositoryRoot(), "src", "Images", "MainWindow.xaml"));
+        var status = Assert.Single(document.Descendants(Presentation + "TextBlock"),
+            element => (string?)element.Attribute("Text") == "{Binding RenameStatusText}");
+        Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("True", (string?)status.Attributes().SingleOrDefault(attribute => attribute.Name.LocalName == "LiveRegionBehavior.AnnounceChanges")?.Value);
+    }
+
     private static HashSet<string> DefinedKeys(string path)
         => DefinedKey().Matches(File.ReadAllText(path)).Select(match => match.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
 
@@ -324,6 +403,9 @@ public sealed partial class VisualSystemContractTests
 
     [GeneratedRegex(@"\bFontSize\s*=\s*([0-9.]+)")]
     private static partial Regex FontSizeInCode();
+
+    [GeneratedRegex(@"\w*FontSize\s*=\s*([0-9.]+)")]
+    private static partial Regex AnyFontSizeInCode();
 
     [GeneratedRegex(@"x:Key=""([^""]+)""")]
     private static partial Regex DefinedKey();

@@ -520,7 +520,6 @@ public partial class DuplicateCleanupWindow : Window
         ReviewEmptyText.Visibility = isEmpty ? Visibility.Visible : Visibility.Collapsed;
         ReviewHeldText.Visibility = held > 0 ? Visibility.Visible : Visibility.Collapsed;
         QuarantinePlanText.Text = Strings.Format(nameof(Strings.DuplicateCleanupReviewQuarantineFormat), count, Plural(count));
-        System.Windows.Automation.AutomationProperties.SetName(QuarantinePlanButton, QuarantinePlanText.Text);
         QuarantinePlanButton.IsEnabled = count > 0;
     }
 

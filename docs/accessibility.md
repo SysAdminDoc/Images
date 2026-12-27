@@ -34,7 +34,7 @@ The window title is bound to `WindowTitle` (format: `"{filename} -- Images"`), s
 | Page position chip | `"Page position"` | -- |
 | Page scrubber slider | `"Page scrubber"` | `"Drag to jump to another page in the current document or archive."` |
 
-The position chip and gallery workbench use `AutomationProperties.LiveSetting="Polite"` so Narrator announces changes without interrupting the current utterance.
+The position chip, the gallery workbench and the rename status line use `AutomationProperties.LiveSetting="Polite"` so Narrator announces changes without interrupting the current utterance. Rename results (saved, name taken, failed) are read out as they happen.
 
 Named chips, status surfaces, side-panel groups and empty states are `GroupBorder` elements (`Services/GroupBorder.cs`), which UI Automation lists as named groups around their content. A plain `Border` has no automation peer, so a name set on one never reaches Narrator. Use `a11y:GroupBorder` whenever a border needs `AutomationProperties.Name`.
 
@@ -211,7 +211,6 @@ Audited 2026-06-19 against WCAG 2.2 success criteria 2.5.7 (Dragging Movements) 
 
 ## Known limitations
 
-- **No live-region on rename status**: The rename status dot color changes (Pending/Saved/Conflict/Error) are not raised as UIA `LiveRegionChanged` events. Screen reader users must Tab to the status area to hear the current rename state.
 - **Pixel inspector values**: Color values under the cursor (HEX/RGB/HSV) update on mouse move but do not raise live-region events; they must be explicitly focused.
 - **No NVDA/JAWS test matrix**: Automated screen reader testing is not yet part of the release checklist (roadmap item A-06). Testing has been done manually with Windows Narrator.
 - **Gallery item count**: The gallery status text is exposed via `HelpText` on the ListBox but does not auto-announce item count changes.

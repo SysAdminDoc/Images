@@ -55,6 +55,39 @@ public sealed class DuplicateCleanupWindowTests
         });
     }
 
+    // V140-280: Narrator reads the two previews and the quarantine button by the names bound in XAML.
+    [Fact]
+    public void PreviewsAndTheQuarantineButton_HaveNamesForNarrator()
+    {
+        using var temp = TestDirectory.Create();
+        var photos = WriteCopies(temp, "a.png", "b.png");
+        var settings = new SettingsService(Path.Combine(temp.Path, "settings.db"));
+        var service = new DuplicateCleanupService(() => Path.Combine(temp.Path, "quarantine"));
+        var findings = service.Scan([photos], [Path.Combine(photos, "b")]).Findings;
+
+        WindowThread.Run(() =>
+        {
+            var window = new DuplicateCleanupWindow(new RecoveryCenterService(() => temp.Path), settings, service);
+            try
+            {
+                window.ShowFindings(findings);
+                // The names point at text declared later in the XAML; WPF links them once the
+                // dispatcher runs, as it does in a shown window.
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
+
+                Assert.Equal("b.png", System.Windows.Automation.AutomationProperties.GetName(window.PrimaryPreview));
+                Assert.Equal(window.SecondaryNameText.Text, System.Windows.Automation.AutomationProperties.GetName(window.SecondaryPreview));
+                Assert.False(string.IsNullOrEmpty(window.SecondaryNameText.Text));
+                Assert.Equal(window.QuarantinePlanText.Text, System.Windows.Automation.AutomationProperties.GetName(window.QuarantinePlanButton));
+                Assert.False(string.IsNullOrEmpty(window.QuarantinePlanText.Text));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     [Fact]
     public void ExtraHoldingMetadata_StartsUntickedAndSaysWhy()
     {
