@@ -522,9 +522,12 @@ public sealed class MainWindowInputTests
         WindowThread.Run(() =>
         {
             var window = new MainWindow();
+            var viewModel = Assert.IsType<Images.ViewModels.MainViewModel>(window.DataContext);
+            // The size is saved to the settings that every test in this process shares. Left at 320,
+            // a later test's gallery wraps its tiles into rows it doesn't expect (V140-321).
+            var sizeBefore = viewModel.GalleryTileSize;
             try
             {
-                var viewModel = Assert.IsType<Images.ViewModels.MainViewModel>(window.DataContext);
                 var list = Assert.IsType<ListBox>(window.FindName("GalleryItems"));
                 list.ItemsSource = new[] { "one" };
                 foreach (var size in new[] { 120d, 180d, 320d })
@@ -547,6 +550,7 @@ public sealed class MainWindowInputTests
             }
             finally
             {
+                viewModel.GalleryTileSize = sizeBefore;
                 window.Close();
             }
         });

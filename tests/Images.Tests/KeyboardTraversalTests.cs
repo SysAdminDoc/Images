@@ -69,6 +69,13 @@ public sealed class KeyboardTraversalTests
             Assert.Equal(["a.png", "b.png", "c.png"], tiles.Select(Photo));
             Assert.Equal([int.MaxValue, 0, int.MaxValue], tiles.Select(tile => tile.TabIndex));
 
+            // Right reaches c.png only while the three tiles share a row. The gallery's tile size is a
+            // saved setting, and a size another test left behind wrapped c.png onto a second row (V140-321).
+            var list = Find(window, listName);
+            Assert.True(
+                tiles.Select(tile => Math.Round(tile.TranslatePoint(default, list).Y)).Distinct().Count() == 1,
+                $"the tiles don't share a row at tile size {viewModel.GalleryTileSize}");
+
             Assert.True(tiles[1].Focus());
             Assert.True(Press(source, Key.Right));
             Assert.Equal("c.png", Photo(Keyboard.FocusedElement));

@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- The gallery keyboard test no longer fails when run after the tile-size test, which now puts the tile size back. (V140-321)
 - Annotations now stay on the same part of the photo when the edits before them resize, crop or turn it. When the edits include a perspective fix or a straighten, the Annotations window now warns that annotations can land on different content. (V140-319)
 - Redact on a photo that the camera saved turned on its side now lines up with the saved file's compression blocks, so no sliver of the hidden area survives at its edges. (V140-318)
 - Place search now finds names that contain letters such as ø, ł or ß when you type plain letters, so "tromso" finds Tromsø and "lodz" finds Łódź. (V140-320)
