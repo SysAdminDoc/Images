@@ -351,6 +351,47 @@ public sealed class SettingsViewModelTests
         Assert.All(backups, path => Assert.True(File.Exists(path), path));
     }
 
+    // V140-285: removing a watch folder offers Undo, which puts the rule back where it was.
+    [Fact]
+    public void RemoveWatchFolder_OffersUndoThatPutsTheRuleBackInItsPlace()
+    {
+        using var temp = TestDirectory.Create();
+        var settings = new SettingsService(Path.Combine(temp.Path, "settings.db"));
+        var first = new WatchFolderRule(Path.Combine(temp.Path, "first"), Path.Combine(temp.Path, "preset.json"), Path.Combine(temp.Path, "out1"));
+        var second = new WatchFolderRule(Path.Combine(temp.Path, "second"), Path.Combine(temp.Path, "preset.json"), Path.Combine(temp.Path, "out2"));
+        settings.SetString(Keys.WatchFolders, WatchFolderRule.SerializeList([first, second]));
+        var viewModel = new SettingsViewModel(settings);
+
+        viewModel.RemoveWatchFolderCommand.Execute(viewModel.WatchFolders[0]);
+        Assert.Equal([second], WatchFolderRule.ParseList(settings.GetString(Keys.WatchFolders)));
+        Assert.True(viewModel.StatusUndo.IsAvailable);
+
+        viewModel.StatusUndo.UndoCommand.Execute(null);
+
+        Assert.Equal([first, second], viewModel.WatchFolders.Select(row => row.Rule));
+        Assert.Equal([first, second], WatchFolderRule.ParseList(settings.GetString(Keys.WatchFolders)));
+        Assert.Equal(Strings.Format(nameof(Strings.SettingsWatchFolderRestoredFormat), first.Folder), viewModel.SettingsStatusText);
+    }
+
+    // V140-285: Clear logs says how many log files it couldn't delete instead of claiming they all went.
+    [Fact]
+    public void ClearLogs_SaysHowManyFilesItCouldNotDelete()
+    {
+        using var temp = TestDirectory.Create();
+        var logs = Directory.CreateDirectory(Path.Combine(temp.Path, "Logs")).FullName;
+        File.WriteAllText(Path.Combine(logs, "images-20261201.log"), "old");
+        var held = Path.Combine(logs, "images-20261202.log");
+        File.WriteAllText(held, "in use");
+        var viewModel = new SettingsViewModel(new SettingsService(Path.Combine(temp.Path, "settings.db")));
+
+        using (new FileStream(held, FileMode.Open, FileAccess.Read, FileShare.Read))
+            viewModel.ClearLogsIn(logs);
+
+        Assert.Equal([held], Directory.GetFiles(logs));
+        Assert.Equal(Strings.Format(nameof(Strings.SettingsLogsClearedPartialFormat), 1, ""), viewModel.SettingsStatusText);
+        Assert.Equal(SettingsViewModel.SettingsStatusToneKind.Warning, viewModel.SettingsStatusTone);
+    }
+
     [Fact]
     public void ClearRecoveryLog_WhenTheUndoOfferEnds_ClearsForGoodAndNeverDeletesABackup()
     {

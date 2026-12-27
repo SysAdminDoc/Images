@@ -407,10 +407,22 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
     private void RemoveWatchFolder(object? parameter)
     {
-        if (parameter is not WatchFolderRow row || !WatchFolders.Remove(row))
+        if (parameter is not WatchFolderRow row)
             return;
+        var index = WatchFolders.IndexOf(row);
+        if (index < 0)
+            return;
+
+        WatchFolders.RemoveAt(index);
         SaveWatchFolders();
         SetStatus(Strings.Format(nameof(Strings.SettingsWatchFolderRemovedFormat), row.Rule.Folder), SettingsStatusToneKind.Success);
+        // V140-285: Undo puts the rule back in its place while it's offered.
+        StatusUndo.Offer(() =>
+        {
+            WatchFolders.Insert(Math.Min(index, WatchFolders.Count), row);
+            SaveWatchFolders();
+            SetStatus(Strings.Format(nameof(Strings.SettingsWatchFolderRestoredFormat), row.Rule.Folder), SettingsStatusToneKind.Success);
+        });
     }
 
     // ---- File changes ----
@@ -1486,19 +1498,25 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
-    private void ClearLogs()
+    private void ClearLogs() => ClearLogsIn(AppStorage.TryGetAppDirectory("Logs"));
+
+    /// <summary>V140-285: deletes the logs in <paramref name="dir"/> and says how many couldn't be deleted.</summary>
+    internal void ClearLogsIn(string? dir)
     {
         try
         {
-            var dir = AppStorage.TryGetAppDirectory("Logs");
+            var kept = 0;
             if (dir is not null && Directory.Exists(dir))
             {
                 foreach (var file in Directory.GetFiles(dir, "images-*.log"))
                 {
-                    try { File.Delete(file); } catch { }
+                    try { File.Delete(file); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { kept++; }
                 }
             }
-            SetStatus(Strings.SettingsLogsCleared, SettingsStatusToneKind.Success);
+            SetStatus(
+                kept == 0 ? Strings.SettingsLogsCleared : Strings.Format(nameof(Strings.SettingsLogsClearedPartialFormat), kept, Plural(kept)),
+                kept == 0 ? SettingsStatusToneKind.Success : SettingsStatusToneKind.Warning);
             RefreshStorageDetail();
         }
         catch (Exception ex)

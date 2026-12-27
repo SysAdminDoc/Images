@@ -76,6 +76,17 @@ public sealed class KeywordSetService
         return true;
     }
 
+    /// <summary>V140-285: puts a removed set back at <paramref name="index"/>, as Undo does, unless its name is taken again.</summary>
+    public void Restore(KeywordSetDefinition set, int index)
+    {
+        ArgumentNullException.ThrowIfNull(set);
+        if (_sets.Count >= MaxSetCount || _sets.Any(s => s.Name.Equals(set.Name, StringComparison.OrdinalIgnoreCase)))
+            return;
+
+        _sets.Insert(Math.Clamp(index, 0, _sets.Count), set);
+        Save();
+    }
+
     public bool Rename(string oldName, string newName)
     {
         if (string.IsNullOrWhiteSpace(newName)) return false;

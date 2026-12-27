@@ -56,6 +56,16 @@ public static class ExternalProgramService
             .Where(existing => !existing.Path.Equals(programPath, StringComparison.OrdinalIgnoreCase))
             .ToList());
 
+    /// <summary>V140-285: puts a removed program back at <paramref name="index"/>, as Undo does.</summary>
+    public static void Restore(SettingsService settings, ExternalProgram program, int index)
+    {
+        var programs = Load(settings)
+            .Where(existing => !existing.Path.Equals(program.Path, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        programs.Insert(Math.Clamp(index, 0, programs.Count), program);
+        Save(settings, programs.Take(MaxPrograms).ToList());
+    }
+
     /// <summary>One launch with up to <see cref="MaxPhotos"/> photos, each its own argument.</summary>
     public static ProcessStartInfo BuildStartInfo(ExternalProgram program, IReadOnlyList<string> photos)
     {

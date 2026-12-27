@@ -685,6 +685,7 @@ public static class Strings
     public static string SettingsThumbnailCacheCleared => Get(nameof(SettingsThumbnailCacheCleared));
     public static string SettingsThumbnailCacheClearFailedFormat => Get(nameof(SettingsThumbnailCacheClearFailedFormat));
     public static string SettingsLogsCleared => Get(nameof(SettingsLogsCleared));
+    public static string SettingsLogsClearedPartialFormat => Get(nameof(SettingsLogsClearedPartialFormat));
     public static string SettingsLogsClearFailedFormat => Get(nameof(SettingsLogsClearFailedFormat));
     public static string SettingsRecoveryLogCleared => Get(nameof(SettingsRecoveryLogCleared));
     public static string SettingsRecoveryLogClearFailedFormat => Get(nameof(SettingsRecoveryLogClearFailedFormat));
@@ -1665,6 +1666,7 @@ public static class Strings
     public static string MainToastOpenWithTrimmedFormat => Get(nameof(MainToastOpenWithTrimmedFormat));
     public static string MainToastOpenWithAddedFormat => Get(nameof(MainToastOpenWithAddedFormat));
     public static string MainToastOpenWithRemovedFormat => Get(nameof(MainToastOpenWithRemovedFormat));
+    public static string MainToastOpenWithRestoredFormat => Get(nameof(MainToastOpenWithRestoredFormat));
     public static string MainUiShare => Get(nameof(MainUiShare));
     public static string ShareTitleManyFormat => Get(nameof(ShareTitleManyFormat));
     public static string ShareWindowNotReady => Get(nameof(ShareWindowNotReady));
@@ -1823,6 +1825,7 @@ public static class Strings
     public static string SettingsWatchFolderOffFormat => Get(nameof(SettingsWatchFolderOffFormat));
     public static string SettingsWatchFolderAddedFormat => Get(nameof(SettingsWatchFolderAddedFormat));
     public static string SettingsWatchFolderRemovedFormat => Get(nameof(SettingsWatchFolderRemovedFormat));
+    public static string SettingsWatchFolderRestoredFormat => Get(nameof(SettingsWatchFolderRestoredFormat));
     public static string SettingsWatchFolderProblemFormat => Get(nameof(SettingsWatchFolderProblemFormat));
     public static string SettingsWatchFolderDuplicate => Get(nameof(SettingsWatchFolderDuplicate));
     public static string SettingsWatchFoldersOnStatus => Get(nameof(SettingsWatchFoldersOnStatus));
@@ -2489,6 +2492,7 @@ public static class Strings
     public static string TagGraphCategorySetSavedFormat => Get(nameof(TagGraphCategorySetSavedFormat));
     public static string TagGraphCategorySetLoadedFormat => Get(nameof(TagGraphCategorySetLoadedFormat));
     public static string TagGraphCategorySetDeleted => Get(nameof(TagGraphCategorySetDeleted));
+    public static string TagGraphCategorySetRestoredFormat => Get(nameof(TagGraphCategorySetRestoredFormat));
 
     // ---- Reference board window ----
     public static string ReferenceBoardWindowTitle => Get(nameof(ReferenceBoardWindowTitle));

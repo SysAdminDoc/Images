@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Media;
 using Images.Localization;
 using Images.Services;
+using Images.ViewModels;
 
 namespace Images;
 
@@ -14,6 +15,7 @@ public partial class TagGraphWindow : Window
     private readonly ObservableCollection<string> _aliasRows = [];
     private readonly ObservableCollection<string> _parentRows = [];
     private readonly ObservableCollection<string> _previewRows = [];
+    private readonly TimedUndo _statusUndo = new();
     private string? _currentImagePath;
 
     public TagGraphWindow()
@@ -26,6 +28,8 @@ public partial class TagGraphWindow : Window
         _tagGraph = tagGraph ?? new TagGraphService();
         _categorySets = categorySets ?? new KeywordSetService();
         InitializeComponent();
+        StatusUndoButton.DataContext = _statusUndo;
+        Closed += (_, _) => _statusUndo.Expire();
 
         AliasList.ItemsSource = _aliasRows;
         ParentList.ItemsSource = _parentRows;
@@ -163,12 +167,7 @@ public partial class TagGraphWindow : Window
     private void DeleteCategorySetButton_Click(object sender, RoutedEventArgs e)
     {
         if (!DeleteSelectedCategorySet())
-        {
             SetStatus(Strings.TagGraphSelectCategorySet, TagGraphStatus.Warning);
-            return;
-        }
-
-        SetStatus(Strings.TagGraphCategorySetDeleted, TagGraphStatus.Ready);
     }
 
     private void CategorySetComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
@@ -198,13 +197,27 @@ public partial class TagGraphWindow : Window
         return true;
     }
 
+    internal TimedUndo StatusUndo => _statusUndo;
+
     internal bool DeleteSelectedCategorySet()
     {
-        if (CategorySetComboBox.SelectedItem is not KeywordSetDefinition selected || !_categorySets.Remove(selected.Name))
+        if (CategorySetComboBox.SelectedItem is not KeywordSetDefinition selected)
+            return false;
+
+        var index = _categorySets.Sets.ToList().FindIndex(set => set.Name.Equals(selected.Name, StringComparison.OrdinalIgnoreCase));
+        if (!_categorySets.Remove(selected.Name))
             return false;
 
         RefreshCategorySets();
         CategorySetNameBox.Clear();
+        SetStatus(Strings.TagGraphCategorySetDeleted, TagGraphStatus.Ready);
+        // V140-285: Undo puts the set back in its place while it's offered.
+        _statusUndo.Offer(() =>
+        {
+            _categorySets.Restore(selected, index);
+            RefreshCategorySets(selected.Name);
+            SetStatus(Strings.Format(nameof(Strings.TagGraphCategorySetRestoredFormat), selected.Name), TagGraphStatus.Ready);
+        });
         return true;
     }
 
@@ -276,6 +289,8 @@ public partial class TagGraphWindow : Window
 
     private void SetStatus(string message, TagGraphStatus status)
     {
+        // A new message ends the Undo offered with the previous one.
+        _statusUndo.Expire();
         StatusText.Text = message;
         StatusDot.ShowStatus(status switch
         {

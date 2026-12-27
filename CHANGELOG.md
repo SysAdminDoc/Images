@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Removing a watch folder, a program from Open with, or a tag category set now offers Undo, which puts it back where it was. Clear logs now says how many log files it couldn't delete, such as the one Images is still writing. (V140-285)
 - Images now requires SQLite 3.55.0 or newer, the same version its release check asks for, and Diagnostics flags an older copy. (V140-299)
 - If the separate picture decoder refuses to start, Images now stops and says so instead of quietly reading the picture inside the viewer, and suggests reinstalling. (V140-300)
 - When a search finds nothing, the window now says whether you still need to build an index or no photo matched your words, and suggests describing the picture differently. (V140-286)

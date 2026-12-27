@@ -5473,9 +5473,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (program is null)
             return;
 
+        var index = ExternalProgramService.Load(_settings).ToList()
+            .FindIndex(existing => existing.Path.Equals(program.Path, StringComparison.OrdinalIgnoreCase));
         ExternalProgramService.Remove(_settings, program.Path);
         Raise(nameof(OpenWithPrograms));
-        Toast(Strings.Format(nameof(Strings.MainToastOpenWithRemovedFormat), program.Name));
+        // V140-285: Undo puts the program back in its place for as long as the toast shows.
+        ToastWithUndo(Strings.Format(nameof(Strings.MainToastOpenWithRemovedFormat), program.Name), () =>
+        {
+            ExternalProgramService.Restore(_settings, program, index);
+            Raise(nameof(OpenWithPrograms));
+            Toast(Strings.Format(nameof(Strings.MainToastOpenWithRestoredFormat), program.Name));
+        });
     }
 
     private static bool StartProgramDefault(System.Diagnostics.ProcessStartInfo start)

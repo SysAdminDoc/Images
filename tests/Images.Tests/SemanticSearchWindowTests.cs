@@ -35,6 +35,42 @@ public sealed class SemanticSearchWindowTests
         });
     }
 
+    // V140-285: deleting a category set offers Undo, which puts the set back where it was.
+    [Fact]
+    public void TagGraphCategorySet_DeleteOffersUndoThatPutsItBackInItsPlace()
+    {
+        using var temp = TestDirectory.Create();
+        var sets = new KeywordSetService(System.IO.Path.Combine(temp.Path, "sets.json"));
+        var graph = new TagGraphService(System.IO.Path.Combine(temp.Path, "graph.json"));
+
+        WindowThread.Run(() =>
+        {
+            var window = new TagGraphWindow(graph, sets);
+            try
+            {
+                Assert.True(window.SaveCategorySet("Editorial", "draft"));
+                Assert.True(window.SaveCategorySet("Travel", "beach"));
+                window.CategorySetComboBox.SelectedItem = sets.Sets[0];
+
+                Assert.True(window.DeleteSelectedCategorySet());
+                Assert.Equal(["Travel"], sets.Sets.Select(set => set.Name));
+                Assert.True(window.StatusUndo.IsAvailable);
+                window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+                Assert.Same(window.StatusUndo.UndoCommand, window.StatusUndoButton.Command);
+
+                window.StatusUndo.UndoCommand.Execute(null);
+
+                Assert.Equal(["Editorial", "Travel"], sets.Sets.Select(set => set.Name));
+                Assert.False(window.StatusUndo.IsAvailable);
+                Assert.Equal(Images.Localization.Strings.Format(nameof(Images.Localization.Strings.TagGraphCategorySetRestoredFormat), "Editorial"), window.StatusText.Text);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     [Fact]
     public void RevealResult_UsesExplorerRevealAction()
     {

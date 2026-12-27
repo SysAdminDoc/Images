@@ -886,6 +886,29 @@ public sealed class MainViewModelStateTests
         });
     }
 
+    // V140-285: removing an Open with program offers Undo on the toast, which puts it back in its place.
+    [Fact]
+    public void RemoveOpenWithProgram_ToastUndoPutsTheProgramBackInItsPlace()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var settings = CreateSettings(temp);
+            ExternalProgramService.Add(settings, Path.Combine(Environment.SystemDirectory, "cmd.exe"));
+            ExternalProgramService.Add(settings, Path.Combine(Environment.SystemDirectory, "notepad.exe"));
+            using var viewModel = new MainViewModel(settings);
+            var before = viewModel.OpenWithPrograms.Select(program => program.Path).ToArray();
+
+            viewModel.RemoveOpenWithProgramCommand.Execute(viewModel.OpenWithPrograms[0]);
+            Assert.Single(viewModel.OpenWithPrograms);
+            Assert.True(viewModel.HasToastUndo);
+
+            viewModel.ToastUndoCommand.Execute(null);
+
+            Assert.Equal(before, viewModel.OpenWithPrograms.Select(program => program.Path));
+        });
+    }
+
     // V140-300: a decoder that refuses to start leaves the picture unopened, and the card says why.
     [Fact]
     public void OpenFile_WhenTheDecoderRefusesToStart_ShowsTheRefusalAndNoPicture()

@@ -2457,6 +2457,9 @@ Details written to:
   <data name="SettingsLogsCleared" xml:space="preserve">
     <value>[!!!!! Log files cleared. !!!!!]</value>
   </data>
+  <data name="SettingsLogsClearedPartialFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Logs cleared, but {0} file{1} couldn't be deleted. A log Images is still writing to stays until Images closes. !!!!!!!!!!!!]</value>
+  </data>
   <data name="SettingsLogsClearFailedFormat" xml:space="preserve">
     <value>[!!!!!!! Could not clear logs: {0} !!!!!!!]</value>
   </data>
@@ -5097,6 +5100,9 @@ Details written to:
   <data name="MainToastOpenWithRemovedFormat" xml:space="preserve">
     <value>[!!!!!!! {0} removed from Open with. !!!!!!!]</value>
   </data>
+  <data name="MainToastOpenWithRestoredFormat" xml:space="preserve">
+    <value>[!!!!!!! {0} is back in Open with. !!!!!!!]</value>
+  </data>
   <data name="MainUiShare" xml:space="preserve">
     <value>[!! Share... !!]</value>
   </data>
@@ -5570,6 +5576,9 @@ Details written to:
   </data>
   <data name="SettingsWatchFolderRemovedFormat" xml:space="preserve">
     <value>[!!!!!! Stopped watching {0}. !!!!!!]</value>
+  </data>
+  <data name="SettingsWatchFolderRestoredFormat" xml:space="preserve">
+    <value>[!!!!! Watching {0} again. !!!!!]</value>
   </data>
   <data name="SettingsWatchFolderProblemFormat" xml:space="preserve">
     <value>[!!!!!!!!! That folder can't be watched. {0} !!!!!!!!!]</value>
@@ -7505,6 +7514,9 @@ Details written to:
   </data>
   <data name="TagGraphCategorySetDeleted" xml:space="preserve">
     <value>[!!!!!! Deleted category set. !!!!!!]</value>
+  </data>
+  <data name="TagGraphCategorySetRestoredFormat" xml:space="preserve">
+    <value>[!!!!!!! Category set “{0}” is back. !!!!!!!]</value>
   </data>
   <data name="ReferenceBoardWindowTitle" xml:space="preserve">
     <value>[!!!!!! Images - Reference board !!!!!!]</value>
