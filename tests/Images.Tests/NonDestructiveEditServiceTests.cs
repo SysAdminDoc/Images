@@ -111,6 +111,47 @@ public sealed class NonDestructiveEditServiceTests
         Assert.Equal((80u, 60u), (image.Width, image.Height));
     }
 
+    // V140-312: a Redact box after a crop at (5,3), and after a turn too, covers whole 16x16 blocks of
+    // the 4:2:0 source, counted from the source's corner rather than the cropped picture's.
+    [Theory]
+    [InlineData(false, 11, 13, 27, 29)]
+    [InlineData(true, 11, 11, 27, 27)]
+    public void ApplyOperations_RedactAfterACrop_CoversWholeBlocksOfTheSourceJpeg(bool turn, int left, int top, int right, int bottom)
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "420.jpg");
+        using (var source = ExportEncoderServiceTests.SolidImage(64, 64))
+        {
+            source.Settings.SetDefine(MagickFormat.Jpeg, "sampling-factor", "4:2:0");
+            source.Write(path, MagickFormat.Jpeg);
+        }
+
+        var operations = new List<EditOperation>
+        {
+            new("c", "crop", DateTimeOffset.UtcNow, true, new Dictionary<string, string> { ["x"] = "5", ["y"] = "3", ["width"] = "50", ["height"] = "40" })
+        };
+        if (turn)
+            operations.Add(new("t", "rotate", DateTimeOffset.UtcNow, true, new Dictionary<string, string> { ["degrees"] = "90" }));
+        // Source pixels 25..29 x 23..27 either way, inside the source block 16..32 x 16..32.
+        var box = new ImageAnnotationItem(ImageAnnotationKind.Redact, 20, 20, 4, 4, 0, 0, "", 1, "#F38BA8", 4, 28, []);
+        operations.Add(new("a", "annotation", DateTimeOffset.UtcNow, true,
+            new ImageAnnotationPlan([box]) { RedactBlockSize = ImageAnnotationService.RedactBlockSizeFor(path) }.ToEditParameters()));
+
+        using var image = MagickSafeReader.Read(path);
+        NonDestructiveEditService.ApplyOperations(image, operations);
+
+        using var pixels = image.GetPixels();
+        for (var y = 0; y < (int)image.Height; y++)
+        {
+            for (var x = 0; x < (int)image.Width; x++)
+            {
+                var color = pixels.GetPixel(x, y).ToColor()!;
+                var black = color.R == 0 && color.G == 0 && color.B == 0;
+                Assert.True(black == (x >= left && x < right && y >= top && y < bottom), $"({x},{y}) is {color}");
+            }
+        }
+    }
+
     // V140-309: a sidecar asking for more retouch strokes, red-eye marks, annotations or pen points than
     // the cap is refused whole, as brush strokes are, so the viewer shows the picture unedited.
     [Theory]

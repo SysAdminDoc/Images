@@ -135,7 +135,12 @@ public static class ImageAnnotationService
         return new ImageAnnotationPlan(items) { RedactBlockSize = NormalizeBlockSize(plan.RedactBlockSize) };
     }
 
-    public static void Apply(MagickImage image, ImageAnnotationPlan plan)
+    public static void Apply(MagickImage image, ImageAnnotationPlan plan) => Apply(image, plan, sourceGrid: null);
+
+    /// <param name="sourceGrid">Where the edits before this one (crop, turn, flip, resize) moved the
+    /// points of the source picture, so Redact blocks are counted from the source's corner. Null when
+    /// <paramref name="image"/> is the source as read.</param>
+    internal static void Apply(MagickImage image, ImageAnnotationPlan plan, RegionMap? sourceGrid)
     {
         ArgumentNullException.ThrowIfNull(image);
         var normalized = Normalize(plan);
@@ -173,7 +178,7 @@ public static class ImageAnnotationService
                     ApplyPixelate(image, item);
                     break;
                 case ImageAnnotationKind.Redact:
-                    ApplyRedaction(image, item, redactBlock);
+                    ApplyRedaction(image, item, redactBlock, sourceGrid);
                     break;
             }
         }
@@ -195,16 +200,54 @@ public static class ImageAnnotationService
     /// the picture. Empty when the box lies outside it.
     /// </summary>
     public static (int X, int Y, int Width, int Height) RedactArea(ImageAnnotationItem item, int block, int imageWidth, int imageHeight)
+        => RedactArea(item, block, imageWidth, imageHeight, sourceGrid: null);
+
+    /// <summary>
+    /// V140-312: with <paramref name="sourceGrid"/> the blocks are the source picture's, counted from
+    /// its corner and carried through the edits before the annotation, so a box after a crop by an
+    /// offset that isn't a whole block still covers whole source blocks. After an edit the grid can't
+    /// follow (a perspective fix or a straighten) the blocks are counted from this picture's corner.
+    /// </summary>
+    internal static (int X, int Y, int Width, int Height) RedactArea(
+        ImageAnnotationItem item, int block, int imageWidth, int imageHeight, RegionMap? sourceGrid)
     {
         block = NormalizeBlockSize(block);
         var (x1, y1, x2, y2) = Rect(item);
         imageWidth = Math.Max(0, imageWidth);
         imageHeight = Math.Max(0, imageHeight);
-        var left = (int)Math.Floor(Math.Clamp(x1, 0, imageWidth) / block) * block;
-        var top = (int)Math.Floor(Math.Clamp(y1, 0, imageHeight) / block) * block;
-        var right = Math.Min(imageWidth, (int)Math.Ceiling(Math.Clamp(x2, 0, imageWidth) / block) * block);
-        var bottom = Math.Min(imageHeight, (int)Math.Ceiling(Math.Clamp(y2, 0, imageHeight) / block) * block);
-        return (left, top, Math.Max(0, right - left), Math.Max(0, bottom - top));
+        (x1, x2) = (Math.Clamp(x1, 0, imageWidth), Math.Clamp(x2, 0, imageWidth));
+        (y1, y2) = (Math.Clamp(y1, 0, imageHeight), Math.Clamp(y2, 0, imageHeight));
+        if (x2 <= x1 || y2 <= y1)
+            return (0, 0, 0, 0);
+
+        var grid = sourceGrid is { CanMap: true } ? sourceGrid : null;
+        var source = Bounds(x1, y1, x2, y2, grid is null ? static (x, y) => (x, y) : grid.ToSource);
+        var edited = Bounds(
+            Math.Floor(Snap(source.Left) / block) * block,
+            Math.Floor(Snap(source.Top) / block) * block,
+            Math.Ceiling(Snap(source.Right) / block) * block,
+            Math.Ceiling(Snap(source.Bottom) / block) * block,
+            grid is null ? static (x, y) => (x, y) : grid.ToEdited);
+        var left = Math.Clamp((int)Math.Floor(Snap(edited.Left)), 0, imageWidth);
+        var top = Math.Clamp((int)Math.Floor(Snap(edited.Top)), 0, imageHeight);
+        var right = Math.Clamp((int)Math.Ceiling(Snap(edited.Right)), left, imageWidth);
+        var bottom = Math.Clamp((int)Math.Ceiling(Snap(edited.Bottom)), top, imageHeight);
+        return (left, top, right - left, bottom - top);
+    }
+
+    // The bounds of a rectangle's four corners once moved; a turn by other than a right angle tilts it.
+    private static (double Left, double Top, double Right, double Bottom) Bounds(
+        double x1, double y1, double x2, double y2, Func<double, double, (double X, double Y)> move)
+    {
+        var corners = new[] { move(x1, y1), move(x2, y1), move(x1, y2), move(x2, y2) };
+        return (corners.Min(p => p.X), corners.Min(p => p.Y), corners.Max(p => p.X), corners.Max(p => p.Y));
+    }
+
+    // A resize leaves rounding noise on edges that are whole pixels; it mustn't grow the area a block.
+    private static double Snap(double value)
+    {
+        var whole = Math.Round(value);
+        return Math.Abs(value - whole) < 1e-6 ? whole : value;
     }
 
     /// <summary>
@@ -473,9 +516,9 @@ public static class ImageAnnotationService
     }
 
     // Opaque black with hard edges: no antialiasing, so every pixel in the area is fully covered.
-    private static void ApplyRedaction(MagickImage image, ImageAnnotationItem item, int block)
+    private static void ApplyRedaction(MagickImage image, ImageAnnotationItem item, int block, RegionMap? sourceGrid)
     {
-        var (x, y, width, height) = RedactArea(item, block, (int)image.Width, (int)image.Height);
+        var (x, y, width, height) = RedactArea(item, block, (int)image.Width, (int)image.Height, sourceGrid);
         if (width <= 0 || height <= 0)
             return;
 

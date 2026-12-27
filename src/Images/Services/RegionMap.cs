@@ -56,6 +56,17 @@ internal sealed class RegionMap
 
     public void Lose() => CanMap = false;
 
+    /// <summary>Where a point of the upright source, in pixels, lands on the edited picture.</summary>
+    public (double X, double Y) ToEdited(double x, double y) => ((_a * x) + (_b * y) + _c, (_d * x) + (_e * y) + _f);
+
+    /// <summary>The point of the upright source, in pixels, that lands on this point of the edited picture.</summary>
+    public (double X, double Y) ToSource(double x, double y)
+    {
+        var determinant = (_a * _e) - (_b * _d);
+        var (dx, dy) = (x - _c, y - _f);
+        return (((_e * dx) - (_b * dy)) / determinant, ((_a * dy) - (_d * dx)) / determinant);
+    }
+
     private void Then(double a, double b, double c, double d, double e, double f, int width, int height)
     {
         var (a0, b0, c0, d0, e0, f0) = (_a, _b, _c, _d, _e, _f);

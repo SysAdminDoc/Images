@@ -416,7 +416,8 @@ public sealed class NonDestructiveEditService
                     ImageAutoEnhanceService.Apply(image, ImageAutoEnhanceService.FromParameters(operation.Parameters));
                     break;
                 case "annotation":
-                    ImageAnnotationService.Apply(image, ImageAnnotationService.FromParameters(operation.Parameters));
+                    // The edits so far moved the source's compression grid; Redact boxes follow it.
+                    ImageAnnotationService.Apply(image, ImageAnnotationService.FromParameters(operation.Parameters), regions);
                     break;
                 case "perspective":
                     PerspectiveCorrectionService.Apply(

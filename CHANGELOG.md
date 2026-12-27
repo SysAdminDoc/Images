@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- A redaction box drawn after cropping, turning or resizing a JPEG now hides whole blocks of the original photo, so no partly covered block can leak what is under the box. (V140-312)
 - The distribution, support and privacy docs and the README now match the v0.2.33 release files and how the privacy reset behaves. The release checklist now asks for these docs to be re-read before tagging. (V140-282)
 - A cover picked for a gallery stack now stays after reopening the folder or restarting Images, as long as that photo is still in the stack. The privacy reset clears these choices, and Undo brings them back. (V140-314)
 - When another program rewrites a photo or its XMP sidecar, the gallery tile's marks update without reopening the folder. A burst of writes causes one re-read per tile, and nothing is read while marks are off. (V140-313)
