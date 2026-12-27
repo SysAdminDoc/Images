@@ -101,8 +101,8 @@
                                         <ColumnDefinition Width="8" />
                                     </Grid.ColumnDefinitions>
                                     <Border Width="64" Height="64"
-                                            Background="{DynamicResource SurfaceRaisedBrush}"
-                                            BorderBrush="{DynamicResource BorderBrush}"
+                                            Background="{DynamicResource Surface0Brush}"
+                                            BorderBrush="{DynamicResource HairlineBrush}"
                                             BorderThickness="1"
                                             CornerRadius="6"
                                             ClipToBounds="True">
@@ -120,7 +120,21 @@
                                                    Style="{StaticResource Text.Hint}"
                                                    TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <Border Grid.Column="2" Background="{Binding DecisionBrush}" CornerRadius="3" />
+                                    <Border Grid.Column="2" CornerRadius="3">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource YellowBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Decision}" Value="Accepted">
+                                                        <Setter Property="Background" Value="{DynamicResource GreenBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Decision}" Value="Rejected">
+                                                        <Setter Property="Background" Value="{DynamicResource RedBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                    </Border>
                                 </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -166,8 +180,8 @@
                                        Margin="0,3,0,0" />
                         </StackPanel>
                         <Border Grid.Row="1"
-                                Background="#FF111317"
-                                BorderBrush="{DynamicResource BorderBrush}"
+                                Background="{DynamicResource ViewportBrush}"
+                                BorderBrush="{DynamicResource HairlineBrush}"
                                 BorderThickness="1"
                                 CornerRadius="8"
                                 ClipToBounds="True">
@@ -192,9 +206,25 @@
                                             <DataTemplate>
                                                 <Border Width="{Binding Width}"
                                                         Height="{Binding Height}"
-                                                        BorderBrush="{Binding Brush}"
-                                                        BorderThickness="{Binding Thickness}"
-                                                        Background="{Binding Fill}" />
+                                                        BorderThickness="{Binding Thickness}">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource YellowBrush}" />
+                                                            <Setter Property="Background" Value="Transparent" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Decision}" Value="Accepted">
+                                                                    <Setter Property="BorderBrush" Value="{DynamicResource GreenBrush}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Decision}" Value="Rejected">
+                                                                    <Setter Property="BorderBrush" Value="{DynamicResource RedBrush}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                    <Setter Property="Background" Value="{DynamicResource BrushTintAccentBrush}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                </Border>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
@@ -214,7 +244,7 @@
                         <Border Style="{StaticResource Card}" Padding="10,8">
                             <StackPanel>
                                 <Border Height="170"
-                                        Background="{DynamicResource SurfaceRaisedBrush}"
+                                        Background="{DynamicResource Surface0Brush}"
                                         CornerRadius="8"
                                         ClipToBounds="True">
                                     <Image Source="{Binding SelectedItem.Thumbnail}" Stretch="Uniform" />

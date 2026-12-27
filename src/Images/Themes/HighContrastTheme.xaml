@@ -79,4 +79,8 @@
     <SolidColorBrush x:Key="WorkspaceTopBarBrush" Color="{StaticResource BaseColor}" />
     <SolidColorBrush x:Key="WorkspaceTopBarBorderBrush" Color="{StaticResource Surface1Color}" />
     <SolidColorBrush x:Key="InspectorPanelBrush" Color="{StaticResource MantleColor}" />
+    <SolidColorBrush x:Key="ZoomSelectionBrush" Color="{StaticResource BlueColor}" />
+    <SolidColorBrush x:Key="ZoomSelectionFillBrush" Color="Transparent" />
+    <x:Static x:Key="TransparencyGridAColor" Member="SystemColors.WindowColor" />
+    <x:Static x:Key="TransparencyGridBColor" Member="SystemColors.GrayTextColor" />
 </ResourceDictionary>

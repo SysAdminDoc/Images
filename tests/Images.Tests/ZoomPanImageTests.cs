@@ -646,6 +646,46 @@ public sealed class ZoomPanImageTests
     }
 
     [Fact]
+    public void MarqueeLoupeAndCheckerboard_FollowTheTheme_IncludingALiveSwitch()
+    {
+        RunOnSta(() =>
+        {
+            var clear = BitmapSource.Create(200, 100, 96, 96, PixelFormats.Bgra32, null, new byte[200 * 100 * 4], 800);
+            clear.Freeze();
+            var control = new ZoomPanImage { Source = clear, ShowTransparencyGrid = true };
+            control.Resources.MergedDictionaries.Add(Theme(Color.FromRgb(0x10, 0x20, 0x30), 0x11, 0x22));
+            Hosted(control, (_, _) =>
+            {
+                AssertTheme(Color.FromRgb(0x10, 0x20, 0x30), 0x11, 0x22);
+
+                control.Resources.MergedDictionaries[0] = Theme(Color.FromRgb(0xA0, 0xB0, 0xC0), 0xEE, 0xCC);
+                control.UpdateLayout();
+
+                AssertTheme(Color.FromRgb(0xA0, 0xB0, 0xC0), 0xEE, 0xCC);
+            });
+
+            void AssertTheme(Color accent, byte blueA, byte blueB)
+            {
+                Assert.Equal(accent, ((SolidColorBrush)control.ZoomSelectionMarquee.Stroke).Color);
+                Assert.Equal(Color.FromArgb(0x33, accent.R, accent.G, accent.B), ((SolidColorBrush)control.ZoomSelectionMarquee.Fill).Color);
+                Assert.Equal(accent, ((SolidColorBrush)control.LoupeRing.Stroke).Color);
+                var row = MiddleRow(control);
+                for (var x = 0; x < row.Length; x++)
+                    Assert.True(Math.Abs(row[x] - blueA) <= 3 || Math.Abs(row[x] - blueB) <= 3, $"Pixel {x} is {row[x]}, not this theme's grid.");
+            }
+        });
+
+        // The keys the themes define; the grid colours differ only in blue, which MiddleRow reads.
+        static ResourceDictionary Theme(Color accent, byte blueA, byte blueB) => new()
+        {
+            ["ZoomSelectionBrush"] = new SolidColorBrush(accent),
+            ["ZoomSelectionFillBrush"] = new SolidColorBrush(Color.FromArgb(0x33, accent.R, accent.G, accent.B)),
+            ["TransparencyGridAColor"] = Color.FromRgb(0x50, 0x50, blueA),
+            ["TransparencyGridBColor"] = Color.FromRgb(0x50, 0x50, blueB),
+        };
+    }
+
+    [Fact]
     public void PanningAZoomedPhoto_ShowsTheDecodedBitmapItself()
     {
         RunOnSta(() =>

@@ -66,8 +66,6 @@ public sealed class ZoomPanImage : ContentControl
         IsHitTestVisible = false,
         Visibility = Visibility.Collapsed,
         StrokeThickness = 1,
-        Stroke = new SolidColorBrush(Color.FromRgb(0xF5, 0xA9, 0x7F)),
-        Fill = new SolidColorBrush(Color.FromArgb(0x33, 0xF5, 0xA9, 0x7F)),
         HorizontalAlignment = HorizontalAlignment.Left,
         VerticalAlignment = VerticalAlignment.Top,
     };
@@ -82,7 +80,6 @@ public sealed class ZoomPanImage : ContentControl
         IsHitTestVisible = false,
         Visibility = Visibility.Collapsed,
         StrokeThickness = 2,
-        Stroke = new SolidColorBrush(Color.FromRgb(0xF5, 0xA9, 0x7F)),
         HorizontalAlignment = HorizontalAlignment.Left,
         VerticalAlignment = VerticalAlignment.Top,
     };
@@ -410,7 +407,8 @@ public sealed class ZoomPanImage : ContentControl
         RaiseViewChanged();
     }
 
-    // RD-04: transparency checkerboard.
+    // RD-04: transparency checkerboard. Its colours follow the theme (TransparencyGridAColor and
+    // TransparencyGridBColor); these defaults are the dark theme's, for a control with no theme.
     public static readonly DependencyProperty ShowTransparencyGridProperty = DependencyProperty.Register(
         nameof(ShowTransparencyGrid), typeof(bool), typeof(ZoomPanImage),
         new PropertyMetadata(false, (d, e) => ((ZoomPanImage)d).UpdateTransparencyGrid()));
@@ -528,6 +526,12 @@ public sealed class ZoomPanImage : ContentControl
         LostMouseCapture += (_, _) => OnCaptureLost();
 
         SetResourceReference(FocusVisualStyleProperty, "FocusVisual");
+        // Theme colours stay references, so a live theme switch repaints them too (V140-278).
+        _zoomSelectionRect.SetResourceReference(Shape.StrokeProperty, "ZoomSelectionBrush");
+        _zoomSelectionRect.SetResourceReference(Shape.FillProperty, "ZoomSelectionFillBrush");
+        _loupe.SetResourceReference(Shape.StrokeProperty, "ZoomSelectionBrush");
+        SetResourceReference(TransparencyGridColorAProperty, "TransparencyGridAColor");
+        SetResourceReference(TransparencyGridColorBProperty, "TransparencyGridBColor");
 
         IsManipulationEnabled = true;
         ManipulationStarting += OnManipulationStarting;
@@ -758,6 +762,10 @@ public sealed class ZoomPanImage : ContentControl
 
     internal bool IsSkiaStaticRendererActive =>
         _skiaImage.HasBitmap && _skiaImage.Visibility == Visibility.Visible;
+
+    internal Shape ZoomSelectionMarquee => _zoomSelectionRect;
+
+    internal Shape LoupeRing => _loupe;
 
     private ImageSource? InvertIfPossible(ImageSource? source)
     {

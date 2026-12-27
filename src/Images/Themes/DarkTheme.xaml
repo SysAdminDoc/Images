@@ -96,6 +96,11 @@
     <SolidColorBrush x:Key="WorkspaceTopBarBrush" Color="#FC15181D" />
     <SolidColorBrush x:Key="WorkspaceTopBarBorderBrush" Color="#40545A66" />
     <SolidColorBrush x:Key="InspectorPanelBrush" Color="#FE15181D" />
+    <!-- The viewer's zoom marquee and loupe ring, and the checkerboard behind clear pixels. -->
+    <SolidColorBrush x:Key="ZoomSelectionBrush" Color="#FFF5A97F" />
+    <SolidColorBrush x:Key="ZoomSelectionFillBrush" Color="#33F5A97F" />
+    <Color x:Key="TransparencyGridAColor">#FF2A2A2E</Color>
+    <Color x:Key="TransparencyGridBColor">#FF3A3A40</Color>
 
     <!-- ============ Radius scale ============ -->
     <!-- Restrained geometry keeps dense tool surfaces professional and compact. -->

@@ -85,5 +85,9 @@
     <SolidColorBrush x:Key="WorkspaceTopBarBrush" Color="#F8EFF1F5" />
     <SolidColorBrush x:Key="WorkspaceTopBarBorderBrush" Color="#8C7C7F93" />
     <SolidColorBrush x:Key="InspectorPanelBrush" Color="#F8E9ECF3" />
+    <SolidColorBrush x:Key="ZoomSelectionBrush" Color="#FFFE640B" />
+    <SolidColorBrush x:Key="ZoomSelectionFillBrush" Color="#33FE640B" />
+    <Color x:Key="TransparencyGridAColor">#FFFFFFFF</Color>
+    <Color x:Key="TransparencyGridBColor">#FFDCE0E8</Color>
 
 </ResourceDictionary>

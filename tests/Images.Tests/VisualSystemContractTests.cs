@@ -234,6 +234,76 @@ public sealed partial class VisualSystemContractTests
         Assert.True(mockup.Length > 100_000, "The generated implementation reference should be a real high-fidelity raster mockup.");
     }
 
+    // V140-278: a key no theme defines leaves the brush empty. Latte and High Contrast sit on top
+    // of the dark theme, so each must re-colour every brush and colour the dark theme has.
+    [Fact]
+    public void EveryResourceKeyResolvesInEveryTheme()
+    {
+        var sourceRoot = Path.Combine(RepositoryRoot(), "src", "Images");
+        var themes = Path.Combine(sourceRoot, "Themes");
+        var dark = DefinedKeys(Path.Combine(themes, "DarkTheme.xaml"));
+        var shared = dark.Union(DefinedKeys(Path.Combine(sourceRoot, "App.xaml"))).ToHashSet(StringComparer.Ordinal);
+        var failures = new List<string>();
+        var uses = 0;
+
+        foreach (var path in SourceFiles(sourceRoot, "*.xaml"))
+            Check(path, ResourceInXaml(), DefinedKeys(path));
+        foreach (var path in SourceFiles(sourceRoot, "*.cs"))
+        {
+            var partner = path.EndsWith(".xaml.cs", StringComparison.Ordinal) ? path[..^3] : null;
+            Check(path, ResourceInCode(), partner is not null && File.Exists(partner) ? DefinedKeys(partner) : new HashSet<string>());
+        }
+
+        foreach (var overlay in new[] { "LatteTheme.xaml", "HighContrastTheme.xaml" })
+        {
+            var keys = DefinedKeys(Path.Combine(themes, overlay));
+            foreach (var key in dark.Where(key => key.EndsWith("Brush", StringComparison.Ordinal) || key.EndsWith("Color", StringComparison.Ordinal)))
+            {
+                if (!keys.Contains(key))
+                    failures.Add($"{overlay} doesn't define {key}.");
+            }
+        }
+
+        Assert.True(uses > 1000, $"Only {uses} resource uses found.");
+        Assert.Empty(failures);
+
+        void Check(string path, Regex use, HashSet<string> own)
+        {
+            var lines = File.ReadAllLines(path);
+            for (var index = 0; index < lines.Length; index++)
+            {
+                foreach (Match match in use.Matches(lines[index]))
+                {
+                    uses++;
+                    var key = match.Groups[1].Value;
+                    if (!shared.Contains(key) && !own.Contains(key))
+                        failures.Add($"{Path.GetFileName(path)}:{index + 1} uses {key}, which no theme defines.");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void FaceReviewSemanticSearchAndTheViewerTakeTheirColoursFromTheTheme()
+    {
+        var sourceRoot = Path.Combine(RepositoryRoot(), "src", "Images");
+        var faceReview = File.ReadAllText(Path.Combine(sourceRoot, "FaceReviewWindow.xaml"));
+        Assert.DoesNotMatch(@"=""#[0-9A-Fa-f]{6,8}""", faceReview);
+        var faceReviewCode = File.ReadAllText(Path.Combine(sourceRoot, "FaceReviewWindow.xaml.cs"));
+        Assert.DoesNotContain("Color.From", faceReviewCode, StringComparison.Ordinal);
+        Assert.DoesNotContain("SolidColorBrush", faceReviewCode, StringComparison.Ordinal);
+
+        // A brush copied out of the resources keeps the old theme's colour after a switch.
+        var semanticSearch = File.ReadAllText(Path.Combine(sourceRoot, "SemanticSearchWindow.xaml.cs"));
+        Assert.DoesNotContain("(Brush)FindResource(", semanticSearch, StringComparison.Ordinal);
+
+        var viewer = File.ReadAllText(Path.Combine(sourceRoot, "Controls", "ZoomPanImage.cs"));
+        Assert.DoesNotContain("new SolidColorBrush(Color.From", viewer, StringComparison.Ordinal);
+    }
+
+    private static HashSet<string> DefinedKeys(string path)
+        => DefinedKey().Matches(File.ReadAllText(path)).Select(match => match.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+
     private static void AssertSetter(XDocument theme, string key, string property, string expected)
         => Assert.Equal(expected, SetterValue(FindStyle(theme, key), property));
 
@@ -254,6 +324,16 @@ public sealed partial class VisualSystemContractTests
 
     [GeneratedRegex(@"\bFontSize\s*=\s*([0-9.]+)")]
     private static partial Regex FontSizeInCode();
+
+    [GeneratedRegex(@"x:Key=""([^""]+)""")]
+    private static partial Regex DefinedKey();
+
+    [GeneratedRegex(@"\{(?:Dynamic|Static)Resource\s+([A-Za-z0-9_.]+)\s*\}")]
+    private static partial Regex ResourceInXaml();
+
+    // A whole key in quotes, as the last argument: "SmartRule" + name is built at run time.
+    [GeneratedRegex(@"(?:FindResource|TryFindResource|SetResourceReference)\([^;""]*?""([A-Za-z0-9_.]+)""\s*\)")]
+    private static partial Regex ResourceInCode();
 
     private static string RepositoryRoot()
     {

@@ -593,7 +593,12 @@ public partial class SemanticSearchWindow : Window
             if (color is { } paint)
                 swatch.Background = ToBrush(paint);
             else
-                swatch.Content = new TextBlock { Text = ((char)0xE75C).ToString(), FontFamily = (FontFamily)FindResource("IconFontFamily"), Foreground = (Brush)FindResource("SubtextBrush") };
+            {
+                // A reference, not a copy, so a live theme switch recolours it (V140-278).
+                var eraser = new TextBlock { Text = ((char)0xE75C).ToString(), FontFamily = (FontFamily)FindResource("IconFontFamily") };
+                eraser.SetResourceReference(TextBlock.ForegroundProperty, "SubtextBrush");
+                swatch.Content = eraser;
+            }
             swatch.Click += (_, _) => SelectSketchBrush(swatch);
             SketchSwatches.Children.Add(swatch);
             _sketchSwatches.Add(swatch);
@@ -619,7 +624,7 @@ public partial class SemanticSearchWindow : Window
         foreach (var other in _sketchSwatches)
         {
             var selected = ReferenceEquals(other, swatch);
-            other.BorderBrush = (Brush)FindResource(selected ? "FocusRingBrush" : "HairlineBrush");
+            other.SetResourceReference(BorderBrushProperty, selected ? "FocusRingBrush" : "HairlineBrush");
             other.BorderThickness = new Thickness(selected ? 2 : 1);
         }
     }

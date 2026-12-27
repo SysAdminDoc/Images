@@ -338,8 +338,8 @@ public partial class FaceReviewWindow : Window, INotifyPropertyChanged
                 face.Y,
                 face.Width,
                 face.Height,
-                item.DecisionBrush,
-                new SolidColorBrush(Color.FromArgb(selected ? (byte)50 : (byte)24, 255, 255, 255)),
+                item.Decision,
+                selected,
                 selected ? 5 : 3));
         }
     }
@@ -370,9 +370,6 @@ public partial class FaceReviewWindow : Window, INotifyPropertyChanged
 
 public sealed class FaceReviewItemViewModel : ObservableObject
 {
-    private static readonly Brush PendingBrush = FrozenBrush(Color.FromRgb(230, 164, 44));
-    private static readonly Brush AcceptedBrush = FrozenBrush(Color.FromRgb(57, 191, 112));
-    private static readonly Brush RejectedBrush = FrozenBrush(Color.FromRgb(222, 76, 86));
     private FaceReviewDecision _decision;
     private string _name = string.Empty;
     private BitmapSource? _thumbnail;
@@ -410,7 +407,6 @@ public sealed class FaceReviewItemViewModel : ObservableObject
         {
             if (!Set(ref _decision, value)) return;
             Raise(nameof(DecisionText));
-            Raise(nameof(DecisionBrush));
             ReviewChanged?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -438,25 +434,11 @@ public sealed class FaceReviewItemViewModel : ObservableObject
         _ => Strings.Get("FaceReviewPending"),
     };
 
-    public Brush DecisionBrush => Decision switch
-    {
-        FaceReviewDecision.Accepted => AcceptedBrush,
-        FaceReviewDecision.Rejected => RejectedBrush,
-        _ => PendingBrush,
-    };
-
     public event EventHandler? ReviewChanged;
 
     public FaceReviewEntry ToReview() => new(Candidate.Key, Decision, Name);
 
     public override string ToString() => $"{DisplayName}, {DecisionText}";
-
-    private static Brush FrozenBrush(Color color)
-    {
-        var brush = new SolidColorBrush(color);
-        brush.Freeze();
-        return brush;
-    }
 }
 
 public sealed record FaceReviewOverlayItem(
@@ -464,6 +446,6 @@ public sealed record FaceReviewOverlayItem(
     double Y,
     double Width,
     double Height,
-    Brush Brush,
-    Brush Fill,
+    FaceReviewDecision Decision,
+    bool IsSelected,
     double Thickness);
