@@ -387,7 +387,7 @@ public sealed class NonDestructiveEditService
     /// <summary>Returns where the edit moved the picture's points, for saved face and object regions.</summary>
     internal static RegionMap ApplyOperations(MagickImage image, IEnumerable<EditOperation> operations)
     {
-        var regions = RegionMap.Start((int)image.Width, (int)image.Height);
+        var regions = RegionMap.Start((int)image.Width, (int)image.Height, StoredOrientation(image));
         foreach (var operation in operations)
         {
             if (!operation.Enabled)
@@ -465,6 +465,11 @@ public sealed class NonDestructiveEditService
 
         return regions;
     }
+
+    // V140-318: the reader turned the picture upright by its EXIF orientation, which the profile keeps
+    // until the picture is written, so a Redact box can count blocks from the stored file's corner.
+    private static int StoredOrientation(MagickImage image)
+        => image.GetProfile("exif")?.ToByteArray() is { } exif ? EditedMetadata.ReadOrientation(exif) : 0;
 
     public static IReadOnlyList<EditOperation> GetOperations(EditStackSnapshot snapshot, string? virtualCopyId = null)
     {

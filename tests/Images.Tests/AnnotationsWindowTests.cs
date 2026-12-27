@@ -123,6 +123,39 @@ public sealed class AnnotationsWindowTests
         });
     }
 
+    // V140-318: the window shows a photo stored sideways (orientation 6) upright, and its Redact
+    // preview grows to the blocks of the file as stored: the stored rows 16..32 of a 40-high file
+    // are the upright columns 8..24.
+    [Fact]
+    public void RedactPreview_OnAJpegTurnedByItsOrientation_GrowsToTheStoredFilesBlocks()
+    {
+        WindowThread.Run(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var path = Path.Combine(temp.Path, "turned.jpg");
+            using (var image = ExportEncoderServiceTests.SolidImage(48, 40))
+            {
+                var exif = new ImageMagick.ExifProfile();
+                exif.SetValue(ImageMagick.ExifTag.Orientation, (ushort)6);
+                image.SetProfile(exif);
+                image.Orientation = ImageMagick.Orientation.RightTop;
+                image.Settings.SetDefine(ImageMagick.MagickFormat.Jpeg, "sampling-factor", "4:2:0");
+                image.Write(path, ImageMagick.MagickFormat.Jpeg);
+            }
+
+            var window = new AnnotationsWindow(path, _ => { });
+            try
+            {
+                var box = new ImageAnnotationItem(ImageAnnotationKind.Redact, 10, 20, 4, 4, 0, 0, "", 1, "#F38BA8", 4, 28, []);
+                Assert.Equal((8, 16, 16, 16), window.RedactAreaOf(box));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     [Fact]
     public void ShouldHandleWindowKey_IgnoresTextEntryFocus()
     {

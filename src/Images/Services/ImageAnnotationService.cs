@@ -207,6 +207,8 @@ public static class ImageAnnotationService
     /// its corner and carried through the edits before the annotation, so a box after a crop by an
     /// offset that isn't a whole block still covers whole source blocks. After an edit the grid can't
     /// follow (a perspective fix or a straighten) the blocks are counted from this picture's corner.
+    /// V140-318: the corner is the one of the picture as stored, so on a photo turned upright by its
+    /// orientation tag the blocks still line up with the file's.
     /// </summary>
     internal static (int X, int Y, int Width, int Height) RedactArea(
         ImageAnnotationItem item, int block, int imageWidth, int imageHeight, RegionMap? sourceGrid)
@@ -221,13 +223,13 @@ public static class ImageAnnotationService
             return (0, 0, 0, 0);
 
         var grid = sourceGrid is { CanMap: true } ? sourceGrid : null;
-        var source = Bounds(x1, y1, x2, y2, grid is null ? static (x, y) => (x, y) : grid.ToSource);
+        var source = Bounds(x1, y1, x2, y2, grid is null ? static (x, y) => (x, y) : grid.EditedToStored);
         var edited = Bounds(
             Math.Floor(Snap(source.Left) / block) * block,
             Math.Floor(Snap(source.Top) / block) * block,
             Math.Ceiling(Snap(source.Right) / block) * block,
             Math.Ceiling(Snap(source.Bottom) / block) * block,
-            grid is null ? static (x, y) => (x, y) : grid.ToEdited);
+            grid is null ? static (x, y) => (x, y) : grid.StoredToEdited);
         var left = Math.Clamp((int)Math.Floor(Snap(edited.Left)), 0, imageWidth);
         var top = Math.Clamp((int)Math.Floor(Snap(edited.Top)), 0, imageHeight);
         var right = Math.Clamp((int)Math.Ceiling(Snap(edited.Right)), left, imageWidth);
@@ -261,6 +263,25 @@ public static class ImageAnnotationService
 
         var mcu = JpegMetadataSegments.ReadMcuSize(path);
         return NormalizeBlockSize(Math.Max(mcu.Width, mcu.Height));
+    }
+
+    /// <summary>
+    /// V140-318: the grid Redact boxes on the file grow to, for a picture of it turned upright:
+    /// blocks are counted from the corner of the picture as stored, before its orientation tag.
+    /// </summary>
+    internal static RegionMap RedactGridFor(string path, int uprightWidth, int uprightHeight)
+    {
+        var orientation = 0;
+        try
+        {
+            using var header = MagickSafeReader.Ping(path);
+            orientation = (int)header.Orientation;
+        }
+        catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidOperationException)
+        {
+        }
+
+        return RegionMap.Start(uprightWidth, uprightHeight, orientation);
     }
 
     /// <summary>

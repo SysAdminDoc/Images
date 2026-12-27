@@ -15,6 +15,10 @@ internal sealed class RegionMap
     // x' = a*x + b*y + c and y' = d*x + e*y + f, in pixels.
     private double _a = 1, _b, _c, _d, _e = 1, _f;
 
+    // The same for a point of the picture as stored, before its orientation tag turned it upright,
+    // to the upright source (V140-318).
+    private double _sa = 1, _sb, _sc, _sd, _se = 1, _sf;
+
     private RegionMap(int width, int height)
     {
         SourceWidth = Width = Math.Max(1, width);
@@ -22,6 +26,27 @@ internal sealed class RegionMap
     }
 
     public static RegionMap Start(int uprightWidth, int uprightHeight) => new(uprightWidth, uprightHeight);
+
+    /// <param name="storedOrientation">The EXIF orientation (1 to 8) the picture was turned upright by,
+    /// so a JPEG's compression blocks can be counted from the corner of the picture as stored; 0 or 1
+    /// when it was stored upright.</param>
+    public static RegionMap Start(int uprightWidth, int uprightHeight, int storedOrientation)
+    {
+        var map = new RegionMap(uprightWidth, uprightHeight);
+        double w = map.Width, h = map.Height;
+        (map._sa, map._sb, map._sc, map._sd, map._se, map._sf) = storedOrientation switch
+        {
+            2 => (-1d, 0d, w, 0d, 1d, 0d),
+            3 => (-1d, 0d, w, 0d, -1d, h),
+            4 => (1d, 0d, 0d, 0d, -1d, h),
+            5 => (0d, 1d, 0d, 1d, 0d, 0d),
+            6 => (0d, -1d, w, 1d, 0d, 0d),
+            7 => (0d, -1d, w, -1d, 0d, h),
+            8 => (0d, 1d, 0d, -1d, 0d, h),
+            _ => (1d, 0d, 0d, 0d, 1d, 0d),
+        };
+        return map;
+    }
 
     public int SourceWidth { get; }
     public int SourceHeight { get; }
@@ -65,6 +90,19 @@ internal sealed class RegionMap
         var determinant = (_a * _e) - (_b * _d);
         var (dx, dy) = (x - _c, y - _f);
         return (((_e * dx) - (_b * dy)) / determinant, ((_a * dy) - (_d * dx)) / determinant);
+    }
+
+    /// <summary>Where a point of the picture as stored, in pixels, lands on the edited picture.</summary>
+    public (double X, double Y) StoredToEdited(double x, double y)
+        => ToEdited((_sa * x) + (_sb * y) + _sc, (_sd * x) + (_se * y) + _sf);
+
+    /// <summary>The point of the picture as stored, in pixels, that lands on this point of the edited picture.</summary>
+    public (double X, double Y) EditedToStored(double x, double y)
+    {
+        var (sourceX, sourceY) = ToSource(x, y);
+        var determinant = (_sa * _se) - (_sb * _sd);
+        var (dx, dy) = (sourceX - _sc, sourceY - _sf);
+        return (((_se * dx) - (_sb * dy)) / determinant, ((_sa * dy) - (_sd * dx)) / determinant);
     }
 
     private void Then(double a, double b, double c, double d, double e, double f, int width, int height)

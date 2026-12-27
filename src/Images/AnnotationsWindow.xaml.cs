@@ -32,6 +32,8 @@ public partial class AnnotationsWindow : Window
     // WebP gets a warning that covering part of it may not hide everything.
     private readonly int _redactBlock;
     private readonly bool _lossyWebP;
+    // V140-318: the picture shown is turned upright, so blocks are counted from the stored file's corner.
+    private RegionMap? _redactGrid;
 
     // V140-226: a placed item can be selected, dragged and restyled. Undo steps back through every
     // change (add, move, restyle, delete, reset), one snapshot of the list each.
@@ -79,6 +81,7 @@ public partial class AnnotationsWindow : Window
 
             _imageWidth = bitmap.PixelWidth;
             _imageHeight = bitmap.PixelHeight;
+            _redactGrid = ImageAnnotationService.RedactGridFor(_imagePath, _imageWidth, _imageHeight);
             _hasLoadError = false;
             PreviewImage.Source = bitmap;
             ResizePreviewImage();
@@ -678,10 +681,14 @@ public partial class AnnotationsWindow : Window
         }
     }
 
+    // The area a Redact box covers once saved: grown to whole blocks of the file as stored.
+    internal (int X, int Y, int Width, int Height) RedactAreaOf(ImageAnnotationItem item)
+        => ImageAnnotationService.RedactArea(item, _redactBlock, _imageWidth, _imageHeight, _redactGrid);
+
     // Shows the area the saved box will cover: grown to whole blocks, solid black.
     private void DrawOverlayRedaction(ImageAnnotationItem item, bool isPreview)
     {
-        var (x, y, width, height) = ImageAnnotationService.RedactArea(item, _redactBlock, _imageWidth, _imageHeight);
+        var (x, y, width, height) = RedactAreaOf(item);
         if (width <= 0 || height <= 0)
             return;
 

@@ -152,6 +152,43 @@ public sealed class NonDestructiveEditServiceTests
         }
     }
 
+    // V140-318: a 4:2:0 JPEG stored 48 wide and 40 high with orientation 6 is 40 wide and 48 high
+    // upright. Its stored rows 16..32 are the upright columns 8..24 (40 isn't a whole number of 16-pixel
+    // blocks), so a box at upright 10..14 x 20..24 covers upright 8..24 x 16..32 in the saved copy.
+    [Fact]
+    public void Save_RedactOnAJpegTurnedByItsOrientation_CoversWholeBlocksOfTheStoredPicture()
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "turned.jpg");
+        using (var stored = ExportEncoderServiceTests.SolidImage(48, 40))
+        {
+            var exif = new ExifProfile();
+            exif.SetValue(ExifTag.Orientation, (ushort)6);
+            stored.SetProfile(exif);
+            stored.Orientation = ImageMagick.Orientation.RightTop;
+            stored.Settings.SetDefine(MagickFormat.Jpeg, "sampling-factor", "4:2:0");
+            stored.Write(path, MagickFormat.Jpeg);
+        }
+
+        var box = new ImageAnnotationItem(ImageAnnotationKind.Redact, 10, 20, 4, 4, 0, 0, "", 1, "#F38BA8", 4, 28, []);
+        var annotation = new EditOperation("a", "annotation", DateTimeOffset.UtcNow, true,
+            new ImageAnnotationPlan([box]) { RedactBlockSize = ImageAnnotationService.RedactBlockSizeFor(path) }.ToEditParameters());
+        var saved = ImageExportService.Save(path, Path.Combine(temp.Path, "saved.png"), [annotation]);
+
+        using var image = new MagickImage(saved);
+        Assert.Equal((40u, 48u), (image.Width, image.Height));
+        using var pixels = image.GetPixels();
+        for (var y = 0; y < (int)image.Height; y++)
+        {
+            for (var x = 0; x < (int)image.Width; x++)
+            {
+                var color = pixels.GetPixel(x, y).ToColor()!;
+                var black = color.R == 0 && color.G == 0 && color.B == 0;
+                Assert.True(black == (x >= 8 && x < 24 && y >= 16 && y < 32), $"({x},{y}) is {color}");
+            }
+        }
+    }
+
     // V140-309: a sidecar asking for more retouch strokes, red-eye marks, annotations or pen points than
     // the cap is refused whole, as brush strokes are, so the viewer shows the picture unedited.
     [Theory]
