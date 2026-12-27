@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- A new setting, "Don't enlarge small pictures", opens a picture smaller than the window at its own size in the middle instead of stretching it. Larger pictures still shrink to fit. (V140-262)
 - A slideshow step taken while a slow picture is loading now shows the picture it moved to. (V140-306)
 - Page turns keep working while a slow page loads, so pressing next page twice lands two pages later. Saving and other running work still hold page turns back. (V140-305)
 - A JPEG XL file saved without the container now says it can't hold content credentials, instead of saying none were found. (V140-303)

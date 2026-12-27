@@ -578,6 +578,19 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool DontEnlargeSmallPictures
+    {
+        get => _settings.GetBool(Keys.DontEnlargeSmallPictures, false);
+        set
+        {
+            _settings.SetBool(Keys.DontEnlargeSmallPictures, value);
+            Raise(nameof(DontEnlargeSmallPictures));
+            SetStatus(
+                value ? Strings.SettingsDontEnlargeSmallOnStatus : Strings.SettingsDontEnlargeSmallOffStatus,
+                SettingsStatusToneKind.Success);
+        }
+    }
+
     public bool FollowExplorerSort
     {
         get => _settings.GetBool(Keys.FollowExplorerSort, true);
@@ -1305,6 +1318,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Raise(nameof(ColorManagedDisplay));
         Raise(nameof(ReuseWindow));
         Raise(nameof(WheelNavigation));
+        Raise(nameof(DontEnlargeSmallPictures));
         Raise(nameof(IndexPhotoText));
         Raise(nameof(FilmstripVisibleOnStartup));
         Raise(nameof(MetadataHudVisibleOnStartup));

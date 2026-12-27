@@ -363,9 +363,8 @@ public sealed class ZoomPanImageTests
     // 2000 one-pixel columns, black and white in turn, 200 rows tall. In a 400 by 300 view the
     // fitted picture is 400 by 40, so five columns share each screen pixel. At 100% it is
     // 2000 by 200 from x = -800, so screen pixel x shows column x + 800, black when x is even.
-    private static BitmapSource MakeStripes()
+    private static BitmapSource MakeStripes(int width = 2000, int height = 200)
     {
-        const int width = 2000, height = 200;
         var pixels = new byte[width * height * 4];
         for (var i = 0; i < pixels.Length; i += 4)
         {
@@ -425,6 +424,59 @@ public sealed class ZoomPanImageTests
                 control.SetZoomMode(ZoomPanImage.ZoomMode.Fit);
                 control.Rotation = 180;
                 Assert.Equal(1.0, control.GetViewState().Scale, precision: 6);
+            });
+        });
+    }
+
+    [Fact]
+    public void DontEnlargeSmallPictures_OpensASmallPictureAtOneHundredPercentInTheMiddle()
+    {
+        RunOnSta(() =>
+        {
+            // 100 one-pixel columns, 40 rows: Fit would draw it 400 by 160 in a 400 by 300 view.
+            var control = new ZoomPanImage { DontEnlargeSmallPictures = true, Source = MakeStripes(100, 40) };
+            Hosted(control, (_, _) =>
+            {
+                var deviceScale = VisualTreeHelper.GetDpi(control).DpiScaleX;
+                var matrix = control.GetImageToViewportMatrix();
+                var topLeft = matrix.Transform(new Point(0, 0));
+                var bottomRight = matrix.Transform(new Point(100, 40));
+                Assert.Equal(100 / deviceScale, bottomRight.X - topLeft.X, precision: 3);
+                Assert.Equal(40 / deviceScale, bottomRight.Y - topLeft.Y, precision: 3);
+                Assert.Equal(control.ActualWidth / 2, (topLeft.X + bottomRight.X) / 2, precision: 3);
+                Assert.Equal(control.ActualHeight / 2, (topLeft.Y + bottomRight.Y) / 2, precision: 3);
+
+                // One picture pixel to each screen pixel: every column keeps its own colour.
+                control.UpdateLayout();
+                var row = MiddleRow(control, deviceScale);
+                var left = (int)Math.Round(topLeft.X * deviceScale);
+                for (var x = 0; x < 100; x++)
+                    AssertNear(x % 2 == 0 ? 0 : 255, row[left + x], x);
+            });
+        });
+    }
+
+    [Fact]
+    public void DontEnlargeSmallPictures_StillFitsALargePicture_AndTurningItOffEnlargesASmallOne()
+    {
+        RunOnSta(() =>
+        {
+            var control = new ZoomPanImage { DontEnlargeSmallPictures = true, Source = MakeSolid(1500, 1000) };
+            Hosted(control, (_, _) =>
+            {
+                Assert.Equal(new ZoomPanViewState(1, 0, 0), control.GetViewState());
+
+                control.Source = MakeSolid(100, 40);
+                Assert.True(control.GetViewState().Scale < 1);
+
+                control.DontEnlargeSmallPictures = false;
+                Assert.Equal(new ZoomPanViewState(1, 0, 0), control.GetViewState());
+
+                control.DontEnlargeSmallPictures = true;
+                control.SetZoomMode(ZoomPanImage.ZoomMode.Fit);
+                var bottomRight = control.GetImageToViewportMatrix().Transform(new Point(100, 40));
+                var topLeft = control.GetImageToViewportMatrix().Transform(new Point(0, 0));
+                Assert.Equal(100 / VisualTreeHelper.GetDpi(control).DpiScaleX, bottomRight.X - topLeft.X, precision: 3);
             });
         });
     }

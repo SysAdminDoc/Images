@@ -94,6 +94,22 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
+    public void DontEnlargeSmallPictures_DefaultsOffAndPersists()
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "settings.db");
+        var viewModel = new SettingsViewModel(new SettingsService(path));
+
+        Assert.False(viewModel.DontEnlargeSmallPictures);
+
+        viewModel.DontEnlargeSmallPictures = true;
+
+        Assert.Equal(Strings.SettingsDontEnlargeSmallOnStatus, viewModel.SettingsStatusText);
+        Assert.True(new SettingsViewModel(new SettingsService(path)).DontEnlargeSmallPictures);
+        Assert.True(SettingsTransferService.IsPortableSetting(Keys.DontEnlargeSmallPictures));
+    }
+
+    [Fact]
     public void LoupeMagnification_DefaultsTo2xAndPersistsSelection()
     {
         using var temp = TestDirectory.Create();

@@ -3120,6 +3120,18 @@ Details written to:
   <data name="SettingsWheelNavigationOffStatus" xml:space="preserve">
     <value>[!!!!!!! The mouse wheel zooms again. !!!!!!!]</value>
   </data>
+  <data name="SettingsDontEnlargeSmallTitle" xml:space="preserve">
+    <value>[!!!!!!! Don't enlarge small pictures !!!!!!!]</value>
+  </data>
+  <data name="SettingsDontEnlargeSmallDescription" xml:space="preserve">
+    <value>[!!!!!!!!!!!! A picture smaller than the window opens at 100%, in the middle, instead of being stretched to fill it. Larger pictures still shrink to fit. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsDontEnlargeSmallOnStatus" xml:space="preserve">
+    <value>[!!!!!!!!!!! Small pictures now open at their own size. !!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsDontEnlargeSmallOffStatus" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Small pictures are enlarged to fit the window again. !!!!!!!!!!!!]</value>
+  </data>
   <data name="FindSimilarPhotos" xml:space="preserve">
     <value>[!!!!! Find similar photos !!!!!]</value>
   </data>

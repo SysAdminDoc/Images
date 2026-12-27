@@ -385,6 +385,26 @@ public sealed class ZoomPanImage : ContentControl
         set => SetValue(PreserveViewOnSourceChangeProperty, value);
     }
 
+    // V140-262: Fit stops at 100%, so a picture smaller than the view opens at its own size,
+    // centered, instead of enlarged and soft. Larger pictures still shrink to fit.
+    public static readonly DependencyProperty DontEnlargeSmallPicturesProperty = DependencyProperty.Register(
+        nameof(DontEnlargeSmallPictures), typeof(bool), typeof(ZoomPanImage),
+        new PropertyMetadata(false, (d, _) => ((ZoomPanImage)d).OnFitRuleChanged()));
+
+    public bool DontEnlargeSmallPictures
+    {
+        get => (bool)GetValue(DontEnlargeSmallPicturesProperty);
+        set => SetValue(DontEnlargeSmallPicturesProperty, value);
+    }
+
+    private void OnFitRuleChanged()
+    {
+        if (!IsUntouchedFitView)
+            return;
+        ResetView();
+        RaiseViewChanged();
+    }
+
     // RD-04: transparency checkerboard.
     public static readonly DependencyProperty ShowTransparencyGridProperty = DependencyProperty.Register(
         nameof(ShowTransparencyGrid), typeof(bool), typeof(ZoomPanImage),
@@ -676,7 +696,8 @@ public sealed class ZoomPanImage : ContentControl
         // Skia paints the picture at its fitted size, so past fit it could only enlarge those pixels.
         // There the WPF Image draws it: the compositor samples the whole source under the zoom
         // transform, and a pan stays a transform change with nothing painted or copied again.
-        var canUseSkia = useSkia && !redrawn && !IsZoomedPastFit && TilePyramid is null && Animation is not { Frames.Count: >= 2 };
+        var canUseSkia = useSkia && !redrawn && !IsZoomedPastFit && !IsAtOneToOne &&
+            TilePyramid is null && Animation is not { Frames.Count: >= 2 };
         _skiaImage.Visibility = canUseSkia ? Visibility.Visible : Visibility.Hidden;
         // Hidden preserves the Image's arranged box for the loupe/checkerboard/overlay contract.
         _image.Visibility = canUseSkia || redrawn ? Visibility.Hidden : Visibility.Visible;
@@ -684,6 +705,14 @@ public sealed class ZoomPanImage : ContentControl
     }
 
     private bool IsZoomedPastFit => _scale.ScaleX > 1.0001;
+
+    // At 100% the WPF Image puts each picture pixel on one screen pixel. Skia paints the picture
+    // at its fitted size first, so a small picture that fit enlarges would come out soft once the
+    // zoom shrinks it back (V140-262).
+    private bool IsAtOneToOne =>
+        TryGetDisplaySize(out var pixelWidth, out var pixelHeight) && pixelWidth > 0 && pixelHeight > 0 &&
+        ActualWidth > 0 && ActualHeight > 0 &&
+        Math.Abs(Math.Min(ActualWidth / pixelWidth, ActualHeight / pixelHeight) * _scale.ScaleX * DeviceScale - 1) < 0.001;
 
     private void OnInvertColorsChanged()
     {
@@ -818,14 +847,18 @@ public sealed class ZoomPanImage : ContentControl
     private static bool IsQuarterTurn(double rotation) => Math.Abs(Math.IEEERemainder(rotation, 180)) > 45;
 
     // The zoom that fits the picture turned by rotation. Zoom 1 is the fit of the picture as it
-    // lies, so it is 1 unless a quarter turn swaps the sides.
+    // lies, so it is 1 unless a quarter turn swaps the sides. With DontEnlargeSmallPictures on it
+    // never passes 100%, where each of the picture's pixels takes one screen pixel.
     private double FitScaleFor(double rotation)
     {
-        if (!IsQuarterTurn(rotation) || !TryGetDisplaySize(out var pixelWidth, out var pixelHeight) ||
+        if (!TryGetDisplaySize(out var pixelWidth, out var pixelHeight) ||
             pixelWidth <= 0 || pixelHeight <= 0 || ActualWidth <= 0 || ActualHeight <= 0)
             return 1;
         var asItLies = Math.Min(ActualWidth / pixelWidth, ActualHeight / pixelHeight);
-        return Math.Min(ActualWidth / pixelHeight, ActualHeight / pixelWidth) / asItLies;
+        var fit = IsQuarterTurn(rotation)
+            ? Math.Min(ActualWidth / pixelHeight, ActualHeight / pixelWidth) / asItLies
+            : 1;
+        return DontEnlargeSmallPictures ? Math.Min(fit, 1.0 / (asItLies * DeviceScale)) : fit;
     }
 
     private void HandleSizeChanged()
@@ -834,6 +867,9 @@ public sealed class ZoomPanImage : ContentControl
             ResetView();
         else
             QueueTileRefresh();
+
+        // Whether the picture shows at 100% depends on the view's size.
+        SetStillPresenter(_skiaImage.HasBitmap);
 
         UpdateTransparencyGrid();
         RaiseViewChanged();
@@ -1007,6 +1043,11 @@ public sealed class ZoomPanImage : ContentControl
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
     {
         base.OnDpiChanged(oldDpi, newDpi);
+        if (DontEnlargeSmallPictures && IsUntouchedFitView)
+        {
+            OnFitRuleChanged();
+            return;
+        }
         if (!TryGetDisplaySize(out var pixelWidth, out var pixelHeight) || ActualWidth <= 0 || ActualHeight <= 0)
             return;
         var fit = Math.Min(ActualWidth / pixelWidth, ActualHeight / pixelHeight);
@@ -1031,7 +1072,7 @@ public sealed class ZoomPanImage : ContentControl
         var (turnedWidth, turnedHeight) = IsQuarterTurn(Rotation) ? (pixelHeight, pixelWidth) : (pixelWidth, pixelHeight);
         double s = mode switch
         {
-            ZoomMode.Fit       => Math.Min(w / turnedWidth, h / turnedHeight) / baselineFit,
+            ZoomMode.Fit       => FitScaleFor(Rotation),
             ZoomMode.OneToOne  => 1.0 / (baselineFit * DeviceScale),
             ZoomMode.FitWidth  => (w / turnedWidth) / baselineFit,
             ZoomMode.FitHeight => (h / turnedHeight) / baselineFit,

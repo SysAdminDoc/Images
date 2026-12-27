@@ -640,6 +640,8 @@ public static class Keys
     public const string FollowExplorerSort = "viewer.follow-explorer-sort";
     public const string ReuseWindow = "general.reuse-window";
     public const string WheelNavigation = "viewer.wheel-navigation";
+    /// <summary>Fit stops at 100%, so a picture smaller than the window isn't enlarged.</summary>
+    public const string DontEnlargeSmallPictures = "viewer.dont-enlarge-small-pictures";
     public const string PhotoTextIndex = "catalog.photo-text-index";
     public const string LastImagePath = "session.last-image-path";
     public const string ColorManagement = "viewer.color-management";

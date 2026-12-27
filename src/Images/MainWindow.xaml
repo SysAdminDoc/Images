@@ -691,6 +691,7 @@
                                    InspectorMode="{Binding IsCanvasSelectionMode}"
                                    UseNearestNeighborScaling="{Binding InspectorNearestNeighborPreview}"
                                    PreserveViewOnSourceChange="{Binding IsZoomLocked}"
+                                   DontEnlargeSmallPictures="{Binding DontEnlargeSmallPictures}"
                                    ShowTransparencyGrid="{Binding ShowTransparencyGrid}"
                                    InvertColors="{Binding IsColorInverted}"
                                    SoftProof="{Binding CurrentSoftProof}"

@@ -4238,6 +4238,20 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    private bool? _dontEnlargeSmallPictures;
+
+    /// <summary>When on, Fit stops at 100%, so a picture smaller than the window opens at its own size.</summary>
+    public bool DontEnlargeSmallPictures
+    {
+        get => _dontEnlargeSmallPictures ??= _settings.GetBool(Keys.DontEnlargeSmallPictures, false);
+        private set
+        {
+            if (_dontEnlargeSmallPictures == value) return;
+            _dontEnlargeSmallPictures = value;
+            Raise(nameof(DontEnlargeSmallPictures));
+        }
+    }
+
     public void FollowExplorerSort(DirectorySortMode mode)
     {
         if (_nav.SetSortMode(mode))
@@ -9835,6 +9849,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _nav.SetPairRawAndJpeg(_settings.GetBool(Keys.PairRawAndJpeg, false));
         _nav.StopAtEnds = _settings.GetBool(Keys.StopAtEnds, false);
         WheelNavigation = _settings.GetBool(Keys.WheelNavigation, false);
+        DontEnlargeSmallPictures = _settings.GetBool(Keys.DontEnlargeSmallPictures, false);
 
         BioFormatsBridge.Configure(_settings.GetString(Keys.BioFormatsTools), _settings.GetString(Keys.BioFormatsJava));
         OiioToolRuntime.Enabled = _settings.GetBool(Keys.OiioSidecar, false);

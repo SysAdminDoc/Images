@@ -1000,6 +1000,10 @@ public static class Strings
     public static string SettingsWheelNavigationDescription => Get(nameof(SettingsWheelNavigationDescription));
     public static string SettingsWheelNavigationOnStatus => Get(nameof(SettingsWheelNavigationOnStatus));
     public static string SettingsWheelNavigationOffStatus => Get(nameof(SettingsWheelNavigationOffStatus));
+    public static string SettingsDontEnlargeSmallTitle => Get(nameof(SettingsDontEnlargeSmallTitle));
+    public static string SettingsDontEnlargeSmallDescription => Get(nameof(SettingsDontEnlargeSmallDescription));
+    public static string SettingsDontEnlargeSmallOnStatus => Get(nameof(SettingsDontEnlargeSmallOnStatus));
+    public static string SettingsDontEnlargeSmallOffStatus => Get(nameof(SettingsDontEnlargeSmallOffStatus));
     public static string FindSimilarPhotos => Get(nameof(FindSimilarPhotos));
     public static string SemanticSearchMoreLikeThis => Get(nameof(SemanticSearchMoreLikeThis));
     public static string SemanticSearchSimilarSearchingFormat => Get(nameof(SemanticSearchSimilarSearchingFormat));
