@@ -4674,7 +4674,12 @@
                               Header="{loc:Loc CommandPalette_Category_Tools}"
                               IsExpanded="False"
                               Margin="0,4,0,0"
-                              Visibility="Collapsed">
+                              Visibility="Collapsed"
+                              Content="{Binding}">
+                    <!-- The expander is hidden. Its controls live in a template, so they are built
+                         only if it is ever shown expanded rather than on every launch (V140-244). -->
+                    <Expander.ContentTemplate>
+                        <DataTemplate>
                     <StackPanel>
                     <Border Style="{StaticResource Divider}" />
 
@@ -6035,6 +6040,8 @@
                     </Border>
 
                     </StackPanel>
+                        </DataTemplate>
+                    </Expander.ContentTemplate>
                     </Expander>
 
                     <StackPanel Visibility="{Binding PhotoMetadataRows.Count, Converter={StaticResource BoolToVis}}">
