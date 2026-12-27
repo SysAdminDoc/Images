@@ -49,9 +49,10 @@ public sealed class FolderPreviewController : IDisposable
     public event EventHandler? ThumbnailFailuresChanged;
 
     /// <param name="isRawJpegPair">Says which files stand for a RAW+JPEG pair, so their tiles carry the badge.</param>
-    public void Refresh(IReadOnlyList<string> files, int currentIndex, Func<string, bool>? isRawJpegPair = null)
+    /// <param name="isHeifPair">Says which of those pairs hold a HEIF rather than a JPEG, so the badge says so.</param>
+    public void Refresh(IReadOnlyList<string> files, int currentIndex, Func<string, bool>? isRawJpegPair = null, Func<string, bool>? isHeifPair = null)
     {
-        if (CanUpdateCurrentItemInPlace(files) || TryReplaceOneItem(files, currentIndex, isRawJpegPair))
+        if (CanUpdateCurrentItemInPlace(files) || TryReplaceOneItem(files, currentIndex, isRawJpegPair, isHeifPair))
         {
             UpdateCurrentItemInPlace(files, currentIndex);
             RaiseStateChanged();
@@ -84,7 +85,8 @@ public sealed class FolderPreviewController : IDisposable
                 index + 1,
                 count,
                 index == currentIndex,
-                isRawJpegPair?.Invoke(files[index]) == true);
+                isRawJpegPair?.Invoke(files[index]) == true,
+                isHeifPair?.Invoke(files[index]) == true);
         }
 
         SetItems(items);
@@ -205,7 +207,7 @@ public sealed class FolderPreviewController : IDisposable
     /// two files. Only that tile is replaced, so the others keep their pictures and the strip
     /// doesn't blink.
     /// </summary>
-    private bool TryReplaceOneItem(IReadOnlyList<string> files, int currentIndex, Func<string, bool>? isRawJpegPair)
+    private bool TryReplaceOneItem(IReadOnlyList<string> files, int currentIndex, Func<string, bool>? isRawJpegPair, Func<string, bool>? isHeifPair)
     {
         if (files.Count < 2 || currentIndex < 0 || Items.Count != files.Count)
             return false;
@@ -230,7 +232,8 @@ public sealed class FolderPreviewController : IDisposable
             changed + 1,
             files.Count,
             changed == currentIndex,
-            isRawJpegPair?.Invoke(files[changed]) == true);
+            isRawJpegPair?.Invoke(files[changed]) == true,
+            isHeifPair?.Invoke(files[changed]) == true);
         ForgetThumbnailFailure(old);
         if (Holds(old))
             _byPath.Remove(old.Path);
@@ -407,7 +410,7 @@ public sealed class FolderPreviewItem : ObservableObject
     private readonly int _count;
     private bool _isCurrent;
 
-    public FolderPreviewItem(string path, string fileName, int position, int count, bool isCurrent, bool isRawJpegPair = false)
+    public FolderPreviewItem(string path, string fileName, int position, int count, bool isCurrent, bool isRawJpegPair = false, bool isHeifPair = false)
     {
         Path = path;
         FileName = fileName;
@@ -415,18 +418,27 @@ public sealed class FolderPreviewItem : ObservableObject
         _count = count;
         _isCurrent = isCurrent;
         IsRawJpegPair = isRawJpegPair;
+        IsHeifPair = isRawJpegPair && isHeifPair;
     }
 
     public string Path { get; }
     public string FileName { get; }
     public string PositionText => Strings.Format(nameof(Strings.MainPositionFormat), _position, _count);
 
-    /// <summary>The tile stands for a RAW file and a JPEG shown as one photo.</summary>
+    /// <summary>The tile stands for a RAW file and a JPEG (or a HEIF) shown as one photo.</summary>
     public bool IsRawJpegPair { get; }
+
+    /// <summary>The pair's other file is a HEIF, as recent cameras save beside the RAW (V140-283).</summary>
+    public bool IsHeifPair { get; }
+
+    /// <summary>The pair badge: "RAW+JPEG" or "RAW+HEIF".</summary>
+    public string PairBadgeText => IsHeifPair ? Strings.MainUiRawHeifPairBadge : Strings.MainUiRawJpegPairBadge;
 
     /// <summary>What a screen reader calls the tile, such as "IMG_0412.jpg, 12 of 340".</summary>
     public string AccessibleName => Strings.Format(
-        IsRawJpegPair ? nameof(Strings.MainPreviewTilePairNameFormat) : nameof(Strings.MainPreviewTileNameFormat),
+        !IsRawJpegPair ? nameof(Strings.MainPreviewTileNameFormat)
+            : IsHeifPair ? nameof(Strings.MainPreviewTileHeifPairNameFormat)
+            : nameof(Strings.MainPreviewTilePairNameFormat),
         FileName,
         _position,
         _count);

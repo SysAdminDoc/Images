@@ -1017,14 +1017,18 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool IsRawJpegPair => RawJpegPairCompanionPath is not null;
     public string RawJpegPairSwitchText =>
         CurrentPath is not null && SupportedImageFormats.IsRawExtension(Path.GetExtension(CurrentPath))
-            ? Strings.MainUiRawJpegPairShowJpeg
+            ? (_nav.IsHeifPair(CurrentPath) ? Strings.MainUiRawJpegPairShowHeif : Strings.MainUiRawJpegPairShowJpeg)
             : Strings.MainUiRawJpegPairShowRaw;
+    /// <summary>"RAW+HEIF" for a RAW paired with a HEIF (V140-283), otherwise "RAW+JPEG".</summary>
+    public string RawJpegPairBadgeText =>
+        _nav.IsHeifPair(CurrentPath) ? Strings.MainUiRawHeifPairBadge : Strings.MainUiRawJpegPairBadge;
 
     private void RaiseRawJpegPairState()
     {
         Raise(nameof(RawJpegPairCompanionPath));
         Raise(nameof(IsRawJpegPair));
         Raise(nameof(RawJpegPairSwitchText));
+        Raise(nameof(RawJpegPairBadgeText));
     }
 
     private FrameLayout _frameLayout;
@@ -4154,7 +4158,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void RefreshFolderPreview()
     {
-        _folderPreview.Refresh(_nav.Files, _nav.CurrentIndex, path => _nav.GetPairCompanion(path) is not null);
+        _folderPreview.Refresh(_nav.Files, _nav.CurrentIndex, path => _nav.GetPairCompanion(path) is not null, _nav.IsHeifPair);
     }
 
     private void EnsurePreviewThumbnail(FolderPreviewItem? item)

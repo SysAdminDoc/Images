@@ -1671,6 +1671,69 @@ public sealed class MainViewModelStateTests
         });
     }
 
+    // V140-283: a RAW beside a HEIF pairs like a RAW beside a JPEG, and says RAW+HEIF.
+    [Fact]
+    public void RawHeifPair_ShowsARawHeifBadge_RenamesBothFiles_SwitchesInPlace_AndDeletesBoth()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var hif = Path.Combine(temp.Path, "IMG_1.HIF");
+            File.WriteAllText(hif, "heif");
+            File.WriteAllText(Path.Combine(temp.Path, "IMG_1.CR3"), "raw");
+            WritePng(temp.Path, "z.png");
+            var settings = CreateSettings(temp);
+            settings.SetBool(Keys.PairRawAndJpeg, true);
+            var bin = Directory.CreateDirectory(Path.Combine(temp.Path, "bin")).FullName;
+            var sends = new List<IReadOnlyList<string>>();
+            using var viewModel = new MainViewModel(
+                settings,
+                recycleBinDelete: new RecycleBinDeleteService(sendAllToRecycleBin: paths =>
+                {
+                    sends.Add([.. paths]);
+                    return paths.Select(path =>
+                    {
+                        var recycled = Path.Combine(bin, "$R" + Path.GetFileName(path));
+                        File.Move(path, recycled);
+                        return (string?)recycled;
+                    }).ToArray();
+                }));
+
+            viewModel.OpenFile(hif);
+            PumpUntil(() => !viewModel.IsOperationBusy, timeoutSeconds: 15);
+
+            Assert.True(viewModel.IsRawJpegPair);
+            Assert.Equal("RAW+HEIF", viewModel.RawJpegPairBadgeText);
+            Assert.Equal("Show RAW", viewModel.RawJpegPairSwitchText);
+            Assert.Equal("1 / 2", viewModel.PositionText);
+            var tile = viewModel.FolderPreviewItems[0];
+            Assert.True(tile.IsRawJpegPair);
+            Assert.Equal("RAW+HEIF", tile.PairBadgeText);
+            Assert.Equal("IMG_1.HIF, RAW+HEIF, 1 of 2", tile.AccessibleName);
+
+            viewModel.EditableStem = "Beach";
+            viewModel.FlushPendingRename();
+
+            var renamedHif = Path.Combine(temp.Path, "Beach.HIF");
+            var renamedRaw = Path.Combine(temp.Path, "Beach.CR3");
+            Assert.Equal(renamedHif, viewModel.CurrentPath);
+            Assert.True(File.Exists(renamedRaw));
+            Assert.Equal(renamedRaw, viewModel.RawJpegPairCompanionPath);
+
+            viewModel.SwitchRawJpegPairCommand.Execute(null);
+            PumpUntil(() => !viewModel.IsOperationBusy && viewModel.CurrentPath == renamedRaw, timeoutSeconds: 15);
+
+            Assert.Equal("Show HEIF", viewModel.RawJpegPairSwitchText);
+            Assert.Equal("RAW+HEIF", viewModel.RawJpegPairBadgeText);
+
+            viewModel.DeleteCommand.Execute(null);
+
+            Assert.Equal([renamedRaw, renamedHif], Assert.Single(sends));
+            Assert.False(File.Exists(renamedRaw));
+            Assert.False(File.Exists(renamedHif));
+        });
+    }
+
     [Fact]
     public void RawJpegPair_RenamingIt_RenamesBothFiles_AndOneUndoRevertsBoth()
     {

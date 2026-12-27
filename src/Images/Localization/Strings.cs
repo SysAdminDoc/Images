@@ -2658,8 +2658,10 @@ public static class Strings
     public static string MainExtensionUnlockedHelp => Get(nameof(MainExtensionUnlockedHelp));
     public static string MainExtensionLockedHelp => Get(nameof(MainExtensionLockedHelp));
     public static string MainUiRawJpegPairBadge => Get(nameof(MainUiRawJpegPairBadge));
+    public static string MainUiRawHeifPairBadge => Get(nameof(MainUiRawHeifPairBadge));
     public static string MainUiRawJpegPairShowRaw => Get(nameof(MainUiRawJpegPairShowRaw));
     public static string MainUiRawJpegPairShowJpeg => Get(nameof(MainUiRawJpegPairShowJpeg));
+    public static string MainUiRawJpegPairShowHeif => Get(nameof(MainUiRawJpegPairShowHeif));
     public static string MainUiRawJpegPairHelp => Get(nameof(MainUiRawJpegPairHelp));
     public static string MainRenameUnsupportedExt => Get(nameof(MainRenameUnsupportedExt));
     public static string MainRenameUndoFailed => Get(nameof(MainRenameUndoFailed));
@@ -2675,6 +2677,7 @@ public static class Strings
     public static string MainPreviewTileFailedName => Get(nameof(MainPreviewTileFailedName));
     public static string MainPreviewTileNameFormat => Get(nameof(MainPreviewTileNameFormat));
     public static string MainPreviewTilePairNameFormat => Get(nameof(MainPreviewTilePairNameFormat));
+    public static string MainPreviewTileHeifPairNameFormat => Get(nameof(MainPreviewTileHeifPairNameFormat));
     public static string MainPreviewTileHeldFormat => Get(nameof(MainPreviewTileHeldFormat));
     public static string MainPreviewTileFailedStatus => Get(nameof(MainPreviewTileFailedStatus));
     public static string MainSecondaryFileTypeNotSupported => Get(nameof(MainSecondaryFileTypeNotSupported));

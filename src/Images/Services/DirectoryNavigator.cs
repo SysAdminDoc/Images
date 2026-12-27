@@ -76,12 +76,14 @@ public sealed class DirectoryNavigator : IDisposable
 
     private sealed record FolderScan(List<string> Files, Dictionary<string, string> Pairs, Dictionary<string, string> SeriesMembers);
 
-    // With pairing on, a RAW file and a JPEG that share a folder and a stem are one entry. The list
+    // With pairing on, a RAW file and a JPEG or HEIF that share a folder and a stem are one entry. The list
     // holds the file on screen, and this maps it to the other one.
     private Dictionary<string, string> _pairCompanions = new(StringComparer.OrdinalIgnoreCase);
     // Files of a DICOM whole-slide series that are left out of the list, each with the file listed for its slide.
     private Dictionary<string, string> _seriesMembers = new(StringComparer.OrdinalIgnoreCase);
     private static readonly string[] PairJpegExtensions = [".jpg", ".jpeg"];
+    // Recent cameras save RAW+HEIF instead of RAW+JPEG (V140-283).
+    private static readonly string[] PairHeifExtensions = [".heic", ".heif", ".hif"];
 
     public IReadOnlyList<string> Files => _files;
     public int Count => _files.Count;
@@ -542,6 +544,13 @@ public sealed class DirectoryNavigator : IDisposable
     public string? GetPairCompanion(string? path)
         => path is not null && _pairCompanions.TryGetValue(path, out var companion) ? companion : null;
 
+    /// <summary>True when <paramref name="path"/> stands for a RAW file paired with a HEIF rather than a JPEG.</summary>
+    public bool IsHeifPair(string? path)
+        => GetPairCompanion(path) is { } companion && (IsPairHeif(path!) || IsPairHeif(companion));
+
+    private static bool IsPairHeif(string file)
+        => PairHeifExtensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     /// Puts the other file of the current pair in its place in the list. Returns that file, or null
     /// when the current file isn't one of a pair.
@@ -555,9 +564,9 @@ public sealed class DirectoryNavigator : IDisposable
     }
 
     /// <summary>
-    /// Pairs each RAW file with the JPEG that shares its folder and stem, ignoring case. A stem with
-    /// two RAW files or two JPEGs is left alone, since which two belong together can't be told.
-    /// Returns each JPEG with its RAW file.
+    /// Pairs each RAW file with the JPEG, or failing that the HEIF, that shares its folder and stem,
+    /// ignoring case. A stem with two RAW files or two such companions is left alone, since which
+    /// two belong together can't be told. Returns each companion with its RAW file.
     /// </summary>
     internal static Dictionary<string, string> FindRawJpegPairs(IEnumerable<string> files)
     {
@@ -568,15 +577,17 @@ public sealed class DirectoryNavigator : IDisposable
         foreach (var group in groups)
         {
             var raws = group.Where(file => SupportedImageFormats.IsRawExtension(Path.GetExtension(file))).Take(2).ToList();
-            var jpegs = group.Where(file => PairJpegExtensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase)).Take(2).ToList();
-            if (raws.Count == 1 && jpegs.Count == 1)
-                pairs[jpegs[0]] = raws[0];
+            var companions = group.Where(file => PairJpegExtensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase)).Take(2).ToList();
+            if (companions.Count == 0)
+                companions = group.Where(IsPairHeif).Take(2).ToList();
+            if (raws.Count == 1 && companions.Count == 1)
+                pairs[companions[0]] = raws[0];
         }
 
         return pairs;
     }
 
-    // The JPEG stays in the list and the RAW file goes, so a pair is shown by its JPEG first.
+    // The JPEG or HEIF stays in the list and the RAW file goes, so a pair is shown by it first.
     private static Dictionary<string, string> CollapsePairs(List<string> files)
     {
         var pairs = FindRawJpegPairs(files);

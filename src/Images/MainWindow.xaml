@@ -37,7 +37,7 @@
             </Style.Triggers>
         </Style>
 
-        <!-- Corner badge on a folder tile that stands for a RAW file and a JPEG shown as one photo. -->
+        <!-- Corner badge on a folder tile that stands for a RAW file and a JPEG or HEIF shown as one photo. -->
         <Style x:Key="RawJpegPairTileBadge" TargetType="Border">
             <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="VerticalAlignment" Value="Bottom" />
@@ -2029,7 +2029,7 @@
                                                            AutomationProperties.Name="{Binding FileName}" />
                                                     <TextBlock Style="{StaticResource ThumbnailPlaceholder}" FontSize="23" />
                                                     <Border Style="{StaticResource RawJpegPairTileBadge}">
-                                                        <TextBlock Text="{loc:Loc MainUiRawJpegPairBadge}" />
+                                                        <TextBlock Text="{Binding PairBadgeText}" />
                                                     </Border>
                                                 </Grid>
                                             </Border>
@@ -3107,7 +3107,7 @@
                                                                    AutomationProperties.Name="{Binding FileName}" />
                                                             <TextBlock Style="{StaticResource ThumbnailPlaceholder}" FontSize="16" />
                                                             <Border Style="{StaticResource RawJpegPairTileBadge}">
-                                                                <TextBlock Text="{loc:Loc MainUiRawJpegPairBadge}" />
+                                                                <TextBlock Text="{Binding PairBadgeText}" />
                                                             </Border>
                                                         </Grid>
                                                 </Border>
@@ -3984,7 +3984,7 @@
                                                                AutomationProperties.Name="{Binding FileName}" />
                                                         <TextBlock Style="{StaticResource ThumbnailPlaceholder}" FontSize="18" />
                                                         <Border Style="{StaticResource RawJpegPairTileBadge}">
-                                                            <TextBlock Text="{loc:Loc MainUiRawJpegPairBadge}" />
+                                                            <TextBlock Text="{Binding PairBadgeText}" />
                                                         </Border>
                                                     </Grid>
                                                 </Border>
@@ -4071,7 +4071,7 @@
                         </Button>
                     </Grid>
 
-                    <!-- RAW+JPEG pair: badge + switch between the two files -->
+                    <!-- RAW+JPEG or RAW+HEIF pair: badge + switch between the two files -->
                     <Grid Margin="0,10,0,0"
                           Visibility="{Binding IsRawJpegPair, Converter={StaticResource BoolToVis}}"
                           ToolTip="{loc:Loc MainUiRawJpegPairHelp}">
@@ -4087,9 +4087,9 @@
                                 BorderBrush="{DynamicResource AccentBrush}"
                                 BorderThickness="1"
                                 CornerRadius="{StaticResource Radius.Sm.CR}"
-                                AutomationProperties.Name="{loc:Loc MainUiRawJpegPairBadge}"
+                                AutomationProperties.Name="{Binding RawJpegPairBadgeText}"
                                 AutomationProperties.HelpText="{loc:Loc MainUiRawJpegPairHelp}">
-                            <TextBlock Text="{loc:Loc MainUiRawJpegPairBadge}"
+                            <TextBlock Text="{Binding RawJpegPairBadgeText}"
                                        Foreground="{DynamicResource TextBrush}"
                                        FontFamily="Consolas"
                                        FontSize="13"

@@ -2068,7 +2068,7 @@ Details written to:
     <value>[!!!!!!! Treat RAW+JPEG as one photo !!!!!!!]</value>
   </data>
   <data name="SettingsRawJpegPairDescription" xml:space="preserve">
-    <value>[!!!!!!!!!!!! A RAW file and a JPEG with the same name in one folder show as one photo. Delete, move, copy and rename act on both files and their sidecars. !!!!!!!!!!!!]</value>
+    <value>[!!!!!!!!!!!! A RAW file and a JPEG or HEIF file with the same name in one folder show as one photo. Delete, move, copy and rename act on both files and their sidecars. !!!!!!!!!!!!]</value>
   </data>
   <data name="SettingsRawJpegPairOnStatus" xml:space="preserve">
     <value>[!!!!!!!!! RAW+JPEG pairs show as one photo. !!!!!!!!!]</value>
@@ -7998,14 +7998,20 @@ Details written to:
   <data name="MainUiRawJpegPairBadge" xml:space="preserve">
     <value>[!! RAW+JPEG !!]</value>
   </data>
+  <data name="MainUiRawHeifPairBadge" xml:space="preserve">
+    <value>[!! RAW+HEIF !!]</value>
+  </data>
   <data name="MainUiRawJpegPairShowRaw" xml:space="preserve">
     <value>[!! Show RAW !!]</value>
   </data>
   <data name="MainUiRawJpegPairShowJpeg" xml:space="preserve">
     <value>[!!! Show JPEG !!!]</value>
   </data>
+  <data name="MainUiRawJpegPairShowHeif" xml:space="preserve">
+    <value>[!!! Show HEIF !!!]</value>
+  </data>
   <data name="MainUiRawJpegPairHelp" xml:space="preserve">
-    <value>[!!!!!!!!!!!! This photo is a RAW file and a JPEG. Delete, move and rename act on both. !!!!!!!!!!!!]</value>
+    <value>[!!!!!!!!!!!! This photo is a RAW file and a JPEG or HEIF file. Delete, move and rename act on both. !!!!!!!!!!!!]</value>
   </data>
   <data name="MainRenameUnsupportedExt" xml:space="preserve">
     <value>[!!!!!!!!! Choose a supported Images extension !!!!!!!!!]</value>
@@ -8048,6 +8054,9 @@ Details written to:
   </data>
   <data name="MainPreviewTilePairNameFormat" xml:space="preserve">
     <value>[!!!!!!! {0}, RAW+JPEG, {1} of {2} !!!!!!!]</value>
+  </data>
+  <data name="MainPreviewTileHeifPairNameFormat" xml:space="preserve">
+    <value>[!!!!!!! {0}, RAW+HEIF, {1} of {2} !!!!!!!]</value>
   </data>
   <data name="MainPreviewTileHeldFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!!! {0}, preview appears after you open it !!!!!!!!!!!!!]</value>

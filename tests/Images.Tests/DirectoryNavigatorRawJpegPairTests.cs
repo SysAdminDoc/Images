@@ -64,6 +64,44 @@ public sealed class DirectoryNavigatorRawJpegPairTests
         Assert.Null(nav.GetPairCompanion(ambiguousJpg));
     }
 
+    // V140-283: recent cameras save RAW+HEIF, and a RAW used to pair only with a JPEG.
+    [Fact]
+    public void WithPairing_ARawPairsWithAHeicHeifOrHifFile_WhenNoJpegSharesItsStem()
+    {
+        using var temp = TestDirectory.Create();
+        var cr3 = temp.WriteFile("IMG_1.CR3");
+        var hif = temp.WriteFile("IMG_1.HIF");
+        var arw = temp.WriteFile("DSC_2.ARW");
+        var heic = temp.WriteFile("DSC_2.heic");
+        var nef = temp.WriteFile("N_3.nef");
+        var heif = temp.WriteFile("N_3.heif");
+        var ambiguousRaw = temp.WriteFile("X_4.CR3");
+        var ambiguousHeic = temp.WriteFile("X_4.heic");
+        var ambiguousHif = temp.WriteFile("X_4.hif");
+        var jpegRaw = temp.WriteFile("J_5.dng");
+        var jpeg = temp.WriteFile("J_5.jpg");
+        using var nav = new DirectoryNavigator();
+        nav.SetPairRawAndJpeg(true);
+
+        Assert.True(nav.Open(hif));
+
+        Assert.Equal(
+            [heic, hif, jpeg, heif, ambiguousRaw, ambiguousHeic, ambiguousHif],
+            nav.Files.Order(StringComparer.OrdinalIgnoreCase));
+        Assert.Equal(cr3, nav.GetPairCompanion(hif));
+        Assert.Equal(arw, nav.GetPairCompanion(heic));
+        Assert.Equal(nef, nav.GetPairCompanion(heif));
+        Assert.Equal(jpegRaw, nav.GetPairCompanion(jpeg));
+        Assert.Null(nav.GetPairCompanion(ambiguousHeic));
+        Assert.True(nav.IsHeifPair(hif));
+        Assert.False(nav.IsHeifPair(jpeg));
+        Assert.False(nav.IsHeifPair(ambiguousHeic));
+
+        Assert.Equal(cr3, nav.SwitchPairMember());
+        Assert.Equal(hif, nav.GetPairCompanion(cr3));
+        Assert.True(nav.IsHeifPair(cr3));
+    }
+
     [Fact]
     public void SwitchPairMember_ShowsTheOtherFileInTheSamePlace()
     {
