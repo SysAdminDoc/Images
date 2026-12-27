@@ -90,17 +90,16 @@ public static class ImageMetadataService
                     (latitude, longitude) = (stored.Latitude, stored.Longitude);
                 // A coordinate that isn't a number or is off the globe gives no row and no map link.
                 if (PhotoLocation.TryCreate(latitude, longitude) is { } location)
-                {
-                    rows.Add(new MetadataFact(Strings.MetadataGps, location.Display) { Location = location });
-                    // Named from the bundled GeoNames table; no network request.
-                    if (ReverseGeocodeService.Shared.Lookup(location.Latitude, location.Longitude) is { } place)
-                        rows.Add(new MetadataFact(Strings.MetadataPlace, place.Display));
-                }
+                    AddLocationRows(rows, location);
             }
             else
             {
                 AddFileNameDate(rows, path);
             }
+
+            // V140-135: a PNG or RAW file can keep its location only in its XMP sidecar.
+            if (!rows.Any(row => row.Location is not null) && SidecarLocation(path) is { } sidecarLocation)
+                AddLocationRows(rows, sidecarLocation);
 
             var extension = Path.GetExtension(path);
             var gainMap = GainMapInspection.Absent;
@@ -132,6 +131,25 @@ public static class ImageMetadataService
 
     private static FileStream OpenSharedRead(string path)
         => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
+    private static void AddLocationRows(List<MetadataFact> rows, PhotoLocation location)
+    {
+        rows.Add(new MetadataFact(Strings.MetadataGps, location.Display) { Location = location });
+        // Named from the bundled GeoNames table; no network request.
+        if (ReverseGeocodeService.Shared.Lookup(location.Latitude, location.Longitude) is { } place)
+            rows.Add(new MetadataFact(Strings.MetadataPlace, place.Display));
+    }
+
+    /// <summary>
+    /// The location in the XMP sidecar of a file that isn't a JPEG, which is where Images and
+    /// other editors write it for such files. A JPEG keeps its location inside the file.
+    /// </summary>
+    private static PhotoLocation? SidecarLocation(string path)
+        => !MetadataWriteService.WritesEmbedded(path) &&
+           File.Exists(PhotoFlagSidecar.SidecarPathFor(path)) &&
+           GpsText.TryParse(MetadataWriteService.Read(path).GetValueOrDefault(MetadataField.Location), out var position)
+            ? PhotoLocation.TryCreate(position.Latitude, position.Longitude)
+            : null;
 
     private static string? ReadString(IExifProfile profile, ExifTag<string> tag)
         => profile.GetValue(tag)?.Value;

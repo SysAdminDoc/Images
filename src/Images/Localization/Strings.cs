@@ -2744,6 +2744,7 @@ public static class Strings
     public static string MainSavedCopyPageOnlyFormat => Get(nameof(MainSavedCopyPageOnlyFormat));
     public static string MainSavedCopyFirstFrameOnly => Get(nameof(MainSavedCopyFirstFrameOnly));
     public static string MainToastGpsRemovedFormat => Get(nameof(MainToastGpsRemovedFormat));
+    public static string MainToastGpsRemovedFromSidecar => Get(nameof(MainToastGpsRemovedFromSidecar));
     public static string MainToastGpsPutBack => Get(nameof(MainToastGpsPutBack));
     public static string MainToastGpsPutBackFailedFormat => Get(nameof(MainToastGpsPutBackFailedFormat));
     public static string MainToastSavedAsNameTakenFormat => Get(nameof(MainToastSavedAsNameTakenFormat));

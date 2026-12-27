@@ -1254,6 +1254,45 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
+    public void StripLocation_OfAPngWhoseLocationIsOnlyInItsSidecar_EmptiesTheSidecar_AndUndoBringsItBack()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var photo = WritePng(temp.Path, "venice.png");
+            JpegMetadataRewriteTests.Writer(temp.Path).Write(
+                photo,
+                new Dictionary<MetadataField, string> { [MetadataField.Location] = "27.099722, -82.454167" },
+                "Details",
+                "setup");
+            var sidecar = PhotoFlagSidecar.SidecarPathFor(photo);
+            var picture = File.ReadAllBytes(photo);
+            var original = File.ReadAllBytes(sidecar);
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+            viewModel.OpenFile(photo);
+
+            // The row and its map link, read from the sidecar.
+            PumpUntil(() => viewModel.PhotoMetadataRows.Any(row => row.HasLocation), timeoutSeconds: 10);
+            var row = viewModel.PhotoMetadataRows.Single(row => row.HasLocation);
+            Assert.True(viewModel.OpenPhotoLocationMapCommand.CanExecute(row));
+
+            viewModel.StripLocationCommand.Execute(row);
+            PumpUntil(() => !viewModel.IsOperationBusy, timeoutSeconds: 30);
+            Assert.False(MetadataWriteService.Read(photo).ContainsKey(MetadataField.Location));
+            Assert.Equal(picture, File.ReadAllBytes(photo));
+            PumpUntil(() => !viewModel.IsMetadataLoading && !viewModel.PhotoMetadataRows.Any(fact => fact.HasLocation), timeoutSeconds: 30);
+            Assert.Equal(Images.Localization.Strings.MainToastGpsRemovedFromSidecar, viewModel.ToastMessage);
+            Assert.True(viewModel.HasToastUndo);
+
+            viewModel.ToastUndoCommand.Execute(null);
+            PumpUntil(() => viewModel.ToastMessage == Images.Localization.Strings.MainToastGpsPutBack, timeoutSeconds: 15);
+
+            Assert.Equal(original, File.ReadAllBytes(sidecar));
+            PumpUntil(() => !viewModel.IsMetadataLoading && viewModel.PhotoMetadataRows.Any(fact => fact.HasLocation), timeoutSeconds: 30);
+        });
+    }
+
+    [Fact]
     public void DeleteCommand_EvenWithTheOldConfirmSettingOn_SendsAtOnceAndAdvances()
     {
         RunOnSta(() =>

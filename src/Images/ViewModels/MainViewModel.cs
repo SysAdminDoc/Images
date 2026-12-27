@@ -36,6 +36,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly ImageFileTransferService _fileTransfer = new();
     private readonly RecoveryCenterService _recoveryCenter = new();
     private readonly MetadataEditorController _metadataEditor;
+    private readonly MetadataWriteService _metadataWrite;
     private readonly JpegTranRuntimeStatus? _jpegTranRuntime;
     private readonly JpegTranProcessRunner? _jpegTranProcessRunner;
     private readonly Func<string, string?> _pickFolder;
@@ -128,9 +129,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _folderPreview.ThumbnailFailuresChanged += (_, _) => RaiseThumbnailFailureState();
         _photoMetadata = photoMetadata ?? new PhotoMetadataController(_uiDispatcher, () => _isDisposed, () => CurrentPath);
         _photoMetadata.StateChanged += (_, _) => RaisePhotoMetadataState();
+        _metadataWrite = new MetadataWriteService(_recoveryCenter, _settings);
         _metadataEditor = new MetadataEditorController(
             new MetadataTemplateService(),
-            new MetadataWriteService(_recoveryCenter, _settings),
+            _metadataWrite,
             () => CurrentPath,
             () => _nav.Files,
             (message, undo) => ToastWithUndo(message, undo),
@@ -9753,31 +9755,49 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         try
         {
             string? backupPath = null;
+            var batchId = Guid.NewGuid().ToString("N");
             var removed = await Task.Run(() => MetadataEditService.StripGpsMetadata(
                 path,
                 () => backupPath = WritebackGuardService.EnsureBackup(path, _settings)));
-            if (removed == 0)
+            if (removed > 0)
             {
-                Toast(Strings.MainToastNoGpsData);
-            }
-            else
-            {
-                var record = _recoveryCenter.RecordWriteback(
+                _recoveryCenter.RecordWriteback(
                     path,
                     Strings.MainGpsWriteback,
                     removed == 1
                         ? Strings.Format(nameof(Strings.MainGpsWritebackDetailOneFormat), Path.GetFileName(path))
                         : Strings.Format(nameof(Strings.MainGpsWritebackDetailManyFormat), removed, Path.GetFileName(path)),
-                    backupPath);
-                _preload.Reset();
-                LoadCurrent();
-                var message = Strings.Format(nameof(Strings.MainToastGpsRemovedFormat), removed, Plural(removed));
-                // V140-136: the copy kept before the write puts the coordinates back byte for byte.
-                if (record.IsRestorable)
-                    ToastWithUndo(message, () => _ = PutLocationBackAsync(path, record.Id));
-                else
-                    Toast(message);
+                    backupPath,
+                    batchId);
             }
+
+            // V140-135: a PNG or RAW file can keep its location only in its XMP sidecar, so that is
+            // emptied too, in the same Recovery Center group, and one Undo puts both back.
+            var (sidecarCleared, undoable) = await Task.Run(() =>
+            {
+                var cleared = !MetadataWriteService.WritesEmbedded(path) && _metadataWrite.Write(
+                    path,
+                    new Dictionary<MetadataField, string> { [MetadataField.Location] = string.Empty },
+                    Strings.MainGpsWriteback,
+                    batchId).Changed;
+                return (cleared, _recoveryCenter.ListRestorableBatch(batchId).Count > 0);
+            });
+            if (removed == 0 && !sidecarCleared)
+            {
+                Toast(Strings.MainToastNoGpsData);
+                return;
+            }
+
+            _preload.Reset();
+            LoadCurrent();
+            var message = removed > 0
+                ? Strings.Format(nameof(Strings.MainToastGpsRemovedFormat), removed, Plural(removed))
+                : Strings.MainToastGpsRemovedFromSidecar;
+            // V140-136: the copies kept before the writes put the coordinates back byte for byte.
+            if (undoable)
+                ToastWithUndo(message, () => _ = PutLocationBackAsync(path, batchId));
+            else
+                Toast(message);
         }
         catch (InPlaceEditRefusedException ex)
         {
@@ -9793,24 +9813,28 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Puts back the copy kept before Strip location, off the window's thread, and reloads.</summary>
-    private async Task PutLocationBackAsync(string path, string recordId)
+    /// <summary>Puts back the copies kept before Strip location, off the window's thread, and reloads.</summary>
+    private async Task PutLocationBackAsync(string path, string batchId)
     {
-        var restored = await Task.Run(() => _recoveryCenter.Restore(recordId));
+        var (restored, failed) = await Task.Run(() => _metadataWrite.Undo(batchId));
         if (_isDisposed)
             return;
 
-        if (restored.Status != RecoveryRestoreStatus.Restored)
+        if (restored > 0)
         {
-            _log.LogWarning("Could not put the location of {File} back: {Message}", path, restored.Message);
-            Toast(Strings.Format(nameof(Strings.MainToastGpsPutBackFailedFormat), restored.Message));
+            _preload.Reset();
+            ShellChangeNotificationService.NotifyFileUpdated(path);
+            if (string.Equals(CurrentPath, path, StringComparison.OrdinalIgnoreCase))
+                LoadCurrent();
+        }
+
+        if (failed > 0 || restored == 0)
+        {
+            _log.LogWarning("Could not put the location of {File} back: {Failed} copies failed", path, failed);
+            Toast(Strings.Format(nameof(Strings.MainToastGpsPutBackFailedFormat), Path.GetFileName(path)));
             return;
         }
 
-        _preload.Reset();
-        ShellChangeNotificationService.NotifyFileUpdated(path);
-        if (string.Equals(CurrentPath, path, StringComparison.OrdinalIgnoreCase))
-            LoadCurrent();
         Toast(Strings.MainToastGpsPutBack);
     }
 
