@@ -61,6 +61,48 @@ public sealed class C2paInspectionControllerTests
         });
     }
 
+    [Fact]
+    public void Refresh_ABareJpegXlCodestream_ShowsTheCantHoldNote_AndAContainerWithoutCredentialsShowsNothing()
+    {
+        using var temp = TestDirectory.Create();
+        const string codestream = "ff0a414024080001006c004b188b1500d48831deddc53bc0dee1bc00c0fb3cd92015059c062c";
+        var bare = Path.Combine(temp.Path, "bare.jxl");
+        var boxed = Path.Combine(temp.Path, "boxed.jxl");
+        File.WriteAllBytes(bare, Convert.FromHexString(codestream));
+        File.WriteAllBytes(boxed, Convert.FromHexString(
+            "0000000c4a584c200d0a870a00000014667479706a786c20000000006a786c200000002e6a786c63" + codestream));
+
+        RunOnSta(() =>
+        {
+            var path = bare;
+            using var controller = new C2paInspectionController(
+                Dispatcher.CurrentDispatcher,
+                isDisposed: () => false,
+                currentPath: () => path,
+                readManifest: file => C2paManifestService.Read(
+                    file,
+                    executableOverride: @"C:\Tools\c2patool.exe",
+                    processRunner: _ => (1, "", "Error: No claim found"),
+                    trustListDirectory: temp.Path),
+                inspectRuntime: () => new C2paToolRuntimeStatus(true, @"C:\Tools\c2patool.exe", "test", "test", "sha256:test", "ready"),
+                timeout: TimeSpan.FromSeconds(10));
+
+            controller.Refresh(path);
+            PumpUntil(() => !controller.IsLoading);
+
+            Assert.Equal(Strings.C2paJxlCodestreamCannotHold, controller.CredentialsNoteText);
+            Assert.True(controller.ShowsPanel);
+
+            path = boxed;
+            controller.Refresh(path);
+            PumpUntil(() => !controller.IsLoading);
+
+            Assert.Equal(C2paStatus.NoManifest, controller.Result?.Status);
+            Assert.Equal("", controller.CredentialsNoteText);
+            Assert.False(controller.ShowsPanel);
+        });
+    }
+
     private static void PumpUntil(Func<bool> condition)
     {
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);

@@ -72,6 +72,15 @@ public sealed class C2paInspectionController : IDisposable
     /// <summary>A line under the badge when the manifest's creator identity failed to verify.</summary>
     public string IdentityStatusText => Result?.IdentityUnverified == true ? Strings.C2paIdentityUnverified : "";
 
+    /// <summary>
+    /// Why a file shows no credentials when it has no place for them at all, such as a bare JPEG XL
+    /// codestream. A file that could hold them but has none gets no note.
+    /// </summary>
+    public string CredentialsNoteText => Result is { CannotHoldCredentials: true } result ? result.ErrorMessage ?? "" : "";
+
+    /// <summary>The info panel's credentials section shows credentials, the check in progress, or the note.</summary>
+    public bool ShowsPanel => HasCredentials || IsLoading || CredentialsNoteText.Length > 0;
+
     public event EventHandler? StateChanged;
 
     public void Refresh(string path)

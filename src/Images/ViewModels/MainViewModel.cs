@@ -3901,7 +3901,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public string C2paStatusText => _c2paInspection.StatusText;
 
-    public bool ShowC2paPanel => HasC2paCredentials || IsC2paLoading;
+    public string C2paCredentialsNoteText => _c2paInspection.CredentialsNoteText;
+
+    public bool ShowC2paPanel => _c2paInspection.ShowsPanel;
 
     public string C2paClaimGeneratorText
     {
@@ -4017,6 +4019,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Raise(nameof(C2paTrustBadgeText));
         Raise(nameof(C2paTrustBadgeTooltip));
         Raise(nameof(C2paIdentityStatusText));
+        Raise(nameof(C2paCredentialsNoteText));
         Raise(nameof(C2paStatusText));
         Raise(nameof(ShowC2paPanel));
         Raise(nameof(C2paResult));

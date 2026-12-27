@@ -6538,6 +6538,14 @@
                                        Style="{StaticResource Text.Hint}"
                                        VerticalAlignment="Center" />
                         </Border>
+
+                        <Border Style="{StaticResource Card}"
+                                Margin="0,4,0,0"
+                                Visibility="{Binding C2paCredentialsNoteText, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding C2paCredentialsNoteText}"
+                                       Style="{StaticResource Text.Hint}"
+                                       TextWrapping="Wrap" />
+                        </Border>
                     </StackPanel>
 
                     <Border Style="{StaticResource Card}"

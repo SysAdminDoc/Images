@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Opening a JPEG XL file that has no room for content credentials now says so in the info panel, instead of showing nothing. (V140-311)
 - When a RAW photo and its JPEG twin share one sidecar, the RAW's saved edits no longer show up on the JPEG. (V140-310)
 - Library search now finds photos by the town, region or country they were taken in. A new "Fill in city and country" button in Edit details fills in the place from the photo's GPS position, with Undo, without going online. (V140-284)
 - The thumbnail provider's registration test no longer fails on the association change counter Windows itself keeps. (V140-307)
