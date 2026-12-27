@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Security;
 using System.Security.Cryptography;
+using System.Text;
 using System.Xml.Linq;
 using ImageMagick;
 using Microsoft.Data.Sqlite;
@@ -2337,6 +2338,10 @@ public sealed class CatalogService
             "haversine_km",
             HaversineDistanceKm,
             isDeterministic: true);
+        conn.CreateFunction<string?, string?>(
+            "fold_text",
+            FoldText,
+            isDeterministic: true);
         ConfigureCatalogPragmas(conn);
         return conn;
     }
@@ -2401,9 +2406,9 @@ public sealed class CatalogService
                      SELECT 1 FROM catalog_places AS p
                      WHERE p.source_path = a.source_path
                        AND p.gps_lat = a.gps_lat AND p.gps_lon = a.gps_lon
-                       AND (p.city LIKE {parameter} ESCAPE '\' COLLATE NOCASE
-                            OR p.region LIKE {parameter} ESCAPE '\' COLLATE NOCASE
-                            OR p.country LIKE {parameter} ESCAPE '\' COLLATE NOCASE)))
+                       AND (fold_text(p.city) LIKE fold_text({parameter}) ESCAPE '\'
+                            OR fold_text(p.region) LIKE fold_text({parameter}) ESCAPE '\'
+                            OR fold_text(p.country) LIKE fold_text({parameter}) ESCAPE '\')))
                 """;
         }
         return string.Join(" AND ", predicates);
@@ -2413,6 +2418,37 @@ public sealed class CatalogService
         .Replace("\\", "\\\\", StringComparison.Ordinal)
         .Replace("%", "\\%", StringComparison.Ordinal)
         .Replace("_", "\\_", StringComparison.Ordinal);
+
+    /// <summary>
+    /// V140-315: place names compare without accents or case in any script, so "zurich" and
+    /// "ZÜRICH" find Zürich (SQLite's NOCASE folds only A to Z). The LIKE escapes \, % and _ have
+    /// no accents or case, so an escaped search keeps them.
+    /// </summary>
+    private static string? FoldText(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return text;
+
+        string decomposed;
+        try
+        {
+            decomposed = text.Normalize(NormalizationForm.FormD);
+        }
+        catch (ArgumentException)
+        {
+            // Text that isn't valid Unicode (a lone surrogate) can't be decomposed.
+            return text.ToLowerInvariant();
+        }
+
+        var folded = new StringBuilder(decomposed.Length);
+        foreach (var character in decomposed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)
+                folded.Append(character);
+        }
+
+        return folded.ToString().ToLowerInvariant();
+    }
 
     private const double EarthRadiusKm = 6371.0088d;
 

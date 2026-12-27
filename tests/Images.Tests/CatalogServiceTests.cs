@@ -859,6 +859,31 @@ public sealed class CatalogServiceTests
         Assert.Equal(0, ReadInt(service.CatalogPath!, "SELECT COUNT(*) FROM catalog_places;"));
     }
 
+    // V140-315: a place name matches whatever the accents and case typed, in any script, and the
+    // search's LIKE escapes still hold.
+    [Fact]
+    public void Search_MatchesPlaceNamesWithoutRegardToAccentsOrCase()
+    {
+        using var temp = TestDirectory.Create();
+        var photos = Directory.CreateDirectory(Path.Combine(temp.Path, "photos")).FullName;
+        var located = WriteImageWithExif(photos, "img_0001.jpg");
+        var service = new CatalogService(Path.Combine(temp.Path, "catalog.db")) { PlaceNames = WritePlaceTable(temp.Path) };
+        service.Rebuild([photos]);
+
+        Assert.True(service.RefreshLocation(located, 47.36667, 8.55));
+        service.Rebuild([photos]);
+        foreach (var query in new[] { "zurich", "ZURICH", "Zürich", "ZÜRICH", "zürich switzerland" })
+            Assert.Equal(located, Assert.Single(service.Search(query).Assets).SourcePath);
+        Assert.Empty(service.Search("zur%ch").Assets);
+        Assert.Empty(service.Search("z_rich").Assets);
+
+        Assert.True(service.RefreshLocation(located, -23.5475, -46.63611));
+        service.Rebuild([photos]);
+        Assert.Equal(located, Assert.Single(service.Search("Sao Paulo").Assets).SourcePath);
+        Assert.Equal(located, Assert.Single(service.Search("brazil").Assets).SourcePath);
+        Assert.Empty(service.Search("zurich").Assets);
+    }
+
     // V140-284: a catalog from version 9 gets the place table, and the next scan fills it for the
     // photos already catalogued without reading them again.
     [Fact]
@@ -896,6 +921,8 @@ public sealed class CatalogServiceTests
         {
             writer.Write("Paris\tÎle-de-France\tFrance\t48.85341\t2.3488\n");
             writer.Write("Lyon\tAuvergne-Rhône-Alpes\tFrance\t45.74846\t4.84671\n");
+            writer.Write("Zürich\tZürich\tSwitzerland\t47.36667\t8.55\n");
+            writer.Write("São Paulo\tSão Paulo\tBrazil\t-23.5475\t-46.63611\n");
         }
 
         return new ReverseGeocodeService(index);

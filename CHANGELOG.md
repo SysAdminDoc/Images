@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Library search now finds photos by place whatever accents or capitals you type, so "zurich" finds Zürich and "Sao Paulo" finds São Paulo. (V140-315)
 - A redaction box drawn after cropping, turning or resizing a JPEG now hides whole blocks of the original photo, so no partly covered block can leak what is under the box. (V140-312)
 - The distribution, support and privacy docs and the README now match the v0.2.33 release files and how the privacy reset behaves. The release checklist now asks for these docs to be re-read before tagging. (V140-282)
 - A cover picked for a gallery stack now stays after reopening the folder or restarting Images, as long as that photo is still in the stack. The privacy reset clears these choices, and Undo brings them back. (V140-314)
