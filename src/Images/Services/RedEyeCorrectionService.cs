@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -20,6 +21,10 @@ public static class RedEyeCorrectionService
     public const double MaxStrength = 1;
     public const double MinThreshold = 0;
     public const double MaxThreshold = 1;
+
+    /// <summary>More marks than any photo has eyes. A saved edit with more is refused, not replayed.</summary>
+    public const int MaxMarks = 10_000;
+
     private const string MarksKey = "marks";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.General)
@@ -73,7 +78,16 @@ public static class RedEyeCorrectionService
 
         try
         {
-            return JsonSerializer.Deserialize<List<RedEyeCorrectionMark>>(raw, JsonOptions)
+            var marks = JsonSerializer.Deserialize<List<RedEyeCorrectionMark>>(raw, JsonOptions);
+            if (marks is { Count: > MaxMarks })
+            {
+                throw new EditStackLimitException(Strings.Format(
+                    nameof(Strings.EditStackTooManyRedEyeMarksFormat),
+                    marks.Count.ToString("N0", CultureInfo.CurrentCulture),
+                    MaxMarks.ToString("N0", CultureInfo.CurrentCulture)));
+            }
+
+            return marks
                 ?.Where(mark => mark.Radius > 0 && mark.Strength > 0)
                 .Select(mark => new RedEyeCorrectionMark(
                     Math.Max(0, mark.X),

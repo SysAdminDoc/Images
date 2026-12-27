@@ -432,6 +432,15 @@ Details written to:
   <data name="EditStackResizeTooLargeFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!! The saved edits ask for a resize to {0} x {1} pixels, larger than the 64-megapixel limit, so they were not applied. !!!!!!!!!!!!]</value>
   </data>
+  <data name="EditStackTooManyRedEyeMarksFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The saved edits hold {0} red-eye marks, more than the limit of {1}, so they were not applied. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="EditStackTooManyAnnotationsFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The saved edits hold {0} annotations, more than the limit of {1}, so they were not applied. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="EditStackTooManyAnnotationPointsFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The saved annotations hold {0} pen points, more than the limit of {1}, so they were not applied. !!!!!!!!!!!!]</value>
+  </data>
   <data name="EditOperationsHeadingFormat" xml:space="preserve">
     <value>[!!!! {0} operations !!!!]</value>
   </data>

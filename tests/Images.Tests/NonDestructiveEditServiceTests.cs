@@ -111,6 +111,48 @@ public sealed class NonDestructiveEditServiceTests
         Assert.Equal((80u, 60u), (image.Width, image.Height));
     }
 
+    // V140-309: a sidecar asking for more retouch strokes, red-eye marks, annotations or pen points than
+    // the cap is refused whole, as brush strokes are, so the viewer shows the picture unedited.
+    [Theory]
+    [InlineData("retouch", RetouchBrushService.MaxStrokes)]
+    [InlineData("red-eye", RedEyeCorrectionService.MaxMarks)]
+    [InlineData("annotation", ImageAnnotationService.MaxItems)]
+    [InlineData("pen", ImageAnnotationService.MaxPoints)]
+    public void ApplyOperations_RefusesMoreRetouchStrokesRedEyeMarksOrAnnotationsThanTheLimit(string kind, int limit)
+    {
+        static EditOperation Stack(string kind, int count) => kind switch
+        {
+            "retouch" => new EditOperation("e", "retouch", DateTimeOffset.UtcNow, true, RetouchBrushService.ToEditParameters(
+                Enumerable.Range(0, count).Select(index => new RetouchBrushStroke(index % 30, 2, 20, 10, 4, 0.5, Heal: false)))),
+            "red-eye" => new EditOperation("e", "red-eye", DateTimeOffset.UtcNow, true, RedEyeCorrectionService.ToEditParameters(
+                Enumerable.Range(0, count).Select(index => new RedEyeCorrectionMark(index % 30, 10, 4, 0.5, 0.3)))),
+            "annotation" => new EditOperation("e", "annotation", DateTimeOffset.UtcNow, true, new ImageAnnotationPlan(
+                Enumerable.Range(0, count).Select(index => new ImageAnnotationItem(ImageAnnotationKind.Rectangle, index % 30, 2, 4, 4, 0, 0, "", 1, "#FFFFFF", 1, 12, [])).ToList()).ToEditParameters()),
+            _ => new EditOperation("e", "annotation", DateTimeOffset.UtcNow, true, new ImageAnnotationPlan(
+            [
+                new ImageAnnotationItem(ImageAnnotationKind.Freehand, 0, 0, 0, 0, 0, 0, "", 1, "#FFFFFF", 1, 12,
+                    Enumerable.Range(0, count).Select(index => new ImageAnnotationPoint(index % 40, index % 30)).ToList())
+            ]).ToEditParameters())
+        };
+        static int Count(EditOperation operation) => operation.Kind switch
+        {
+            "retouch" => RetouchBrushService.FromParameters(operation.Parameters).Count,
+            "red-eye" => RedEyeCorrectionService.FromParameters(operation.Parameters).Count,
+            _ => ImageAnnotationService.FromParameters(operation.Parameters).Items.Sum(item => item.Kind == ImageAnnotationKind.Freehand ? item.Points.Count : 1)
+        };
+
+        Assert.Equal(limit, Count(Stack(kind, limit)));
+        using (var normal = new MagickImage(MagickColors.Red, 40, 30))
+            NonDestructiveEditService.ApplyOperations(normal, [Stack(kind, 3)]);
+
+        using var image = new MagickImage(MagickColors.Red, 40, 30);
+        using var original = image.Clone();
+        var refused = Assert.Throws<EditStackLimitException>(() => NonDestructiveEditService.ApplyOperations(image, [Stack(kind, limit + 1)]));
+
+        Assert.Contains((limit + 1).ToString("N0", System.Globalization.CultureInfo.CurrentCulture), refused.Message, StringComparison.Ordinal);
+        Assert.Equal(0, image.Compare(original, ErrorMetric.Absolute));
+    }
+
     [Fact]
     public void Export_AppliesEnabledOperationsAndWritesProvenanceSidecar()
     {

@@ -73,6 +73,12 @@ public static class ImageAnnotationService
     public const int DefaultRedactBlockSize = 8;
     private const int MaxRedactBlockSize = 32;
 
+    /// <summary>More annotations than anyone draws. A saved edit with more is refused, not replayed.</summary>
+    public const int MaxItems = 10_000;
+
+    /// <summary>More pen points, over all annotations, than anyone draws with a point every 2 pixels.</summary>
+    public const int MaxPoints = 100_000;
+
     internal static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -87,6 +93,7 @@ public static class ImageAnnotationService
         try
         {
             var items = JsonSerializer.Deserialize<List<ImageAnnotationItem>>(json, JsonOptions) ?? [];
+            CheckLimits(items);
             var block = parameters.TryGetValue("redactBlock", out var text) &&
                 int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
                     ? parsed
@@ -96,6 +103,26 @@ public static class ImageAnnotationService
         catch (JsonException)
         {
             return ImageAnnotationPlan.Empty;
+        }
+    }
+
+    private static void CheckLimits(List<ImageAnnotationItem> items)
+    {
+        if (items.Count > MaxItems)
+        {
+            throw new EditStackLimitException(Strings.Format(
+                nameof(Strings.EditStackTooManyAnnotationsFormat),
+                items.Count.ToString("N0", CultureInfo.CurrentCulture),
+                MaxItems.ToString("N0", CultureInfo.CurrentCulture)));
+        }
+
+        var points = items.Sum(item => (long)(item?.Points?.Count ?? 0));
+        if (points > MaxPoints)
+        {
+            throw new EditStackLimitException(Strings.Format(
+                nameof(Strings.EditStackTooManyAnnotationPointsFormat),
+                points.ToString("N0", CultureInfo.CurrentCulture),
+                MaxPoints.ToString("N0", CultureInfo.CurrentCulture)));
         }
     }
 
