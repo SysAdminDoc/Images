@@ -2796,6 +2796,12 @@ Details written to:
   <data name="SettingsLocalDataQuarantinedFormat_Other" xml:space="preserve">
     <value>[!!!!!!!!!!!! Cleared {0} local data stores ({1}). A copy is kept in quarantine at {2} for 7 days. Settings, imported models and the tags you entered were kept. !!!!!!!!!!!!]</value>
   </data>
+  <data name="SettingsLocalDataQuarantinedWithStackCoversFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Cleared {0} local data store ({1}) and the photos picked as gallery stack covers. A copy of the store is kept in quarantine at {2} for 7 days. Other settings, imported models and the tags you entered were kept. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsLocalDataQuarantinedWithStackCoversFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Cleared {0} local data stores ({1}) and the photos picked as gallery stack covers. A copy of the stores is kept in quarantine at {2} for 7 days. Other settings, imported models and the tags you entered were kept. !!!!!!!!!!!!]</value>
+  </data>
   <data name="SettingsLocalDataQuarantinedPartialFormat_One" xml:space="preserve">
     <value>[!!!!!!!!!!!! Cleared {0} local data store; {1} in use could not be cleared. A copy of what was cleared is kept in quarantine at {2} for 7 days. !!!!!!!!!!!!]</value>
   </data>

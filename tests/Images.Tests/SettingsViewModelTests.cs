@@ -275,6 +275,10 @@ public sealed class SettingsViewModelTests
 
         Assert.Empty(GalleryStackCovers.Read(settings));
         Assert.Equal(SettingsViewModel.SettingsStatusToneKind.Success, viewModel.SettingsStatusTone);
+        // V140-317: the status line says the covers went instead of saying every setting was kept.
+        var withCovers = Strings.Get("SettingsLocalDataQuarantinedWithStackCoversFormat_One");
+        Assert.StartsWith(withCovers[..withCovers.IndexOf("{0}", StringComparison.Ordinal)] + "1 ", viewModel.SettingsStatusText, StringComparison.Ordinal);
+        Assert.EndsWith(withCovers[(withCovers.IndexOf("{2}", StringComparison.Ordinal) + 3)..], viewModel.SettingsStatusText, StringComparison.Ordinal);
         Assert.True(viewModel.StatusUndo.IsAvailable);
 
         viewModel.StatusUndo.UndoCommand.Execute(null);

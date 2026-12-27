@@ -10005,7 +10005,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         RefreshCommandPalette();
     }
 
-    private void RefreshSettingsFromStore()
+    internal void RefreshSettingsFromStore()
     {
         var filmstrip = _settings.GetBool(Keys.FilmstripVisible, true);
         if (_isFilmstripVisible != filmstrip)
@@ -10067,6 +10067,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         DontEnlargeSmallPictures = _settings.GetBool(Keys.DontEnlargeSmallPictures, false);
         ShowGalleryMarks = _settings.GetBool(Keys.GalleryShowMarks, true);
         StackGalleryBursts = _settings.GetBool(Keys.GalleryStackBursts, true);
+        // V140-317: the privacy reset takes the chosen stack covers out of settings and its Undo
+        // puts them back, so the open gallery reads them again.
+        if (_galleryStacks.ReloadChosenCovers() && (IsGalleryOpen || HasGalleryFilter))
+            RefreshGalleryItems();
 
         BioFormatsBridge.Configure(_settings.GetString(Keys.BioFormatsTools), _settings.GetString(Keys.BioFormatsJava));
         OiioToolRuntime.Enabled = _settings.GetBool(Keys.OiioSidecar, false);

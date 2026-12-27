@@ -487,6 +487,55 @@ public sealed class MainViewModelStateTests
             DateTimeOffset.UnixEpoch);
     }
 
+    // V140-317: the privacy reset in Settings takes the chosen stack covers out. When Settings
+    // closes, the open gallery shows the default cover, and the reset's Undo brings the chosen one back.
+    [Fact]
+    public void GalleryStacks_PrivacyResetShowsTheDefaultCoverInTheOpenGallery_AndUndoBringsTheChosenOneBack()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var a = WritePng(temp.Path, "a.png");
+            var b = WritePng(temp.Path, "b.png");
+            var c = WritePng(temp.Path, "c.png");
+            var d = WritePng(temp.Path, "d.png");
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+            viewModel.GalleryStackBuilder = (_, _) =>
+            {
+                var burst = new[] { a, b, c }.Select(StackRecord).ToArray();
+                return [new NearDuplicateStack("burst", burst[0], burst, 0, TimeSpan.Zero, null)];
+            };
+            string[] Tiles() => viewModel.GalleryItems.Select(item => item.Path).ToArray();
+
+            viewModel.OpenFile(d);
+            viewModel.ToggleGalleryCommand.Execute(null);
+            PumpUntil(() => viewModel.GalleryItems.Count == 2, timeoutSeconds: 10);
+            viewModel.ToggleGalleryStackCommand.Execute(viewModel.GalleryItems[0]);
+            var chosen = viewModel.GalleryItems.Single(item => item.Path == b);
+            viewModel.UseAsStackCoverCommand.Execute(chosen);
+            viewModel.ToggleGalleryStackCommand.Execute(chosen);
+            Assert.Equal([b, d], Tiles());
+
+            var appData = Directory.CreateDirectory(Path.Combine(temp.Path, "app-data")).FullName;
+            var settings = new SettingsViewModel(CreateSettings(temp), new LocalDataStoreRegistry(() => appData));
+            settings.ClearDerivedDataCommand.Execute(null);
+            viewModel.RefreshSettingsFromStore();
+
+            Assert.Equal([a, d], Tiles());
+            Assert.True(viewModel.GalleryItems[0].IsStackCover);
+
+            settings.StatusUndo.UndoCommand.Execute(null);
+            viewModel.RefreshSettingsFromStore();
+
+            Assert.Equal([b, d], Tiles());
+            Assert.True(viewModel.GalleryItems[0].IsStackCover);
+        });
+
+        static CatalogAssetRecord StackRecord(string path) => new(
+            path, path, 1, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 1, 1, "PNG", "PNG", null, [], null, null,
+            DateTimeOffset.UnixEpoch);
+    }
+
     [Fact]
     public void PseudoLocale_GalleryStatusFilmstripLabelsAndSortToastAreTranslated()
     {

@@ -1633,7 +1633,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         SetStatus(
             result.Succeeded
                 ? Strings.FormatPlural(
-                    "SettingsLocalDataQuarantinedFormat",
+                    covers is null ? "SettingsLocalDataQuarantinedFormat" : "SettingsLocalDataQuarantinedWithStackCoversFormat",
                     result.ClearedStores,
                     result.ClearedStores,
                     LocalDataStoreRegistry.FormatBytes(result.ClearedBytes),

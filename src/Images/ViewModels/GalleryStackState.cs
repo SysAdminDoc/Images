@@ -12,6 +12,7 @@ internal sealed class GalleryStackState
 {
     private readonly SettingsService? _settings;
     private Dictionary<string, Stack> _byPath = new(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyList<Stack> _stacks = [];
     private readonly HashSet<string> _expanded = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _covers = new(StringComparer.Ordinal);
     private bool _itemsMarked;
@@ -40,8 +41,23 @@ internal sealed class GalleryStackState
         }
 
         _byPath = byPath;
+        _stacks = all;
         if (_settings is not null)
             UseChosenCovers(all, GalleryStackCovers.Read(_settings));
+    }
+
+    /// <summary>
+    /// Reads the chosen covers from settings again, as after the privacy reset wiped them or its
+    /// Undo put them back (V140-317). True when any stack now shows a different cover.
+    /// </summary>
+    public bool ReloadChosenCovers()
+    {
+        if (_settings is null)
+            return false;
+
+        var before = _stacks.Select(CoverOf).ToArray();
+        UseChosenCovers(_stacks, GalleryStackCovers.Read(_settings));
+        return !before.SequenceEqual(_stacks.Select(CoverOf), StringComparer.OrdinalIgnoreCase);
     }
 
     // Each stack takes the most recently chosen of its photos. A stack none of whose photos was
@@ -70,6 +86,7 @@ internal sealed class GalleryStackState
     public void Clear()
     {
         _byPath = new Dictionary<string, Stack>(StringComparer.OrdinalIgnoreCase);
+        _stacks = [];
         _expanded.Clear();
         _covers.Clear();
     }
