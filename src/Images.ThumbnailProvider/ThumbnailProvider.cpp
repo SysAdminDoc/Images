@@ -40,6 +40,9 @@ constexpr wchar_t kHostFileName[] = L"Images.DecodeHost.exe";
 
 constexpr ULONGLONG kMaxFileBytes = 1ull << 30;
 constexpr ULONGLONG kReplyTimeoutMs = 20000;
+// What the decoder sends first, once it runs at low integrity, and the protocol it speaks.
+constexpr BYTE kHelloMark[] = { 'I', 'M', 'D', 'H' };
+constexpr BYTE kProtocolVersion = 1;
 constexpr SIZE_T kHostMemoryLimit = SIZE_T(3) << 30;
 constexpr UINT kMaxEdge = 2560;
 constexpr ULONGLONG kStaleTempAge = 60ull * 60 * 10000000;  // an hour, in FILETIME ticks
@@ -208,6 +211,8 @@ void SweepTempFolder()
     FindClose(search);
 }
 
+bool ReadExact(const Host& host, void* buffer, size_t length, ULONGLONG deadline);
+
 bool StartHost(Host& host)
 {
     std::wstring directory = ModuleDirectory();
@@ -298,6 +303,17 @@ bool StartHost(Host& host)
     host.job = job;
     host.requests = requestsHandle.Release();
     host.replies = repliesHandle.Release();
+
+    // A decoder that couldn't lower its integrity ends without a word, and one from another build
+    // says another version: either is ended before it sees a file.
+    BYTE hello[sizeof(kHelloMark) + 1] = {};
+    if (!ReadExact(host, hello, sizeof(hello), GetTickCount64() + kReplyTimeoutMs) ||
+        !std::equal(std::begin(kHelloMark), std::end(kHelloMark), hello) ||
+        hello[sizeof(kHelloMark)] != kProtocolVersion)
+    {
+        CloseHost(host, true);
+        return false;
+    }
     return true;
 }
 

@@ -40,6 +40,7 @@ public sealed class DecodeHostPool : IDisposable
     /// </summary>
     public static readonly TimeSpan ViewDeadline = TimeSpan.FromSeconds(MagickSecurityPolicy.TimeLimitSeconds + 10);
     private static readonly TimeSpan DefaultIdleLifetime = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan MinimumHelloDeadline = TimeSpan.FromSeconds(30);
 
     // Starting a child costs about 150 ms, which someone looking through a folder with pauses would
     // pay on every picture at the thumbnail pool's 30 seconds.
@@ -137,7 +138,7 @@ public sealed class DecodeHostPool : IDisposable
             return;
         try
         {
-            Return(DecodeHostProcess.Start(_hostPath, _memoryLimitBytes, WorkDirectory(), _log));
+            Return(DecodeHostProcess.Start(_hostPath, HostArguments, _memoryLimitBytes, WorkDirectory(), HelloDeadline, _log));
         }
         finally
         {
@@ -156,6 +157,13 @@ public sealed class DecodeHostPool : IDisposable
 
     /// <summary>The decode host this pool starts.</summary>
     internal string HostPath => _hostPath;
+
+    /// <summary>What the host is started with: nothing for the decode host, a script for a stand-in in tests.</summary>
+    internal IReadOnlyList<string> HostArguments { get; init; } = [];
+
+    // A child gets this long to start and say hello, or its pool's deadline when that's longer; a
+    // short deadline is for a decode, not for starting .NET on a busy PC.
+    private TimeSpan HelloDeadline => _deadline > MinimumHelloDeadline ? _deadline : MinimumHelloDeadline;
 
     /// <summary>The folder the host runs from, where optional bundles such as Codecs\OpenSlide sit.</summary>
     public string HostDirectory => Path.GetDirectoryName(_hostPath) ?? AppContext.BaseDirectory;
@@ -295,7 +303,7 @@ public sealed class DecodeHostPool : IDisposable
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            host = TakeIdle() ?? DecodeHostProcess.Start(_hostPath, _memoryLimitBytes, WorkDirectory(), _log);
+            host = TakeIdle() ?? DecodeHostProcess.Start(_hostPath, HostArguments, _memoryLimitBytes, WorkDirectory(), HelloDeadline, _log);
             var request = DecodeHostRequest.ForPyramid(Path.GetFullPath(path), pageIndex, tileSize, overlap, toneMap);
             return host.SendPyramid(request, _deadline, RequestSent, onLayout, onTile, cancellationToken);
         }
@@ -316,7 +324,7 @@ public sealed class DecodeHostPool : IDisposable
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            host = TakeIdle() ?? DecodeHostProcess.Start(_hostPath, _memoryLimitBytes, WorkDirectory(), _log);
+            host = TakeIdle() ?? DecodeHostProcess.Start(_hostPath, HostArguments, _memoryLimitBytes, WorkDirectory(), HelloDeadline, _log);
             return host.Send(request, _deadline, RequestSent);
         }
         finally
@@ -499,7 +507,14 @@ internal sealed class DecodeHostProcess : IDisposable
 
     public bool IsUsable => !_broken && !HasExited();
 
-    public static DecodeHostProcess Start(string hostPath, long memoryLimitBytes, string workDirectory, ILogger log)
+    /// <param name="helloDeadline">How long the child may take to start and say hello.</param>
+    public static DecodeHostProcess Start(
+        string hostPath,
+        IReadOnlyList<string> arguments,
+        long memoryLimitBytes,
+        string workDirectory,
+        TimeSpan helloDeadline,
+        ILogger log)
     {
         var start = new ProcessStartInfo(hostPath)
         {
@@ -514,6 +529,8 @@ internal sealed class DecodeHostProcess : IDisposable
         start.Environment["TEMP"] = workDirectory;
         start.Environment["TMP"] = workDirectory;
         start.Environment["IMAGES_DATA_ROOT"] = workDirectory;
+        foreach (var argument in arguments)
+            start.ArgumentList.Add(argument);
 
         ChildProcessJob? job = null;
         JobProcess? child = null;
@@ -523,6 +540,7 @@ internal sealed class DecodeHostProcess : IDisposable
             child = job.Start(start);
             var host = new DecodeHostProcess(child, job);
             child.PumpErrorLines(line => host.RememberError(line, log));
+            host.WaitForHello(helloDeadline, log);
             return host;
         }
         catch (Exception ex)
@@ -595,8 +613,11 @@ internal sealed class DecodeHostProcess : IDisposable
                 cancellationToken.ThrowIfCancellationRequested();
                 if (canceled)
                     throw new OperationCanceledException(cancellationToken);
-                if (ReferenceEquals(ex, ownError) ||
-                    ex is not (IOException or ObjectDisposedException or InvalidDataException))
+                if (ReferenceEquals(ex, ownError))
+                    throw;
+                if (IsUnreadableReply(ex))
+                    throw new DecodeHostException(UnreadableReply, ex);
+                if (ex is not (IOException or ObjectDisposedException or InvalidDataException))
                     throw;
                 var timedOut = Interlocked.Exchange(ref state, answered) == late;
                 throw new DecodeHostException(DescribeStop(timedOut, deadline), ex);
@@ -638,13 +659,19 @@ internal sealed class DecodeHostProcess : IDisposable
                 requestSent?.Invoke(ProcessId);
                 reply = DecodeHostProtocol.ReadReply(_reader, request.MaxSize);
             }
-            catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidDataException)
+            catch (Exception ex)
             {
-                // EndOfStreamException is an IOException: the child closed its end, most likely by dying.
+                // V140-272: whatever stops the read, a reply that makes no sense too, leaves the
+                // child out of step with the next request, so it's never used again.
                 _broken = true;
                 var timedOut = Interlocked.Exchange(ref state, answered) == late;
                 TryKill(_process);
-                throw new DecodeHostException(DescribeStop(timedOut, deadline), ex);
+                // EndOfStreamException is an IOException: the child closed its end, most likely by dying.
+                if (ex is IOException or ObjectDisposedException or InvalidDataException)
+                    throw new DecodeHostException(DescribeStop(timedOut, deadline), ex);
+                if (IsUnreadableReply(ex))
+                    throw new DecodeHostException(UnreadableReply, ex);
+                throw;
             }
         }
 
@@ -680,6 +707,49 @@ internal sealed class DecodeHostProcess : IDisposable
 
         _job.Dispose();
         _child.Dispose();
+    }
+
+    private const string UnreadableReply = "The decoder sent a reply that can't be read, so it was stopped.";
+
+    // What a reply that makes no sense throws on the way in: a bad length, count or text.
+    private static bool IsUnreadableReply(Exception ex)
+        => ex is FormatException or OverflowException or ArgumentException;
+
+    /// <summary>
+    /// V140-272: a child speaks only once it runs at low integrity, so one that couldn't get there
+    /// (it ends instead), one from another build or one that never answers is refused, logged,
+    /// before any file is sent to it.
+    /// </summary>
+    private void WaitForHello(TimeSpan deadline, ILogger log)
+    {
+        var late = 0;
+        byte version;
+        using (new Timer(_ =>
+               {
+                   Volatile.Write(ref late, 1);
+                   TryKill(_process);
+               }, null, deadline, Timeout.InfiniteTimeSpan))
+        {
+            try
+            {
+                version = DecodeHostProtocol.ReadHello(_reader);
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidDataException)
+            {
+                var reason = Volatile.Read(ref late) == 1
+                    ? $"The decoder didn't start within {deadline.TotalSeconds:0.#} s."
+                    : DescribeStop(timedOut: false, deadline);
+                log.LogError(ex, "Decode host refused: {Reason}", reason);
+                throw new InvalidOperationException(reason, ex);
+            }
+        }
+
+        if (version != DecodeHostProtocol.Version)
+        {
+            var reason = $"The decoder speaks protocol {version} and this Images speaks protocol {DecodeHostProtocol.Version}, so it was refused. Install Images again so both come from one build.";
+            log.LogError("Decode host refused: {Reason}", reason);
+            throw new InvalidOperationException(reason);
+        }
     }
 
     private string DescribeStop(bool timedOut, TimeSpan deadline)

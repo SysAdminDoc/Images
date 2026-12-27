@@ -16,18 +16,32 @@ namespace Images.Services;
 /// </summary>
 public static class DecodeHostServer
 {
-    public static int Run(Stream input, Stream output)
+    /// <summary>The exit code of a decoder that couldn't lower its integrity, and so read nothing.</summary>
+    public const int IntegrityNotLowered = 3;
+
+    public static int Run(Stream input, Stream output) => Run(input, output, LowerIntegrity);
+
+    /// <param name="lowerIntegrity">Lowers this process to low integrity; returns null, or why it couldn't.</param>
+    internal static int Run(Stream input, Stream output, Func<string?> lowerIntegrity)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(output);
+        ArgumentNullException.ThrowIfNull(lowerIntegrity);
 
         // Before any file is read: a decoder bug then runs at low integrity, where it can't write to
-        // the user's files or open other programs' processes. Reading still works.
-        if (!TryLowerIntegrity(out var error))
+        // the user's files or open other programs' processes. Reading still works. V140-272: a
+        // decoder that can't get there reads nothing. It says why and ends before the first request,
+        // and the parent, which waits for its hello, never sends it a file.
+        if (lowerIntegrity() is { } error)
+        {
             Console.Error.WriteLine($"Could not lower the decoder's integrity level: {error}");
+            return IntegrityNotLowered;
+        }
 
         using var reader = new BinaryReader(input, Encoding.UTF8, leaveOpen: true);
         using var writer = new BinaryWriter(output, Encoding.UTF8, leaveOpen: true);
+        DecodeHostProtocol.WriteHello(writer);
+        writer.Flush();
         while (DecodeHostProtocol.TryReadRequest(reader) is { } request)
         {
             var sentBigPicture = false;
@@ -166,6 +180,9 @@ public static class DecodeHostServer
             ?? throw new InvalidDataException("The decoded frame has no pixels.");
         return ((int)image.Width, (int)image.Height, bgra);
     }
+
+    private static string? LowerIntegrity()
+        => TryLowerIntegrity(out var error) ? null : error ?? "unknown error";
 
     private static bool TryLowerIntegrity(out string? error)
     {
@@ -307,8 +324,9 @@ internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame)
 }
 
 /// <summary>
-/// What crosses the pipe. A request is the path, the longest edge, the frame, its kind and whether
-/// it's a background read (one byte, 1 for <see cref="DecodeHostRequest.Background"/>); a
+/// What crosses the pipe. The decoder speaks first, once it runs at low integrity: the four bytes
+/// "IMDH" and the protocol <see cref="Version"/>. A request is the path, the longest edge, the
+/// frame, its kind and whether it's a background read (one byte, 1 for <see cref="DecodeHostRequest.Background"/>); a
 /// thumbnail decode adds its tone map operator and view, a slide region adds its rectangle and
 /// output size, an associated image its name, and both of those then carry a target colour profile
 /// as its length (0 for none) and its bytes. A view request adds its read, the extension, whether
@@ -328,6 +346,31 @@ internal static class DecodeHostProtocol
     private const byte PyramidTile = 5;
     private const byte PyramidEnd = 6;
     private const byte Source = 7;
+
+    /// <summary>
+    /// V140-272: this protocol's version. A decoder from another build may speak another one, and
+    /// the parent refuses it rather than misread its replies.
+    /// </summary>
+    public const byte Version = 1;
+
+    private static ReadOnlySpan<byte> HelloMark => "IMDH"u8;
+
+    public static void WriteHello(BinaryWriter writer)
+    {
+        writer.Write(HelloMark);
+        writer.Write(Version);
+    }
+
+    /// <summary>Reads a decoder's hello and returns the protocol version it speaks.</summary>
+    public static byte ReadHello(BinaryReader reader)
+    {
+        var mark = reader.ReadBytes(HelloMark.Length);
+        if (mark.Length < HelloMark.Length)
+            throw new EndOfStreamException("The decoder ended before it said hello.");
+        if (!HelloMark.SequenceEqual(mark))
+            throw new InvalidDataException("The decoder's first bytes aren't its hello.");
+        return reader.ReadByte();
+    }
 
     /// <summary>The largest file a view request carries; bigger ones are read by path.</summary>
     public const int MaxViewBytes = 1024 * 1024 * 1024;

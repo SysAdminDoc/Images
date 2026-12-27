@@ -1,8 +1,10 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
+using System.Text;
 using ImageMagick;
 using Images.Services;
 
@@ -398,6 +400,91 @@ public sealed class DecodeHostTests
         var path = Path.Combine(directory, name);
         frames.Write(path, format);
         return path;
+    }
+
+    // V140-272: a decoder that can't lower its integrity reads no request and sends nothing, not
+    // even its hello, and ends; one that gets there says hello before anything else.
+    [Fact]
+    public void AHostThatCantLowerItsIntegrity_ReadsNothing_AndEnds()
+    {
+        using var requests = new MemoryStream();
+        using (var writer = new BinaryWriter(requests, Encoding.UTF8, leaveOpen: true))
+            DecodeHostProtocol.WriteRequest(writer, new DecodeHostRequest(@"C:\photo.png", 64, 0));
+        requests.Position = 0;
+        using var replies = new MemoryStream();
+
+        var exit = DecodeHostServer.Run(requests, replies, () => "Access is denied.");
+
+        Assert.Equal(DecodeHostServer.IntegrityNotLowered, exit);
+        Assert.Equal(0, requests.Position);
+        Assert.Equal(0, replies.Length);
+
+        requests.Position = requests.Length;
+        Assert.Equal(0, DecodeHostServer.Run(requests, replies, () => null));
+        using var hello = new BinaryReader(new MemoryStream(replies.ToArray()));
+        Assert.Equal(DecodeHostProtocol.Version, DecodeHostProtocol.ReadHello(hello));
+        Assert.Equal(-1, hello.PeekChar());
+    }
+
+    // V140-272: a reply that makes no sense retires its decoder, and a decoder from another build is
+    // refused before it's sent a file. PowerShell stands in for the decoder and writes the bytes.
+    [Fact]
+    public void AMalformedReply_RetiresTheHost_AndAHostOfAnotherVersionIsRefused()
+    {
+        using var temp = TestDirectory.Create();
+        var picture = WritePicture(temp.Path, "photo.png", 64, 48);
+
+        // A good hello, then an error reply whose name has a length longer than five bytes can say.
+        using (var pool = StandInHostPool([.. Hello(DecodeHostProtocol.Version), 1, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]))
+        {
+            var children = new ConcurrentQueue<int>();
+            pool.RequestSent += children.Enqueue;
+
+            var failure = Assert.Throws<DecodeHostException>(() => pool.Decode(picture, 64));
+
+            Assert.Contains("can't be read", failure.Message, StringComparison.Ordinal);
+            Assert.Equal(0, pool.IdleHostCount);
+            Assert.True(HasEnded(Assert.Single(children)), "The decoder that sent the bad reply is still running.");
+        }
+
+        using (var pool = StandInHostPool(Hello(99)))
+        {
+            var sent = 0;
+            pool.RequestSent += _ => Interlocked.Increment(ref sent);
+
+            var refused = Assert.Throws<DecodeHostUnavailableException>(() => pool.Decode(picture, 64));
+
+            Assert.Contains("protocol 99", refused.Message, StringComparison.Ordinal);
+            Assert.Equal(0, sent);
+            Assert.Equal(0, pool.IdleHostCount);
+        }
+    }
+
+    private static byte[] Hello(byte version) => [(byte)'I', (byte)'M', (byte)'D', (byte)'H', version];
+
+    private static DecodeHostPool StandInHostPool(byte[] replies)
+        => new(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"), maxHosts: 1, deadline: TimeSpan.FromSeconds(120))
+        {
+            HostArguments =
+            [
+                "-NoProfile", "-NonInteractive", "-Command",
+                "$o = [Console]::OpenStandardOutput(); " +
+                $"$b = [Convert]::FromBase64String('{Convert.ToBase64String(replies)}'); " +
+                "$o.Write($b, 0, $b.Length); $o.Flush(); Start-Sleep -Seconds 300",
+            ],
+        };
+
+    private static bool HasEnded(int processId)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            return process.WaitForExit(10_000);
+        }
+        catch (ArgumentException)
+        {
+            return true;
+        }
     }
 
     internal static string HostPath()
