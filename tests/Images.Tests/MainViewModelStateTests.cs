@@ -2036,6 +2036,78 @@ public sealed class MainViewModelStateTests
         });
     }
 
+    // V140-263: next and previous used to be dropped while a picture decoded, so presses during a
+    // slow RAW or PSD load were lost. Each press now moves on and cancels the decode it replaces.
+    [Fact]
+    public void NextTwiceDuringASlowDecode_LandsTwoPicturesLater_AndCancelsTheReplacedDecode()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var first = WritePng(temp.Path, "a.png");
+            WritePng(temp.Path, "b.png");
+            WritePng(temp.Path, "c.png");
+            var fourth = WritePng(temp.Path, "d.png");
+            using var viewModel = new MainViewModel(CreateSettings(temp));
+            viewModel.OpenFile(first);
+            PumpUntil(() => !viewModel.IsOperationBusy && viewModel.PositionText == "1 / 4", timeoutSeconds: 15);
+
+            // b.png's decode never finishes by itself.
+            var slow = new TaskCompletionSource();
+            var slowDecode = CancellationToken.None;
+            viewModel.DecodeStartingForTests = (path, superseded) =>
+            {
+                if (!path.EndsWith("b.png", StringComparison.OrdinalIgnoreCase))
+                    return Task.CompletedTask;
+                slowDecode = superseded;
+                return slow.Task;
+            };
+
+            viewModel.NextCommand.Execute(null);
+            PumpUntil(() => slowDecode.CanBeCanceled, timeoutSeconds: 15);
+            Assert.True(viewModel.IsOperationBusy);
+            Assert.True(viewModel.NextCommand.CanExecute(null));
+
+            viewModel.NextCommand.Execute(null);
+            viewModel.NextCommand.Execute(null);
+            PumpUntil(() => !viewModel.IsOperationBusy && viewModel.CurrentPath == fourth, timeoutSeconds: 15);
+
+            Assert.True(slowDecode.IsCancellationRequested);
+            Assert.Equal("4 / 4", viewModel.PositionText);
+            Assert.NotNull(viewModel.CurrentImage);
+            slow.SetResult();
+        });
+    }
+
+    [Fact]
+    public void ARunningWriteOrBatch_StillBlocksNextAndPrevious()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var first = WritePng(temp.Path, "a.png");
+            WritePng(temp.Path, "b.png");
+            using var viewModel = new MainViewModel(CreateSettings(temp));
+            viewModel.OpenFile(first);
+            PumpUntil(() => !viewModel.IsOperationBusy && viewModel.PositionText == "1 / 2", timeoutSeconds: 15);
+
+            viewModel.BeginOperationForTests();
+            try
+            {
+                Assert.False(viewModel.NextCommand.CanExecute(null));
+                Assert.False(viewModel.PrevCommand.CanExecute(null));
+                viewModel.NextCommand.Execute(null);
+
+                Assert.Equal("1 / 2", viewModel.PositionText);
+                Assert.Equal(first, viewModel.CurrentPath);
+            }
+            finally
+            {
+                viewModel.EndOperationForTests();
+            }
+        });
+    }
+
     [Fact]
     public void CropMode_StartsAutomaticallyAfterBusyWrappedNavigation()
     {

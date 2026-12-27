@@ -253,10 +253,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         OpenCommand = new AsyncRelayCommand(OpenFileDialogAsync, () => !IsOperationBusy);
         BrowseFolderCommand = new AsyncRelayCommand(p => BrowseFolderAsync(p as string), _ => !IsOperationBusy);
-        NextCommand = new AsyncRelayCommand(NextAsync, () => CanUseImageCommands);
-        PrevCommand = new AsyncRelayCommand(PrevAsync, () => CanUseImageCommands);
-        FirstCommand = new AsyncRelayCommand(FirstAsync, () => CanUseImageCommands);
-        LastCommand = new AsyncRelayCommand(LastAsync, () => CanUseImageCommands);
+        NextCommand = new AsyncRelayCommand(NextAsync, () => CanNavigateImages);
+        PrevCommand = new AsyncRelayCommand(PrevAsync, () => CanNavigateImages);
+        FirstCommand = new AsyncRelayCommand(FirstAsync, () => CanNavigateImages);
+        LastCommand = new AsyncRelayCommand(LastAsync, () => CanNavigateImages);
         NextPageCommand = new AsyncRelayCommand(NextPageAsync, () => (HasNextPage || CanRollToNextArchive) && !IsOperationBusy);
         PrevPageCommand = new AsyncRelayCommand(PrevPageAsync, () => (HasPreviousPage || CanRollToPreviousArchive) && !IsOperationBusy);
         FirstPageCommand = new AsyncRelayCommand(FirstPageAsync, () => HasPreviousPage && !IsOperationBusy);
@@ -1072,6 +1072,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool CanRefreshFolder => (CurrentPath is not null || _nav.Count > 0) && !IsOperationBusy;
 
     private bool CanUseImageCommands => HasImage && !IsOperationBusy;
+
+    // V140-263: a picture that is still decoding gives way to next and previous. Any other
+    // operation that holds the busy state, such as a write, still blocks them.
+    private bool CanNavigateImages => HasImage && (!IsOperationBusy || _replaceableLoad is not null);
     private bool CanStripMetadata => CanUseImageCommands && InPlaceEditBlockedText is null;
     private bool CanUseDisplayImageCommands => CurrentImage is not null && !IsTilePyramidActive && !IsOperationBusy;
     public bool CanUsePhotoCullingOverlays => CanUseDisplayImageCommands && !IsCompareMode && !IsAnimated;
@@ -5152,14 +5156,27 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         if (IsOperationBusy) return;
 
+        var load = new CancellationTokenSource();
+        _replaceableLoad = load;
         BeginOperationStatus(title, detail);
         try
         {
             await YieldForOperationStatusAsync();
-            await LoadCurrentAsync();
+            // V140-263: next or previous pressed during the decode moves on and cancels this
+            // load, which then starts again for the picture the press landed on.
+            while (true)
+            {
+                await LoadCurrentAsync(superseded: load.Token);
+                if (!load.IsCancellationRequested)
+                    break;
+                load = new CancellationTokenSource();
+                _replaceableLoad = load;
+                OperationStatusDetail = BuildDecodeOperationDetail(_nav.CurrentPath ?? "");
+            }
         }
         finally
         {
+            _replaceableLoad = null;
             EndOperationStatus();
         }
     }
@@ -5694,17 +5711,20 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         await LoadCurrentWithOperationStatusAsync(Strings.MainOpLoadingNext, BuildDecodeOperationDetail(_nav.CurrentPath ?? ""));
     }
 
-    private async Task NavigateImageAsync(Func<bool> move, string title)
+    private Task NavigateImageAsync(Func<bool> move, string title)
     {
-        if (IsOperationBusy)
-            return;
+        // V140-263: a press while a picture decodes replaces that load; anything else holding
+        // the busy state, such as a write, still blocks navigation.
+        var replacing = _replaceableLoad;
+        if (IsOperationBusy && replacing is null)
+            return Task.CompletedTask;
 
         FlushPendingRename();
         if (!move())
         {
             if (_nav.LastMoveStoppedAtEnd)
                 Toast(Strings.MainToastEndOfList);
-            return;
+            return Task.CompletedTask;
         }
 
         // V30-33: manual navigation during slideshow resets the timer countdown rather
@@ -5713,7 +5733,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             _slideshow.RestartCountdown();
 
         ResetPageState();
-        await LoadCurrentWithOperationStatusAsync(title, BuildDecodeOperationDetail(_nav.CurrentPath ?? ""));
+        if (replacing is not null)
+        {
+            OperationStatusTitle = title;
+            Raise(nameof(PositionText));
+            replacing.Cancel();
+            return Task.CompletedTask;
+        }
+
+        // Not awaited: the command has to be free for the next press while this picture decodes.
+        _ = LoadCurrentWithOperationStatusAsync(title, BuildDecodeOperationDetail(_nav.CurrentPath ?? ""));
+        return Task.CompletedTask;
     }
 
     private int PageStep => ArchiveSpreadModeEnabled && IsArchiveBook ? Math.Max(1, PageSpan) : 1;
@@ -5840,7 +5870,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             diskState: diskState);
     }
 
-    private async Task<bool> LoadCurrentAsync(bool startCropMode = true)
+    private async Task<bool> LoadCurrentAsync(bool startCropMode = true, CancellationToken superseded = default)
     {
         var path = _nav.CurrentPath;
         if (!PrepareCurrentLoad(path))
@@ -5853,8 +5883,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             if (ImageLoader.IsRawExtension(path!))
             {
-                preview = await Task.Run(() => ImageLoader.TryLoadRawPreview(path!));
+                preview = await UntilSuperseded(Task.Run(() => ImageLoader.TryLoadRawPreview(path!)), superseded);
                 if (preview is not null &&
+                    !superseded.IsCancellationRequested &&
                     string.Equals(_nav.CurrentPath, path, StringComparison.OrdinalIgnoreCase))
                 {
                     CompleteCurrentLoad(
@@ -5866,9 +5897,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 }
             }
 
-            var diskState = await diskStateTask;
-            var result = await DecodeDevelopedRawAsync(path!, diskState.EditOperations)
-                ?? await DecodeCurrentPathAsync(path!);
+            var diskState = await UntilSuperseded(diskStateTask, superseded);
+            if (DecodeStartingForTests is { } decodeStarting)
+                await decodeStarting(path!, superseded).WaitAsync(superseded);
+            var result = await UntilSuperseded(DecodeDevelopedRawAsync(path!, diskState.EditOperations), superseded)
+                ?? await UntilSuperseded(DecodeCurrentPathAsync(path!), superseded);
             if (!string.Equals(_nav.CurrentPath, path, StringComparison.OrdinalIgnoreCase))
             {
                 IsImageLoading = false;
@@ -5876,6 +5909,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             }
 
             return CompleteCurrentLoad(path!, result, startCropMode: startCropMode, diskState: diskState);
+        }
+        catch (OperationCanceledException) when (superseded.IsCancellationRequested)
+        {
+            // Next or previous moved on; the caller loads where it landed.
+            return false;
         }
         catch (Exception ex)
         {
@@ -5889,6 +5927,34 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (preview is not null)
                 return CompleteWithCameraPreview(path!, preview, ex, diskState);
             return CompleteCurrentLoad(path!, error: ex, startCropMode: startCropMode, diskState: diskState);
+        }
+    }
+
+    // V140-263: the load next and previous may replace, set while one runs. A press during it
+    // cancels this, and the load starts again where the press landed.
+    private CancellationTokenSource? _replaceableLoad;
+
+    /// <summary>Runs as each decode starts, with the token a later press cancels. Tests only.</summary>
+    internal Func<string, CancellationToken, Task>? DecodeStartingForTests { get; set; }
+
+    /// <summary>
+    /// Waits for a decode until a later press replaces it. The decode can't be stopped part-way,
+    /// so it finishes on its worker and its result, or its failure, is dropped.
+    /// </summary>
+    private static async Task<T> UntilSuperseded<T>(Task<T> work, CancellationToken superseded)
+    {
+        try
+        {
+            return await work.WaitAsync(superseded);
+        }
+        catch (OperationCanceledException) when (superseded.IsCancellationRequested)
+        {
+            _ = work.ContinueWith(
+                static dropped => _ = dropped.Exception,
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+            throw;
         }
     }
 
