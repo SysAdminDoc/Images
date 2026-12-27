@@ -307,7 +307,7 @@ public partial class BatchProcessorWindow : Window
             else
                 SetStatus(
                     Strings.Format(nameof(Strings.RepackCompleteFormat), result.RepackedCount, result.Files.Count, saved),
-                    result.Files.Any(file => file.Outcome is RepackOutcome.Failed or RepackOutcome.ToolMissing or RepackOutcome.PixelsChanged)
+                    result.Files.Any(file => file.Outcome is RepackOutcome.Failed or RepackOutcome.ToolMissing or RepackOutcome.PixelsChanged or RepackOutcome.WouldLoseMetadata)
                         ? BatchProcessorStatus.Warning
                         : BatchProcessorStatus.Ready);
         }

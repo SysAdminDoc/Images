@@ -1458,6 +1458,9 @@ Details written to:
   <data name="RepackFileChanged" xml:space="preserve">
     <value>[!!!!!!!!!!!! The file changed while it was being re-packed, so it was left alone. !!!!!!!!!!!!]</value>
   </data>
+  <data name="RepackWouldLoseMetadata" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The re-packed copy would have lost the color profile, details or extra picture data this file carries, so the original was kept. !!!!!!!!!!!!]</value>
+  </data>
   <data name="RepackRecoveryTitle" xml:space="preserve">
     <value>[!!!!! Re-pack losslessly !!!!!]</value>
   </data>

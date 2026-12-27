@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Lossless re-pack now keeps a picture's color profile, even when removing metadata. It leaves a file untouched, with a note, when re-packing would lose its color profile, camera details or extra pictures stored after the main one. (V140-275)
 - If the app closes in the middle of a lossless rotate or crop, the temporary files it left are cleaned up the next time you open that folder, and a photo left under a temporary name is put back. Each cleanup is listed in the Recovery Center. (V140-288)
 - Lossless rotate and crop now work on JPEGs in folders whose names use letters outside your system's older code page, such as Greek or Japanese folder names. (V140-276)
 - Next and previous keep working while a large picture loads, and each press skips past the picture that was still loading. (V140-263)

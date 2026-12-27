@@ -140,9 +140,10 @@ public sealed class LosslessRepackService
             ? ["-o", "4", "--strip", "safe", "--quiet", "--out", output, "--", input]
             : ["-o", "4", "--quiet", "--out", output, "--", input];
 
+    // Stripping keeps the colour profile, as oxipng's "safe" does: without it the colours change.
     internal static IReadOnlyList<string> BuildJpegArguments(RepackOptions options, string input, string output)
     {
-        List<string> arguments = ["-copy", options.StripMetadata ? "none" : "all", "-optimize"];
+        List<string> arguments = ["-copy", options.StripMetadata ? "icc" : "all", "-optimize"];
         if (options.ProgressiveJpeg)
             arguments.Add("-progressive");
         arguments.AddRange(["-outfile", output, input]);
@@ -196,6 +197,12 @@ public sealed class LosslessRepackService
             {
                 Log.LogWarning("repack: {Path} decoded differently after re-packing; the original was kept", path);
                 return new RepackFileResult(path, RepackOutcome.PixelsChanged, before, after);
+            }
+
+            if (LosesMetadata(input, output, format, options.StripMetadata))
+            {
+                Log.LogWarning("repack: {Path} would lose its colour profile, details or extra picture data; the original was kept", path);
+                return new RepackFileResult(path, RepackOutcome.WouldLoseMetadata, before, after, Strings.RepackWouldLoseMetadata);
             }
 
             // The original changed while the tool ran: leave it alone.
@@ -284,13 +291,13 @@ public sealed class LosslessRepackService
 
         var hasMetadata = chunks.Contains("ICCP") || chunks.Contains("EXIF") || chunks.Contains("XMP ");
         var cwebp = _inspectEncoder(ExportEncoderKind.Cwebp);
-        if (cwebp.Available && (options.StripMetadata || !hasMetadata))
+        if (cwebp.Available && !chunks.Contains("ICCP") && (options.StripMetadata || !hasMetadata))
             return RunPinnedEncoder(ExportEncoderKind.Cwebp, BuildWebPArguments(input, output), output);
 
         // cwebp can't carry metadata over from a WebP, so Magick.NET writes the same lossless settings.
         using var image = MagickSafeReader.Read(input);
         if (options.StripMetadata)
-            image.Strip();
+            StripKeepingColourProfile(image);
         image.Quality = 100;
         image.Settings.SetDefine(MagickFormat.WebP, "lossless", true);
         image.Settings.SetDefine(MagickFormat.WebP, "method", "6");
@@ -306,7 +313,7 @@ public sealed class LosslessRepackService
         if (options.StripMetadata)
         {
             foreach (var frame in frames)
-                frame.Strip();
+                StripKeepingColourProfile(frame);
         }
 
         if (frames.Count > 1)
@@ -370,6 +377,56 @@ public sealed class LosslessRepackService
         return true;
     }
 
+    private static void StripKeepingColourProfile(IMagickImage<float> image)
+    {
+        var colourProfile = image.GetProfile("icc");
+        image.Strip();
+        if (colourProfile is not null)
+            image.SetProfile(colourProfile);
+    }
+
+    /// <summary>
+    /// True when the re-packed copy is missing something the original carries: the colour profile
+    /// (kept even when stripping), the EXIF and XMP details (unless stripping), or data after a JPEG's
+    /// picture, such as a gain map, a second view or a motion photo's video. A JPEG this can't take
+    /// apart counts as losing something, so it's left alone.
+    /// </summary>
+    internal static bool LosesMetadata(string originalPath, string candidatePath, RepackFormat format, bool stripping)
+    {
+        try
+        {
+            if (format == RepackFormat.Jpeg && JpegMetadataSegments.HasDataAfterPicture(File.ReadAllBytes(originalPath)))
+                return true;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
+        {
+            return true;
+        }
+
+        using var original = MagickSafeReader.Ping(originalPath);
+        using var candidate = MagickSafeReader.Ping(candidatePath);
+        if (original.GetProfile("icc")?.ToByteArray() is { } colourProfile &&
+            !colourProfile.AsSpan().SequenceEqual(candidate.GetProfile("icc")?.ToByteArray()) &&
+            !SwappedForSrgbChunk(format, candidatePath))
+        {
+            return true;
+        }
+
+        return !stripping &&
+            ((original.HasProfile("exif") && !candidate.HasProfile("exif")) ||
+             (original.HasProfile("xmp") && !candidate.HasProfile("xmp")));
+    }
+
+    // oxipng trades a standard sRGB profile for the sRGB chunk, which says the same in a few bytes.
+    private static bool SwappedForSrgbChunk(RepackFormat format, string candidatePath)
+    {
+        if (format != RepackFormat.Png)
+            return false;
+
+        var chunks = ReadPngChunks(candidatePath);
+        return chunks.Contains("sRGB") && !chunks.Contains("iCCP");
+    }
+
     // File.Replace keeps the original's creation time, attributes and permissions.
     private static void Replace(string newFile, string target)
     {
@@ -409,6 +466,24 @@ public sealed class LosslessRepackService
             names.Add(System.Text.Encoding.ASCII.GetString(chunk[..4]));
             var size = BitConverter.ToUInt32(chunk[4..]);
             stream.Position += size + (size & 1);
+        }
+
+        return names;
+    }
+
+    /// <summary>The types of a PNG's chunks, read by seeking past each payload.</summary>
+    internal static HashSet<string> ReadPngChunks(string path)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        using var stream = MagickSafeReader.OpenSharedRead(path);
+        Span<byte> chunk = stackalloc byte[8];
+        // The 8-byte signature, then chunks of big-endian size, type, payload and a 4-byte CRC.
+        stream.Position = 8;
+        while (stream.Position + 8 <= stream.Length)
+        {
+            stream.ReadExactly(chunk);
+            names.Add(System.Text.Encoding.ASCII.GetString(chunk[4..]));
+            stream.Position += System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(chunk) + 4L;
         }
 
         return names;

@@ -354,6 +354,14 @@ internal static class JpegMetadataSegments
             destination.Write(other.Bytes);
     }
 
+    /// <summary>
+    /// True when something other than padding follows the main picture's end marker: a gain map, a
+    /// second view or a motion photo's video. Throws <see cref="InvalidDataException"/> or
+    /// <see cref="EndOfStreamException"/> for a file this can't take apart.
+    /// </summary>
+    internal static bool HasDataAfterPicture(byte[] jpeg)
+        => jpeg.AsSpan(ReadPicture(jpeg, 0, jpeg.Length, isSecondary: false).End).IndexOfAnyExcept((byte)0) >= 0;
+
     /// <summary>The segments ahead of a picture, where its picture data starts (the start-of-scan marker) and where it ends.</summary>
     private sealed record Picture(List<Segment> Segments, int DataStart, int End);
 

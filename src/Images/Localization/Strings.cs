@@ -322,6 +322,7 @@ public static class Strings
     public static string RepackFileMissing => Get(nameof(RepackFileMissing));
     public static string RepackFileReadOnly => Get(nameof(RepackFileReadOnly));
     public static string RepackFileChanged => Get(nameof(RepackFileChanged));
+    public static string RepackWouldLoseMetadata => Get(nameof(RepackWouldLoseMetadata));
     public static string RepackRecoveryTitle => Get(nameof(RepackRecoveryTitle));
     public static string RepackRecoveryDetailFormat => Get(nameof(RepackRecoveryDetailFormat));
     public static string RepackToolMissingFormat => Get(nameof(RepackToolMissingFormat));

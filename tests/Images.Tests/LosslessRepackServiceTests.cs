@@ -225,8 +225,135 @@ public sealed class LosslessRepackServiceTests
         Assert.Equal(["-o", "4", "--strip", "safe", "--quiet", "--out", "o", "--", "i"],
             LosslessRepackService.BuildPngArguments(new RepackOptions(StripMetadata: true), "i", "o"));
         Assert.Equal(["-copy", "all", "-optimize", "-outfile", "o", "i"], LosslessRepackService.BuildJpegArguments(new RepackOptions(), "i", "o"));
-        Assert.Equal(["-copy", "none", "-optimize", "-progressive", "-outfile", "o", "i"],
+        Assert.Equal(["-copy", "icc", "-optimize", "-progressive", "-outfile", "o", "i"],
             LosslessRepackService.BuildJpegArguments(new RepackOptions(StripMetadata: true, ProgressiveJpeg: true), "i", "o"));
+    }
+
+    [Fact]
+    public void Repack_PngWithAColorProfile_KeepsIt_OrLeavesTheFileAlone()
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "profiled.png");
+        using (var image = Gradient(48, 32, seed: 21))
+        {
+            image.SetProfile(ColorProfiles.AppleRGB);
+            image.Settings.SetDefine(MagickFormat.Png, "compression-level", "0");
+            image.Write(path, MagickFormat.Png);
+        }
+
+        var original = File.ReadAllBytes(path);
+        var dropping = Service(temp.Path, out var recovery, runTool: (_, arguments, _) =>
+        {
+            using var copy = new MagickImage(Input(arguments));
+            copy.RemoveProfile("icc");
+            copy.Settings.SetDefine(MagickFormat.Png, "compression-level", "9");
+            copy.Write(Output(arguments), MagickFormat.Png);
+            return ExportEncoderServiceTests.Completed();
+        });
+
+        var dropped = Assert.Single(dropping.Repack([path], new RepackOptions(StripMetadata: true)).Files);
+
+        Assert.Equal(RepackOutcome.WouldLoseMetadata, dropped.Outcome);
+        Assert.Equal(Strings.RepackWouldLoseMetadata, dropped.Detail);
+        Assert.Equal(original, File.ReadAllBytes(path));
+        Assert.Empty(recovery.ListRecent());
+
+        var keeping = Service(temp.Path, out _, runTool: RecompressPng);
+        Assert.Equal(RepackOutcome.Repacked, Assert.Single(keeping.Repack([path], new RepackOptions()).Files).Outcome);
+        using var written = new MagickImage(path);
+        Assert.Equal(ColorProfiles.AppleRGB.ToByteArray(), written.GetProfile("icc")?.ToByteArray());
+    }
+
+    [Fact]
+    public void Repack_PngWithTheStandardSrgbProfile_MayTradeItForTheSrgbChunk()
+    {
+        var oxipng = ExportEncoderRuntime.Inspect(ExportEncoderKind.Oxipng);
+        Assert.SkipUnless(oxipng.Available, "oxipng isn't staged in this checkout; run scripts\\Prepare-EncoderBundle.ps1.");
+        var srgb = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "spool", "drivers", "color", "sRGB Color Space Profile.icm");
+        Assert.SkipUnless(File.Exists(srgb), "Windows' sRGB profile isn't installed here.");
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "photo.png");
+        using (var image = Gradient(120, 80, seed: 24))
+        {
+            image.SetProfile(new ColorProfile(File.ReadAllBytes(srgb)));
+            image.Settings.SetDefine(MagickFormat.Png, "preserve-iCCP", "true");
+            image.Settings.SetDefine(MagickFormat.Png, "compression-level", "0");
+            image.Write(path, MagickFormat.Png);
+        }
+
+        Assert.Contains("iCCP", LosslessRepackService.ReadPngChunks(path));
+        var service = new LosslessRepackService(Recovery(temp.Path), Backup(temp.Path));
+
+        var file = Assert.Single(service.Repack([path], new RepackOptions(StripMetadata: true)).Files);
+
+        Assert.Equal(RepackOutcome.Repacked, file.Outcome);
+        Assert.Contains("sRGB", LosslessRepackService.ReadPngChunks(path));
+    }
+
+    [Fact]
+    public void Repack_JpegWhoseCopyDropsTheColorProfileOrWhatFollowsThePicture_IsLeftAlone()
+    {
+        using var temp = TestDirectory.Create();
+        var profiled = Path.Combine(temp.Path, "profiled.jpg");
+        var extended = Path.Combine(temp.Path, "extended.jpg");
+        using (var image = Gradient(64, 48, seed: 22))
+        {
+            image.Quality = 90;
+            image.Settings.SetDefine(MagickFormat.Jpeg, "optimize-coding", false);
+            image.Write(extended, MagickFormat.Jpeg);
+            image.SetProfile(ColorProfiles.AppleRGB);
+            image.Write(profiled, MagickFormat.Jpeg);
+        }
+
+        // A second picture behind the first, where a gain map or a motion photo's video sits.
+        File.AppendAllBytes(extended, File.ReadAllBytes(extended));
+        var originals = new[] { File.ReadAllBytes(profiled), File.ReadAllBytes(extended) };
+        var recovery = Recovery(temp.Path);
+        var service = new LosslessRepackService(
+            recovery,
+            Backup(temp.Path),
+            kind => ExportEncoderServiceTests.StagedEncoder(Path.Combine(temp.Path, "tools"), kind),
+            () => new JpegTranRuntimeStatus(true, Path.Combine(temp.Path, "jpegtran.exe"), "test", "test", null, "test"),
+            (_, arguments, _) =>
+            {
+                File.WriteAllBytes(arguments[^2], FirstPictureWithoutColorProfile(File.ReadAllBytes(arguments[^1])));
+                return ExportEncoderServiceTests.Completed();
+            });
+
+        var result = service.Repack([profiled, extended], new RepackOptions());
+
+        Assert.All(result.Files, file => Assert.Equal(RepackOutcome.WouldLoseMetadata, file.Outcome));
+        Assert.Equal(originals[0], File.ReadAllBytes(profiled));
+        Assert.Equal(originals[1], File.ReadAllBytes(extended));
+        Assert.Empty(recovery.ListRecent());
+    }
+
+    [Fact]
+    public void Repack_JpegWithTheStagedJpegTran_KeepsTheColorProfileWhenStripping()
+    {
+        var jpegtran = JpegTranRuntime.Inspect();
+        Assert.SkipUnless(jpegtran.Available, "jpegtran isn't staged in this checkout; run scripts\\Prepare-JpegTranBundle.ps1.");
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "photo.jpg");
+        using (var image = Gradient(160, 120, seed: 23))
+        {
+            var exif = new ExifProfile();
+            exif.SetValue(ExifTag.Artist, "Someone");
+            image.SetProfile(exif);
+            image.SetProfile(ColorProfiles.AppleRGB);
+            image.Quality = 90;
+            image.Settings.SetDefine(MagickFormat.Jpeg, "optimize-coding", false);
+            image.Write(path, MagickFormat.Jpeg);
+        }
+
+        var service = new LosslessRepackService(Recovery(temp.Path), Backup(temp.Path));
+
+        var file = Assert.Single(service.Repack([path], new RepackOptions(StripMetadata: true)).Files);
+
+        Assert.Equal(RepackOutcome.Repacked, file.Outcome);
+        using var written = new MagickImage(path);
+        Assert.Equal(ColorProfiles.AppleRGB.ToByteArray(), written.GetProfile("icc")?.ToByteArray());
+        Assert.Null(written.GetExifProfile());
     }
 
     [Fact]
@@ -427,6 +554,25 @@ public sealed class LosslessRepackServiceTests
     }
 
     private static string Input(IReadOnlyList<string> arguments) => arguments[^1];
+
+    // Stands in for jpegtran: the same picture data, without the color profile or anything after the picture.
+    private static byte[] FirstPictureWithoutColorProfile(byte[] jpeg)
+    {
+        using var output = new MemoryStream();
+        output.Write(jpeg, 0, 2);
+        var at = 2;
+        while (jpeg[at + 1] != 0xDA)
+        {
+            var length = (jpeg[at + 2] << 8) | jpeg[at + 3];
+            if (!(jpeg[at + 1] == 0xE2 && jpeg.AsSpan(at + 4).StartsWith("ICC_PROFILE\0"u8)))
+                output.Write(jpeg, at, 2 + length);
+            at += 2 + length;
+        }
+
+        var end = at + jpeg.AsSpan(at).IndexOf(new byte[] { 0xFF, 0xD9 }) + 2;
+        output.Write(jpeg, at, end - at);
+        return output.ToArray();
+    }
 
     private static string Output(IReadOnlyList<string> arguments) => arguments.SkipWhile(argument => argument != "--out").ElementAt(1);
 
