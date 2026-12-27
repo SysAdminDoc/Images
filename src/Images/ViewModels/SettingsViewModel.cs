@@ -737,6 +737,19 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool GalleryStackBursts
+    {
+        get => _settings.GetBool(Keys.GalleryStackBursts, true);
+        set
+        {
+            _settings.SetBool(Keys.GalleryStackBursts, value);
+            Raise(nameof(GalleryStackBursts));
+            SetStatus(
+                value ? Strings.SettingsGalleryStacksOnStatus : Strings.SettingsGalleryStacksOffStatus,
+                SettingsStatusToneKind.Success);
+        }
+    }
+
     public bool StopAtEnds
     {
         get => _settings.GetBool(Keys.StopAtEnds, false);
@@ -1355,6 +1368,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Raise(nameof(SiblingFolderAutoSwitch));
         Raise(nameof(PairRawAndJpeg));
         Raise(nameof(GalleryShowMarks));
+        Raise(nameof(GalleryStackBursts));
         Raise(nameof(StopAtEnds));
         Raise(nameof(SelectedSemanticSearchLimit));
         MotionPolicy.NotifyChanged();

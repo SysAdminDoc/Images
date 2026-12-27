@@ -425,6 +425,32 @@ public sealed partial class VisualSystemContractTests
             element => Assert.StartsWith("{DynamicResource ", (string?)element.Attribute("Foreground"), StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void GalleryStackBadgeOpensTheStackAndTheTileMenuReachesEveryStackAction()
+    {
+        var window = XDocument.Load(Path.Combine(RepositoryRoot(), "src", "Images", "MainWindow.xaml"));
+        var badge = window.Descendants().Single(element => (string?)element.Attribute(Xaml + "Name") == "GalleryStackBadge");
+
+        // Not a button inside the tile's button: each tile stays one stop for the keyboard and one
+        // button for screen readers, which hear the stack in the tile's status.
+        Assert.Equal("Border", badge.Name.LocalName);
+        Assert.Equal("{Binding StackToggleText}", (string?)badge.Attribute("ToolTip"));
+        var click = Assert.Single(badge.Descendants(Presentation + "MouseBinding"));
+        Assert.Equal("LeftClick", (string?)click.Attribute("Gesture"));
+        Assert.Contains("ToggleGalleryStackCommand", (string?)click.Attribute("Command"), StringComparison.Ordinal);
+        Assert.Contains(
+            FindStyle(window, "GalleryStackBadge").Elements(Presentation + "Setter"),
+            setter => (string?)setter.Attribute("Property") == "Visibility" &&
+                      ((string?)setter.Attribute("Value"))?.Contains("ShowStackBadge", StringComparison.Ordinal) == true);
+
+        // The keyboard reaches both stack actions through the tile's menu.
+        var menuCommands = window.Descendants(Presentation + "MenuItem")
+            .Select(item => (string?)item.Attribute("Command") ?? "")
+            .ToArray();
+        Assert.Contains(menuCommands, command => command.Contains("ToggleGalleryStackCommand", StringComparison.Ordinal));
+        Assert.Contains(menuCommands, command => command.Contains("UseAsStackCoverCommand", StringComparison.Ordinal));
+    }
+
     [GeneratedRegex(@"^\{DynamicResource (\w+)\}$")]
     private static partial Regex DynamicResourceKey();
 

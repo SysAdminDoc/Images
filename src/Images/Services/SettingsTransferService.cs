@@ -50,6 +50,7 @@ public sealed class SettingsTransferService
                 [Keys.PairRawAndJpeg] = IsBool,
                 [Keys.GalleryTileSize] = IsGalleryTileSize,
                 [Keys.GalleryShowMarks] = IsBool,
+                [Keys.GalleryStackBursts] = IsBool,
                 [Keys.WritebackBackupPolicy] = value => IsOneOf(value, "none", "same-folder", "app-local"),
                 [Keys.WritebackConfirmFirst] = IsBool,
                 [Keys.KeepModifiedDate] = IsBool,

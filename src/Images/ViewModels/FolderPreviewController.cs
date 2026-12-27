@@ -105,8 +105,12 @@ public sealed class FolderPreviewController : IDisposable
         RaiseStateChanged();
     }
 
+    /// <summary>Moves on whenever the tiles stand for a different list of files.</summary>
+    public int ListVersion { get; private set; }
+
     private void SetItems(IReadOnlyList<FolderPreviewItem> items)
     {
+        ListVersion++;
         _byPath.Clear();
         foreach (var item in items)
             _byPath.TryAdd(item.Path, item);
@@ -291,6 +295,7 @@ public sealed class FolderPreviewController : IDisposable
             _byPath.Remove(old.Path);
         _byPath[replacement.Path] = replacement;
         Items[changed] = replacement;
+        ListVersion++;
         return true;
     }
 
@@ -464,6 +469,10 @@ public sealed class FolderPreviewItem : ObservableObject
     private PhotoFlags _marks = PhotoFlags.Empty;
     private bool _marksRequested;
     private int _marksVersion;
+    private int _stackCount;
+    private bool _isStackCover;
+    private bool _isStackExpanded;
+    private bool _showStackBadge;
 
     public FolderPreviewItem(string path, string fileName, int position, int count, bool isCurrent, bool isRawJpegPair = false, bool isHeifPair = false)
     {
@@ -607,11 +616,12 @@ public sealed class FolderPreviewItem : ObservableObject
     public string ColorLabelAutomationName => HasColorLabel ? Strings.Format(nameof(Strings.MainPreviewTileLabelFormat), ColorLabelName) : "";
     public bool HasMarks => HasRating || IsRejected || HasColorLabel;
 
-    /// <summary>What a screen reader adds after a gallery tile's name: its picture's state, then its marks.</summary>
+    /// <summary>What a screen reader adds after a gallery tile's name: its picture's state, its stack, then its marks.</summary>
     public string GalleryItemStatus
         => string.Join(", ", new[]
         {
             StatusText,
+            ShowStackBadge ? StackAutomationName : "",
             RatingAutomationName,
             ColorLabelAutomationName,
             IsRejected ? Strings.PhotoFlagRejected : ""
@@ -644,6 +654,42 @@ public sealed class FolderPreviewItem : ObservableObject
         _marksVersion++;
         _marksRequested = false;
         Marks = PhotoFlags.Empty;
+    }
+
+    /// <summary>How many photos the tile's near-duplicate stack holds, or 0 (V140-269).</summary>
+    public int StackCount => _stackCount;
+    public bool IsStacked => _stackCount > 1;
+
+    /// <summary>The photo stands for its stack while the stack is closed.</summary>
+    public bool IsStackCover => _isStackCover;
+    public bool IsStackExpanded => _isStackExpanded;
+
+    /// <summary>The count badge: on the tile that stands for a closed stack, and on every photo of an open one.</summary>
+    public bool ShowStackBadge => _showStackBadge;
+    public bool CanBeStackCover => IsStacked && !_isStackCover;
+    public string StackBadgeText => _stackCount.ToString(CultureInfo.CurrentCulture);
+    public string StackAutomationName => IsStacked ? Strings.Format(nameof(Strings.MainPreviewTileStackFormat), _stackCount) : "";
+    public string StackToggleText => _isStackExpanded ? Strings.MainGalleryStackCollapse : Strings.MainGalleryStackExpand;
+
+    internal void SetStack(int count, bool isCover, bool isExpanded, bool showBadge)
+    {
+        if (_stackCount == count && _isStackCover == isCover && _isStackExpanded == isExpanded && _showStackBadge == showBadge)
+            return;
+
+        _stackCount = count;
+        _isStackCover = isCover;
+        _isStackExpanded = isExpanded;
+        _showStackBadge = showBadge;
+        Raise(nameof(StackCount));
+        Raise(nameof(IsStacked));
+        Raise(nameof(IsStackCover));
+        Raise(nameof(IsStackExpanded));
+        Raise(nameof(ShowStackBadge));
+        Raise(nameof(CanBeStackCover));
+        Raise(nameof(StackBadgeText));
+        Raise(nameof(StackAutomationName));
+        Raise(nameof(StackToggleText));
+        Raise(nameof(GalleryItemStatus));
     }
 
     public bool TryMarkThumbnailRequested()

@@ -100,6 +100,37 @@
             </Style.Triggers>
         </Style>
 
+        <!-- The count on a gallery tile that stands for a stack of near-identical photos. A click opens or
+             folds the stack. It isn't a button of its own, so each tile stays one button for the keyboard
+             and screen readers: the tile says it is a stack, and its menu opens and folds it. -->
+        <Style x:Key="GalleryStackBadge" TargetType="Border">
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Margin" Value="4" />
+            <Setter Property="Padding" Value="6,0" />
+            <Setter Property="MinWidth" Value="24" />
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm.CR}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Visibility" Value="{Binding ShowStackBadge, Converter={StaticResource BoolToVis}}" />
+            <Style.Resources>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                    <Setter Property="FontSize" Value="13" />
+                    <Setter Property="VerticalAlignment" Value="Center" />
+                </Style>
+            </Style.Resources>
+            <Style.Triggers>
+                <!-- The fill stays solid over the photo; the edge marks the hover. -->
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource TextBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
         <!-- One editable metadata field: its name, a text box or a list, and a hint or a problem under it. -->
         <DataTemplate x:Key="MetadataFieldRowTemplate">
             <StackPanel Margin="0,0,0,8">
@@ -2034,6 +2065,22 @@
                                                         <TextBlock Style="{StaticResource MenuItemIcon}" Text="&#xE8C8;" />
                                                     </MenuItem.Icon>
                                                 </MenuItem>
+                                                <MenuItem Header="{Binding PlacementTarget.DataContext.StackToggleText, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                          Command="{Binding PlacementTarget.Tag.ToggleGalleryStackCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                          CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                          Visibility="{Binding PlacementTarget.DataContext.IsStacked, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BoolToVis}}">
+                                                    <MenuItem.Icon>
+                                                        <TextBlock Style="{StaticResource MenuItemIcon}" Text="&#xE81E;" />
+                                                    </MenuItem.Icon>
+                                                </MenuItem>
+                                                <MenuItem Header="{loc:Loc MainGalleryUseAsStackCover}"
+                                                          Command="{Binding PlacementTarget.Tag.UseAsStackCoverCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                          CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                          Visibility="{Binding PlacementTarget.DataContext.CanBeStackCover, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BoolToVis}}">
+                                                    <MenuItem.Icon>
+                                                        <TextBlock Style="{StaticResource MenuItemIcon}" Text="&#xE8B9;" />
+                                                    </MenuItem.Icon>
+                                                </MenuItem>
                                             </ContextMenu>
                                         </Button.ContextMenu>
                                         <Button.Style>
@@ -2074,36 +2121,60 @@
                                                     <Border Style="{StaticResource RawJpegPairTileBadge}">
                                                         <TextBlock Text="{Binding PairBadgeText}" />
                                                     </Border>
-                                                    <Border x:Name="GalleryTileMarks" Style="{StaticResource GalleryTileMarks}">
-                                                        <DockPanel>
-                                                            <TextBlock DockPanel.Dock="Left"
-                                                                       Text="&#xE711;"
-                                                                       FontFamily="{StaticResource IconFontFamily}"
-                                                                       FontSize="12"
-                                                                       Foreground="{DynamicResource PhotoMarkRejectBrush}"
-                                                                       VerticalAlignment="Center"
-                                                                       Visibility="{Binding IsRejected, Converter={StaticResource BoolToVis}}"
-                                                                       AutomationProperties.Name="{loc:Loc PhotoFlagRejected}" />
-                                                            <TextBlock DockPanel.Dock="Left"
-                                                                       Text="{Binding RatingStars}"
-                                                                       Foreground="{DynamicResource PhotoMarkStarBrush}"
-                                                                       FontSize="13"
-                                                                       VerticalAlignment="Center"
-                                                                       Visibility="{Binding HasRating, Converter={StaticResource BoolToVis}}"
-                                                                       AutomationProperties.Name="{Binding RatingAutomationName}" />
-                                                            <Ellipse DockPanel.Dock="Left"
-                                                                     Style="{StaticResource PhotoLabelDot}"
-                                                                     AutomationProperties.Name="{Binding ColorLabelAutomationName}" />
-                                                            <TextBlock Text="{Binding ColorLabelName}"
-                                                                       Foreground="{DynamicResource TextBrush}"
-                                                                       FontSize="13"
-                                                                       Margin="4,0,0,0"
-                                                                       VerticalAlignment="Center"
-                                                                       TextTrimming="CharacterEllipsis"
-                                                                       Visibility="{Binding HasColorLabel, Converter={StaticResource BoolToVis}}"
-                                                                       AutomationProperties.Name="{Binding ColorLabelAutomationName}" />
-                                                        </DockPanel>
-                                                    </Border>
+                                                    <Grid VerticalAlignment="Top">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <Border x:Name="GalleryStackBadge"
+                                                                Grid.Column="1"
+                                                                Style="{StaticResource GalleryStackBadge}"
+                                                                ToolTip="{Binding StackToggleText}">
+                                                            <Border.InputBindings>
+                                                                <MouseBinding Gesture="LeftClick"
+                                                                              Command="{Binding DataContext.ToggleGalleryStackCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                                              CommandParameter="{Binding}" />
+                                                            </Border.InputBindings>
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <TextBlock Text="&#xE81E;"
+                                                                           FontFamily="{StaticResource IconFontFamily}"
+                                                                           FontSize="12"
+                                                                           Margin="0,0,4,0" />
+                                                                <TextBlock Text="{Binding StackBadgeText}"
+                                                                           FontWeight="SemiBold" />
+                                                            </StackPanel>
+                                                        </Border>
+                                                        <Border x:Name="GalleryTileMarks" Style="{StaticResource GalleryTileMarks}">
+                                                            <DockPanel>
+                                                                <TextBlock DockPanel.Dock="Left"
+                                                                           Text="&#xE711;"
+                                                                           FontFamily="{StaticResource IconFontFamily}"
+                                                                           FontSize="12"
+                                                                           Foreground="{DynamicResource PhotoMarkRejectBrush}"
+                                                                           VerticalAlignment="Center"
+                                                                           Visibility="{Binding IsRejected, Converter={StaticResource BoolToVis}}"
+                                                                           AutomationProperties.Name="{loc:Loc PhotoFlagRejected}" />
+                                                                <TextBlock DockPanel.Dock="Left"
+                                                                           Text="{Binding RatingStars}"
+                                                                           Foreground="{DynamicResource PhotoMarkStarBrush}"
+                                                                           FontSize="13"
+                                                                           VerticalAlignment="Center"
+                                                                           Visibility="{Binding HasRating, Converter={StaticResource BoolToVis}}"
+                                                                           AutomationProperties.Name="{Binding RatingAutomationName}" />
+                                                                <Ellipse DockPanel.Dock="Left"
+                                                                         Style="{StaticResource PhotoLabelDot}"
+                                                                         AutomationProperties.Name="{Binding ColorLabelAutomationName}" />
+                                                                <TextBlock Text="{Binding ColorLabelName}"
+                                                                           Foreground="{DynamicResource TextBrush}"
+                                                                           FontSize="13"
+                                                                           Margin="4,0,0,0"
+                                                                           VerticalAlignment="Center"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           Visibility="{Binding HasColorLabel, Converter={StaticResource BoolToVis}}"
+                                                                           AutomationProperties.Name="{Binding ColorLabelAutomationName}" />
+                                                            </DockPanel>
+                                                        </Border>
+                                                    </Grid>
                                                 </Grid>
                                             </Border>
                                             <TextBlock Text="{Binding FileName}"

@@ -658,6 +658,10 @@ public static class Strings
     public static string SettingsGalleryMarksDescription => Get(nameof(SettingsGalleryMarksDescription));
     public static string SettingsGalleryMarksOnStatus => Get(nameof(SettingsGalleryMarksOnStatus));
     public static string SettingsGalleryMarksOffStatus => Get(nameof(SettingsGalleryMarksOffStatus));
+    public static string SettingsGalleryStacksTitle => Get(nameof(SettingsGalleryStacksTitle));
+    public static string SettingsGalleryStacksDescription => Get(nameof(SettingsGalleryStacksDescription));
+    public static string SettingsGalleryStacksOnStatus => Get(nameof(SettingsGalleryStacksOnStatus));
+    public static string SettingsGalleryStacksOffStatus => Get(nameof(SettingsGalleryStacksOffStatus));
     public static string SettingsReduceMotionOnStatus => Get(nameof(SettingsReduceMotionOnStatus));
     public static string SettingsReduceMotionOffStatus => Get(nameof(SettingsReduceMotionOffStatus));
     public static string SettingsArchiveRtlOnStatus => Get(nameof(SettingsArchiveRtlOnStatus));
@@ -2697,6 +2701,9 @@ public static class Strings
     public static string MainGalleryCloseTooltip => Get(nameof(MainGalleryCloseTooltip));
     public static string MainGalleryOpenTooltip => Get(nameof(MainGalleryOpenTooltip));
     public static string MainGalleryFilterTooltip => Get(nameof(MainGalleryFilterTooltip));
+    public static string MainGalleryStackExpand => Get(nameof(MainGalleryStackExpand));
+    public static string MainGalleryStackCollapse => Get(nameof(MainGalleryStackCollapse));
+    public static string MainGalleryUseAsStackCover => Get(nameof(MainGalleryUseAsStackCover));
     public static string MainFilmstripHideTooltip => Get(nameof(MainFilmstripHideTooltip));
     public static string MainFilmstripShowTooltip => Get(nameof(MainFilmstripShowTooltip));
     public static string MainMetadataHudHide => Get(nameof(MainMetadataHudHide));
@@ -2710,6 +2717,7 @@ public static class Strings
     public static string MainPreviewTileFailedStatus => Get(nameof(MainPreviewTileFailedStatus));
     public static string MainPreviewTileRatingFormat => Get(nameof(MainPreviewTileRatingFormat));
     public static string MainPreviewTileLabelFormat => Get(nameof(MainPreviewTileLabelFormat));
+    public static string MainPreviewTileStackFormat => Get(nameof(MainPreviewTileStackFormat));
     public static string MainSecondaryFileTypeNotSupported => Get(nameof(MainSecondaryFileTypeNotSupported));
     public static string MainSecondaryFileGone => Get(nameof(MainSecondaryFileGone));
     public static string MainSecondaryFileGoneDetail => Get(nameof(MainSecondaryFileGoneDetail));
@@ -2771,6 +2779,8 @@ public static class Strings
     public static string MainToastGalleryClosed => Get(nameof(MainToastGalleryClosed));
     public static string MainToastGalleryOpenFolder => Get(nameof(MainToastGalleryOpenFolder));
     public static string MainToastGalleryOpen => Get(nameof(MainToastGalleryOpen));
+    public static string MainToastStackCoverFormat => Get(nameof(MainToastStackCoverFormat));
+    public static string MainToastStackCoverUndone => Get(nameof(MainToastStackCoverUndone));
     public static string MainToastDeleteCanceled => Get(nameof(MainToastDeleteCanceled));
     public static string MainToastRotationCanceled => Get(nameof(MainToastRotationCanceled));
     public static string MainToastRotationReencoded => Get(nameof(MainToastRotationReencoded));

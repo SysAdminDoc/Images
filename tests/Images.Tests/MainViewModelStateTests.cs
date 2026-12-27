@@ -373,6 +373,70 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
+    public void GalleryStacks_FoldABurstIntoOneTile_ExpandPickACoverWithUndo_AndTurnOff()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var a = WritePng(temp.Path, "a.png");
+            var b = WritePng(temp.Path, "b.png");
+            var c = WritePng(temp.Path, "c.png");
+            var d = WritePng(temp.Path, "d.png");
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+            var uiThread = Environment.CurrentManagedThreadId;
+            var builtOn = uiThread;
+            viewModel.GalleryStackBuilder = (_, _) =>
+            {
+                builtOn = Environment.CurrentManagedThreadId;
+                var burst = new[] { a, b, c }.Select(StackRecord).ToArray();
+                return [new NearDuplicateStack("burst", burst[0], burst, 0, TimeSpan.Zero, null)];
+            };
+            string[] Tiles() => viewModel.GalleryItems.Select(item => item.Path).ToArray();
+
+            viewModel.OpenFile(d);
+            viewModel.ToggleGalleryCommand.Execute(null);
+            PumpUntil(() => viewModel.GalleryItems.Count == 2, timeoutSeconds: 10);
+
+            Assert.NotEqual(uiThread, builtOn);
+            Assert.Equal([a, d], Tiles());
+            var stackTile = viewModel.GalleryItems[0];
+            Assert.Equal(3, stackTile.StackCount);
+            Assert.True(stackTile.ShowStackBadge);
+            Assert.Equal("3", stackTile.StackBadgeText);
+            Assert.Contains("Stack of 3 photos", stackTile.GalleryItemStatus, StringComparison.Ordinal);
+            Assert.False(viewModel.GalleryItems[1].ShowStackBadge);
+            Assert.False(viewModel.ToggleGalleryStackCommand.CanExecute(viewModel.GalleryItems[1]));
+
+            viewModel.ToggleGalleryStackCommand.Execute(stackTile);
+
+            Assert.Equal([a, b, c, d], Tiles());
+            var member = viewModel.GalleryItems.Single(item => item.Path == b);
+            Assert.True(member.ShowStackBadge);
+            Assert.True(viewModel.UseAsStackCoverCommand.CanExecute(member));
+            Assert.False(viewModel.UseAsStackCoverCommand.CanExecute(stackTile));
+
+            viewModel.UseAsStackCoverCommand.Execute(member);
+            viewModel.ToggleGalleryStackCommand.Execute(member);
+
+            Assert.Equal([b, d], Tiles());
+            Assert.Same(member, viewModel.SelectedGalleryItem);
+
+            viewModel.ToastUndoCommand.Execute(null);
+
+            Assert.Equal([a, d], Tiles());
+
+            viewModel.StackGalleryBursts = false;
+
+            Assert.Equal([a, b, c, d], Tiles());
+            Assert.All(viewModel.GalleryItems, item => Assert.False(item.ShowStackBadge));
+        });
+
+        static CatalogAssetRecord StackRecord(string path) => new(
+            path, path, 1, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 1, 1, "PNG", "PNG", null, [], null, null,
+            DateTimeOffset.UnixEpoch);
+    }
+
+    [Fact]
     public void PseudoLocale_GalleryStatusFilmstripLabelsAndSortToastAreTranslated()
     {
         RunOnSta(() =>

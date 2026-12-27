@@ -408,6 +408,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         CloseGalleryCommand = new RelayCommand(() => IsGalleryOpen = false, () => IsGalleryOpen);
         OpenSelectedGalleryItemCommand = new RelayCommand(OpenSelectedGalleryItem, () => IsGalleryOpen && SelectedGalleryItem is not null);
         ApplyGallerySmartFilterCommand = new RelayCommand(ApplyGallerySmartFilter, p => p is string);
+        ToggleGalleryStackCommand = new RelayCommand(p => ToggleGalleryStack(p as FolderPreviewItem), p => p is FolderPreviewItem { IsStacked: true });
+        UseAsStackCoverCommand = new RelayCommand(p => UseAsStackCover(p as FolderPreviewItem), p => p is FolderPreviewItem { CanBeStackCover: true });
         ClearGalleryFilterCommand = new RelayCommand(() => GalleryFilterText = "", () => HasGalleryFilter);
         ToggleFilmstripCommand = new RelayCommand(ToggleFilmstrip, () => CanToggleFilmstrip);
         ToggleMetadataHudCommand = new RelayCommand(ToggleMetadataHud, () => CanToggleMetadataHud);
@@ -4068,7 +4070,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (value)
             {
                 RefreshGalleryItems();
-                SelectedGalleryItem = CurrentFolderPreviewItem ?? GalleryItems.FirstOrDefault() ?? FolderPreviewItems.FirstOrDefault();
+                SelectedGalleryItem = StackTileFor(CurrentFolderPreviewItem?.Path) ?? CurrentFolderPreviewItem ?? GalleryItems.FirstOrDefault() ?? FolderPreviewItems.FirstOrDefault();
                 if (ShowGalleryMarks)
                     _folderPreview.EnsureMarksForShownTiles();
             }
@@ -4413,11 +4415,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             SetGallerySmartFilterSummary(result.Summary);
         }
 
-        ApplyGalleryItems(visible);
+        ApplyGalleryItems(ApplyGalleryStacks(visible));
 
         var selected =
             GalleryItems.FirstOrDefault(item => string.Equals(item.Path, previousSelectedPath, StringComparison.OrdinalIgnoreCase)) ??
+            StackTileFor(previousSelectedPath) ??
             GalleryItems.FirstOrDefault(item => item.IsCurrent) ??
+            StackTileFor(CurrentFolderPreviewItem?.Path) ??
             GalleryItems.FirstOrDefault();
 
         if (!ReferenceEquals(SelectedGalleryItem, selected))
@@ -4487,6 +4491,160 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void ApplyGalleryItems(IReadOnlyList<FolderPreviewItem> visible)
         => PathListReconciler.Apply(GalleryItems, visible, item => item.Path);
+
+    // -------------------- Gallery stacks (V140-269) --------------------
+
+    private readonly GalleryStackState _galleryStacks = new();
+    private int _galleryStackListVersion = -1;
+    private int _galleryStackPendingVersion = -1;
+    private CancellationTokenSource? _galleryStackCts;
+    private bool? _stackGalleryBursts;
+
+    public ICommand ToggleGalleryStackCommand { get; }
+    public ICommand UseAsStackCoverCommand { get; }
+
+    /// <summary>Works out the near-duplicate stacks of a folder's photos on a worker; tests swap it.</summary>
+    internal Func<IReadOnlyList<string>, CancellationToken, IReadOnlyList<NearDuplicateStack>> GalleryStackBuilder { get; set; }
+        = new GalleryStackService().Build;
+
+    /// <summary>The gallery folds each burst of near-identical photos into one tile with a count.</summary>
+    public bool StackGalleryBursts
+    {
+        get => _stackGalleryBursts ??= _settings.GetBool(Keys.GalleryStackBursts, true);
+        internal set
+        {
+            if (_stackGalleryBursts == value) return;
+            _stackGalleryBursts = value;
+            Raise(nameof(StackGalleryBursts));
+            if (!value)
+            {
+                _galleryStackCts?.Cancel();
+                _galleryStackCts = null;
+                _galleryStacks.Clear();
+                _galleryStackListVersion = -1;
+                _galleryStackPendingVersion = -1;
+            }
+
+            if (IsGalleryOpen || HasGalleryFilter)
+                RefreshGalleryItems();
+        }
+    }
+
+    private IReadOnlyList<FolderPreviewItem> ApplyGalleryStacks(IReadOnlyList<FolderPreviewItem> visible)
+    {
+        if (!StackGalleryBursts || !EnsureGalleryStacks())
+        {
+            _galleryStacks.Reset(FolderPreviewItems);
+            return visible;
+        }
+
+        return _galleryStacks.Apply(FolderPreviewItems, visible);
+    }
+
+    // True when the stacks fit the folder as it is. Otherwise they are worked out again on a worker
+    // and the gallery shows every photo meanwhile.
+    private bool EnsureGalleryStacks()
+    {
+        var version = _folderPreview.ListVersion;
+        if (version == _galleryStackListVersion)
+            return true;
+        if (version == _galleryStackPendingVersion)
+            return false;
+
+        _galleryStackCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _galleryStackCts = cts;
+        _galleryStackPendingVersion = version;
+        _ = BuildGalleryStacksAsync(FolderPreviewItems.Select(item => item.Path).ToArray(), version, cts.Token);
+        return false;
+    }
+
+    private async Task BuildGalleryStacksAsync(string[] paths, int version, CancellationToken token)
+    {
+        IReadOnlyList<NearDuplicateStack> stacks;
+        try
+        {
+            var build = GalleryStackBuilder;
+            stacks = await Task.Run(() => build(paths, token), token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Security.SecurityException)
+        {
+            _log.LogWarning(ex, "Could not stack the gallery's bursts.");
+            stacks = [];
+        }
+
+        if (_isDisposed || token.IsCancellationRequested)
+            return;
+
+        try
+        {
+            await _uiDispatcher.InvokeAsync(
+                () =>
+                {
+                    if (_isDisposed || token.IsCancellationRequested || version != _galleryStackPendingVersion)
+                        return;
+
+                    _galleryStacks.Use(stacks);
+                    _galleryStackListVersion = version;
+                    _galleryStackPendingVersion = -1;
+                    if (IsGalleryOpen || HasGalleryFilter)
+                        RefreshGalleryItems();
+                },
+                DispatcherPriority.Background);
+        }
+        catch (TaskCanceledException)
+        {
+        }
+        catch (InvalidOperationException) when (_isDisposed)
+        {
+        }
+    }
+
+    /// <summary>The tile that shows a photo's closed stack, which is the photo itself when it is the one shown.</summary>
+    private FolderPreviewItem? StackTileFor(string? path)
+    {
+        // Stacks still being worked out for a changed folder don't fold anything yet.
+        if (path is null || !StackGalleryBursts || _galleryStackListVersion != _folderPreview.ListVersion ||
+            !_galleryStacks.TryGet(path, out var stack) || _galleryStacks.IsExpanded(stack))
+            return null;
+
+        return GalleryItems.FirstOrDefault(tile => stack.Members.Contains(tile.Path));
+    }
+
+    private void ToggleGalleryStack(FolderPreviewItem? item)
+    {
+        if (item is null || !_galleryStacks.TryGet(item.Path, out var stack))
+            return;
+
+        _galleryStacks.Toggle(stack);
+        RefreshGalleryItems();
+        SelectedGalleryItem = GalleryItems.FirstOrDefault(tile => ReferenceEquals(tile, item)) ?? StackTileFor(item.Path) ?? SelectedGalleryItem;
+    }
+
+    private void UseAsStackCover(FolderPreviewItem? item)
+    {
+        if (item is null || !_galleryStacks.TryGet(item.Path, out var stack))
+            return;
+
+        var previous = _galleryStacks.CoverOf(stack);
+        if (string.Equals(previous, item.Path, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        _galleryStacks.SetCover(stack, item.Path);
+        RefreshGalleryItems();
+        ToastWithUndo(
+            Strings.Format(nameof(Strings.MainToastStackCoverFormat), item.FileName),
+            () =>
+            {
+                _galleryStacks.SetCover(stack, previous);
+                RefreshGalleryItems();
+                Toast(Strings.MainToastStackCoverUndone);
+            });
+    }
 
     private void SetGallerySmartFilterSummary(string summary)
     {
@@ -9899,6 +10057,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         WheelNavigation = _settings.GetBool(Keys.WheelNavigation, false);
         DontEnlargeSmallPictures = _settings.GetBool(Keys.DontEnlargeSmallPictures, false);
         ShowGalleryMarks = _settings.GetBool(Keys.GalleryShowMarks, true);
+        StackGalleryBursts = _settings.GetBool(Keys.GalleryStackBursts, true);
 
         BioFormatsBridge.Configure(_settings.GetString(Keys.BioFormatsTools), _settings.GetString(Keys.BioFormatsJava));
         OiioToolRuntime.Enabled = _settings.GetBool(Keys.OiioSidecar, false);
@@ -10281,6 +10440,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _photoCullingOverlayCts?.Cancel();
         _photoCullingOverlayCts?.Dispose();
         _photoCullingOverlayCts = null;
+        _galleryStackCts?.Cancel();
         ClearContinuousArchivePages();
         _slideshow.Dispose();
         _listenService?.Dispose();

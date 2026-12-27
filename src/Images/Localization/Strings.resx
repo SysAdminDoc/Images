@@ -2115,6 +2115,18 @@ Details written to:
   <data name="SettingsGalleryMarksOffStatus" xml:space="preserve">
     <value>Gallery tiles hide marks.</value>
   </data>
+  <data name="SettingsGalleryStacksTitle" xml:space="preserve">
+    <value>Stack bursts in the gallery</value>
+  </data>
+  <data name="SettingsGalleryStacksDescription" xml:space="preserve">
+    <value>Near-identical photos taken within two minutes of each other show as one tile with a count. Click the count to see them all. Only photos with a capture time are stacked.</value>
+  </data>
+  <data name="SettingsGalleryStacksOnStatus" xml:space="preserve">
+    <value>The gallery stacks bursts.</value>
+  </data>
+  <data name="SettingsGalleryStacksOffStatus" xml:space="preserve">
+    <value>The gallery shows every photo on its own.</value>
+  </data>
   <data name="SettingsStopAtEndsTitle" xml:space="preserve">
     <value>Stop at first and last image</value>
   </data>
@@ -8116,6 +8128,15 @@ Details written to:
   <data name="MainGalleryFilterTooltip" xml:space="preserve">
     <value>Filter by name/path or use smart filters such as format:png, orientation:landscape, size:large, date:week, duplicate:yes, rating:5, tag:portrait, or palette:blue. Use tag:none, location:none or date:none to find photos missing keywords, a place or a capture date.</value>
   </data>
+  <data name="MainGalleryStackExpand" xml:space="preserve">
+    <value>Expand stack</value>
+  </data>
+  <data name="MainGalleryStackCollapse" xml:space="preserve">
+    <value>Collapse stack</value>
+  </data>
+  <data name="MainGalleryUseAsStackCover" xml:space="preserve">
+    <value>Use as stack cover</value>
+  </data>
   <data name="MainFilmstripHideTooltip" xml:space="preserve">
     <value>Hide filmstrip (T)</value>
   </data>
@@ -8154,6 +8175,9 @@ Details written to:
   </data>
   <data name="MainPreviewTileLabelFormat" xml:space="preserve">
     <value>{0} label</value>
+  </data>
+  <data name="MainPreviewTileStackFormat" xml:space="preserve">
+    <value>Stack of {0} photos</value>
   </data>
   <data name="MainSecondaryFileTypeNotSupported" xml:space="preserve">
     <value>File type not supported</value>
@@ -8316,6 +8340,12 @@ Details written to:
   </data>
   <data name="MainToastGalleryOpen" xml:space="preserve">
     <value>Gallery open</value>
+  </data>
+  <data name="MainToastStackCoverFormat" xml:space="preserve">
+    <value>{0} now stands for its stack</value>
+  </data>
+  <data name="MainToastStackCoverUndone" xml:space="preserve">
+    <value>Stack cover put back</value>
   </data>
   <data name="MainToastDeleteCanceled" xml:space="preserve">
     <value>Delete canceled</value>
