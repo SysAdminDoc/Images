@@ -132,7 +132,7 @@ public sealed class NonDestructiveEditServiceTests
         };
         if (turn)
             operations.Add(new("t", "rotate", DateTimeOffset.UtcNow, true, new Dictionary<string, string> { ["degrees"] = "90" }));
-        // Source pixels 25..29 x 23..27 either way, inside the source block 16..32 x 16..32.
+        // Placed on the unedited source (V140-319) at 20..24 x 20..24, inside the source block 16..32 x 16..32.
         var box = new ImageAnnotationItem(ImageAnnotationKind.Redact, 20, 20, 4, 4, 0, 0, "", 1, "#F38BA8", 4, 28, []);
         operations.Add(new("a", "annotation", DateTimeOffset.UtcNow, true,
             new ImageAnnotationPlan([box]) { RedactBlockSize = ImageAnnotationService.RedactBlockSizeFor(path) }.ToEditParameters()));
@@ -150,6 +150,34 @@ public sealed class NonDestructiveEditServiceTests
                 Assert.True(black == (x >= left && x < right && y >= top && y < bottom), $"({x},{y}) is {color}");
             }
         }
+    }
+
+    // V140-319: the Annotations window places annotations on the unedited picture, so a rectangle at
+    // 40..60 x 20..40 on a 100x80 photo whose edits already halve it lands at 20..30 x 10..20 of the
+    // saved picture, on the same content, and not at 40..60 x 20..40 of the smaller picture.
+    [Fact]
+    public void ApplyOperations_AnnotationAfterAResizeToHalf_LandsOnTheSameContent()
+    {
+        var rectangle = new ImageAnnotationItem(ImageAnnotationKind.Rectangle, 40, 20, 20, 20, 0, 0, "", 1, "#FF0000", 4, 28, []);
+        var operations = new List<EditOperation>
+        {
+            new("r", "resize", DateTimeOffset.UtcNow, true, new Dictionary<string, string> { ["width"] = "50", ["height"] = "40" }),
+            new("a", "annotation", DateTimeOffset.UtcNow, true, ImageAnnotationService.ToEditParameters([rectangle]))
+        };
+
+        using var image = ExportEncoderServiceTests.SolidImage(100, 80);
+        NonDestructiveEditService.ApplyOperations(image, operations);
+
+        Assert.Equal((50u, 40u), (image.Width, image.Height));
+        using var pixels = image.GetPixels();
+        bool IsRed(int x, int y) => pixels.GetPixel(x, y).ToColor()!.ToByteArray() is var color && color[0] > 180 && color[1] < 100;
+        Assert.True(IsRed(25, 10), "top edge");
+        Assert.True(IsRed(20, 15), "left edge");
+        Assert.True(IsRed(30, 15), "right edge");
+        Assert.True(IsRed(25, 20), "bottom edge");
+        Assert.False(IsRed(25, 15), "inside");
+        Assert.False(IsRed(40, 30), "where the unmoved box's left edge would be");
+        Assert.False(IsRed(45, 20), "where the unmoved box's top edge would be");
     }
 
     // V140-318: a 4:2:0 JPEG stored 48 wide and 40 high with orientation 6 is 40 wide and 48 high

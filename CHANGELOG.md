@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Annotations now stay on the same part of the photo when the edits before them resize, crop or turn it. When the edits include a perspective fix or a straighten, the Annotations window now warns that annotations can land on different content. (V140-319)
 - Redact on a photo that the camera saved turned on its side now lines up with the saved file's compression blocks, so no sliver of the hidden area survives at its edges. (V140-318)
 - Place search now finds names that contain letters such as ø, ł or ß when you type plain letters, so "tromso" finds Tromsø and "lodz" finds Łódź. (V140-320)
 - Clearing local data in Settings now shows the gallery's default stack covers straight away, and Undo brings back the covers you picked. The confirmation message now says that the chosen covers were cleared too. (V140-317)

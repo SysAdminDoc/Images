@@ -126,6 +126,34 @@ public sealed class NonDestructiveEditService
         }
     }
 
+    /// <summary>
+    /// V140-319: true when the picture's enabled edits hold a step that annotations added after it
+    /// can't follow (a perspective fix, or a straighten that turns the picture), so they are drawn
+    /// where they were placed on the picture before that step.
+    /// </summary>
+    public static bool HasStepAnnotationsCannotFollow(string imagePath)
+    {
+        try
+        {
+            var normalizedPath = NormalizeImagePath(imagePath, requireExistingImage: false);
+            if (!File.Exists(ReadSidecarPath(normalizedPath)))
+                return false;
+
+            return ToSnapshot(LoadDocumentOrDefault(normalizedPath), "", normalizedPath).Operations.Any(operation =>
+                operation.Enabled && NormalizeKind(operation.Kind) switch
+                {
+                    "perspective" => true,
+                    "straighten" => StraightenGeometry.Snap(ParseDouble(operation.Parameters, "degrees", 0)) != 0,
+                    _ => false
+                });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or NotSupportedException or JsonException or System.Xml.XmlException)
+        {
+            Log.LogDebug(ex, "Could not read the edits of {Path} for the Annotations window", imagePath);
+            return false;
+        }
+    }
+
     public bool HasEnabledOperations(string imagePath, string? virtualCopyId = null)
     {
         var snapshot = LoadSnapshot(imagePath);
@@ -416,8 +444,13 @@ public sealed class NonDestructiveEditService
                     ImageAutoEnhanceService.Apply(image, ImageAutoEnhanceService.FromParameters(operation.Parameters));
                     break;
                 case "annotation":
-                    // The edits so far moved the source's compression grid; Redact boxes follow it.
-                    ImageAnnotationService.Apply(image, ImageAnnotationService.FromParameters(operation.Parameters), regions);
+                    // The edits so far moved the picture the annotations were placed on (V140-319) and
+                    // the source's compression grid that Redact boxes follow. After a step the map can't
+                    // follow they stay where they were placed, which the Annotations window says.
+                    var annotations = ImageAnnotationService.FromParameters(operation.Parameters);
+                    if (regions.CanMap)
+                        annotations = ImageAnnotationService.MapToEdited(annotations, regions);
+                    ImageAnnotationService.Apply(image, annotations, regions);
                     break;
                 case "perspective":
                     PerspectiveCorrectionService.Apply(

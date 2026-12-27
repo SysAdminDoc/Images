@@ -56,6 +56,9 @@ internal sealed class RegionMap
     /// <summary>False after an edit, such as a perspective fix, that a rectangle can't follow.</summary>
     public bool CanMap { get; private set; } = true;
 
+    /// <summary>How much a length on the upright source grows or shrinks on the edited picture.</summary>
+    public double Scale => Math.Sqrt(Math.Abs((_a * _e) - (_b * _d)));
+
     public void Crop(int x, int y, int width, int height) => Then(1, 0, -x, 0, 1, -y, width, height);
 
     public void Resize(int width, int height)

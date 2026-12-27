@@ -133,6 +133,7 @@ public static class Strings
     public static string AnnotationRedactTool => Get(nameof(AnnotationRedactTool));
     public static string AnnotationRedactToolStatus => Get(nameof(AnnotationRedactToolStatus));
     public static string AnnotationRedactLossyWebPWarning => Get(nameof(AnnotationRedactLossyWebPWarning));
+    public static string AnnotationUnfollowedEditsWarning => Get(nameof(AnnotationUnfollowedEditsWarning));
     public static string AnnotationStepToolStatus => Get(nameof(AnnotationStepToolStatus));
     public static string AnnotationTextToolStatus => Get(nameof(AnnotationTextToolStatus));
     public static string AnnotationUnavailableMissingFile => Get(nameof(AnnotationUnavailableMissingFile));

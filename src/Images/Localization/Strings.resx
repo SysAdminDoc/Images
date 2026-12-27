@@ -747,6 +747,9 @@ Details written to:
   <data name="AnnotationRedactLossyWebPWarning" xml:space="preserve">
     <value>This WebP uses lossy compression, which spreads detail across the whole picture. Traces of what you cover may be recoverable from the rest of it, so redact an uncompressed original if you have one.</value>
   </data>
+  <data name="AnnotationUnfollowedEditsWarning" xml:space="preserve">
+    <value>This photo's edits include a perspective fix or a straighten. You draw on the photo as it is before those steps, and they move the picture under your annotations, so an annotation can land on different content in the saved result.</value>
+  </data>
   <data name="AnnotationPreview" xml:space="preserve">
     <value>Annotation preview</value>
   </data>

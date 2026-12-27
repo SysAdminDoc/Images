@@ -184,6 +184,40 @@ public static class ImageAnnotationService
         }
     }
 
+    /// <summary>
+    /// V140-319: annotations are placed on the unedited picture (the Annotations window shows the file
+    /// as it is), so the edits before them in the stack (crop, turn, flip, resize) move them onto the
+    /// edited picture. Points follow the map, a box becomes the box around its moved corners, and
+    /// stroke widths and type sizes grow or shrink with the picture. Text and numbers stay level.
+    /// </summary>
+    internal static ImageAnnotationPlan MapToEdited(ImageAnnotationPlan plan, RegionMap map)
+    {
+        var scale = map.Scale;
+        return plan with { Items = plan.Items.Select(item => MapToEdited(item, map, scale)).ToList() };
+    }
+
+    private static ImageAnnotationItem MapToEdited(ImageAnnotationItem item, RegionMap map, double scale)
+    {
+        var (x1, y1, x2, y2) = Rect(item);
+        var box = Bounds(x1, y1, x2, y2, map.ToEdited);
+        var isBox = item.Kind is ImageAnnotationKind.Rectangle or ImageAnnotationKind.Ellipse or
+            ImageAnnotationKind.Blur or ImageAnnotationKind.Pixelate or ImageAnnotationKind.Redact;
+        var (x, y) = isBox ? (box.Left, box.Top) : map.ToEdited(item.X, item.Y);
+        var (endX, endY) = map.ToEdited(item.EndX, item.EndY);
+        return item with
+        {
+            X = x,
+            Y = y,
+            Width = isBox ? box.Right - box.Left : item.Width,
+            Height = isBox ? box.Bottom - box.Top : item.Height,
+            EndX = endX,
+            EndY = endY,
+            StrokeWidth = item.StrokeWidth * scale,
+            FontSize = item.FontSize * scale,
+            Points = item.Points.Select(point => map.ToEdited(point.X, point.Y)).Select(point => new ImageAnnotationPoint(point.X, point.Y)).ToList()
+        };
+    }
+
     public static IReadOnlyDictionary<string, string> ToEditParameters(IEnumerable<ImageAnnotationItem> items)
         => Normalize(new ImageAnnotationPlan(items.ToList())).ToEditParameters();
 
