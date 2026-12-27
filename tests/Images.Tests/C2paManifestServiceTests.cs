@@ -311,6 +311,36 @@ public sealed class C2paManifestServiceTests
     }
 
     [Fact]
+    public void ParseManifestJson_CawgFixtureOutput_IsAnUntrustedSignerWithAnUnverifiedCreator()
+    {
+        var result = C2paManifestService.ParseManifestJson(CawgFixtureOutput(), C2paTrustListKind.C2pa);
+
+        Assert.Equal(C2paStatus.Found, result.Status);
+        Assert.Equal(C2paTrustLevel.SignedUntrusted, result.TrustLevel);
+        Assert.True(result.IdentityUnverified);
+    }
+
+    [Theory]
+    [InlineData("assertion.dataHash.mismatch")]
+    [InlineData("claimSignature.mismatch")]
+    [InlineData("cawg.ica.signature_mismatch")]
+    public void ParseManifestJson_IdentityFailureBesideAnyOtherFailure_IsStillInvalid(string otherCode)
+    {
+        var result = C2paManifestService.ParseManifestJson(SignedManifest(
+            $$"""
+            "validation_results": { "activeManifest": { "failure": [
+              { "code": "signingCredential.untrusted" },
+              { "code": "cawg.x509.credential.untrusted" },
+              { "code": "{{otherCode}}" } ] } }
+            """));
+
+        Assert.Equal(C2paTrustLevel.Invalid, result.TrustLevel);
+    }
+
+    internal static string CawgFixtureOutput()
+        => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "c2pa", "C_with_CAWG_data.c2patool-0.29.1.json"));
+
+    [Fact]
     public void ParseManifestJson_OlderStatusList_TreatsAnUnlistedCodeAsAFailure()
     {
         var tampered = C2paManifestService.ParseManifestJson(SignedManifest(

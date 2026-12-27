@@ -9940,6 +9940,9 @@ Details written to:
   <data name="C2paCheckingCredentials" xml:space="preserve">
     <value>Checking content credentials...</value>
   </data>
+  <data name="C2paIdentityUnverified" xml:space="preserve">
+    <value>Creator identity couldn't be verified</value>
+  </data>
   <data name="C2paInspectionFailed" xml:space="preserve">
     <value>C2PA inspection failed.</value>
   </data>

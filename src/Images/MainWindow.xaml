@@ -6401,6 +6401,12 @@
                                                VerticalAlignment="Center" />
                                 </StackPanel>
 
+                                <TextBlock Text="{Binding C2paIdentityStatusText}"
+                                           Style="{StaticResource Text.Hint}"
+                                           TextWrapping="Wrap"
+                                           Visibility="{Binding C2paIdentityStatusText, Converter={StaticResource BoolToVis}}"
+                                           Margin="0,0,0,2" />
+
                                 <TextBlock Text="{Binding C2paClaimGeneratorText}"
                                            Style="{StaticResource Text.Hint}"
                                            TextWrapping="Wrap"

@@ -55,6 +55,10 @@ public static class C2paManifestService
     };
 
     private const string UntrustedCode = "signingCredential.untrusted";
+
+    // A CAWG identity assertion's failures affect only that assertion, as in c2pa-rs's
+    // is_tolerated_manifest_failure_code: the manifest stays valid and the creator is unverified.
+    private static readonly string[] IdentityFailurePrefixes = ["cawg.x509.", "cawg.identity."];
     private const string RevokedCode = "signingCredential.ocsp.revoked";
     private const string TrustedCode = "signingCredential.trusted";
     private const string NoRemoteSettingsFileName = "c2patool-no-remote-settings.json";
@@ -478,7 +482,7 @@ public static class C2paManifestService
 
             var activeClaim = manifests.FirstOrDefault(m => m.Label == activeManifestLabel) ?? manifests[^1];
 
-            var trustLevel = DetermineTrustLevel(root, activeClaim, trustList);
+            var trustLevel = DetermineTrustLevel(root, activeClaim, trustList, out var identityUnverified);
 
             return new C2paInspectionResult(
                 Status: C2paStatus.Found,
@@ -486,7 +490,10 @@ public static class C2paManifestService
                 ActiveManifestLabel: activeManifestLabel,
                 Claims: manifests,
                 ErrorMessage: null,
-                RawJson: json);
+                RawJson: json)
+            {
+                IdentityUnverified = identityUnverified,
+            };
         }
         catch (JsonException ex)
         {
@@ -627,7 +634,11 @@ public static class C2paManifestService
         return label;
     }
 
-    private static C2paTrustLevel DetermineTrustLevel(JsonElement root, C2paClaim activeClaim, C2paTrustListKind trustList)
+    private static C2paTrustLevel DetermineTrustLevel(
+        JsonElement root,
+        C2paClaim activeClaim,
+        C2paTrustListKind trustList,
+        out bool identityUnverified)
     {
         var failures = new HashSet<string>(StringComparer.Ordinal);
         var successes = new HashSet<string>(StringComparer.Ordinal);
@@ -658,11 +669,12 @@ public static class C2paManifestService
 
         var state = TryGetString(root, "validation_state");
         reported |= state is not null;
+        identityUnverified = failures.Any(IsIdentityFailure);
 
         if (failures.Contains(RevokedCode))
             return C2paTrustLevel.Revoked;
         if (string.Equals(state, "Invalid", StringComparison.OrdinalIgnoreCase) ||
-            failures.Any(code => code != UntrustedCode))
+            failures.Any(code => code != UntrustedCode && !IsIdentityFailure(code)))
             return C2paTrustLevel.Invalid;
         if (failures.Contains(UntrustedCode))
             return C2paTrustLevel.SignedUntrusted;
@@ -676,6 +688,9 @@ public static class C2paManifestService
             ? C2paTrustLevel.Signed
             : C2paTrustLevel.Present;
     }
+
+    private static bool IsIdentityFailure(string code)
+        => IdentityFailurePrefixes.Any(prefix => code.StartsWith(prefix, StringComparison.Ordinal));
 
     private static void AddCodes(JsonElement element, string propertyName, HashSet<string> codes)
     {
@@ -837,6 +852,9 @@ public sealed record C2paInspectionResult(
 
     /// <summary>The picture's upright size, read when a region is given in pixels.</summary>
     public (int Width, int Height)? AssetSize { get; init; }
+
+    /// <summary>A CAWG identity assertion failed, so the creator it names isn't verified.</summary>
+    public bool IdentityUnverified { get; init; }
 
     public static C2paInspectionResult NoManifest(string message) => new(
         Status: C2paStatus.NoManifest,

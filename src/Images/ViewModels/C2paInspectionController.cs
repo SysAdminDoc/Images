@@ -69,6 +69,9 @@ public sealed class C2paInspectionController : IDisposable
         _ => Strings.C2paTrustDefaultTooltip,
     };
 
+    /// <summary>A line under the badge when the manifest's creator identity failed to verify.</summary>
+    public string IdentityStatusText => Result?.IdentityUnverified == true ? Strings.C2paIdentityUnverified : "";
+
     public event EventHandler? StateChanged;
 
     public void Refresh(string path)

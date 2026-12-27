@@ -2959,6 +2959,7 @@ public static class Strings
 
     // ---- Service-generated status and metadata ----
     public static string C2paCheckingCredentials => Get(nameof(C2paCheckingCredentials));
+    public static string C2paIdentityUnverified => Get(nameof(C2paIdentityUnverified));
     public static string C2paInspectionFailed => Get(nameof(C2paInspectionFailed));
     public static string C2paInspectionTimeout => Get(nameof(C2paInspectionTimeout));
     public static string C2paTrustDefaultTooltip => Get(nameof(C2paTrustDefaultTooltip));

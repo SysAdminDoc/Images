@@ -2,6 +2,7 @@ using System.IO;
 using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Windows.Threading;
+using Images.Localization;
 using Images.Services;
 using Images.ViewModels;
 
@@ -34,6 +35,29 @@ public sealed class C2paInspectionControllerTests
 
             Assert.Equal(C2paStatus.Error, controller.Result?.Status);
             Assert.Equal("C2PA inspection failed.", controller.StatusText);
+        });
+    }
+
+    [Fact]
+    public void Refresh_CawgIdentityUntrusted_ShowsTheUntrustedSignerBadgeAndAnIdentityLine()
+    {
+        RunOnSta(() =>
+        {
+            var path = @"C:\photos\C_with_CAWG_data.jpg";
+            using var controller = new C2paInspectionController(
+                Dispatcher.CurrentDispatcher,
+                isDisposed: () => false,
+                currentPath: () => path,
+                readManifest: _ => C2paManifestService.ParseManifestJson(
+                    C2paManifestServiceTests.CawgFixtureOutput(), C2paTrustListKind.C2pa),
+                inspectRuntime: () => new C2paToolRuntimeStatus(true, @"C:\Tools\c2patool.exe", "test", "test", "sha256:test", "ready"),
+                timeout: TimeSpan.FromSeconds(10));
+
+            controller.Refresh(path);
+            PumpUntil(() => !controller.IsLoading);
+
+            Assert.Equal(Strings.C2paTrustSignedUntrusted, controller.TrustBadgeText);
+            Assert.Equal("Creator identity couldn't be verified", controller.IdentityStatusText);
         });
     }
 
