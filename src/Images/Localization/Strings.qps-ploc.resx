@@ -4011,6 +4011,15 @@ Details written to:
   <data name="CodecContainsDataFromGeoNamesHttps" xml:space="preserve">
     <value>[!!!!!!!!!!!! Contains data from GeoNames (https://www.geonames.org/), licensed under CC BY 4.0. Rerun the script to refresh it. !!!!!!!!!!!!]</value>
   </data>
+  <data name="CodecOKTheMapDrawsThisLayer" xml:space="preserve">
+    <value>[!!!!!!!!!!!! OK: the photo map draws this layer from this file only; it makes no network request. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="CodecUnavailableMapShowsPinsOnly" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Unavailable: the photo map shows its pins on a plain background. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="CodecStageMapShapesBeforeRelease" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Public domain (Natural Earth). Run scripts\Prepare-NaturalEarthBundle.ps1 before a release build; the release gate checks each file against its pin. !!!!!!!!!!!!]</value>
+  </data>
   <data name="CodecNeedsReviewTheDecoderVersions" xml:space="preserve">
     <value>[!!!!!!!!!!!! Needs review: the decoder versions could not be read. !!!!!!!!!!!!]</value>
   </data>

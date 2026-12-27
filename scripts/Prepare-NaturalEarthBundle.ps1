@@ -4,6 +4,10 @@ param(
     [string] $Source,
     [string] $Destination = "",
     [string] $BaseUrl = "https://naciscdn.org/naturalearth/50m",
+    # Check the shapes already in -Destination against the pins and stage nothing. A release
+    # always ships the map shapes, so a missing file fails as surely as a wrong one. The pins
+    # are written to the output stream, one object per layer, for the diagnostics gate.
+    [switch] $VerifyOnly,
     [switch] $Force
 )
 
@@ -56,12 +60,27 @@ function Assert-Sha256 {
     return $actual
 }
 
+$destinationFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
+
+if ($VerifyOnly) {
+    $missing = @($layers | Where-Object { -not (Test-Path -LiteralPath (Join-Path $destinationFull "$($_.Name).shp")) } | ForEach-Object { "$($_.Name).shp" })
+    if ($missing.Count -gt 0) {
+        throw "The map shapes are not staged in '$destinationFull': $($missing -join ', '). Run scripts\Prepare-NaturalEarthBundle.ps1 first."
+    }
+
+    foreach ($layer in $layers) {
+        Assert-Sha256 -Path (Join-Path $destinationFull "$($layer.Name).shp") -Expected $layer.ShapeSha256 -Label "staged $($layer.Name).shp" | Out-Null
+        Write-Host "$($layer.Name).shp: staged, SHA-256 matches the pin"
+        $layer
+    }
+    return
+}
+
 $uri = [System.Uri]::new($BaseUrl)
 if ($uri.Scheme -ne "https") {
     throw "BaseUrl must use HTTPS."
 }
 
-$destinationFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
 $existing = @($layers | Where-Object { Test-Path -LiteralPath (Join-Path $destinationFull "$($_.Name).shp") })
 if ($existing.Count -gt 0 -and -not $Force) {
     throw "Destination already holds the map shapes. Re-run with -Force to overwrite them."

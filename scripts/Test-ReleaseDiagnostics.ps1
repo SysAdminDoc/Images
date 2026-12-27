@@ -108,6 +108,15 @@ function Test-DiagnosticDirectory {
     Assert-Contains $codecReport "Magick security policy: enforced" "$Label --codec-report"
     Assert-Contains $codecReport "Magick blocked write targets: .*\.svg" "$Label --codec-report"
 
+    # Fails unless the three map shapes are in the package with their pinned hashes, and the
+    # report has to name each one by that hash.
+    $mapShapes = & (Join-Path $PSScriptRoot "Prepare-NaturalEarthBundle.ps1") -VerifyOnly -Destination (Join-Path $resolvedDir "Codecs\NaturalEarth")
+    foreach ($shape in $mapShapes) {
+        Assert-Contains $systemInfo "Map shapes: $([regex]::Escape($shape.Name))" "$Label --system-info"
+        Assert-Contains $systemInfo $shape.ShapeSha256 "$Label --system-info"
+        Assert-Contains $codecReport $shape.ShapeSha256 "$Label --codec-report"
+    }
+
     foreach ($name in $encoderNames) {
         $escaped = [regex]::Escape($name)
         Assert-Contains $systemInfo "(?m)^- ${escaped}:\s+(available for|not staged;|hash mismatch|unreadable)" "$Label --system-info"

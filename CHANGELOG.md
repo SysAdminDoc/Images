@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Release builds now check the photo map's Natural Earth shapes. The release checklist stages them, the readiness gate fails if one is missing or differs from its pinned SHA-256, and `--system-info` and `--codec-report` list each shape file with its version and hash. Before this, a release built from a clean checkout showed its map pins on a plain background. (V140-241)
 - Restoring a location change from the Recovery Center now moves the photo back to its old place on the catalog map right away.
 - PNG and RAW photos whose location is saved only in a sidecar file now show it in the details panel, with the map link. Strip location removes it, and Undo brings it back.
 - After you strip a photo's location, the message now offers Undo, which puts the original coordinates back exactly as they were.

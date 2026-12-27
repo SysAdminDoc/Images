@@ -370,6 +370,7 @@ if (-not (Test-Path -LiteralPath $roadmapBlockedPath)) {
 $requiredRuntimeFiles = @(
     "scripts\Prepare-JpegTranBundle.ps1",
     "scripts\Prepare-EncoderBundle.ps1",
+    "scripts\Prepare-NaturalEarthBundle.ps1",
     "src\Images\Codecs\Encoders\encoders.json",
     "scripts\Test-ReleaseDiagnostics.ps1",
     "src\Images\Codecs\JpegTran\PROVENANCE.md",
@@ -398,6 +399,12 @@ $encoderBundleScript = Join-Path $PSScriptRoot "Prepare-EncoderBundle.ps1"
 $encoderPinsPath = Resolve-RepoPath "src\Images\Codecs\Encoders\encoders.json"
 Write-Host "Checking staged export encoders against their pins..."
 & $encoderBundleScript -VerifyOnly -PinsPath $encoderPinsPath -Destination (Resolve-RepoPath "src\Images\Codecs\Encoders") -RequireAll:$RequireEncoders
+
+# The photo map's shapes are gitignored, so a build from a clean checkout would ship pins on a
+# plain background. The release always carries them: missing or wrong, it fails here.
+$naturalEarthScript = Join-Path $PSScriptRoot "Prepare-NaturalEarthBundle.ps1"
+Write-Host "Checking the staged map shapes against their pins..."
+& $naturalEarthScript -VerifyOnly -Destination (Resolve-RepoPath "src\Images\Codecs\NaturalEarth") | Out-Null
 
 $changelog = Read-RepoText "CHANGELOG.md"
 $headingPattern = "(?m)^## v(?<version>\d+\.\d+\.\d+)\s+.+?\s+(?<date>\d{4}-\d{2}-\d{2})\s*$"
@@ -518,6 +525,8 @@ foreach ($outputDir in @($PortableDir, $InstalledDir)) {
     if (-not [string]::IsNullOrWhiteSpace($outputDir)) {
         Write-Host "Checking export encoders in $outputDir..."
         & $encoderBundleScript -VerifyOnly -PinsPath $encoderPinsPath -Destination (Join-Path $outputDir "Codecs\Encoders") -RequireAll:$RequireEncoders
+        Write-Host "Checking the map shapes in $outputDir..."
+        & $naturalEarthScript -VerifyOnly -Destination (Join-Path $outputDir "Codecs\NaturalEarth") | Out-Null
     }
 }
 

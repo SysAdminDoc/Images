@@ -1301,6 +1301,9 @@ public static class Strings
     public static string CodecOKPlaceNamesComeFrom => Get(nameof(CodecOKPlaceNamesComeFrom));
     public static string CodecUnavailablePhotosShowGPSCoordinates => Get(nameof(CodecUnavailablePhotosShowGPSCoordinates));
     public static string CodecContainsDataFromGeoNamesHttps => Get(nameof(CodecContainsDataFromGeoNamesHttps));
+    public static string CodecOKTheMapDrawsThisLayer => Get(nameof(CodecOKTheMapDrawsThisLayer));
+    public static string CodecUnavailableMapShowsPinsOnly => Get(nameof(CodecUnavailableMapShowsPinsOnly));
+    public static string CodecStageMapShapesBeforeRelease => Get(nameof(CodecStageMapShapesBeforeRelease));
     public static string CodecNeedsReviewTheDecoderVersions => Get(nameof(CodecNeedsReviewTheDecoderVersions));
     public static string CodecOKEveryDecoderIsAt => Get(nameof(CodecOKEveryDecoderIsAt));
     public static string CodecNETServicingComesFromMicrosoft => Get(nameof(CodecNETServicingComesFromMicrosoft));

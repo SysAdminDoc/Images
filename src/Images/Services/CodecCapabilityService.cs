@@ -193,6 +193,41 @@ public static class CodecCapabilityService
                 : Strings.CodecUnavailablePhotosShowGPSCoordinates,
             Action: Strings.CodecContainsDataFromGeoNamesHttps);
 
+    /// <summary>
+    /// One row per Natural Earth shape file the photo map reads, with the staged file's SHA-256 so a
+    /// release can be checked against the pins in scripts/Prepare-NaturalEarthBundle.ps1.
+    /// </summary>
+    internal static IEnumerable<DependencyProvenanceRow> MapShapeRows(string folder)
+    {
+        foreach (var file in new[] { NaturalEarthShapes.LandFile, NaturalEarthShapes.CountriesFile, NaturalEarthShapes.StatesFile })
+        {
+            var path = Path.Combine(folder, file);
+            var staged = File.Exists(path);
+            yield return new(
+                Name: $"Map shapes: {Path.GetFileNameWithoutExtension(file)}",
+                Kind: Strings.CodecBundledData,
+                Source: "Natural Earth 1:50m, https://www.naturalearthdata.com/; staged by scripts/Prepare-NaturalEarthBundle.ps1 (dates and hashes in Codecs\\NaturalEarth\\PROVENANCE.txt)",
+                Version: staged ? MapShapeVersion(path) : Strings.CodecNotBundled,
+                Path: staged ? path : null,
+                Sha256: TrySha256(staged ? path : null),
+                AdvisoryStatus: staged ? Strings.CodecOKTheMapDrawsThisLayer : Strings.CodecUnavailableMapShowsPinsOnly,
+                Action: Strings.CodecStageMapShapesBeforeRelease);
+        }
+    }
+
+    private static string MapShapeVersion(string shapePath)
+    {
+        var versionFile = Path.ChangeExtension(shapePath, ".VERSION.txt");
+        try
+        {
+            return File.Exists(versionFile) ? File.ReadAllText(versionFile).Trim() : Strings.CodecUnknown;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Strings.CodecUnknown;
+        }
+    }
+
     internal static string WindowsCodecsVersionText(RuntimeProvenance provenance)
     {
         var parts = new List<string>
@@ -297,6 +332,8 @@ public static class CodecCapabilityService
                 Action: Strings.CodecKeepWindowsUpdateCurrentAnd),
 
             PlaceNamesRow(ReverseGeocodeService.Shared),
+
+            .. MapShapeRows(NaturalEarthShapes.DefaultFolder),
 
             new(
                 Name: "SharpCompress",
