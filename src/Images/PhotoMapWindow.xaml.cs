@@ -36,10 +36,12 @@ public partial class PhotoMapWindow : Window
     private readonly Func<string, IReadOnlyList<string>, Task> _showPhotos;
     private readonly Dictionary<(int Zoom, int Index), string> _names = [];
     private readonly DispatcherTimer _placesDelay;
+    private readonly DispatcherTimer _reloadDelay;
 
     // Cancelled, never disposed: a load still running when the window closes holds its token.
     private readonly CancellationTokenSource _closing = new();
     private Task? _load;
+    private Task _reload = Task.CompletedTask;
     private bool _syncingSelection;
 
     /// <param name="showPhotos">Shows the named place's photos in the gallery.</param>
@@ -68,11 +70,23 @@ public partial class PhotoMapWindow : Window
         }, Dispatcher);
         _placesDelay.Stop();
 
+        // V140-242: a location written, stripped or put back while the map is open redraws the
+        // pins. A batch writes many in a row, so they are read once it pauses.
+        _reloadDelay = new DispatcherTimer(TimeSpan.FromMilliseconds(300), DispatcherPriority.Background, (_, _) =>
+        {
+            _reloadDelay!.Stop();
+            _ = ReloadPinsAsync();
+        }, Dispatcher);
+        _reloadDelay.Stop();
+        CatalogService.LocationsChanged += CatalogLocationsChanged;
+
         SourceInitialized += (_, _) => WindowChrome.ApplyDarkCaption(new System.Windows.Interop.WindowInteropHelper(this).Handle);
         Loaded += async (_, _) => await LoadAsync();
         Closed += (_, _) =>
         {
+            CatalogService.LocationsChanged -= CatalogLocationsChanged;
             _placesDelay.Stop();
+            _reloadDelay.Stop();
             _closing.Cancel();
         };
     }
@@ -115,14 +129,67 @@ public partial class PhotoMapWindow : Window
 
         Map.Shapes = shapes;
         Map.Clusters = clusters;
+        ShowReady(clusters);
+    }
+
+    /// <summary>
+    /// Reads the pins again and swaps them in where the map is looking, after the first load.
+    /// Reloads queue behind each other, so the last one read is the one shown.
+    /// </summary>
+    internal Task ReloadPinsAsync() => _reload = ReloadAfterAsync(_reload);
+
+    private async Task ReloadAfterAsync(Task previous)
+    {
+        await previous;
+        if (_load is null)
+            return;
+
+        await _load;
+        var token = _closing.Token;
+        MapClusterIndex clusters;
+        try
+        {
+            clusters = await Task.Run(() => new MapClusterIndex(_loadPins(token), token), token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            Log.LogError(ex, "Could not reload the photo map's pins");
+            SetStatus(Strings.Format(nameof(Strings.PhotoMapFailedFormat), ex.Message), "RedBrush");
+            return;
+        }
+
+        if (token.IsCancellationRequested || Map.Clusters is null)
+            return;
+
+        _names.Clear();
+        Map.ReplaceClusters(clusters);
+        ShowReady(clusters);
+    }
+
+    private void ShowReady(MapClusterIndex clusters)
+    {
         EmptyState.Visibility = clusters.PinCount == 0 ? Visibility.Visible : Visibility.Collapsed;
         var ready = Strings.Format(nameof(Strings.PhotoMapReadyFormat), clusters.PinCount);
-        if (shapes.IsAvailable)
+        if (Map.Shapes?.IsAvailable == true)
             SetStatus(ready, "GreenBrush");
         else
             SetStatus(ready + " " + Strings.PhotoMapNoShapes, "YellowBrush");
         RefreshPlaces();
     }
+
+    private void CatalogLocationsChanged(object? sender, string catalogPath)
+        => Dispatcher.BeginInvoke(() =>
+        {
+            if (_closing.IsCancellationRequested)
+                return;
+
+            _reloadDelay.Stop();
+            _reloadDelay.Start();
+        });
 
     /// <summary>Lists the dots in view, biggest first, keeping the selected one selected.</summary>
     internal void RefreshPlaces()

@@ -116,6 +116,12 @@ public sealed class CatalogService
     /// <summary>Raised with the new name of a catalog that couldn't be read and was set aside.</summary>
     public static event EventHandler<string>? UnreadableCatalogSetAside;
 
+    /// <summary>
+    /// V140-242: raised with the catalog's path after <see cref="RefreshLocation"/> moved or
+    /// cleared a photo's position, so an open photo map can redraw its pins. Any thread.
+    /// </summary>
+    public static event EventHandler<string>? LocationsChanged;
+
     public CatalogService()
         : this(CreateDefaultPath())
     {
@@ -1012,13 +1018,17 @@ public sealed class CatalogService
             cmd.Parameters.AddWithValue("$lat", known ? latitude!.Value : DBNull.Value);
             cmd.Parameters.AddWithValue("$lon", known ? longitude!.Value : DBNull.Value);
             cmd.Parameters.AddWithValue("$path", Path.GetFullPath(sourcePath));
-            return cmd.ExecuteNonQuery() > 0;
+            if (cmd.ExecuteNonQuery() == 0)
+                return false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or SqliteException)
         {
             Log.LogWarning(ex, "Could not refresh the catalog location for {Path}", sourcePath);
             return false;
         }
+
+        LocationsChanged?.Invoke(this, _dbPath ?? string.Empty);
+        return true;
     }
 
     /// <summary>

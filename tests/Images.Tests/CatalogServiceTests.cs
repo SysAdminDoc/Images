@@ -793,7 +793,7 @@ public sealed class CatalogServiceTests
         Assert.Equal(3, catalog.SearchText("harbor lights").Count);
     }
 
-    private static string WriteImageWithExif(string folder, string name)
+    internal static string WriteImageWithExif(string folder, string name)
     {
         var path = Path.Combine(folder, name);
         using var image = new MagickImage(MagickColors.Blue, 16, 12)

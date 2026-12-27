@@ -203,6 +203,24 @@ public sealed class MapPane : FrameworkElement
         SetCurrentValue(CenterProperty, new Point(world.X - (screen.X - RenderSize.Width / 2) / scale, world.Y - (screen.Y - RenderSize.Height / 2) / scale));
     }
 
+    /// <summary>
+    /// V140-242: swaps in a fresh set of pins without moving the view, as when the catalog
+    /// changes under an open map. The selection goes, since its group belongs to the old set.
+    /// </summary>
+    public void ReplaceClusters(MapClusterIndex clusters)
+    {
+        var fitStillPending = _fitPending;
+        var zoom = Zoom;
+        var center = Center;
+        Clusters = clusters;
+        if (fitStillPending)
+            return;
+
+        _fitPending = false;
+        SetCurrentValue(ZoomProperty, zoom);
+        SetCurrentValue(CenterProperty, center);
+    }
+
     /// <summary>Shows every pin, as close in as they all fit.</summary>
     public void FitToPins()
     {

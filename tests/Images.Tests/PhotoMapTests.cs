@@ -205,6 +205,55 @@ public sealed class PhotoMapTests
             }
         });
 
+    // V140-242: a location written or stripped while the map is open moves or removes its pin,
+    // through the catalog update every write and Recovery Center restore makes, and the view stays put.
+    [Fact]
+    public void Window_FollowsALocationWrittenOrStrippedWhileItIsOpen()
+        => WindowThread.Run(async () =>
+        {
+            using var temp = TestDirectory.Create();
+            var paris = CatalogServiceTests.WriteImageWithExif(temp.Path, "paris.jpg");
+            var catalog = new CatalogService(Path.Combine(temp.Path, "catalog.db"));
+            catalog.Rebuild([temp.Path]);
+            var window = new PhotoMapWindow(catalog.GetLocatedPhotos, _ => NaturalEarthShapes.Empty, (_, _) => null, (_, _) => Task.CompletedTask);
+            try
+            {
+                await window.LoadAsync();
+                Layout(window.Map, 800, 600);
+                // A hand-run layout leaves the first fit queued; do it now, then look elsewhere.
+                window.Map.FitToPins();
+                window.Map.ZoomBy(-3);
+                var west = window.Map.Clusters!.Bounds.X;
+                Assert.InRange(west, MapProjection.WorldSize * 0.5, MapProjection.WorldSize * 0.52);
+                var (zoom, center) = (window.Map.Zoom, window.Map.Center);
+
+                Assert.True(catalog.RefreshLocation(paris, 35.6595, 139.7005));
+                await WaitForAsync(() => window.Map.Clusters!.Bounds.X > MapProjection.WorldSize * 0.8);
+                Assert.Equal(1, window.Map.Clusters!.PinCount);
+                Assert.Equal(zoom, window.Map.Zoom);
+                Assert.Equal(center, window.Map.Center);
+
+                Assert.True(catalog.RefreshLocation(paris, null, null));
+                await WaitForAsync(() => window.Map.Clusters!.PinCount == 0);
+                Assert.Equal(Visibility.Visible, window.EmptyState.Visibility);
+                Assert.Equal(Strings.Format(nameof(Strings.PhotoMapReadyFormat), 0) + " " + Strings.PhotoMapNoShapes, window.StatusText.Text);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+    private static async Task WaitForAsync(Func<bool> condition)
+    {
+        var deadline = Stopwatch.StartNew();
+        while (!condition())
+        {
+            Assert.True(deadline.Elapsed < TimeSpan.FromSeconds(10), "The open map did not catch up with the catalog within 10 s.");
+            await Task.Delay(50);
+        }
+    }
+
     // The acceptance bar: panning 50,000 pins never holds the window's thread for more than 50 ms.
     // Each step times what one pan costs that thread: the move, the layout and drawing pass it
     // triggers, and the hover test the next mouse move runs. The places list refresh that follows
