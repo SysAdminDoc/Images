@@ -180,7 +180,9 @@ public static class C2paManifestService
             return C2paExportHandoff.Omitted(
                 C2paExportReason.SourceHasNoManifest,
                 "C2PA not written",
-                "No source Content Credentials were found; export will not create a new C2PA manifest.",
+                sourceInspection.CannotHoldCredentials
+                    ? $"{sourceInspection.ErrorMessage} Export will not create a new C2PA manifest."
+                    : "No source Content Credentials were found; export will not create a new C2PA manifest.",
                 sourceInspection,
                 runtime);
         }
@@ -254,6 +256,11 @@ public static class C2paManifestService
         if (!SupportedExtensionSet.Contains(ext))
             return C2paInspectionResult.NoManifest("File format does not support C2PA content credentials.");
 
+        // c2patool reads a manifest only from the container form of JPEG XL. A bare codestream has
+        // nowhere to keep one, which "none found" would hide.
+        if (IsBareJpegXlCodestream(path))
+            return C2paInspectionResult.NoManifest(Strings.C2paJxlCodestreamCannotHold) with { CannotHoldCredentials = true };
+
         var runtime = executableOverride is not null
             ? new C2paToolRuntimeStatus(true, executableOverride, "test", null, null, "test")
             : C2paToolRuntime.Inspect();
@@ -292,6 +299,26 @@ public static class C2paManifestService
         {
             _log.LogWarning(ex, "Failed to inspect C2PA manifest for {Path}", path);
             return C2paInspectionResult.Error($"Failed to inspect C2PA manifest: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Whether the file is a bare JPEG XL codestream (it starts FF 0A) rather than the container
+    /// form (ISO BMFF boxes), the only JPEG XL that can carry a C2PA manifest.
+    /// </summary>
+    internal static bool IsBareJpegXlCodestream(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            Span<byte> signature = stackalloc byte[2];
+            return stream.ReadAtLeast(signature, signature.Length, throwOnEndOfStream: false) == signature.Length &&
+                   signature[0] == 0xFF && signature[1] == 0x0A;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // c2patool gets to say what it makes of a file that can't be opened here.
+            return false;
         }
     }
 
@@ -888,6 +915,9 @@ public sealed record C2paInspectionResult(
 
     /// <summary>A CAWG identity assertion failed, so the creator it names isn't verified.</summary>
     public bool IdentityUnverified { get; init; }
+
+    /// <summary>The file has no place for a manifest at all, such as a bare JPEG XL codestream.</summary>
+    public bool CannotHoldCredentials { get; init; }
 
     public static C2paInspectionResult NoManifest(string message) => new(
         Status: C2paStatus.NoManifest,

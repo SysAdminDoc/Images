@@ -349,6 +349,52 @@ public sealed class C2paManifestServiceTests
         Assert.Equal("c2pa.created (Digital camera capture), c2pa.edited (Composite with AI-generated parts)", actions.Summary);
     }
 
+    // V140-303: c2patool reads manifests only from the container form of JPEG XL. Both files are
+    // cjxl's lossless 8 x 8 output, made without and with --container=1; c2patool 0.29.1 answers
+    // the first with "JPEG XL naked codestream cannot contain C2PA manifests", the second with
+    // "No claim found".
+    [Fact]
+    public void Read_ABareJpegXlCodestream_SaysItCantHoldCredentials_AndAContainerWithoutOneFindsNone()
+    {
+        using var temp = TestDirectory.Create();
+        const string codestream = "ff0a414024080001006c004b188b1500d48831deddc53bc0dee1bc00c0fb3cd92015059c062c";
+        var bare = Path.Combine(temp.Path, "bare.jxl");
+        var boxed = Path.Combine(temp.Path, "boxed.jxl");
+        File.WriteAllBytes(bare, Convert.FromHexString(codestream));
+        File.WriteAllBytes(boxed, Convert.FromHexString(
+            "0000000c4a584c200d0a870a00000014667479706a786c20000000006a786c200000002e6a786c63" + codestream));
+        var ran = new List<string>();
+        C2paInspectionResult ReadWithTool(string path) => C2paManifestService.Read(
+            path,
+            executableOverride: @"C:\Tools\c2patool.exe",
+            processRunner: psi =>
+            {
+                ran.Add(Path.GetFileName(psi.ArgumentList[0]));
+                return (1, "", "Error: No claim found");
+            },
+            trustListDirectory: temp.Path);
+
+        var bareResult = ReadWithTool(bare);
+        var boxedResult = ReadWithTool(boxed);
+
+        Assert.Equal((C2paStatus.NoManifest, true), (bareResult.Status, bareResult.CannotHoldCredentials));
+        Assert.Equal(Images.Localization.Strings.C2paJxlCodestreamCannotHold, bareResult.ErrorMessage);
+        Assert.Equal((C2paStatus.NoManifest, false), (boxedResult.Status, boxedResult.CannotHoldCredentials));
+        Assert.Equal("No C2PA content credentials found in this file.", boxedResult.ErrorMessage);
+        Assert.Equal(["boxed.jxl"], ran);
+
+        // An export from the bare file says why it carries none, instead of "none found".
+        var handoff = C2paManifestService.PlanExportHandoff(
+            bare,
+            ".png",
+            readManifest: ReadWithTool,
+            inspectRuntime: ReadyRuntime,
+            inspectWriter: C2paExportWriterRuntimeStatus.NotConfigured);
+        Assert.Equal(C2paExportReason.SourceHasNoManifest, handoff.Reason);
+        Assert.StartsWith(Images.Localization.Strings.C2paJxlCodestreamCannotHold, handoff.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("No source Content Credentials", handoff.Detail, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ADigitalSourceType_IsNamedInWords_OrByTheLastPartOfItsAddress()
     {

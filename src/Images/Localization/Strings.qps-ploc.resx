@@ -10567,6 +10567,9 @@ Details written to:
   <data name="C2paInspectionTimeout" xml:space="preserve">
     <value>[!!!!!!! C2PA inspection timed out. !!!!!!!]</value>
   </data>
+  <data name="C2paJxlCodestreamCannotHold" xml:space="preserve">
+    <value>[!!!!!!!!!!!! This JPEG XL file can't hold content credentials. Only the container form of JPEG XL carries them. !!!!!!!!!!!!]</value>
+  </data>
   <data name="C2paTrustDefaultTooltip" xml:space="preserve">
     <value>[!!!!!!!!!!!! C2PA content credentials indicate provenance, not authenticity. !!!!!!!!!!!!]</value>
   </data>

@@ -2999,6 +2999,7 @@ public static class Strings
     public static string C2paIdentityUnverified => Get(nameof(C2paIdentityUnverified));
     public static string C2paInspectionFailed => Get(nameof(C2paInspectionFailed));
     public static string C2paInspectionTimeout => Get(nameof(C2paInspectionTimeout));
+    public static string C2paJxlCodestreamCannotHold => Get(nameof(C2paJxlCodestreamCannotHold));
     public static string C2paTrustDefaultTooltip => Get(nameof(C2paTrustDefaultTooltip));
     public static string C2paTrustInvalid => Get(nameof(C2paTrustInvalid));
     public static string C2paTrustInvalidTooltip => Get(nameof(C2paTrustInvalidTooltip));
