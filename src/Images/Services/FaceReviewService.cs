@@ -45,6 +45,16 @@ public sealed record FaceReviewMergeResult(
     IReadOnlyList<FaceReviewSidecarResult> Sidecars,
     string Message);
 
+/// <summary>A sidecar a rename changed: its bytes before, and the bytes the rename wrote.</summary>
+public sealed record FaceRenameSidecar(string SidecarPath, byte[] Before, byte[] After);
+
+public sealed record FaceRenameResult(
+    string OldName,
+    string NewName,
+    int RenamedFaces,
+    IReadOnlyList<FaceRenameSidecar> Sidecars,
+    int FailedSidecars);
+
 public static class FaceReviewService
 {
     private static readonly XNamespace X = "adobe:ns:meta/";
@@ -285,6 +295,181 @@ public static class FaceReviewService
             failures == 0
                 ? $"Merged {acceptedCount} reviewed face region(s) into {sidecars.Count} XMP sidecar(s)."
                 : $"Merged reviewed face regions into {sidecars.Count - failures} sidecar(s); {failures} failed.");
+    }
+
+    /// <summary>
+    /// Gives every face this review named <paramref name="oldName"/> in these photos' sidecars the
+    /// name <paramref name="newName"/>, so naming someone after a person already known merges the
+    /// two. Regions other programs wrote are left as they are.
+    /// </summary>
+    public static FaceRenameResult RenamePerson(IEnumerable<string> imagePaths, string oldName, string newName)
+    {
+        ArgumentNullException.ThrowIfNull(imagePaths);
+        var from = oldName?.Trim() ?? "";
+        var to = newName?.Trim() ?? "";
+        if (from.Length == 0 || to.Length == 0 || string.Equals(from, to, StringComparison.Ordinal))
+            return new FaceRenameResult(from, to, 0, [], 0);
+
+        var renamedFaces = 0;
+        var failed = 0;
+        var changed = new List<FaceRenameSidecar>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var imagePath in imagePaths.Where(path => !string.IsNullOrWhiteSpace(path)))
+        {
+            var sidecarPath = SidecarCompanionFiles.SidecarPathFor(imagePath);
+            try
+            {
+                if (!seen.Add(Path.GetFullPath(sidecarPath)) || !File.Exists(sidecarPath))
+                    continue;
+
+                if (new FileInfo(sidecarPath).Length > BoundedXmlReader.MaxDocumentBytes)
+                    throw new InvalidDataException("The sidecar is larger than a sidecar can be.");
+
+                var before = File.ReadAllBytes(sidecarPath);
+                XDocument document;
+                using (var stream = new MemoryStream(before, writable: false))
+                    document = BoundedXmlReader.Load(stream, LoadOptions.PreserveWhitespace);
+
+                var names = document.Descendants(Rdf + "li")
+                    .Where(region => string.Equals(
+                        region.Attribute(Imv + "FaceReviewSource")?.Value,
+                        "Images",
+                        StringComparison.Ordinal))
+                    .Select(region => region.Element(MwgRs + "Name"))
+                    .Where(name => name is not null && string.Equals(name.Value.Trim(), from, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                if (names.Count == 0)
+                    continue;
+
+                foreach (var name in names)
+                    name!.Value = to;
+                SidecarWriter.SaveAtomically(document, sidecarPath);
+                changed.Add(new FaceRenameSidecar(sidecarPath, before, File.ReadAllBytes(sidecarPath)));
+                renamedFaces += names.Count;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Xml.XmlException or ArgumentException or NotSupportedException)
+            {
+                failed++;
+            }
+        }
+
+        return new FaceRenameResult(from, to, renamedFaces, changed, failed);
+    }
+
+    /// <summary>
+    /// Puts back the sidecars a rename changed. One that changed again since is left alone and
+    /// counted as skipped, so an undo never throws away later work.
+    /// </summary>
+    public static (int Restored, int Skipped) UndoRename(FaceRenameResult rename)
+    {
+        ArgumentNullException.ThrowIfNull(rename);
+        var restored = 0;
+        var skipped = 0;
+        foreach (var sidecar in rename.Sidecars)
+        {
+            try
+            {
+                if (!File.Exists(sidecar.SidecarPath) ||
+                    !File.ReadAllBytes(sidecar.SidecarPath).AsSpan().SequenceEqual(sidecar.After))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                SidecarWriter.SaveAtomically(sidecar.Before, sidecar.SidecarPath);
+                restored++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                skipped++;
+            }
+        }
+
+        return (restored, skipped);
+    }
+
+    /// <summary>
+    /// Names to offer in the name box, one per person: the names already on the faces under review,
+    /// then the people the catalog knows. The catalog keeps people as <c>person:</c> tags, the form
+    /// its people search matches, so a name picked here finds the same photos there.
+    /// </summary>
+    public static IReadOnlyList<string> SuggestedNames(IEnumerable<string?> namesInReview, IEnumerable<string> catalogPersonTags)
+    {
+        ArgumentNullException.ThrowIfNull(namesInReview);
+        ArgumentNullException.ThrowIfNull(catalogPersonTags);
+        var byPerson = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in namesInReview)
+        {
+            if (!string.IsNullOrWhiteSpace(name) && PersonTag(name) is { } tag)
+                byPerson.TryAdd(tag, name.Trim());
+        }
+
+        foreach (var tag in catalogPersonTags)
+        {
+            if (tag is not null &&
+                tag.StartsWith(PersonTagPrefix, StringComparison.OrdinalIgnoreCase) &&
+                tag.Length > PersonTagPrefix.Length)
+            {
+                var name = CultureInfo.CurrentCulture.TextInfo.ToTitleCase(
+                    tag[PersonTagPrefix.Length..].Replace('-', ' ').Replace('_', ' ').Trim());
+                byPerson.TryAdd(tag, name);
+            }
+        }
+
+        return byPerson.Values
+            .Where(name => name.Length > 0)
+            .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>The suggested names that fit what has been typed so far, those starting with it first.</summary>
+    public static IReadOnlyList<string> MatchNames(IReadOnlyList<string> names, string? typed, int max)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        var text = typed?.Trim() ?? "";
+        return names
+            .Where(name => !string.Equals(name, text, StringComparison.OrdinalIgnoreCase) &&
+                           name.Contains(text, StringComparison.CurrentCultureIgnoreCase))
+            .OrderBy(name => name.StartsWith(text, StringComparison.CurrentCultureIgnoreCase) ? 0 : 1)
+            .Take(Math.Max(0, max))
+            .ToList();
+    }
+
+    /// <summary>
+    /// The faces given the same name as another face in the same photo. One person is rarely in a
+    /// picture twice, so it is nearly always a slip worth pointing out.
+    /// </summary>
+    public static IReadOnlySet<FaceReviewKey> SameNameInOnePhoto(IEnumerable<FaceReviewEntry> reviews)
+    {
+        ArgumentNullException.ThrowIfNull(reviews);
+        return reviews
+            .Where(review => review.Decision != FaceReviewDecision.Rejected && !string.IsNullOrWhiteSpace(review.Name))
+            .GroupBy(review => (
+                Photo: review.Key.SourcePath.ToUpperInvariant(),
+                Name: review.Name!.Trim().ToUpperInvariant()))
+            .Where(group => group.Count() > 1)
+            .SelectMany(group => group.Select(review => review.Key))
+            .ToHashSet(FaceReviewKeyComparer.Instance);
+    }
+
+    /// <summary>The people the catalog knows, as its <c>person:</c> tags. Empty when there's no catalog yet.</summary>
+    internal static IReadOnlyList<string> CatalogPersonTags()
+        => OpenExistingCatalog()?.GetPersonTags() ?? [];
+
+    /// <summary>The catalog's photos of a person, found the way its people search finds them.</summary>
+    internal static IReadOnlyList<string> CatalogPhotosOf(string name)
+        => PersonTag(name) is { } tag && OpenExistingCatalog() is { } catalog ? catalog.GetPathsWithTag(tag) : [];
+
+    private const string PersonTagPrefix = "person:";
+
+    private static string? PersonTag(string name)
+        => TagGraphService.TryNormalizeTag(PersonTagPrefix + name.Trim(), out var tag, out _) ? tag : null;
+
+    // Reading names never creates a catalog.
+    private static CatalogService? OpenExistingCatalog()
+    {
+        var path = CatalogService.DefaultCatalogPath;
+        return path is not null && File.Exists(path) ? new CatalogService(path) : null;
     }
 
     private static XElement BuildRegion(

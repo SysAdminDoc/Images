@@ -10,16 +10,23 @@ using ImageMagick;
 using Images.Localization;
 using Images.Services;
 using Images.ViewModels;
+using Microsoft.Extensions.Logging;
 
 namespace Images;
 
 public partial class FaceReviewWindow : Window, INotifyPropertyChanged
 {
     internal const int MaximumFolderImages = 100;
+    private const int MaximumNameSuggestions = 6;
+    private static readonly ILogger _log = Log.Get(nameof(FaceReviewWindow));
     private readonly string? _currentPath;
     private readonly IReadOnlyList<string> _folderPaths;
     private readonly Func<IReadOnlyList<string>, CancellationToken, FaceReviewAnalysis> _analyze;
     private readonly Func<IReadOnlyList<FaceReviewCandidate>, IReadOnlyList<FaceReviewEntry>, FaceReviewMergeResult> _merge;
+    private readonly Func<IReadOnlyList<string>> _loadCatalogPeople;
+    private readonly Func<string, IReadOnlyList<string>> _findPhotosOfPerson;
+    private readonly TimedUndo _statusUndo = new();
+    private IReadOnlyList<string> _catalogPeople = [];
     private CancellationTokenSource? _analysisCts;
     private FaceReviewItemViewModel? _selectedItem;
     private ImageSource? _selectedImageSource;
@@ -40,7 +47,9 @@ public partial class FaceReviewWindow : Window, INotifyPropertyChanged
         string? currentPath,
         IReadOnlyList<string>? folderPaths,
         Func<IReadOnlyList<string>, CancellationToken, FaceReviewAnalysis>? analyze,
-        Func<IReadOnlyList<FaceReviewCandidate>, IReadOnlyList<FaceReviewEntry>, FaceReviewMergeResult>? merge)
+        Func<IReadOnlyList<FaceReviewCandidate>, IReadOnlyList<FaceReviewEntry>, FaceReviewMergeResult>? merge,
+        Func<IReadOnlyList<string>>? catalogPeople = null,
+        Func<string, IReadOnlyList<string>>? photosOfPerson = null)
     {
         _currentPath = string.IsNullOrWhiteSpace(currentPath) ? null : currentPath;
         _folderPaths = folderPaths ?? [];
@@ -48,6 +57,8 @@ public partial class FaceReviewWindow : Window, INotifyPropertyChanged
             paths,
             cancellationToken: cancellationToken));
         _merge = merge ?? FaceReviewService.MergeReviewedRegions;
+        _loadCatalogPeople = catalogPeople ?? FaceReviewService.CatalogPersonTags;
+        _findPhotosOfPerson = photosOfPerson ?? FaceReviewService.CatalogPhotosOf;
         _statusText = Strings.Get("FaceReviewReadyStatus");
         _reviewSummary = Strings.Get("FaceReviewNoRegions");
         _mergeGateText = Strings.Get("FaceReviewNoRegions");
@@ -61,15 +72,18 @@ public partial class FaceReviewWindow : Window, INotifyPropertyChanged
         AnalyzeFolderButton.IsEnabled = _folderPaths.Count > 0;
         CancelButton.IsEnabled = false;
         MergeButton.IsEnabled = false;
+        StatusUndoButton.DataContext = _statusUndo;
 
         Loaded += async (_, _) =>
         {
+            _ = LoadCatalogPeopleAsync();
             if (_currentPath is not null && Items.Count == 0)
                 await AnalyzeAsync([_currentPath]);
         };
         Closing += (_, _) =>
         {
             _closed = true;
+            _statusUndo.Expire();
             CancelAnalysis();
         };
         SourceInitialized += (_, _) =>
@@ -82,6 +96,16 @@ public partial class FaceReviewWindow : Window, INotifyPropertyChanged
     public ObservableCollection<FaceReviewItemViewModel> Items { get; } = [];
     public ObservableCollection<FaceReviewOverlayItem> Overlays { get; } = [];
 
+    /// <summary>Known names that fit what is typed in the name box.</summary>
+    public ObservableCollection<string> NameSuggestions { get; } = [];
+
+    public bool HasNameSuggestions => NameSuggestions.Count > 0;
+
+    internal TimedUndo StatusUndo => _statusUndo;
+
+    /// <summary>The last Undo started from the status bar, for tests to wait on.</summary>
+    internal Task LastUndo { get; private set; } = Task.CompletedTask;
+
     public FaceReviewItemViewModel? SelectedItem
     {
         get => _selectedItem;
@@ -91,6 +115,7 @@ public partial class FaceReviewWindow : Window, INotifyPropertyChanged
             _selectedItem = value;
             Raise(nameof(SelectedItem));
             RenderSelection();
+            RefreshNameSuggestions();
         }
     }
 
@@ -173,7 +198,9 @@ public partial class FaceReviewWindow : Window, INotifyPropertyChanged
                 Items.Add(item);
             }
             CollectionViewSource.GetDefaultView(Items).Refresh();
+            RefreshSameNameFlags();
             FaceList.SelectedIndex = Items.Count > 0 ? 0 : -1;
+            RefreshNameSuggestions();
             StatusText = CloudFileState.WithNote(
                 analysis.Failures.Count == 0
                     ? Strings.Format("FaceReviewAnalyzedStatusFormat", Items.Count, paths.Count)
@@ -225,6 +252,132 @@ public partial class FaceReviewWindow : Window, INotifyPropertyChanged
         SelectedItem.Decision = FaceReviewDecision.Rejected;
     }
 
+    private void AcceptGroupButton_Click(object sender, RoutedEventArgs e) => AcceptGroup();
+
+    /// <summary>
+    /// Accepts every face in the selected face's cluster and gives each the name typed for it. A
+    /// face outside any cluster is a group of its own.
+    /// </summary>
+    internal void AcceptGroup()
+    {
+        if (SelectedItem is not { } selected) return;
+        var name = selected.Name.Trim();
+        var group = selected.Candidate.ClusterId is { } clusterId
+            ? Items.Where(item => item.Candidate.ClusterId == clusterId).ToList()
+            : [selected];
+        foreach (var item in group)
+        {
+            if (name.Length > 0)
+                item.Name = name;
+            item.Decision = FaceReviewDecision.Accepted;
+        }
+
+        StatusText = name.Length > 0
+            ? Strings.Format("FaceReviewGroupAcceptedNamedFormat", group.Count, selected.ClusterLabel, name)
+            : Strings.Format("FaceReviewGroupAcceptedFormat", group.Count, selected.ClusterLabel);
+    }
+
+    private void NameSuggestion_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedItem is null || (sender as FrameworkElement)?.DataContext is not string name) return;
+        SelectedItem.Name = name;
+        NameBox.Focus();
+        NameBox.CaretIndex = NameBox.Text.Length;
+    }
+
+    /// <summary>Reads the people the catalog knows, for the name box to offer.</summary>
+    internal async Task LoadCatalogPeopleAsync()
+    {
+        try
+        {
+            var people = await Task.Run(_loadCatalogPeople);
+            if (_closed) return;
+            _catalogPeople = people;
+            RefreshNameSuggestions();
+        }
+        catch (Exception ex)
+        {
+            // The suggestions are a convenience; the name box still takes any name.
+            _log.LogWarning(ex, "Could not read the people the catalog knows");
+        }
+    }
+
+    private async void RenameButton_Click(object sender, RoutedEventArgs e)
+        => await RenamePersonAsync(RenameFromBox.Text, RenameToBox.Text);
+
+    /// <summary>
+    /// Renames a person on every face this review named, in the folder's photos and the catalog's
+    /// photos of them, and offers Undo. A new name that is already someone's merges the two.
+    /// </summary>
+    internal async Task RenamePersonAsync(string oldName, string newName)
+    {
+        if (_isBusy) return;
+        var from = oldName?.Trim() ?? "";
+        var to = newName?.Trim() ?? "";
+        if (from.Length == 0 || to.Length == 0)
+        {
+            StatusText = Strings.Get("FaceReviewRenameNeedsNames");
+            return;
+        }
+
+        SetBusy(true);
+        StatusText = Strings.Format("FaceReviewRenamingFormat", from, to);
+        try
+        {
+            var photos = _folderPaths.Concat(Items.Select(item => item.Candidate.Key.SourcePath)).ToArray();
+            var rename = await Task.Run(() => FaceReviewService.RenamePerson(
+                photos.Concat(_findPhotosOfPerson(from)),
+                from,
+                to));
+            if (_closed) return;
+
+            // The open review follows, or merging it afterwards would write the old name back.
+            var renamedItems = Items
+                .Where(item => string.Equals(item.Name.Trim(), from, StringComparison.OrdinalIgnoreCase))
+                .Select(item => (Item: item, Name: item.Name))
+                .ToList();
+            foreach (var (item, _) in renamedItems)
+                item.Name = to;
+
+            if (rename.RenamedFaces == 0 && renamedItems.Count == 0)
+            {
+                StatusText = Strings.Format("FaceReviewRenameNoneFormat", from);
+                return;
+            }
+
+            StatusText = rename.FailedSidecars == 0
+                ? Strings.Format("FaceReviewRenamedFormat", from, to, rename.RenamedFaces, rename.Sidecars.Count, renamedItems.Count)
+                : Strings.Format("FaceReviewRenamedWithFailuresFormat", from, to, rename.RenamedFaces, rename.FailedSidecars);
+            _statusUndo.Offer(() => LastUndo = UndoRenameAsync(rename, renamedItems));
+        }
+        catch (Exception ex)
+        {
+            if (!_closed)
+                StatusText = Strings.Format("FaceReviewRenameFailedFormat", ex.Message);
+        }
+        finally
+        {
+            if (!_closed) SetBusy(false);
+        }
+    }
+
+    private async Task UndoRenameAsync(
+        FaceRenameResult rename,
+        IReadOnlyList<(FaceReviewItemViewModel Item, string Name)> renamedItems)
+    {
+        var (restored, skipped) = await Task.Run(() => FaceReviewService.UndoRename(rename));
+        if (_closed) return;
+        foreach (var (item, name) in renamedItems)
+        {
+            if (string.Equals(item.Name, rename.NewName, StringComparison.Ordinal))
+                item.Name = name;
+        }
+
+        StatusText = skipped == 0
+            ? Strings.Format("FaceReviewRenameUndoneFormat", rename.OldName)
+            : Strings.Format("FaceReviewRenameUndonePartialFormat", restored, skipped);
+    }
+
     private async void MergeButton_Click(object sender, RoutedEventArgs e)
     {
         if (_isBusy) return;
@@ -259,6 +412,36 @@ public partial class FaceReviewWindow : Window, INotifyPropertyChanged
     {
         RefreshGate();
         RenderOverlays();
+        RefreshSameNameFlags();
+        RefreshNameSuggestions();
+    }
+
+    private void RefreshSameNameFlags()
+    {
+        var flagged = FaceReviewService.SameNameInOnePhoto(Items.Select(item => item.ToReview()));
+        foreach (var item in Items)
+            item.SameNameInPhoto = flagged.Contains(item.Candidate.Key);
+    }
+
+    private void RefreshNameSuggestions()
+    {
+        var selected = SelectedItem;
+        IReadOnlyList<string> matches = [];
+        if (selected is not null)
+        {
+            var names = FaceReviewService.SuggestedNames(
+                Items.Where(item => !ReferenceEquals(item, selected) && item.Decision == FaceReviewDecision.Accepted)
+                    .Select(item => (string?)item.Name)
+                    .Concat(Items.Select(item => item.Candidate.KnownName)),
+                _catalogPeople);
+            matches = FaceReviewService.MatchNames(names, selected.Name, MaximumNameSuggestions);
+        }
+
+        if (NameSuggestions.SequenceEqual(matches, StringComparer.Ordinal)) return;
+        NameSuggestions.Clear();
+        foreach (var name in matches)
+            NameSuggestions.Add(name);
+        Raise(nameof(HasNameSuggestions));
     }
 
     private void RefreshGate()
@@ -283,6 +466,7 @@ public partial class FaceReviewWindow : Window, INotifyPropertyChanged
         AnalyzeFolderButton.IsEnabled = !busy && _folderPaths.Count > 0;
         CancelButton.IsEnabled = busy && _analysisCts is not null;
         FaceList.IsEnabled = !busy;
+        RenameButton.IsEnabled = !busy;
         RefreshGate();
     }
 
@@ -373,6 +557,7 @@ public sealed class FaceReviewItemViewModel : ObservableObject
     private FaceReviewDecision _decision;
     private string _name = string.Empty;
     private BitmapSource? _thumbnail;
+    private bool _sameNameInPhoto;
 
     public FaceReviewItemViewModel(FaceReviewCandidate candidate)
     {
@@ -427,6 +612,13 @@ public sealed class FaceReviewItemViewModel : ObservableObject
         set => Set(ref _thumbnail, value);
     }
 
+    /// <summary>Another face in the same photo has this name too.</summary>
+    public bool SameNameInPhoto
+    {
+        get => _sameNameInPhoto;
+        set => Set(ref _sameNameInPhoto, value);
+    }
+
     public string DecisionText => Decision switch
     {
         FaceReviewDecision.Accepted => Strings.Get("FaceReviewAccepted"),
@@ -438,7 +630,9 @@ public sealed class FaceReviewItemViewModel : ObservableObject
 
     public FaceReviewEntry ToReview() => new(Candidate.Key, Decision, Name);
 
-    public override string ToString() => $"{DisplayName}, {DecisionText}";
+    public override string ToString() => SameNameInPhoto
+        ? $"{DisplayName}, {DecisionText}, {Strings.Get("FaceReviewSameNameInPhoto")}"
+        : $"{DisplayName}, {DecisionText}";
 }
 
 public sealed record FaceReviewOverlayItem(

@@ -152,8 +152,109 @@ public sealed class FaceReviewWindowContractTests
         });
     }
 
-    private static FaceReviewCandidate Candidate(string path, int index, double x)
-        => new(new FaceReviewKey(path, index), new FaceDetection(x, 20, 60, 60, 0.9, []), FaceEmbeddingQuality.Accepted, null, 1);
+    [Fact]
+    public void AcceptGroup_AcceptsAndNamesTheWholeCluster_FlagsAReusedNameAndOffersCatalogNames()
+    {
+        using var temp = TestDirectory.Create();
+        var photo = Path.Combine(temp.Path, "photo.png");
+        var other = Path.Combine(temp.Path, "other.png");
+        WritePng(photo, 200, 100);
+        WritePng(other, 200, 100);
+
+        WindowThread.Run(async () =>
+        {
+            var window = new Images.FaceReviewWindow(
+                currentPath: null,
+                folderPaths: [],
+                analyze: (_, _) => new FaceReviewAnalysis(
+                    [Candidate(photo, 0, 10), Candidate(photo, 1, 110), Candidate(other, 0, 10, cluster: 2)],
+                    []),
+                merge: null,
+                catalogPeople: () => ["person:jane-doe"],
+                photosOfPerson: _ => []);
+            try
+            {
+                await window.AnalyzeAsync([photo, other]);
+                await window.LoadCatalogPeopleAsync();
+                var first = window.Items[0];
+                Assert.Same(first, window.SelectedItem);
+
+                first.Name = "ja";
+                Assert.Equal(["Jane Doe"], window.NameSuggestions);
+                Assert.True(window.HasNameSuggestions);
+
+                first.Name = "Jane Doe";
+                window.AcceptGroup();
+
+                Assert.All(window.Items.Take(2), item =>
+                    Assert.Equal((FaceReviewDecision.Accepted, "Jane Doe"), (item.Decision, item.Name)));
+                Assert.Equal((FaceReviewDecision.Pending, ""), (window.Items[2].Decision, window.Items[2].Name));
+
+                // Both faces of the cluster are in one photo, so the one name on both is flagged.
+                Assert.Equal([true, true, false], window.Items.Select(item => item.SameNameInPhoto));
+                WindowThread.Arrange(window);
+                var list = (ListBox)window.FindName("FaceList");
+                var flag = Images.Localization.Strings.Get("FaceReviewSameNameInPhoto");
+                bool Flagged(int index) => WindowThread.Descendants<TextBlock>(
+                        (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(index))
+                    .Any(text => text.Text == flag && text.Visibility == Visibility.Visible);
+                Assert.True(Flagged(0));
+                Assert.False(Flagged(2));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void RenamePerson_RenamesSavedAndOpenFaces_AndTheStatusBarUndoPutsThemBack()
+    {
+        using var temp = TestDirectory.Create();
+        var photo = Path.Combine(temp.Path, "photo.png");
+        WritePng(photo, 200, 100);
+        Assert.True(FaceReviewService.MergeReviewedRegions(
+            [Candidate(photo, 0, 10)],
+            [new FaceReviewEntry(new FaceReviewKey(photo, 0), FaceReviewDecision.Accepted, "Bob")]).Success);
+        var before = File.ReadAllBytes(photo + ".xmp");
+        XNamespace mwgRs = "http://www.metadataworkinggroup.com/schemas/regions/";
+
+        WindowThread.Run(async () =>
+        {
+            var window = new Images.FaceReviewWindow(
+                currentPath: null,
+                folderPaths: [photo],
+                analyze: (_, _) => new FaceReviewAnalysis([Candidate(photo, 0, 10)], []),
+                merge: null,
+                catalogPeople: () => [],
+                photosOfPerson: _ => []);
+            try
+            {
+                await window.AnalyzeAsync([photo]);
+                window.Items[0].Name = "Bob";
+
+                await window.RenamePersonAsync("Bob", "Robert");
+
+                Assert.Equal("Robert", window.Items[0].Name);
+                Assert.Equal("Robert", Assert.Single(XDocument.Load(photo + ".xmp").Descendants(mwgRs + "Name")).Value);
+                Assert.True(window.StatusUndo.IsAvailable);
+
+                window.StatusUndo.Undo();
+                await window.LastUndo;
+
+                Assert.Equal(before, File.ReadAllBytes(photo + ".xmp"));
+                Assert.Equal("Bob", window.Items[0].Name);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    private static FaceReviewCandidate Candidate(string path, int index, double x, int cluster = 1)
+        => new(new FaceReviewKey(path, index), new FaceDetection(x, 20, 60, 60, 0.9, []), FaceEmbeddingQuality.Accepted, null, cluster);
 
     private static Border DecisionBar(Images.FaceReviewWindow window, int index)
     {

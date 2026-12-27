@@ -1308,6 +1308,53 @@ public sealed class CatalogService
         return folders;
     }
 
+    /// <summary>The people named in the library, as the <c>person:</c> tags a people search matches.</summary>
+    public IReadOnlyList<string> GetPersonTags()
+        => ReadStrings(
+            "SELECT DISTINCT tag FROM catalog_tags WHERE tag LIKE 'person:%' ORDER BY tag;",
+            tag: null,
+            "Could not read the people named in the catalog");
+
+    /// <summary>The photos carrying exactly this tag.</summary>
+    public IReadOnlyList<string> GetPathsWithTag(string tag)
+        => string.IsNullOrWhiteSpace(tag)
+            ? []
+            : ReadStrings(
+                """
+                SELECT a.source_path
+                FROM catalog_assets AS a
+                JOIN catalog_tags AS t ON t.asset_id = a.id
+                WHERE t.tag = $tag COLLATE NOCASE
+                ORDER BY a.source_path;
+                """,
+                tag.Trim(),
+                "Could not read the photos with a catalog tag");
+
+    private IReadOnlyList<string> ReadStrings(string sql, string? tag, string failure)
+    {
+        var values = new List<string>();
+        if (!_isAvailable)
+            return values;
+
+        try
+        {
+            using var conn = Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = sql;
+            if (tag is not null)
+                cmd.Parameters.AddWithValue("$tag", tag);
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+                values.Add(reader.GetString(0));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or InvalidOperationException or NotSupportedException or SqliteException)
+        {
+            Log.LogWarning(ex, "{Failure}", failure);
+        }
+
+        return values;
+    }
+
     public CatalogAssetPage QueryByFolder(string folder, int limit = 500)
     {
         if (!_isAvailable || string.IsNullOrWhiteSpace(folder) || limit <= 0)

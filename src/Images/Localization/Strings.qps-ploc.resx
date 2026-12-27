@@ -11859,4 +11859,22 @@ Details written to:
   <data name="FaceReviewRejected" xml:space="preserve"><value>[!!!! Rejected, left out of XMP !!!!]</value></data>
   <data name="FaceReviewPending" xml:space="preserve"><value>[!!!! Pending review !!!!]</value></data>
   <data name="FaceReviewNoCullingHints" xml:space="preserve"><value>[!!!! No blur or closed-eye hint !!!!]</value></data>
+  <data name="FaceReviewSameNameInPhoto" xml:space="preserve"><value>[!!!!!!!!!! Same name as another face in this photo !!!!!!!!!!]</value></data>
+  <data name="FaceReviewKnownNames" xml:space="preserve"><value>[!!! Known names !!!]</value></data>
+  <data name="FaceReviewAcceptGroup" xml:space="preserve"><value>[!!!!!!!!!! Accept the whole group with this name !!!!!!!!!!]</value></data>
+  <data name="FaceReviewGroupAcceptedFormat" xml:space="preserve"><value>[!!!!!!! Accepted {0} face(s) in {1}. !!!!!!!]</value></data>
+  <data name="FaceReviewGroupAcceptedNamedFormat" xml:space="preserve"><value>[!!!!!!!!! Accepted {0} face(s) in {1} as {2}. !!!!!!!!!]</value></data>
+  <data name="FaceReviewRenameHeading" xml:space="preserve"><value>[!!!! Rename a person !!!!]</value></data>
+  <data name="FaceReviewRenameFrom" xml:space="preserve"><value>[!!! Current name !!!]</value></data>
+  <data name="FaceReviewRenameTo" xml:space="preserve"><value>[!! New name !!]</value></data>
+  <data name="FaceReviewRenameHint" xml:space="preserve"><value>[!!!!!!!!!!!! Changes the name on every face this review named, in this folder and in the library. Use a name that already exists to merge two people into one. !!!!!!!!!!!!]</value></data>
+  <data name="FaceReviewRenameEverywhere" xml:space="preserve"><value>[!!!!! Rename everywhere !!!!!]</value></data>
+  <data name="FaceReviewRenameNeedsNames" xml:space="preserve"><value>[!!!!!!!!!!!! Type the current name and the new name first. !!!!!!!!!!!!]</value></data>
+  <data name="FaceReviewRenamingFormat" xml:space="preserve"><value>[!!!!!! Renaming {0} to {1}... !!!!!!]</value></data>
+  <data name="FaceReviewRenamedFormat" xml:space="preserve"><value>[!!!!!!!!!!!! Renamed {0} to {1}: {2} saved face(s) in {3} sidecar(s) and {4} in this review. !!!!!!!!!!!!]</value></data>
+  <data name="FaceReviewRenamedWithFailuresFormat" xml:space="preserve"><value>[!!!!!!!!!!!! Renamed {0} to {1} on {2} saved face(s); {3} sidecar(s) could not be changed. !!!!!!!!!!!!]</value></data>
+  <data name="FaceReviewRenameNoneFormat" xml:space="preserve"><value>[!!!!!!!!!!!! No reviewed face is named {0} in these photos or the library. !!!!!!!!!!!!]</value></data>
+  <data name="FaceReviewRenameFailedFormat" xml:space="preserve"><value>[!!!!!! Could not rename: {0} !!!!!!]</value></data>
+  <data name="FaceReviewRenameUndoneFormat" xml:space="preserve"><value>[!!!!!!!!!!!! Rename undone. Those faces are named {0} again. !!!!!!!!!!!!]</value></data>
+  <data name="FaceReviewRenameUndonePartialFormat" xml:space="preserve"><value>[!!!!!!!!!!!! Rename undone in {0} sidecar(s); {1} changed since and were left as they are. !!!!!!!!!!!!]</value></data>
 </root>

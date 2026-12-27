@@ -146,6 +146,112 @@ public sealed class FaceReviewServiceTests
         Assert.False(File.Exists(imagePath + ".xmp"));
     }
 
+    [Fact]
+    public void RenamePerson_RenamesReviewedFacesAcrossSidecars_AsOneUndoableChange()
+    {
+        using var temp = TestDirectory.Create();
+        var first = WriteImage(temp.Path, "first.jpg", 200, 100);
+        var second = WriteImage(temp.Path, "second.jpg", 200, 100);
+        var untouched = WriteImage(temp.Path, "third.jpg", 200, 100);
+        Assert.True(FaceReviewService.MergeReviewedRegions(
+            [Candidate(first, 0), Candidate(first, 1, x: 100), Candidate(second, 0), Candidate(untouched, 0)],
+            [
+                Review(first, 0, FaceReviewDecision.Accepted, "Bob"),
+                Review(first, 1, FaceReviewDecision.Accepted, "Ann"),
+                Review(second, 0, FaceReviewDecision.Accepted, "bob"),
+                Review(untouched, 0, FaceReviewDecision.Accepted, "Ann"),
+            ]).Success);
+        // A name another program wrote stays as it was.
+        var secondSidecar = XDocument.Load(second + ".xmp");
+        secondSidecar.Descendants(Rdf + "Bag").Single().Add(
+            new XElement(Rdf + "li", new XElement(MwgRs + "Name", "Bob"), new XElement(MwgRs + "Type", "Face")));
+        secondSidecar.Save(second + ".xmp");
+        var before = new[] { first, second, untouched }.ToDictionary(path => path, path => File.ReadAllBytes(path + ".xmp"));
+
+        var rename = FaceReviewService.RenamePerson([first, second, untouched, first], " Bob ", "Robert");
+
+        Assert.Equal((2, 2, 0), (rename.RenamedFaces, rename.Sidecars.Count, rename.FailedSidecars));
+        Assert.Equal(["Ann", "Robert"], ReviewedNames(first));
+        Assert.Equal(["Robert"], ReviewedNames(second));
+        Assert.Contains(XDocument.Load(second + ".xmp").Descendants(MwgRs + "Name"), name => name.Value == "Bob");
+        Assert.Equal(before[untouched], File.ReadAllBytes(untouched + ".xmp"));
+
+        Assert.Equal((2, 0), FaceReviewService.UndoRename(rename));
+        Assert.Equal(before[first], File.ReadAllBytes(first + ".xmp"));
+        Assert.Equal(before[second], File.ReadAllBytes(second + ".xmp"));
+    }
+
+    [Fact]
+    public void UndoRename_LeavesASidecarThatChangedSinceAlone()
+    {
+        using var temp = TestDirectory.Create();
+        var photo = WriteImage(temp.Path, "photo.jpg", 200, 100);
+        Assert.True(FaceReviewService.MergeReviewedRegions(
+            [Candidate(photo, 0)],
+            [Review(photo, 0, FaceReviewDecision.Accepted, "Bob")]).Success);
+        var rename = FaceReviewService.RenamePerson([photo], "Bob", "Robert");
+        Assert.True(FaceReviewService.MergeReviewedRegions(
+            [Candidate(photo, 0)],
+            [Review(photo, 0, FaceReviewDecision.Accepted, "Rob")]).Success);
+
+        Assert.Equal((0, 1), FaceReviewService.UndoRename(rename));
+        Assert.Equal(["Rob"], ReviewedNames(photo));
+    }
+
+    [Fact]
+    public void SuggestedNames_OffersNamesOnFileAndTheCatalogsPeople_OncePerPerson()
+    {
+        var names = FaceReviewService.SuggestedNames(
+            ["Jane Doe", null, " ", "Bob"],
+            ["person:jane-doe", "person:ada-lovelace", "place:paris"]);
+
+        Assert.Equal(["Ada Lovelace", "Bob", "Jane Doe"], names);
+        Assert.Equal(["Jane Doe"], FaceReviewService.MatchNames(names, "ja", 6));
+        Assert.Equal(["Ada Lovelace", "Jane Doe"], FaceReviewService.MatchNames(names, "a", 6));
+        Assert.Empty(FaceReviewService.MatchNames(names, "bob", 6));
+    }
+
+    [Fact]
+    public void TheCatalogsPeople_AreTheNamesItsSearchFinds_WithTheirPhotos()
+    {
+        using var temp = TestDirectory.Create();
+        var folder = Directory.CreateDirectory(Path.Combine(temp.Path, "photos")).FullName;
+        var photo = WriteImage(folder, "photo.jpg", 200, 100);
+        WriteImage(folder, "other.jpg", 200, 100);
+        Assert.True(FaceReviewService.MergeReviewedRegions(
+            [Candidate(photo, 0)],
+            [Review(photo, 0, FaceReviewDecision.Accepted, "Jane Doe")]).Success);
+        var catalog = new CatalogService(Path.Combine(temp.Path, "catalog.db"));
+        catalog.Rebuild([folder]);
+
+        Assert.Equal(["person:jane-doe"], catalog.GetPersonTags());
+        Assert.Equal([photo], catalog.GetPathsWithTag("person:jane-doe"));
+        Assert.Equal(["Jane Doe"], FaceReviewService.SuggestedNames([], catalog.GetPersonTags()));
+    }
+
+    [Fact]
+    public void SameNameInOnePhoto_FlagsTwoFacesNamedAlikeInOnePhotoOnly()
+    {
+        var flagged = FaceReviewService.SameNameInOnePhoto(
+        [
+            Review("a.jpg", 0, FaceReviewDecision.Accepted, "Ada"),
+            Review("A.JPG", 1, FaceReviewDecision.Pending, " ada "),
+            Review("a.jpg", 2, FaceReviewDecision.Rejected, "Ada"),
+            Review("b.jpg", 0, FaceReviewDecision.Accepted, "Ada"),
+        ]);
+
+        Assert.Equal(2, flagged.Count);
+        Assert.Contains(new FaceReviewKey("a.jpg", 0), flagged);
+        Assert.Contains(new FaceReviewKey("a.jpg", 1), flagged);
+    }
+
+    private static string[] ReviewedNames(string imagePath)
+        => XDocument.Load(imagePath + ".xmp").Descendants(Rdf + "li")
+            .Where(region => region.Attribute(Imv + "FaceReviewSource")?.Value == "Images")
+            .Select(region => region.Element(MwgRs + "Name")!.Value)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
     private static FaceReviewCandidate Candidate(string path, int faceIndex, double x = 10) => new(
         new FaceReviewKey(path, faceIndex),
         new FaceDetection(x, 10, 50, 40, 0.9, []),
