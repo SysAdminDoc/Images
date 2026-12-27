@@ -24,6 +24,7 @@ public enum PortableDataState
 public static class AppStorage
 {
     internal const string PortableMarkerName = "portable.txt";
+    internal const string PortableDataFolderName = "Data";
 
     private static readonly Lazy<PortableDataStatus> Portable = new(() => ResolvePortable(
         AppContext.BaseDirectory,
@@ -53,7 +54,7 @@ public static class AppStorage
         if (string.IsNullOrWhiteSpace(exeDirectory) || !File.Exists(Path.Combine(exeDirectory, PortableMarkerName)))
             return new PortableDataStatus(PortableDataState.Off, null);
 
-        var root = Path.Combine(exeDirectory, "Data");
+        var root = Path.Combine(exeDirectory, PortableDataFolderName);
         if (!Directory.Exists(root) && !string.IsNullOrWhiteSpace(localAppData) && Directory.Exists(Path.Combine(localAppData, "Images")))
             return new PortableDataStatus(PortableDataState.KeptExistingData, null);
 

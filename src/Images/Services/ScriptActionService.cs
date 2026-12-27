@@ -39,7 +39,7 @@ public sealed class ScriptRunResult(MagickImage? pixels, string? newName, IReadO
 /// changes after that turns itself off. Scripts compile and run in Images.ScriptHost.exe, started
 /// once per batch in a job object with a memory limit, and each picture has a time limit. The host
 /// runs in the offline AppContainer (<see cref="OfflineSandbox"/>): no network, and of the user's
-/// files only its own folder and the run folder.
+/// files only its own folder and the run folder, never the Data folder a portable copy keeps there.
 /// </summary>
 public sealed partial class ScriptActionService
 {
@@ -678,7 +678,9 @@ internal sealed class ScriptHostConnection : IDisposable
         JobProcess? child = null;
         try
         {
-            OfflineSandbox.Allow(Path.GetDirectoryName(hostPath)!, FileSystemRights.ReadAndExecute);
+            // A portable copy keeps its settings, library and catalog in a Data folder beside the
+            // host, so that one stays closed. The run folder inside it is opened on its own below.
+            OfflineSandbox.AllowExcept(Path.GetDirectoryName(hostPath)!, AppStorage.PortableDataFolderName, FileSystemRights.ReadAndExecute);
             OfflineSandbox.Allow(Path.GetDirectoryName(Path.GetFullPath(workFolder))!, FileSystemRights.Modify);
             job = ChildProcessJob.Create(memoryLimitBytes, offline: true);
             child = job.Start(start);

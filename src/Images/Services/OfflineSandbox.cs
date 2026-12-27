@@ -55,6 +55,56 @@ internal static class OfflineSandbox
         }
     }
 
+    /// <summary>
+    /// <see cref="Allow"/> for <paramref name="directory"/> with one subfolder, <paramref name="keepOut"/>,
+    /// left out. The container's access check takes no notice of a deny entry for it, so a subfolder
+    /// stays closed only if nothing above it is opened with inheritance: the folder itself and the
+    /// files directly in it are opened, then each other subfolder on its own. An entry an older
+    /// Images set on the whole folder is taken back first, and with it what the subfolder inherited.
+    /// </summary>
+    public static void AllowExcept(string directory, string keepOut, FileSystemRights rights)
+    {
+        var info = new DirectoryInfo(directory);
+        lock (AclLock)
+        {
+            var security = info.GetAccessControl(AccessControlSections.Access);
+            var own = security.GetAccessRules(includeExplicit: true, includeInherited: false, typeof(SecurityIdentifier))
+                .Cast<FileSystemAccessRule>()
+                .Where(rule => rule.IdentityReference.Equals(ContainerSid))
+                .ToList();
+            var filesOnly = own.Any(rule => rule.AccessControlType == AccessControlType.Allow &&
+                                            (rule.FileSystemRights & rights) == rights &&
+                                            rule.InheritanceFlags == InheritanceFlags.ObjectInherit &&
+                                            rule.PropagationFlags == PropagationFlags.NoPropagateInherit);
+            var whole = own.Any(rule => (rule.InheritanceFlags & InheritanceFlags.ContainerInherit) != 0);
+
+            // A folder already open through an entry Images didn't set (Program Files) is left as it is.
+            if ((!filesOnly || whole) && !(own.Count == 0 && Allows(security, rights)))
+            {
+                security.PurgeAccessRules(ContainerSid);
+                security.AddAccessRule(new FileSystemAccessRule(
+                    ContainerSid,
+                    rights,
+                    InheritanceFlags.ObjectInherit,
+                    PropagationFlags.NoPropagateInherit,
+                    AccessControlType.Allow));
+                try
+                {
+                    info.SetAccessControl(security);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                }
+            }
+        }
+
+        foreach (var folder in info.EnumerateDirectories())
+        {
+            if (!folder.Name.Equals(keepOut, StringComparison.OrdinalIgnoreCase))
+                Allow(folder.FullName, rights);
+        }
+    }
+
     /// <summary>Takes back every entry for the container set on <paramref name="directory"/> itself.</summary>
     public static void Revoke(string directory)
     {

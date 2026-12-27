@@ -232,6 +232,42 @@ public sealed class ScriptActionServiceTests
     }
 
     [Fact]
+    public void InAPortableCopy_AScriptCannotReadTheDataFolder_AndStillRuns()
+    {
+        using var lab = ScriptLab.Create();
+        var app = lab.PortableCopy();
+        var settingsFile = Path.Combine(app, "Data", "Images", "settings.db");
+        Directory.CreateDirectory(Path.GetDirectoryName(settingsFile)!);
+        File.WriteAllText(settingsFile, "private");
+        var photo = lab.WritePicture("photo.png", 4, 4);
+        lab.AddScript(
+            "snoop.csx",
+            $$"""
+            try
+            {
+                Image.Log("read " + File.ReadAllText(@"{{settingsFile}}"));
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Image.Log("denied");
+            }
+            """,
+            enable: true);
+        var service = new ScriptActionService(
+            lab.Settings,
+            lab.Scripts,
+            Path.Combine(app, ScriptActionService.HostFileName),
+            Path.Combine(app, "Data", "Images", "script-runs"));
+
+        var item = Assert.Single(lab.Macro(service).Run(lab.Plan("snoop.csx"), [photo], lab.Options).Items);
+
+        Assert.True(item.Success, item.Error);
+        Assert.Contains(item.Messages, message => message.EndsWith("denied", StringComparison.Ordinal));
+        Assert.DoesNotContain(item.Messages, message => message.Contains("private", StringComparison.Ordinal));
+        Assert.Equal("private", File.ReadAllText(settingsFile));
+    }
+
+    [Fact]
     public void AnExceptionInTheScript_FailsThatPictureWithItsLine_AndTheSameHostServesTheNext()
     {
         using var lab = ScriptLab.Create();
@@ -406,6 +442,22 @@ public sealed class ScriptActionServiceTests
             var path = Path.Combine(Pictures, name);
             image.Write(path, MagickFormat.Jpeg);
             return path;
+        }
+
+        /// <summary>The script host copied into a folder of its own with a portable.txt beside it, as the portable ZIP has it.</summary>
+        public string PortableCopy()
+        {
+            var source = Path.GetDirectoryName(HostPath())!;
+            var app = Path.Combine(Root, "app");
+            foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+            {
+                var target = Path.Combine(app, Path.GetRelativePath(source, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(file, target);
+            }
+
+            File.WriteAllText(Path.Combine(app, AppStorage.PortableMarkerName), "");
+            return app;
         }
 
         public void Dispose() => _temp.Dispose();
