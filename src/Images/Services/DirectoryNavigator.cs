@@ -812,6 +812,7 @@ public sealed class DirectoryNavigator : IDisposable
 
             var siblings = Directory
                 .EnumerateDirectories(parent, "*", SearchOption.TopDirectoryOnly)
+                .Where(d => string.Equals(d, _folder, StringComparison.OrdinalIgnoreCase) || !FolderWalker.IsSystemFolder(Path.GetFileName(d)))
                 .OrderBy(d => d, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 

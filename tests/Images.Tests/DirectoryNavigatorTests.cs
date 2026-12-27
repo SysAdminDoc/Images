@@ -446,6 +446,29 @@ public sealed class DirectoryNavigatorTests
         Assert.Equal(folderA.FullName, nav.Folder);
     }
 
+    // V140-264: a NAS share keeps "#recycle" and "@eaDir" beside the photo folders, and both
+    // sort before letters, so wrapping to the next folder would land in a pile of copies.
+    [Fact]
+    public void SiblingFolderAutoSwitch_SkipsNasSystemFolders()
+    {
+        using var parent = TestDirectory.Create();
+        var folderA = Directory.CreateDirectory(Path.Combine(parent.Path, "A"));
+        var folderB = Directory.CreateDirectory(Path.Combine(parent.Path, "B"));
+        File.WriteAllBytes(Path.Combine(folderA.FullName, "a1.jpg"), [0xFF, 0xD8]);
+        File.WriteAllBytes(Path.Combine(folderB.FullName, "b1.jpg"), [0xFF, 0xD8]);
+        foreach (var name in new[] { "#recycle", "#snapshot", "@eaDir", "@Recycle", "@Recently-Snapshot", "@__thumb" })
+            File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(Path.Combine(parent.Path, name)).FullName, "copy.jpg"), [0xFF, 0xD8]);
+
+        using var nav = new DirectoryNavigator();
+        nav.SiblingFolderAutoSwitch = true;
+        nav.Open(Path.Combine(folderB.FullName, "b1.jpg"));
+        nav.MoveNext();
+        Assert.Equal(folderA.FullName, nav.Folder);
+
+        nav.MovePrevious();
+        Assert.Equal(folderB.FullName, nav.Folder);
+    }
+
     [Fact]
     public void SiblingFolderAutoSwitch_Disabled_WrapsNormally()
     {

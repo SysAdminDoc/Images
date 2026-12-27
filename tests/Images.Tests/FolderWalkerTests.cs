@@ -50,6 +50,35 @@ public sealed class FolderWalkerTests
         Assert.Equal(["a.jpg"], found);
     }
 
+    // V140-264: Synology and QNAP shares keep thumbnails, recycle bins and snapshots in folders
+    // full of copies of the photos beside them. The catalog and every scan walk through here.
+    [Fact]
+    public void Walk_SkipsSynologyAndQnapSystemFolders_InAnyCase()
+    {
+        using var temp = TestDirectory.Create();
+        var share = Directory.CreateDirectory(Path.Combine(temp.Path, "share")).FullName;
+        File.WriteAllText(Path.Combine(share, "a.jpg"), "a");
+        string[] systemFolders = ["@eaDir", "#recycle", "#snapshot", "@Recycle", "@Recently-Snapshot", "@__thumb"];
+        foreach (var name in systemFolders)
+        {
+            foreach (var (year, spelling) in new[] { ("2024", name), ("2023", name.ToUpperInvariant()) })
+            {
+                var inner = Directory.CreateDirectory(Path.Combine(share, year, spelling, "a.jpg")).FullName;
+                File.WriteAllText(Path.Combine(inner, "SYNOPHOTO_THUMB_XL.jpg"), "copy");
+                File.WriteAllText(Path.Combine(share, year, spelling, "copy.jpg"), "copy");
+            }
+        }
+        File.WriteAllText(Path.Combine(share, "2024", "b.jpg"), "b");
+        File.WriteAllText(Path.Combine(share, "2023", "c.jpg"), "c");
+
+        var found = FolderWalker.EnumerateFiles(share)
+            .Select(path => Path.GetRelativePath(share, path))
+            .OrderBy(path => path, StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(["2023\\c.jpg", "2024\\b.jpg", "a.jpg"], found);
+    }
+
     private static void CreateJunction(string link, string target)
     {
         using var mklink = Process.Start(new ProcessStartInfo("cmd.exe")

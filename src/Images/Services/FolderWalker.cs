@@ -70,8 +70,21 @@ public static class FolderWalker
         => Path.GetFileName(file.AsSpan()).StartsWith("._", StringComparison.Ordinal);
 
     // The Recycle Bin keeps deleted photos under $R names beside small $I records, and Windows
-    // keeps restore points in System Volume Information. Neither is part of anyone's library.
-    private static bool IsSystemFolder(string name)
-        => name.Equals("$RECYCLE.BIN", StringComparison.OrdinalIgnoreCase)
-            || name.Equals("System Volume Information", StringComparison.OrdinalIgnoreCase);
+    // keeps restore points in System Volume Information. Synology and QNAP shares keep their
+    // thumbnails (@eaDir, @__thumb), recycle bins (#recycle, @Recycle) and snapshots (#snapshot,
+    // @Recently-Snapshot) beside the photos, full of copies. None of them is part of anyone's library.
+    private static readonly HashSet<string> SystemFolders = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "$RECYCLE.BIN",
+        "System Volume Information",
+        "@eaDir",
+        "#recycle",
+        "#snapshot",
+        "@Recycle",
+        "@Recently-Snapshot",
+        "@__thumb",
+    };
+
+    /// <summary>True for a folder Windows or a NAS keeps for itself, which no walk goes into.</summary>
+    internal static bool IsSystemFolder(string name) => SystemFolders.Contains(name);
 }
