@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Canon CR3 photos now open with their full-size built-in preview instead of a smaller one. (V140-295)
 - Logs no longer record the map location you searched near. (V140-289)
 - Scripts in the portable version can no longer read your settings, library or catalog. (V140-274)
 - The protected decoder now refuses to work if it can't drop its permissions, and Images refuses a decoder from a different build. A decoder that sends back garbage is shut down instead of being used again. (V140-272)
