@@ -175,6 +175,71 @@ public sealed class PeopleRegionsTests
         Assert.Null(PeopleRegions.NameFor(new PeopleOnFile([.. microsoft, .. mwg], Orientation.RightTop, 300, 400), new FaceDetection(130, 180, 40, 40, 0.99, [])));
     }
 
+    // V140-302: Lumia phones save the whole frame as a region named "LumiaOriginalROI". A name
+    // doesn't make it a face, in either format, while a named region on a face still is one.
+    [Fact]
+    public void ANamedRegionCoveringThePicture_IsNotAFace_AndANamedRegionOnAFaceStillIs()
+    {
+        var xmp = MixedXmp(("LumiaOriginalROI", "0, 0, 1, 1"),
+            ("LumiaOriginalROI", WholeFrameArea),
+            ("Jane Doe", "stArea:x=\"0.3\" stArea:y=\"0.2\" stArea:w=\"0.1\" stArea:h=\"0.1\""));
+
+        var regions = PeopleRegions.Read(System.Xml.Linq.XDocument.Parse(xmp));
+
+        Assert.Equal("Jane Doe", Assert.Single(regions).Name);
+        var people = new PeopleOnFile(regions, Orientation.TopLeft, 300, 400);
+        Assert.Equal("Jane Doe", PeopleRegions.NameFor(people, new FaceDetection(70, 60, 40, 40, 0.99, [])));
+        Assert.Null(PeopleRegions.NameFor(people, new FaceDetection(200, 300, 40, 40, 0.99, [])));
+    }
+
+    [Fact]
+    public void ANamedRegionCoveringThePicture_DoesNotStopAMicrosoftRectangleTurning()
+    {
+        // The orientation 6 picture above, with Lumia's named whole-frame region beside Jane's
+        // rectangle. It isn't a named face, so the rectangle still takes the Microsoft turn.
+        var xmp = MixedXmp(("Jane Doe", "0.75, 0.25, 0.1, 0.1"), ("LumiaOriginalROI", WholeFrameArea));
+
+        var regions = PeopleRegions.Read(System.Xml.Linq.XDocument.Parse(xmp), Orientation.RightTop);
+
+        var people = new PeopleOnFile(regions, Orientation.RightTop, 300, 400);
+        Assert.Equal("Jane Doe", PeopleRegions.NameFor(people, new FaceDetection(70, 60, 40, 40, 0.99, [])));
+    }
+
+    private const string WholeFrameArea = "stArea:x=\"0.5\" stArea:y=\"0.5\" stArea:w=\"1\" stArea:h=\"1\"";
+
+    /// <summary>One packet with a Microsoft rectangle and untyped MWG regions (their stArea attributes).</summary>
+    private static string MixedXmp((string Name, string Rectangle) microsoft, params (string Name, string Area)[] mwg)
+    {
+        var items = string.Concat(mwg.Select(region =>
+            $"<rdf:li rdf:parseType=\"Resource\"><mwg-rs:Name>{region.Name}</mwg-rs:Name><mwg-rs:Area {region.Area} stArea:unit=\"normalized\"/></rdf:li>"));
+        return $"""
+            <x:xmpmeta xmlns:x="adobe:ns:meta/">
+              <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+                <rdf:Description rdf:about="" xmlns:MP="http://ns.microsoft.com/photo/1.2/"
+                    xmlns:MPRI="http://ns.microsoft.com/photo/1.2/t/RegionInfo#"
+                    xmlns:MPReg="http://ns.microsoft.com/photo/1.2/t/Region#"
+                    xmlns:mwg-rs="http://www.metadataworkinggroup.com/schemas/regions/"
+                    xmlns:stArea="http://ns.adobe.com/xmp/sType/Area#">
+                  <MP:RegionInfo rdf:parseType="Resource">
+                    <MPRI:Regions>
+                      <rdf:Bag>
+                        <rdf:li>
+                          <rdf:Description MPReg:Rectangle="{microsoft.Rectangle}" MPReg:PersonDisplayName="{microsoft.Name}"/>
+                        </rdf:li>
+                      </rdf:Bag>
+                    </MPRI:Regions>
+                  </MP:RegionInfo>
+                  <mwg-rs:Regions rdf:parseType="Resource">
+                    <mwg-rs:RegionList>
+                      <rdf:Bag>{items}</rdf:Bag>
+                    </mwg-rs:RegionList>
+                  </mwg-rs:Regions>
+                </rdf:Description>
+              </rdf:RDF>
+            </x:xmpmeta>
+            """;
+    }
+
     private static string MicrosoftXmp((string? Name, string Rectangle) region)
     {
         var name = region.Name is null ? "" : $" MPReg:PersonDisplayName=\"{region.Name}\"";

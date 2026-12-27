@@ -63,13 +63,15 @@ public static class PeopleRegions
                     continue;
 
                 var parts = Field(region, MpReg + "Rectangle")?.Split(',');
-                regions.Add(parts is { Length: 4 } &&
-                            TryNumber(parts[0], out var x) && TryNumber(parts[1], out var y) &&
-                            TryNumber(parts[2], out var w) && TryNumber(parts[3], out var h)
+                var person = parts is { Length: 4 } &&
+                             TryNumber(parts[0], out var x) && TryNumber(parts[1], out var y) &&
+                             TryNumber(parts[2], out var w) && TryNumber(parts[3], out var h)
                     ? turned
                         ? new PeopleRegion(name, 1 - x - w, 1 - y - h, w, h)
                         : new PeopleRegion(name, x, y, w, h)
-                    : new PeopleRegion(name, 0, 0, 0, 0));
+                    : new PeopleRegion(name, 0, 0, 0, 0);
+                if (!CoversWholePicture(person))
+                    regions.Add(person);
             }
         }
 
@@ -77,21 +79,8 @@ public static class PeopleRegions
         {
             foreach (var item in list.Elements().Elements(Rdf + "li"))
             {
-                if (NamedMwgFace(item) is not { } name)
-                    continue;
-
-                var region = item.Element(Rdf + "Description") ?? item;
-                var area = region.Element(MwgRs + "Area");
-                var areaRoot = area?.Element(Rdf + "Description") ?? area;
-                var unit = areaRoot is null ? null : Field(areaRoot, StArea + "unit");
-                regions.Add(areaRoot is not null &&
-                            (unit is null || unit.Equals("normalized", StringComparison.OrdinalIgnoreCase)) &&
-                            TryNumber(Field(areaRoot, StArea + "x"), out var x) &&
-                            TryNumber(Field(areaRoot, StArea + "y"), out var y) &&
-                            TryNumber(Field(areaRoot, StArea + "w"), out var w) &&
-                            TryNumber(Field(areaRoot, StArea + "h"), out var h)
-                    ? new PeopleRegion(name, x - w / 2, y - h / 2, w, h)
-                    : new PeopleRegion(name, 0, 0, 0, 0));
+                if (NamedMwgFace(item) is { } face)
+                    regions.Add(face);
             }
         }
 
@@ -119,14 +108,34 @@ public static class PeopleRegions
     internal static bool HasNamedMwgFaces(XContainer scope)
         => scope.Descendants(MwgRs + "RegionList").Elements().Elements(Rdf + "li").Any(item => NamedMwgFace(item) is not null);
 
-    // The name on an MWG region that is a face or has no type, or null.
-    private static string? NamedMwgFace(XElement item)
+    // The named person in an MWG region that is a face or has no type (with an empty box when it has
+    // none), or null.
+    private static PeopleRegion? NamedMwgFace(XElement item)
     {
         var region = item.Element(Rdf + "Description") ?? item;
         if (Field(region, MwgRs + "Type") is { } type && !type.Equals("Face", StringComparison.OrdinalIgnoreCase))
             return null;
-        return Field(region, MwgRs + "Name");
+        if (Field(region, MwgRs + "Name") is not { } name)
+            return null;
+
+        var area = region.Element(MwgRs + "Area");
+        var areaRoot = area?.Element(Rdf + "Description") ?? area;
+        var unit = areaRoot is null ? null : Field(areaRoot, StArea + "unit");
+        var face = areaRoot is not null &&
+                   (unit is null || unit.Equals("normalized", StringComparison.OrdinalIgnoreCase)) &&
+                   TryNumber(Field(areaRoot, StArea + "x"), out var x) &&
+                   TryNumber(Field(areaRoot, StArea + "y"), out var y) &&
+                   TryNumber(Field(areaRoot, StArea + "w"), out var w) &&
+                   TryNumber(Field(areaRoot, StArea + "h"), out var h)
+            ? new PeopleRegion(name, x - w / 2, y - h / 2, w, h)
+            : new PeopleRegion(name, 0, 0, 0, 0);
+        return CoversWholePicture(face) ? null : face;
     }
+
+    // Microsoft camera apps save the whole frame as a region: nameless on Windows Phone, and named
+    // (such as "LumiaOriginalROI") on Lumia phones. It marks the picture, not a face, so neither kind
+    // is offered as one, nor counts as a named face beside Microsoft rectangles.
+    private static bool CoversWholePicture(PeopleRegion region) => region.Width >= 0.99 && region.Height >= 0.99;
 
     /// <summary>The people in the picture's own XMP packet.</summary>
     public static IReadOnlyList<PeopleRegion> FromProfile(IMagickImage<float>? image)

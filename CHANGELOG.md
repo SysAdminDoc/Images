@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- A region that a phone saves over the whole picture, such as Lumia's "LumiaOriginalROI", is no longer offered as a face to name. Named regions on real faces still are. (V140-302)
 - When a RAW photo and a JPEG with the same name share one sidecar, the catalog now shows its rating, keywords and faces on the RAW photo only, matching the viewer. (V140-297)
 - A picture whose saved edits ask for far too much work, such as more than 10,000 brush strokes or a resize past 64 megapixels, now opens unedited with a message instead of freezing the app. (V140-270)
 - Saving edits, exports and metadata changes no longer resets a file's creation date, its permissions or the mark Windows keeps on files downloaded from the internet. (V140-258)
