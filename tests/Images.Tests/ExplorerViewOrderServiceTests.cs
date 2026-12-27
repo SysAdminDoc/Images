@@ -14,7 +14,12 @@ public sealed class ExplorerViewOrderServiceTests
         { "name", true, null, DirectorySortMode.ExplorerLike },
         { "name", false, null, DirectorySortMode.NameDescending },
         { "name", true, "type", DirectorySortMode.ExtensionThenName },
-        { "date taken", true, null, null },
+        // V140-265: Explorer's default "Date" column and "Date taken".
+        { "date", true, null, DirectorySortMode.TakenOldest },
+        { "date", false, null, DirectorySortMode.TakenNewest },
+        { "date taken", true, null, DirectorySortMode.TakenOldest },
+        { "date taken", false, null, DirectorySortMode.TakenNewest },
+        { "name", true, "date", DirectorySortMode.TakenOldest },
     };
 
     [Theory]
@@ -48,6 +53,9 @@ public sealed class ExplorerViewOrderServiceTests
         "size" => ExplorerViewOrderService.Size,
         "name" => ExplorerViewOrderService.ItemNameDisplay,
         "type" => ExplorerViewOrderService.ItemTypeText,
-        _ => new ShellPropertyKey(new Guid("14B81DA1-0135-4D31-96D9-6CBFC9671A99"), 36867),
+        // The PROPERTYKEYs Explorer hands back: System.ItemDate and System.Photo.DateTaken.
+        "date" => new ShellPropertyKey(new Guid("F7DB74B4-4287-4103-AFBA-F1B13DCD75CF"), 100),
+        "date taken" => new ShellPropertyKey(new Guid("14B81DA1-0135-4D31-96D9-6CBFC9671A99"), 36867),
+        _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
     };
 }

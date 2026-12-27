@@ -876,7 +876,8 @@ public sealed class DirectoryNavigator : IDisposable
 
     /// <summary>
     /// The value a photo-fact sort compares. Until a file's capture date is read, and when it has
-    /// none, its modified date stands in; a size not known yet counts as smaller than any.
+    /// none, the earlier of its created and modified dates stands in, which is what Explorer's
+    /// Date column shows for it (V140-265); a size not known yet counts as smaller than any.
     /// </summary>
     private static long PhotoFactKey(string file, DirectorySortMode mode)
     {
@@ -884,11 +885,17 @@ public sealed class DirectoryNavigator : IDisposable
         return mode switch
         {
             DirectorySortMode.TakenNewest or DirectorySortMode.TakenOldest =>
-                (known ? facts.TakenUtc : null)?.Ticks ?? GetLastWriteUtc(file).Ticks,
+                (known ? facts.TakenUtc : null)?.Ticks ?? EarlierFileDate(file).Ticks,
             DirectorySortMode.WidthLargest => known ? facts.Width : -1,
             DirectorySortMode.HeightLargest => known ? facts.Height : -1,
             _ => known ? facts.Pixels : -1
         };
+    }
+
+    private static DateTime EarlierFileDate(string file)
+    {
+        var stat = ReadFileStat(file);
+        return stat.CreationUtc < stat.LastWriteUtc ? stat.CreationUtc : stat.LastWriteUtc;
     }
 
     private static bool IsMetadataSortMode(DirectorySortMode mode) => mode

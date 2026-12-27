@@ -39,6 +39,37 @@ public sealed class PhotoSortTests
         Assert.Equal([c, b, a, cloud], Sorted(DirectorySortMode.MegapixelsLargest));
     }
 
+    // V140-265: Explorer's Date column (System.ItemDate) is a photo's capture date, and for a file
+    // without one, such as a screenshot, the earlier of its created and modified dates. Its Date
+    // taken column dates the camera files the same way. Following either must page in that order.
+    [Fact]
+    public void ExplorersDateAndDateTakenSorts_PageCameraFilesAndScreenshotsInExplorersOrder()
+    {
+        using var temp = TestDirectory.Create();
+        var first = Photo(temp.Path, "DSC_0001.jpg", new DateTime(2024, 5, 1, 10, 0, 0), 64, 48, modified: new DateTime(2025, 2, 1));
+        var third = Photo(temp.Path, "DSC_0002.jpg", new DateTime(2024, 5, 3, 10, 0, 0), 64, 48, modified: new DateTime(2025, 2, 1));
+        // Taken on 2 May and cropped a year later: Explorer dates it by its creation.
+        var second = Screenshot(temp.Path, "Capture A.png", created: new DateTime(2024, 5, 2, 9, 0, 0), modified: new DateTime(2025, 6, 1));
+        // Copied onto this disk in June 2025 but last changed on 4 May 2024: dated by the change.
+        var fourth = Screenshot(temp.Path, "Capture B.png", created: new DateTime(2025, 6, 1), modified: new DateTime(2024, 5, 4, 9, 0, 0));
+        List<string> files = [fourth, second, third, first];
+        PhotoSortFacts.Fill(files);
+
+        List<string> Sorted(ShellPropertyKey column, bool ascending)
+        {
+            var mode = ExplorerViewOrderService.Map(column, ascending, default, true);
+            Assert.NotNull(mode);
+            var list = files.ToList();
+            DirectoryNavigator.Sort(list, mode.Value);
+            return list;
+        }
+
+        Assert.Equal([first, second, third, fourth], Sorted(ExplorerViewOrderService.ItemDate, ascending: true));
+        Assert.Equal([fourth, third, second, first], Sorted(ExplorerViewOrderService.ItemDate, ascending: false));
+        Assert.Equal([first, third], Sorted(ExplorerViewOrderService.DateTaken, ascending: true).Where(file => file.EndsWith(".jpg", StringComparison.Ordinal)).ToList());
+        Assert.Equal([third, first], Sorted(ExplorerViewOrderService.DateTaken, ascending: false).Where(file => file.EndsWith(".jpg", StringComparison.Ordinal)).ToList());
+    }
+
     [Fact]
     public void Random_StaysPutWhileTheFolderIsOpen_AndPickingItAgainReshuffles()
     {
@@ -78,6 +109,17 @@ public sealed class PhotoSortTests
             image.Write(path, MagickFormat.Jpeg);
         }
 
+        File.SetLastWriteTime(path, modified);
+        return path;
+    }
+
+    // A PNG with no EXIF, as Windows' screenshot tools save it, built from raw pixels.
+    private static string Screenshot(string folder, string name, DateTime created, DateTime modified)
+    {
+        var path = Path.Combine(folder, name);
+        using (var image = ExportEncoderServiceTests.SolidImage(32, 24))
+            image.Write(path, MagickFormat.Png);
+        File.SetCreationTime(path, created);
         File.SetLastWriteTime(path, modified);
         return path;
     }
