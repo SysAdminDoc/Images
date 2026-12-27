@@ -37,9 +37,9 @@ public sealed record BatchProcessorPreset(
 {
     public static IReadOnlyList<BatchProcessorPreset> Defaults { get; } =
     [
-        new("JPEG web copy", ".jpg", 88, 2400, 2400),
-        new("PNG archive copy", ".png", 92, 0, 0),
-        new("WebP balanced", ".webp", 82, 2400, 2400)
+        new(Strings.BatchPresetJpegWebCopy, ".jpg", 88, 2400, 2400),
+        new(Strings.BatchPresetPngArchiveCopy, ".png", 92, 0, 0),
+        new(Strings.BatchPresetWebpBalanced, ".webp", 82, 2400, 2400)
     ];
 
     public override string ToString() => Name;
@@ -116,9 +116,9 @@ public sealed class BatchProcessorService
     public static BatchProcessorPreset ParsePreset(string json)
     {
         var preset = JsonSerializer.Deserialize<BatchProcessorPreset>(json, JsonOptions)
-            ?? throw new JsonException("Preset JSON did not contain a batch preset.");
+            ?? throw new JsonException(Strings.BatchPresetJsonEmpty);
         if (preset.Operations?.Count > MaxImportedOperations)
-            throw new JsonException($"Batch preset exceeds the {MaxImportedOperations} operation limit.");
+            throw new JsonException(Strings.Format(nameof(Strings.BatchPresetOperationLimitFormat), MaxImportedOperations));
         return NormalizePreset(preset);
     }
 
@@ -134,7 +134,7 @@ public sealed class BatchProcessorService
 
         return preset with
         {
-            Name = string.IsNullOrWhiteSpace(preset.Name) ? "Batch preset" : preset.Name.Trim(),
+            Name = string.IsNullOrWhiteSpace(preset.Name) ? Strings.BatchPresetDefaultName : preset.Name.Trim(),
             Extension = extension,
             Quality = quality,
             MaxWidth = maxWidth,
@@ -288,7 +288,7 @@ public sealed class BatchProcessorService
     {
         var info = new FileInfo(sourcePath);
         if (!info.Exists)
-            throw new IOException("Source file no longer exists.");
+            throw new IOException(Strings.BatchSourceMissing);
 
         using var image = MagickSafeReader.Read(info.FullName);
         CodecMetadata.Restore(info.FullName, [image]);
@@ -314,13 +314,13 @@ public sealed class BatchProcessorService
             var fit = ExportSizeLimit.Fit(encodedImage, (uint)request.Quality, request.MaxBytes, ImageExportService.SizeLimitEncoder(null, null, null), cancellationToken);
             if (fit is null)
             {
-                messages.Add($"Can't get under {ExportSizeLimit.Describe(request.MaxBytes)}; this file would be skipped.");
+                messages.Add(Strings.Format(nameof(Strings.BatchCantFitUnderFormat), ExportSizeLimit.Describe(request.MaxBytes)));
             }
             else
             {
                 encoded.Write(fit.Bytes);
                 (outputWidth, outputHeight) = (fit.Width, fit.Height);
-                messages.Add($"Quality {fit.Quality} keeps it under {ExportSizeLimit.Describe(request.MaxBytes)}.");
+                messages.Add(Strings.Format(nameof(Strings.BatchQualityKeepsUnderFormat), fit.Quality, ExportSizeLimit.Describe(request.MaxBytes)));
             }
         }
         else
@@ -348,7 +348,7 @@ public sealed class BatchProcessorService
             FormatBytes(info.Length),
             FormatBytes(encoded.Length),
             FormatDelta(encoded.Length - info.Length),
-            warnings.Count == 0 ? "No format warnings." : string.Join(" ", warnings),
+            warnings.Count == 0 ? Strings.BatchNoFormatWarnings : string.Join(" ", warnings),
             status);
     }
 
@@ -388,7 +388,7 @@ public sealed class BatchProcessorService
         try
         {
             if (!File.Exists(sourcePath))
-                return new MacroRunItemResult(sourcePath, sourcePath, messages, "Source file no longer exists.");
+                return new MacroRunItemResult(sourcePath, sourcePath, messages, Strings.BatchSourceMissing);
 
             var outputName = BuildOutputFileName(sourcePath, sourceIndex, preset);
             var request = ExportRequestFromPreset(preset);
@@ -404,7 +404,7 @@ public sealed class BatchProcessorService
                 // the real run would write — recomputing here would double-reserve and drift by one.
                 var preview = BuildPreviewItem(sourcePath, sourceIndex, preset, outputFolder, cancellationToken, precomputedOutputPath: outputPath);
                 messages.Add(Strings.FormatPlural("BatchWouldRunOperationsFormat", preset.Operations?.Count ?? 0, preset.Operations?.Count ?? 0, Path.GetFileName(sourcePath)));
-                messages.Add($"Would write {preview.OutputDimensions} {preview.Format} to {preview.OutputPath}.");
+                messages.Add(Strings.Format(nameof(Strings.BatchWouldWriteFormat), preview.OutputDimensions, preview.Format, preview.OutputPath));
                 return new MacroRunItemResult(sourcePath, outputPath, messages, null);
             }
 
@@ -431,12 +431,12 @@ public sealed class BatchProcessorService
                     // Nothing is written when it can't fit; the error names the limit.
                     var fit = ExportSizeLimit.FitOrThrow(image, (uint)request.Quality, request.MaxBytes, ImageExportService.SizeLimitEncoder(null, null, null), cancellationToken);
                     ImageExportService.WriteAtomically(outputPath, stream => stream.Write(fit.Bytes));
-                    messages.Add($"Wrote {Path.GetFileName(outputPath)} at quality {fit.Quality}, {fit.Width} x {fit.Height}, {ExportSizeLimit.Describe(fit.Bytes.LongLength)}.");
+                    messages.Add(Strings.Format(nameof(Strings.BatchWroteAtQualityFormat), Path.GetFileName(outputPath), fit.Quality, fit.Width, fit.Height, ExportSizeLimit.Describe(fit.Bytes.LongLength)));
                 }
                 else
                 {
                     ImageExportService.WriteAtomically(outputPath, image);
-                    messages.Add($"Wrote {Path.GetFileName(outputPath)}.");
+                    messages.Add(Strings.Format(nameof(Strings.BatchWroteFormat), Path.GetFileName(outputPath)));
                 }
                 return new MacroRunItemResult(sourcePath, outputPath, messages, null);
             }
@@ -519,7 +519,7 @@ public sealed class BatchProcessorService
                     var categories = ParseCategories(GetParameter(operation.Parameters, "categories", "all"));
                     var result = MetadataEditService.StripMetadata(image, categories);
                     messages.Add(result.RemovedCount == 0
-                        ? $"No {MetadataEditService.CategoryLabel(categories)} metadata to strip"
+                        ? Strings.Format(nameof(Strings.BatchNoMetadataToStripFormat), MetadataEditService.CategoryLabel(categories))
                         : Strings.FormatPlural("BatchStripFieldsFormat", result.RemovedCount, result.RemovedCount, MetadataEditService.CategoryLabel(categories)));
                     break;
                 case BatchOperationKinds.Script:
@@ -858,7 +858,7 @@ public sealed class BatchProcessorService
 
     private static string FormatDimensions(uint width, uint height)
         => width == 0 || height == 0
-            ? "Unknown"
+            ? Strings.BatchDimensionsUnknown
             : $"{width} x {height}";
 
     private static string FormatBytes(long bytes)
@@ -880,7 +880,7 @@ public sealed class BatchProcessorService
     private static string FormatDelta(long bytes)
     {
         if (bytes == 0)
-            return "same size";
+            return Strings.BatchSameSize;
 
         var sign = bytes > 0 ? "+" : "-";
         return sign + FormatBytes(Math.Abs(bytes));

@@ -179,7 +179,7 @@ public sealed class RecycleBinDeleteService
         {
             return RecycleBinDeleteResult.QuarantineFailed(
                 fileName,
-                result.Failed.Count > 0 ? result.Failed[0].Error : "Quarantine storage is not available.");
+                result.Failed.Count > 0 ? result.Failed[0].Error : Strings.DeleteQuarantineUnavailable);
         }
 
         var moved = result.Moved[0];
@@ -223,7 +223,7 @@ public sealed class RecycleBinDeleteService
             _recoveryCenter.RestoreBatch(batchId);
         return RecycleBinDeleteResult.QuarantineFailed(
             fileName,
-            result.Failed.Count > 0 ? result.Failed[0].Error : "Quarantine storage is not available.");
+            result.Failed.Count > 0 ? result.Failed[0].Error : Strings.DeleteQuarantineUnavailable);
     }
 }
 

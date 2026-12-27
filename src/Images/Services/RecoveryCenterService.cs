@@ -862,7 +862,7 @@ public sealed class RecoveryCenterService
             OriginalFile: kind == RecoveryOperationKind.Writeback ? RecoveryFileIdentity.TryRead(originalPath) : null,
             BatchId: batchId);
         if (!AppendRecord(record) && requirePersistence)
-            throw new IOException("A durable Recovery Center record could not be written.");
+            throw new IOException(Strings.RecoveryCenterRecordNotWritten);
         return record;
     }
 

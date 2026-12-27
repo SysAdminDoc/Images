@@ -90,7 +90,7 @@ public sealed class TagGraphService
             if (existing is not null)
             {
                 existing.Label = normalizedLabel;
-                return PersistMutation($"Updated namespace {normalizedPrefix}:.");
+                return PersistMutation(Strings.Format(nameof(Strings.TagGraphNamespaceUpdatedFormat), normalizedPrefix));
             }
 
             _document.Namespaces.Add(new TagNamespaceDocument
@@ -99,7 +99,7 @@ public sealed class TagGraphService
                 Label = normalizedLabel
             });
             SortDocument(_document);
-            return PersistMutation($"Added namespace {normalizedPrefix}:.");
+            return PersistMutation(Strings.Format(nameof(Strings.TagGraphNamespaceAddedFormat), normalizedPrefix));
         }
     }
 
@@ -114,10 +114,10 @@ public sealed class TagGraphService
         {
             normalizedTarget = ResolveCanonicalCore(normalizedTarget, _document).Canonical;
             if (string.Equals(normalizedAlias, normalizedTarget, StringComparison.OrdinalIgnoreCase))
-                return new TagGraphMutationResult(false, "Alias and target already resolve to the same tag.");
+                return new TagGraphMutationResult(false, Strings.TagGraphAliasSameTag);
 
             if (WouldCreateAliasCycle(normalizedAlias, normalizedTarget, _document))
-                return new TagGraphMutationResult(false, "Alias would create a cycle.");
+                return new TagGraphMutationResult(false, Strings.TagGraphAliasCycle);
 
             _document.Aliases.RemoveAll(
                 item => string.Equals(item.Alias, normalizedAlias, StringComparison.OrdinalIgnoreCase));
@@ -127,7 +127,7 @@ public sealed class TagGraphService
                 Target = normalizedTarget
             });
             SortDocument(_document);
-            return PersistMutation($"Added alias {normalizedAlias} -> {normalizedTarget}.");
+            return PersistMutation(Strings.Format(nameof(Strings.TagGraphAliasAddedFormat), normalizedAlias, normalizedTarget));
         }
     }
 
@@ -141,8 +141,8 @@ public sealed class TagGraphService
             var removed = _document.Aliases.RemoveAll(
                 item => string.Equals(item.Alias, normalizedAlias, StringComparison.OrdinalIgnoreCase));
             return removed == 0
-                ? new TagGraphMutationResult(false, "Alias was not found.")
-                : PersistMutation($"Removed alias {normalizedAlias}.");
+                ? new TagGraphMutationResult(false, Strings.TagGraphAliasNotFound)
+                : PersistMutation(Strings.Format(nameof(Strings.TagGraphAliasRemovedFormat), normalizedAlias));
         }
     }
 
@@ -159,15 +159,15 @@ public sealed class TagGraphService
             normalizedParent = ResolveCanonicalCore(normalizedParent, _document).Canonical;
 
             if (string.Equals(normalizedTag, normalizedParent, StringComparison.OrdinalIgnoreCase))
-                return new TagGraphMutationResult(false, "A tag cannot be its own parent.");
+                return new TagGraphMutationResult(false, Strings.TagGraphParentSelf);
             if (WouldCreateParentCycle(normalizedTag, normalizedParent, _document))
-                return new TagGraphMutationResult(false, "Parent relationship would create a cycle.");
+                return new TagGraphMutationResult(false, Strings.TagGraphParentCycle);
 
             var exists = _document.Parents.Any(item =>
                 string.Equals(item.Tag, normalizedTag, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(item.Parent, normalizedParent, StringComparison.OrdinalIgnoreCase));
             if (exists)
-                return new TagGraphMutationResult(true, "Parent relationship already exists.");
+                return new TagGraphMutationResult(true, Strings.TagGraphParentExists);
 
             _document.Parents.Add(new TagParentDocument
             {
@@ -175,7 +175,7 @@ public sealed class TagGraphService
                 Parent = normalizedParent
             });
             SortDocument(_document);
-            return PersistMutation($"Added parent {normalizedTag} -> {normalizedParent}.");
+            return PersistMutation(Strings.Format(nameof(Strings.TagGraphParentAddedFormat), normalizedTag, normalizedParent));
         }
     }
 
@@ -192,8 +192,8 @@ public sealed class TagGraphService
                 string.Equals(item.Tag, normalizedTag, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(item.Parent, normalizedParent, StringComparison.OrdinalIgnoreCase));
             return removed == 0
-                ? new TagGraphMutationResult(false, "Parent relationship was not found.")
-                : PersistMutation($"Removed parent {normalizedTag} -> {normalizedParent}.");
+                ? new TagGraphMutationResult(false, Strings.TagGraphParentNotFound)
+                : PersistMutation(Strings.Format(nameof(Strings.TagGraphParentRemovedFormat), normalizedTag, normalizedParent));
         }
     }
 
@@ -237,7 +237,7 @@ public sealed class TagGraphService
                 false,
                 sidecarPath,
                 [],
-                "No XMP sidecar was found for this image.");
+                Strings.TagGraphNoSidecarFound);
         }
 
         try
@@ -257,13 +257,13 @@ public sealed class TagGraphService
                 sidecarPath,
                 tags,
                 tags.Count == 0
-                    ? "Sidecar has no keyword tags."
+                    ? Strings.TagGraphSidecarHasNoTags
                     : Strings.FormatPlural("TagGraphImportedSidecarTagsFormat", tags.Count));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.Xml.XmlException)
         {
             Log.LogWarning(ex, "Could not import tag sidecar {Path}", sidecarPath);
-            return new TagSidecarImportResult(false, sidecarPath, [], "Sidecar could not be read.");
+            return new TagSidecarImportResult(false, sidecarPath, [], Strings.TagGraphSidecarReadFailed);
         }
     }
 
@@ -303,7 +303,7 @@ public sealed class TagGraphService
                 false,
                 normalizedPath + ".xmp",
                 0,
-                "Add at least one valid tag before exporting.");
+                Strings.TagGraphAddTagBeforeExport);
         }
 
         var sidecarPath = normalizedPath + ".xmp";
@@ -325,7 +325,7 @@ public sealed class TagGraphService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.Xml.XmlException or InvalidOperationException)
         {
             Log.LogWarning(ex, "Could not export tag sidecar {Path}", sidecarPath);
-            return new TagSidecarExportResult(false, sidecarPath, 0, "Sidecar could not be written.");
+            return new TagSidecarExportResult(false, sidecarPath, 0, Strings.TagGraphSidecarWriteFailed);
         }
     }
 
@@ -345,7 +345,7 @@ public sealed class TagGraphService
 
         if (string.IsNullOrWhiteSpace(input))
         {
-            error = "Tag cannot be empty.";
+            error = Strings.TagGraphTagEmpty;
             return false;
         }
 
@@ -355,7 +355,7 @@ public sealed class TagGraphService
         {
             if (separator == 0 || separator == trimmed.Length - 1)
             {
-                error = "Namespaced tags must look like person:name.";
+                error = Strings.TagGraphNamespacedTagShape;
                 return false;
             }
 
@@ -365,7 +365,7 @@ public sealed class TagGraphService
             var body = NormalizeTagSegment(trimmed[(separator + 1)..], allowDot: true);
             if (string.IsNullOrWhiteSpace(body))
             {
-                error = "Namespaced tags need a value after the colon.";
+                error = Strings.TagGraphNamespacedTagNeedsValue;
                 return false;
             }
 
@@ -377,7 +377,7 @@ public sealed class TagGraphService
         if (!string.IsNullOrWhiteSpace(normalized))
             return true;
 
-        error = "Tag contains no searchable text.";
+        error = Strings.TagGraphTagNoSearchableText;
         return false;
     }
 
@@ -388,7 +388,7 @@ public sealed class TagGraphService
 
         if (string.IsNullOrWhiteSpace(input))
         {
-            error = "Namespace prefix cannot be empty.";
+            error = Strings.TagGraphNamespacePrefixEmpty;
             return false;
         }
 
@@ -396,14 +396,14 @@ public sealed class TagGraphService
         if (!string.IsNullOrWhiteSpace(normalized))
             return true;
 
-        error = "Namespace prefix contains no searchable text.";
+        error = Strings.TagGraphNamespacePrefixNoSearchableText;
         return false;
     }
 
     private TagGraphMutationResult PersistMutation(string successMessage)
         => TrySave()
             ? new TagGraphMutationResult(true, successMessage)
-            : new TagGraphMutationResult(true, successMessage + " Persistent storage is unavailable.");
+            : new TagGraphMutationResult(true, Strings.Format(nameof(Strings.TagGraphNotSavedFormat), successMessage));
 
     private bool TrySave()
     {
@@ -475,7 +475,7 @@ public sealed class TagGraphService
             var json = BoundedTextFileReader.ReadUtf8(
                 storePath,
                 BoundedTextFileReader.MaxServiceStateBytes,
-                "Tag-graph store");
+                Strings.TagGraphStoreLabel);
             var loaded = JsonSerializer.Deserialize<TagGraphDocument>(json, JsonOptions);
             if (loaded is null)
                 return document;
@@ -527,9 +527,9 @@ public sealed class TagGraphService
     private static TagGraphDocument CreateDefaultDocument()
     {
         var document = new TagGraphDocument();
-        document.Namespaces.Add(new TagNamespaceDocument { Prefix = "person", Label = "People" });
-        document.Namespaces.Add(new TagNamespaceDocument { Prefix = "place", Label = "Places" });
-        document.Namespaces.Add(new TagNamespaceDocument { Prefix = "project", Label = "Projects" });
+        document.Namespaces.Add(new TagNamespaceDocument { Prefix = "person", Label = Strings.TagGraphNamespacePeople });
+        document.Namespaces.Add(new TagNamespaceDocument { Prefix = "place", Label = Strings.TagGraphNamespacePlaces });
+        document.Namespaces.Add(new TagNamespaceDocument { Prefix = "project", Label = Strings.TagGraphNamespaceProjects });
         return document;
     }
 
@@ -768,7 +768,7 @@ public sealed class TagGraphService
 
         if (string.IsNullOrWhiteSpace(imagePath))
         {
-            error = "No image is selected.";
+            error = Strings.TagGraphNoImageSelectedError;
             return false;
         }
 
@@ -777,7 +777,7 @@ public sealed class TagGraphService
             normalizedPath = Path.GetFullPath(imagePath);
             if (requireExistingImage && !File.Exists(normalizedPath))
             {
-                error = "Selected image does not exist.";
+                error = Strings.TagGraphImageMissing;
                 return false;
             }
 
@@ -785,7 +785,7 @@ public sealed class TagGraphService
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException or UnauthorizedAccessException)
         {
-            error = "Selected image path is not valid.";
+            error = Strings.TagGraphImagePathInvalid;
             return false;
         }
     }

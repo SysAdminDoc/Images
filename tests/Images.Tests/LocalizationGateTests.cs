@@ -77,6 +77,56 @@ public sealed class LocalizationGateTests
         Assert.DoesNotContain("\"FilesFormat\"", output, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Gate_FlagsEnglishProseInServicesThatKeepTheirTextInResources()
+    {
+        using var temp = TestDirectory.Create();
+        var resources = Directory.CreateDirectory(Path.Combine(temp.Path, "Localization")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(resources, "Strings.resx"), """
+            <?xml version="1.0" encoding="utf-8"?>
+            <root>
+              <data name="Ok" xml:space="preserve"><value>OK</value></data>
+            </root>
+            """);
+        var services = Directory.CreateDirectory(Path.Combine(temp.Path, "src", "Services")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(services, "FaceReviewService.cs"), """
+            class FaceReviewService
+            {
+                void Run(string path, int count)
+                {
+                    var reason = "Every face needs a name.";
+                    Log.LogWarning(ex, "Could not read the sidecar {Path}", path);
+                    Log.LogDebug(
+                        "Skipped the region for {Path}",
+                        path);
+                    XNamespace x = "adobe:ns:meta/";
+                    var temporary = $"{path}.{count}.tmp";
+                    // A comment with "quoted words" is not text the user sees.
+                    throw new InvalidDataException($"The sidecar holds {count} regions.");
+                }
+            }
+            """);
+        await File.WriteAllTextAsync(Path.Combine(services, "UnlistedService.cs"), """
+            class UnlistedService
+            {
+                string Text => "Plain English here";
+            }
+            """);
+
+        var result = await RunGateAsync("-ResourcesRoot", resources, "-SourceRoot", Path.Combine(temp.Path, "src"), "-SkipPseudoLocale");
+        var output = Regex.Replace(result.Output, @"\s+", " ");
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("FaceReviewService.cs:5 \"Every face needs a name.\"", output, StringComparison.Ordinal);
+        Assert.Contains("FaceReviewService.cs:13 $\"The sidecar holds {count} regions.\"", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Could not read the sidecar", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Skipped the region", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("adobe:ns:meta/", output, StringComparison.Ordinal);
+        Assert.DoesNotContain(".tmp", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("quoted words", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Plain English here", output, StringComparison.Ordinal);
+    }
+
     private static async Task<ProcessResult> RunGateAsync(params string[] arguments)
     {
         var start = new ProcessStartInfo

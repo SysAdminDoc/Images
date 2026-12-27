@@ -42,7 +42,7 @@ public static class RedEyeCorrectionService
         int imageHeight)
     {
         if (imageWidth <= 0 || imageHeight <= 0)
-            throw new ArgumentOutOfRangeException(nameof(imageWidth), "Image dimensions must be positive.");
+            throw new ArgumentOutOfRangeException(nameof(imageWidth), Strings.EditImageDimensionsMustBePositive);
 
         return new RedEyeCorrectionMark(
             Math.Clamp(center.X, 0, imageWidth - 1),
@@ -106,7 +106,7 @@ public static class RedEyeCorrectionService
     public static string CreateLabel(IReadOnlyList<RedEyeCorrectionMark> marks)
     {
         if (marks.Count == 0)
-            return "Red-eye correction";
+            return Strings.RedEyeLabel;
 
         return Strings.FormatPlural("RedEyeLabelFormat", marks.Count);
     }
@@ -114,7 +114,7 @@ public static class RedEyeCorrectionService
     public static string CreateSummary(IReadOnlyList<RedEyeCorrectionMark> marks)
     {
         if (marks.Count == 0)
-            return "No correction marks";
+            return Strings.RedEyeNoMarks;
 
         var averageRadius = marks.Average(mark => mark.Radius);
         var averageStrength = marks.Average(mark => mark.Strength);

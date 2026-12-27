@@ -26,7 +26,7 @@ public sealed record DuplicateCleanupCandidate(
     bool IsReference)
 {
     public bool HasPerceptualHash => PerceptualHash.HasValue;
-    public string ReferenceText => IsReference ? "Reference folder" : "Scan folder";
+    public string ReferenceText => IsReference ? Strings.DuplicateCleanupReferenceFolderText : Strings.DuplicateCleanupScanFolderText;
     public string ShortHash => Sha256.Length > 12 ? Sha256[..12] : Sha256;
 
     /// <summary>The file as the scan saw it, so a cleanup can tell when it was replaced since.</summary>
@@ -48,8 +48,8 @@ public sealed record DuplicateCleanupFinding(
     public int CandidateCount => Candidates.Count;
 
     public string Title => Kind == DuplicateCleanupFindingKind.ExactDuplicate
-        ? $"Exact duplicate group - {Candidates.Count} files"
-        : $"Similar images - distance {Distance}/{MaxDistance}";
+        ? Strings.FormatPlural("DuplicateCleanupExactGroupTitleFormat", Candidates.Count)
+        : Strings.Format(nameof(Strings.DuplicateCleanupSimilarTitleFormat), Distance, MaxDistance);
 
     public override string ToString() => $"{Title}, {Summary}";
 
@@ -58,25 +58,25 @@ public sealed record DuplicateCleanupFinding(
         get
         {
             if (Candidates.Count == 0)
-                return "No files.";
+                return Strings.DuplicateCleanupNoFiles;
 
             var referenceCount = Candidates.Count(candidate => candidate.IsReference);
             var size = Candidates[0].SizeText;
             var root = referenceCount > 0
                 ? Strings.FormatPlural("DuplicateCleanupReferenceCandidatesFormat", referenceCount)
-                : "No reference candidate";
+                : Strings.DuplicateCleanupNoReferenceCandidate;
 
             return Kind == DuplicateCleanupFindingKind.ExactDuplicate
-                ? $"{size} each - {root}"
+                ? Strings.Format(nameof(Strings.DuplicateCleanupExactSummaryFormat), size, root)
                 : Candidates.Count > 1
-                    ? $"{Candidates[0].FileName} vs {Candidates[1].FileName} - {root}"
+                    ? Strings.Format(nameof(Strings.DuplicateCleanupPairSummaryFormat), Candidates[0].FileName, Candidates[1].FileName, root)
                     : $"{Candidates[0].FileName} - {root}";
         }
     }
 
     public string ActionSummary => ExtraCandidates.Count == 1
-        ? $"Extra candidate: {ExtraCandidates[0].FileName}"
-        : $"Extra candidates: {ExtraCandidates.Count}";
+        ? Strings.Format(nameof(Strings.DuplicateCleanupExtraCandidateFormat), ExtraCandidates[0].FileName)
+        : Strings.Format(nameof(Strings.DuplicateCleanupExtraCandidatesFormat), ExtraCandidates.Count);
 }
 
 public sealed record DuplicateCleanupScanResult(
@@ -611,7 +611,7 @@ public sealed class DuplicateCleanupService
             {
                 if (!File.Exists(path))
                 {
-                    failed.Add(new DuplicateCleanupFailure(path, "File no longer exists."));
+                    failed.Add(new DuplicateCleanupFailure(path, Strings.DuplicateCleanupFileMissing));
                     continue;
                 }
 

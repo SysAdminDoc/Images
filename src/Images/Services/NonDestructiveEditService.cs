@@ -171,14 +171,14 @@ public sealed class NonDestructiveEditService
             }
             else
             {
-                return new EditStackMutationResult(false, PrimarySidecarPath(normalizedPath), "Virtual copy was not found.");
+                return new EditStackMutationResult(false, PrimarySidecarPath(normalizedPath), Strings.EditVirtualCopyNotFound);
             }
 
             var kept = Persist(normalizedPath, document);
             return new EditStackMutationResult(
                 true,
                 PrimarySidecarPath(normalizedPath),
-                $"Added {operation.Kind} to the non-destructive edit stack." + DescribeKeptSidecar(kept),
+                Strings.Format(nameof(Strings.EditOperationAddedFormat), operation.Kind) + DescribeKeptSidecar(kept),
                 operation);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or System.Xml.XmlException)
@@ -203,14 +203,14 @@ public sealed class NonDestructiveEditService
         {
             var normalizedPath = NormalizeImagePath(imagePath, requireExistingImage: true);
             if (!RawDevelopService.CanDevelop(normalizedPath))
-                return new EditStackMutationResult(false, PrimarySidecarPath(normalizedPath), "RAW develop works on camera RAW files only.");
+                return new EditStackMutationResult(false, PrimarySidecarPath(normalizedPath), Strings.EditRawDevelopRawOnly);
 
             var document = LoadDocumentForEdit(normalizedPath);
             var operations = IsMasterCopy(virtualCopyId)
                 ? document.Operations
                 : FindVirtualCopy(document, virtualCopyId!)?.Operations;
             if (operations is null)
-                return new EditStackMutationResult(false, PrimarySidecarPath(normalizedPath), "Virtual copy was not found.");
+                return new EditStackMutationResult(false, PrimarySidecarPath(normalizedPath), Strings.EditVirtualCopyNotFound);
 
             var normalizedPlan = ImageAdjustmentService.Normalize(plan);
             var removed = operations.RemoveAll(operation => RawDevelopService.IsDevelopKind(operation.Kind));
@@ -228,14 +228,14 @@ public sealed class NonDestructiveEditService
             }
             else if (removed == 0)
             {
-                return new EditStackMutationResult(true, PrimarySidecarPath(normalizedPath), "The RAW is developed as shot.");
+                return new EditStackMutationResult(true, PrimarySidecarPath(normalizedPath), Strings.EditRawDevelopedAsShot);
             }
 
             var kept = Persist(normalizedPath, document);
             return new EditStackMutationResult(
                 true,
                 PrimarySidecarPath(normalizedPath),
-                (develop is null ? "Removed the RAW develop step." : $"Set {develop.Label}.") + DescribeKeptSidecar(kept),
+                (develop is null ? Strings.EditRawDevelopRemoved : Strings.Format(nameof(Strings.EditRawDevelopSetFormat), develop.Label)) + DescribeKeptSidecar(kept),
                 develop);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or System.Xml.XmlException)
@@ -252,7 +252,7 @@ public sealed class NonDestructiveEditService
         string? virtualCopyId = null)
     {
         if (string.IsNullOrWhiteSpace(operationId))
-            return new EditStackMutationResult(false, "", "Select an edit operation first.");
+            return new EditStackMutationResult(false, "", Strings.EditSelectEditOperationFirst);
 
         try
         {
@@ -265,14 +265,14 @@ public sealed class NonDestructiveEditService
             var operation = operations?.FirstOrDefault(item =>
                 string.Equals(item.Id, operationId, StringComparison.OrdinalIgnoreCase));
             if (operation is null)
-                return new EditStackMutationResult(false, PrimarySidecarPath(normalizedPath), "Edit operation was not found.");
+                return new EditStackMutationResult(false, PrimarySidecarPath(normalizedPath), Strings.EditOperationNotFound);
 
             operation.Enabled = enabled;
             var kept = Persist(normalizedPath, document);
             return new EditStackMutationResult(
                 true,
                 PrimarySidecarPath(normalizedPath),
-                (enabled ? "Edit operation enabled." : "Edit operation disabled.") + DescribeKeptSidecar(kept),
+                (enabled ? Strings.EditOperationEnabledMessage : Strings.EditOperationDisabledMessage) + DescribeKeptSidecar(kept),
                 FromDocument(operation));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or System.Xml.XmlException)
@@ -290,7 +290,7 @@ public sealed class NonDestructiveEditService
             var document = LoadDocumentForEdit(normalizedPath);
             var sourceOperations = GetOperationDocuments(document, seedCopyId).Select(CloneOperation).ToList();
             var copyName = string.IsNullOrWhiteSpace(name)
-                ? $"Virtual copy {document.VirtualCopies.Count + 1}"
+                ? Strings.Format(nameof(Strings.EditVirtualCopyNameFormat), document.VirtualCopies.Count + 1)
                 : name.Trim();
             var copy = new VirtualEditCopyDocument
             {
@@ -305,7 +305,7 @@ public sealed class NonDestructiveEditService
             return new EditStackMutationResult(
                 true,
                 PrimarySidecarPath(normalizedPath),
-                $"Created {copyName} without duplicating pixels." + DescribeKeptSidecar(kept),
+                Strings.Format(nameof(Strings.EditVirtualCopyCreatedFormat), copyName) + DescribeKeptSidecar(kept),
                 VirtualCopy: FromDocument(copy));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or System.Xml.XmlException)
@@ -323,7 +323,7 @@ public sealed class NonDestructiveEditService
             var document = LoadDocumentForEdit(normalizedPath);
             var removedCount = document.Operations.Count;
             if (removedCount == 0)
-                return new EditStackMutationResult(true, PrimarySidecarPath(normalizedPath), "No edit operations to clear.");
+                return new EditStackMutationResult(true, PrimarySidecarPath(normalizedPath), Strings.EditNoOperationsToClear);
 
             document.Operations.Clear();
             var kept = Persist(normalizedPath, document);
@@ -363,7 +363,7 @@ public sealed class NonDestructiveEditService
             cancellationToken.ThrowIfCancellationRequested();
             var sidecarPath = WriteExportProvenance(outputPath, CreateProvenance(normalizedPath, snapshot, operations, virtualCopyId));
             var message = operations.Count == 0
-                ? "Saved copy and wrote export provenance."
+                ? Strings.EditSavedCopyWithProvenance
                 : Strings.FormatPlural("EditAppliedOperationsWithProvenanceFormat", operations.Count);
             return new EditExportResult(
                 true,
@@ -480,12 +480,14 @@ public sealed class NonDestructiveEditService
     public static string FormatOperation(EditOperation operation)
     {
         var label = string.IsNullOrWhiteSpace(operation.Label) ? operation.Kind : operation.Label;
-        var state = operation.Enabled ? "enabled" : "disabled";
         var parameters = operation.Parameters.Count == 0
             ? ""
             : " · " + string.Join(", ", operation.Parameters.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
                 .Select(item => $"{item.Key}={item.Value}"));
-        return $"{label} ({state}){parameters}";
+        return Strings.Format(
+            operation.Enabled ? nameof(Strings.EditOperationLineEnabledFormat) : nameof(Strings.EditOperationLineDisabledFormat),
+            label,
+            parameters);
     }
 
     private static (int X, int Y) ApplyCrop(MagickImage image, IReadOnlyDictionary<string, string> parameters)
@@ -496,7 +498,7 @@ public sealed class NonDestructiveEditService
         var height = ParseUInt(parameters, "height", image.Height);
 
         if (x >= image.Width || y >= image.Height || width == 0 || height == 0)
-            throw new InvalidOperationException("Crop is outside the image bounds.");
+            throw new InvalidOperationException(Strings.EditCropOutsideImage);
 
         width = Math.Min(width, image.Width - x);
         height = Math.Min(height, image.Height - y);
@@ -764,7 +766,7 @@ public sealed class NonDestructiveEditService
             Kind = degrees == 0 ? "flip-horizontal" : "rotate",
             CreatedUtc = createdUtc,
             Enabled = enabled,
-            Label = "Camera orientation",
+            Label = Strings.EditCameraOrientationLabel,
             Parameters = degrees == 0
                 ? new(StringComparer.OrdinalIgnoreCase)
                 : new(StringComparer.OrdinalIgnoreCase) { ["degrees"] = degrees.ToString(CultureInfo.InvariantCulture) }
@@ -788,7 +790,7 @@ public sealed class NonDestructiveEditService
     private string? Persist(string imagePath, EditStackDocument editDocument)
     {
         if (editDocument.SchemaVersion < CurrentSchemaVersion)
-            throw new IOException("The image can't be read right now, so its earlier edits can't be updated.");
+            throw new IOException(Strings.EditImageUnreadable);
 
         NormalizeDocument(editDocument, imagePath);
         editDocument.UpdatedUtc = DateTimeOffset.UtcNow;
@@ -851,7 +853,7 @@ public sealed class NonDestructiveEditService
     }
 
     private static string DescribeKeptSidecar(string? keptPath)
-        => keptPath is null ? "" : $" The old sidecar was damaged and is kept as {Path.GetFileName(keptPath)}.";
+        => keptPath is null ? "" : Strings.Format(nameof(Strings.EditDamagedSidecarKeptFormat), Path.GetFileName(keptPath));
 
     private static void ReplaceJsonElement<T>(XDocument document, string localName, T value)
     {
@@ -916,7 +918,7 @@ public sealed class NonDestructiveEditService
     {
         var directory = Path.GetDirectoryName(sidecarPath);
         if (string.IsNullOrWhiteSpace(directory))
-            throw new IOException("Sidecar destination has no directory.");
+            throw new IOException(Strings.EditSidecarNoDirectory);
 
         Directory.CreateDirectory(directory);
         var tempPath = sidecarPath + $".{Guid.NewGuid():N}.tmp";
@@ -970,7 +972,7 @@ public sealed class NonDestructiveEditService
             .Select(copy =>
             {
                 copy.Id = copy.Id.Trim();
-                copy.Name = string.IsNullOrWhiteSpace(copy.Name) ? "Virtual copy" : copy.Name.Trim();
+                copy.Name = string.IsNullOrWhiteSpace(copy.Name) ? Strings.EditVirtualCopyDefaultName : copy.Name.Trim();
                 if (copy.CreatedUtc == default)
                     copy.CreatedUtc = DateTimeOffset.UtcNow;
                 copy.Operations = copy.Operations
@@ -1065,14 +1067,14 @@ public sealed class NonDestructiveEditService
 
         if (string.IsNullOrWhiteSpace(normalized))
         {
-            error = "Edit operation kind is required.";
+            error = Strings.EditOperationKindRequired;
             return false;
         }
 
         if (normalized is RawDevelopService.OperationKind or "crop" or "resize" or "adjust" or "effects" or "auto-enhance" or "annotation" or "perspective" or "local-exposure" or "red-eye" or "retouch" or "rotate" or "straighten" or "flip-horizontal" or "flip-vertical" or FilterPluginService.OperationKind)
             return true;
 
-        error = $"Unsupported edit operation: {kind}.";
+        error = Strings.Format(nameof(Strings.EditOperationUnsupportedFormat), kind);
         return false;
     }
 
@@ -1082,33 +1084,33 @@ public sealed class NonDestructiveEditService
     private static string DefaultOperationLabel(string kind)
         => kind switch
         {
-            RawDevelopService.OperationKind => "RAW develop",
-            "crop" => "Crop",
-            "resize" => "Resize",
-            "adjust" => "Adjust",
-            "effects" => "Effects",
-            "auto-enhance" => "Auto Enhance",
-            "annotation" => "Annotations",
-            "perspective" => "Perspective correction",
-            "local-exposure" => "Local exposure",
-            "red-eye" => "Red-eye correction",
-            "retouch" => "Retouch",
-            "rotate" => "Rotate",
-            "straighten" => "Straighten",
-            "flip-horizontal" => "Flip horizontal",
-            "flip-vertical" => "Flip vertical",
-            FilterPluginService.OperationKind => "8BF filter",
+            RawDevelopService.OperationKind => Strings.EditOpLabelRawDevelop,
+            "crop" => Strings.EditOpLabelCrop,
+            "resize" => Strings.EditOpLabelResize,
+            "adjust" => Strings.EditOpLabelAdjust,
+            "effects" => Strings.EditOpLabelEffects,
+            "auto-enhance" => Strings.EditOpLabelAutoEnhance,
+            "annotation" => Strings.EditOpLabelAnnotations,
+            "perspective" => Strings.EditOpLabelPerspective,
+            "local-exposure" => Strings.EditOpLabelLocalExposure,
+            "red-eye" => Strings.EditOpLabelRedEye,
+            "retouch" => Strings.EditOpLabelRetouch,
+            "rotate" => Strings.EditOpLabelRotate,
+            "straighten" => Strings.EditOpLabelStraighten,
+            "flip-horizontal" => Strings.EditOpLabelFlipHorizontal,
+            "flip-vertical" => Strings.EditOpLabelFlipVertical,
+            FilterPluginService.OperationKind => Strings.EditOpLabel8bfFilter,
             _ => kind
         };
 
     private static string NormalizeImagePath(string imagePath, bool requireExistingImage)
     {
         if (string.IsNullOrWhiteSpace(imagePath))
-            throw new ArgumentException("No image is selected.", nameof(imagePath));
+            throw new ArgumentException(Strings.EditNoImageSelectedError, nameof(imagePath));
 
         var normalizedPath = Path.GetFullPath(imagePath);
         if (requireExistingImage && !File.Exists(normalizedPath))
-            throw new IOException("Selected image does not exist.");
+            throw new IOException(Strings.EditSelectedImageMissing);
 
         return normalizedPath;
     }

@@ -507,6 +507,135 @@ Details written to:
   <data name="EditVirtualCopyFileNameFallback" xml:space="preserve">
     <value>[!!! virtual-copy !!!]</value>
   </data>
+  <data name="EditVirtualCopyNotFound" xml:space="preserve">
+    <value>[!!!!!!! Virtual copy was not found. !!!!!!!]</value>
+  </data>
+  <data name="EditOperationAddedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!! Added {0} to the non-destructive edit stack. !!!!!!!!!!!]</value>
+  </data>
+  <data name="EditRawDevelopRawOnly" xml:space="preserve">
+    <value>[!!!!!!!!!!! RAW develop works on camera RAW files only. !!!!!!!!!!!]</value>
+  </data>
+  <data name="EditRawDevelopedAsShot" xml:space="preserve">
+    <value>[!!!!!!!! The RAW is developed as shot. !!!!!!!!]</value>
+  </data>
+  <data name="EditRawDevelopRemoved" xml:space="preserve">
+    <value>[!!!!!!!! Removed the RAW develop step. !!!!!!!!]</value>
+  </data>
+  <data name="EditRawDevelopSetFormat" xml:space="preserve">
+    <value>[!! Set {0}. !!]</value>
+  </data>
+  <data name="EditSelectEditOperationFirst" xml:space="preserve">
+    <value>[!!!!!!!! Select an edit operation first. !!!!!!!!]</value>
+  </data>
+  <data name="EditOperationNotFound" xml:space="preserve">
+    <value>[!!!!!!!! Edit operation was not found. !!!!!!!!]</value>
+  </data>
+  <data name="EditOperationEnabledMessage" xml:space="preserve">
+    <value>[!!!!!! Edit operation enabled. !!!!!!]</value>
+  </data>
+  <data name="EditOperationDisabledMessage" xml:space="preserve">
+    <value>[!!!!!! Edit operation disabled. !!!!!!]</value>
+  </data>
+  <data name="EditVirtualCopyNameFormat" xml:space="preserve">
+    <value>[!!!! Virtual copy {0} !!!!]</value>
+  </data>
+  <data name="EditVirtualCopyCreatedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!! Created {0} without duplicating pixels. !!!!!!!!!!]</value>
+  </data>
+  <data name="EditNoOperationsToClear" xml:space="preserve">
+    <value>[!!!!!!! No edit operations to clear. !!!!!!!]</value>
+  </data>
+  <data name="EditSavedCopyWithProvenance" xml:space="preserve">
+    <value>[!!!!!!!!!! Saved copy and wrote export provenance. !!!!!!!!!!]</value>
+  </data>
+  <data name="EditOperationLineEnabledFormat" xml:space="preserve">
+    <value>[!!!! {0} (enabled){1} !!!!]</value>
+  </data>
+  <data name="EditOperationLineDisabledFormat" xml:space="preserve">
+    <value>[!!!!! {0} (disabled){1} !!!!!]</value>
+  </data>
+  <data name="EditCropOutsideImage" xml:space="preserve">
+    <value>[!!!!!!!!! Crop is outside the image bounds. !!!!!!!!!]</value>
+  </data>
+  <data name="EditCameraOrientationLabel" xml:space="preserve">
+    <value>[!!!!! Camera orientation !!!!!]</value>
+  </data>
+  <data name="EditImageUnreadable" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The image can't be read right now, so its earlier edits can't be updated. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="EditDamagedSidecarKeptFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!!  The old sidecar was damaged and is kept as {0}. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="EditSidecarNoDirectory" xml:space="preserve">
+    <value>[!!!!!!!!!! Sidecar destination has no directory. !!!!!!!!!!]</value>
+  </data>
+  <data name="EditVirtualCopyDefaultName" xml:space="preserve">
+    <value>[!!! Virtual copy !!!]</value>
+  </data>
+  <data name="EditOperationKindRequired" xml:space="preserve">
+    <value>[!!!!!!!! Edit operation kind is required. !!!!!!!!]</value>
+  </data>
+  <data name="EditOperationUnsupportedFormat" xml:space="preserve">
+    <value>[!!!!!!!! Unsupported edit operation: {0}. !!!!!!!!]</value>
+  </data>
+  <data name="EditOpLabelRawDevelop" xml:space="preserve">
+    <value>[!!! RAW develop !!!]</value>
+  </data>
+  <data name="EditOpLabelCrop" xml:space="preserve">
+    <value>[!! Crop !!]</value>
+  </data>
+  <data name="EditOpLabelResize" xml:space="preserve">
+    <value>[!! Resize !!]</value>
+  </data>
+  <data name="EditOpLabelAdjust" xml:space="preserve">
+    <value>[!! Adjust !!]</value>
+  </data>
+  <data name="EditOpLabelEffects" xml:space="preserve">
+    <value>[!! Effects !!]</value>
+  </data>
+  <data name="EditOpLabelAutoEnhance" xml:space="preserve">
+    <value>[!!! Auto Enhance !!!]</value>
+  </data>
+  <data name="EditOpLabelAnnotations" xml:space="preserve">
+    <value>[!!! Annotations !!!]</value>
+  </data>
+  <data name="EditOpLabelPerspective" xml:space="preserve">
+    <value>[!!!!!! Perspective correction !!!!!!]</value>
+  </data>
+  <data name="EditOpLabelLocalExposure" xml:space="preserve">
+    <value>[!!!! Local exposure !!!!]</value>
+  </data>
+  <data name="EditOpLabelRedEye" xml:space="preserve">
+    <value>[!!!!! Red-eye correction !!!!!]</value>
+  </data>
+  <data name="EditOpLabelRetouch" xml:space="preserve">
+    <value>[!! Retouch !!]</value>
+  </data>
+  <data name="EditOpLabelRotate" xml:space="preserve">
+    <value>[!! Rotate !!]</value>
+  </data>
+  <data name="EditOpLabelStraighten" xml:space="preserve">
+    <value>[!!! Straighten !!!]</value>
+  </data>
+  <data name="EditOpLabelFlipHorizontal" xml:space="preserve">
+    <value>[!!!! Flip horizontal !!!!]</value>
+  </data>
+  <data name="EditOpLabelFlipVertical" xml:space="preserve">
+    <value>[!!!! Flip vertical !!!!]</value>
+  </data>
+  <data name="EditOpLabel8bfFilter" xml:space="preserve">
+    <value>[!!! 8BF filter !!!]</value>
+  </data>
+  <data name="EditNoImageSelectedError" xml:space="preserve">
+    <value>[!!!!!! No image is selected. !!!!!!]</value>
+  </data>
+  <data name="EditSelectedImageMissing" xml:space="preserve">
+    <value>[!!!!!!!! Selected image does not exist. !!!!!!!!]</value>
+  </data>
+  <data name="EditImageDimensionsMustBePositive" xml:space="preserve">
+    <value>[!!!!!!!!! Image dimensions must be positive. !!!!!!!!!]</value>
+  </data>
   <data name="EditVirtualCopyWithDateFormat_One" xml:space="preserve">
     <value>[!!!!!! {0} operation · {1:g} !!!!!!]</value>
   </data>
@@ -1812,6 +1941,42 @@ Details written to:
   <data name="DuplicateCleanupReferenceCandidate" xml:space="preserve">
     <value>[!!!!! Reference candidate !!!!!]</value>
   </data>
+  <data name="DuplicateCleanupReferenceFolderText" xml:space="preserve">
+    <value>[!!!! Reference folder !!!!]</value>
+  </data>
+  <data name="DuplicateCleanupScanFolderText" xml:space="preserve">
+    <value>[!!! Scan folder !!!]</value>
+  </data>
+  <data name="DuplicateCleanupExactGroupTitleFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! Exact duplicate group - {0} file !!!!!!!!]</value>
+  </data>
+  <data name="DuplicateCleanupExactGroupTitleFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!! Exact duplicate group - {0} files !!!!!!!!!]</value>
+  </data>
+  <data name="DuplicateCleanupSimilarTitleFormat" xml:space="preserve">
+    <value>[!!!!!!!!! Similar images - distance {0}/{1} !!!!!!!!!]</value>
+  </data>
+  <data name="DuplicateCleanupNoFiles" xml:space="preserve">
+    <value>[!!! No files. !!!]</value>
+  </data>
+  <data name="DuplicateCleanupNoReferenceCandidate" xml:space="preserve">
+    <value>[!!!!!! No reference candidate !!!!!!]</value>
+  </data>
+  <data name="DuplicateCleanupExactSummaryFormat" xml:space="preserve">
+    <value>[!!!! {0} each - {1} !!!!]</value>
+  </data>
+  <data name="DuplicateCleanupPairSummaryFormat" xml:space="preserve">
+    <value>[!!!! {0} vs {1} - {2} !!!!]</value>
+  </data>
+  <data name="DuplicateCleanupExtraCandidateFormat" xml:space="preserve">
+    <value>[!!!!! Extra candidate: {0} !!!!!]</value>
+  </data>
+  <data name="DuplicateCleanupExtraCandidatesFormat" xml:space="preserve">
+    <value>[!!!!!! Extra candidates: {0} !!!!!!]</value>
+  </data>
+  <data name="DuplicateCleanupFileMissing" xml:space="preserve">
+    <value>[!!!!!! File no longer exists. !!!!!!]</value>
+  </data>
   <data name="DuplicateCleanupReferenceCandidatesFormat_One" xml:space="preserve">
     <value>[!!!!!! {0} reference candidate !!!!!!]</value>
   </data>
@@ -3107,6 +3272,24 @@ Details written to:
   </data>
   <data name="MacroDefaultSummary" xml:space="preserve">
     <value>[!!!!!!!! Default macro: export PNG copy. !!!!!!!!]</value>
+  </data>
+  <data name="MacroDefaultName" xml:space="preserve">
+    <value>[!!! Images macro !!!]</value>
+  </data>
+  <data name="MacroJsonEmpty" xml:space="preserve">
+    <value>[!!!!! Macro JSON is empty. !!!!!]</value>
+  </data>
+  <data name="MacroJsonNoPlan" xml:space="preserve">
+    <value>[!!!!!!!!! Macro JSON did not contain a plan. !!!!!!!!!]</value>
+  </data>
+  <data name="MacroPlanNeedsActionsArray" xml:space="preserve">
+    <value>[!!!!!!!!!!! Macro plan must contain an actions array. !!!!!!!!!!!]</value>
+  </data>
+  <data name="MacroPlanActionLimitFormat" xml:space="preserve">
+    <value>[!!!!!!!!!! Macro plan exceeds the {0} action limit. !!!!!!!!!!]</value>
+  </data>
+  <data name="MacroPlanNeedsAction" xml:space="preserve">
+    <value>[!!!!!!!!!!! Macro plan must contain at least one action. !!!!!!!!!!!]</value>
   </data>
   <data name="MacroRunAutomationName" xml:space="preserve">
     <value>[!!!!! Run macro actions !!!!!]</value>
@@ -5208,6 +5391,9 @@ Details written to:
   <data name="RecoveryCenterLogBusy" xml:space="preserve">
     <value>[!!!!!!!!!!!! Another Images window is using the recovery log. Try again in a moment. !!!!!!!!!!!!]</value>
   </data>
+  <data name="RecoveryCenterRecordNotWritten" xml:space="preserve">
+    <value>[!!!!!!!!!!!! A durable Recovery Center record could not be written. !!!!!!!!!!!!]</value>
+  </data>
   <data name="RecoveryCenterTargetFolderMissing" xml:space="preserve">
     <value>[!!!!!!!!!! Restore target folder is not available. !!!!!!!!!!]</value>
   </data>
@@ -5324,6 +5510,54 @@ Details written to:
   </data>
   <data name="BatchOpScriptSummaryFormat" xml:space="preserve">
     <value>[!!!! Run script {0} !!!!]</value>
+  </data>
+  <data name="BatchPresetJpegWebCopy" xml:space="preserve">
+    <value>[!!!! JPEG web copy !!!!]</value>
+  </data>
+  <data name="BatchPresetPngArchiveCopy" xml:space="preserve">
+    <value>[!!!! PNG archive copy !!!!]</value>
+  </data>
+  <data name="BatchPresetWebpBalanced" xml:space="preserve">
+    <value>[!!!! WebP balanced !!!!]</value>
+  </data>
+  <data name="BatchPresetJsonEmpty" xml:space="preserve">
+    <value>[!!!!!!!!!!! Preset JSON did not contain a batch preset. !!!!!!!!!!!]</value>
+  </data>
+  <data name="BatchPresetOperationLimitFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Batch preset exceeds the {0} operation limit. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="BatchPresetDefaultName" xml:space="preserve">
+    <value>[!!! Batch preset !!!]</value>
+  </data>
+  <data name="BatchSourceMissing" xml:space="preserve">
+    <value>[!!!!!!!! Source file no longer exists. !!!!!!!!]</value>
+  </data>
+  <data name="BatchCantFitUnderFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Can't get under {0}; this file would be skipped. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="BatchQualityKeepsUnderFormat" xml:space="preserve">
+    <value>[!!!!!!!! Quality {0} keeps it under {1}. !!!!!!!!]</value>
+  </data>
+  <data name="BatchNoFormatWarnings" xml:space="preserve">
+    <value>[!!!!! No format warnings. !!!!!]</value>
+  </data>
+  <data name="BatchWouldWriteFormat" xml:space="preserve">
+    <value>[!!!!!!! Would write {0} {1} to {2}. !!!!!!!]</value>
+  </data>
+  <data name="BatchWroteAtQualityFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!! Wrote {0} at quality {1}, {2} x {3}, {4}. !!!!!!!!!!!]</value>
+  </data>
+  <data name="BatchWroteFormat" xml:space="preserve">
+    <value>[!!! Wrote {0}. !!!]</value>
+  </data>
+  <data name="BatchNoMetadataToStripFormat" xml:space="preserve">
+    <value>[!!!!!! No {0} metadata to strip !!!!!!]</value>
+  </data>
+  <data name="BatchDimensionsUnknown" xml:space="preserve">
+    <value>[!! Unknown !!]</value>
+  </data>
+  <data name="BatchSameSize" xml:space="preserve">
+    <value>[!!! same size !!!]</value>
   </data>
   <data name="BatchOperationCountOne" xml:space="preserve">
     <value>[!!! 1 operation !!!]</value>
@@ -8001,6 +8235,102 @@ Details written to:
   <data name="TagGraphCategorySetRestoredFormat" xml:space="preserve">
     <value>[!!!!!!! Category set “{0}” is back. !!!!!!!]</value>
   </data>
+  <data name="TagGraphNamespaceUpdatedFormat" xml:space="preserve">
+    <value>[!!!!!! Updated namespace {0}:. !!!!!!]</value>
+  </data>
+  <data name="TagGraphNamespaceAddedFormat" xml:space="preserve">
+    <value>[!!!!!! Added namespace {0}:. !!!!!!]</value>
+  </data>
+  <data name="TagGraphAliasSameTag" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Alias and target already resolve to the same tag. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="TagGraphAliasCycle" xml:space="preserve">
+    <value>[!!!!!!! Alias would create a cycle. !!!!!!!]</value>
+  </data>
+  <data name="TagGraphAliasAddedFormat" xml:space="preserve">
+    <value>[!!!!!! Added alias {0} -&gt; {1}. !!!!!!]</value>
+  </data>
+  <data name="TagGraphAliasNotFound" xml:space="preserve">
+    <value>[!!!!! Alias was not found. !!!!!]</value>
+  </data>
+  <data name="TagGraphAliasRemovedFormat" xml:space="preserve">
+    <value>[!!!!! Removed alias {0}. !!!!!]</value>
+  </data>
+  <data name="TagGraphParentSelf" xml:space="preserve">
+    <value>[!!!!!!!! A tag cannot be its own parent. !!!!!!!!]</value>
+  </data>
+  <data name="TagGraphParentCycle" xml:space="preserve">
+    <value>[!!!!!!!!!!! Parent relationship would create a cycle. !!!!!!!!!!!]</value>
+  </data>
+  <data name="TagGraphParentExists" xml:space="preserve">
+    <value>[!!!!!!!!! Parent relationship already exists. !!!!!!!!!]</value>
+  </data>
+  <data name="TagGraphParentAddedFormat" xml:space="preserve">
+    <value>[!!!!!! Added parent {0} -&gt; {1}. !!!!!!]</value>
+  </data>
+  <data name="TagGraphParentNotFound" xml:space="preserve">
+    <value>[!!!!!!!!! Parent relationship was not found. !!!!!!!!!]</value>
+  </data>
+  <data name="TagGraphParentRemovedFormat" xml:space="preserve">
+    <value>[!!!!!!! Removed parent {0} -&gt; {1}. !!!!!!!]</value>
+  </data>
+  <data name="TagGraphNoSidecarFound" xml:space="preserve">
+    <value>[!!!!!!!!!! No XMP sidecar was found for this image. !!!!!!!!!!]</value>
+  </data>
+  <data name="TagGraphSidecarHasNoTags" xml:space="preserve">
+    <value>[!!!!!!! Sidecar has no keyword tags. !!!!!!!]</value>
+  </data>
+  <data name="TagGraphSidecarReadFailed" xml:space="preserve">
+    <value>[!!!!!!! Sidecar could not be read. !!!!!!!]</value>
+  </data>
+  <data name="TagGraphAddTagBeforeExport" xml:space="preserve">
+    <value>[!!!!!!!!!!! Add at least one valid tag before exporting. !!!!!!!!!!!]</value>
+  </data>
+  <data name="TagGraphSidecarWriteFailed" xml:space="preserve">
+    <value>[!!!!!!!! Sidecar could not be written. !!!!!!!!]</value>
+  </data>
+  <data name="TagGraphTagEmpty" xml:space="preserve">
+    <value>[!!!!! Tag cannot be empty. !!!!!]</value>
+  </data>
+  <data name="TagGraphNamespacedTagShape" xml:space="preserve">
+    <value>[!!!!!!!!!!! Namespaced tags must look like person:name. !!!!!!!!!!!]</value>
+  </data>
+  <data name="TagGraphNamespacedTagNeedsValue" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Namespaced tags need a value after the colon. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="TagGraphTagNoSearchableText" xml:space="preserve">
+    <value>[!!!!!!!! Tag contains no searchable text. !!!!!!!!]</value>
+  </data>
+  <data name="TagGraphNamespacePrefixEmpty" xml:space="preserve">
+    <value>[!!!!!!!!! Namespace prefix cannot be empty. !!!!!!!!!]</value>
+  </data>
+  <data name="TagGraphNamespacePrefixNoSearchableText" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Namespace prefix contains no searchable text. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="TagGraphNotSavedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!! {0} Persistent storage is unavailable. !!!!!!!!!!]</value>
+  </data>
+  <data name="TagGraphStoreLabel" xml:space="preserve">
+    <value>[!!!! Tag-graph store !!!!]</value>
+  </data>
+  <data name="TagGraphNamespacePeople" xml:space="preserve">
+    <value>[!! People !!]</value>
+  </data>
+  <data name="TagGraphNamespacePlaces" xml:space="preserve">
+    <value>[!! Places !!]</value>
+  </data>
+  <data name="TagGraphNamespaceProjects" xml:space="preserve">
+    <value>[!! Projects !!]</value>
+  </data>
+  <data name="TagGraphNoImageSelectedError" xml:space="preserve">
+    <value>[!!!!!! No image is selected. !!!!!!]</value>
+  </data>
+  <data name="TagGraphImageMissing" xml:space="preserve">
+    <value>[!!!!!!!! Selected image does not exist. !!!!!!!!]</value>
+  </data>
+  <data name="TagGraphImagePathInvalid" xml:space="preserve">
+    <value>[!!!!!!!!! Selected image path is not valid. !!!!!!!!!]</value>
+  </data>
   <data name="ReferenceBoardWindowTitle" xml:space="preserve">
     <value>[!!!!!! Images - Reference board !!!!!!]</value>
   </data>
@@ -9069,6 +9399,21 @@ Details written to:
   <data name="MainToastExposureBrushCleared" xml:space="preserve">
     <value>[!!!!!!!! Exposure brush strokes cleared !!!!!!!!]</value>
   </data>
+  <data name="ExposureBrushLabel" xml:space="preserve">
+    <value>[!!!! Local exposure !!!!]</value>
+  </data>
+  <data name="ExposureBrushMixedLabelFormat" xml:space="preserve">
+    <value>[!!!!!!!!! Local exposure ({0} dodge, {1} burn) !!!!!!!!!]</value>
+  </data>
+  <data name="ExposureBrushNoStrokes" xml:space="preserve">
+    <value>[!!!! No brush strokes !!!!]</value>
+  </data>
+  <data name="ExposureBrushModeDodge" xml:space="preserve">
+    <value>[!! Dodge !!]</value>
+  </data>
+  <data name="ExposureBrushModeBurn" xml:space="preserve">
+    <value>[!! Burn !!]</value>
+  </data>
   <data name="MainToastRedEyeAdded" xml:space="preserve">
     <value>[!!!!!!!!!! Red-eye correction added to edit history !!!!!!!!!!]</value>
   </data>
@@ -9092,6 +9437,12 @@ Details written to:
   </data>
   <data name="MainToastRedEyeCleared" xml:space="preserve">
     <value>[!!!!!!!! Red-eye correction marks cleared !!!!!!!!]</value>
+  </data>
+  <data name="RedEyeLabel" xml:space="preserve">
+    <value>[!!!!! Red-eye correction !!!!!]</value>
+  </data>
+  <data name="RedEyeNoMarks" xml:space="preserve">
+    <value>[!!!!! No correction marks !!!!!]</value>
   </data>
   <data name="MainToastRetouchAdded" xml:space="preserve">
     <value>[!!!!!!!! Retouch added to edit history !!!!!!!!]</value>
@@ -9128,6 +9479,21 @@ Details written to:
   </data>
   <data name="MainToastRetouchCleared" xml:space="preserve">
     <value>[!!!! Retouch cleared !!!!]</value>
+  </data>
+  <data name="RetouchLabel" xml:space="preserve">
+    <value>[!! Retouch !!]</value>
+  </data>
+  <data name="RetouchMixedLabelFormat" xml:space="preserve">
+    <value>[!!!!!!!! Retouch ({0} clone, {1} heal) !!!!!!!!]</value>
+  </data>
+  <data name="RetouchNoStrokes" xml:space="preserve">
+    <value>[!!!!! No retouch strokes !!!!!]</value>
+  </data>
+  <data name="RetouchModeHeal" xml:space="preserve">
+    <value>[!! Heal !!]</value>
+  </data>
+  <data name="RetouchModeClone" xml:space="preserve">
+    <value>[!! Clone !!]</value>
   </data>
   <data name="MainToastSelectionCanceled" xml:space="preserve">
     <value>[!!!!! Selection canceled !!!!!]</value>
@@ -11131,6 +11497,9 @@ Details written to:
   <data name="DeleteQuarantineRecoveryDetailFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!!!!!!!! Deleted {0} from a place without a Recycle Bin. The file is in quarantine. !!!!!!!!!!!!!!!!!!]</value>
   </data>
+  <data name="DeleteQuarantineUnavailable" xml:space="preserve">
+    <value>[!!!!!!!!! Quarantine storage is not available. !!!!!!!!!]</value>
+  </data>
   <data name="DeleteQuarantinedCountFormat_One" xml:space="preserve">
     <value>[!!!!!!!!!!!! Moved {0} file to quarantine because there is no Recycle Bin there. Recovery Center can restore them. !!!!!!!!!!!!]</value>
   </data>
@@ -12332,6 +12701,57 @@ Details written to:
   <data name="FaceReviewMergeSidecars" xml:space="preserve"><value>[!!!! Merge reviewed regions into XMP !!!!]</value></data>
   <data name="FaceReviewReadyStatus" xml:space="preserve"><value>[!!!! Ready. Face analysis stays local and starts only after an explicit workbench action. !!!!]</value></data>
   <data name="FaceReviewNoRegions" xml:space="preserve"><value>[!!!! No detected face regions are available to review. !!!!]</value></data>
+  <data name="FaceReviewKeysNotUnique" xml:space="preserve">
+    <value>[!!!!!!!!!!! Detected face region keys are not unique. !!!!!!!!!!!]</value>
+  </data>
+  <data name="FaceReviewSetMismatch" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The review set does not match the detected face regions. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="FaceReviewEveryRegionNeedsReview" xml:space="preserve">
+    <value>[!!!!!!!!!!! Every detected face region must be reviewed. !!!!!!!!!!!]</value>
+  </data>
+  <data name="FaceReviewDecideEveryRegion" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Accept or reject every detected face region before merging. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="FaceReviewAcceptedNeedsName" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Every accepted face region needs a name before merging. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="FaceReviewAllReviewed" xml:space="preserve">
+    <value>[!!!!!!!!!!!! All detected face regions have been reviewed. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="FaceReviewMergedRegionsFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! Merged {0} reviewed face region. !!!!!!!!]</value>
+  </data>
+  <data name="FaceReviewMergedRegionsFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!! Merged {0} reviewed face regions. !!!!!!!!!]</value>
+  </data>
+  <data name="FaceReviewMergeFailedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!! Could not merge reviewed face regions: {0} !!!!!!!!!!!]</value>
+  </data>
+  <data name="FaceReviewMergedIntoSidecarsFormat" xml:space="preserve">
+    <value>[!!!!! Merged {0} into {1}. !!!!!]</value>
+  </data>
+  <data name="FaceReviewMergedRegionCountFormat_One" xml:space="preserve">
+    <value>[!!!!!! {0} reviewed face region !!!!!!]</value>
+  </data>
+  <data name="FaceReviewMergedRegionCountFormat_Other" xml:space="preserve">
+    <value>[!!!!!!! {0} reviewed face regions !!!!!!!]</value>
+  </data>
+  <data name="FaceReviewXmpSidecarsFormat_One" xml:space="preserve">
+    <value>[!!!! {0} XMP sidecar !!!!]</value>
+  </data>
+  <data name="FaceReviewXmpSidecarsFormat_Other" xml:space="preserve">
+    <value>[!!!! {0} XMP sidecars !!!!]</value>
+  </data>
+  <data name="FaceReviewMergedWithFailuresFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Merged reviewed face regions into {0} sidecar; {1} failed. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="FaceReviewMergedWithFailuresFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Merged reviewed face regions into {0} sidecars; {1} failed. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="FaceReviewSidecarTooLarge" xml:space="preserve">
+    <value>[!!!!!!!!!!! The sidecar is larger than a sidecar can be. !!!!!!!!!!!]</value>
+  </data>
   <data name="FaceReviewAnalyzingStatusFormat_One" xml:space="preserve">
     <value>[!!!!!!!! Analyzing {0} image locally... !!!!!!!!]</value>
   </data>

@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Face review, tag relationships, the edit stack, batch processing, duplicate cleanup, macros and the retouch, red-eye and local exposure brushes now show their messages in the chosen language. Merge results in face review now say "region" and "regions" instead of "region(s)". (V140-292)
 - Messages that count things now use real singular and plural wording instead of adding an English "s", so translations can read naturally. A few labels in Settings, the Model Manager and the main window gesture guide can now be translated. (V140-281)
 - Scripts, plugins and the other sandboxed tools no longer share one sandbox, so a script can't read files that were opened only for another tool. (V140-301)
 - Pictures are now decoded inside a Windows sandbox with no network access that can read only the picture being opened, so a malformed picture can't reach your other files or the internet. Running a script in the portable version no longer stops pictures and Explorer thumbnails from opening. (V140-273)

@@ -14,7 +14,7 @@ public sealed record MacroActionPlan(
     IReadOnlyList<MacroActionStep> Actions)
 {
     public static MacroActionPlan Default { get; } = new(
-        "Images macro",
+        Strings.MacroDefaultName,
         [
             new MacroActionStep(
                 "export-copy",
@@ -99,15 +99,15 @@ public sealed class MacroActionService
     public static MacroActionPlan Parse(string json)
     {
         if (string.IsNullOrWhiteSpace(json))
-            throw new ArgumentException("Macro JSON is empty.", nameof(json));
+            throw new ArgumentException(Strings.MacroJsonEmpty, nameof(json));
 
         var document = JsonSerializer.Deserialize<MacroActionDocument>(json, JsonOptions)
-            ?? throw new JsonException("Macro JSON did not contain a plan.");
+            ?? throw new JsonException(Strings.MacroJsonNoPlan);
 
         var actionDocuments = document.Actions
-            ?? throw new JsonException("Macro plan must contain an actions array.");
+            ?? throw new JsonException(Strings.MacroPlanNeedsActionsArray);
         if (actionDocuments.Count > MaxImportedActions)
-            throw new JsonException($"Macro plan exceeds the {MaxImportedActions} action limit.");
+            throw new JsonException(Strings.Format(nameof(Strings.MacroPlanActionLimitFormat), MaxImportedActions));
 
         var actions = actionDocuments
             .OfType<MacroActionStepDocument>()
@@ -118,10 +118,10 @@ public sealed class MacroActionService
             .ToList();
 
         if (actions.Count == 0)
-            throw new JsonException("Macro plan must contain at least one action.");
+            throw new JsonException(Strings.MacroPlanNeedsAction);
 
         return new MacroActionPlan(
-            string.IsNullOrWhiteSpace(document.Name) ? "Images macro" : document.Name.Trim(),
+            string.IsNullOrWhiteSpace(document.Name) ? Strings.MacroDefaultName : document.Name.Trim(),
             actions);
     }
 
@@ -606,7 +606,7 @@ public sealed class MacroActionService
 
     private sealed class MacroActionDocument
     {
-        public string Name { get; set; } = "Images macro";
+        public string Name { get; set; } = Strings.MacroDefaultName;
         public List<MacroActionStepDocument>? Actions { get; set; } = [];
     }
 

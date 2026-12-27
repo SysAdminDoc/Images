@@ -67,6 +67,37 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public void Services_BuildTheirMessagesFromResources()
+    {
+        var previousCulture = Strings.Culture;
+        try
+        {
+            Strings.Culture = CultureInfo.GetCultureInfo("qps-ploc");
+
+            Assert.False(FaceReviewService.CanMerge([], [], out var faceReason));
+            AssertPseudoOf("No detected face regions are available to review.", faceReason);
+            Assert.False(TagGraphService.TryNormalizeTag(" ", out _, out var tagError));
+            AssertPseudoOf("Tag cannot be empty.", tagError);
+            Assert.False(MacroActionService.TryParse("""{"name":"Test","actions":[]}""", out _, out var macroError));
+            AssertPseudoOf("Macro plan must contain at least one action.", macroError);
+            AssertPseudoOf("Local exposure", LocalExposureBrushService.CreateLabel([]));
+            AssertPseudoOf("No retouch strokes", RetouchBrushService.CreateSummary([]));
+            AssertPseudoOf("No correction marks", RedEyeCorrectionService.CreateSummary([]));
+            AssertPseudoOf("No files.", new DuplicateCleanupFinding(DuplicateCleanupFindingKind.ExactDuplicate, [], 0, 0).Summary);
+        }
+        finally
+        {
+            Strings.Culture = previousCulture;
+        }
+
+        static void AssertPseudoOf(string english, string actual)
+        {
+            AssertPseudo(actual);
+            Assert.Equal(english, Strings.English(actual));
+        }
+    }
+
+    [Fact]
     public void PseudoLocaleResource_ExpandsTextAndPreservesPlaceholders()
     {
         var manager = GetResourceManager();

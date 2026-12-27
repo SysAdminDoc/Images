@@ -343,6 +343,67 @@ foreach ($csFile in (Get-SourceFiles -Filter '*.cs')) {
     }
 }
 
+# --- Services that keep their user-facing text in resources ---
+# Messages, labels and exception text in these services come from Strings, so a string literal
+# that reads as English prose is a regression. Logging calls stay English for support and are
+# skipped. The other services still build English text and are not checked yet.
+$resourceTextServices = @(
+    'BatchProcessorService.cs'
+    'DuplicateCleanupService.cs'
+    'FaceReviewService.cs'
+    'LocalExposureBrushService.cs'
+    'MacroActionService.cs'
+    'NonDestructiveEditService.cs'
+    'RecoveryCenterService.cs'
+    'RecycleBinDeleteService.cs'
+    'RedEyeCorrectionService.cs'
+    'RetouchBrushService.cs'
+    'TagGraphService.cs'
+)
+# Literals in those services that are not prose. Each entry says why it stays as it is.
+$serviceLiteralAllowList = @{
+    'BatchProcessorService.cs|"Images batch output"' = 'default output folder name on disk; it stays the same in every language so later runs find the folder'
+    'MacroActionService.cs|"Images macro output"' = 'default output folder name on disk; it stays the same in every language so later runs find the folder'
+    'DuplicateCleanupService.cs|"Images quarantine"' = 'first line of the quarantine manifest.tsv, a file format read by tools'
+    'DuplicateCleanupService.cs|$"MOVED\t{item.SourcePath}\t{item.DestinationPath}"' = 'quarantine manifest.tsv row marker, a file format read by tools'
+    'DuplicateCleanupService.cs|$"FAILED\t{item.Path}\t{item.Error}"' = 'quarantine manifest.tsv row marker, a file format read by tools'
+    'NonDestructiveEditService.cs|$"upright-{index + 1}"' = 'edit operation id stored in the sidecar'
+    'NonDestructiveEditService.cs|$"as-stored-{index + 1}"' = 'edit operation id stored in the sidecar'
+    'RecoveryCenterService.cs|$" (restored {i})"' = 'restored file name on disk, the same pattern as " (restored)"'
+    'RecoveryCenterService.cs|$"{stem}-restored-{Guid.NewGuid():N}{extension}"' = 'restored file name on disk'
+}
+$serviceTokenPattern = '//[^\r\n]*|/\*[\s\S]*?\*/|(?:\$@|@\$)"(?:[^"]|"")*"|@"(?:[^"]|"")*"|\$?"(?:[^"\\\r\n]|\\.)*"|''(?:[^''\\\r\n]|\\.)+'''
+$serviceProseMatches = New-Object System.Collections.Generic.List[string]
+foreach ($csFile in (Get-SourceFiles -Filter '*.cs')) {
+    if ($csFile.Directory.Name -ne 'Services' -or $resourceTextServices -notcontains $csFile.Name) { continue }
+    $content = [System.IO.File]::ReadAllText($csFile.FullName)
+    $relative = $csFile.FullName.Substring($sourceRootLength)
+
+    $logSpans = New-Object System.Collections.Generic.List[int[]]
+    foreach ($call in [regex]::Matches($content, '(?<![\w.])Log\.Log\w+\s*\(')) {
+        $open = $call.Index + $call.Length - 1
+        $logSpans.Add(@($call.Index, ($open + (Get-CallArguments -Content $content -OpenIndex $open).Length)))
+    }
+
+    foreach ($token in [regex]::Matches($content, $serviceTokenPattern)) {
+        $text = $token.Value
+        if ($text.StartsWith('/') -or $text.StartsWith("'")) { continue }
+        if (@($logSpans | Where-Object { $token.Index -ge $_[0] -and $token.Index -lt $_[1] }).Count -gt 0) { continue }
+
+        $interpolated = $text.StartsWith('$') -or $text.StartsWith('@$')
+        $body = $text.TrimStart('$', '@')
+        $body = $body.Substring(1, $body.Length - 2)
+        $isProse = if ($interpolated) {
+            # Any word outside the holes, except a file extension after a dot.
+            [regex]::Replace($body, '\{[^{}]*\}', ' ') -match '(?<![.\w\\])[A-Za-z]{2,}'
+        } else {
+            $body -match '[A-Za-z]{2,} +[A-Za-z]{2,}'
+        }
+        if (-not $isProse -or $serviceLiteralAllowList.ContainsKey("$($csFile.Name)|$text")) { continue }
+        $serviceProseMatches.Add("$($relative):$(Get-LineNumber $content $token.Index) $text")
+    }
+}
+
 [xml]$baseDocumentForPlurals = Get-Content -LiteralPath $basePath
 $resourceSuffixMatches = @($baseDocumentForPlurals.root.data |
     Where-Object { $_.name -and [string]$_.value -match '[A-Za-z]{2}\{\d+(?:[,:][^}]*)?\}|[A-Za-z]\((?:s|es)\)' } |
@@ -355,6 +416,11 @@ if ($xamlLiteralMatches.Count -gt 0) {
 
 if ($codeLiteralMatches.Count -gt 0) {
     Write-Error "Toast and MessageBox calls must take resource text, not string literals: $($codeLiteralMatches -join '; ')" -ErrorAction Continue
+    $failed = $true
+}
+
+if ($serviceProseMatches.Count -gt 0) {
+    Write-Error "These services keep their text in resources; move English prose to Strings: $($serviceProseMatches -join '; ')" -ErrorAction Continue
     $failed = $true
 }
 

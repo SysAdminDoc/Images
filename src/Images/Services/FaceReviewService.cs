@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Xml.Linq;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -175,7 +176,7 @@ public static class FaceReviewService
         ArgumentNullException.ThrowIfNull(reviews);
         if (candidates.Count == 0)
         {
-            reason = "No detected face regions are available to review.";
+            reason = Strings.Get("FaceReviewNoRegions");
             return false;
         }
 
@@ -183,7 +184,7 @@ public static class FaceReviewService
             .ToHashSet(FaceReviewKeyComparer.Instance);
         if (candidateKeys.Count != candidates.Count)
         {
-            reason = "Detected face region keys are not unique.";
+            reason = Strings.Get("FaceReviewKeysNotUnique");
             return false;
         }
 
@@ -192,28 +193,28 @@ public static class FaceReviewService
         {
             if (!candidateKeys.Contains(review.Key) || !reviewMap.TryAdd(review.Key, review))
             {
-                reason = "The review set does not match the detected face regions.";
+                reason = Strings.Get("FaceReviewSetMismatch");
                 return false;
             }
         }
         if (reviewMap.Count != candidates.Count)
         {
-            reason = "Every detected face region must be reviewed.";
+            reason = Strings.Get("FaceReviewEveryRegionNeedsReview");
             return false;
         }
         if (reviewMap.Values.Any(review => review.Decision == FaceReviewDecision.Pending))
         {
-            reason = "Accept or reject every detected face region before merging.";
+            reason = Strings.Get("FaceReviewDecideEveryRegion");
             return false;
         }
         if (reviewMap.Values.Any(review =>
                 review.Decision == FaceReviewDecision.Accepted && string.IsNullOrWhiteSpace(review.Name)))
         {
-            reason = "Every accepted face region needs a name before merging.";
+            reason = Strings.Get("FaceReviewAcceptedNeedsName");
             return false;
         }
 
-        reason = "All detected face regions have been reviewed.";
+        reason = Strings.Get("FaceReviewAllReviewed");
         return true;
     }
 
@@ -274,7 +275,7 @@ public static class FaceReviewService
                     sidecarPath,
                     true,
                     accepted.Length,
-                    $"Merged {accepted.Length} reviewed face region(s)."));
+                    Strings.FormatPlural("FaceReviewMergedRegionsFormat", accepted.Length)));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Xml.XmlException or MagickException)
             {
@@ -283,7 +284,7 @@ public static class FaceReviewService
                     sidecarPath,
                     false,
                     0,
-                    $"Could not merge reviewed face regions: {ex.Message}"));
+                    Strings.Format("FaceReviewMergeFailedFormat", ex.Message)));
             }
         }
 
@@ -293,8 +294,11 @@ public static class FaceReviewService
             failures == 0,
             sidecars,
             failures == 0
-                ? $"Merged {acceptedCount} reviewed face region(s) into {sidecars.Count} XMP sidecar(s)."
-                : $"Merged reviewed face regions into {sidecars.Count - failures} sidecar(s); {failures} failed.");
+                ? Strings.Format(
+                    "FaceReviewMergedIntoSidecarsFormat",
+                    Strings.FormatPlural("FaceReviewMergedRegionCountFormat", acceptedCount),
+                    Strings.FormatPlural("FaceReviewXmpSidecarsFormat", sidecars.Count))
+                : Strings.FormatPlural("FaceReviewMergedWithFailuresFormat", sidecars.Count - failures, sidecars.Count - failures, failures));
     }
 
     /// <summary>
@@ -323,7 +327,7 @@ public static class FaceReviewService
                     continue;
 
                 if (new FileInfo(sidecarPath).Length > BoundedXmlReader.MaxDocumentBytes)
-                    throw new InvalidDataException("The sidecar is larger than a sidecar can be.");
+                    throw new InvalidDataException(Strings.Get("FaceReviewSidecarTooLarge"));
 
                 var before = File.ReadAllBytes(sidecarPath);
                 XDocument document;

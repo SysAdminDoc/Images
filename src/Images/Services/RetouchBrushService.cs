@@ -20,7 +20,7 @@ public sealed record RetouchBrushStroke(
     public double TargetLeft => TargetX - Radius;
     public double TargetTop => TargetY - Radius;
     public double Diameter => Radius * 2;
-    public string ModeLabel => Heal ? "Heal" : "Clone";
+    public string ModeLabel => Heal ? Strings.RetouchModeHeal : Strings.RetouchModeClone;
 }
 
 public static class RetouchBrushService
@@ -51,7 +51,7 @@ public static class RetouchBrushService
         int imageHeight)
     {
         if (imageWidth <= 0 || imageHeight <= 0)
-            throw new ArgumentOutOfRangeException(nameof(imageWidth), "Image dimensions must be positive.");
+            throw new ArgumentOutOfRangeException(nameof(imageWidth), Strings.EditImageDimensionsMustBePositive);
 
         return new RetouchBrushStroke(
             Math.Clamp(source.X, 0, imageWidth - 1),
@@ -121,23 +121,23 @@ public static class RetouchBrushService
     public static string CreateLabel(IReadOnlyList<RetouchBrushStroke> strokes)
     {
         if (strokes.Count == 0)
-            return "Retouch";
+            return Strings.RetouchLabel;
 
         var clone = strokes.Count(stroke => !stroke.Heal);
         var heal = strokes.Count(stroke => stroke.Heal);
         return (clone, heal) switch
         {
-            (> 0, > 0) => $"Retouch ({clone} clone, {heal} heal)",
+            (> 0, > 0) => Strings.Format(nameof(Strings.RetouchMixedLabelFormat), clone, heal),
             (> 0, 0) => Strings.FormatPlural("RetouchCloneLabelFormat", clone),
             (0, > 0) => Strings.FormatPlural("RetouchHealLabelFormat", heal),
-            _ => "Retouch"
+            _ => Strings.RetouchLabel
         };
     }
 
     public static string CreateSummary(IReadOnlyList<RetouchBrushStroke> strokes)
     {
         if (strokes.Count == 0)
-            return "No retouch strokes";
+            return Strings.RetouchNoStrokes;
 
         var averageRadius = strokes.Average(stroke => stroke.Radius);
         var averageStrength = strokes.Average(stroke => stroke.Strength);

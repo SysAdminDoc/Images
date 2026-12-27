@@ -12,7 +12,7 @@ public sealed record LocalExposureBrushStroke(double X, double Y, double Radius,
     public double Top => Y - Radius;
     public double Diameter => Radius * 2;
     public bool IsDodge => Strength >= 0;
-    public string ModeLabel => IsDodge ? "Dodge" : "Burn";
+    public string ModeLabel => IsDodge ? Strings.ExposureBrushModeDodge : Strings.ExposureBrushModeBurn;
 }
 
 public static class LocalExposureBrushService
@@ -41,7 +41,7 @@ public static class LocalExposureBrushService
         int imageHeight)
     {
         if (imageWidth <= 0 || imageHeight <= 0)
-            throw new ArgumentOutOfRangeException(nameof(imageWidth), "Image dimensions must be positive.");
+            throw new ArgumentOutOfRangeException(nameof(imageWidth), Strings.EditImageDimensionsMustBePositive);
 
         return new LocalExposureBrushStroke(
             Math.Clamp(center.X, 0, imageWidth - 1),
@@ -102,23 +102,23 @@ public static class LocalExposureBrushService
     public static string CreateLabel(IReadOnlyList<LocalExposureBrushStroke> strokes)
     {
         if (strokes.Count == 0)
-            return "Local exposure";
+            return Strings.ExposureBrushLabel;
 
         var dodge = strokes.Count(stroke => stroke.Strength > 0);
         var burn = strokes.Count(stroke => stroke.Strength < 0);
         return (dodge, burn) switch
         {
-            (> 0, > 0) => $"Local exposure ({dodge} dodge, {burn} burn)",
+            (> 0, > 0) => Strings.Format(nameof(Strings.ExposureBrushMixedLabelFormat), dodge, burn),
             (> 0, 0) => Strings.FormatPlural("ExposureBrushDodgeLabelFormat", dodge),
             (0, > 0) => Strings.FormatPlural("ExposureBrushBurnLabelFormat", burn),
-            _ => "Local exposure"
+            _ => Strings.ExposureBrushLabel
         };
     }
 
     public static string CreateSummary(IReadOnlyList<LocalExposureBrushStroke> strokes)
     {
         if (strokes.Count == 0)
-            return "No brush strokes";
+            return Strings.ExposureBrushNoStrokes;
 
         var averageRadius = strokes.Average(stroke => stroke.Radius);
         var averageStrength = strokes.Average(stroke => Math.Abs(stroke.Strength));
