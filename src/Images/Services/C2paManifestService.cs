@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -81,6 +82,9 @@ public static class C2paManifestService
         ".avif",
         ".heic", ".heif",
         ".tiff", ".tif",
+        // c2patool 0.29.1 reads a manifest from both (V140-291); a JPEG XL needs the container form.
+        ".jxl",
+        ".dng",
         ".gif",
         ".svg",
         ".mp4", ".mov",
@@ -604,7 +608,10 @@ public static class C2paManifestService
                 foreach (var action in actions.EnumerateArray())
                 {
                     var name = TryGetString(action, "action");
-                    if (name is not null) actionNames.Add(name);
+                    if (name is null) continue;
+                    actionNames.Add(TryGetString(action, "digitalSourceType") is { } source && !string.IsNullOrWhiteSpace(source)
+                        ? Strings.Format(nameof(Strings.C2paActionSourceFormat), name, DescribeDigitalSourceType(source))
+                        : name);
                 }
                 return actionNames.Count > 0
                     ? string.Join(", ", actionNames)
@@ -629,6 +636,36 @@ public static class C2paManifestService
 
         return label;
     }
+
+    /// <summary>
+    /// The words for an IPTC digital source type (cv.iptc.org/newscodes/digitalsourcetype), the
+    /// camera capture or generated media an action says the picture came from. A code without words
+    /// here shows as the last part of its address.
+    /// </summary>
+    internal static string DescribeDigitalSourceType(string uri)
+    {
+        var code = uri.Trim().TrimEnd('/');
+        code = code[(code.LastIndexOf('/') + 1)..];
+        return DigitalSourceTypeKeys.TryGetValue(code, out var key) ? Strings.Get(key) : code;
+    }
+
+    private static readonly Dictionary<string, string> DigitalSourceTypeKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["digitalCapture"] = nameof(Strings.C2paSourceDigitalCapture),
+        ["computationalCapture"] = nameof(Strings.C2paSourceComputationalCapture),
+        ["negativeFilm"] = nameof(Strings.C2paSourceNegativeFilm),
+        ["positiveFilm"] = nameof(Strings.C2paSourcePositiveFilm),
+        ["print"] = nameof(Strings.C2paSourcePrint),
+        ["humanEdits"] = nameof(Strings.C2paSourceHumanEdits),
+        ["compositeCapture"] = nameof(Strings.C2paSourceCompositeCapture),
+        ["algorithmicallyEnhanced"] = nameof(Strings.C2paSourceAlgorithmicallyEnhanced),
+        ["digitalArt"] = nameof(Strings.C2paSourceDigitalArt),
+        ["compositeSynthetic"] = nameof(Strings.C2paSourceCompositeSynthetic),
+        ["trainedAlgorithmicMedia"] = nameof(Strings.C2paSourceTrainedAlgorithmicMedia),
+        ["compositeWithTrainedAlgorithmicMedia"] = nameof(Strings.C2paSourceCompositeWithTrainedAlgorithmicMedia),
+        ["algorithmicMedia"] = nameof(Strings.C2paSourceAlgorithmicMedia),
+        ["screenCapture"] = nameof(Strings.C2paSourceScreenCapture),
+    };
 
     private static C2paTrustLevel DetermineTrustLevel(
         JsonElement root,
