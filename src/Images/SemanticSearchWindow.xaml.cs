@@ -46,6 +46,7 @@ public partial class SemanticSearchWindow : Window
     private readonly Action<string> _revealPathInExplorer;
     private readonly ObservableCollection<SemanticSearchRootRow> _roots = [];
     private readonly ObservableCollection<SemanticSearchResultRow> _results = [];
+    private string? _emptySearchQuery;
     private CancellationTokenSource? _indexCancellation;
     private Task<SemanticSearchIndexResult>? _indexTask;
     private bool _isClosed;
@@ -147,6 +148,7 @@ public partial class SemanticSearchWindow : Window
         if (ownedPrevious)
             previous.Dispose();
 
+        _emptySearchQuery = null;
         _results.Clear();
         UpdateResultState();
         SetBusy(false);
@@ -336,6 +338,7 @@ public partial class SemanticSearchWindow : Window
             return;
         }
 
+        _emptySearchQuery = null;
         _results.Clear();
         RefreshStatus();
         UpdateResultState();
@@ -444,6 +447,7 @@ public partial class SemanticSearchWindow : Window
         }
 
         var filter = FolderFilterTextBox.Text.Trim();
+        _emptySearchQuery = phrase;
         _results.Clear();
         foreach (var match in _semanticSearch.Catalog.SearchText(phrase))
         {
@@ -484,6 +488,7 @@ public partial class SemanticSearchWindow : Window
         }
         catch (Exception ex) when (IsSemanticOperationFailure(ex))
         {
+            _emptySearchQuery = null;
             _results.Clear();
             UpdateResultState();
             SetStatus(Strings.Format(nameof(Strings.SemanticSearchOperationFailedFormat), ex.Message), SearchStatus.Error);
@@ -501,6 +506,7 @@ public partial class SemanticSearchWindow : Window
         RefreshStatus();
         if (matches is null)
         {
+            _emptySearchQuery = null;
             _results.Clear();
             UpdateResultState();
             SetStatus(Strings.SemanticSearchSimilarUnreadable, SearchStatus.Warning);
@@ -528,17 +534,20 @@ public partial class SemanticSearchWindow : Window
         }
         catch (Exception ex) when (IsSemanticOperationFailure(ex))
         {
+            _emptySearchQuery = null;
             _results.Clear();
             UpdateResultState();
             SetStatus(Strings.Format(nameof(Strings.SemanticSearchOperationFailedFormat), ex.Message), SearchStatus.Error);
             return;
         }
 
-        ShowResults(matches);
+        ShowResults(matches, query);
     }
 
-    private void ShowResults(IReadOnlyList<SemanticSearchResult> matches)
+    // The query is what the empty card quotes when nothing matched; similar and sketch searches have none.
+    private void ShowResults(IReadOnlyList<SemanticSearchResult> matches, string? query = null)
     {
+        _emptySearchQuery = query;
         _results.Clear();
         foreach (var match in matches)
         {
@@ -675,6 +684,7 @@ public partial class SemanticSearchWindow : Window
         }
         catch (Exception ex) when (IsSemanticOperationFailure(ex))
         {
+            _emptySearchQuery = null;
             _results.Clear();
             UpdateResultState();
             SetStatus(Strings.Format(nameof(Strings.SemanticSearchOperationFailedFormat), ex.Message), SearchStatus.Error);
@@ -717,8 +727,32 @@ public partial class SemanticSearchWindow : Window
         ClearIndexButton.IsEnabled = !busy;
     }
 
+    // V140-286: the empty card says why it is empty. With no index it asks for one; with an
+    // index it invites a search, or after a search that found nothing, says so and suggests
+    // describing the picture in words.
+    private void UpdateEmptyState()
+    {
+        if (_semanticSearch.GetStatus() is not { IsAvailable: true, IndexedCount: > 0 })
+        {
+            EmptyStateTitle.Text = Strings.SemanticSearchEmptyTitle;
+            EmptyStateHint.Text = Strings.SemanticSearchEmptyState;
+        }
+        else if (_emptySearchQuery is { } query)
+        {
+            EmptyStateTitle.Text = Strings.Format(nameof(Strings.SemanticSearchNoPhotosMatchFormat), query);
+            EmptyStateHint.Text = Strings.SemanticSearchNoPhotosMatchHint;
+        }
+        else
+        {
+            EmptyStateTitle.Text = Strings.SemanticSearchReadyTitle;
+            EmptyStateHint.Text = Strings.SemanticSearchReadyHint;
+        }
+    }
+
     private void UpdateResultState()
     {
+        if (_results.Count == 0)
+            UpdateEmptyState();
         EmptyState.Visibility = _results.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ResultsList.Visibility = _results.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         OpenResultButton.IsEnabled = SelectedResult is not null;

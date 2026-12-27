@@ -3072,6 +3072,18 @@ Details written to:
   <data name="SemanticSearchEmptyTitle" xml:space="preserve">
     <value>[!!!!! Build a local index !!!!!]</value>
   </data>
+  <data name="SemanticSearchReadyTitle" xml:space="preserve">
+    <value>[!!!!! Search your photos !!!!!]</value>
+  </data>
+  <data name="SemanticSearchReadyHint" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Describe what is in a picture, such as a dog on a beach or a red car at night, then choose Search. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SemanticSearchNoPhotosMatchFormat" xml:space="preserve">
+    <value>[!!!!!! No photos match '{0}' !!!!!!]</value>
+  </data>
+  <data name="SemanticSearchNoPhotosMatchHint" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Try describing what is in the picture in other words, such as a dog on a beach or a red car at night. A folder filter can also hide matches. !!!!!!!!!!!!]</value>
+  </data>
   <data name="ExportPreviewKeepMetadata" xml:space="preserve">
     <value>[!!!!!!!! Keep EXIF, IPTC and XMP metadata !!!!!!!!]</value>
   </data>

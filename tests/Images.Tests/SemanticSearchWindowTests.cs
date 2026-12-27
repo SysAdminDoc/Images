@@ -197,6 +197,50 @@ public sealed class SemanticSearchWindowTests
         public string DescribeAsset(CatalogAssetRecord asset) => _inner.DescribeAsset(asset);
     }
 
+    [Fact]
+    public void AnEmptySearch_SaysWhetherTheIndexIsMissingOrNothingMatched()
+    {
+        using var temp = TestDirectory.Create();
+        using var image = new ImageMagick.MagickImage(ImageMagick.MagickColors.Teal, 16, 8);
+        image.Write(System.IO.Path.Combine(temp.Path, "dog-one.png"));
+
+        using var service = new SemanticSearchService(
+            System.IO.Path.Combine(temp.Path, "semantic-index.db"),
+            new CatalogService(System.IO.Path.Combine(temp.Path, "catalog.db")),
+            new DeterministicSemanticEmbeddingProvider(),
+            settings: new SettingsService(System.IO.Path.Combine(temp.Path, "settings.db")));
+
+        WindowThread.Run(() =>
+        {
+            var window = new SemanticSearchWindow(service);
+            try
+            {
+                // No index yet: the card asks for one, and a search can't change that.
+                Assert.Equal(Localization.Strings.SemanticSearchEmptyTitle, window.EmptyStateTitle.Text);
+                Assert.Equal(0, SearchForDogs(window));
+                Assert.Equal(Localization.Strings.SemanticSearchEmptyTitle, window.EmptyStateTitle.Text);
+                Assert.Equal(Localization.Strings.SemanticSearchEmptyState, window.EmptyStateHint.Text);
+
+                service.Rebuild([temp.Path]);
+
+                // An index and a search that finds nothing: the card quotes the words.
+                window.FolderFilterTextBox.Text = "no-such-folder";
+                Assert.Equal(0, SearchForDogs(window));
+                Assert.Equal(Localization.Strings.Format(nameof(Localization.Strings.SemanticSearchNoPhotosMatchFormat), "dog"), window.EmptyStateTitle.Text);
+                Assert.Equal(Localization.Strings.SemanticSearchNoPhotosMatchHint, window.EmptyStateHint.Text);
+                Assert.Equal(System.Windows.Visibility.Visible, window.EmptyState.Visibility);
+
+                window.FolderFilterTextBox.Text = "";
+                Assert.Equal(1, SearchForDogs(window));
+                Assert.Equal(System.Windows.Visibility.Collapsed, window.EmptyState.Visibility);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     private static int SearchForDogs(SemanticSearchWindow window)
     {
         window.QueryTextBox.Text = "dog";

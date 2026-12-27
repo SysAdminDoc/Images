@@ -322,10 +322,13 @@
                                                HorizontalAlignment="Center"
                                                VerticalAlignment="Center" />
                                 </Border>
-                                <TextBlock Text="{x:Static loc:Strings.SemanticSearchEmptyTitle}"
+                                <TextBlock x:Name="EmptyStateTitle"
+                                           Text="{x:Static loc:Strings.SemanticSearchEmptyTitle}"
                                            Style="{StaticResource Text.Display}"
-                                           TextAlignment="Center" />
-                                <TextBlock Text="{x:Static loc:Strings.SemanticSearchEmptyState}"
+                                           TextAlignment="Center"
+                                           TextWrapping="Wrap" />
+                                <TextBlock x:Name="EmptyStateHint"
+                                           Text="{x:Static loc:Strings.SemanticSearchEmptyState}"
                                            Style="{StaticResource Text.Subtitle}"
                                            TextAlignment="Center"
                                            TextWrapping="Wrap"

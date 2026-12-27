@@ -984,6 +984,10 @@ public static class Strings
     public static string SketchColorBlack => Get(nameof(SketchColorBlack));
     public static string SketchEraser => Get(nameof(SketchEraser));
     public static string SemanticSearchEmptyTitle => Get(nameof(SemanticSearchEmptyTitle));
+    public static string SemanticSearchReadyTitle => Get(nameof(SemanticSearchReadyTitle));
+    public static string SemanticSearchReadyHint => Get(nameof(SemanticSearchReadyHint));
+    public static string SemanticSearchNoPhotosMatchFormat => Get(nameof(SemanticSearchNoPhotosMatchFormat));
+    public static string SemanticSearchNoPhotosMatchHint => Get(nameof(SemanticSearchNoPhotosMatchHint));
     public static string ExportPreviewKeepMetadata => Get(nameof(ExportPreviewKeepMetadata));
     public static string ExportPreviewFromOriginal => Get(nameof(ExportPreviewFromOriginal));
     public static string ExportPreviewFromScreen => Get(nameof(ExportPreviewFromScreen));
