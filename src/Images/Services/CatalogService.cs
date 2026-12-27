@@ -1479,7 +1479,8 @@ public sealed class CatalogService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or InvalidOperationException or NotSupportedException or SqliteException)
         {
-            Log.LogWarning(ex, "Could not query catalog assets near {Latitude}, {Longitude}", latitude, longitude);
+            // Never the point itself: logs go into support bundles.
+            Log.LogWarning(ex, "Could not query catalog assets within {RadiusKm} km of a point", radiusKm);
             return new CatalogAssetPage([], 0);
         }
     }

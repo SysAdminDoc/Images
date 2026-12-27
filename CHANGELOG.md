@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Logs no longer record the map location you searched near. (V140-289)
 - Scripts in the portable version can no longer read your settings, library or catalog. (V140-274)
 - The protected decoder now refuses to work if it can't drop its permissions, and Images refuses a decoder from a different build. A decoder that sends back garbage is shut down instead of being used again. (V140-272)
 - With several Images windows open, a picture dropped into a watched folder is now converted only once, and another window takes over the watch when the first one closes. A watched folder that can't start no longer stops the others, and Settings shows why it isn't being watched. (V140-253)
