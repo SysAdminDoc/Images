@@ -301,7 +301,7 @@ public static partial class GmicRuntime
 
             foreach (var old in Directory.EnumerateDirectories(root).Where(folder => !string.Equals(folder, target, StringComparison.OrdinalIgnoreCase)))
                 TryDelete(old);
-            OfflineSandbox.Allow(root, FileSystemRights.ReadAndExecute);
+            OfflineSandbox.Gmic.Allow(root, FileSystemRights.ReadAndExecute);
             return exe;
         }
     }
@@ -334,8 +334,8 @@ public static partial class GmicRuntime
         CancellationTokenRegistration registration = default;
         try
         {
-            using var job = ChildProcessJob.Create(MemoryLimitBytes, offline: true);
-            OfflineSandbox.Allow(runFolder, FileSystemRights.Modify);
+            using var job = ChildProcessJob.Create(MemoryLimitBytes, OfflineSandbox.Gmic);
+            OfflineSandbox.Gmic.Allow(runFolder, FileSystemRights.Modify);
             return BoundedProcessRunner.Run(
                 start,
                 (int)Math.Min(int.MaxValue, limit.TotalMilliseconds),

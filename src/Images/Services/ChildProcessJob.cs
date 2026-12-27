@@ -12,8 +12,8 @@ namespace Images.Services;
 /// <summary>
 /// A job object for one child: a memory cap, no further processes, and gone when closed. The
 /// decode host, plugin and script host processes each get one, and <see cref="Start"/> creates the
-/// child inside it, so not even its first instructions run outside the job. An offline job also
-/// creates its child in <see cref="OfflineSandbox"/>'s AppContainer, which has no network access.
+/// child inside it, so not even its first instructions run outside the job. A job given a tool's
+/// <see cref="OfflineSandbox"/> also creates its child in that AppContainer, which has no network access.
 /// </summary>
 internal sealed class ChildProcessJob : IDisposable
 {
@@ -24,20 +24,20 @@ internal sealed class ChildProcessJob : IDisposable
     private const int ExtendedLimitInformationClass = 9;
 
     private readonly SafeFileHandle _handle;
-    private readonly bool _offline;
+    private readonly OfflineSandbox? _sandbox;
 
-    private ChildProcessJob(SafeFileHandle handle, bool offline)
+    private ChildProcessJob(SafeFileHandle handle, OfflineSandbox? sandbox)
     {
         _handle = handle;
-        _offline = offline;
+        _sandbox = sandbox;
     }
 
     /// <param name="memoryLimitBytes">The child's memory cap.</param>
-    /// <param name="offline">
-    /// Start the child in the offline AppContainer: no network, and only the files whose access list
-    /// lets the container in (see <see cref="OfflineSandbox.Allow"/>).
+    /// <param name="sandbox">
+    /// The tool's AppContainer to start the child in: no network, and only the files whose access
+    /// list lets that container in (see <see cref="OfflineSandbox.Allow"/>). Null starts it outside one.
     /// </param>
-    public static ChildProcessJob Create(long memoryLimitBytes, bool offline = false)
+    public static ChildProcessJob Create(long memoryLimitBytes, OfflineSandbox? sandbox = null)
     {
         var handle = CreateJobObject(IntPtr.Zero, null);
         if (handle.IsInvalid)
@@ -60,7 +60,7 @@ internal sealed class ChildProcessJob : IDisposable
             throw new Win32Exception(error);
         }
 
-        return new ChildProcessJob(handle, offline);
+        return new ChildProcessJob(handle, sandbox);
     }
 
     // Process.Start holds this lock while it has inheritable pipe ends open, so a child that it starts
@@ -112,11 +112,11 @@ internal sealed class ChildProcessJob : IDisposable
         try
         {
             _handle.DangerousAddRef(ref addedRef);
-            if (_offline)
+            if (_sandbox is { } sandbox)
             {
                 // No capabilities: the AppContainer gets no internetClient or privateNetwork access.
-                var sid = OfflineSandbox.ContainerSid;
-                OfflineSandbox.AllowCurrentDesktop();
+                var sid = sandbox.ContainerSid;
+                sandbox.AllowCurrentDesktop();
                 var sidBytes = new byte[sid.BinaryLength];
                 sid.GetBinaryForm(sidBytes, 0);
                 containerSid = Marshal.AllocHGlobal(sidBytes.Length);

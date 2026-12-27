@@ -292,16 +292,17 @@ public sealed partial class PluginService
             start.Environment["TMP"] = temp;
 
             BoundedProcessResult result;
-            using (var job = ChildProcessJob.Create(manifest.MemoryLimitMegabytes * 1024L * 1024L, offline: true))
+            var sandbox = OfflineSandbox.ForPlugin(id);
+            using (var job = ChildProcessJob.Create(manifest.MemoryLimitMegabytes * 1024L * 1024L, sandbox))
             {
                 try
                 {
-                    // The program runs offline in an AppContainer, which reaches only what is opened to it:
-                    // its own folder to read and run, and this run's folder to write in. Older versions
-                    // opened the whole runs folder, so that entry is taken back first.
-                    OfflineSandbox.Allow(folder, FileSystemRights.ReadAndExecute);
-                    OfflineSandbox.Revoke(runRoot);
-                    OfflineSandbox.Allow(run, FileSystemRights.Modify);
+                    // The program runs offline in its own AppContainer, which reaches only what is opened
+                    // to it: its own folder to read and run, and this run's folder to write in. Older
+                    // versions opened the whole runs folder, so that entry is taken back first.
+                    sandbox.Allow(folder, FileSystemRights.ReadAndExecute);
+                    sandbox.Revoke(runRoot);
+                    sandbox.Allow(run, FileSystemRights.Modify);
                     result = BoundedProcessRunner.Run(
                         start,
                         manifest.TimeoutSeconds * 1000,

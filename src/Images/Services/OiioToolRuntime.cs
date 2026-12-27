@@ -325,8 +325,8 @@ public static partial class OiioToolRuntime
         start.Environment["TMP"] = runFolder;
         try
         {
-            using var job = ChildProcessJob.Create(MemoryLimitBytes, offline: true);
-            OfflineSandbox.Allow(Path.GetDirectoryName(start.FileName)!, FileSystemRights.ReadAndExecute);
+            using var job = ChildProcessJob.Create(MemoryLimitBytes, OfflineSandbox.OpenImageIO);
+            OfflineSandbox.OpenImageIO.Allow(Path.GetDirectoryName(start.FileName)!, FileSystemRights.ReadAndExecute);
             return BoundedProcessRunner.Run(start, (int)limit.TotalMilliseconds, outputLimit, outputLimit, job: job);
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
@@ -401,7 +401,7 @@ public static partial class OiioToolRuntime
             Directory.CreateDirectory(run.Folder);
             try
             {
-                OfflineSandbox.Allow(run.Folder, FileSystemRights.Modify);
+                OfflineSandbox.OpenImageIO.Allow(run.Folder, FileSystemRights.Modify);
                 return run;
             }
             catch

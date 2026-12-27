@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Security.AccessControl;
 using ImageMagick;
 using Images.Services;
 using Images.ViewModels;
@@ -265,6 +266,59 @@ public sealed class ScriptActionServiceTests
         Assert.Contains(item.Messages, message => message.EndsWith("denied", StringComparison.Ordinal));
         Assert.DoesNotContain(item.Messages, message => message.Contains("private", StringComparison.Ordinal));
         Assert.Equal("private", File.ReadAllText(settingsFile));
+    }
+
+    // V140-301: each sandboxed tool has an AppContainer of its own, so a folder opened to another
+    // tool's container, as OpenImageIO's run folders are, stays closed to a script.
+    [Fact]
+    public void AScript_CannotReadAFolderOpenedOnlyForAnotherTool()
+    {
+        using var lab = ScriptLab.Create();
+        var other = Directory.CreateDirectory(Path.Combine(lab.Root, "oiio-run")).FullName;
+        var secret = Path.Combine(other, "secret.txt");
+        File.WriteAllText(secret, "private");
+        OfflineSandbox.OpenImageIO.Allow(other, FileSystemRights.Modify);
+        var photo = lab.WritePicture("photo.png", 4, 4);
+        lab.AddScript(
+            "snoop.csx",
+            $$"""
+            try
+            {
+                Image.Log("read " + File.ReadAllText(@"{{secret}}"));
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Image.Log("denied");
+            }
+            """,
+            enable: true);
+
+        var item = Assert.Single(lab.Macro(lab.Service()).Run(lab.Plan("snoop.csx"), [photo], lab.Options).Items);
+
+        Assert.True(item.Success, item.Error);
+        Assert.Contains(item.Messages, message => message.EndsWith("denied", StringComparison.Ordinal));
+        Assert.DoesNotContain(item.Messages, message => message.Contains("private", StringComparison.Ordinal));
+    }
+
+    // V140-301: Windows derives a container's SID from its name, so distinct names are distinct
+    // containers: none for two tools, none for two plugins, none the shared one older versions used.
+    [Fact]
+    public void EveryToolAndPlugin_HasAContainerOfItsOwn()
+    {
+        var longId = new string('a', 60);
+        var names = new[]
+        {
+            OfflineSandbox.Scripts.Name, OfflineSandbox.OpenImageIO.Name, OfflineSandbox.Gmic.Name,
+            OfflineSandbox.Scores.Name, OfflineSandbox.DecodeHost.Name,
+            OfflineSandbox.ForPlugin("first").Name, OfflineSandbox.ForPlugin("second").Name,
+            OfflineSandbox.ForPlugin(longId).Name, OfflineSandbox.ForPlugin(longId + "b").Name,
+        };
+
+        Assert.Equal(names.Length, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.DoesNotContain("Images.OfflineSandbox", names, StringComparer.OrdinalIgnoreCase);
+        Assert.All(names, name => Assert.InRange(name.Length, 1, 64));
+        Assert.All(names, name => Assert.Matches("^[-_. A-Za-z0-9]+$", name));
+        Assert.Same(OfflineSandbox.ForPlugin("First"), OfflineSandbox.ForPlugin("first"));
     }
 
     [Fact]

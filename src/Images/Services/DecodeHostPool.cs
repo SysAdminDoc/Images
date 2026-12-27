@@ -582,10 +582,10 @@ internal sealed class DecodeHostProcess : IDisposable
                 // The container reads its own folder, without the Data folder a portable copy keeps
                 // there, and changes its work folder. No folder of the user's is opened to it.
                 OfflineSandbox.AllowExcept(Path.GetDirectoryName(hostPath)!, AppStorage.PortableDataFolderName, FileSystemRights.ReadAndExecute);
-                OfflineSandbox.Allow(workDirectory, FileSystemRights.Modify);
+                OfflineSandbox.DecodeHost.Allow(workDirectory, FileSystemRights.Modify);
             }
 
-            job = ChildProcessJob.Create(memoryLimitBytes, offline: sandboxed);
+            job = ChildProcessJob.Create(memoryLimitBytes, sandboxed ? OfflineSandbox.DecodeHost : null);
             child = job.Start(start);
         }
         catch (Exception ex)

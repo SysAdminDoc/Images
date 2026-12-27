@@ -140,14 +140,14 @@ public sealed class OiioToolRuntimeTests
             Assert.Empty(Directory.GetDirectories(OiioToolRuntime.CacheDirectory));
             Assert.DoesNotContain(
                 new FileInfo(converted).GetAccessControl().GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>(),
-                rule => rule.IdentityReference.Equals(OfflineSandbox.ContainerSid));
+                rule => rule.IdentityReference.Equals(OfflineSandbox.OpenImageIO.ContainerSid));
 
             Assert.Throws<InvalidOperationException>(() => OiioToolRuntime.ConvertForViewing(renamed));
 
             // Straight at the tool: it writes in its run folder, and can neither write nor read beside it.
             var tool = OiioToolRuntime.OiioTool!;
             var run = Directory.CreateDirectory(Path.Combine(temp.Path, "run")).FullName;
-            OfflineSandbox.Allow(run, FileSystemRights.Modify);
+            OfflineSandbox.OpenImageIO.Allow(run, FileSystemRights.Modify);
             var inside = Path.Combine(run, "plate.dpx");
             File.Copy(dpx, inside);
             var limit = TimeSpan.FromSeconds(30);

@@ -150,12 +150,12 @@ public static class PerceptualScoreService
         start.ArgumentList.Add(pair.EncodedPath);
 
         CancellationTokenRegistration registration = default;
-        using var job = ChildProcessJob.Create(MemoryLimitBytes, offline: true);
+        using var job = ChildProcessJob.Create(MemoryLimitBytes, OfflineSandbox.Scores);
         try
         {
-            // Offline, in the plugins' AppContainer: the tool reads its own folder and the pair's, nothing else.
-            OfflineSandbox.Allow(Path.GetDirectoryName(executable)!, FileSystemRights.ReadAndExecute);
-            OfflineSandbox.Allow(pair.Folder, FileSystemRights.Read);
+            // Offline, in the scorers' own AppContainer: the tool reads its own folder and the pair's, nothing else.
+            OfflineSandbox.Scores.Allow(Path.GetDirectoryName(executable)!, FileSystemRights.ReadAndExecute);
+            OfflineSandbox.Scores.Allow(pair.Folder, FileSystemRights.Read);
             var result = BoundedProcessRunner.Run(
                 start,
                 TimeoutMilliseconds,
