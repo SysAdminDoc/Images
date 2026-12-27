@@ -4866,6 +4866,9 @@ Details written to:
   <data name="RecoveryCenterTargetNotQualified" xml:space="preserve">
     <value>Restore target path is not fully qualified.</value>
   </data>
+  <data name="RecoveryCenterLogBusy" xml:space="preserve">
+    <value>Another Images window is using the recovery log. Try again in a moment.</value>
+  </data>
   <data name="RecoveryCenterTargetFolderMissing" xml:space="preserve">
     <value>Restore target folder is not available.</value>
   </data>

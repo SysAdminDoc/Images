@@ -363,6 +363,98 @@ public sealed class RecoveryCenterServiceTests
         }
     }
 
+    private const string WriterRootVariable = "IMAGES_TEST_RECOVERY_WRITER_ROOT";
+    private const string WriterNameVariable = "IMAGES_TEST_RECOVERY_WRITER_NAME";
+    private const string WriterReadyVariable = "IMAGES_TEST_RECOVERY_WRITER_READY";
+    private const string WriterGoVariable = "IMAGES_TEST_RECOVERY_WRITER_GO";
+    private const int EntriesPerWriter = 1_000;
+
+    [Fact]
+    public void TwoProcessesWritingAtOnce_LeaveEveryEntryReadable()
+    {
+        using var temp = TestDirectory.Create();
+        var root = Path.Combine(temp.Path, "recovery");
+        var id = Guid.NewGuid().ToString("N");
+        using var ready = new System.Threading.Semaphore(0, 2, @"Local\Images-test-ready-" + id);
+        using var go = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.ManualReset, @"Local\Images-test-go-" + id);
+        var writers = new[] { "first", "second" }.Select(name => StartWriter(root, name, id)).ToArray();
+        try
+        {
+            // Both processes are ready to write before either starts, so their writes overlap.
+            Assert.True(ready.WaitOne(TimeSpan.FromMinutes(5)) && ready.WaitOne(TimeSpan.FromMinutes(5)), "the writer processes didn't start");
+            go.Set();
+            foreach (var (writer, output) in writers)
+            {
+                Assert.True(writer.WaitForExit(TimeSpan.FromMinutes(5)), "a writer process didn't finish");
+                writer.WaitForExit();
+                Assert.True(writer.ExitCode == 0, $"a writer process failed: {output}");
+            }
+        }
+        finally
+        {
+            foreach (var (writer, _) in writers)
+            {
+                if (!writer.HasExited)
+                    writer.Kill(entireProcessTree: true);
+                writer.Dispose();
+            }
+        }
+
+        var records = CreateService(root).ListRecent(int.MaxValue);
+
+        Assert.Equal(2 * EntriesPerWriter, records.Count);
+        Assert.Equal(EntriesPerWriter, records.Count(record => record.Title == "first"));
+        Assert.Equal(EntriesPerWriter, records.Count(record => record.Title == "second"));
+    }
+
+    /// <summary>
+    /// The other half of <see cref="TwoProcessesWritingAtOnce_LeaveEveryEntryReadable"/>, run in a
+    /// process of its own. Does nothing when a test run reaches it on its own.
+    /// </summary>
+    [Fact]
+    public void WriterProcess_RecordsItsEntriesWhenStartedByTheTwoProcessTest()
+    {
+        if (Environment.GetEnvironmentVariable(WriterRootVariable) is not { Length: > 0 } root)
+            return;
+
+        var name = Environment.GetEnvironmentVariable(WriterNameVariable)!;
+        using (var ready = System.Threading.Semaphore.OpenExisting(Environment.GetEnvironmentVariable(WriterReadyVariable)!))
+            ready.Release();
+        using (var go = System.Threading.EventWaitHandle.OpenExisting(Environment.GetEnvironmentVariable(WriterGoVariable)!))
+            Assert.True(go.WaitOne(TimeSpan.FromMinutes(5)));
+
+        var service = new RecoveryCenterService(() => root);
+        for (var i = 0; i < EntriesPerWriter; i++)
+            service.RecordQuarantine($@"C:\photos\{name}-{i}.jpg", $@"C:\quarantine\{name}-{i}.jpg", name, "Moved.");
+    }
+
+    private static (System.Diagnostics.Process Process, System.Text.StringBuilder Output) StartWriter(string root, string name, string id)
+    {
+        var start = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+        };
+        start.ArgumentList.Add("-method");
+        start.ArgumentList.Add($"{typeof(RecoveryCenterServiceTests).FullName}.{nameof(WriterProcess_RecordsItsEntriesWhenStartedByTheTwoProcessTest)}");
+        start.Environment[WriterRootVariable] = root;
+        start.Environment[WriterNameVariable] = name;
+        start.Environment[WriterReadyVariable] = @"Local\Images-test-ready-" + id;
+        start.Environment[WriterGoVariable] = @"Local\Images-test-go-" + id;
+        var output = new System.Text.StringBuilder();
+        var process = new System.Diagnostics.Process { StartInfo = start };
+        // Read as it comes, so a full pipe never stalls the writer.
+        process.OutputDataReceived += (_, line) =>
+        {
+            lock (output)
+                output.AppendLine(line.Data);
+        };
+        process.Start();
+        process.BeginOutputReadLine();
+        return (process, output);
+    }
+
     private static RecoveryCenterService CreateCountingService(string root, Action onRead)
         => new(
             () => root,

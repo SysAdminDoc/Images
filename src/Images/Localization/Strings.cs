@@ -1588,6 +1588,7 @@ public static class Strings
     public static string RecoveryCenterTargetMissing => Get(nameof(RecoveryCenterTargetMissing));
     public static string RecoveryCenterTargetDevicePath => Get(nameof(RecoveryCenterTargetDevicePath));
     public static string RecoveryCenterTargetNotQualified => Get(nameof(RecoveryCenterTargetNotQualified));
+    public static string RecoveryCenterLogBusy => Get(nameof(RecoveryCenterLogBusy));
     public static string RecoveryCenterTargetFolderMissing => Get(nameof(RecoveryCenterTargetFolderMissing));
     public static string ArchiveNotSupported => Get(nameof(ArchiveNotSupported));
     public static string ArchiveReadFailedFormat => Get(nameof(ArchiveReadFailedFormat));

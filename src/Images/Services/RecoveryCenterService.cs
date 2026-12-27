@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.IO;
 using System.Security;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Images.Localization;
@@ -154,6 +156,9 @@ public sealed class RecoveryCenterService
     internal static readonly TimeSpan MaxRecordAge = TimeSpan.FromDays(365);
 
     private static readonly object PersistenceGate = new();
+
+    // How long a write waits for another Images process to finish with the same log.
+    private static readonly TimeSpan LogLockTimeout = TimeSpan.FromSeconds(10);
 
     // The size each log has to reach before it's worth reading again. Without it, a log that is still
     // large after compaction would be read on every append.
@@ -444,7 +449,7 @@ public sealed class RecoveryCenterService
         if (path is null || !File.Exists(path))
             return null;
 
-        lock (PersistenceGate)
+        return UnderLogLock(path, () =>
         {
             var records = LoadLatestRecords(path);
             var kept = records.Values
@@ -468,7 +473,7 @@ public sealed class RecoveryCenterService
 
             NextCompactionBytes.Remove(path);
             return new RecoveryLogClearing(aside, kept.Count, records.Count - kept.Count);
-        }
+        });
     }
 
     /// <summary>
@@ -480,7 +485,7 @@ public sealed class RecoveryCenterService
         ArgumentNullException.ThrowIfNull(clearing);
         var path = TryGetLogPath() ?? throw new IOException(Strings.RecoveryCenterTargetFolderMissing);
 
-        lock (PersistenceGate)
+        UnderLogLock(path, () =>
         {
             // The later line for a record wins, so records written since the clear stay current. A
             // log that can't be read fails the undo rather than losing its records.
@@ -499,7 +504,8 @@ public sealed class RecoveryCenterService
 
             File.Delete(clearing.AsidePath);
             NextCompactionBytes.Remove(path);
-        }
+            return true;
+        });
     }
 
     /// <summary>Deletes the log <see cref="ClearLog"/> set aside, once Undo is no longer offered.</summary>
@@ -751,13 +757,14 @@ public sealed class RecoveryCenterService
 
         try
         {
-            lock (PersistenceGate)
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var line = JsonSerializer.Serialize(record, JsonOptions) + Environment.NewLine;
+            return UnderLogLock(path, () =>
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                File.AppendAllText(path, JsonSerializer.Serialize(record, JsonOptions) + Environment.NewLine);
+                File.AppendAllText(path, line);
                 CompactLogIfNeeded(path);
-            }
-            return true;
+                return true;
+            });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
         {
@@ -780,28 +787,78 @@ public sealed class RecoveryCenterService
 
     private Dictionary<string, RecoveryActionRecord> LoadLatestRecords(string path)
     {
+        string[] lines;
+        try
+        {
+            lines = UnderLogLock(path, () => ReadLines(path));
+        }
+        catch (IOException)
+        {
+            // Another Images process kept the log past the wait.
+            lines = [];
+        }
+
+        var records = new Dictionary<string, RecoveryActionRecord>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in lines)
+        {
+            if (string.IsNullOrWhiteSpace(line))
+                continue;
+
+            try
+            {
+                var record = JsonSerializer.Deserialize<RecoveryActionRecord>(line, JsonOptions);
+                if (record is not null && !string.IsNullOrWhiteSpace(record.Id))
+                    records[record.Id] = record;
+            }
+            catch (JsonException)
+            {
+                // Keep the recovery center usable if one record is corrupt.
+            }
+        }
+
+        return records;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="action"/> while no other thread here and no other Images process touches
+    /// the log. Appends from two processes at once could fail or tear a line, and a rewrite could drop
+    /// a line the other process had just added. Throws an IOException when the log stays busy.
+    /// </summary>
+    private static T UnderLogLock<T>(string path, Func<T> action)
+    {
         lock (PersistenceGate)
         {
-            var records = new Dictionary<string, RecoveryActionRecord>(StringComparer.OrdinalIgnoreCase);
-            foreach (var line in ReadLines(path))
+            using var mutex = new Mutex(initiallyOwned: false, LogMutexName(path));
+            bool owned;
+            try
             {
-                if (string.IsNullOrWhiteSpace(line))
-                    continue;
-
-                try
-                {
-                    var record = JsonSerializer.Deserialize<RecoveryActionRecord>(line, JsonOptions);
-                    if (record is not null && !string.IsNullOrWhiteSpace(record.Id))
-                        records[record.Id] = record;
-                }
-                catch (JsonException)
-                {
-                    // Keep the recovery center usable if one record is corrupt.
-                }
+                owned = mutex.WaitOne(LogLockTimeout);
+            }
+            catch (AbandonedMutexException)
+            {
+                // A process ended while it held the log. A line it left torn is skipped when read.
+                owned = true;
             }
 
-            return records;
+            if (!owned)
+                throw new IOException(Strings.RecoveryCenterLogBusy);
+
+            try
+            {
+                return action();
+            }
+            finally
+            {
+                mutex.ReleaseMutex();
+            }
         }
+    }
+
+    /// <summary>One name per log, the same in every Images process of this Windows session.</summary>
+    internal static string LogMutexName(string path)
+    {
+        var key = Encoding.UTF8.GetBytes(NormalizePathForStorage(path).ToUpperInvariant());
+        return @"Local\Images-recovery-log-" + Convert.ToHexStringLower(SHA256.HashData(key))[..32];
     }
 
     private void CompactLogIfNeeded(string path)
