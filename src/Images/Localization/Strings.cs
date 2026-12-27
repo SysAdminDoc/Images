@@ -682,6 +682,9 @@ public static class Strings
     public static string SettingsLogsClearFailedFormat => Get(nameof(SettingsLogsClearFailedFormat));
     public static string SettingsRecoveryLogCleared => Get(nameof(SettingsRecoveryLogCleared));
     public static string SettingsRecoveryLogClearFailedFormat => Get(nameof(SettingsRecoveryLogClearFailedFormat));
+    public static string SettingsRecoveryLogClearedKeptFormat => Get(nameof(SettingsRecoveryLogClearedKeptFormat));
+    public static string SettingsRecoveryLogRestored => Get(nameof(SettingsRecoveryLogRestored));
+    public static string SettingsRecoveryLogRestoreFailedFormat => Get(nameof(SettingsRecoveryLogRestoreFailedFormat));
     public static string SettingsNetworkLogCleared => Get(nameof(SettingsNetworkLogCleared));
     public static string SettingsNetworkLogClearFailedFormat => Get(nameof(SettingsNetworkLogClearFailedFormat));
 

@@ -312,4 +312,68 @@ public sealed class SettingsViewModelTests
         Assert.Equal("high-contrast", destination.GetString(Keys.ThemeMode));
         Assert.Equal("O", destination.GetHotkey(CommandIds.Open)?.Key);
     }
+
+    [Fact]
+    public void ClearRecoveryLog_KeepsWhatCanStillBeUndoneAndUndoBringsBackEveryEntry()
+    {
+        using var temp = TestDirectory.Create();
+        var log = RecoveryLogWithFourEntries(temp, out var recovery, out var restorable, out var backups);
+        var viewModel = new SettingsViewModel(new SettingsService(Path.Combine(temp.Path, "settings.db")), recovery: recovery);
+
+        viewModel.ClearRecoveryLogCommand.Execute(null);
+
+        Assert.Equal(restorable.Order(), log.ListRecent().Select(record => record.Id).Order());
+        Assert.Equal(Strings.Format(nameof(Strings.SettingsRecoveryLogClearedKeptFormat), 2, "s"), viewModel.SettingsStatusText);
+        Assert.True(viewModel.StatusUndo.IsAvailable);
+
+        viewModel.StatusUndo.UndoCommand.Execute(null);
+
+        Assert.Equal(4, log.ListRecent().Count);
+        Assert.Equal(Strings.SettingsRecoveryLogRestored, viewModel.SettingsStatusText);
+        Assert.False(viewModel.StatusUndo.IsAvailable);
+        Assert.All(backups, path => Assert.True(File.Exists(path), path));
+    }
+
+    [Fact]
+    public void ClearRecoveryLog_WhenTheUndoOfferEnds_ClearsForGoodAndNeverDeletesABackup()
+    {
+        using var temp = TestDirectory.Create();
+        var log = RecoveryLogWithFourEntries(temp, out var recovery, out var restorable, out var backups);
+        var viewModel = new SettingsViewModel(new SettingsService(Path.Combine(temp.Path, "settings.db")), recovery: recovery);
+
+        viewModel.ClearRecoveryLogCommand.Execute(null);
+        viewModel.StatusUndo.Expire();
+
+        Assert.False(viewModel.StatusUndo.IsAvailable);
+        Assert.Equal(restorable.Order(), log.ListRecent().Select(record => record.Id).Order());
+        Assert.Equal(["recovery-log.jsonl"], Directory.GetFiles(Path.Combine(temp.Path, "recovery")).Select(Path.GetFileName));
+        Assert.All(backups, path => Assert.True(File.Exists(path), path));
+    }
+
+    /// <summary>
+    /// A quarantined file and a kept backup that can still be put back, plus a restored record and one
+    /// whose quarantined file is gone.
+    /// </summary>
+    private static RecoveryCenterService RecoveryLogWithFourEntries(
+        TestDirectory temp,
+        out RecoveryCenterService recovery,
+        out string[] restorable,
+        out string[] backups)
+    {
+        var root = Path.Combine(temp.Path, "recovery");
+        recovery = new RecoveryCenterService(() => root);
+        Directory.CreateDirectory(Path.Combine(temp.Path, "quarantine"));
+        Directory.CreateDirectory(Path.Combine(temp.Path, "backups"));
+        var quarantined = temp.WriteFile(Path.Combine("quarantine", "kept.jpg"), "kept");
+        var backup = temp.WriteFile(Path.Combine("backups", "photo.jpg"), "before");
+        var putBack = temp.WriteFile(Path.Combine("quarantine", "put-back.jpg"), "put back");
+        var keptRecord = recovery.RecordQuarantine(Path.Combine(temp.Path, "kept.jpg"), quarantined, "Quarantine", "Moved.");
+        var backupRecord = recovery.RecordWriteback(Path.Combine(temp.Path, "photo.jpg"), "Rotate", "Rotated.", backup);
+        var restored = recovery.RecordQuarantine(Path.Combine(temp.Path, "put-back.jpg"), putBack, "Quarantine", "Moved.");
+        Assert.Equal(RecoveryRestoreStatus.Restored, recovery.Restore(restored.Id).Status);
+        recovery.RecordQuarantine(Path.Combine(temp.Path, "gone.jpg"), Path.Combine(temp.Path, "quarantine", "gone.jpg"), "Quarantine", "Moved.");
+        restorable = [keptRecord.Id, backupRecord.Id];
+        backups = [quarantined, backup, Path.Combine(temp.Path, "put-back.jpg")];
+        return new RecoveryCenterService(() => root);
+    }
 }

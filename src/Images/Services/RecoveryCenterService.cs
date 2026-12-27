@@ -135,6 +135,12 @@ public sealed record RecoveryRestoreResult(
 /// <summary>What <see cref="RecoveryCenterService.RestoreBatch"/> did. Only files that had been moved count as restored.</summary>
 public sealed record RecoveryBatchRestoreResult(int RestoredCount, int FailedCount, string Message);
 
+/// <summary>
+/// What <see cref="RecoveryCenterService.ClearLog"/> did: the old log waits at <paramref name="AsidePath"/>
+/// until the Undo offer ends.
+/// </summary>
+public sealed record RecoveryLogClearing(string AsidePath, int KeptCount, int DroppedCount);
+
 public sealed class RecoveryCenterService
 {
     private const string LogFileName = "recovery-log.jsonl";
@@ -424,6 +430,90 @@ public sealed class RecoveryCenterService
             message += " " + Strings.Format(nameof(Strings.RecoveryCenterBatchMissingFormat), NameList(missing));
 
         return new RecoveryBatchRestoreResult(restored, failed, message);
+    }
+
+    /// <summary>
+    /// Clears the log of records that can no longer put anything back: restored ones, and ones whose
+    /// file or backup is gone. The old log is moved aside, so <see cref="UndoClearLog"/> can bring
+    /// every record back until <see cref="FinishClearLog"/> deletes it. No file a record names is
+    /// touched. Null when there is no log.
+    /// </summary>
+    public RecoveryLogClearing? ClearLog()
+    {
+        var path = TryGetLogPath();
+        if (path is null || !File.Exists(path))
+            return null;
+
+        lock (PersistenceGate)
+        {
+            var records = LoadLatestRecords(path);
+            var kept = records.Values
+                .Where(record => record.CanRestoreNow && !string.IsNullOrWhiteSpace(record.CurrentPath) && File.Exists(record.CurrentPath))
+                .OrderBy(record => record.CreatedUtc)
+                .ThenBy(record => record.Id, StringComparer.OrdinalIgnoreCase)
+                .Select(record => JsonSerializer.Serialize(record, JsonOptions))
+                .ToList();
+            var aside = path + ".cleared-" + Guid.NewGuid().ToString("N");
+            File.Move(path, aside);
+            try
+            {
+                if (kept.Count > 0)
+                    File.WriteAllLines(path, kept);
+            }
+            catch
+            {
+                File.Move(aside, path, overwrite: true);
+                throw;
+            }
+
+            NextCompactionBytes.Remove(path);
+            return new RecoveryLogClearing(aside, kept.Count, records.Count - kept.Count);
+        }
+    }
+
+    /// <summary>
+    /// Puts back the log <see cref="ClearLog"/> set aside, followed by anything recorded since. Throws
+    /// when it can't, and then changes nothing.
+    /// </summary>
+    public void UndoClearLog(RecoveryLogClearing clearing)
+    {
+        ArgumentNullException.ThrowIfNull(clearing);
+        var path = TryGetLogPath() ?? throw new IOException(Strings.RecoveryCenterTargetFolderMissing);
+
+        lock (PersistenceGate)
+        {
+            // The later line for a record wins, so records written since the clear stay current. A
+            // log that can't be read fails the undo rather than losing its records.
+            var since = File.Exists(path) ? _readLines(path) : [];
+            var tempPath = path + ".undo-" + Guid.NewGuid().ToString("N");
+            try
+            {
+                File.WriteAllLines(tempPath, _readLines(clearing.AsidePath).Concat(since));
+                File.Move(tempPath, path, overwrite: true);
+            }
+            finally
+            {
+                if (File.Exists(tempPath))
+                    File.Delete(tempPath);
+            }
+
+            File.Delete(clearing.AsidePath);
+            NextCompactionBytes.Remove(path);
+        }
+    }
+
+    /// <summary>Deletes the log <see cref="ClearLog"/> set aside, once Undo is no longer offered.</summary>
+    public void FinishClearLog(RecoveryLogClearing clearing)
+    {
+        ArgumentNullException.ThrowIfNull(clearing);
+        try
+        {
+            File.Delete(clearing.AsidePath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            // It is only an old copy of the log; the next clear leaves its own.
+        }
     }
 
     private const int MaxNamedFiles = 5;

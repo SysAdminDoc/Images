@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Clearing the recovery log can now be undone, and it keeps the changes you can still undo. No backup file is ever deleted by clearing the log. (V140-255)
 - Checking Content Credentials on many photos is faster, because the credentials tool is checked once per session instead of before every photo. The tool now runs with a memory limit and cannot start other programs. (V140-271)
 - A photo with valid Content Credentials no longer shows as Invalid just because the creator's identity couldn't be checked. It shows as signed by an untrusted signer, with a line saying the creator's identity couldn't be verified. (V140-254)
 - With "Keep the original modified date" on, adding keywords or other details to a JPEG, or removing its metadata, keeps the file's date, so a folder sorted by date no longer reorders during a culling session. (V140-266)

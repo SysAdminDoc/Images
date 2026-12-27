@@ -24,6 +24,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private readonly LocalDataStoreRegistry _localDataStores;
     private readonly PluginService _plugins;
     private readonly ScriptActionService _scripts;
+    private readonly RecoveryCenterService _recovery;
     private OcrCapabilityService.OcrCapabilityStatus _ocrStatus = OcrCapabilityService.GetStatus();
     private string? _settingsStatusText;
     private SettingsStatusToneKind _settingsStatusTone = SettingsStatusToneKind.Info;
@@ -38,7 +39,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         LocalDataStoreRegistry? localDataStores = null,
         SettingsTransferService? settingsTransfer = null,
         PluginService? plugins = null,
-        ScriptActionService? scripts = null)
+        ScriptActionService? scripts = null,
+        RecoveryCenterService? recovery = null)
     {
         _settings = settings;
         _shortcutService = new CommandShortcutService(settings);
@@ -46,6 +48,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _localDataStores = localDataStores ?? new LocalDataStoreRegistry();
         _plugins = plugins ?? new PluginService(settings);
         _scripts = scripts ?? new ScriptActionService(settings);
+        _recovery = recovery ?? new RecoveryCenterService();
         RefreshOcrStatusCommand = new RelayCommand(RefreshOcrStatus);
         OpenOcrLanguageSettingsCommand = new RelayCommand(OpenOcrLanguageSettings);
         OpenAppDataCommand = new RelayCommand(OpenAppData);
@@ -1486,20 +1489,43 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// Clears at once, keeping the records that can still put a file back. The old log waits aside
+    /// while Undo is offered and is deleted when the offer ends. No backup file is touched.
+    /// </summary>
     private void ClearRecoveryLog()
     {
         try
         {
-            var file = Path.Combine(
-                AppStorage.TryGetAppDirectory("recovery") ?? "", "recovery-log.jsonl");
-            if (File.Exists(file)) File.Delete(file);
-            SetStatus(Strings.SettingsRecoveryLogCleared, SettingsStatusToneKind.Success);
+            var cleared = _recovery.ClearLog();
+            SetStatus(
+                cleared is { KeptCount: > 0 }
+                    ? Strings.Format(nameof(Strings.SettingsRecoveryLogClearedKeptFormat), cleared.KeptCount, Plural(cleared.KeptCount))
+                    : Strings.SettingsRecoveryLogCleared,
+                SettingsStatusToneKind.Success);
             RefreshStorageDetail();
+            if (cleared is not null)
+                StatusUndo.Offer(() => UndoClearRecoveryLog(cleared), () => _recovery.FinishClearLog(cleared));
         }
         catch (Exception ex)
         {
             SetStatus(Strings.Format(nameof(Strings.SettingsRecoveryLogClearFailedFormat), ex.Message), SettingsStatusToneKind.Warning);
         }
+    }
+
+    private void UndoClearRecoveryLog(RecoveryLogClearing cleared)
+    {
+        try
+        {
+            _recovery.UndoClearLog(cleared);
+            SetStatus(Strings.SettingsRecoveryLogRestored, SettingsStatusToneKind.Success);
+        }
+        catch (Exception ex)
+        {
+            SetStatus(Strings.Format(nameof(Strings.SettingsRecoveryLogRestoreFailedFormat), ex.Message), SettingsStatusToneKind.Warning);
+        }
+
+        RefreshStorageDetail();
     }
 
     private void ClearNetworkLog()

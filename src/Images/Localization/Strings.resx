@@ -2448,6 +2448,15 @@ Details written to:
   <data name="SettingsRecoveryLogClearFailedFormat" xml:space="preserve">
     <value>Could not clear recovery log: {0}</value>
   </data>
+  <data name="SettingsRecoveryLogClearedKeptFormat" xml:space="preserve">
+    <value>Recovery log cleared. Kept {0} change{1} you can still undo.</value>
+  </data>
+  <data name="SettingsRecoveryLogRestored" xml:space="preserve">
+    <value>Recovery log restored.</value>
+  </data>
+  <data name="SettingsRecoveryLogRestoreFailedFormat" xml:space="preserve">
+    <value>Could not restore the recovery log: {0}</value>
+  </data>
   <data name="SettingsNetworkLogCleared" xml:space="preserve">
     <value>Network activity log cleared.</value>
   </data>
