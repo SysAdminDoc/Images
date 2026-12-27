@@ -137,6 +137,12 @@ The application is WPF on .NET 10. Tests cover file operations, decoders, metada
 
 Release builds are produced locally. The repository includes scripts for staging Ghostscript and `jpegtran`, generating checksums and an SBOM, publishing the self-contained app, building the Inno Setup installer, and assembling the portable archive.
 
+The release publish is self-contained and precompiled with ReadyToRun, so the first window doesn't wait for the JIT. It takes a few minutes longer than a plain build:
+
+```powershell
+dotnet publish src/Images -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish
+```
+
 Start with the [release checklist](docs/release-checklist.md). Codec and runtime decisions are documented in the [codec support policy](docs/codec-support-policy.md) and [integration policy](docs/integration-policy.md).
 
 ## More documentation

@@ -270,6 +270,13 @@ public partial class App : Application
         if (uiaBackground)
             window.PrepareUiaBackground();
         LaunchTiming.Log(_log, "main-window-created");
+        EventHandler? firstFrame = null;
+        firstFrame = (_, _) =>
+        {
+            window.ContentRendered -= firstFrame;
+            LaunchTiming.Log(_log, "main-window-content-rendered");
+        };
+        window.ContentRendered += firstFrame;
 
         // V20-32: `--peek <path>` enters chromeless preview mode (PowerToys Peek invocation
         // contract). Two-token form is the canonical PowerToys shape. Any non-peek single-path

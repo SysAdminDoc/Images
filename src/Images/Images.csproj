@@ -20,6 +20,17 @@
     <Copyright>Copyright (c) 2026 SysAdminDoc</Copyright>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Resources\icon.ico</ApplicationIcon>
+    <!-- A viewer wants short pauses, not throughput: workstation GC with background collection.
+         These are the runtime defaults; stating them keeps a later SDK or host change from
+         flipping them without anyone noticing. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+  </PropertyGroup>
+
+  <!-- The win-x64 release publish precompiles the app and its libraries (ReadyToRun), so the
+       first window doesn't wait for the JIT. Build and test runs are unaffected. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' == 'win-x64'">
+    <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
 
   <ItemGroup>

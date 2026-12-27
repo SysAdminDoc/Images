@@ -50,6 +50,19 @@ That single local gate runs version sync, restore, Release build, tests, the WPF
 6b. Build the ZIP from the publish folder as it is. It carries `portable.txt`, which makes the ZIP keep its data in a `Data` folder beside `Images.exe`, and the installer leaves that file out. If a `Data` folder appears in publish, delete it before zipping.
 7. Do not mutate assets attached to an already-published version; publish a patch release instead.
 
+## Startup Baseline
+
+The win-x64 Release publish is ReadyToRun (`PublishReadyToRun` in `src\Images\Images.csproj`), so `Images.dll` is about 13.6 MB rather than 7.2 MB and the publish takes a few minutes longer. `Images.runtimeconfig.json` in the publish folder should keep `System.GC.Server` false and `System.GC.Concurrent` true; a test checks both.
+
+Baseline taken 2026-12-27 on the development PC (NVMe SSD, 15.5 GB RAM) with the v0.2.33 code plus ReadyToRun. Each run started the published `Images.exe --uia-background <34 KB JPEG>` and read the `Startup timing` lines in the app log, which count from process start. Warm is the best of 5 launches in each of two interleaved rounds. Cold is the best of 3 launches of a copy made with `robocopy /J`, whose files were therefore not in the file cache.
+
+| Publish | Window painted (`main-window-content-rendered`), warm / cold | First image (`first-image-displayed`), warm / cold |
+| --- | --- | --- |
+| JIT only | 825 / 1157 ms | 904 / 1245 ms |
+| ReadyToRun | 663 / 1036 ms | 727 / 1095 ms |
+
+Target: 500 ms from process start to the first image, warm and cold. A user named that bar for opening an image. ReadyToRun leaves the warm start about 230 ms short and the cold start about 600 ms short. In the warm ReadyToRun runs, App startup began at about 125 ms and `main-window-created` came at about 495 ms, so building the main window is the largest share. `--uia-background` skips the Explorer sort lookup and the catalog scan, so a normal launch does a little more work. Measure the same way before a release that changes startup, and update this table.
+
 ## Installer Check On A Real PC
 
 The tests read the installer script; they don't run it. Before publishing, install on a PC or virtual machine that can be thrown away:

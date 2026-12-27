@@ -124,6 +124,22 @@ public sealed class ReproducibleBuildConfigurationTests
         Assert.Contains("tests/Images.Benchmarks/packages.lock.json text eol=lf", attributes, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void TheViewerRunsWorkstationBackgroundGc_AndItsReleasePublishIsPrecompiled()
+    {
+        using var runtimeConfig = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Images.runtimeconfig.json")));
+        var properties = runtimeConfig.RootElement.GetProperty("runtimeOptions").GetProperty("configProperties");
+        Assert.False(properties.GetProperty("System.GC.Server").GetBoolean());
+        Assert.True(properties.GetProperty("System.GC.Concurrent").GetBoolean());
+
+        var project = XDocument.Load(Path.Combine(RepositoryRoot(), "src", "Images", "Images.csproj"));
+        var readyToRun = project.Descendants("PublishReadyToRun").Single();
+        Assert.Equal("true", readyToRun.Value);
+        var condition = (string?)readyToRun.Parent!.Attribute("Condition") ?? "";
+        Assert.Contains("'$(Configuration)' == 'Release'", condition, StringComparison.Ordinal);
+        Assert.Contains("'$(RuntimeIdentifier)' == 'win-x64'", condition, StringComparison.Ordinal);
+    }
+
     private static void AssertLockFile(string path)
     {
         Assert.True(File.Exists(path), $"NuGet lock file is missing: {path}");
