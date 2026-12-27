@@ -297,7 +297,7 @@ if ($VerifyOnly) {
     }
 
     if ($RequireAll -and $missing.Count -gt 0) {
-        throw "Pinned encoders are not staged in '$destinationFull': $($missing -join ', ')."
+        throw "Pinned encoders are not staged in '$destinationFull': $($missing -join ', '). Every release carries all of them: run scripts\Prepare-EncoderBundle.ps1 -Force, then publish again."
     }
 
     Write-Host "Encoder bundle in '$destinationFull' matches the pins."

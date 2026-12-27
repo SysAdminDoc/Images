@@ -10,6 +10,7 @@ param(
     [switch]$RequireGhostscript,
     [switch]$RequireJpegTran,
     [switch]$RequireEncoders,
+    [switch]$AllowMissingEncoders,
     [switch]$SkipTests,
     [switch]$SkipLocalization,
     [switch]$SkipReleaseDiagnostics,
@@ -23,6 +24,14 @@ if ([string]::IsNullOrWhiteSpace($RepositoryRoot)) {
 }
 
 $RepositoryRoot = [System.IO.Path]::GetFullPath($RepositoryRoot)
+
+# A release run, one given a package folder or the release assets, needs every pinned export
+# encoder and quality score: releases offer the encoder-backed exports and best-of export, which
+# needs ssimulacra2. -AllowMissingEncoders is only for a private build that leaves them out.
+$isReleaseRun = -not ([string]::IsNullOrWhiteSpace($PortableDir) -and [string]::IsNullOrWhiteSpace($InstalledDir) -and [string]::IsNullOrWhiteSpace($ReleaseAssetsDir))
+if ($isReleaseRun -and -not $AllowMissingEncoders) {
+    $RequireEncoders = [switch]$true
+}
 
 function Resolve-RepoPath {
     param([string]$RelativePath)
@@ -551,6 +560,6 @@ foreach ($outputDir in @($PortableDir, $InstalledDir)) {
 Write-Host "Generating SBOM and provenance bundle..."
 $sbomScript = Join-Path $PSScriptRoot "New-Sbom.ps1"
 $sbomOutputDir = Resolve-RepoPath "artifacts\release-readiness"
-& $sbomScript -RepositoryRoot $RepositoryRoot -OutputDir $sbomOutputDir
+& $sbomScript -RepositoryRoot $RepositoryRoot -OutputDir $sbomOutputDir -RequireEncoders:$RequireEncoders
 
 Write-Host "Release readiness validated."

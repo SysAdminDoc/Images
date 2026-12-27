@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Every release now has to include the bundled export encoders and quality tools, so the bundled PNG, WebP, AVIF and JPEG XL export and best-of export work right after a download. (V140-247)
 - The optional whole-slide image pack is no longer in the ZIP or the installer while an OpenSlide security flaw is unfixed. You can still add it to an installed copy by hand. (V140-248)
 - The ZIP and the installer now include the Images licence, the notices, and a full list of the third-party software in the release with the licence texts it needs. The About window opens each of them. (V140-246)
 - A privacy reset now keeps what it cleared for 7 days so you can undo it, and the first start after that deletes it for good. Location-free copies made for the Windows share sheet now appear in the local data list and are cleared by a privacy reset. (V140-256)

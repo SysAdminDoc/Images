@@ -1,6 +1,8 @@
 param(
     [string]$RepositoryRoot = "",
-    [string]$OutputDir = ""
+    [string]$OutputDir = "",
+    # A release lists every pinned export encoder and quality score; one not staged stops it.
+    [switch]$RequireEncoders
 )
 
 $ErrorActionPreference = "Stop"
@@ -35,6 +37,29 @@ if (-not (Test-Path -LiteralPath $projectPath)) {
 [xml]$project = Get-Content -Raw -LiteralPath $projectPath
 $propertyGroup = @($project.Project.PropertyGroup) | Where-Object { $_.Version } | Select-Object -First 1
 $version = ([string]$propertyGroup.Version).Trim()
+
+# Export encoders are listed when staged; their pins live in one tracked file. A release needs
+# them all, so that is checked before the slow SBOM tool runs.
+$encoderDir = Join-Path $RepositoryRoot "src\Images\Codecs\Encoders"
+$encoderPinsPath = Join-Path $RepositoryRoot "src\Images\Codecs\Encoders\encoders.json"
+$stagedEncoders = @()
+$metricNames = @()
+if (Test-Path -LiteralPath $encoderPinsPath) {
+    $encoderPins = ConvertFrom-JsonCompat -Json (Get-Content -Raw -LiteralPath $encoderPinsPath)
+    $pinnedEncoders = @(@($encoderPins.encoders) + @($encoderPins.metrics | Where-Object { $_ }))
+    $metricNames = @($encoderPins.metrics | Where-Object { $_ } | ForEach-Object { $_.name })
+    $stagedEncoders = @($pinnedEncoders | Where-Object {
+        Test-Path -LiteralPath (Join-Path $encoderDir $_.executable)
+    })
+    $missingEncoders = @($pinnedEncoders | Where-Object {
+        -not (Test-Path -LiteralPath (Join-Path $encoderDir $_.executable))
+    } | ForEach-Object { $_.name })
+    if ($RequireEncoders -and $missingEncoders.Count -gt 0) {
+        throw "The release SBOM must list every pinned encoder, and these are not staged in ${encoderDir}: $($missingEncoders -join ', '). Run scripts\Prepare-EncoderBundle.ps1 -Force."
+    }
+} elseif ($RequireEncoders) {
+    throw "Encoder pins not found: $encoderPinsPath"
+}
 
 $nugetBomPath = Join-Path $OutputDir "bom.json"
 $toolManifestPath = Join-Path $RepositoryRoot ".config\dotnet-tools.json"
@@ -103,17 +128,6 @@ if (Test-Path -LiteralPath $jpegTranProvPath) {
         scope = "optional"
         purl = "pkg:github/libjpeg-turbo/libjpeg-turbo@3.2.2"
     }
-}
-
-# Export encoders are listed only when staged; their pins live in one tracked file.
-$encoderDir = Join-Path $RepositoryRoot "src\Images\Codecs\Encoders"
-$encoderPinsPath = Join-Path $RepositoryRoot "src\Images\Codecs\Encoders\encoders.json"
-$stagedEncoders = @()
-if (Test-Path -LiteralPath $encoderPinsPath) {
-    $encoderPins = ConvertFrom-JsonCompat -Json (Get-Content -Raw -LiteralPath $encoderPinsPath)
-    $stagedEncoders = @(@($encoderPins.encoders) + @($encoderPins.metrics | Where-Object { $_ }) | Where-Object {
-        Test-Path -LiteralPath (Join-Path $encoderDir $_.executable)
-    })
 }
 
 foreach ($encoder in $stagedEncoders) {
@@ -272,7 +286,8 @@ if (Test-Path -LiteralPath $gsDir) {
     $provenanceLines += "    Source: ghostscript-10.08.1.tar.xz, attached to this release (AGPL-3.0)"
 }
 foreach ($encoder in $stagedEncoders) {
-    $provenanceLines += "  $($encoder.name) $($encoder.version) [$($encoder.license)] - optional, $($encoder.format) export encoder"
+    $role = if ($metricNames -contains $encoder.name) { $encoder.description } else { "$($encoder.format) export encoder" }
+    $provenanceLines += "  $($encoder.name) $($encoder.version) [$($encoder.license)] - optional, $role"
     $provenanceLines += "    SHA-256: $($encoder.executableSha256)"
 }
 
