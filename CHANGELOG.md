@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Names added in Windows Photo Gallery now line up with the right faces on photos taken sideways. (V140-260)
 - Canon CR3 photos now open with their full-size built-in preview instead of a smaller one. (V140-295)
 - Logs no longer record the map location you searched near. (V140-289)
 - Scripts in the portable version can no longer read your settings, library or catalog. (V140-274)

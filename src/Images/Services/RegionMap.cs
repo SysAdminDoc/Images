@@ -100,7 +100,8 @@ internal sealed class RegionMap
 /// <summary>
 /// Moves the regions other programs save on a picture (Metadata Working Group <c>mwg-rs</c> and
 /// Microsoft Photo <c>MP</c>) to where they belong after an edit. Regions sit on the picture as it
-/// is stored, before its orientation tag is applied, so the old tag is undone first.
+/// is stored, before its orientation tag is applied, so the old tag is undone first (the opposite
+/// turn for a Microsoft rectangle on orientations 6 and 8).
 /// </summary>
 internal static class XmpRegions
 {
@@ -120,15 +121,35 @@ internal static class XmpRegions
             return false;
 
         var changed = false;
-        foreach (var description in document.Descendants(Rdf + "RDF").Elements(Rdf + "Description").ToList())
+        var descriptions = document.Descendants(Rdf + "RDF").Elements(Rdf + "Description").ToList();
+        // Microsoft rectangles take the opposite turn on orientations 6 and 8 unless named MWG faces
+        // sit beside them (PeopleRegions.MicrosoftOrientation). Checked before the MWG regions move,
+        // since a crop can remove some, and after, for the turn they are saved with.
+        var mwgBefore = PeopleRegions.HasNamedMwgFaces(document);
+        foreach (var description in descriptions)
         {
-            var orientation = sourceOrientation is >= 1 and <= 8 ? sourceOrientation : ReadXmpOrientation(description);
-            var target = targetOrientation is >= 1 and <= 8 ? targetOrientation : orientation;
+            var (orientation, target) = Orientations(description);
             changed |= MoveMwg(description, map, orientation, target);
-            changed |= MoveMicrosoft(description, map, orientation, target);
+        }
+
+        var mwgAfter = PeopleRegions.HasNamedMwgFaces(document);
+        foreach (var description in descriptions)
+        {
+            var (orientation, target) = Orientations(description);
+            changed |= MoveMicrosoft(
+                description,
+                map,
+                PeopleRegions.MicrosoftOrientation(orientation, mwgBefore),
+                PeopleRegions.MicrosoftOrientation(target, mwgAfter));
         }
 
         return changed;
+
+        (int Orientation, int Target) Orientations(XElement description)
+        {
+            var orientation = sourceOrientation is >= 1 and <= 8 ? sourceOrientation : ReadXmpOrientation(description);
+            return (orientation, targetOrientation is >= 1 and <= 8 ? targetOrientation : orientation);
+        }
     }
 
     /// <summary>Applies the same move to the photo's own <c>photo.jpg.xmp</c> after an in-place edit.</summary>

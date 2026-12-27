@@ -105,4 +105,97 @@ public sealed class PeopleRegionsTests
         var mirrored = PeopleRegions.Upright(stored, Orientation.TopRight);
         Assert.Equal((0.7, 0.2), (Math.Round(mirrored.Left, 6), Math.Round(mirrored.Top, 6)));
     }
+
+    // V140-260: Microsoft apps save the rectangle turned 180 degrees from the MWG convention on
+    // orientations 6 and 8 (PhotoPrism #5994). On both pictures below Jane's face is centred at
+    // (0.3, 0.2) of the upright 300 x 400 picture: MWG stores that at (0.2, 0.7) for orientation 6
+    // and (0.8, 0.3) for orientation 8, and Microsoft at the opposite points.
+    [Theory]
+    [InlineData(Orientation.RightTop, "0.75, 0.25, 0.1, 0.1", 0.2, 0.7)]
+    [InlineData(Orientation.LeftBottom, "0.15, 0.65, 0.1, 0.1", 0.8, 0.3)]
+    public void AMicrosoftRegion_OnAPictureTurnedAQuarter_LandsOnTheFace_AndAnMwgRegionStaysAsItWas(
+        Orientation orientation, string microsoftRectangle, double mwgX, double mwgY)
+    {
+        var face = new FaceDetection(70, 60, 40, 40, 0.99, []);
+        var mwg = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"""
+            <x:xmpmeta xmlns:x="adobe:ns:meta/">
+              <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+                <rdf:Description rdf:about="" xmlns:mwg-rs="http://www.metadataworkinggroup.com/schemas/regions/"
+                    xmlns:stArea="http://ns.adobe.com/xmp/sType/Area#">
+                  <mwg-rs:Regions rdf:parseType="Resource">
+                    <mwg-rs:RegionList>
+                      <rdf:Bag>
+                        <rdf:li rdf:parseType="Resource">
+                          <mwg-rs:Type>Face</mwg-rs:Type>
+                          <mwg-rs:Name>Jane Doe</mwg-rs:Name>
+                          <mwg-rs:Area stArea:x="{mwgX}" stArea:y="{mwgY}" stArea:w="0.1" stArea:h="0.1" stArea:unit="normalized"/>
+                        </rdf:li>
+                      </rdf:Bag>
+                    </mwg-rs:RegionList>
+                  </mwg-rs:Regions>
+                </rdf:Description>
+              </rdf:RDF>
+            </x:xmpmeta>
+            """);
+
+        foreach (var xmp in new[] { MicrosoftXmp(("Jane Doe", microsoftRectangle)), mwg })
+        {
+            var regions = PeopleRegions.Read(System.Xml.Linq.XDocument.Parse(xmp), orientation);
+            var people = new PeopleOnFile(regions, orientation, 300, 400);
+            Assert.Equal("Jane Doe", PeopleRegions.NameFor(people, face));
+        }
+    }
+
+    [Fact]
+    public void ANamelessRegionCoveringThePicture_IsNotAFace()
+    {
+        // Windows Phone saves the whole picture as a region with no name, in both formats.
+        var microsoft = PeopleRegions.Read(System.Xml.Linq.XDocument.Parse(MicrosoftXmp((null, "0, 0, 1, 1"))), Orientation.RightTop);
+        var mwg = PeopleRegions.Read(System.Xml.Linq.XDocument.Parse("""
+            <x:xmpmeta xmlns:x="adobe:ns:meta/">
+              <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+                <rdf:Description rdf:about="" xmlns:mwg-rs="http://www.metadataworkinggroup.com/schemas/regions/"
+                    xmlns:stArea="http://ns.adobe.com/xmp/sType/Area#">
+                  <mwg-rs:Regions rdf:parseType="Resource">
+                    <mwg-rs:RegionList>
+                      <rdf:Bag>
+                        <rdf:li rdf:parseType="Resource">
+                          <mwg-rs:Area stArea:x="0.5" stArea:y="0.5" stArea:w="1" stArea:h="1" stArea:unit="normalized"/>
+                        </rdf:li>
+                      </rdf:Bag>
+                    </mwg-rs:RegionList>
+                  </mwg-rs:Regions>
+                </rdf:Description>
+              </rdf:RDF>
+            </x:xmpmeta>
+            """), Orientation.RightTop);
+
+        Assert.Empty(microsoft);
+        Assert.Empty(mwg);
+        Assert.Null(PeopleRegions.NameFor(new PeopleOnFile([.. microsoft, .. mwg], Orientation.RightTop, 300, 400), new FaceDetection(130, 180, 40, 40, 0.99, [])));
+    }
+
+    private static string MicrosoftXmp((string? Name, string Rectangle) region)
+    {
+        var name = region.Name is null ? "" : $" MPReg:PersonDisplayName=\"{region.Name}\"";
+        return $"""
+            <x:xmpmeta xmlns:x="adobe:ns:meta/">
+              <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+                <rdf:Description rdf:about="" xmlns:MP="http://ns.microsoft.com/photo/1.2/"
+                    xmlns:MPRI="http://ns.microsoft.com/photo/1.2/t/RegionInfo#"
+                    xmlns:MPReg="http://ns.microsoft.com/photo/1.2/t/Region#">
+                  <MP:RegionInfo rdf:parseType="Resource">
+                    <MPRI:Regions>
+                      <rdf:Bag>
+                        <rdf:li>
+                          <rdf:Description MPReg:Rectangle="{region.Rectangle}"{name}/>
+                        </rdf:li>
+                      </rdf:Bag>
+                    </MPRI:Regions>
+                  </MP:RegionInfo>
+                </rdf:Description>
+              </rdf:RDF>
+            </x:xmpmeta>
+            """;
+    }
 }

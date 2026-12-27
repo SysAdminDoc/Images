@@ -43,10 +43,16 @@ public static class PeopleRegions
     private static readonly XNamespace MpRi = "http://ns.microsoft.com/photo/1.2/t/RegionInfo#";
     private static readonly XNamespace MpReg = "http://ns.microsoft.com/photo/1.2/t/Region#";
 
-    public static IReadOnlyList<PeopleRegion> Read(XDocument document)
+    /// <summary>
+    /// The named people in <paramref name="document"/>, their boxes in the Metadata Working Group
+    /// convention whatever program wrote them. <paramref name="orientation"/> is the picture's own,
+    /// which decides how a Microsoft rectangle is read (see <see cref="MicrosoftOrientation"/>).
+    /// </summary>
+    public static IReadOnlyList<PeopleRegion> Read(XDocument document, Orientation orientation = Orientation.Undefined)
     {
         ArgumentNullException.ThrowIfNull(document);
         var regions = new List<PeopleRegion>();
+        var turned = MicrosoftOrientation((int)orientation, HasNamedMwgFaces(document)) != (int)orientation;
         foreach (var info in document.Descendants(Mp + "RegionInfo"))
         {
             var root = info.Element(Rdf + "Description") ?? info;
@@ -60,7 +66,9 @@ public static class PeopleRegions
                 regions.Add(parts is { Length: 4 } &&
                             TryNumber(parts[0], out var x) && TryNumber(parts[1], out var y) &&
                             TryNumber(parts[2], out var w) && TryNumber(parts[3], out var h)
-                    ? new PeopleRegion(name, x, y, w, h)
+                    ? turned
+                        ? new PeopleRegion(name, 1 - x - w, 1 - y - h, w, h)
+                        : new PeopleRegion(name, x, y, w, h)
                     : new PeopleRegion(name, 0, 0, 0, 0));
             }
         }
@@ -69,12 +77,10 @@ public static class PeopleRegions
         {
             foreach (var item in list.Elements().Elements(Rdf + "li"))
             {
-                var region = item.Element(Rdf + "Description") ?? item;
-                if (Field(region, MwgRs + "Type") is { } type && !type.Equals("Face", StringComparison.OrdinalIgnoreCase))
-                    continue;
-                if (Field(region, MwgRs + "Name") is not { } name)
+                if (NamedMwgFace(item) is not { } name)
                     continue;
 
+                var region = item.Element(Rdf + "Description") ?? item;
                 var area = region.Element(MwgRs + "Area");
                 var areaRoot = area?.Element(Rdf + "Description") ?? area;
                 var unit = areaRoot is null ? null : Field(areaRoot, StArea + "unit");
@@ -92,6 +98,36 @@ public static class PeopleRegions
         return regions;
     }
 
+    /// <summary>
+    /// The orientation whose turn puts a Microsoft Photo rectangle upright. Windows Photo Gallery
+    /// and other Microsoft apps store <c>MP:RegionInfo</c> rectangles turned 180 degrees from the
+    /// Metadata Working Group convention on orientations 6 and 8, so they take the opposite turn;
+    /// every other orientation is its own inverse (PhotoPrism #5994). digiKam writes both kinds the
+    /// same way, so rectangles beside named MWG faces keep the MWG turn until a rotated digiKam file
+    /// shows otherwise.
+    /// </summary>
+    internal static int MicrosoftOrientation(int orientation, bool besideMwgFaces) => besideMwgFaces
+        ? orientation
+        : orientation switch
+        {
+            6 => 8,
+            8 => 6,
+            _ => orientation,
+        };
+
+    /// <summary>Whether <paramref name="scope"/> names anyone in a Metadata Working Group face region.</summary>
+    internal static bool HasNamedMwgFaces(XContainer scope)
+        => scope.Descendants(MwgRs + "RegionList").Elements().Elements(Rdf + "li").Any(item => NamedMwgFace(item) is not null);
+
+    // The name on an MWG region that is a face or has no type, or null.
+    private static string? NamedMwgFace(XElement item)
+    {
+        var region = item.Element(Rdf + "Description") ?? item;
+        if (Field(region, MwgRs + "Type") is { } type && !type.Equals("Face", StringComparison.OrdinalIgnoreCase))
+            return null;
+        return Field(region, MwgRs + "Name");
+    }
+
     /// <summary>The people in the picture's own XMP packet.</summary>
     public static IReadOnlyList<PeopleRegion> FromProfile(IMagickImage<float>? image)
     {
@@ -101,7 +137,7 @@ public static class PeopleRegions
         try
         {
             using var stream = new MemoryStream(packet, writable: false);
-            return Read(BoundedXmlReader.Load(stream));
+            return Read(BoundedXmlReader.Load(stream), image.Orientation);
         }
         catch (Exception ex) when (ex is XmlException or InvalidDataException or InvalidOperationException)
         {
@@ -118,7 +154,7 @@ public static class PeopleRegions
         {
             try
             {
-                regions.AddRange(Read(BoundedXmlReader.Load(sidecar)));
+                regions.AddRange(Read(BoundedXmlReader.Load(sidecar), header.Orientation));
                 break;
             }
             catch (Exception ex) when (ex is XmlException or InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException)

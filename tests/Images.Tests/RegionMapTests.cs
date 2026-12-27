@@ -100,6 +100,40 @@ public sealed class RegionMapTests
             (dimensions.Attribute(StDim + "w")!.Value, dimensions.Attribute(StDim + "h")!.Value));
     }
 
+    // V140-260: on its own, a Microsoft rectangle on orientation 6 or 8 is stored turned 180 degrees
+    // from the MWG convention (PhotoPrism #5994). The face above, at (0.75, 0.25) of the upright
+    // 200 x 400 picture, is saved by Microsoft apps at the opposite point to where MWG has it.
+    [Theory]
+    [InlineData(6, "0.7, 0.7, 0.1, 0.1")]
+    [InlineData(8, "0.2, 0.2, 0.1, 0.1")]
+    public void RefreshXmp_TurnsAMicrosoftRegionUpright_TheWayMicrosoftAppsSaveIt(int orientation, string stored)
+    {
+        var packet = $"""
+            <x:xmpmeta xmlns:x="adobe:ns:meta/">
+              <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+                <rdf:Description rdf:about=""
+                    xmlns:MP="http://ns.microsoft.com/photo/1.2/"
+                    xmlns:MPRI="http://ns.microsoft.com/photo/1.2/t/RegionInfo#"
+                    xmlns:MPReg="http://ns.microsoft.com/photo/1.2/t/Region#">
+                  <MP:RegionInfo rdf:parseType="Resource">
+                    <MPRI:Regions>
+                      <rdf:Bag>
+                        <rdf:li MPReg:Rectangle="{stored}" MPReg:PersonDisplayName="Ann" />
+                      </rdf:Bag>
+                    </MPRI:Regions>
+                  </MP:RegionInfo>
+                </rdf:Description>
+              </rdf:RDF>
+            </x:xmpmeta>
+            """;
+
+        var refreshed = EditedMetadata.RefreshXmp(Encoding.UTF8.GetBytes(packet), 200, 400, turnedUpright: true, RegionMap.Start(200, 400), orientation);
+
+        var document = XDocument.Parse(Encoding.UTF8.GetString(refreshed!));
+        var rectangle = Assert.Single(document.Descendants(Rdf + "li").Attributes(MpReg + "Rectangle")).Value.Split(',').Select(Number);
+        Assert.Equal([0.7, 0.2, 0.1, 0.1], rectangle);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
