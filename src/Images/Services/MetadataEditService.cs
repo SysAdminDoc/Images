@@ -25,8 +25,8 @@ public sealed record MetadataStripResult(int RemovedCount, IReadOnlyList<string>
 
 /// <summary>
 /// In-place metadata editing operations. Lossless formats keep their pixel
-/// data bit-identical; JPEG strips re-encode at the source's estimated
-/// quality (ImageMagick has no metadata-only JPEG rewrite).
+/// data bit-identical, and a JPEG keeps its picture data byte for byte, gain
+/// map included: only the segments in front of each picture change.
 /// Every frame of an animation and every page of a TIFF is processed. A
 /// file that can't be written back whole is refused, never flattened.
 /// Writes are atomic: a temp file is produced alongside the source and
@@ -118,6 +118,17 @@ public static class MetadataEditService
             return preview.RemovedCount == 0 ? preview : throw new InPlaceEditRefusedException(reason);
         }
 
+        if (ReadJpeg(path) is { } jpeg)
+        {
+            using var stripped = new MemoryStream();
+            if (StripJpeg(jpeg, categories, stripped) is { } jpegResult)
+            {
+                if (jpegResult.RemovedCount > 0)
+                    ReplaceFile(path, stripped.WriteTo, beforeWrite);
+                return jpegResult;
+            }
+        }
+
         using var frames = InPlaceImageFile.ReadFrames(path, layout);
 
         var result = StripCore(frames, categories);
@@ -127,13 +138,19 @@ public static class MetadataEditService
         foreach (var frame in frames)
             EditedMetadata.Refresh(frame);
         InPlaceImageFile.KeepCompression(frames);
+        ReplaceFile(path, stream => InPlaceImageFile.Write(frames, stream), beforeWrite);
+        return result;
+    }
 
+    /// <summary>Writes the file anew next to it and swaps it in, so a failure leaves the original.</summary>
+    private static void ReplaceFile(string path, Action<Stream> write, Action? beforeWrite)
+    {
         var dir = Path.GetDirectoryName(path) ?? Path.GetTempPath();
         var tmp = Path.Combine(dir, $".images-{Guid.NewGuid():N}{Path.GetExtension(path)}.tmp");
         try
         {
             using (var stream = new FileStream(tmp, FileMode.CreateNew, FileAccess.ReadWrite))
-                InPlaceImageFile.Write(frames, stream);
+                write(stream);
             beforeWrite?.Invoke();
             File.Replace(tmp, path, null);
         }
@@ -142,9 +159,176 @@ public static class MetadataEditService
             try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
             throw;
         }
-
-        return result;
     }
+
+    /// <summary>The whole file when it's a JPEG, or null.</summary>
+    private static byte[]? ReadJpeg(string path)
+    {
+        if (SupportedImageFormats.IsRawExtension(Path.GetExtension(path)))
+            return null;
+
+        using var stream = MagickSafeReader.OpenSharedRead(path);
+        Span<byte> start = stackalloc byte[3];
+        if (stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false) < start.Length ||
+            !start.SequenceEqual((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]))
+            return null;
+
+        var jpeg = new byte[stream.Length];
+        stream.Position = 0;
+        stream.ReadExactly(jpeg);
+        return jpeg;
+    }
+
+    /// <summary>
+    /// Removes the fields from a JPEG without decoding it. The picture isn't turned, so its
+    /// orientation stays. Returns null for a file this can't take apart, which then goes the way
+    /// every other format does.
+    /// </summary>
+    private static MetadataStripResult? StripJpeg(byte[] jpeg, MetadataStripCategory categories, Stream destination)
+    {
+        // The pictures of one file usually repeat the same tags. Each one counts once.
+        var removed = new List<string>();
+        try
+        {
+            JpegMetadataSegments.StripMetadata(jpeg, destination, picture =>
+                removed.AddRange(StripPicture(picture, categories).Except(removed).ToList()));
+        }
+        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
+        {
+            return null;
+        }
+
+        return new MetadataStripResult(removed.Count, removed);
+    }
+
+    /// <summary>What <see cref="StripCore(IMagickImage{float}, MetadataStripCategory)"/> does, for one picture of a JPEG.</summary>
+    private static List<string> StripPicture(JpegMetadataSegments.PictureMetadata picture, MetadataStripCategory categories)
+    {
+        if (categories.HasFlag(MetadataStripCategory.All))
+            return RemoveEverything(picture);
+
+        var removed = new List<string>();
+        var photoshopNames = new List<string>();
+        if (picture.PhotoshopResources is { } resources)
+            picture.PhotoshopResources = RemovePhotoshopExif(resources, categories, photoshopNames);
+
+        if (picture.Exif is { } data)
+        {
+            var exif = CodecMetadata.CreateExif(data);
+            var tags = FindTags(exif, categories);
+            if (tags.Count > 0)
+            {
+                removed.AddRange(tags.Select(t => t.ToString()));
+                foreach (var tag in tags)
+                    exif.RemoveValue(tag);
+                picture.Exif = exif.Values.Any() ? exif.ToByteArray() : null;
+            }
+        }
+
+        removed.AddRange(photoshopNames.Except(removed).Select(name => $"Photoshop:{name}"));
+
+        if (categories.HasFlag(MetadataStripCategory.Gps))
+        {
+            if (picture.Iptc is { } block)
+            {
+                var iptc = new IptcProfile(block);
+                if (RemoveIptcLocation(iptc, removed))
+                    picture.Iptc = iptc.ToByteArray() is { Length: > 0 } kept ? kept : null;
+            }
+
+            if (picture.ExtendedXmp is { } extended)
+                picture.ExtendedXmp = StripLocationXmp(extended, removed);
+            if (picture.Xmp is { } xmp)
+                picture.Xmp = StripLocationXmp(xmp, removed);
+        }
+
+        if (picture.HasComment && ShouldRemoveTag("comment", categories))
+        {
+            picture.KeepComments = false;
+            removed.Add("Text:comment");
+        }
+
+        return removed;
+    }
+
+    /// <summary>
+    /// What <see cref="RemoveEverything(IMagickImage{float})"/> does, for one picture of a JPEG. The
+    /// picture isn't turned, so the orientation stays, and a gain map keeps the description that
+    /// makes it one.
+    /// </summary>
+    private static List<string> RemoveEverything(JpegMetadataSegments.PictureMetadata picture)
+    {
+        var removed = new List<string>();
+        if (picture.Exif is { } data)
+        {
+            var exif = CodecMetadata.CreateExif(data);
+            var orientation = EditedMetadata.ReadOrientation(data);
+            var kept = orientation > 1 ? OrientationOnly(orientation) : null;
+            removed.AddRange(exif.Values.Select(value => value.Tag).Concat(exif.InvalidTags)
+                .Where(tag => kept is null || tag != ExifTag.Orientation)
+                .Select(tag => tag.ToString())
+                .Distinct());
+            if (exif.ThumbnailLength > 0)
+                removed.Add("Thumbnail");
+            if (kept is null || !kept.AsSpan().SequenceEqual(data))
+            {
+                if (removed.Count == 0)
+                    removed.Add("Profile:exif");
+                picture.Exif = kept;
+            }
+        }
+
+        if (picture.IsSecondary && picture.Xmp is { } description && DescribesGainMap(description))
+        {
+            picture.Xmp = StripLocationXmp(description, removed);
+        }
+        else if (picture.Xmp is not null)
+        {
+            removed.Add("Profile:xmp");
+            picture.Xmp = null;
+        }
+
+        if (picture.ExtendedXmp is not null)
+        {
+            if (!removed.Contains("Profile:xmp"))
+                removed.Add("Profile:xmp");
+            picture.ExtendedXmp = null;
+        }
+
+        if (picture.PhotoshopResources is not null)
+        {
+            if (picture.Iptc is not null)
+                removed.Add("Profile:iptc");
+            removed.Add("Profile:8bim");
+            picture.PhotoshopResources = null;
+        }
+
+        if (picture.HasComment)
+        {
+            picture.KeepComments = false;
+            removed.Add("Text:comment");
+        }
+
+        if (picture.OtherSegments.Count > 0)
+        {
+            picture.KeepOtherSegments = false;
+            removed.AddRange(picture.OtherSegments.Select(name => $"Profile:{name}"));
+        }
+
+        return removed;
+    }
+
+    private static byte[] OrientationOnly(int orientation)
+    {
+        var exif = new ExifProfile();
+        exif.SetValue(ExifTag.Orientation, (ushort)orientation);
+        return exif.ToByteArray() ?? throw new InvalidDataException("The orientation couldn't be written.");
+    }
+
+    // An HDR photo's gain map is a picture of its own, and this XMP tells readers how to apply it.
+    private static bool DescribesGainMap(byte[] xmp)
+        => xmp.AsSpan().IndexOf("http://ns.adobe.com/hdr-gain-map/"u8) >= 0 ||
+           xmp.AsSpan().IndexOf("http://ns.apple.com/HDRGainMap/"u8) >= 0;
 
     /// <summary>
     /// Removes metadata matching the specified categories from an in-memory image.
@@ -174,6 +358,9 @@ public static class MetadataEditService
 
             if (SupportedImageFormats.IsRawExtension(Path.GetExtension(path)) && CodecMetadata.ReadRawExif(path) is null)
                 throw new NotSupportedException("Images can't check this camera RAW type for metadata.");
+
+            if (ReadJpeg(path) is { } jpeg && StripJpeg(jpeg, categories, Stream.Null) is { } jpegResult)
+                return jpegResult;
 
             // StripCore mutates only the in-memory frames, which are discarded.
             using var frames = InPlaceImageFile.ReadFrames(path, InPlaceImageFile.Inspect(path));
@@ -314,6 +501,17 @@ public static class MetadataEditService
         if (image.GetProfile("8bim")?.ToByteArray() is not { } resources)
             return names;
 
+        var kept = RemovePhotoshopExif(resources, categories, names);
+        if (kept.Length == 0)
+            image.RemoveProfile("8bim");
+        else if (!ReferenceEquals(kept, resources))
+            image.SetProfile(new ImageProfile("8bim", kept));
+        return names;
+    }
+
+    /// <summary>Returns the same array when no copy of the EXIF data holds a tag to remove.</summary>
+    private static byte[] RemovePhotoshopExif(byte[] resources, MetadataStripCategory categories, List<string> names)
+    {
         var kept = EditedMetadata.RemovePhotoshopResources(resources, (id, content) =>
         {
             if (id is not (1058 or 1059))
@@ -324,11 +522,7 @@ public static class MetadataEditService
             return tags.Count > 0;
         });
 
-        if (kept.Length == 0)
-            image.RemoveProfile("8bim");
-        else if (kept.Length != resources.Length)
-            image.SetProfile(new ImageProfile("8bim", kept));
-        return names;
+        return kept.Length == resources.Length ? resources : kept;
     }
 
     private static bool IsTagStoredAsText(string attribute, MetadataStripCategory categories)
@@ -406,21 +600,8 @@ public static class MetadataEditService
         var removed = new List<string>();
 
         var iptc = image.GetIptcProfile();
-        if (iptc is not null)
-        {
-            var touched = false;
-            foreach (var tag in IptcLocationTags)
-            {
-                if (iptc.RemoveValue(tag))
-                {
-                    removed.Add($"Iptc:{tag}");
-                    touched = true;
-                }
-            }
-
-            if (touched)
-                image.SetProfile(iptc);
-        }
+        if (iptc is not null && RemoveIptcLocation(iptc, removed))
+            image.SetProfile(iptc);
 
         if (JpegMetadataSegments.GetExtendedXmp(image) is { } extended)
         {
@@ -439,6 +620,21 @@ public static class MetadataEditService
         }
 
         return removed;
+    }
+
+    private static bool RemoveIptcLocation(IIptcProfile iptc, List<string> removed)
+    {
+        var touched = false;
+        foreach (var tag in IptcLocationTags)
+        {
+            if (iptc.RemoveValue(tag))
+            {
+                removed.Add($"Iptc:{tag}");
+                touched = true;
+            }
+        }
+
+        return touched;
     }
 
     /// <summary>Returns the same array when the packet has no location, or null when it has to go.</summary>

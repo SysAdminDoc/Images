@@ -224,7 +224,7 @@ public sealed class JpegMetadataRewriteTests
     }
 
     /// <summary>The index of a photo with one more picture behind it, as Ultra HDR photos have.</summary>
-    private static byte[] MultiPictureIndex(uint firstSize, uint secondOffset, uint secondSize)
+    internal static byte[] MultiPictureIndex(uint firstSize, uint secondOffset, uint secondSize)
     {
         var index = new List<byte>();
         index.AddRange("MPF\0"u8.ToArray());

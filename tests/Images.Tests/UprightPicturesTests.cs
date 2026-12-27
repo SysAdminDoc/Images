@@ -142,7 +142,6 @@ public sealed class UprightPicturesTests
     }
 
     [Theory]
-    [InlineData(".jpg")]
     [InlineData(".png")]
     [InlineData(".tif")]
     [InlineData(".webp")]
@@ -155,6 +154,23 @@ public sealed class UprightPicturesTests
 
         Assert.True(result.RemovedCount > 0, result.ErrorMessage);
         TurnedPhotos.AssertFileIsUpright(path);
+    }
+
+    // V140-249: a JPEG keeps its picture data byte for byte, so it stays stored as it was and keeps
+    // the tag that turns it.
+    [Fact]
+    public void RemovingTags_FromAJpeg_KeepsItsTurnTag()
+    {
+        using var temp = TestDirectory.Create();
+        var path = TurnedPhotos.Write(temp.Path, "photo.jpg", 6);
+
+        var result = MetadataEditService.StripMetadata(path, MetadataStripCategory.Gps);
+
+        Assert.True(result.RemovedCount > 0, result.ErrorMessage);
+        using (var stored = new MagickImage(path))
+            Assert.Equal((ushort)6, stored.GetExifProfile()?.GetValue(ExifTag.Orientation)?.Value);
+        using var shown = MagickSafeReader.Read(path);
+        TurnedPhotos.AssertUpright(shown);
     }
 
     [Theory]

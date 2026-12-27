@@ -241,13 +241,89 @@ public sealed class MetadataEditServiceTests
 
         Assert.Equal(preview.RemovedTagNames, result.RemovedTagNames);
         Assert.Contains("Artist", result.RemovedTagNames);
+        Assert.DoesNotContain("Orientation", result.RemovedTagNames);
         using var reloaded = new MagickImage(path);
-        Assert.Null(reloaded.GetExifProfile());
+        // The picture data isn't touched, so the photo is still turned by its tag, which is all the EXIF data left.
+        Assert.Equal(ExifTag.Orientation, Assert.Single(reloaded.GetExifProfile()!.Values).Tag);
+        Assert.Equal(Orientation.RightTop, reloaded.Orientation);
         Assert.Null(reloaded.GetXmpProfile());
         Assert.Null(reloaded.GetIptcProfile());
         Assert.False(reloaded.HasProfile("8bim"));
         Assert.Null(reloaded.GetAttribute("comment"));
         Assert.True(reloaded.HasProfile("icc"));
-        Assert.Equal((48u, 64u), (reloaded.Width, reloaded.Height));
+        Assert.Equal((64u, 48u), (reloaded.Width, reloaded.Height));
+    }
+
+    // V140-249: removing metadata from a JPEG rewrites only the segments in front of its picture data.
+    [Theory]
+    [InlineData(MetadataStripCategory.Gps)]
+    [InlineData(MetadataStripCategory.All)]
+    public void StripMetadata_Jpeg_KeepsThePictureDataByteForByte(MetadataStripCategory category)
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "located.jpg");
+        using (var image = CreateImageWithExif())
+        {
+            var iptc = new IptcProfile();
+            iptc.SetValue(IptcTag.City, "Seattle");
+            iptc.SetValue(IptcTag.Caption, "Keep me");
+            image.SetProfile(iptc);
+            image.SetProfile(new XmpProfile(System.Text.Encoding.UTF8.GetBytes(XmpWithLocation)));
+            var exif = image.GetExifProfile()!;
+            exif.SetValue(ExifTag.Orientation, (ushort)6);
+            image.SetProfile(exif);
+            image.Orientation = Orientation.RightTop;
+            image.Write(path);
+        }
+
+        var before = File.ReadAllBytes(path);
+
+        Assert.True(MetadataEditService.StripMetadata(path, category).RemovedCount > 0);
+
+        var after = File.ReadAllBytes(path);
+        Assert.Equal(JpegMetadataRewriteTests.PictureData(before), JpegMetadataRewriteTests.PictureData(after));
+        Assert.True(after.AsSpan().IndexOf("Seattle"u8) < 0);
+        using var reloaded = new MagickImage(path);
+        Assert.Equal(Orientation.RightTop, reloaded.Orientation);
+        Assert.DoesNotContain(reloaded.GetExifProfile()!.Values, value => value.Tag.ToString().StartsWith("GPS", StringComparison.Ordinal));
+        Assert.Equal(category == MetadataStripCategory.Gps ? "Keep me" : null, reloaded.GetIptcProfile()?.GetValue(IptcTag.Caption)?.Value);
+        Assert.Equal(0, MetadataEditService.PreviewStrip(path, category).RemovedCount);
+    }
+
+    // V140-249: the gain map of an Ultra HDR photo is a second picture behind the first, found through
+    // the multi-picture index. Both stay, and the index still points at the gain map.
+    [Theory]
+    [InlineData(MetadataStripCategory.Gps)]
+    [InlineData(MetadataStripCategory.All)]
+    public void StripMetadata_UltraHdrJpeg_KeepsItsIndexAndGainMap(MetadataStripCategory category)
+    {
+        using var temp = TestDirectory.Create();
+        var plain = UltraHdrFixture.Jpeg(MagickColors.White, 8, 4);
+        byte[] description =
+        [
+            .. "http://ns.adobe.com/xap/1.0/\0"u8,
+            .. JpegMetadataSamples.Xmp("xmlns:hdrgm=\"http://ns.adobe.com/hdr-gain-map/1.0/\" hdrgm:Version=\"1.0\" hdrgm:GainMapMax=\"2.0\"")
+        ];
+        byte[] gainMap = [.. plain[..2], 0xFF, 0xE1, (byte)((description.Length + 2) >> 8), (byte)(description.Length + 2), .. description, .. plain[2..]];
+
+        // The EXIF data sits in front of the index, so removing the location moves the index and the gain map.
+        var exif = MetadataLocationTests.ExifWithLocation(littleEndian: true);
+        var first = JpegMetadataRewriteTests.Jpeg((0xE1, exif), (0xE2, JpegMetadataRewriteTests.MultiPictureIndex(0, 0, 0)));
+        var tiff = 20 + 4 + exif.Length + 4 + 4;
+        first = JpegMetadataRewriteTests.Jpeg((0xE1, exif), (0xE2, JpegMetadataRewriteTests.MultiPictureIndex((uint)first.Length, (uint)(first.Length - tiff), (uint)gainMap.Length)));
+        var path = Path.Combine(temp.Path, "hdr.jpg");
+        File.WriteAllBytes(path, [.. first, .. gainMap]);
+        Assert.Equal((first.Length, gainMap.Length), GainMapInspectionService.FindSecondaryJpeg(File.ReadAllBytes(path)));
+
+        Assert.True(MetadataEditService.StripMetadata(path, category).RemovedCount > 0);
+
+        var after = File.ReadAllBytes(path);
+        var (start, length) = Assert.NotNull(GainMapInspectionService.FindSecondaryJpeg(after));
+        Assert.Equal(gainMap, after[start..(start + length)]);
+        Assert.Equal(start + length, after.Length);
+        Assert.Equal(JpegMetadataRewriteTests.PictureData(first), JpegMetadataRewriteTests.PictureData(after)[..^gainMap.Length]);
+        Assert.True(GainMapInspectionService.Inspect(after).HasMultiPictureImage);
+        using var reloaded = new MagickImage(after);
+        Assert.DoesNotContain(reloaded.GetExifProfile()?.Values ?? [], value => value.Tag.ToString().StartsWith("GPS", StringComparison.Ordinal));
     }
 }

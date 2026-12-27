@@ -10,7 +10,8 @@ namespace Images.Services;
 /// Rewrites the metadata of a JPEG whose picture was cropped or turned without re-encoding. EXIF,
 /// XMP, IPTC, color profile, comments and the tags of older cameras are kept and brought up to
 /// date. Other segments hold or describe another picture (previews, multi-picture indexes, thermal
-/// data, signed manifests), so they go. The picture data is copied byte for byte.
+/// data, signed manifests), so they go. The picture data is copied byte for byte. Removing metadata
+/// goes through here as well, so the picture is never encoded again.
 /// </summary>
 internal static class JpegMetadataSegments
 {
@@ -23,6 +24,8 @@ internal static class JpegMetadataSegments
     private const byte App14 = 0xEE;
     private const byte App15 = 0xEF;
     private const byte StartOfScan = 0xDA;
+    private const byte EndOfImage = 0xD9;
+    private const byte Comment = 0xFE;
     private const int MaxPayloadBytes = ushort.MaxValue - 2;
 
     private static ReadOnlySpan<byte> Jfif => "JFIF\0"u8;
@@ -31,6 +34,7 @@ internal static class JpegMetadataSegments
     private static ReadOnlySpan<byte> ExtendedXmp => "http://ns.adobe.com/xmp/extension/\0"u8;
     private static ReadOnlySpan<byte> ColorProfile => "ICC_PROFILE\0"u8;
     private static ReadOnlySpan<byte> Photoshop => "Photoshop 3.0\0"u8;
+    private static ReadOnlySpan<byte> IsoGainMap => "urn:iso:std:iso:ts:21496:-1\0"u8;
 
     private sealed record Segment(byte Marker, byte[] Payload)
     {
@@ -231,11 +235,7 @@ internal static class JpegMetadataSegments
             var edited = editIptc(block);
             if (!ReferenceEquals(edited, block))
             {
-                resources = EditedMetadata.SetPhotoshopResource(resources, IptcResource, edited);
-                // Photoshop keeps a checksum of the block to notice other programs changing it.
-                if (EditedMetadata.FindPhotoshopResource(resources, IptcDigestResource) is not null)
-                    resources = EditedMetadata.SetPhotoshopResource(resources, IptcDigestResource, edited is null ? null : MD5.HashData(edited));
-
+                resources = SetIptc(resources, edited);
                 var replacement = resources.Length == 0 ? [] : Split(App13, resources, _ => Photoshop.ToArray(), Photoshop.Length);
                 if (parts.Count > 0)
                     Replace(segments, parts, replacement);
@@ -253,6 +253,253 @@ internal static class JpegMetadataSegments
         WriteSegments(destination, segments);
         source.CopyTo(destination);
         return true;
+    }
+
+    /// <summary>
+    /// The metadata of one picture in a JPEG, for <see cref="StripMetadata"/> to change. A part set to
+    /// null is removed.
+    /// </summary>
+    internal sealed class PictureMetadata
+    {
+        /// <summary>True for a picture stored behind the main one: a gain map, a second view or a preview.</summary>
+        public bool IsSecondary { get; init; }
+
+        /// <summary>The EXIF data, with its "Exif" header.</summary>
+        public byte[]? Exif { get; set; }
+
+        public byte[]? Xmp { get; set; }
+
+        /// <summary>The long XMP packet that continues the main one.</summary>
+        public byte[]? ExtendedXmp { get; set; }
+
+        /// <summary>Photoshop's resources. A change to <see cref="Iptc"/> is written into them.</summary>
+        public byte[]? PhotoshopResources { get; set; }
+
+        /// <summary>The IPTC block among the Photoshop resources.</summary>
+        public byte[]? Iptc { get; set; }
+
+        public bool HasComment { get; init; }
+
+        public bool KeepComments { get; set; } = true;
+
+        /// <summary>
+        /// Names like "app4" of the segments that are neither one of the parts above nor needed to show
+        /// the picture: previews, maker data, thermal and depth data.
+        /// </summary>
+        public IReadOnlyList<string> OtherSegments { get; init; } = [];
+
+        public bool KeepOtherSegments { get; set; } = true;
+    }
+
+    /// <summary>
+    /// Lets <paramref name="strip"/> change the metadata of the main picture and of every picture the
+    /// multi-picture index lists behind it (a gain map, a second view, a preview), and writes the file
+    /// with the picture data of each copied byte for byte and the index brought up to date. Data behind
+    /// the pictures that the index doesn't list, such as a motion photo's video, is left out, since it
+    /// can hold the same details. Throws <see cref="InvalidDataException"/> for a file this can't take
+    /// apart.
+    /// </summary>
+    internal static void StripMetadata(byte[] jpeg, Stream destination, Action<PictureMetadata> strip)
+    {
+        var main = ReadPicture(jpeg, 0, jpeg.Length, isSecondary: false);
+        var segments = Strip(main.Segments, isSecondary: false, strip);
+
+        var original = main.Segments.FindIndex(segment => segment.Is(App2, "MPF\0"u8));
+        var index = segments.FindIndex(segment => segment.Is(App2, "MPF\0"u8));
+        var entries = index >= 0 ? MultiPictureIndex.ReadEntries(segments[index].Payload) : null;
+
+        // Offsets count from the TIFF header inside the index segment.
+        var tiff = original < 0 ? 0 : main.DataStart - SizeBehind(main.Segments, original) - main.Segments[original].Payload.Length + 4;
+        var others = new SortedDictionary<long, (long End, byte[] Bytes)>();
+        foreach (var (size, offset) in entries?.Skip(1).Where(entry => entry.Offset != 0) ?? [])
+        {
+            var start = tiff + offset;
+            if (start < main.End || start + size > jpeg.Length)
+                throw new InvalidDataException("The file's list of extra pictures points outside it.");
+            if (others.ContainsKey(start))
+                continue;
+
+            var picture = ReadPicture(jpeg, (int)start, (int)(start + size), isSecondary: true);
+            using var bytes = new MemoryStream();
+            WriteSegments(bytes, Strip(picture.Segments, isSecondary: true, strip));
+            bytes.Write(jpeg, picture.DataStart + 2, picture.End - picture.DataStart - 2);
+            others[start] = (start + size, bytes.ToArray());
+        }
+
+        if (others.Zip(others.Skip(1)).Any(pair => pair.First.Value.End > pair.Second.Key))
+            throw new InvalidDataException("The file's list of extra pictures has them overlap.");
+
+        if (entries is not null)
+        {
+            var mainLength = 2 + segments.Sum(segment => segment.Payload.Length + 4L) + (main.End - main.DataStart);
+            var newTiff = 2 + segments.Take(index).Sum(segment => segment.Payload.Length + 4L) + 4 + 4;
+            var moved = new Dictionary<long, (long Start, int Length)>();
+            var position = mainLength;
+            foreach (var (start, other) in others)
+            {
+                moved[start] = (position, other.Bytes.Length);
+                position += other.Bytes.Length;
+            }
+
+            var updated = entries.Select((entry, i) =>
+                i == 0 ? ((uint)mainLength, 0u)
+                : entry.Offset == 0 ? entry
+                : ((uint)moved[tiff + entry.Offset].Length, (uint)(moved[tiff + entry.Offset].Start - newTiff))).ToList();
+            segments[index] = segments[index] with { Payload = MultiPictureIndex.WriteEntries(segments[index].Payload, updated) };
+        }
+
+        WriteSegments(destination, segments);
+        destination.Write(jpeg, main.DataStart + 2, main.End - main.DataStart - 2);
+        foreach (var other in others.Values)
+            destination.Write(other.Bytes);
+    }
+
+    /// <summary>The segments ahead of a picture, where its picture data starts (the start-of-scan marker) and where it ends.</summary>
+    private sealed record Picture(List<Segment> Segments, int DataStart, int End);
+
+    /// <summary>The main picture ends at its end marker; a picture the index lists ends where the index says.</summary>
+    private static Picture ReadPicture(byte[] jpeg, int start, int end, bool isSecondary)
+    {
+        using var stream = new MemoryStream(jpeg, start, end - start, writable: false);
+        var segments = ReadSegmentsBeforePicture(stream);
+        var dataStart = start + (int)stream.Position - 2;
+        return new Picture(segments, dataStart, isSecondary ? end : FindEndOfPicture(jpeg.AsSpan(0, end), dataStart + 2));
+    }
+
+    /// <summary>
+    /// Right behind the end marker of the picture data that starts at <paramref name="at"/> (right
+    /// behind its start-of-scan marker), or the end of the data when it has none.
+    /// </summary>
+    private static int FindEndOfPicture(ReadOnlySpan<byte> data, int at)
+    {
+        // Each turn skips a segment (a scan header, or tables between the scans of a progressive
+        // picture) and the coded data behind it, up to the next marker.
+        while (at + 2 <= data.Length)
+        {
+            at += Math.Max(2, (int)BinaryPrimitives.ReadUInt16BigEndian(data[at..]));
+            while (true)
+            {
+                var next = at < data.Length ? data[at..].IndexOf((byte)0xFF) : -1;
+                if (next < 0)
+                    return data.Length;
+                at += next + 1;
+                while (at < data.Length && data[at] == 0xFF)
+                    at++;
+                if (at >= data.Length)
+                    return data.Length;
+
+                var marker = data[at++];
+                if (marker == EndOfImage)
+                    return at;
+                // A zero stands for a coded 0xFF, and restart markers have no length.
+                if (marker is not (0x00 or 0x01 or >= 0xD0 and <= 0xD7))
+                    break;
+            }
+        }
+
+        return data.Length;
+    }
+
+    private static List<Segment> Strip(List<Segment> original, bool isSecondary, Action<PictureMetadata> strip)
+    {
+        var segments = original.ToList();
+        var exif = segments.Find(segment => segment.Is(App1, Exif));
+        var xmp = segments.Find(segment => segment.Is(App1, Xmp));
+        var extendedParts = segments.Where(segment => segment.Is(App1, ExtendedXmp)).GroupBy(ExtendedXmpName).FirstOrDefault()?.ToList() ?? [];
+        var extended = extendedParts.Count == 0 ? null : JoinExtendedXmp(extendedParts);
+        if (extended is null)
+            extendedParts = [];
+        var photoshop = segments.Where(segment => segment.Is(App13, Photoshop)).ToList();
+        var resources = photoshop.Count == 0 ? null : photoshop.SelectMany(part => part.Payload.Skip(Photoshop.Length)).ToArray();
+        var fields = new HashSet<Segment>([.. photoshop, .. extendedParts, .. new[] { exif, xmp }.OfType<Segment>()], ReferenceEqualityComparer.Instance);
+        var others = segments.Where(segment => segment.Marker is >= App0 and <= App15 && !fields.Contains(segment) && !IsPictureStructure(segment)).ToList();
+
+        var picture = new PictureMetadata
+        {
+            IsSecondary = isSecondary,
+            Exif = exif?.Payload,
+            Xmp = xmp?.Payload[Xmp.Length..],
+            ExtendedXmp = extended,
+            PhotoshopResources = resources,
+            Iptc = resources is null ? null : EditedMetadata.FindPhotoshopResource(resources, IptcResource),
+            HasComment = segments.Any(segment => segment.Marker == Comment),
+            OtherSegments = others.Select(segment => $"app{segment.Marker - App0}").Distinct().ToList()
+        };
+        var (originalXmp, originalIptc) = (picture.Xmp, picture.Iptc);
+        strip(picture);
+
+        if (!ReferenceEquals(picture.Exif, exif?.Payload))
+        {
+            if (picture.Exif?.Length > MaxPayloadBytes)
+                throw new InvalidDataException("The EXIF data is too long for a JPEG segment.");
+            Put(segments, exif, picture.Exif is null ? null : new Segment(App1, picture.Exif), segments.FindLastIndex(segment => segment.Marker == App0) + 1);
+        }
+
+        var packet = picture.Xmp;
+        if (!ReferenceEquals(picture.ExtendedXmp, extended))
+        {
+            var replacement = new List<Segment>();
+            if (picture.ExtendedXmp is { } longPacket)
+            {
+                // The long packet goes by the MD5 of its content, and the main one names it.
+                var name = Convert.ToHexString(MD5.HashData(longPacket));
+                replacement = Split(App1, longPacket, offset => ExtendedXmpHeader(name, longPacket.Length, offset), ExtendedXmp.Length + 40);
+                var oldName = Encoding.ASCII.GetBytes(ExtendedXmpName(extendedParts[0]));
+                if (packet is not null && packet.AsSpan().IndexOf(oldName) is var at and >= 0)
+                {
+                    packet = packet.ToArray();
+                    Encoding.ASCII.GetBytes(name).CopyTo(packet, at);
+                }
+            }
+
+            Replace(segments, extendedParts, replacement);
+        }
+
+        if (!ReferenceEquals(packet, originalXmp))
+        {
+            if (packet?.Length > MaxPayloadBytes - Xmp.Length)
+                throw new InvalidDataException("The XMP data is too long for a JPEG segment.");
+            Put(segments, xmp, packet is null ? null : new Segment(App1, [.. Xmp, .. packet]), AfterExif(segments));
+        }
+
+        var kept = picture.PhotoshopResources;
+        if (kept is not null && !ReferenceEquals(picture.Iptc, originalIptc))
+            kept = SetIptc(kept, picture.Iptc);
+        if (!ReferenceEquals(kept, resources))
+            Replace(segments, photoshop, kept is not { Length: > 0 } ? [] : Split(App13, kept, _ => Photoshop.ToArray(), Photoshop.Length));
+
+        if (!picture.KeepComments)
+            segments.RemoveAll(segment => segment.Marker == Comment);
+        if (!picture.KeepOtherSegments)
+        {
+            var unwanted = others.ToHashSet(ReferenceEqualityComparer.Instance);
+            segments.RemoveAll(unwanted.Contains);
+        }
+
+        return segments;
+    }
+
+    /// <summary>
+    /// Segments the picture needs to be shown as it is: tables and frame headers, JFIF, Adobe's color
+    /// transform, the color profile, the index of the other pictures and the ISO gain map numbers.
+    /// </summary>
+    private static bool IsPictureStructure(Segment segment) => segment.Marker switch
+    {
+        App0 => segment.Is(App0, Jfif),
+        App2 => segment.Is(App2, ColorProfile) || segment.Is(App2, "MPF\0"u8) || segment.Is(App2, IsoGainMap),
+        App14 => true,
+        >= App0 and <= App15 => false,
+        _ => true
+    };
+
+    /// <summary>Puts the IPTC block among Photoshop's resources, or removes it when it's null.</summary>
+    private static byte[] SetIptc(byte[] resources, byte[]? block)
+    {
+        resources = EditedMetadata.SetPhotoshopResource(resources, IptcResource, block);
+        // Photoshop keeps a checksum of the block to notice other programs changing it.
+        if (EditedMetadata.FindPhotoshopResource(resources, IptcDigestResource) is not null)
+            resources = EditedMetadata.SetPhotoshopResource(resources, IptcDigestResource, block is null ? null : MD5.HashData(block));
+        return resources;
     }
 
     private const int IptcResource = 1028;
@@ -527,6 +774,63 @@ internal static class JpegMetadataSegments
             }
 
             return copy;
+        }
+
+        /// <summary>The size and offset of every picture the index lists, or null when it lists none it can read.</summary>
+        internal static List<(uint Size, uint Offset)>? ReadEntries(byte[] payload)
+        {
+            if (FindEntries(payload) is not var (start, count, little))
+                return null;
+
+            var tiff = payload.AsSpan(4);
+            var entries = new List<(uint Size, uint Offset)>(count);
+            for (var at = start; at < start + count * EntrySize; at += EntrySize)
+                entries.Add((Read32(tiff, at + 4, little), Read32(tiff, at + 8, little)));
+            return entries;
+        }
+
+        /// <summary>Writes new sizes and offsets in place of the ones <see cref="ReadEntries"/> read.</summary>
+        internal static byte[] WriteEntries(byte[] payload, IReadOnlyList<(uint Size, uint Offset)> entries)
+        {
+            var copy = payload.ToArray();
+            var (start, _, little) = FindEntries(copy) ?? throw new InvalidDataException("The file's list of extra pictures can't be read.");
+            var tiff = copy.AsSpan(4);
+            for (var i = 0; i < entries.Count; i++)
+            {
+                Write32(tiff, start + i * EntrySize + 4, entries[i].Size, little);
+                Write32(tiff, start + i * EntrySize + 8, entries[i].Offset, little);
+            }
+
+            return copy;
+        }
+
+        /// <summary>Where the list of pictures starts behind the TIFF header, how many it holds and its byte order.</summary>
+        private static (int Start, int Count, bool Little)? FindEntries(byte[] payload)
+        {
+            var tiff = payload.AsSpan(4);
+            var little = tiff.StartsWith("II*\0"u8);
+            if (tiff.Length < 8 || (!little && !tiff.StartsWith("MM\0*"u8)))
+                return null;
+
+            var directory = Read32(tiff, 4, little);
+            if (directory > tiff.Length - 2)
+                return null;
+
+            var count = Read16(tiff, (int)directory, little);
+            for (var i = 0; i < count; i++)
+            {
+                var entry = (int)directory + 2 + i * 12;
+                if (entry + 12 > tiff.Length)
+                    return null;
+                if (Read16(tiff, entry, little) != EntriesTag)
+                    continue;
+
+                var start = Read32(tiff, entry + 8, little);
+                var pictures = Read32(tiff, entry + 4, little) / EntrySize;
+                return pictures > 0 && start + pictures * (long)EntrySize <= tiff.Length ? ((int)start, (int)pictures, little) : null;
+            }
+
+            return null;
         }
 
         private static ushort Read16(Span<byte> data, int at, bool little)
