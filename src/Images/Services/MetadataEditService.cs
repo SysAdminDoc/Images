@@ -152,7 +152,10 @@ public static class MetadataEditService
             using (var stream = new FileStream(tmp, FileMode.CreateNew, FileAccess.ReadWrite))
                 write(stream);
             beforeWrite?.Invoke();
+            // V140-266: "Keep the original modified date" applies here as it does to edits.
+            var keptDate = ModifiedDatePolicy.Capture(path);
             File.Replace(tmp, path, null);
+            ModifiedDatePolicy.Stamp(path, keptDate);
         }
         catch
         {

@@ -421,7 +421,11 @@ public sealed class MetadataWriteService
                 return false;
 
             backupPath = _backup(path);
+            // V140-266: with "Keep the original modified date" on, a culling session doesn't
+            // reorder a folder sorted by date.
+            var keptDate = ModifiedDatePolicy.Capture(path);
             File.Replace(temporaryPath, path, null);
+            ModifiedDatePolicy.Stamp(path, keptDate);
             return true;
         }
         finally

@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- With "Keep the original modified date" on, adding keywords or other details to a JPEG, or removing its metadata, keeps the file's date, so a folder sorted by date no longer reorders during a culling session. (V140-266)
 - Rating, labeling, face tagging, removing location or importing Google Takeout details for a JPEG shot alongside a RAW file no longer changes the RAW's sidecar; the JPEG gets a sidecar of its own. If Strip location changes the photo but cannot change its sidecar, Undo still puts the photo back. (V140-250)
 - Adding keywords or other details to an Ultra HDR or multi-picture JPEG keeps its picture index correct, so other apps still find the main picture and the gain map. (V140-259)
 - Removing metadata from a JPEG no longer re-encodes the picture, so quality is untouched and an Ultra HDR photo keeps its gain map. A photo turned by its orientation tag keeps that tag when everything else is removed. (V140-249)

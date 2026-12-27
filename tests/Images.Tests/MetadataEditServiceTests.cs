@@ -72,6 +72,27 @@ public sealed class MetadataEditServiceTests
     }
 
     [Fact]
+    public void StripMetadata_WithKeepModifiedDateOn_LeavesTheFilesDateAlone()
+    {
+        using var temp = TestDirectory.Create();
+        var path = WriteImageWithExif(temp.Path, "tagged.jpg");
+        var old = new DateTime(2019, 5, 4, 3, 2, 1, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(path, old);
+
+        ModifiedDatePolicy.TestOverride.Value = true;
+        try
+        {
+            Assert.True(MetadataEditService.StripMetadata(path, MetadataStripCategory.Gps).RemovedCount > 0);
+        }
+        finally
+        {
+            ModifiedDatePolicy.TestOverride.Value = null;
+        }
+
+        Assert.Equal(old.Ticks / TimeSpan.TicksPerSecond, File.GetLastWriteTimeUtc(path).Ticks / TimeSpan.TicksPerSecond);
+    }
+
+    [Fact]
     public void StripMetadata_FilePath_RemovesExifThatHeldOnlyTheLocation()
     {
         using var temp = TestDirectory.Create();

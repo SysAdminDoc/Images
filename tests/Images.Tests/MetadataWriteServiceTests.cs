@@ -165,6 +165,53 @@ public sealed class MetadataWriteServiceTests
         Assert.Equal(sidecar, File.ReadAllText(edited + ".xmp"));
     }
 
+    [Fact]
+    public void Writes_WithKeepModifiedDateOn_LeaveEachPhotosDateAlone()
+    {
+        using var temp = TestDirectory.Create();
+        var jpeg = JpegMetadataSamples.Write(temp.Path, "photo.jpg", 64, 48);
+        var tiff = Path.Combine(temp.Path, "scan.tif");
+        var png = Path.Combine(temp.Path, "drawing.png");
+        using (var image = new MagickImage(MagickColors.SteelBlue, 64, 48))
+        {
+            image.Write(tiff, MagickFormat.Tiff);
+            image.Write(png, MagickFormat.Png);
+        }
+
+        string[] photos = [jpeg, tiff, png];
+        var old = new DateTime(2019, 5, 4, 3, 2, 1, DateTimeKind.Utc);
+        foreach (var photo in photos)
+            File.SetLastWriteTimeUtc(photo, old);
+        var writer = JpegMetadataRewriteTests.Writer(temp.Path);
+        var flags = new PhotoFlagService(() => null);
+
+        ModifiedDatePolicy.TestOverride.Value = true;
+        try
+        {
+            foreach (var photo in photos)
+            {
+                Assert.True(writer.Write(photo, new Dictionary<MetadataField, string> { [MetadataField.Keywords] = "harbor" }, "Keywords", "batch").Changed);
+                flags.SetRating(photo, 4);
+                flags.SetLabel(photo, "Red");
+                var face = new FaceReviewKey(photo, 0);
+                Assert.True(FaceReviewService.MergeReviewedRegions(
+                    [new FaceReviewCandidate(face, new FaceDetection(10, 10, 20, 16, 0.9, []), FaceEmbeddingQuality.Accepted, null, 1)],
+                    [new FaceReviewEntry(face, FaceReviewDecision.Accepted, "Ada")]).Success);
+            }
+        }
+        finally
+        {
+            ModifiedDatePolicy.TestOverride.Value = null;
+        }
+
+        foreach (var photo in photos)
+        {
+            Assert.Equal("harbor", MetadataWriteService.Read(photo)[MetadataField.Keywords]);
+            Assert.Equal(new PhotoFlags(4, "Red", PhotoPick.None), flags.Read(photo));
+            Assert.Equal(old.Ticks / TimeSpan.TicksPerSecond, File.GetLastWriteTimeUtc(photo).Ticks / TimeSpan.TicksPerSecond);
+        }
+    }
+
     // The sample JPEGs also have a caption and a capture date, which templates don't write.
     private static Dictionary<MetadataField, string> TemplateFieldsOf(Dictionary<MetadataField, string> values)
         => values.Where(value => Everything.ContainsKey(value.Key)).ToDictionary(value => value.Key, value => value.Value);
