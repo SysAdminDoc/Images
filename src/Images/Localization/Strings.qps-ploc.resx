@@ -1167,6 +1167,15 @@ Details written to:
   <data name="RecoveryCenterCreatedFileRemovedFormat" xml:space="preserve">
     <value>[!!!!!!!!!! Removed {0}, which Images had created. !!!!!!!!!!]</value>
   </data>
+  <data name="JpegTranLeftoverTitle" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Tidied up after an interrupted rotate or crop !!!!!!!!!!!!]</value>
+  </data>
+  <data name="JpegTranLeftoverRestoredFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Put {0} back. A rotate or crop that was cut short had left it under a temporary name. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="JpegTranLeftoverRemovedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Removed {0}, a temporary file left by a rotate or crop that was cut short. !!!!!!!!!!!!]</value>
+  </data>
   <data name="RecoveryCenterRestoreBatch" xml:space="preserve">
     <value>[!!!!! Undo whole cleanup !!!!!]</value>
   </data>

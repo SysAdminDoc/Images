@@ -49,6 +49,7 @@ public sealed class DirectoryNavigator : IDisposable
     private readonly Func<string, IEnumerable<string>> _enumerateFiles;
     private readonly Func<string, FileSystemWatcher> _createWatcher;
     private readonly Func<string, bool> _folderExists;
+    private readonly Action<string> _folderOpened;
     private static readonly TimeSpan MaxWatchRetryDelay = TimeSpan.FromMinutes(1);
 
     /// <summary>
@@ -110,14 +111,21 @@ public sealed class DirectoryNavigator : IDisposable
     internal DirectoryNavigator(
         Func<string, IEnumerable<string>>? enumerateFiles,
         Func<string, FileSystemWatcher>? createWatcher = null,
-        Func<string, bool>? folderExists = null)
+        Func<string, bool>? folderExists = null,
+        Action<string>? folderOpened = null)
     {
         // Captured so FSW event callbacks (raised on a ThreadPool thread) can marshal back.
         _dispatcher = Dispatcher.CurrentDispatcher;
         _enumerateFiles = enumerateFiles ?? DefaultEnumerateFiles;
         _createWatcher = createWatcher ?? (folder => new FileSystemWatcher(folder));
         _folderExists = folderExists ?? Directory.Exists;
+        _folderOpened = folderOpened ?? CleanJpegTranLeftoversInBackground;
     }
+
+    // A rotate or crop cut short by a crash leaves its temporary files beside the photo. They are
+    // tidied on a worker thread, so opening the folder never waits on the disk for them.
+    private static void CleanJpegTranLeftoversInBackground(string folder)
+        => _ = Task.Run(() => JpegTranTransformService.CleanLeftovers(folder, new RecoveryCenterService(), DateTimeOffset.UtcNow));
 
     public static string? FirstSupportedImageInFolder(string folder)
     {
@@ -246,6 +254,7 @@ public sealed class DirectoryNavigator : IDisposable
         }
 
         AttachWatcher(folder);
+        _folderOpened(folder);
         return true;
     }
 

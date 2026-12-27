@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- If the app closes in the middle of a lossless rotate or crop, the temporary files it left are cleaned up the next time you open that folder, and a photo left under a temporary name is put back. Each cleanup is listed in the Recovery Center. (V140-288)
 - Lossless rotate and crop now work on JPEGs in folders whose names use letters outside your system's older code page, such as Greek or Japanese folder names. (V140-276)
 - Next and previous keep working while a large picture loads, and each press skips past the picture that was still loading. (V140-263)
 - Paging past a microscopy file no longer starts a Bio-Formats conversion in the background. Opening the file still converts it. (V140-290)

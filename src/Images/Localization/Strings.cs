@@ -225,6 +225,9 @@ public static class Strings
     public static string RecoveryCenterRecordRetentionFormat => Get(nameof(RecoveryCenterRecordRetentionFormat));
     public static string RecoveryCenterCreatedFileHint => Get(nameof(RecoveryCenterCreatedFileHint));
     public static string RecoveryCenterCreatedFileRemovedFormat => Get(nameof(RecoveryCenterCreatedFileRemovedFormat));
+    public static string JpegTranLeftoverTitle => Get(nameof(JpegTranLeftoverTitle));
+    public static string JpegTranLeftoverRestoredFormat => Get(nameof(JpegTranLeftoverRestoredFormat));
+    public static string JpegTranLeftoverRemovedFormat => Get(nameof(JpegTranLeftoverRemovedFormat));
     public static string RecoveryCenterRestoreBatch => Get(nameof(RecoveryCenterRestoreBatch));
     public static string RecoveryCenterRestoreBatchAutomationName => Get(nameof(RecoveryCenterRestoreBatchAutomationName));
     public static string RecoveryCenterBatchRestoredFormat => Get(nameof(RecoveryCenterBatchRestoredFormat));

@@ -1,7 +1,10 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Security;
 using ImageMagick;
+using Images.Localization;
+using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
 
@@ -37,6 +40,16 @@ internal static class JpegTranTransformService
 
     // The tool wrote the file, but met something odd on the way, such as stray bytes between segments.
     private const int ExitCodeWithWarnings = 2;
+
+    // What a rotate or crop puts beside the photo while it runs. A crash between steps leaves them behind.
+    internal const string LeftoverPrefix = ".images-jpegtran-";
+    private const string BackupPrefix = LeftoverPrefix + "backup-";
+    private const int MaxFileNameLength = 255;
+
+    /// <summary>A leftover younger than this may belong to a rotate still running in another window.</summary>
+    internal static readonly TimeSpan LeftoverAge = TimeSpan.FromHours(1);
+
+    private static readonly ILogger Log = Images.Services.Log.Get(nameof(JpegTranTransformService));
 
     private static readonly HashSet<string> JpegExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -79,8 +92,8 @@ internal static class JpegTranTransformService
             return JpegTranWriteResult.Failed("JPEG crop failed: source file has no directory.");
 
         Directory.CreateDirectory(directory);
-        var outputPath = Path.Combine(directory, $".images-jpegtran-{Guid.NewGuid():N}.jpg");
-        var backupPath = Path.Combine(directory, $".images-jpegtran-backup-{Guid.NewGuid():N}{Path.GetExtension(normalizedSourcePath)}");
+        var outputPath = Path.Combine(directory, OutputName());
+        var backupPath = Path.Combine(directory, BackupName(normalizedSourcePath));
 
         try
         {
@@ -178,8 +191,8 @@ internal static class JpegTranTransformService
             return JpegTranWriteResult.Failed("JPEG rotation failed: source file has no directory.");
 
         Directory.CreateDirectory(directory);
-        var outputPath = Path.Combine(directory, $".images-jpegtran-{Guid.NewGuid():N}.jpg");
-        var backupPath = Path.Combine(directory, $".images-jpegtran-backup-{Guid.NewGuid():N}{Path.GetExtension(normalizedSourcePath)}");
+        var outputPath = Path.Combine(directory, OutputName());
+        var backupPath = Path.Combine(directory, BackupName(normalizedSourcePath));
         var expectedSize = ExpectedRotatedSize(preservedSourceBounds.Width, preservedSourceBounds.Height, rotation);
 
         try
@@ -250,6 +263,105 @@ internal static class JpegTranTransformService
             outputPath,
             sourcePath
         ];
+    }
+
+    // A version 7 GUID carries the time it was made. A backup is the photo itself under a new name,
+    // so its file dates are the photo's and say nothing about when the rotate ran.
+    internal static string OutputName() => $"{LeftoverPrefix}{Guid.CreateVersion7():N}.jpg";
+
+    /// <summary>The photo's name rides along, so a backup left without its photo can be put back.</summary>
+    internal static string BackupName(string photoPath)
+    {
+        var id = Guid.CreateVersion7().ToString("N");
+        var named = $"{BackupPrefix}{id}-{Path.GetFileName(photoPath)}";
+        return named.Length <= MaxFileNameLength ? named : $"{BackupPrefix}{id}{Path.GetExtension(photoPath)}";
+    }
+
+    /// <summary>
+    /// Tidies what an interrupted rotate or crop left in <paramref name="folder"/>, and records each
+    /// change in the Recovery Center. A backup whose photo is gone goes back under the photo's name;
+    /// any other leftover is deleted. A backup that doesn't say which photo it holds is kept, since it
+    /// may be the only copy. Returns how many files were tidied.
+    /// </summary>
+    internal static int CleanLeftovers(string folder, RecoveryCenterService recoveryCenter, DateTimeOffset now)
+    {
+        string[] leftovers;
+        try
+        {
+            leftovers = Directory.GetFiles(folder, LeftoverPrefix + "*");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            return 0;
+        }
+
+        var tidied = 0;
+        foreach (var path in leftovers)
+        {
+            try
+            {
+                if (now - MadeAt(path) < LeftoverAge)
+                    continue;
+
+                var name = Path.GetFileName(path);
+                if (name.StartsWith(BackupPrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (PhotoNameOf(name) is not { } photoName)
+                        continue;
+
+                    var photo = Path.Combine(folder, photoName);
+                    if (!File.Exists(photo))
+                    {
+                        File.Move(path, photo);
+                        recoveryCenter.RecordRename(
+                            path,
+                            photo,
+                            Strings.JpegTranLeftoverTitle,
+                            Strings.Format(nameof(Strings.JpegTranLeftoverRestoredFormat), photoName));
+                        tidied++;
+                        continue;
+                    }
+                }
+
+                File.Delete(path);
+                recoveryCenter.RecordWriteback(
+                    path,
+                    Strings.JpegTranLeftoverTitle,
+                    Strings.Format(nameof(Strings.JpegTranLeftoverRemovedFormat), name));
+                tidied++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+            {
+                Log.LogWarning(ex, "Could not tidy the rotate or crop leftover {Path}", path);
+            }
+        }
+
+        return tidied;
+    }
+
+    private static DateTimeOffset MadeAt(string path)
+    {
+        var name = Path.GetFileName(path);
+        var prefix = name.StartsWith(BackupPrefix, StringComparison.OrdinalIgnoreCase) ? BackupPrefix : LeftoverPrefix;
+        if (name.Length >= prefix.Length + 32 &&
+            Guid.TryParseExact(name.AsSpan(prefix.Length, 32), "N", out var id) &&
+            id.Version == 7)
+        {
+            // The first 48 bits are the milliseconds since 1970.
+            var hex = id.ToString("N");
+            return DateTimeOffset.FromUnixTimeMilliseconds(long.Parse(hex.AsSpan(0, 12), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+        }
+
+        // Made before names carried a time: the later of its dates is the best guess.
+        var created = File.GetCreationTimeUtc(path);
+        var written = File.GetLastWriteTimeUtc(path);
+        return new DateTimeOffset(created > written ? created : written, TimeSpan.Zero);
+    }
+
+    private static string? PhotoNameOf(string backupName)
+    {
+        var start = BackupPrefix.Length + 32;
+        return backupName.Length > start + 1 && backupName[start] == '-' ? backupName[(start + 1)..] : null;
     }
 
     internal static JpegTranProcessResult RunProcess(

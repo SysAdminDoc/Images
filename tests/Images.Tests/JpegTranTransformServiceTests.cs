@@ -647,6 +647,54 @@ public sealed class JpegTranTransformServiceTests
     }
 
     [Fact]
+    public void CleanLeftovers_PutsBackABackupWithoutItsPhoto_DeletesTheRest_AndRecordsEach()
+    {
+        using var temp = TestDirectory.Create();
+        var recovery = new RecoveryCenterService(getStorageRoot: () => Directory.CreateDirectory(Path.Combine(temp.Path, "recovery")).FullName);
+        var folder = Directory.CreateDirectory(Path.Combine(temp.Path, "photos")).FullName;
+        var lost = Path.Combine(folder, "lost.jpg");
+        var kept = WriteJpeg(folder, "kept.jpg", 16, 16, MagickColors.Red);
+        var keptBytes = File.ReadAllBytes(kept);
+        var lostBackup = Path.Combine(folder, JpegTranTransformService.BackupName(lost));
+        var keptBackup = Path.Combine(folder, JpegTranTransformService.BackupName(kept));
+        var output = Path.Combine(folder, JpegTranTransformService.OutputName());
+        WriteJpeg(lostBackup, 24, 16, MagickColors.Blue);
+        WriteJpeg(keptBackup, 16, 16, MagickColors.Green);
+        WriteJpeg(output, 16, 16, MagickColors.Green);
+        var lostBytes = File.ReadAllBytes(lostBackup);
+
+        // Still young: another window may be in the middle of a rotate.
+        Assert.Equal(0, JpegTranTransformService.CleanLeftovers(folder, recovery, DateTimeOffset.UtcNow));
+        Assert.Equal(4, Directory.GetFiles(folder).Length);
+
+        var tidied = JpegTranTransformService.CleanLeftovers(folder, recovery, DateTimeOffset.UtcNow + TimeSpan.FromHours(2));
+
+        Assert.Equal(3, tidied);
+        Assert.Equal(["kept.jpg", "lost.jpg"], Directory.GetFiles(folder).Select(Path.GetFileName).Order().ToArray());
+        Assert.Equal(lostBytes, File.ReadAllBytes(lost));
+        Assert.Equal(keptBytes, File.ReadAllBytes(kept));
+        var records = recovery.ListRecent();
+        Assert.Equal(3, records.Count);
+        Assert.All(records, record => Assert.Equal(Images.Localization.Strings.JpegTranLeftoverTitle, record.Title));
+        Assert.Contains(records, record => record.Kind == RecoveryOperationKind.Rename && record.CurrentPath == lost);
+    }
+
+    [Fact]
+    public void CleanLeftovers_KeepsABackupThatDoesNotSayWhichPhotoItHolds()
+    {
+        using var temp = TestDirectory.Create();
+        var recovery = new RecoveryCenterService(getStorageRoot: () => Directory.CreateDirectory(Path.Combine(temp.Path, "recovery")).FullName);
+        var folder = Directory.CreateDirectory(Path.Combine(temp.Path, "photos")).FullName;
+        var old = WriteJpeg(folder, $".images-jpegtran-backup-{Guid.NewGuid():N}.jpg", 16, 16, MagickColors.Red);
+        File.SetCreationTimeUtc(old, DateTime.UtcNow.AddDays(-3));
+        File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-3));
+
+        Assert.Equal(0, JpegTranTransformService.CleanLeftovers(folder, recovery, DateTimeOffset.UtcNow));
+        Assert.True(File.Exists(old));
+        Assert.Empty(recovery.ListRecent());
+    }
+
+    [Fact]
     public void ReadMcuSize_FallsBackForADamagedFile()
     {
         using var temp = TestDirectory.Create();

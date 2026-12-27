@@ -250,6 +250,25 @@ public sealed class DirectoryNavigatorTests
     }
 
     [Fact]
+    public void Open_TidiesRotateLeftoversOncePerFolderOpened()
+    {
+        using var temp = TestDirectory.Create();
+        var first = temp.WriteFile("a.jpg");
+        var second = temp.WriteFile("b.jpg");
+        var other = Directory.CreateDirectory(Path.Combine(temp.Path, "other")).FullName;
+        var third = Path.Combine(other, "c.jpg");
+        File.WriteAllText(third, "x");
+        var opened = new List<string>();
+        using var nav = new DirectoryNavigator(null, folderOpened: opened.Add);
+
+        Assert.True(nav.Open(first));
+        Assert.True(nav.Open(second));
+        Assert.True(nav.Open(third));
+
+        Assert.Equal([temp.Path, other], opened);
+    }
+
+    [Fact]
     public void UpdateCurrentPath_WhenTargetDisappears_ThrowsAndKeepsCurrentItem()
     {
         using var temp = TestDirectory.Create();
