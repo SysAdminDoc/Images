@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- A JPEG whose location is kept only in its XMP data or in a sidecar file now shows the location row. Strip location removes those coordinates everywhere they are kept, and one Undo puts them all back. (V140-243)
 - An open photo map now moves or removes a pin when that photo's location is written, stripped or restored from the Recovery Center. It keeps its zoom and position, and you no longer have to reopen the window. (V140-242)
 - The release publish is now precompiled with ReadyToRun. On the development PC the first image appears about 180 ms sooner from a warm start (727 ms instead of 904 ms) and 150 ms sooner from a cold one (1095 ms instead of 1245 ms). The viewer's workstation, background garbage collection is now set explicitly, and the app logs when the main window first renders. The release checklist records the startup baseline and the 500 ms target. (V130-06)
 - Release builds now check the photo map's Natural Earth shapes. The release checklist stages them, the readiness gate fails if one is missing or differs from its pinned SHA-256, and `--system-info` and `--codec-report` list each shape file with its version and hash. Before this, a release built from a clean checkout showed its map pins on a plain background. (V140-241)

@@ -97,9 +97,10 @@ public static class ImageMetadataService
                 AddFileNameDate(rows, path);
             }
 
-            // V140-135: a PNG or RAW file can keep its location only in its XMP sidecar.
-            if (!rows.Any(row => row.Location is not null) && SidecarLocation(path) is { } sidecarLocation)
-                AddLocationRows(rows, sidecarLocation);
+            // V140-135, V140-243: a file can keep its location only in its XMP sidecar, and a JPEG
+            // in its own XMP packet too.
+            if (!rows.Any(row => row.Location is not null) && XmpLocation(path) is { } xmpLocation)
+                AddLocationRows(rows, xmpLocation);
 
             var extension = Path.GetExtension(path);
             var gainMap = GainMapInspection.Absent;
@@ -141,12 +142,11 @@ public static class ImageMetadataService
     }
 
     /// <summary>
-    /// The location in the XMP sidecar of a file that isn't a JPEG, which is where Images and
-    /// other editors write it for such files. A JPEG keeps its location inside the file.
+    /// The location kept outside EXIF: in the XMP sidecar, where Images and other editors write it
+    /// for files that aren't JPEGs, or for a JPEG in its own XMP packet or its sidecar.
     /// </summary>
-    private static PhotoLocation? SidecarLocation(string path)
-        => !MetadataWriteService.WritesEmbedded(path) &&
-           File.Exists(PhotoFlagSidecar.SidecarPathFor(path)) &&
+    private static PhotoLocation? XmpLocation(string path)
+        => (MetadataWriteService.WritesEmbedded(path) || File.Exists(PhotoFlagSidecar.SidecarPathFor(path))) &&
            GpsText.TryParse(MetadataWriteService.Read(path).GetValueOrDefault(MetadataField.Location), out var position)
             ? PhotoLocation.TryCreate(position.Latitude, position.Longitude)
             : null;

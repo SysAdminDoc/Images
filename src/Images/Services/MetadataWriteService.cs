@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
 
-/// <summary>What one write did. <paramref name="TargetPath"/> is the photo for a JPEG and the sidecar for anything else.</summary>
+/// <summary>What one write did. <paramref name="TargetPath"/> is the photo for a JPEG and the sidecar for anything else or for <see cref="MetadataWriteService.ClearSidecarLocation"/>.</summary>
 public sealed record MetadataWriteResult(string Path, string TargetPath, bool Changed);
 
 public sealed record MetadataWriteFailure(string Path, string Message);
@@ -193,20 +193,46 @@ public sealed class MetadataWriteService
             throw new FileNotFoundException(Strings.Format(nameof(Strings.MetadataWriteMissingFormat), Path.GetFileName(path)), path);
 
         var target = TargetFor(path);
-        if (File.Exists(target) && File.GetAttributes(target).HasFlag(FileAttributes.ReadOnly))
-            throw new UnauthorizedAccessException(Strings.Format(nameof(Strings.MetadataWriteReadOnlyFormat), Path.GetFileName(target)));
-
-        var detail = Strings.Format(nameof(Strings.MetadataWriteRecoveryDetailFormat), Path.GetFileName(path));
+        ThrowIfReadOnly(target);
         if (WritesEmbedded(path))
         {
             if (!WriteEmbedded(path, changes, dateShift, out var backupPath))
                 return new MetadataWriteResult(path, target, Changed: false);
 
-            _recoveryCenter.RecordWriteback(path, title, detail, backupPath, batchId);
+            _recoveryCenter.RecordWriteback(path, title, RecoveryDetail(path), backupPath, batchId);
             Written(path, changes, batchId);
             return new MetadataWriteResult(path, target, Changed: true);
         }
 
+        return WriteSidecar(path, target, changes, title, batchId, dateShift);
+    }
+
+    /// <summary>
+    /// V140-243: empties the location in the photo's XMP sidecar, a JPEG's too, whose other writes
+    /// go into the file itself. Never creates a sidecar. Recorded under <paramref name="batchId"/>.
+    /// </summary>
+    public MetadataWriteResult ClearSidecarLocation(string path, string title, string batchId)
+    {
+        var sidecar = PhotoFlagSidecar.SidecarPathFor(path);
+        if (!File.Exists(path) || !File.Exists(sidecar))
+            return new MetadataWriteResult(path, sidecar, Changed: false);
+
+        ThrowIfReadOnly(sidecar);
+        return WriteSidecar(path, sidecar, new Dictionary<MetadataField, string> { [MetadataField.Location] = string.Empty }, title, batchId, TimeSpan.Zero);
+    }
+
+    private static void ThrowIfReadOnly(string target)
+    {
+        if (File.Exists(target) && File.GetAttributes(target).HasFlag(FileAttributes.ReadOnly))
+            throw new UnauthorizedAccessException(Strings.Format(nameof(Strings.MetadataWriteReadOnlyFormat), Path.GetFileName(target)));
+    }
+
+    private static string RecoveryDetail(string path)
+        => Strings.Format(nameof(Strings.MetadataWriteRecoveryDetailFormat), Path.GetFileName(path));
+
+    private MetadataWriteResult WriteSidecar(string path, string target, IReadOnlyDictionary<MetadataField, string> changes, string title, string batchId, TimeSpan dateShift)
+    {
+        var detail = RecoveryDetail(path);
         var exists = File.Exists(target);
         var document = exists ? BoundedXmlReader.Load(target, LoadOptions.PreserveWhitespace) : XmpFieldEditor.CreatePacket(wrapped: false);
         if (!(XmpFieldEditor.Apply(document, changes) | XmpFieldEditor.ShiftDigitizedDates(document, dateShift)))

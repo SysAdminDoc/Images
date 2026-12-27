@@ -9771,15 +9771,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     batchId);
             }
 
-            // V140-135: a PNG or RAW file can keep its location only in its XMP sidecar, so that is
-            // emptied too, in the same Recovery Center group, and one Undo puts both back.
+            // V140-135, V140-243: a file can keep its location only in its XMP sidecar, a JPEG's
+            // included, so that is emptied too, in the same Recovery Center group, and one Undo
+            // puts every copy back.
             var (sidecarCleared, undoable) = await Task.Run(() =>
             {
-                var cleared = !MetadataWriteService.WritesEmbedded(path) && _metadataWrite.Write(
-                    path,
-                    new Dictionary<MetadataField, string> { [MetadataField.Location] = string.Empty },
-                    Strings.MainGpsWriteback,
-                    batchId).Changed;
+                var cleared = _metadataWrite.ClearSidecarLocation(path, Strings.MainGpsWriteback, batchId).Changed;
                 return (cleared, _recoveryCenter.ListRestorableBatch(batchId).Count > 0);
             });
             if (removed == 0 && !sidecarCleared)

@@ -1293,6 +1293,66 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
+    public void StripLocation_OfAJpegWhoseLocationIsOnlyInItsXmp_ShowsTheRow_RemovesIt_AndUndoBringsItBack()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var photo = WriteXmpLocationJpeg(temp.Path, "venice.jpg");
+            var original = File.ReadAllBytes(photo);
+            var shown = ImageMetadataService.Read(photo).Rows.Single(fact => fact.Location is not null).Location!;
+            Assert.Equal(27.099722, shown.Latitude, 4);
+            Assert.Equal(-82.454167, shown.Longitude, 4);
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+            viewModel.OpenFile(photo);
+            PumpUntil(() => viewModel.PhotoMetadataRows.Any(row => row.HasLocation), timeoutSeconds: 10);
+
+            viewModel.StripLocationCommand.Execute(viewModel.PhotoMetadataRows.Single(row => row.HasLocation));
+            PumpUntil(() => !viewModel.IsOperationBusy, timeoutSeconds: 30);
+            Assert.False(MetadataWriteService.Read(photo).ContainsKey(MetadataField.Location));
+            PumpUntil(() => !viewModel.IsMetadataLoading && !viewModel.PhotoMetadataRows.Any(fact => fact.HasLocation), timeoutSeconds: 30);
+            Assert.True(viewModel.HasToastUndo);
+
+            viewModel.ToastUndoCommand.Execute(null);
+            PumpUntil(() => viewModel.ToastMessage == Images.Localization.Strings.MainToastGpsPutBack, timeoutSeconds: 15);
+
+            Assert.Equal(original, File.ReadAllBytes(photo));
+            PumpUntil(() => !viewModel.IsMetadataLoading && viewModel.PhotoMetadataRows.Any(fact => fact.HasLocation), timeoutSeconds: 30);
+        });
+    }
+
+    [Fact]
+    public void StripLocation_OfAJpegWhoseLocationIsOnlyInItsSidecar_EmptiesTheSidecar_AndUndoBringsItBack()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var photo = WriteJpeg(temp.Path, "venice.jpg", 16, 16);
+            var sidecar = photo + ".xmp";
+            File.WriteAllBytes(sidecar, JpegMetadataSamples.Xmp(VeniceXmpLocation));
+            var picture = File.ReadAllBytes(photo);
+            var original = File.ReadAllBytes(sidecar);
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+            viewModel.OpenFile(photo);
+            PumpUntil(() => viewModel.PhotoMetadataRows.Any(row => row.HasLocation), timeoutSeconds: 10);
+
+            viewModel.StripLocationCommand.Execute(viewModel.PhotoMetadataRows.Single(row => row.HasLocation));
+            PumpUntil(() => !viewModel.IsOperationBusy, timeoutSeconds: 30);
+            Assert.False(MetadataWriteService.Read(photo).ContainsKey(MetadataField.Location));
+            Assert.Equal(picture, File.ReadAllBytes(photo));
+            PumpUntil(() => !viewModel.IsMetadataLoading && !viewModel.PhotoMetadataRows.Any(fact => fact.HasLocation), timeoutSeconds: 30);
+            Assert.Equal(Images.Localization.Strings.MainToastGpsRemovedFromSidecar, viewModel.ToastMessage);
+            Assert.True(viewModel.HasToastUndo);
+
+            viewModel.ToastUndoCommand.Execute(null);
+            PumpUntil(() => viewModel.ToastMessage == Images.Localization.Strings.MainToastGpsPutBack, timeoutSeconds: 15);
+
+            Assert.Equal(original, File.ReadAllBytes(sidecar));
+            PumpUntil(() => !viewModel.IsMetadataLoading && viewModel.PhotoMetadataRows.Any(fact => fact.HasLocation), timeoutSeconds: 30);
+        });
+    }
+
+    [Fact]
     public void DeleteCommand_EvenWithTheOldConfirmSettingOn_SendsAtOnceAndAdvances()
     {
         RunOnSta(() =>
@@ -3222,6 +3282,21 @@ public sealed class MainViewModelStateTests
         exif.SetValue(ImageMagick.ExifTag.GPSLongitudeRef, "W");
         image.SetProfile(exif);
         image.Write(path);
+        return path;
+    }
+
+    // The same place written the way XMP keeps EXIF positions.
+    private const string VeniceXmpLocation =
+        "xmlns:exif=\"http://ns.adobe.com/exif/1.0/\" exif:GPSLatitude=\"27,5.983333N\" exif:GPSLongitude=\"82,27.25W\"";
+
+    // A JPEG with no EXIF location: its only coordinates are in its XMP packet, behind the JFIF segment.
+    private static string WriteXmpLocationJpeg(string folder, string fileName)
+    {
+        var path = WriteJpeg(folder, fileName, 16, 16);
+        var jpeg = File.ReadAllBytes(path);
+        byte[] payload = [.. "http://ns.adobe.com/xap/1.0/\0"u8, .. JpegMetadataSamples.Xmp(VeniceXmpLocation)];
+        var at = jpeg[3] == 0xE0 ? 4 + (jpeg[4] << 8 | jpeg[5]) : 2;
+        File.WriteAllBytes(path, [.. jpeg[..at], 0xFF, 0xE1, (byte)((payload.Length + 2) >> 8), (byte)(payload.Length + 2), .. payload, .. jpeg[at..]]);
         return path;
     }
 
