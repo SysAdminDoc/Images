@@ -12,7 +12,11 @@ public partial class RecoveryCenterWindow : Window
 {
     private readonly RecoveryCenterService _recoveryCenter;
     private readonly Action<IReadOnlyList<string>> _refreshCatalog;
+    private readonly Func<string, RecycleBinDeleteResult> _discard;
     private readonly ObservableCollection<RecoveryActionRecord> _records = [];
+
+    // The kept backup whose name the box shows, so a refresh doesn't undo what the user typed.
+    private string? _leftoverNameRecordId;
 
     public RecoveryCenterWindow()
         : this(null)
@@ -20,10 +24,15 @@ public partial class RecoveryCenterWindow : Window
     }
 
     /// <param name="refreshCatalog">Tells the catalog about files put back, so its map shows the location they hold now.</param>
-    internal RecoveryCenterWindow(RecoveryCenterService? recoveryCenter, Action<IReadOnlyList<string>>? refreshCatalog = null)
+    /// <param name="discard">Sends a kept backup the user discards to the Recycle Bin, or to quarantine where there is none.</param>
+    internal RecoveryCenterWindow(
+        RecoveryCenterService? recoveryCenter,
+        Action<IReadOnlyList<string>>? refreshCatalog = null,
+        Func<string, RecycleBinDeleteResult>? discard = null)
     {
         _recoveryCenter = recoveryCenter ?? new RecoveryCenterService();
         _refreshCatalog = refreshCatalog ?? MetadataWriteService.RefreshCatalogAfterRestore;
+        _discard = discard ?? (path => new RecycleBinDeleteService(recoveryCenter: _recoveryCenter).Delete(path));
         InitializeComponent();
 
         RecordsList.ItemsSource = _records;
@@ -78,6 +87,9 @@ public partial class RecoveryCenterWindow : Window
     private async void RestoreBatchButton_Click(object sender, RoutedEventArgs e)
         => await RestoreSelectedBatchAsync();
 
+    private async void DiscardButton_Click(object sender, RoutedEventArgs e)
+        => await DiscardSelectedAsync();
+
     /// <summary>Puts the selected record back off the window's thread; V140-134: the catalog follows at once.</summary>
     internal async Task RestoreSelectedAsync()
     {
@@ -88,11 +100,15 @@ public partial class RecoveryCenterWindow : Window
             return;
         }
 
+        // A kept backup goes back under the name in the box.
+        var leftoverName = record.Kind == RecoveryOperationKind.LeftoverBackup ? LeftoverNameBox.Text : null;
         RestoreButton.IsEnabled = false;
         RestoreBatchButton.IsEnabled = false;
         var result = await Task.Run(() =>
         {
-            var restored = _recoveryCenter.Restore(record.Id);
+            var restored = leftoverName is null
+                ? _recoveryCenter.Restore(record.Id)
+                : _recoveryCenter.RestoreLeftoverBackup(record.Id, leftoverName);
             if (restored is { Status: RecoveryRestoreStatus.Restored, Record: { Kind: RecoveryOperationKind.Writeback } written })
                 _refreshCatalog([written.OriginalPath]);
             return restored;
@@ -131,6 +147,29 @@ public partial class RecoveryCenterWindow : Window
         RestoreBatchButton.IsEnabled = true;
         RefreshRecords(record.Id);
         SetStatus(result.Message, result.FailedCount == 0 ? RecoveryStatus.Ready : RecoveryStatus.Warning);
+    }
+
+    /// <summary>Discards the selected kept backup off the window's thread. It can still come back from its own record.</summary>
+    internal async Task DiscardSelectedAsync()
+    {
+        if (SelectedRecord is not { Kind: RecoveryOperationKind.LeftoverBackup, CanRestoreNow: true } record)
+        {
+            SetStatus(Strings.RecoveryCenterSelectRestorableFirst, RecoveryStatus.Warning);
+            return;
+        }
+
+        RestoreButton.IsEnabled = false;
+        DiscardButton.IsEnabled = false;
+        var result = await Task.Run(() => _recoveryCenter.DiscardLeftoverBackup(record.Id, _discard));
+        DiscardButton.IsEnabled = true;
+        RefreshRecords(result.Record?.Id ?? record.Id);
+        SetStatus(
+            result.Message,
+            result.Status == RecoveryRestoreStatus.Discarded
+                ? RecoveryStatus.Ready
+                : result.Status == RecoveryRestoreStatus.Failed
+                    ? RecoveryStatus.Error
+                    : RecoveryStatus.Warning);
     }
 
     private void RefreshRecords(string? selectId = null)
@@ -181,6 +220,14 @@ public partial class RecoveryCenterWindow : Window
         ExpirationText.Text = record.ExpirationText;
         SidecarsList.ItemsSource = record.Sidecars;
         SidecarsPanel.Visibility = record.Sidecars.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        var leftover = record is { Kind: RecoveryOperationKind.LeftoverBackup, CanRestoreNow: true };
+        LeftoverPanel.Visibility = leftover ? Visibility.Visible : Visibility.Collapsed;
+        if (leftover && _leftoverNameRecordId != record.Id)
+        {
+            LeftoverNameBox.Text = Path.GetFileName(record.OriginalPath);
+            _leftoverNameRecordId = record.Id;
+        }
     }
 
     private void SetStatus(string message, RecoveryStatus status)

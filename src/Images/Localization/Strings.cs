@@ -236,6 +236,18 @@ public static class Strings
     public static string JpegTranLeftoverTitle => Get(nameof(JpegTranLeftoverTitle));
     public static string JpegTranLeftoverRestoredFormat => Get(nameof(JpegTranLeftoverRestoredFormat));
     public static string JpegTranLeftoverRemovedFormat => Get(nameof(JpegTranLeftoverRemovedFormat));
+    public static string RecoveryCenterLeftoverBackupTitle => Get(nameof(RecoveryCenterLeftoverBackupTitle));
+    public static string RecoveryCenterLeftoverBackupDetailFormat => Get(nameof(RecoveryCenterLeftoverBackupDetailFormat));
+    public static string RecoveryCenterLeftoverBackupHint => Get(nameof(RecoveryCenterLeftoverBackupHint));
+    public static string RecoveryCenterLeftoverBackupNameFormat => Get(nameof(RecoveryCenterLeftoverBackupNameFormat));
+    public static string RecoveryCenterLeftoverRestoreAs => Get(nameof(RecoveryCenterLeftoverRestoreAs));
+    public static string RecoveryCenterLeftoverNameAutomationName => Get(nameof(RecoveryCenterLeftoverNameAutomationName));
+    public static string RecoveryCenterLeftoverDiscard => Get(nameof(RecoveryCenterLeftoverDiscard));
+    public static string RecoveryCenterLeftoverDiscardAutomationName => Get(nameof(RecoveryCenterLeftoverDiscardAutomationName));
+    public static string RecoveryCenterLeftoverNameInvalid => Get(nameof(RecoveryCenterLeftoverNameInvalid));
+    public static string RecoveryCenterLeftoverDiscardedState => Get(nameof(RecoveryCenterLeftoverDiscardedState));
+    public static string RecoveryCenterLeftoverDiscardedFormat => Get(nameof(RecoveryCenterLeftoverDiscardedFormat));
+    public static string RecoveryCenterLeftoverNotDiscarded => Get(nameof(RecoveryCenterLeftoverNotDiscarded));
     public static string RecoveryCenterRestoreBatch => Get(nameof(RecoveryCenterRestoreBatch));
     public static string RecoveryCenterRestoreBatchAutomationName => Get(nameof(RecoveryCenterRestoreBatchAutomationName));
     public static string RecoveryCenterBatchRestoredFormat => Get(nameof(RecoveryCenterBatchRestoredFormat));
@@ -1415,6 +1427,7 @@ public static class Strings
     public static string RecoveryRestoreFailedFormat => Get(nameof(RecoveryRestoreFailedFormat));
     public static string RecoveryWriteback => Get(nameof(RecoveryWriteback));
     public static string RecoveryRecycleBin => Get(nameof(RecoveryRecycleBin));
+    public static string RecoveryLeftoverBackup => Get(nameof(RecoveryLeftoverBackup));
     public static string EditOperationHeaderOperation => Get(nameof(EditOperationHeaderOperation));
     public static string RecoveryRestored => Get(nameof(RecoveryRestored));
     public static string RecoveryRestoreAvailable => Get(nameof(RecoveryRestoreAvailable));

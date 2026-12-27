@@ -679,8 +679,10 @@ public sealed class JpegTranTransformServiceTests
         Assert.Contains(records, record => record.Kind == RecoveryOperationKind.Rename && record.CurrentPath == lost);
     }
 
+    // V140-308: such a backup may be the only copy of a photo, so it stays where it is, and the
+    // Recovery Center offers it once to put back under a name or to discard.
     [Fact]
-    public void CleanLeftovers_KeepsABackupThatDoesNotSayWhichPhotoItHolds()
+    public void CleanLeftovers_KeepsABackupThatDoesNotSayWhichPhotoItHolds_AndOffersItOnce()
     {
         using var temp = TestDirectory.Create();
         var recovery = new RecoveryCenterService(getStorageRoot: () => Directory.CreateDirectory(Path.Combine(temp.Path, "recovery")).FullName);
@@ -690,8 +692,15 @@ public sealed class JpegTranTransformServiceTests
         File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-3));
 
         Assert.Equal(0, JpegTranTransformService.CleanLeftovers(folder, recovery, DateTimeOffset.UtcNow));
+        Assert.Equal(0, JpegTranTransformService.CleanLeftovers(folder, recovery, DateTimeOffset.UtcNow));
+
         Assert.True(File.Exists(old));
-        Assert.Empty(recovery.ListRecent());
+        var offer = Assert.Single(recovery.ListRecent());
+        Assert.Equal(RecoveryOperationKind.LeftoverBackup, offer.Kind);
+        Assert.True(offer.CanRestoreNow);
+        Assert.Equal(old, offer.CurrentPath);
+        Assert.Equal(folder, Path.GetDirectoryName(offer.OriginalPath));
+        Assert.EndsWith(".jpg", offer.OriginalPath, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -280,8 +280,9 @@ internal static class JpegTranTransformService
     /// <summary>
     /// Tidies what an interrupted rotate or crop left in <paramref name="folder"/>, and records each
     /// change in the Recovery Center. A backup whose photo is gone goes back under the photo's name;
-    /// any other leftover is deleted. A backup that doesn't say which photo it holds is kept, since it
-    /// may be the only copy. Returns how many files were tidied.
+    /// any other leftover is deleted. A backup that doesn't say which photo it holds may be the only
+    /// copy, so it stays and the Recovery Center offers it, once, to put back under a name the user
+    /// picks or to discard. Returns how many files were tidied.
     /// </summary>
     internal static int CleanLeftovers(string folder, RecoveryCenterService recoveryCenter, DateTimeOffset now)
     {
@@ -307,7 +308,14 @@ internal static class JpegTranTransformService
                 if (name.StartsWith(BackupPrefix, StringComparison.OrdinalIgnoreCase))
                 {
                     if (PhotoNameOf(name) is not { } photoName)
+                    {
+                        recoveryCenter.RecordLeftoverBackup(
+                            path,
+                            Path.Combine(folder, SuggestedName(path)),
+                            Strings.RecoveryCenterLeftoverBackupTitle,
+                            Strings.Format(nameof(Strings.RecoveryCenterLeftoverBackupDetailFormat), name));
                         continue;
+                    }
 
                     var photo = Path.Combine(folder, photoName);
                     if (!File.Exists(photo))
@@ -357,6 +365,12 @@ internal static class JpegTranTransformService
         var written = File.GetLastWriteTimeUtc(path);
         return new DateTimeOffset(created > written ? created : written, TimeSpan.Zero);
     }
+
+    // Named after when the photo was last saved, or when the rotate ran.
+    private static string SuggestedName(string backupPath)
+        => Strings.Format(
+            nameof(Strings.RecoveryCenterLeftoverBackupNameFormat),
+            MadeAt(backupPath).ToLocalTime().ToString("yyyy-MM-dd HH.mm", CultureInfo.InvariantCulture)) + Path.GetExtension(backupPath);
 
     private static string? PhotoNameOf(string backupName)
     {

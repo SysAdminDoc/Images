@@ -237,6 +237,36 @@
                                     </Grid>
                                 </Border>
 
+                                <Border x:Name="LeftoverPanel"
+                                        Style="{StaticResource Card}"
+                                        Padding="10,8"
+                                        Margin="0,14,0,0"
+                                        Visibility="Collapsed">
+                                    <StackPanel>
+                                        <TextBlock x:Name="LeftoverNameLabel"
+                                                   Text="{x:Static loc:Strings.RecoveryCenterLeftoverRestoreAs}"
+                                                   Style="{StaticResource SectionLabel}" />
+                                        <Grid Margin="0,6,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="LeftoverNameBox"
+                                                     VerticalAlignment="Center"
+                                                     AutomationProperties.Name="{x:Static loc:Strings.RecoveryCenterLeftoverNameAutomationName}"
+                                                     AutomationProperties.LabeledBy="{Binding ElementName=LeftoverNameLabel}" />
+                                            <Button x:Name="DiscardButton"
+                                                    Grid.Column="1"
+                                                    Style="{StaticResource ChromeButton}"
+                                                    Margin="8,0,0,0"
+                                                    Click="DiscardButton_Click"
+                                                    AutomationProperties.Name="{x:Static loc:Strings.RecoveryCenterLeftoverDiscardAutomationName}">
+                                                <TextBlock Text="{x:Static loc:Strings.RecoveryCenterLeftoverDiscard}" />
+                                            </Button>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
                                 <Border x:Name="SidecarsPanel"
                                         Style="{StaticResource Card}"
                                         Padding="10,8"

@@ -1200,6 +1200,42 @@ Details written to:
   <data name="JpegTranLeftoverRemovedFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!! Removed {0}, a temporary file left by a rotate or crop that was cut short. !!!!!!!!!!!!]</value>
   </data>
+  <data name="RecoveryCenterLeftoverBackupTitle" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Backup kept after an interrupted rotate or crop !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RecoveryCenterLeftoverBackupDetailFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! A rotate or crop that was cut short left {0}. It may be the only copy of a photo, but it doesn't say which one. Restore it under a name you choose, or discard it. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RecoveryCenterLeftoverBackupHint" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Restore puts the backup back in its folder under the name below. Discard sends it to the Recycle Bin. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RecoveryCenterLeftoverBackupNameFormat" xml:space="preserve">
+    <value>[!!!!! Recovered photo {0} !!!!!]</value>
+  </data>
+  <data name="RecoveryCenterLeftoverRestoreAs" xml:space="preserve">
+    <value>[!!! Restore as !!!]</value>
+  </data>
+  <data name="RecoveryCenterLeftoverNameAutomationName" xml:space="preserve">
+    <value>[!!!!!!!!! Name to restore the backup under !!!!!!!!!]</value>
+  </data>
+  <data name="RecoveryCenterLeftoverDiscard" xml:space="preserve">
+    <value>[!! Discard !!]</value>
+  </data>
+  <data name="RecoveryCenterLeftoverDiscardAutomationName" xml:space="preserve">
+    <value>[!!!!!!!! Discard the selected backup !!!!!!!!]</value>
+  </data>
+  <data name="RecoveryCenterLeftoverNameInvalid" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Type a file name without a folder, such as Beach.jpg. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RecoveryCenterLeftoverDiscardedState" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Discarded. Its Recycle Bin or quarantine entry can still put it back. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RecoveryCenterLeftoverDiscardedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Discarded {0}. The Recovery Center can still put it back. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RecoveryCenterLeftoverNotDiscarded" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The backup is still in place: it couldn't go to the Recycle Bin or to quarantine. !!!!!!!!!!!!]</value>
+  </data>
   <data name="RecoveryCenterRestoreBatch" xml:space="preserve">
     <value>[!!!!! Undo whole cleanup !!!!!]</value>
   </data>
@@ -4349,6 +4385,9 @@ Details written to:
   </data>
   <data name="RecoveryRecycleBin" xml:space="preserve">
     <value>[!!! Recycle Bin !!!]</value>
+  </data>
+  <data name="RecoveryLeftoverBackup" xml:space="preserve">
+    <value>[!!! Kept backup !!!]</value>
   </data>
   <data name="RecoveryRestored" xml:space="preserve">
     <value>[!! Restored !!]</value>

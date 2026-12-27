@@ -15,7 +15,13 @@ public enum RecoveryOperationKind
     Quarantine,
     Rename,
     Writeback,
-    RecycleBin
+    RecycleBin,
+
+    /// <summary>
+    /// A backup an interrupted rotate or crop left without saying which photo it holds. Restoring
+    /// puts it back in its folder under a name the user picks; discarding sends it to the Recycle Bin.
+    /// </summary>
+    LeftoverBackup
 }
 
 public enum RecoveryRestoreStatus
@@ -28,7 +34,10 @@ public enum RecoveryRestoreStatus
     Failed,
 
     /// <summary>Another file has taken the recorded path, so nothing was moved.</summary>
-    FileChanged
+    FileChanged,
+
+    /// <summary>A kept backup went to the Recycle Bin, or to quarantine, at the user's word.</summary>
+    Discarded
 }
 
 public sealed record RecoverySidecarMove(string OriginalPath, string CurrentPath);
@@ -87,6 +96,7 @@ public sealed record RecoveryActionRecord(
         RecoveryOperationKind.Rename => Strings.RenamePatternRename,
         RecoveryOperationKind.Writeback => Strings.RecoveryWriteback,
         RecoveryOperationKind.RecycleBin => Strings.RecoveryRecycleBin,
+        RecoveryOperationKind.LeftoverBackup => Strings.RecoveryLeftoverBackup,
         _ => Strings.EditOperationHeaderOperation
     };
 
@@ -107,6 +117,8 @@ public sealed record RecoveryActionRecord(
                 return string.IsNullOrWhiteSpace(RestoredPath)
                     ? Strings.RecoveryRestored
                     : Strings.Format(nameof(Strings.RecoveryRestoredToFormat), RestoredPath);
+            if (Status.Equals(StatusDiscarded, StringComparison.OrdinalIgnoreCase))
+                return Strings.RecoveryCenterLeftoverDiscardedState;
 
             return IsRestorable ? Strings.RecoveryRestoreAvailable : RestoreHint;
         }
@@ -115,7 +127,8 @@ public sealed record RecoveryActionRecord(
     [JsonIgnore]
     public bool CanRestoreNow =>
         IsRestorable &&
-        !Status.Equals(StatusRestored, StringComparison.OrdinalIgnoreCase);
+        !Status.Equals(StatusRestored, StringComparison.OrdinalIgnoreCase) &&
+        !Status.Equals(StatusDiscarded, StringComparison.OrdinalIgnoreCase);
 
     [JsonIgnore]
     public string ExpirationText => ExpiresUtc is null
@@ -126,6 +139,7 @@ public sealed record RecoveryActionRecord(
     public const string StatusPartial = "Partial";
     public const string StatusRestored = "Restored";
     public const string StatusMissing = "Missing";
+    public const string StatusDiscarded = "Discarded";
 }
 
 public sealed record RecoveryRestoreResult(
@@ -151,8 +165,8 @@ public sealed class RecoveryCenterService
     // around 200 records.
     internal const long CompactAfterBytes = 128 * 1024;
 
-    // Compaction drops records older than one year, and records that were restored. The files they
-    // name are left alone.
+    // Compaction drops records older than one year, and records that were restored or discarded. The
+    // files they name are left alone.
     internal static readonly TimeSpan MaxRecordAge = TimeSpan.FromDays(365);
 
     private static readonly object PersistenceGate = new();
@@ -344,6 +358,107 @@ public sealed class RecoveryCenterService
                 : Strings.RecoveryRestoreThisItemFromThe,
             sidecars,
             batchId: batchId);
+
+    /// <summary>
+    /// Offers a backup an interrupted rotate or crop left without saying which photo it holds.
+    /// Restoring moves it to <paramref name="suggestedPath"/>, or to a name the user picks, and only
+    /// the user's Discard takes it away. Null when it is on offer already.
+    /// </summary>
+    internal RecoveryActionRecord? RecordLeftoverBackup(string backupPath, string suggestedPath, string title, string description)
+    {
+        var log = TryGetLogPath();
+        var current = NormalizePathForStorage(backupPath);
+        if (log is not null && File.Exists(log) && LoadLatestRecords(log).Values.Any(record =>
+                record.Kind == RecoveryOperationKind.LeftoverBackup &&
+                record.CanRestoreNow &&
+                record.CurrentPath.Equals(current, StringComparison.OrdinalIgnoreCase)))
+            return null;
+
+        return AppendNew(
+            RecoveryOperationKind.LeftoverBackup,
+            suggestedPath,
+            backupPath,
+            title,
+            description,
+            isRestorable: true,
+            restoreHint: Strings.RecoveryCenterLeftoverBackupHint,
+            sidecars: null);
+    }
+
+    /// <summary>Puts an offered backup back in the folder it was found in, under <paramref name="fileName"/>.</summary>
+    public RecoveryRestoreResult RestoreLeftoverBackup(string id, string fileName)
+    {
+        var record = FindLatestRecord(id);
+        if (record is not { Kind: RecoveryOperationKind.LeftoverBackup })
+            return new RecoveryRestoreResult(RecoveryRestoreStatus.NotFound, record, Strings.RecoveryRecoveryRecordWasNotFound, null);
+        if (!record.CanRestoreNow)
+            return Restore(record);
+
+        // Windows drops trailing dots and spaces from a name, so they don't count.
+        var name = (fileName ?? "").Trim().TrimEnd('.', ' ');
+        if (name.Length == 0 ||
+            name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            name.StartsWith(JpegTranTransformService.LeftoverPrefix, StringComparison.OrdinalIgnoreCase))
+            return new RecoveryRestoreResult(RecoveryRestoreStatus.Failed, record, Strings.RecoveryCenterLeftoverNameInvalid, null);
+
+        if (!Path.HasExtension(name))
+            name += Path.GetExtension(record.CurrentPath);
+        var folder = Path.GetDirectoryName(record.CurrentPath);
+        return string.IsNullOrWhiteSpace(folder)
+            ? new RecoveryRestoreResult(RecoveryRestoreStatus.Failed, record, Strings.RecoveryCenterTargetFolderMissing, null)
+            : Restore(record with { OriginalPath = Path.Combine(folder, name) });
+    }
+
+    /// <summary>
+    /// Discards an offered backup at the user's word. <paramref name="delete"/> sends it to the Recycle
+    /// Bin, or to quarantine where there is none, and either gets a record here, so it can still come back.
+    /// </summary>
+    public RecoveryRestoreResult DiscardLeftoverBackup(string id, Func<string, RecycleBinDeleteResult> delete)
+    {
+        ArgumentNullException.ThrowIfNull(delete);
+        var record = FindLatestRecord(id);
+        if (record is not { Kind: RecoveryOperationKind.LeftoverBackup })
+            return new RecoveryRestoreResult(RecoveryRestoreStatus.NotFound, record, Strings.RecoveryRecoveryRecordWasNotFound, null);
+        // Says it was put back or discarded already.
+        if (!record.CanRestoreNow)
+            return Restore(record);
+        if (!File.Exists(record.CurrentPath))
+        {
+            var missing = record with { Status = RecoveryActionRecord.StatusMissing };
+            AppendRecord(missing);
+            return new RecoveryRestoreResult(RecoveryRestoreStatus.MissingCurrentPath, missing, Strings.RecoveryTheRecoverySourceFileNo, null);
+        }
+
+        if (!IsRecordedFileInPlace(record))
+            return new RecoveryRestoreResult(RecoveryRestoreStatus.FileChanged, record, Strings.Format(nameof(Strings.RecoveryCenterFileChangedFormat), record.CurrentPath), null);
+
+        var name = Path.GetFileName(record.CurrentPath);
+        var deleted = delete(record.CurrentPath);
+        if (deleted.Status == RecycleBinDeleteStatus.Deleted)
+        {
+            RecordRecycleBin(
+                record.CurrentPath,
+                Strings.MainSentToRecycleBin,
+                Strings.Format(nameof(Strings.RecoveryCenterLeftoverDiscardedFormat), name),
+                deleted.RecycledPath);
+        }
+        else if (deleted.Status != RecycleBinDeleteStatus.Quarantined)
+        {
+            return new RecoveryRestoreResult(
+                RecoveryRestoreStatus.Failed,
+                record,
+                deleted.ErrorMessage is { } error ? Strings.Format(nameof(Strings.RecoveryRestoreFailedFormat), error) : Strings.RecoveryCenterLeftoverNotDiscarded,
+                null);
+        }
+
+        var discarded = record with { Status = RecoveryActionRecord.StatusDiscarded, RestoredUtc = _clock() };
+        AppendRecord(discarded);
+        return new RecoveryRestoreResult(
+            RecoveryRestoreStatus.Discarded,
+            discarded,
+            Strings.Format(nameof(Strings.RecoveryCenterLeftoverDiscardedFormat), name),
+            null);
+    }
 
     public IReadOnlyList<RecoveryActionRecord> ListRecent(int maxCount = 200)
     {
@@ -545,6 +660,9 @@ public sealed class RecoveryCenterService
                 Strings.RecoveryThisRecordWasAlreadyRestored,
                 record.RestoredPath);
         }
+
+        if (record.Status.Equals(RecoveryActionRecord.StatusDiscarded, StringComparison.OrdinalIgnoreCase))
+            return new RecoveryRestoreResult(RecoveryRestoreStatus.NotRestorable, record, Strings.RecoveryCenterLeftoverDiscardedState, null);
 
         if (string.IsNullOrWhiteSpace(record.CurrentPath) || !File.Exists(record.CurrentPath))
         {
@@ -878,7 +996,8 @@ public sealed class RecoveryCenterService
             var compacted = records.Values
                 .Where(record =>
                     record.CreatedUtc >= oldest &&
-                    !record.Status.Equals(RecoveryActionRecord.StatusRestored, StringComparison.OrdinalIgnoreCase))
+                    !record.Status.Equals(RecoveryActionRecord.StatusRestored, StringComparison.OrdinalIgnoreCase) &&
+                    !record.Status.Equals(RecoveryActionRecord.StatusDiscarded, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(record => record.CreatedUtc)
                 .ThenBy(record => record.Id, StringComparer.OrdinalIgnoreCase)
                 .Select(record => JsonSerializer.Serialize(record, JsonOptions));

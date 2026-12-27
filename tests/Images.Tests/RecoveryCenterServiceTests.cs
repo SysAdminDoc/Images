@@ -47,6 +47,66 @@ public sealed class RecoveryCenterServiceTests
         Assert.Equal("moved", File.ReadAllText(restored));
     }
 
+    // V140-308: a backup that doesn't say which photo it holds is offered once, and goes back in its
+    // folder under the name the user types; a name with a folder in it is refused and moves nothing.
+    [Fact]
+    public void LeftoverBackup_IsOfferedOnce_AndRestoresUnderTheNameTheUserPicks()
+    {
+        using var temp = TestDirectory.Create();
+        var folder = Directory.CreateDirectory(Path.Combine(temp.Path, "photos")).FullName;
+        var backup = Path.Combine(folder, $".images-jpegtran-backup-{Guid.NewGuid():N}.jpg");
+        File.WriteAllText(backup, "only copy");
+        var service = CreateService(Path.Combine(temp.Path, "recovery"));
+        var record = Assert.IsType<RecoveryActionRecord>(service.RecordLeftoverBackup(backup, Path.Combine(folder, "Recovered photo.jpg"), "Kept", "Kept a backup."));
+        Assert.Null(service.RecordLeftoverBackup(backup, Path.Combine(folder, "Recovered photo.jpg"), "Kept", "Kept a backup."));
+        Assert.Equal(RecoveryOperationKind.LeftoverBackup, Assert.Single(service.ListRecent()).Kind);
+
+        var refused = service.RestoreLeftoverBackup(record.Id, @"..\elsewhere.jpg");
+        Assert.Equal(RecoveryRestoreStatus.Failed, refused.Status);
+        Assert.True(File.Exists(backup));
+
+        var result = service.RestoreLeftoverBackup(record.Id, "Beach 2024");
+
+        var restored = Path.Combine(folder, "Beach 2024.jpg");
+        Assert.Equal(RecoveryRestoreStatus.Restored, result.Status);
+        Assert.Equal(restored, result.RestoredPath);
+        Assert.Equal("only copy", File.ReadAllText(restored));
+        Assert.False(File.Exists(backup));
+        Assert.Equal(RecoveryActionRecord.StatusRestored, Assert.Single(service.ListRecent()).Status);
+    }
+
+    // V140-308: discarding a kept backup is the user's act; it goes through the Recycle Bin delete and
+    // gets a record of its own there, so even a discarded backup can come back.
+    [Fact]
+    public void LeftoverBackup_Discard_SendsItToTheBinAndKeepsAWayBack()
+    {
+        using var temp = TestDirectory.Create();
+        var folder = Directory.CreateDirectory(Path.Combine(temp.Path, "photos")).FullName;
+        var bin = Directory.CreateDirectory(Path.Combine(temp.Path, "bin")).FullName;
+        var backup = Path.Combine(folder, $".images-jpegtran-backup-{Guid.NewGuid():N}.jpg");
+        File.WriteAllText(backup, "only copy");
+        var service = CreateService(Path.Combine(temp.Path, "recovery"));
+        var record = service.RecordLeftoverBackup(backup, Path.Combine(folder, "Recovered photo.jpg"), "Kept", "Kept a backup.")!;
+        var recycled = Path.Combine(bin, "$R123456.jpg");
+
+        var result = service.DiscardLeftoverBackup(record.Id, path =>
+        {
+            File.Move(path, recycled);
+            return RecycleBinDeleteResult.Deleted(Path.GetFileName(path), recycled);
+        });
+
+        Assert.Equal(RecoveryRestoreStatus.Discarded, result.Status);
+        Assert.False(File.Exists(backup));
+        var records = service.ListRecent();
+        var discarded = Assert.Single(records, item => item.Id == record.Id);
+        Assert.Equal(RecoveryActionRecord.StatusDiscarded, discarded.Status);
+        Assert.False(discarded.CanRestoreNow);
+        Assert.Equal(RecoveryRestoreStatus.NotRestorable, service.Restore(record.Id).Status);
+        var wayBack = Assert.Single(records, item => item.Kind == RecoveryOperationKind.RecycleBin);
+        Assert.Equal(RecoveryRestoreStatus.Restored, service.Restore(wayBack.Id).Status);
+        Assert.Equal("only copy", File.ReadAllText(backup));
+    }
+
     [Fact]
     public void Restore_MoveRecordRestoresSidecarsBesideImage()
     {
