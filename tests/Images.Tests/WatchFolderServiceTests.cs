@@ -3,6 +3,7 @@ using System.IO;
 using ImageMagick;
 using Images.Localization;
 using Images.Services;
+using Images.ViewModels;
 
 namespace Images.Tests;
 
@@ -155,6 +156,100 @@ public sealed class WatchFolderServiceTests
         var disguised = temp.WriteFile("disguised.png", PostScript);
         var refused = Assert.Throws<DecodeHostException>(() => pool.ReadSource(disguised, background: true));
         Assert.StartsWith(nameof(BackgroundDecodeRefusedException) + ":", refused.Message, StringComparison.Ordinal);
+    }
+
+    // V140-253: two Images processes share one data folder, so they share one watch. A file dropped
+    // in is converted once, a change made anywhere wakes the owner, and when the owner goes the other
+    // takes over. A named mutex belongs to a thread, so two owners in one process stand in for two.
+    [Fact]
+    public void TwoOwnersOfOneWatch_ConvertADroppedFileOnce_AndTheOtherTakesOverWhenTheFirstEnds()
+    {
+        using var temp = TestDirectory.Create();
+        var (rule, ledger) = Setup(temp.Path);
+        var reports = new ConcurrentQueue<WatchFolderReport>();
+        var name = @"Local\Images.Tests.WatchFolders." + Guid.NewGuid().ToString("N");
+        var refreshes = new int[2];
+        var watches = new WatchFolderService?[2];
+        WatchFolderOwner Owner(int index) => new(
+            name,
+            refresh: () =>
+            {
+                Interlocked.Increment(ref refreshes[index]);
+                if (watches[index] is null)
+                {
+                    var watch = new WatchFolderService([rule], ledger, new BatchProcessorService(), reports.Enqueue, StableFor, Poll);
+                    watch.Start();
+                    watches[index] = watch;
+                }
+            },
+            release: () =>
+            {
+                watches[index]?.Dispose();
+                watches[index] = null;
+            });
+
+        var first = Owner(0);
+        try
+        {
+            WaitFor(() => first.Owns && watches[0] is not null);
+            using var second = Owner(1);
+            File.WriteAllBytes(Path.Combine(rule.Folder, "one.png"), Png());
+            WaitFor(() => reports.Any(report => report.Outcome == WatchFolderOutcome.Processed));
+            Thread.Sleep(StableFor * 4);
+            Assert.Single(reports);
+            Assert.Single(Directory.GetFiles(rule.OutputFolder));
+            Assert.False(second.Owns);
+            Assert.Equal(0, Volatile.Read(ref refreshes[1]));
+
+            WatchFolderOwner.SignalChanged(name);
+            WaitFor(() => Volatile.Read(ref refreshes[0]) == 2);
+
+            first.Dispose();
+            WaitFor(() => second.Owns && watches[1] is not null);
+            Assert.Null(watches[0]);
+            File.WriteAllBytes(Path.Combine(rule.Folder, "two.png"), Png());
+            WaitFor(() => reports.Count(report => report.Outcome == WatchFolderOutcome.Processed) == 2);
+            Thread.Sleep(StableFor * 2);
+            Assert.Equal(2, reports.Count);
+            Assert.Equal(2, Directory.GetFiles(rule.OutputFolder).Length);
+        }
+        finally
+        {
+            first.Dispose();
+        }
+    }
+
+    // V140-253: a rule that can't start is turned off alone; the rule after it still runs, and the
+    // Settings row says why the other is off.
+    [Fact]
+    public void ARuleThatCantStart_IsTurnedOffAlone_WhileTheNextRuleRuns_AndSettingsSaysWhy()
+    {
+        using var temp = TestDirectory.Create();
+        var (good, ledger) = Setup(temp.Path);
+        var blocker = temp.WriteFile("not-a-folder");
+        var unmakeable = good with { Folder = Directory.CreateDirectory(Path.Combine(temp.Path, "inbox")).FullName, OutputFolder = Path.Combine(blocker, "out") };
+        var presetGone = good with { Folder = Directory.CreateDirectory(Path.Combine(temp.Path, "drop")).FullName, PresetPath = Path.Combine(temp.Path, "deleted.json") };
+        var reports = new ConcurrentQueue<WatchFolderReport>();
+
+        using (var watch = new WatchFolderService([unmakeable, presetGone, good], ledger, new BatchProcessorService(), reports.Enqueue, StableFor, Poll))
+        {
+            watch.Start();
+            Assert.Equal(1, watch.ActiveRuleCount);
+            Assert.False(string.IsNullOrEmpty(watch.ProblemFor(unmakeable)));
+            Assert.Contains("deleted.json", watch.ProblemFor(presetGone), StringComparison.Ordinal);
+            Assert.Null(watch.ProblemFor(good));
+            File.WriteAllBytes(Path.Combine(good.Folder, "scan.png"), Png());
+            WaitFor(() => reports.Any(report => report.Outcome == WatchFolderOutcome.Processed));
+        }
+
+        Assert.Equal(2, reports.Count(report => report.Outcome == WatchFolderOutcome.RuleOff));
+        Assert.Single(Directory.GetFiles(good.OutputFolder));
+
+        var row = new WatchFolderRow(presetGone);
+        Assert.True(row.HasProblem);
+        Assert.Equal(Strings.Format(nameof(Strings.SettingsWatchFolderOffFormat), presetGone.Problem()), row.ProblemText);
+        Assert.Contains("deleted.json", row.ProblemText, StringComparison.Ordinal);
+        Assert.False(new WatchFolderRow(good).HasProblem);
     }
 
     private const string PostScript = "%!PS-Adobe-3.0\n0 0 moveto 100 100 lineto stroke showpage\n";

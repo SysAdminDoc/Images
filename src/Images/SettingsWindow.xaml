@@ -1249,6 +1249,12 @@
                                                                    Style="{StaticResource Text.Hint}"
                                                                    Margin="0,3,0,0"
                                                                    TextWrapping="Wrap" />
+                                                        <TextBlock Text="{Binding ProblemText}"
+                                                                   Style="{StaticResource Text.Hint}"
+                                                                   Foreground="{DynamicResource YellowBrush}"
+                                                                   Margin="0,3,0,0"
+                                                                   TextWrapping="Wrap"
+                                                                   Visibility="{Binding HasProblem, Converter={StaticResource BoolToVis}}" />
                                                     </StackPanel>
                                                     <Button Grid.Column="1"
                                                             VerticalAlignment="Center"

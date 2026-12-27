@@ -1661,6 +1661,16 @@ public sealed record WatchFolderRow(WatchFolderRule Rule)
 {
     public string Detail => Strings.Format(nameof(Strings.SettingsWatchFolderDetailFormat), Path.GetFileName(Rule.PresetPath), Rule.OutputFolder);
 
+    /// <summary>
+    /// V140-253: why the rule isn't watched, read when Settings opens: what the running watch hit
+    /// when it started the rule, else what the rule itself lacks (a preset or folder that's gone).
+    /// </summary>
+    public string? Problem { get; } = WatchFolderHost.ProblemFor(Rule) ?? Rule.Problem();
+
+    public bool HasProblem => Problem is not null;
+
+    public string? ProblemText => Problem is null ? null : Strings.Format(nameof(Strings.SettingsWatchFolderOffFormat), Problem);
+
     public override string ToString() => Rule.Folder;
 }
 

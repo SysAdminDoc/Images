@@ -5475,6 +5475,9 @@ Details written to:
   <data name="SettingsWatchFolderDetailFormat" xml:space="preserve">
     <value>[!!!!! {0}, saving to {1} !!!!!]</value>
   </data>
+  <data name="SettingsWatchFolderOffFormat" xml:space="preserve">
+    <value>[!!!! Not watched. {0} !!!!]</value>
+  </data>
   <data name="SettingsWatchFolderAddedFormat" xml:space="preserve">
     <value>[!!!! Watching {0}. !!!!]</value>
   </data>

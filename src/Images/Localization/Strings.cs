@@ -1791,6 +1791,7 @@ public static class Strings
     public static string SettingsWatchOutputDialogTitle => Get(nameof(SettingsWatchOutputDialogTitle));
     public static string SettingsWatchFoldersEmpty => Get(nameof(SettingsWatchFoldersEmpty));
     public static string SettingsWatchFolderDetailFormat => Get(nameof(SettingsWatchFolderDetailFormat));
+    public static string SettingsWatchFolderOffFormat => Get(nameof(SettingsWatchFolderOffFormat));
     public static string SettingsWatchFolderAddedFormat => Get(nameof(SettingsWatchFolderAddedFormat));
     public static string SettingsWatchFolderRemovedFormat => Get(nameof(SettingsWatchFolderRemovedFormat));
     public static string SettingsWatchFolderProblemFormat => Get(nameof(SettingsWatchFolderProblemFormat));
