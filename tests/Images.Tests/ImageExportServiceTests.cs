@@ -35,6 +35,24 @@ public sealed class ImageExportServiceTests
         Assert.Null(ImageExportService.TryResolveFormat(extension));
     }
 
+    // V140-267: a redacted picture saves losslessly unless the user picks otherwise.
+    [Theory]
+    [InlineData("photo.jpg", true, true, ".png")]
+    [InlineData("photo.webp", true, true, ".png")]
+    [InlineData("photo.tif", true, true, ".tif")]
+    [InlineData("photo.png", true, true, ".png")]
+    [InlineData("photo.jpg", false, true, ".jpg")]
+    [InlineData("photo.jpg", true, false, ".jpg")]
+    public void DefaultExportExtension_StartsARedactedPictureAsALosslessFile(string source, bool redacted, bool enabled, string expected)
+    {
+        var item = new ImageAnnotationItem(
+            redacted ? ImageAnnotationKind.Redact : ImageAnnotationKind.Rectangle, 2, 2, 10, 10, 0, 0, "", 1, "#F38BA8", 4, 28, []);
+        var operation = new EditOperation(
+            "annotation-1", "annotation", DateTimeOffset.UtcNow, enabled, ImageAnnotationService.ToEditParameters([item]), "Annotations");
+
+        Assert.Equal(expected, ImageExportService.DefaultExportExtension(Path.Combine("C:\\pictures", source), [operation]));
+    }
+
     public static TheoryData<string> ExportExtensions => new(ImageExportService.ExportExtensions);
 
     [Theory]

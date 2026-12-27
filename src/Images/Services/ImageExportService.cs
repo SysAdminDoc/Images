@@ -59,6 +59,23 @@ public static class ImageExportService
         return format is not null && CanWrite(format.Value) ? ext : ".png";
     }
 
+    private static readonly HashSet<string> LosslessExportExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".png", ".tif", ".tiff", ".bmp", ".dib"
+    };
+
+    /// <summary>
+    /// V140-267: the extension a save dialog starts with. A picture with a Redact box starts as PNG
+    /// unless the source already saves losslessly, so the box keeps its exact edges.
+    /// </summary>
+    public static string DefaultExportExtension(string sourcePath, IEnumerable<EditOperation> operations)
+    {
+        var extension = NormalizeExportExtension(Path.GetExtension(sourcePath));
+        return ImageAnnotationService.ContainsRedaction(operations) && !LosslessExportExtensions.Contains(extension)
+            ? ".png"
+            : extension;
+    }
+
     public static MagickFormat? TryResolveFormat(string extension)
     {
         var normalized = extension.ToLowerInvariant();

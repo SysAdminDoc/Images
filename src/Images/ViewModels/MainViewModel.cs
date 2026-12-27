@@ -9234,7 +9234,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var sourcePath = CurrentPath;
         var pageIndex = PageIndex;
 
-        var sourceExtension = ImageExportService.NormalizeExportExtension(Path.GetExtension(sourcePath));
+        var sourceExtension = ImageExportService.DefaultExportExtension(sourcePath, GetEnabledDisplayEditOperations(sourcePath, isArchiveBookPage: false));
 
         var dlg = new Microsoft.Win32.SaveFileDialog
         {
@@ -9770,13 +9770,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (CurrentImage is not BitmapSource bitmap)
             return;
 
-        var extension = CurrentPath is null
-            ? ".jpg"
-            : ImageExportService.NormalizeExportExtension(Path.GetExtension(CurrentPath));
         // An animation's frame on screen can be any frame, so only stills and pages read the file.
         var original = CurrentPath is { } path && !IsAnimated && !IsArchiveBook
             ? new ExportOriginal(path, PageIndex, GetEnabledDisplayEditOperations(path, isArchiveBookPage: false))
             : null;
+        var extension = CurrentPath is null
+            ? ".jpg"
+            : ImageExportService.DefaultExportExtension(CurrentPath, original?.Operations ?? []);
         var window = new Images.ExportPreviewWindow(bitmap, CurrentPath, extension, original)
         {
             Owner = TryGetApplicationMainWindow()

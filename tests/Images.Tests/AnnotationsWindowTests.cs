@@ -36,6 +36,93 @@ public sealed class AnnotationsWindowTests
         });
     }
 
+    // V140-267: redacting a lossy WebP warns that covering part of it may not hide everything.
+    [Fact]
+    public void RedactTool_OnALossyWebP_WarnsThatHiddenContentMayBeRecoverable()
+    {
+        WindowThread.Run(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var lossy = Path.Combine(temp.Path, "lossy.webp");
+            var lossless = Path.Combine(temp.Path, "lossless.webp");
+            using (var image = ExportEncoderServiceTests.SolidImage(40, 30))
+            {
+                image.Write(lossy, ImageMagick.MagickFormat.WebP);
+                image.Settings.SetDefine(ImageMagick.MagickFormat.WebP, "lossless", true);
+                image.Write(lossless, ImageMagick.MagickFormat.WebP);
+            }
+
+            var window = new AnnotationsWindow(lossy, _ => { });
+            var losslessWindow = new AnnotationsWindow(lossless, _ => { });
+            try
+            {
+                var warning = Assert.IsType<Border>(window.FindName("RedactWarningPanel"));
+                Assert.Equal(Visibility.Collapsed, warning.Visibility);
+
+                window.SelectTool(ImageAnnotationKind.Redact);
+                Assert.Equal(Visibility.Visible, warning.Visibility);
+                Assert.Equal(Strings.AnnotationRedactLossyWebPWarning, Assert.IsType<TextBlock>(window.FindName("RedactWarningText")).Text);
+                Assert.Equal(Strings.AnnotationRedactToolStatus, Assert.IsType<TextBlock>(window.FindName("ToolStatusText")).Text);
+
+                window.SelectTool(ImageAnnotationKind.Blur);
+                Assert.Equal(Visibility.Collapsed, warning.Visibility);
+
+                losslessWindow.SelectTool(ImageAnnotationKind.Redact);
+                Assert.Equal(Visibility.Collapsed, Assert.IsType<Border>(losslessWindow.FindName("RedactWarningPanel")).Visibility);
+            }
+            finally
+            {
+                window.Close();
+                losslessWindow.Close();
+            }
+        });
+    }
+
+    // V140-267: the plan a window applies carries the source's JPEG block, so the box grows to it.
+    [Fact]
+    public void Apply_RecordsTheSourcesJpegBlockForRedactBoxes()
+    {
+        WindowThread.Run(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var path = Path.Combine(temp.Path, "photo.jpg");
+            using (var image = ExportEncoderServiceTests.SolidImage(200, 150))
+            {
+                image.Settings.SetDefine(ImageMagick.MagickFormat.Jpeg, "sampling-factor", "4:2:0");
+                image.Write(path, ImageMagick.MagickFormat.Jpeg);
+            }
+
+            ImageAnnotationPlan? applied = null;
+            var window = new AnnotationsWindow(path, plan => applied = plan);
+            var closed = false;
+            window.Closed += (_, _) => closed = true;
+            try
+            {
+                WindowThread.Arrange(window);
+                var canvas = Assert.IsAssignableFrom<FrameworkElement>(window.FindName("PreviewCanvas"));
+                Point At(double x, double y) => new(canvas.ActualWidth * x, canvas.ActualHeight * y);
+
+                window.SelectTool(ImageAnnotationKind.Redact);
+                Assert.True(window.PressAt(At(0.30, 0.30)));
+                window.MoveTo(At(0.45, 0.45));
+                window.ReleaseAt(At(0.45, 0.45));
+                Assert.Equal(ImageAnnotationKind.Redact, window.Item(0).Kind);
+
+                Assert.IsType<Button>(window.FindName("ApplyButton"))
+                    .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+                Assert.NotNull(applied);
+                Assert.True(applied.HasRedaction);
+                Assert.Equal(16, applied.RedactBlockSize);
+            }
+            finally
+            {
+                if (!closed)
+                    window.Close();
+            }
+        });
+    }
+
     [Fact]
     public void ShouldHandleWindowKey_IgnoresTextEntryFocus()
     {

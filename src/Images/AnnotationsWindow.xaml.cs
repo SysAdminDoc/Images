@@ -28,6 +28,10 @@ public partial class AnnotationsWindow : Window
     // First point of a shape placed with a click instead of a drag; the next click ends it.
     private Point? _pendingStart;
     private bool _hasLoadError;
+    // V140-267: read once from the source. Redact boxes grow to its compression blocks, and a lossy
+    // WebP gets a warning that covering part of it may not hide everything.
+    private readonly int _redactBlock;
+    private readonly bool _lossyWebP;
 
     // V140-226: a placed item can be selected, dragged and restyled. Undo steps back through every
     // change (add, move, restyle, delete, reset), one snapshot of the list each.
@@ -43,6 +47,8 @@ public partial class AnnotationsWindow : Window
     {
         _imagePath = imagePath;
         _apply = apply;
+        _redactBlock = ImageAnnotationService.RedactBlockSizeFor(imagePath);
+        _lossyWebP = ImageAnnotationService.IsLossyWebP(imagePath);
 
         InitializeComponent();
 
@@ -238,6 +244,7 @@ public partial class AnnotationsWindow : Window
             ImageAnnotationKind.Freehand => Strings.Get("AnnotationPenTool"),
             ImageAnnotationKind.Blur => Strings.Get("AnnotationBlurTool"),
             ImageAnnotationKind.Pixelate => Strings.Get("AnnotationPixelateTool"),
+            ImageAnnotationKind.Redact => Strings.AnnotationRedactTool,
             _ => Strings.Get("AnnotationArrowTool")
         };
         return item.Kind == ImageAnnotationKind.Text
@@ -472,7 +479,7 @@ public partial class AnnotationsWindow : Window
         if (_hasLoadError)
             return;
 
-        var plan = ImageAnnotationService.Normalize(new ImageAnnotationPlan(_items.ToList()));
+        var plan = ImageAnnotationService.Normalize(new ImageAnnotationPlan(_items.ToList()) { RedactBlockSize = _redactBlock });
         if (plan.IsEmpty)
         {
             StatusText.Text = Strings.AnnotationApplyMissingItem;
@@ -665,7 +672,30 @@ public partial class AnnotationsWindow : Window
             case ImageAnnotationKind.Freehand:
                 DrawOverlayFreehand(item, brush, thickness);
                 break;
+            case ImageAnnotationKind.Redact:
+                DrawOverlayRedaction(item, isPreview);
+                break;
         }
+    }
+
+    // Shows the area the saved box will cover: grown to whole blocks, solid black.
+    private void DrawOverlayRedaction(ImageAnnotationItem item, bool isPreview)
+    {
+        var (x, y, width, height) = ImageAnnotationService.RedactArea(item, _redactBlock, _imageWidth, _imageHeight);
+        if (width <= 0 || height <= 0)
+            return;
+
+        var rect = ToCanvasRect(item with { X = x, Y = y, Width = width, Height = height });
+        var shape = new Rectangle
+        {
+            Width = rect.Width,
+            Height = rect.Height,
+            Fill = Brushes.Black,
+            Opacity = isPreview ? 0.72 : 1
+        };
+        Canvas.SetLeft(shape, rect.X);
+        Canvas.SetTop(shape, rect.Y);
+        PreviewCanvas.Children.Add(shape);
     }
 
     private void DrawOverlayRectangle(ImageAnnotationItem item, Brush brush, double thickness)
@@ -910,9 +940,16 @@ public partial class AnnotationsWindow : Window
             ImageAnnotationKind.Pixelate => Strings.AnnotationPixelateToolStatus,
             ImageAnnotationKind.Arrow => Strings.AnnotationArrowToolStatus,
             ImageAnnotationKind.Ellipse => Strings.AnnotationCircleToolStatus,
+            ImageAnnotationKind.Redact => Strings.AnnotationRedactToolStatus,
             _ => Strings.AnnotationBoxToolStatus
         };
+        UpdateRedactWarning();
     }
+
+    private void UpdateRedactWarning()
+        => RedactWarningPanel.Visibility = _lossyWebP && (_tool == ImageAnnotationKind.Redact || _items.Any(item => item.Kind == ImageAnnotationKind.Redact))
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
     private void UpdateStatus()
     {
@@ -923,6 +960,7 @@ public partial class AnnotationsWindow : Window
         }
 
         ApplyButton.IsEnabled = _items.Count > 0;
+        UpdateRedactWarning();
         StatusText.Text = _items.Count == 0
             ? Strings.AnnotationNoItemsStatus
             : Strings.Format("AnnotationReadyStatusFormat", _items.Count, _items.Count == 1 ? "" : "s") + " " + Strings.AnnotationSelectHint;

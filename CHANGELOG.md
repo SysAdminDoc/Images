@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Annotations have a new Redact tool that covers an area with solid black, grown to the picture's compression blocks so nothing shows at the edges. Redacting a lossy WebP shows a warning that hidden detail may still be recoverable, and a redacted picture is saved as PNG by default. (V140-267)
 - Removing a watch folder, a program from Open with, or a tag category set now offers Undo, which puts it back where it was. Clear logs now says how many log files it couldn't delete, such as the one Images is still writing. (V140-285)
 - Images now requires SQLite 3.55.0 or newer, the same version its release check asks for, and Diagnostics flags an older copy. (V140-299)
 - If the separate picture decoder refuses to start, Images now stops and says so instead of quietly reading the picture inside the viewer, and suggests reinstalling. (V140-300)

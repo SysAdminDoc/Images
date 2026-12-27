@@ -57,11 +57,14 @@
                             <Button Style="{StaticResource ChromeButton}" Tag="Freehand" Click="ToolButton_Click" Margin="0,0,0,8">
                                 <TextBlock Text="{loc:Loc AnnotationPenTool}" />
                             </Button>
-                            <Button Style="{StaticResource ChromeButton}" Tag="Blur" Click="ToolButton_Click" Margin="0,0,8,0">
+                            <Button Style="{StaticResource ChromeButton}" Tag="Blur" Click="ToolButton_Click" Margin="0,0,8,8">
                                 <TextBlock Text="{loc:Loc AnnotationBlurTool}" />
                             </Button>
-                            <Button Style="{StaticResource ChromeButton}" Tag="Pixelate" Click="ToolButton_Click">
+                            <Button Style="{StaticResource ChromeButton}" Tag="Pixelate" Click="ToolButton_Click" Margin="0,0,0,8">
                                 <TextBlock Text="{loc:Loc AnnotationPixelateTool}" />
+                            </Button>
+                            <Button Style="{StaticResource ChromeButton}" Tag="Redact" Click="ToolButton_Click" Margin="0,0,8,0">
+                                <TextBlock Text="{loc:Loc AnnotationRedactTool}" />
                             </Button>
                         </UniformGrid>
                     </Border>
@@ -159,6 +162,22 @@
                                    Style="{StaticResource Text.Caption}"
                                    TextWrapping="Wrap"
                                    AutomationProperties.LiveSetting="Polite"
+                                   a11y:LiveRegionBehavior.AnnounceChanges="True" />
+                    </Border>
+
+                    <Border x:Name="RedactWarningPanel"
+                            Visibility="Collapsed"
+                            Margin="0,8,0,0"
+                            Padding="10,8"
+                            CornerRadius="{StaticResource Radius.Sm.CR}"
+                            BorderThickness="1"
+                            Background="{DynamicResource WarningPanelBrush}"
+                            BorderBrush="{DynamicResource YellowBrush}">
+                        <TextBlock x:Name="RedactWarningText"
+                                   Style="{StaticResource Text.Caption}"
+                                   TextWrapping="Wrap"
+                                   Text="{loc:Loc AnnotationRedactLossyWebPWarning}"
+                                   AutomationProperties.LiveSetting="Assertive"
                                    a11y:LiveRegionBehavior.AnnounceChanges="True" />
                     </Border>
                 </StackPanel>

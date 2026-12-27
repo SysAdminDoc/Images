@@ -126,7 +126,9 @@ public partial class EditStackWindow : Window
             ? "_edited"
             : "_" + SanitizeFileName(selectedCopy.Name);
         var imagePath = _imagePath!;
-        var sourceExtension = ImageExportService.NormalizeExportExtension(Path.GetExtension(imagePath));
+        var sourceExtension = ImageExportService.DefaultExportExtension(
+            imagePath,
+            NonDestructiveEditService.GetOperations(_snapshot, SelectedCopyId));
 
         var dialog = new SaveFileDialog
         {

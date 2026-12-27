@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ImageMagick;
@@ -16,7 +17,8 @@ public enum ImageAnnotationKind
     Number,
     Freehand,
     Blur,
-    Pixelate
+    Pixelate,
+    Redact
 }
 
 public sealed record ImageAnnotationPoint(double X, double Y);
@@ -40,21 +42,37 @@ public sealed record ImageAnnotationPlan(IReadOnlyList<ImageAnnotationItem> Item
 {
     public static ImageAnnotationPlan Empty { get; } = new([]);
 
+    /// <summary>
+    /// V140-267: the side of the compression block a Redact box grows to, read from the source
+    /// when the annotations were made: 8, or 16 and up for a chroma-subsampled JPEG.
+    /// </summary>
+    public int RedactBlockSize { get; init; } = ImageAnnotationService.DefaultRedactBlockSize;
+
     public bool IsEmpty => Items.Count == 0;
+
+    public bool HasRedaction => Items.Any(item => item.Kind == ImageAnnotationKind.Redact);
 
     public string Label => IsEmpty
         ? Strings.NoAnnotationLabel
         : Strings.Format("AnnotationLabelFormat", Items.Count);
 
     public IReadOnlyDictionary<string, string> ToEditParameters()
-        => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        var parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["items"] = JsonSerializer.Serialize(Items, ImageAnnotationService.JsonOptions)
         };
+        if (HasRedaction && RedactBlockSize != ImageAnnotationService.DefaultRedactBlockSize)
+            parameters["redactBlock"] = RedactBlockSize.ToString(CultureInfo.InvariantCulture);
+        return parameters;
+    }
 }
 
 public static class ImageAnnotationService
 {
+    public const int DefaultRedactBlockSize = 8;
+    private const int MaxRedactBlockSize = 32;
+
     internal static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -69,7 +87,11 @@ public static class ImageAnnotationService
         try
         {
             var items = JsonSerializer.Deserialize<List<ImageAnnotationItem>>(json, JsonOptions) ?? [];
-            return Normalize(new ImageAnnotationPlan(items));
+            var block = parameters.TryGetValue("redactBlock", out var text) &&
+                int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+                    ? parsed
+                    : DefaultRedactBlockSize;
+            return Normalize(new ImageAnnotationPlan(items) { RedactBlockSize = block });
         }
         catch (JsonException)
         {
@@ -83,7 +105,7 @@ public static class ImageAnnotationService
             .Where(item => IsRenderable(item))
             .Select(NormalizeItem)
             .ToList();
-        return new ImageAnnotationPlan(items);
+        return new ImageAnnotationPlan(items) { RedactBlockSize = NormalizeBlockSize(plan.RedactBlockSize) };
     }
 
     public static void Apply(MagickImage image, ImageAnnotationPlan plan)
@@ -93,6 +115,8 @@ public static class ImageAnnotationService
         if (normalized.IsEmpty)
             return;
 
+        // A picture read straight from a subsampled JPEG says so itself, whatever the plan recorded.
+        var redactBlock = Math.Max(normalized.RedactBlockSize, RedactBlockSizeOf(image));
         foreach (var item in normalized.Items)
         {
             switch (item.Kind)
@@ -121,12 +145,142 @@ public static class ImageAnnotationService
                 case ImageAnnotationKind.Pixelate:
                     ApplyPixelate(image, item);
                     break;
+                case ImageAnnotationKind.Redact:
+                    ApplyRedaction(image, item, redactBlock);
+                    break;
             }
         }
     }
 
     public static IReadOnlyDictionary<string, string> ToEditParameters(IEnumerable<ImageAnnotationItem> items)
         => Normalize(new ImageAnnotationPlan(items.ToList())).ToEditParameters();
+
+    /// <summary>True when an enabled annotation edit in <paramref name="operations"/> has a Redact box.</summary>
+    public static bool ContainsRedaction(IEnumerable<EditOperation> operations)
+        => operations.Any(operation =>
+            operation.Enabled &&
+            string.Equals(operation.Kind, "annotation", StringComparison.OrdinalIgnoreCase) &&
+            FromParameters(operation.Parameters).HasRedaction);
+
+    /// <summary>
+    /// V140-267: the area a Redact box covers, grown outward to whole <paramref name="block"/>-pixel
+    /// blocks so that no block the source compressed together is left half hidden, and kept inside
+    /// the picture. Empty when the box lies outside it.
+    /// </summary>
+    public static (int X, int Y, int Width, int Height) RedactArea(ImageAnnotationItem item, int block, int imageWidth, int imageHeight)
+    {
+        block = NormalizeBlockSize(block);
+        var (x1, y1, x2, y2) = Rect(item);
+        imageWidth = Math.Max(0, imageWidth);
+        imageHeight = Math.Max(0, imageHeight);
+        var left = (int)Math.Floor(Math.Clamp(x1, 0, imageWidth) / block) * block;
+        var top = (int)Math.Floor(Math.Clamp(y1, 0, imageHeight) / block) * block;
+        var right = Math.Min(imageWidth, (int)Math.Ceiling(Math.Clamp(x2, 0, imageWidth) / block) * block);
+        var bottom = Math.Min(imageHeight, (int)Math.Ceiling(Math.Clamp(y2, 0, imageHeight) / block) * block);
+        return (left, top, Math.Max(0, right - left), Math.Max(0, bottom - top));
+    }
+
+    /// <summary>
+    /// The block a Redact box on this file grows to: the JPEG's MCU (8 times its largest sampling
+    /// factor, so 16 for 4:2:0) for a JPEG, and 8 for anything else.
+    /// </summary>
+    public static int RedactBlockSizeFor(string path)
+    {
+        if (!IsJpeg(path))
+            return DefaultRedactBlockSize;
+
+        var mcu = JpegMetadataSegments.ReadMcuSize(path);
+        return NormalizeBlockSize(Math.Max(mcu.Width, mcu.Height));
+    }
+
+    /// <summary>
+    /// V140-267: true for a WebP whose picture is stored lossy (a VP8 stream, alone or in an animation
+    /// frame). Lossy WebP spreads detail across the whole picture, so covering part of it can leave
+    /// traces of the hidden content in the rest.
+    /// </summary>
+    public static bool IsLossyWebP(string path)
+    {
+        try
+        {
+            using var stream = MagickSafeReader.OpenSharedRead(path);
+            Span<byte> header = stackalloc byte[12];
+            if (stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) < header.Length ||
+                !header[..4].SequenceEqual("RIFF"u8) || !header[8..12].SequenceEqual("WEBP"u8))
+                return false;
+
+            return ContainsLossyChunk(stream, stream.Length);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    // Walks RIFF chunks up to end; an ANMF frame holds its own chunks after a 16-byte frame header.
+    private static bool ContainsLossyChunk(Stream stream, long end)
+    {
+        Span<byte> chunk = stackalloc byte[8];
+        for (var count = 0; count < 4096 && stream.Position + chunk.Length <= end; count++)
+        {
+            if (stream.ReadAtLeast(chunk, chunk.Length, throwOnEndOfStream: false) < chunk.Length)
+                return false;
+
+            var size = (long)System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(chunk[4..]);
+            var next = Math.Min(end, stream.Position + size + (size & 1));
+            if (chunk[..4].SequenceEqual("VP8 "u8))
+                return true;
+            if (chunk[..4].SequenceEqual("ANMF"u8) && size > 16)
+            {
+                stream.Position += 16;
+                if (ContainsLossyChunk(stream, next))
+                    return true;
+            }
+
+            stream.Position = next;
+        }
+
+        return false;
+    }
+
+    private static bool IsJpeg(string path)
+    {
+        try
+        {
+            using var stream = MagickSafeReader.OpenSharedRead(path);
+            Span<byte> start = stackalloc byte[3];
+            return stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false) == start.Length &&
+                start[0] == 0xFF && start[1] == 0xD8 && start[2] == 0xFF;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    // A JPEG read by ImageMagick records its sampling, for example "2x2,1x1,1x1" for 4:2:0.
+    private static int RedactBlockSizeOf(MagickImage image)
+    {
+        if (image.Format is not (MagickFormat.Jpeg or MagickFormat.Jpg or MagickFormat.Pjpeg or MagickFormat.Jpe))
+            return DefaultRedactBlockSize;
+
+        var sampling = image.GetAttribute("jpeg:sampling-factor");
+        if (string.IsNullOrWhiteSpace(sampling))
+            return DefaultRedactBlockSize;
+
+        var largest = 1;
+        foreach (var factor in sampling.Split(',')[0].Split('x'))
+        {
+            if (int.TryParse(factor, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+                largest = Math.Max(largest, value);
+        }
+
+        return NormalizeBlockSize(largest * DefaultRedactBlockSize);
+    }
+
+    private static int NormalizeBlockSize(int block)
+        => block <= DefaultRedactBlockSize
+            ? DefaultRedactBlockSize
+            : Math.Min(MaxRedactBlockSize, (block + DefaultRedactBlockSize - 1) / DefaultRedactBlockSize * DefaultRedactBlockSize);
 
     private static ImageAnnotationItem NormalizeItem(ImageAnnotationItem item)
     {
@@ -289,6 +443,21 @@ public static class ImageAnnotationService
             IgnoreAspectRatio = true
         }, FilterType.Point);
         image.Composite(region, geometry.X, geometry.Y, CompositeOperator.Over);
+    }
+
+    // Opaque black with hard edges: no antialiasing, so every pixel in the area is fully covered.
+    private static void ApplyRedaction(MagickImage image, ImageAnnotationItem item, int block)
+    {
+        var (x, y, width, height) = RedactArea(item, block, (int)image.Width, (int)image.Height);
+        if (width <= 0 || height <= 0)
+            return;
+
+        new Drawables()
+            .DisableStrokeAntialias()
+            .FillColor(MagickColors.Black)
+            .StrokeColor(MagickColors.Transparent)
+            .Rectangle(x, y, x + width - 1, y + height - 1)
+            .Draw(image);
     }
 
     private static bool TryCropRegion(MagickImage image, ImageAnnotationItem item, out MagickGeometry geometry)

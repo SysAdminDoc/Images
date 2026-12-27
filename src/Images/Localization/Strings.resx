@@ -579,6 +579,15 @@ Details written to:
   <data name="AnnotationPixelateToolStatus" xml:space="preserve">
     <value>Pixelate: drag over a region to redact with blocks.</value>
   </data>
+  <data name="AnnotationRedactTool" xml:space="preserve">
+    <value>Redact</value>
+  </data>
+  <data name="AnnotationRedactToolStatus" xml:space="preserve">
+    <value>Drag a box to cover with solid black. The box grows to whole compression blocks, so nothing it hides shows at its edges.</value>
+  </data>
+  <data name="AnnotationRedactLossyWebPWarning" xml:space="preserve">
+    <value>This WebP uses lossy compression, which spreads detail across the whole picture. Traces of what you cover may be recoverable from the rest of it, so redact an uncompressed original if you have one.</value>
+  </data>
   <data name="AnnotationPreview" xml:space="preserve">
     <value>Annotation preview</value>
   </data>
