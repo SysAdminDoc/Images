@@ -39,7 +39,7 @@ public sealed class DiagnosticsStatusServiceTests
             && item.Status == "Reviewed versions active"
             && item.Tone == DiagnosticsStatusService.ReadyTone
             && item.Detail.Contains("ImageMagick 7.1.2-27", StringComparison.Ordinal)
-            && item.Detail.Contains("SQLite 3.53.3", StringComparison.Ordinal));
+            && item.Detail.Contains("SQLite 3.55.0", StringComparison.Ordinal));
         Assert.Contains(items, item => item.Title == "Content credentials" && item.Status == "c2patool ready" && item.Tone == DiagnosticsStatusService.ReadyTone);
         Assert.Contains(items, item => item.Title == "Logs" && item.Tone == DiagnosticsStatusService.ReadyTone);
         Assert.Contains(items, item => item.Title == "Storage" && item.Status == "Writable storage ready");
@@ -111,7 +111,35 @@ public sealed class DiagnosticsStatusServiceTests
             && item.Status == "Native version needs attention"
             && item.Tone == DiagnosticsStatusService.WarningTone
             && item.Detail.Contains("minimum ImageMagick 7.1.2-2", StringComparison.Ordinal)
-            && item.Detail.Contains("minimum 3.53.2", StringComparison.Ordinal));
+            && item.Detail.Contains("minimum 3.55.0", StringComparison.Ordinal));
+    }
+
+    // V140-299: the release gate wants SQLite 3.55.0, so an older one fails the check here too.
+    [Fact]
+    public void BuildStatusItems_WhenOnlySqliteIsOlderThanTheReleaseFloor_FlagsWarning()
+    {
+        var items = DiagnosticsStatusService.BuildStatusItems(
+            ReadyProvenance() with { SqliteRuntimeVersion = "3.54.9" },
+            new OcrCapabilityService.OcrCapabilityStatus(
+                IsAvailable: true,
+                LanguageCount: 1,
+                LanguageSummary: "English (United States) (en-US)",
+                StatusTitle: "Text extraction ready",
+                StatusDetail: "OCR runs locally.",
+                BadgeText: "Ready"),
+            updateChecksEnabled: false,
+            lastUpdateCheckUtc: null,
+            appDataRoot: @"C:\Users\test\AppData\Local\Images",
+            logsPath: AppContext.BaseDirectory,
+            thumbnailsPath: @"C:\Users\test\AppData\Local\Images\thumbs",
+            crashLogPath: @"C:\Users\test\AppData\Local\Images\crash.log");
+
+        Assert.Contains(items, item =>
+            item.Title == "Native dependencies"
+            && item.Status == "Native version needs attention"
+            && item.Tone == DiagnosticsStatusService.WarningTone
+            && item.Detail.Contains("SQLite 3.54.9", StringComparison.Ordinal)
+            && item.Detail.Contains("minimum 3.55.0", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -235,7 +263,7 @@ public sealed class DiagnosticsStatusServiceTests
             MagickVersion: "14.13.0",
             MagickNetRuntimeVersion: "Magick.NET 14.13.0",
             ImageMagickVersion: "ImageMagick 7.1.2-27",
-            SqliteRuntimeVersion: "3.53.3",
+            SqliteRuntimeVersion: "3.55.0",
             MagickAssemblyPath: @"C:\Images\Magick.NET-Q16-HDRI-AnyCPU.dll",
             // Built, not configured: the process keeps the first delegate policy it set, which has
             // Ghostscript previews only where Ghostscript is staged.

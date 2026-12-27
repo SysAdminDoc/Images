@@ -21,9 +21,10 @@ public sealed class SqliteConnectionPolicyTests
     }
 
     [Theory]
-    [InlineData("3.53.1", false)]
-    [InlineData("3.53.2", true)]
-    [InlineData("3.53.3", true)]
+    [InlineData("3.53.2", false)]
+    [InlineData("3.54.9", false)]
+    [InlineData("3.55.0", true)]
+    [InlineData("3.55.1", true)]
     [InlineData("invalid", false)]
     [InlineData(null, false)]
     public void IsRuntimeVersionSupported_EnforcesReviewedFloor(string? version, bool expected)

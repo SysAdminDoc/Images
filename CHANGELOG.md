@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Images now requires SQLite 3.55.0 or newer, the same version its release check asks for, and Diagnostics flags an older copy. (V140-299)
 - If the separate picture decoder refuses to start, Images now stops and says so instead of quietly reading the picture inside the viewer, and suggests reinstalling. (V140-300)
 - When a search finds nothing, the window now says whether you still need to build an index or no photo matched your words, and suggests describing the picture differently. (V140-286)
 - Narrator now reads rename results as they happen, small labels drawn in code are at least 13 pt, and preview pictures and buttons labelled at run time have spoken names. (V140-280)

@@ -111,7 +111,7 @@ public sealed class CodecCapabilityServiceTests
             row.Name == "Native ImageMagick / SQLite"
             && row.Kind == "Native runtime"
             && row.Version.Contains("ImageMagick 7.1.2-27", StringComparison.Ordinal)
-            && row.Version.Contains("SQLite 3.53.3", StringComparison.Ordinal)
+            && row.Version.Contains("SQLite 3.55.0", StringComparison.Ordinal)
             && row.AdvisoryStatus.StartsWith("OK:", StringComparison.Ordinal));
 
         Assert.Contains(rows, row =>
@@ -165,7 +165,7 @@ public sealed class CodecCapabilityServiceTests
             MagickVersion: "14.13.0",
             MagickNetRuntimeVersion: "Magick.NET 14.13.0",
             ImageMagickVersion: "ImageMagick 7.1.2-27",
-            SqliteRuntimeVersion: "3.53.3",
+            SqliteRuntimeVersion: "3.55.0",
             MagickAssemblyPath: null,
             MagickPolicy: MagickSecurityPolicy.Configure(true, "test Ghostscript"),
             SharpCompressVersion: "0.48.1.0",

@@ -10,7 +10,7 @@ namespace Images.Services;
 /// </summary>
 internal static class SqliteConnectionPolicy
 {
-    internal static readonly Version MinimumRuntimeVersion = new(3, 53, 2);
+    internal static readonly Version MinimumRuntimeVersion = new(3, 55, 0);
 
     public static SqliteConnection Open(string connectionString)
     {
