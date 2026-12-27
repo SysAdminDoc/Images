@@ -89,7 +89,7 @@ function Get-ProjectVersion {
 }
 
 function Assert-NativeSqliteFloor {
-    $minimum = [Version]"3.53.2"
+    $minimum = [Version]"3.55.0"
     $projectPath = Resolve-RepoPath "src\Images\Images.csproj"
     [xml]$project = Get-Content -Raw -LiteralPath $projectPath
     $reference = @($project.Project.ItemGroup.PackageReference) |
@@ -560,6 +560,21 @@ foreach ($outputDir in @($PortableDir, $InstalledDir)) {
 Write-Host "Generating SBOM and provenance bundle..."
 $sbomScript = Join-Path $PSScriptRoot "New-Sbom.ps1"
 $sbomOutputDir = Resolve-RepoPath "artifacts\release-readiness"
-& $sbomScript -RepositoryRoot $RepositoryRoot -OutputDir $sbomOutputDir -RequireEncoders:$RequireEncoders
+# Given the publish folder, the SBOM lists every native binary in it, and the folder has to match
+# the SBOM. An install folder also holds the uninstaller, which the release doesn't ship as such.
+$sbomPackageArgs = @{}
+if (-not [string]::IsNullOrWhiteSpace($PortableDir)) {
+    $sbomPackageArgs["PackageDir"] = $PortableDir
+}
+& $sbomScript -RepositoryRoot $RepositoryRoot -OutputDir $sbomOutputDir -RequireEncoders:$RequireEncoders @sbomPackageArgs
+if ($sbomPackageArgs.Count -gt 0) {
+    $sbomFile = Join-Path $sbomOutputDir "Images-v$(Get-ProjectVersion)-sbom.cdx.json"
+    Write-Host "Comparing the SBOM with $PortableDir..."
+    $global:LASTEXITCODE = 0
+    & (Join-Path $PSScriptRoot "Test-SbomMatchesPackage.ps1") -SbomPath $sbomFile -PackageDir $PortableDir
+    if ($LASTEXITCODE -ne 0) {
+        throw "The SBOM doesn't match $PortableDir; the differences are above."
+    }
+}
 
 Write-Host "Release readiness validated."

@@ -2,7 +2,14 @@ param(
     [string]$RepositoryRoot = "",
     [string]$OutputDir = "",
     # A release lists every pinned export encoder and quality score; one not staged stops it.
-    [switch]$RequireEncoders
+    [switch]$RequireEncoders,
+    # The publish or install folder the SBOM describes. Every native binary in it is listed as a
+    # "file" component with the SHA-256 of the file that ships, and a NuGet package whose native
+    # files are all replaced by another package's is marked excluded.
+    [string]$PackageDir = "",
+    # A CycloneDX SBOM of the NuGet packages made earlier; without it dotnet-CycloneDX makes one.
+    [string]$NuGetBomFile = "",
+    [string]$NuGetPackageRoot = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -62,31 +69,36 @@ if (Test-Path -LiteralPath $encoderPinsPath) {
 }
 
 $nugetBomPath = Join-Path $OutputDir "bom.json"
-$toolManifestPath = Join-Path $RepositoryRoot ".config\dotnet-tools.json"
-if (-not (Test-Path -LiteralPath $toolManifestPath)) {
-    throw "Local tool manifest not found: $toolManifestPath"
-}
+if (-not [string]::IsNullOrWhiteSpace($NuGetBomFile)) {
+    $nugetBomPath = [System.IO.Path]::GetFullPath($NuGetBomFile)
+    Write-Host "Using the NuGet SBOM in $nugetBomPath..."
+} else {
+    $toolManifestPath = Join-Path $RepositoryRoot ".config\dotnet-tools.json"
+    if (-not (Test-Path -LiteralPath $toolManifestPath)) {
+        throw "Local tool manifest not found: $toolManifestPath"
+    }
 
-Write-Host "Restoring pinned local SBOM tool..."
-$toolRestoreOutput = & dotnet tool restore --tool-manifest $toolManifestPath 2>&1
-if ($LASTEXITCODE -ne 0) {
-    $toolRestoreText = ($toolRestoreOutput | ForEach-Object { $_.ToString().Trim() }) -join "`n  "
-    throw "Local tool restore failed (exit $LASTEXITCODE):`n  $toolRestoreText"
-}
+    Write-Host "Restoring pinned local SBOM tool..."
+    $toolRestoreOutput = & dotnet tool restore --tool-manifest $toolManifestPath 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        $toolRestoreText = ($toolRestoreOutput | ForEach-Object { $_.ToString().Trim() }) -join "`n  "
+        throw "Local tool restore failed (exit $LASTEXITCODE):`n  $toolRestoreText"
+    }
 
-Write-Host "Generating CycloneDX SBOM from NuGet dependencies..."
+    Write-Host "Generating CycloneDX SBOM from NuGet dependencies..."
 
-$previousLocation = Get-Location
-try {
-    Set-Location -LiteralPath $RepositoryRoot
-    $cdxOutput = & dotnet tool run dotnet-CycloneDX $projectPath -o $OutputDir --filename bom.json -F Json -t -sn Images -sv $version 2>&1
-    $cdxExitCode = $LASTEXITCODE
-} finally {
-    Set-Location -LiteralPath $previousLocation
-}
-if ($cdxExitCode -ne 0) {
-    $cdxText = ($cdxOutput | ForEach-Object { $_.ToString().Trim() }) -join "`n  "
-    throw "CycloneDX generation failed (exit $cdxExitCode):`n  $cdxText"
+    $previousLocation = Get-Location
+    try {
+        Set-Location -LiteralPath $RepositoryRoot
+        $cdxOutput = & dotnet tool run dotnet-CycloneDX $projectPath -o $OutputDir --filename bom.json -F Json -t -sn Images -sv $version 2>&1
+        $cdxExitCode = $LASTEXITCODE
+    } finally {
+        Set-Location -LiteralPath $previousLocation
+    }
+    if ($cdxExitCode -ne 0) {
+        $cdxText = ($cdxOutput | ForEach-Object { $_.ToString().Trim() }) -join "`n  "
+        throw "CycloneDX generation failed (exit $cdxExitCode):`n  $cdxText"
+    }
 }
 
 if (-not (Test-Path -LiteralPath $nugetBomPath)) {
@@ -239,8 +251,147 @@ if ($null -eq $bom.components) {
     $bom | Add-Member -MemberType NoteProperty -Name "components" -Value @()
 }
 
+# A .dll or .exe without .NET metadata. Managed assemblies are covered by their NuGet packages.
+function Test-NativeBinary {
+    param([Parameter(Mandatory)][string]$Path)
+    try {
+        [void][System.Reflection.AssemblyName]::GetAssemblyName($Path)
+        return $false
+    } catch [System.BadImageFormatException] {
+        return $true
+    }
+}
+
+function Read-ProvenanceValue {
+    param([string]$Path, [string]$Pattern)
+    if (-not (Test-Path -LiteralPath $Path)) { return $null }
+    foreach ($line in Get-Content -LiteralPath $Path) {
+        if ($line -match $Pattern) { return $Matches[1].Trim() }
+    }
+    return $null
+}
+
+# Every native binary in the package, under its path in the package, with the SHA-256 of the file
+# that ships and the package or release it comes from.
+$fileComponents = @()
+if (-not [string]::IsNullOrWhiteSpace($PackageDir)) {
+    $packageRoot = (Resolve-Path -LiteralPath $PackageDir).Path.TrimEnd('\')
+    if ([string]::IsNullOrWhiteSpace($NuGetPackageRoot)) {
+        $NuGetPackageRoot = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE ".nuget\packages" }
+    }
+
+    $natives = @(Get-ChildItem -LiteralPath $packageRoot -Recurse -File -Force |
+        Where-Object { $_.Extension -in @(".dll", ".exe") -and (Test-NativeBinary $_.FullName) } |
+        ForEach-Object {
+            [pscustomobject]@{
+                Path = $_.FullName.Substring($packageRoot.Length + 1)
+                Name = $_.Name
+                FullName = $_.FullName
+                Sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            }
+        })
+    $nativeNames = @{}
+    foreach ($native in $natives) { $nativeNames[$native.Name] = $true }
+
+    # The files of the NuGet packages that share a name with a shipped native binary, by SHA-256.
+    $nugetFiles = @{}
+    foreach ($component in @($bom.components)) {
+        if ([string]$component.purl -notmatch '^pkg:nuget/([^@]+)@(.+)$') { continue }
+        $id = $Matches[1]
+        $packageVersion = $Matches[2]
+        $folder = Join-Path $NuGetPackageRoot (Join-Path $id.ToLowerInvariant() $packageVersion.ToLowerInvariant())
+        if (-not (Test-Path -LiteralPath $folder)) { continue }
+        $folder = (Resolve-Path -LiteralPath $folder).Path.TrimEnd('\')
+
+        $candidates = @(Get-ChildItem -LiteralPath $folder -Recurse -File | Where-Object { $nativeNames.ContainsKey($_.Name) })
+        $matched = $false
+        foreach ($candidate in $candidates) {
+            $hash = (Get-FileHash -LiteralPath $candidate.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            if (-not $nugetFiles.ContainsKey($hash)) {
+                $nugetFiles[$hash] = [pscustomobject]@{ Id = $id; Version = $packageVersion; Purl = [string]$component.purl }
+            }
+            if (@($natives | Where-Object { $_.Sha256 -eq $hash }).Count -gt 0) { $matched = $true }
+        }
+
+        # A package that brings only native files, all of them replaced in the package by another
+        # package's copy, ships nothing: SQLite's e_sqlite3.dll gives way to SourceGear.sqlite3's.
+        $managed = @(Get-ChildItem -LiteralPath $folder -Recurse -File -Filter "*.dll" | Where-Object { $_.FullName.Substring($folder.Length) -like "\lib\*" })
+        if ($candidates.Count -gt 0 -and -not $matched -and $managed.Count -eq 0) {
+            $component | Add-Member -NotePropertyName scope -NotePropertyValue "excluded" -Force
+            $note = "None of its native files ship: the package holds $(@($candidates | ForEach-Object { $_.Name } | Sort-Object -Unique) -join ', ') from another package."
+            $component | Add-Member -NotePropertyName properties -NotePropertyValue @(@{ name = "images:not-shipped"; value = $note }) -Force
+        }
+    }
+
+    $encoderPinsByHash = @{}
+    if (Test-Path -LiteralPath $encoderPinsPath) {
+        foreach ($pin in @($encoderPins.encoders) + @($encoderPins.metrics | Where-Object { $_ })) {
+            $encoderPinsByHash[([string]$pin.executableSha256).ToLowerInvariant()] = $pin
+        }
+    }
+
+    foreach ($native in $natives) {
+        $entry = $null
+        $parts = $native.Path.Split('\')
+        if ($nugetFiles.ContainsKey($native.Sha256)) {
+            $package = $nugetFiles[$native.Sha256]
+            $entry = @{ version = $package.Version; purl = $package.Purl; source = "NuGet package $($package.Id) $($package.Version)" }
+            if ($package.Id -eq "SourceGear.sqlite3") {
+                $entry.description = "SQLite $($package.Version)"
+                $entry.cpe = "cpe:2.3:a:sqlite:sqlite:$($package.Version):*:*:*:*:*:*:*"
+            }
+        } elseif ($parts.Count -eq 1 -and $native.Name -like "Images*") {
+            $entry = @{ version = $version; purl = "pkg:github/SysAdminDoc/Images@v$version"; source = "Images $version, built from this source" }
+        } elseif ($parts.Count -gt 2 -and $parts[0] -eq "Codecs") {
+            switch ($parts[1]) {
+                "Encoders" {
+                    $pin = $encoderPinsByHash[$native.Sha256]
+                    if ($pin) {
+                        $entry = @{ version = $pin.version; purl = $pin.purl; source = "$($pin.name) $($pin.version), $($pin.artifact)" }
+                    }
+                }
+                "JpegTran" {
+                    $jpegVersion = Read-ProvenanceValue (Join-Path $packageRoot "Codecs\JpegTran\PROVENANCE.md") '^- Version:\s*(.+)$'
+                    if ($jpegVersion) {
+                        $entry = @{ version = $jpegVersion; purl = "pkg:github/libjpeg-turbo/libjpeg-turbo@$jpegVersion"; source = "libjpeg-turbo $jpegVersion" }
+                    }
+                }
+                "C2paTool" {
+                    $c2paVersion = Read-ProvenanceValue (Join-Path $packageRoot "Codecs\C2paTool\PROVENANCE.txt") '^- Release: c2patool (\S+)'
+                    if ($c2paVersion) {
+                        $entry = @{ version = $c2paVersion; purl = "pkg:github/contentauth/c2patool@v$c2paVersion"; source = "c2patool $c2paVersion" }
+                    }
+                }
+                "Ghostscript" {
+                    $gsDll = Get-ChildItem -LiteralPath (Join-Path $packageRoot "Codecs\Ghostscript") -Recurse -File -Filter "gsdll64.dll" | Select-Object -First 1
+                    $gsVersion = if ($gsDll) { [string]$gsDll.VersionInfo.ProductVersion } else { "" }
+                    if ($gsVersion) {
+                        $entry = @{ version = $gsVersion; purl = "pkg:github/ArtifexSoftware/ghostpdl-downloads@gs$($gsVersion -replace '\D', '')"; source = "Ghostscript $gsVersion (Artifex)" }
+                    }
+                }
+            }
+        }
+        if (-not $entry) {
+            throw "$($native.Path) is a native binary in $packageRoot whose source the SBOM can't name. Add it to $([System.IO.Path]::GetFileName($PSCommandPath)) before releasing it."
+        }
+
+        $fileComponent = @{
+            type = "file"
+            "bom-ref" = "file:$($native.Path)"
+            name = $native.Path
+            version = $entry.version
+            hashes = @(@{ alg = "SHA-256"; content = $native.Sha256 })
+            purl = $entry.purl
+            properties = @(@{ name = "images:source"; value = $entry.source })
+        }
+        if ($entry.description) { $fileComponent.description = $entry.description }
+        if ($entry.cpe) { $fileComponent.cpe = $entry.cpe }
+        $fileComponents += $fileComponent
+    }
+}
+
 $existingComponents = @($bom.components)
-$bom.components = $existingComponents + $nativeComponents
+$bom.components = $existingComponents + $nativeComponents + $fileComponents
 
 $bom.metadata.component = @{
     type = "application"
@@ -271,7 +422,8 @@ $provenanceLines = @(
 foreach ($comp in $existingComponents) {
     $compName = if ($comp.group) { "$($comp.group).$($comp.name)" } else { $comp.name }
     $compVersion = $comp.version
-    $provenanceLines += "  $compName $compVersion"
+    $excluded = if ($comp.scope -eq "excluded") { " (not shipped: another package's native files replace its own)" } else { "" }
+    $provenanceLines += "  $compName $compVersion$excluded"
 }
 
 $provenanceLines += ""
@@ -289,6 +441,15 @@ foreach ($encoder in $stagedEncoders) {
     $role = if ($metricNames -contains $encoder.name) { $encoder.description } else { "$($encoder.format) export encoder" }
     $provenanceLines += "  $($encoder.name) $($encoder.version) [$($encoder.license)] - optional, $role"
     $provenanceLines += "    SHA-256: $($encoder.executableSha256)"
+}
+
+if ($fileComponents.Count -gt 0) {
+    $provenanceLines += ""
+    $provenanceLines += "== Native Binaries In The Package =="
+    foreach ($file in $fileComponents) {
+        $provenanceLines += "  $($file.name) $($file.version) - $($file.properties[0].value)"
+        $provenanceLines += "    SHA-256: $($file.hashes[0].content)"
+    }
 }
 
 $provenanceLines += ""
