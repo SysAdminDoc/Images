@@ -257,7 +257,7 @@ public static class MetadataEditService
     /// <summary>
     /// What <see cref="RemoveEverything(IMagickImage{float})"/> does, for one picture of a JPEG. The
     /// picture isn't turned, so the orientation stays, and a gain map keeps the description that
-    /// makes it one.
+    /// makes it one. The main picture of a file with a gain map keeps the fields saying it has one.
     /// </summary>
     private static List<string> RemoveEverything(JpegMetadataSegments.PictureMetadata picture)
     {
@@ -281,9 +281,15 @@ public static class MetadataEditService
             }
         }
 
-        if (picture.IsSecondary && picture.Xmp is { } description && DescribesGainMap(description))
+        if (picture.IsSecondary && picture.Xmp is { } description && JpegMetadataSegments.DescribesGainMap(description))
         {
             picture.Xmp = StripLocationXmp(description, removed);
+        }
+        else if (picture.GainMapLength is { } gainMapLength && picture.Xmp is { } packet)
+        {
+            picture.Xmp = KeepGainMapFields(packet, gainMapLength, out var removedOthers);
+            if (removedOthers)
+                removed.Add("Profile:xmp");
         }
         else if (picture.Xmp is not null)
         {
@@ -328,10 +334,95 @@ public static class MetadataEditService
         return exif.ToByteArray() ?? throw new InvalidDataException("The orientation couldn't be written.");
     }
 
-    // An HDR photo's gain map is a picture of its own, and this XMP tells readers how to apply it.
-    private static bool DescribesGainMap(byte[] xmp)
-        => xmp.AsSpan().IndexOf("http://ns.adobe.com/hdr-gain-map/"u8) >= 0 ||
-           xmp.AsSpan().IndexOf("http://ns.apple.com/HDRGainMap/"u8) >= 0;
+    private static readonly XNamespace Rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+    private static readonly XNamespace GainMapFields = "http://ns.adobe.com/hdr-gain-map/1.0/";
+    private static readonly XNamespace Container = "http://ns.google.com/photos/1.0/container/";
+    private static readonly XNamespace ContainerItem = "http://ns.google.com/photos/1.0/container/item/";
+
+    /// <summary>
+    /// The main picture's XMP cut down to Adobe's hdrgm fields and the container directory listing
+    /// the main picture and its gain map, which some readers check before they look for the gain
+    /// map. The gain map's entry gets its new length, and entries for data that isn't kept (a motion
+    /// photo's video) go. Returns the same array when there was nothing else to change, or null when
+    /// the packet holds none of those fields.
+    /// </summary>
+    private static byte[]? KeepGainMapFields(byte[] packet, long gainMapLength, out bool removedOthers)
+    {
+        XDocument doc;
+        try
+        {
+            using var stream = new MemoryStream(packet, 0, packet.AsSpan().TrimEnd((byte)0).Length);
+            doc = BoundedXmlReader.Load(stream);
+        }
+        catch (Exception ex) when (ex is XmlException or InvalidDataException)
+        {
+            removedOthers = true;
+            return null;
+        }
+
+        removedOthers = false;
+        var rdf = doc.Root?.DescendantsAndSelf(Rdf + "RDF").FirstOrDefault();
+        foreach (var node in rdf?.Elements().ToList() ?? [])
+        {
+            List<XObject> others = node.Name == Rdf + "Description"
+                ? [.. node.Attributes().Where(a => !a.IsNamespaceDeclaration && a.Name != Rdf + "about" && !IsGainMapField(a.Name)),
+                   .. node.Elements().Where(e => !IsGainMapField(e.Name))]
+                : [node];
+            foreach (var other in others)
+            {
+                if (other is XAttribute attribute)
+                    attribute.Remove();
+                else
+                    ((XNode)other).Remove();
+                removedOthers = true;
+            }
+
+            if (node.Parent is not null && !node.HasElements && !node.Attributes().Any(a => IsGainMapField(a.Name)))
+                node.Remove();
+        }
+
+        if (rdf is null || !rdf.HasElements)
+        {
+            removedOthers = true;
+            return null;
+        }
+
+        var changed = false;
+        var length = gainMapLength.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        foreach (var item in rdf.Descendants(Container + "Item").ToList())
+        {
+            var semantic = (string?)item.Attribute(ContainerItem + "Semantic") ?? (string?)item.Element(ContainerItem + "Semantic");
+            if (semantic is not ("Primary" or "GainMap"))
+            {
+                (item.Parent?.Name == Rdf + "li" ? item.Parent : item).Remove();
+                removedOthers = true;
+            }
+            else if (semantic == "GainMap" && item.Attribute(ContainerItem + "Length") is { } attribute && attribute.Value != length)
+            {
+                attribute.Value = length;
+                changed = true;
+            }
+            else if (semantic == "GainMap" && item.Element(ContainerItem + "Length") is { } element && element.Value != length)
+            {
+                element.Value = length;
+                changed = true;
+            }
+        }
+
+        if (!removedOthers && !changed)
+            return packet;
+
+        // Declarations of the namespaces that went.
+        var used = doc.Descendants()
+            .SelectMany(e => e.Attributes().Where(a => !a.IsNamespaceDeclaration).Select(a => a.Name.Namespace).Append(e.Name.Namespace))
+            .ToHashSet();
+        foreach (var declaration in doc.Descendants().SelectMany(e => e.Attributes()).Where(a => a.IsNamespaceDeclaration && !used.Contains(XNamespace.Get(a.Value))).ToList())
+            declaration.Remove();
+
+        return SerializeXmp(doc);
+    }
+
+    private static bool IsGainMapField(XName name) => name.Namespace == GainMapFields || name == Container + "Directory";
 
     /// <summary>
     /// Removes metadata matching the specified categories from an in-memory image.

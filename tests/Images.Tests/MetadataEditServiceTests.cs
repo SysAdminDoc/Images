@@ -1,4 +1,5 @@
 using System.IO;
+using System.Xml.Linq;
 using ImageMagick;
 using Images.Services;
 
@@ -346,5 +347,65 @@ public sealed class MetadataEditServiceTests
         Assert.True(GainMapInspectionService.Inspect(after).HasMultiPictureImage);
         using var reloaded = new MagickImage(after);
         Assert.DoesNotContain(reloaded.GetExifProfile()?.Values ?? [], value => value.Tag.ToString().StartsWith("GPS", StringComparison.Ordinal));
+    }
+
+    // V140-296: "All" keeps the main picture's hdrgm fields and the directory naming its gain map,
+    // which some readers check before they look for the gain map, and nothing else of that XMP.
+    [Fact]
+    public void StripMetadata_All_UltraHdrJpeg_KeepsOnlyTheGainMapFieldsInTheMainXmp()
+    {
+        static byte[] Segment(byte marker, byte[] payload) => [0xFF, marker, (byte)((payload.Length + 2) >> 8), (byte)(payload.Length + 2), .. payload];
+        XNamespace hdrgm = "http://ns.adobe.com/hdr-gain-map/1.0/";
+        XNamespace container = "http://ns.google.com/photos/1.0/container/";
+        XNamespace item = "http://ns.google.com/photos/1.0/container/item/";
+
+        using var temp = TestDirectory.Create();
+        var plain = UltraHdrFixture.Jpeg(MagickColors.White, 8, 4);
+        byte[] description =
+        [
+            .. "http://ns.adobe.com/xap/1.0/\0"u8,
+            .. JpegMetadataSamples.Xmp("xmlns:hdrgm=\"http://ns.adobe.com/hdr-gain-map/1.0/\" hdrgm:Version=\"1.0\" hdrgm:GainMapMax=\"2.0\"")
+        ];
+        // The gain map's own EXIF goes too, so the directory has to learn its new length.
+        byte[] gainMap = [.. plain[..2], .. Segment(0xE1, MetadataLocationTests.ExifWithLocation(littleEndian: true)), .. Segment(0xE1, description), .. plain[2..]];
+        byte[] mainXmp =
+        [
+            .. "http://ns.adobe.com/xap/1.0/\0"u8,
+            .. JpegMetadataSamples.Xmp(
+                "xmlns:hdrgm=\"http://ns.adobe.com/hdr-gain-map/1.0/\" xmlns:Container=\"http://ns.google.com/photos/1.0/container/\" " +
+                "xmlns:Item=\"http://ns.google.com/photos/1.0/container/item/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" " +
+                "xmlns:exif=\"http://ns.adobe.com/exif/1.0/\" xmlns:GCamera=\"http://ns.google.com/photos/1.0/camera/\" " +
+                "hdrgm:Version=\"1.0\" exif:GPSLatitude=\"47,36.6N\" GCamera:MotionPhoto=\"1\"",
+                "<dc:creator><rdf:Seq><rdf:li>Jane Doe</rdf:li></rdf:Seq></dc:creator><Container:Directory><rdf:Seq>" +
+                "<rdf:li rdf:parseType=\"Resource\"><Container:Item Item:Semantic=\"Primary\" Item:Mime=\"image/jpeg\"/></rdf:li>" +
+                $"<rdf:li rdf:parseType=\"Resource\"><Container:Item Item:Semantic=\"GainMap\" Item:Mime=\"image/jpeg\" Item:Length=\"{gainMap.Length}\"/></rdf:li>" +
+                "<rdf:li rdf:parseType=\"Resource\"><Container:Item Item:Semantic=\"MotionPhoto\" Item:Mime=\"video/mp4\" Item:Length=\"1000\"/></rdf:li>" +
+                "</rdf:Seq></Container:Directory>")
+        ];
+        var first = JpegMetadataRewriteTests.Jpeg((0xE1, mainXmp), (0xE2, JpegMetadataRewriteTests.MultiPictureIndex(0, 0, 0)));
+        var tiff = 20 + 4 + mainXmp.Length + 4 + 4;
+        first = JpegMetadataRewriteTests.Jpeg((0xE1, mainXmp), (0xE2, JpegMetadataRewriteTests.MultiPictureIndex((uint)first.Length, (uint)(first.Length - tiff), (uint)gainMap.Length)));
+        var path = Path.Combine(temp.Path, "hdr.jpg");
+        File.WriteAllBytes(path, [.. first, .. gainMap]);
+
+        var result = MetadataEditService.StripMetadata(path, MetadataStripCategory.All);
+
+        Assert.Contains("Profile:xmp", result.RemovedTagNames);
+        var after = File.ReadAllBytes(path);
+        var (start, length) = Assert.NotNull(GainMapInspectionService.FindSecondaryJpeg(after));
+        Assert.True(length < gainMap.Length);
+        var kept = Assert.Single(JpegMetadataRewriteTests.MainXmp(after).Descendants(XName.Get("Description", "http://www.w3.org/1999/02/22-rdf-syntax-ns#")));
+        Assert.Equal("1.0", (string?)kept.Attribute(hdrgm + "Version"));
+        Assert.Equal([hdrgm + "Version"], kept.Attributes().Where(a => !a.IsNamespaceDeclaration && a.Name.LocalName != "about").Select(a => a.Name));
+        Assert.Equal([container + "Directory"], kept.Elements().Select(e => e.Name));
+        var items = kept.Descendants(container + "Item").ToList();
+        Assert.Equal(["Primary", "GainMap"], items.Select(i => (string?)i.Attribute(item + "Semantic")));
+        Assert.Equal(length.ToString(System.Globalization.CultureInfo.InvariantCulture), (string?)items[1].Attribute(item + "Length"));
+        // Readers that match the prefix, like this app's own inspection, still find the version.
+        var inspection = GainMapInspectionService.Inspect(path);
+        Assert.True(inspection is { Present: true, Version: "1.0", HasMultiPictureImage: true });
+        Assert.NotNull(GainMapInspectionService.ExtractGainMap(path));
+        Assert.True(after.AsSpan(start, length).IndexOf("hdrgm:GainMapMax=\"2.0\""u8) >= 0);
+        Assert.Equal(0, MetadataEditService.PreviewStrip(path, MetadataStripCategory.All).RemovedCount);
     }
 }

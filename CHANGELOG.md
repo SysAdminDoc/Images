@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Removing all metadata from an HDR photo now keeps the small marker that tells other apps the photo has HDR brightness data, so it still shows in HDR elsewhere. (V140-296)
 - The gallery now folds bursts of near-identical photos into one tile with a count, and clicking the count opens or folds the stack. Any photo in a stack can stand in for it, with Undo, and a Settings switch turns stacking off. (V140-269)
 - Gallery tiles now show a photo's star rating, its color label and a reject mark, with the label's name written beside its color so it reads in every theme. A new Settings switch turns these marks off. (V140-268)
 - Copies left by a privacy reset in an older version of Images are now deleted after 7 days too, and originals kept by duplicate cleanup are never touched. (V140-298)

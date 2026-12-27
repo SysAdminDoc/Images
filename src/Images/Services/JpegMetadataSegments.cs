@@ -264,6 +264,12 @@ internal static class JpegMetadataSegments
         /// <summary>True for a picture stored behind the main one: a gain map, a second view or a preview.</summary>
         public bool IsSecondary { get; init; }
 
+        /// <summary>
+        /// For the main picture of a file whose index lists a gain map behind it, the length that gain
+        /// map has once its own metadata was changed; null otherwise.
+        /// </summary>
+        public long? GainMapLength { get; init; }
+
         /// <summary>The EXIF data, with its "Exif" header.</summary>
         public byte[]? Exif { get; set; }
 
@@ -296,21 +302,20 @@ internal static class JpegMetadataSegments
     /// multi-picture index lists behind it (a gain map, a second view, a preview), and writes the file
     /// with the picture data of each copied byte for byte and the index brought up to date. Data behind
     /// the pictures that the index doesn't list, such as a motion photo's video, is left out, since it
-    /// can hold the same details. Throws <see cref="InvalidDataException"/> for a file this can't take
-    /// apart.
+    /// can hold the same details. The pictures behind the main one go first, so that the main one can
+    /// learn how long its gain map became. Throws <see cref="InvalidDataException"/> for a file this
+    /// can't take apart.
     /// </summary>
     internal static void StripMetadata(byte[] jpeg, Stream destination, Action<PictureMetadata> strip)
     {
         var main = ReadPicture(jpeg, 0, jpeg.Length, isSecondary: false);
-        var segments = Strip(main.Segments, isSecondary: false, strip);
-
         var original = main.Segments.FindIndex(segment => segment.Is(App2, "MPF\0"u8));
-        var index = segments.FindIndex(segment => segment.Is(App2, "MPF\0"u8));
-        var entries = index >= 0 ? MultiPictureIndex.ReadEntries(segments[index].Payload) : null;
+        var entries = original >= 0 ? MultiPictureIndex.ReadEntries(main.Segments[original].Payload) : null;
 
         // Offsets count from the TIFF header inside the index segment.
         var tiff = original < 0 ? 0 : main.DataStart - SizeBehind(main.Segments, original) - main.Segments[original].Payload.Length + 4;
         var others = new SortedDictionary<long, (long End, byte[] Bytes)>();
+        long? gainMapLength = null;
         foreach (var (size, offset) in entries?.Skip(1).Where(entry => entry.Offset != 0) ?? [])
         {
             var start = tiff + offset;
@@ -321,13 +326,19 @@ internal static class JpegMetadataSegments
 
             var picture = ReadPicture(jpeg, (int)start, (int)(start + size), isSecondary: true);
             using var bytes = new MemoryStream();
-            WriteSegments(bytes, Strip(picture.Segments, isSecondary: true, strip));
+            WriteSegments(bytes, Strip(picture.Segments, isSecondary: true, gainMapLength: null, strip));
             bytes.Write(jpeg, picture.DataStart + 2, picture.End - picture.DataStart - 2);
             others[start] = (start + size, bytes.ToArray());
+            if (gainMapLength is null && picture.Segments.Find(segment => segment.Is(App1, Xmp)) is { } description &&
+                DescribesGainMap(description.Payload))
+                gainMapLength = bytes.Length;
         }
 
         if (others.Zip(others.Skip(1)).Any(pair => pair.First.Value.End > pair.Second.Key))
             throw new InvalidDataException("The file's list of extra pictures has them overlap.");
+
+        var segments = Strip(main.Segments, isSecondary: false, gainMapLength, strip);
+        var index = segments.FindIndex(segment => segment.Is(App2, "MPF\0"u8));
 
         if (entries is not null)
         {
@@ -408,7 +419,12 @@ internal static class JpegMetadataSegments
         return data.Length;
     }
 
-    private static List<Segment> Strip(List<Segment> original, bool isSecondary, Action<PictureMetadata> strip)
+    // An HDR photo's gain map is a picture of its own, and this XMP tells readers how to apply it.
+    internal static bool DescribesGainMap(byte[] xmp)
+        => xmp.AsSpan().IndexOf("http://ns.adobe.com/hdr-gain-map/"u8) >= 0 ||
+           xmp.AsSpan().IndexOf("http://ns.apple.com/HDRGainMap/"u8) >= 0;
+
+    private static List<Segment> Strip(List<Segment> original, bool isSecondary, long? gainMapLength, Action<PictureMetadata> strip)
     {
         var segments = original.ToList();
         var exif = segments.Find(segment => segment.Is(App1, Exif));
@@ -425,6 +441,7 @@ internal static class JpegMetadataSegments
         var picture = new PictureMetadata
         {
             IsSecondary = isSecondary,
+            GainMapLength = gainMapLength,
             Exif = exif?.Payload,
             Xmp = xmp?.Payload[Xmp.Length..],
             ExtendedXmp = extended,
