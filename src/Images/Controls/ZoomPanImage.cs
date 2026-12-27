@@ -292,6 +292,7 @@ public sealed class ZoomPanImage : ContentControl
         // 90-degree flips snap in the source model; animating the RotateTransform gives the
         // viewer a premium spin-to-new-orientation feel instead of a frame-one teleport.
         // Duration scales with angular delta so large jumps (e.g. 0 -> 270) still feel controlled.
+        // Under Reduce motion the picture lands on the new angle at once (V140-279).
         var delta = Math.Abs(target - _rotate.Angle);
         var duration = TimeSpan.FromMilliseconds(180 + Math.Min(delta, 180) * 0.9);
         var anim = new DoubleAnimation
@@ -301,8 +302,12 @@ public sealed class ZoomPanImage : ContentControl
             EasingFunction = _rotateEase,
             FillBehavior = FillBehavior.HoldEnd,
         };
-        _rotate.BeginAnimation(RotateTransform.AngleProperty, anim);
+        MotionPolicy.Animate(_rotate, RotateTransform.AngleProperty, anim);
     }
+
+    internal bool IsTurning => _rotate.HasAnimatedProperties;
+
+    internal double ShownRotation => _rotate.Angle;
 
     public static readonly DependencyProperty FlipHorizontalProperty = DependencyProperty.Register(
         nameof(FlipHorizontal), typeof(bool), typeof(ZoomPanImage),

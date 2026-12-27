@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Reduce motion now covers every fade, pulse, spin and menu animation, and until you change it, it follows the Animation effects switch in Windows. (V140-279)
 - A new setting, "Don't enlarge small pictures", opens a picture smaller than the window at its own size in the middle instead of stretching it. Larger pictures still shrink to fit. (V140-262)
 - A slideshow step taken while a slow picture is loading now shows the picture it moved to. (V140-306)
 - Page turns keep working while a slow page loads, so pressing next page twice lands two pages later. Saving and other running work still hold page turns back. (V140-305)

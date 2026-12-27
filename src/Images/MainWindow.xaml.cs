@@ -537,21 +537,14 @@ public partial class MainWindow : Window
     private void FadeArrows(double target)
     {
         if (!Vm.HasImage) return;
-        if (SettingsService.Instance.GetBool(Keys.AccessibilityReduceMotion, false))
-        {
-            PrevArrow.Opacity = target;
-            NextArrow.Opacity = target;
-            return;
-        }
-
         var anim = new DoubleAnimation
         {
             To = target,
             Duration = TimeSpan.FromMilliseconds(180),
             EasingFunction = _easeOut,
         };
-        PrevArrow.BeginAnimation(OpacityProperty, anim);
-        NextArrow.BeginAnimation(OpacityProperty, anim);
+        MotionPolicy.Animate(PrevArrow, OpacityProperty, anim);
+        MotionPolicy.Animate(NextArrow, OpacityProperty, anim);
     }
 
     // V20-20: advance the zoom-mode wheel Fit → 1:1 → FitWidth → FitHeight → Fill → Fit.

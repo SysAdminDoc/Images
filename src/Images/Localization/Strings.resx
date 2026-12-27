@@ -2122,7 +2122,7 @@ Details written to:
     <value>Reduce viewer motion</value>
   </data>
   <data name="SettingsReduceMotionDescription" xml:space="preserve">
-    <value>Reduces nonessential fades, pulses, and transform animations throughout the viewer.</value>
+    <value>Shows changes at once instead of fading, pulsing or spinning them. Until you set it, this follows Animation effects in Windows settings.</value>
   </data>
   <data name="SettingsSectionAdvanced" xml:space="preserve">
     <value>Advanced</value>

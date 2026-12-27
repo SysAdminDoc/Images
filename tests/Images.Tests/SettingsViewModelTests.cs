@@ -299,7 +299,8 @@ public sealed class SettingsViewModelTests
         destinationViewModel.StatusUndo.UndoCommand.Execute(null);
 
         Assert.Equal("dark", destinationViewModel.SelectedTheme.Key);
-        Assert.False(destinationViewModel.ReduceMotion);
+        Assert.Null(destination.GetString(Keys.AccessibilityReduceMotion));
+        Assert.Equal(!System.Windows.SystemParameters.ClientAreaAnimation, destinationViewModel.ReduceMotion);
         Assert.Null(destination.GetString(Keys.ThemeMode));
         Assert.Null(destination.GetHotkey(CommandIds.Open));
         Assert.Contains(destinationViewModel.ShortcutRows,

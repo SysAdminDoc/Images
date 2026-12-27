@@ -2430,21 +2430,7 @@
                         <Border.Style>
                             <Style TargetType="Border" BasedOn="{StaticResource FloatingChrome}">
                                 <Setter Property="Opacity" Value="0" />
-                                <Style.Triggers>
-                                    <Trigger Property="IsVisible" Value="True">
-                                        <Trigger.EnterActions>
-                                            <BeginStoryboard>
-                                                <Storyboard>
-                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                                                     From="0" To="1"
-                                                                     Duration="{StaticResource Motion.Slow}">
-                                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                    </DoubleAnimation>
-                                                </Storyboard>
-                                            </BeginStoryboard>
-                                        </Trigger.EnterActions>
-                                    </Trigger>
-                                </Style.Triggers>
+                                <Setter Property="a11y:MotionPolicy.FadeInOnShow" Value="{StaticResource Motion.Slow}" />
                             </Style>
                         </Border.Style>
                         <StackPanel Orientation="Horizontal">
@@ -2769,18 +2755,7 @@
                                         <Style TargetType="Ellipse">
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsImageLoading}" Value="True">
-                                                    <DataTrigger.EnterActions>
-                                                        <BeginStoryboard x:Name="LoadingPulse">
-                                                            <Storyboard RepeatBehavior="Forever">
-                                                                <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                                                                 From="0.3" To="1" AutoReverse="True"
-                                                                                 Duration="0:0:0.6" />
-                                                            </Storyboard>
-                                                        </BeginStoryboard>
-                                                    </DataTrigger.EnterActions>
-                                                    <DataTrigger.ExitActions>
-                                                        <StopStoryboard BeginStoryboardName="LoadingPulse" />
-                                                    </DataTrigger.ExitActions>
+                                                    <Setter Property="a11y:MotionPolicy.Pulse" Value="True" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -2808,21 +2783,7 @@
                             <Style TargetType="Border" BasedOn="{StaticResource FloatingChrome}">
                                 <Setter Property="BorderBrush" Value="{DynamicResource YellowBrush}" />
                                 <Setter Property="Opacity" Value="0" />
-                                <Style.Triggers>
-                                    <Trigger Property="IsVisible" Value="True">
-                                        <Trigger.EnterActions>
-                                            <BeginStoryboard>
-                                                <Storyboard>
-                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                                                     From="0" To="1"
-                                                                     Duration="{StaticResource Motion.Base}">
-                                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                    </DoubleAnimation>
-                                                </Storyboard>
-                                            </BeginStoryboard>
-                                        </Trigger.EnterActions>
-                                    </Trigger>
-                                </Style.Triggers>
+                                <Setter Property="a11y:MotionPolicy.FadeInOnShow" Value="{StaticResource Motion.Base}" />
                             </Style>
                         </Border.Style>
                         <Grid>
@@ -2879,7 +2840,7 @@
 
                 </Grid>
 
-                <!-- Toast notification — elevated floating chrome, fades on show via Opacity trigger -->
+                <!-- Toast notification — elevated floating chrome, fades in on show (MotionPolicy) -->
                 <Border x:Name="ToastHost"
                         Panel.ZIndex="20"
                         HorizontalAlignment="Center"
@@ -2889,6 +2850,7 @@
                     <Border.Style>
                         <Style TargetType="Border" BasedOn="{StaticResource Toast}">
                             <Setter Property="Opacity" Value="0" />
+                            <Setter Property="a11y:MotionPolicy.FadeInOnShow" Value="{StaticResource Motion.Base}" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding ToastTone}" Value="Success">
                                     <Setter Property="BorderBrush" Value="{DynamicResource GreenBrush}" />
@@ -2899,19 +2861,6 @@
                                 <DataTrigger Binding="{Binding ToastTone}" Value="Error">
                                     <Setter Property="BorderBrush" Value="{DynamicResource RedBrush}" />
                                 </DataTrigger>
-                                <Trigger Property="IsVisible" Value="True">
-                                    <Trigger.EnterActions>
-                                        <BeginStoryboard>
-                                            <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                                                 From="0" To="1"
-                                                                 Duration="{StaticResource Motion.Base}">
-                                                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                </DoubleAnimation>
-                                            </Storyboard>
-                                        </BeginStoryboard>
-                                    </Trigger.EnterActions>
-                                </Trigger>
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
@@ -4138,8 +4087,8 @@
                             </Grid.ColumnDefinitions>
 
                             <!-- Status dot: color transitions are DataTrigger SolidColorBrush swaps.
-                                 The success-pulse ScaleTransform grows on 'Saved' via a triggered
-                                 storyboard so a rename commit feels confirmed, not silent. -->
+                                 The success-pulse ScaleTransform grows on 'Saved' (MotionPolicy.Pop,
+                                 skipped under Reduce motion) so a rename commit feels confirmed, not silent. -->
                             <Ellipse Grid.Column="0" RenderTransformOrigin="0.5,0.5">
                                 <Ellipse.RenderTransform>
                                     <ScaleTransform ScaleX="1" ScaleY="1" />
@@ -4153,26 +4102,7 @@
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding RenameStatus}" Value="Saved">
                                                 <Setter Property="Fill" Value="{DynamicResource GreenBrush}" />
-                                                <DataTrigger.EnterActions>
-                                                    <BeginStoryboard>
-                                                        <Storyboard>
-                                                            <!-- Walk the RenderTransform path so the animation resolves on the triggered
-                                                                 Ellipse itself; style-scoped TargetName can't reach a templated child. -->
-                                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
-                                                                             From="1" To="1.5"
-                                                                             AutoReverse="True"
-                                                                             Duration="{StaticResource Motion.Base}">
-                                                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                            </DoubleAnimation>
-                                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
-                                                                             From="1" To="1.5"
-                                                                             AutoReverse="True"
-                                                                             Duration="{StaticResource Motion.Base}">
-                                                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                            </DoubleAnimation>
-                                                        </Storyboard>
-                                                    </BeginStoryboard>
-                                                </DataTrigger.EnterActions>
+                                                <Setter Property="a11y:MotionPolicy.Pop" Value="True" />
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding RenameStatus}" Value="Conflict">
                                                 <Setter Property="Fill" Value="{DynamicResource MauveBrush}" />

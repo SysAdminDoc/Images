@@ -700,7 +700,7 @@
                                IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}"
                                PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
                                Placement="Right"
-                               PopupAnimation="Fade">
+                               PopupAnimation="{Binding Path=(svc:MotionPolicy.PopupAnimation)}">
                             <Border Background="{DynamicResource MantleBrush}"
                                     BorderBrush="{DynamicResource HairlineBrush}"
                                     BorderThickness="1"
@@ -890,7 +890,7 @@
                                IsOpen="{TemplateBinding IsDropDownOpen}"
                                AllowsTransparency="True"
                                Focusable="False"
-                               PopupAnimation="Fade">
+                               PopupAnimation="{Binding Path=(svc:MotionPolicy.PopupAnimation)}">
                             <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
                                     MaxHeight="{TemplateBinding MaxDropDownHeight}"
                                     Background="{DynamicResource PanelBrush}"

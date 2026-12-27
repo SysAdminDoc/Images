@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
+using System.Windows;
 using System.Windows.Input;
 using Images.Localization;
 using Images.Services;
@@ -751,12 +752,14 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    // V140-279: until the user chooses, Reduce motion follows Windows' Animation effects switch.
     public bool ReduceMotion
     {
-        get => _settings.GetBool(Keys.AccessibilityReduceMotion, false);
+        get => MotionPolicy.Resolve(_settings, SystemParameters.ClientAreaAnimation);
         set
         {
             _settings.SetBool(Keys.AccessibilityReduceMotion, value);
+            MotionPolicy.NotifyChanged();
             Raise(nameof(ReduceMotion));
             SetStatus(
                 value ? Strings.SettingsReduceMotionOnStatus : Strings.SettingsReduceMotionOffStatus,
@@ -1328,6 +1331,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Raise(nameof(PairRawAndJpeg));
         Raise(nameof(StopAtEnds));
         Raise(nameof(SelectedSemanticSearchLimit));
+        MotionPolicy.NotifyChanged();
         Raise(nameof(ReduceMotion));
         Raise(nameof(ArchiveRightToLeft));
         Raise(nameof(ArchiveOldScanFilter));
