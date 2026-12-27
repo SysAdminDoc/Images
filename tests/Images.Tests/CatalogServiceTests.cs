@@ -150,7 +150,7 @@ public sealed class CatalogServiceTests
 
         var service = new CatalogService(dbPath);
         Assert.True(service.IsAvailable);
-        Assert.Equal(9, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(10, ReadInt(dbPath, "PRAGMA user_version;"));
 
         // A file that can't be read keeps its place in line.
         CatalogRebuildResult locked;
@@ -508,12 +508,12 @@ public sealed class CatalogServiceTests
         var service = new CatalogService(dbPath);
 
         Assert.True(service.IsAvailable);
-        Assert.Equal(9, ReadInt(dbPath, "PRAGMA user_version;"));
-        Assert.Equal(9, ReadInt(dbPath, "SELECT schema_version FROM catalog_schema_canary WHERE id = 1;"));
+        Assert.Equal(10, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(10, ReadInt(dbPath, "SELECT schema_version FROM catalog_schema_canary WHERE id = 1;"));
         Assert.Equal(1, ReadInt(dbPath, "SELECT COUNT(*) FROM pragma_table_info('catalog_assets') WHERE name = 'perceptual_hash';"));
         // V140-206: after an upgrade that goes through, only the copy made last is kept. It still
         // holds what the catalog had before the upgrade.
-        var backupPath = dbPath + ".bak.v8-9";
+        var backupPath = dbPath + ".bak.v9-10";
         Assert.True(File.Exists(backupPath));
         Assert.False(File.Exists(dbPath + ".bak.v0-1"));
         Assert.Single(Directory.GetFiles(temp.Path, "catalog.db.bak.v*"));
@@ -558,7 +558,7 @@ public sealed class CatalogServiceTests
         Assert.NotNull(service.SetAsidePath);
         Assert.StartsWith(dbPath + ".set-aside-", service.SetAsidePath);
         Assert.Equal(99, ReadInt(service.SetAsidePath!, "PRAGMA user_version;"));
-        Assert.Equal(9, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(10, ReadInt(dbPath, "PRAGMA user_version;"));
         Assert.False(File.Exists(dbPath + ".bak.v99-100"));
     }
 
@@ -596,7 +596,7 @@ public sealed class CatalogServiceTests
         Assert.True(service.IsAvailable);
         Assert.Equal(service.SetAsidePath, announced);
         Assert.Equal(8192, new FileInfo(service.SetAsidePath!).Length);
-        Assert.Equal(9, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(10, ReadInt(dbPath, "PRAGMA user_version;"));
         Assert.Equal("ok", ReadString(dbPath, "PRAGMA integrity_check;"));
     }
 
@@ -822,6 +822,83 @@ public sealed class CatalogServiceTests
         await indexer.Start();
         Assert.Equal(3, reads);
         Assert.Equal(3, catalog.SearchText("harbor lights").Count);
+    }
+
+    // V140-284: search finds a photo by the town, region or country nearest its position, and
+    // stops finding it there once its position moves, until the next scan looks the place up again.
+    [Fact]
+    public void Search_FindsPhotosByThePlaceNearTheirPosition()
+    {
+        using var temp = TestDirectory.Create();
+        var photos = Directory.CreateDirectory(Path.Combine(temp.Path, "photos")).FullName;
+        var located = WriteImageWithExif(photos, "img_0001.jpg");
+        WriteImage(photos, "img_0002.png", 16, 8);
+        var service = new CatalogService(Path.Combine(temp.Path, "catalog.db"))
+        {
+            PlaceNames = WritePlaceTable(temp.Path)
+        };
+
+        service.Rebuild([photos]);
+
+        Assert.Equal(located, Assert.Single(service.Search("paris").Assets).SourcePath);
+        Assert.Equal(located, Assert.Single(service.Search("Île-de-France").Assets).SourcePath);
+        Assert.Equal(located, Assert.Single(service.Search("paris france").Assets).SourcePath);
+        Assert.Empty(service.Search("lyon").Assets);
+
+        Assert.True(service.RefreshLocation(located, 45.76, 4.84));
+        Assert.Empty(service.Search("paris").Assets);
+
+        service.Rebuild([photos]);
+        Assert.Equal(located, Assert.Single(service.Search("lyon").Assets).SourcePath);
+        Assert.Equal(located, Assert.Single(service.Search("auvergne").Assets).SourcePath);
+        Assert.Empty(service.Search("paris").Assets);
+
+        Assert.True(service.RefreshLocation(located, null, null));
+        service.Rebuild([photos]);
+        Assert.Empty(service.Search("france").Assets);
+        Assert.Equal(0, ReadInt(service.CatalogPath!, "SELECT COUNT(*) FROM catalog_places;"));
+    }
+
+    // V140-284: a catalog from version 9 gets the place table, and the next scan fills it for the
+    // photos already catalogued without reading them again.
+    [Fact]
+    public void Rebuild_LooksUpPlacesForPhotosCataloguedByVersion9()
+    {
+        using var temp = TestDirectory.Create();
+        var photos = Directory.CreateDirectory(Path.Combine(temp.Path, "photos")).FullName;
+        var located = WriteImageWithExif(photos, "img_0001.jpg");
+        var dbPath = Path.Combine(temp.Path, "catalog.db");
+        new CatalogService(dbPath).Rebuild([photos]);
+        ExecuteSql(
+            dbPath,
+            """
+            DROP TABLE catalog_places;
+            UPDATE catalog_assets SET fingerprint = 'from version 9';
+            UPDATE catalog_schema_canary SET schema_version = 9;
+            PRAGMA user_version = 9;
+            """);
+
+        var service = new CatalogService(dbPath) { PlaceNames = WritePlaceTable(temp.Path) };
+        Assert.Equal(10, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Empty(service.Search("paris").Assets);
+        var result = service.Rebuild([photos]);
+
+        Assert.Equal(1, result.ReusedCount);
+        Assert.Equal("from version 9", ReadString(dbPath, "SELECT fingerprint FROM catalog_assets LIMIT 1;"));
+        Assert.Equal(located, Assert.Single(service.Search("paris").Assets).SourcePath);
+    }
+
+    private static ReverseGeocodeService WritePlaceTable(string folder)
+    {
+        var index = Path.Combine(folder, "cities.tsv.gz");
+        using (var gzip = new System.IO.Compression.GZipStream(File.Create(index), System.IO.Compression.CompressionLevel.Fastest))
+        using (var writer = new StreamWriter(gzip, new System.Text.UTF8Encoding(false)))
+        {
+            writer.Write("Paris\tÎle-de-France\tFrance\t48.85341\t2.3488\n");
+            writer.Write("Lyon\tAuvergne-Rhône-Alpes\tFrance\t45.74846\t4.84671\n");
+        }
+
+        return new ReverseGeocodeService(index);
     }
 
     internal static string WriteImageWithExif(string folder, string name)

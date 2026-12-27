@@ -322,6 +322,91 @@ public sealed class MetadataEditorControllerTests
         });
     }
 
+    // V140-284: the place comes from the town list off the UI thread, is saved as one Undo step,
+    // and a second fill that changes nothing says so without another Undo.
+    [Fact]
+    public void FillPlace_WritesTheTownNearThePosition_AsOneUndoStep()
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "photo.jpg");
+        File.WriteAllBytes(path, JpegMetadataRewriteTests.Jpeg());
+        var places = WritePlaceTable(temp.Path);
+        RunOnSta(() =>
+        {
+            var toasts = new List<(string Message, Action? Undo)>();
+            var controller = DetailsController(temp.Path, () => path, toasts, places: places);
+            _ = controller.LoadDetailsAsync(path);
+            PumpUntil(() => controller.CanEditDetails);
+            Assert.False(controller.FillPlaceCommand.CanExecute(null));
+
+            Detail(controller, MetadataField.Location).Value = "45.5, -122.6";
+            PumpUntil(() => toasts.Count == 1);
+            var before = File.ReadAllBytes(path);
+            Assert.True(controller.FillPlaceCommand.CanExecute(null));
+
+            controller.FillPlaceCommand.Execute(null);
+            PumpUntil(() => toasts.Count == 2);
+            Assert.Equal(Strings.Format(nameof(Strings.MetadataFillPlaceDoneFormat), "Portland, Oregon, United States"), toasts[1].Message);
+            var written = MetadataWriteService.Read(path);
+            Assert.Equal("Portland", written[MetadataField.City]);
+            Assert.Equal("Oregon", written[MetadataField.State]);
+            Assert.Equal("United States", written[MetadataField.Country]);
+            Assert.Equal("45.5, -122.6", written[MetadataField.Location]);
+            PumpUntil(() => Detail(controller, MetadataField.City).Value == "Portland");
+
+            controller.FillPlaceCommand.Execute(null);
+            PumpUntil(() => toasts.Count == 3);
+            Assert.Equal(Strings.Format(nameof(Strings.MetadataFillPlaceUnchangedFormat), "Portland, Oregon, United States"), toasts[2].Message);
+            Assert.Null(toasts[2].Undo);
+
+            toasts[1].Undo!();
+            PumpUntil(() => File.ReadAllBytes(path).AsSpan().SequenceEqual(before));
+            PumpUntil(() => Detail(controller, MetadataField.City).Value == "");
+        });
+    }
+
+    // V140-284: a file that keeps its details in a sidecar gets the place there; a photo with no
+    // position, or none near a town, is told why and nothing is written.
+    [Fact]
+    public void FillPlace_UsesTheSidecar_AndSaysWhyWhenThereIsNoPlace()
+    {
+        using var temp = TestDirectory.Create();
+        var path = WriteDetailsPng(temp.Path, "scan.png");
+        var places = WritePlaceTable(temp.Path);
+        RunOnSta(() =>
+        {
+            var toasts = new List<(string Message, Action? Undo)>();
+            var controller = DetailsController(temp.Path, () => path, toasts, places: places);
+            _ = controller.LoadDetailsAsync(path);
+            PumpUntil(() => controller.CanEditDetails);
+
+            controller.FillPlaceAsync().GetAwaiter().GetResult();
+            Assert.Equal(Strings.MetadataFillPlaceNoPosition, Assert.Single(toasts).Message);
+
+            Detail(controller, MetadataField.Location).Value = "25.0, -90.0";
+            PumpUntil(() => toasts.Count == 2);
+            var sidecarPath = MetadataWriteService.TargetFor(path);
+            Assert.NotEqual(path, sidecarPath);
+            var sidecar = File.ReadAllBytes(sidecarPath);
+            var fill = controller.FillPlaceAsync();
+            PumpUntil(() => fill.IsCompleted);
+            Assert.Equal(Strings.MetadataFillPlaceNoTown, toasts[2].Message);
+            Assert.Equal(sidecar, File.ReadAllBytes(sidecarPath));
+
+            Detail(controller, MetadataField.Location).Value = "45.52, -122.68";
+            PumpUntil(() => toasts.Count == 4);
+            fill = controller.FillPlaceAsync();
+            PumpUntil(() => fill.IsCompleted);
+            Assert.Equal(Strings.Format(nameof(Strings.MetadataFillPlaceDoneFormat), "Portland, Oregon, United States"), toasts[4].Message);
+            var xmp = XDocument.Load(sidecarPath);
+            XNamespace photoshop = "http://ns.adobe.com/photoshop/1.0/";
+            Assert.Contains(xmp.Descendants().SelectMany(element => element.Attributes().Select(attribute => (attribute.Name, attribute.Value))
+                    .Append((element.Name, element.Value))),
+                pair => pair.Item1 == photoshop + "City" && pair.Item2 == "Portland");
+            Assert.Equal("United States", MetadataWriteService.Read(path)[MetadataField.Country]);
+        });
+    }
+
     [Fact]
     public void MainWindow_MetadataPanels_BindOnlyToPropertiesTheyHave()
     {
@@ -344,7 +429,7 @@ public sealed class MetadataEditorControllerTests
 
         string[] expected =
         [
-            "SaveTemplateCommand", "DeleteTemplateCommand", "ApplyTemplateToPhotoCommand", "ApplyTemplateToFolderCommand",
+            "SaveTemplateCommand", "DeleteTemplateCommand", "ApplyTemplateToPhotoCommand", "ApplyTemplateToFolderCommand", "FillPlaceCommand",
             "TemplateRows", "DetailRows", "CanEditDetails", "Value", "Error", "Hint"
         ];
         Assert.All(expected, property => Assert.Contains(property, bound));
@@ -370,14 +455,33 @@ public sealed class MetadataEditorControllerTests
         string folder,
         Func<string?> currentPath,
         List<(string Message, Action? Undo)> toasts,
-        TimeSpan? saveDelay = null)
+        TimeSpan? saveDelay = null,
+        ReverseGeocodeService? places = null)
         => new(
             new MetadataTemplateService(Path.Combine(folder, "metadata-templates.json")),
             JpegMetadataRewriteTests.Writer(folder),
             currentPath,
             () => currentPath() is { } path ? [path] : [],
             (message, undo) => toasts.Add((message, undo)),
-            saveDelay: saveDelay ?? TimeSpan.FromMilliseconds(150));
+            saveDelay: saveDelay ?? TimeSpan.FromMilliseconds(150),
+            places: places);
+
+    private static ReverseGeocodeService WritePlaceTable(string folder)
+    {
+        var index = Path.Combine(folder, "cities.tsv.gz");
+        using (var gzip = new System.IO.Compression.GZipStream(File.Create(index), System.IO.Compression.CompressionLevel.Fastest))
+        using (var writer = new StreamWriter(gzip, new System.Text.UTF8Encoding(false)))
+            writer.Write("Portland\tOregon\tUnited States\t45.52345\t-122.67621\n");
+        return new ReverseGeocodeService(index);
+    }
+
+    private static string WriteDetailsPng(string folder, string name)
+    {
+        var path = Path.Combine(folder, name);
+        using var image = new ImageMagick.MagickImage(ImageMagick.MagickColors.White, 8, 8);
+        image.Write(path, ImageMagick.MagickFormat.Png);
+        return path;
+    }
 
     private static MetadataFieldRow Detail(MetadataEditorController controller, MetadataField field)
         => controller.DetailRows.Single(row => row.Field == field);

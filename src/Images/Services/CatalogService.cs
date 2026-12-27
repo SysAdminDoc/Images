@@ -97,7 +97,7 @@ public sealed record CatalogAssetPage(
 
 public sealed class CatalogService
 {
-    private const int CurrentSchemaVersion = 9;
+    private const int CurrentSchemaVersion = 10;
     private const int SchemaCanaryId = 1;
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(CatalogService));
     private readonly string? _dbPath;
@@ -215,6 +215,9 @@ public sealed class CatalogService
     /// partway keeps them and the next one doesn't read them again.
     /// </summary>
     internal int ScanSaveBatchSize { get; set; } = 200;
+
+    /// <summary>Names the town nearest each photo's position so search finds it; tests pass their own table.</summary>
+    internal ReverseGeocodeService PlaceNames { get; set; } = ReverseGeocodeService.Shared;
 
     public CatalogRebuildResult Rebuild(
         IEnumerable<string> roots,
@@ -345,6 +348,7 @@ public sealed class CatalogService
 
         SortUnsortedContentKinds(conn, cancellationToken);
         FillColorGrids(conn, cancellationToken);
+        FillPlaceNames(conn, cancellationToken);
 
         var allAssets = LoadAllAssets(conn);
 
@@ -438,6 +442,94 @@ public sealed class CatalogService
             write.Parameters.AddWithValue("$path", path);
             write.ExecuteNonQuery();
         }
+    }
+
+    private const int PlaceBatchSize = 500;
+
+    // V140-284: the town, region and country nearest each photo with a position, from the bundled
+    // GeoNames table, so search finds photos by place. A row keeps the position it was looked up
+    // for, so a photo whose position changed is looked up again and its old place never matches.
+    // Saved in batches, so a scan stopped partway keeps what it looked up.
+    private void FillPlaceNames(SqliteConnection conn, CancellationToken cancellationToken)
+    {
+        if (!PlaceNames.IsAvailable)
+            return;
+
+        try
+        {
+            using (var prune = conn.CreateCommand())
+            {
+                // The place of a photo that left the catalog or lost its position goes with it.
+                prune.CommandText = """
+                    DELETE FROM catalog_places WHERE source_path NOT IN (
+                        SELECT source_path FROM catalog_assets WHERE gps_lat IS NOT NULL AND gps_lon IS NOT NULL);
+                    """;
+                prune.ExecuteNonQuery();
+            }
+
+            while (true)
+            {
+                var pending = new List<(string Path, double Latitude, double Longitude)>();
+                using (var read = conn.CreateCommand())
+                {
+                    read.CommandText = """
+                        SELECT a.source_path, a.gps_lat, a.gps_lon
+                        FROM catalog_assets AS a
+                        LEFT JOIN catalog_places AS p ON p.source_path = a.source_path
+                        WHERE a.gps_lat IS NOT NULL AND a.gps_lon IS NOT NULL
+                          AND (p.source_path IS NULL OR p.gps_lat <> a.gps_lat OR p.gps_lon <> a.gps_lon)
+                        LIMIT $limit;
+                        """;
+                    read.Parameters.AddWithValue("$limit", PlaceBatchSize);
+                    using var reader = read.ExecuteReader();
+                    while (reader.Read())
+                        pending.Add((reader.GetString(0), reader.GetDouble(1), reader.GetDouble(2)));
+                }
+
+                if (pending.Count == 0)
+                    return;
+
+                using (var tx = conn.BeginTransaction())
+                {
+                    foreach (var (path, latitude, longitude) in pending)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var place = PlaceNames.Lookup(latitude, longitude);
+                        using var write = conn.CreateCommand();
+                        write.Transaction = tx;
+                        write.CommandText = """
+                            INSERT INTO catalog_places (source_path, gps_lat, gps_lon, city, region, country)
+                            VALUES ($path, $lat, $lon, $city, $region, $country)
+                            ON CONFLICT(source_path) DO UPDATE SET
+                                gps_lat = excluded.gps_lat,
+                                gps_lon = excluded.gps_lon,
+                                city = excluded.city,
+                                region = excluded.region,
+                                country = excluded.country;
+                            """;
+                        write.Parameters.AddWithValue("$path", path);
+                        write.Parameters.AddWithValue("$lat", latitude);
+                        write.Parameters.AddWithValue("$lon", longitude);
+                        write.Parameters.AddWithValue("$city", NullIfBlank(place?.City));
+                        write.Parameters.AddWithValue("$region", NullIfBlank(place?.Region));
+                        write.Parameters.AddWithValue("$country", NullIfBlank(place?.Country));
+                        write.ExecuteNonQuery();
+                    }
+
+                    tx.Commit();
+                }
+
+                if (pending.Count < PlaceBatchSize)
+                    return;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            // A damaged place table leaves search without places; the scan itself has finished.
+            Log.LogWarning(ex, "Could not read the place table {Path}", PlaceNames.IndexPath);
+        }
+
+        static object NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? DBNull.Value : value;
     }
 
     /// <summary>Every catalogued picture's 4x4 color grid, for sketch search.</summary>
@@ -688,6 +780,7 @@ public sealed class CatalogService
 
             RelinkPathColumn(conn, tx, "catalog_text_state", "source_path", from, to);
             RelinkPathColumn(conn, tx, "catalog_date_recheck", "source_path", from, to);
+            RelinkPathColumn(conn, tx, "catalog_places", "source_path", from, to);
             RelinkPathColumn(conn, tx, "catalog_roots", "root_path", from, to);
             tx.Commit();
             RootRegistryChanged?.Invoke(this, _dbPath ?? string.Empty);
@@ -1018,6 +1111,12 @@ public sealed class CatalogService
             cmd.Parameters.AddWithValue("$path", Path.GetFullPath(sourcePath));
             if (cmd.ExecuteNonQuery() == 0)
                 return false;
+
+            // The place looked up for the old position goes too; the next scan looks up the new one.
+            using var place = conn.CreateCommand();
+            place.CommandText = "DELETE FROM catalog_places WHERE source_path = $path;";
+            place.Parameters.AddWithValue("$path", Path.GetFullPath(sourcePath));
+            place.ExecuteNonQuery();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or SqliteException)
         {
@@ -1849,6 +1948,12 @@ public sealed class CatalogService
             return;
         }
 
+        if (fromVersion == 9 && toVersion == 10)
+        {
+            Migrate_9_to_10(conn, tx);
+            return;
+        }
+
         throw new InvalidOperationException($"No catalog migration exists for v{fromVersion} to v{toVersion}.");
     }
 
@@ -1962,6 +2067,25 @@ public sealed class CatalogService
             );
             INSERT OR IGNORE INTO catalog_date_recheck (source_path)
             SELECT source_path FROM catalog_assets WHERE captured_utc IS NULL;
+            """;
+        cmd.ExecuteNonQuery();
+    }
+
+    // V140-284: the place each photo with a position was taken, for search. The next scan fills it
+    // for every photo with a position, without reading the files again.
+    private static void Migrate_9_to_10(SqliteConnection conn, SqliteTransaction tx)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = """
+            CREATE TABLE IF NOT EXISTS catalog_places (
+                source_path TEXT PRIMARY KEY COLLATE NOCASE,
+                gps_lat     REAL NOT NULL,
+                gps_lon     REAL NOT NULL,
+                city        TEXT NULL,
+                region      TEXT NULL,
+                country     TEXT NULL
+            );
             """;
         cmd.ExecuteNonQuery();
     }
@@ -2225,7 +2349,14 @@ public sealed class CatalogService
                  OR EXISTS (
                      SELECT 1 FROM catalog_tags AS t
                      WHERE t.asset_id = a.id
-                       AND t.tag LIKE {parameter} ESCAPE '\' COLLATE NOCASE))
+                       AND t.tag LIKE {parameter} ESCAPE '\' COLLATE NOCASE)
+                 OR EXISTS (
+                     SELECT 1 FROM catalog_places AS p
+                     WHERE p.source_path = a.source_path
+                       AND p.gps_lat = a.gps_lat AND p.gps_lon = a.gps_lon
+                       AND (p.city LIKE {parameter} ESCAPE '\' COLLATE NOCASE
+                            OR p.region LIKE {parameter} ESCAPE '\' COLLATE NOCASE
+                            OR p.country LIKE {parameter} ESCAPE '\' COLLATE NOCASE)))
                 """;
         }
         return string.Join(" AND ", predicates);
@@ -2597,6 +2728,7 @@ public sealed class CatalogService
             DELETE FROM catalog_roots;
             DELETE FROM catalog_text;
             DELETE FROM catalog_text_state;
+            DELETE FROM catalog_places;
             """;
         cmd.ExecuteNonQuery();
     }

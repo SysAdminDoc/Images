@@ -6321,6 +6321,30 @@ Details written to:
   <data name="MetadataDetailsRecoveryTitle" xml:space="preserve">
     <value>Photo details</value>
   </data>
+  <data name="MetadataFillPlace" xml:space="preserve">
+    <value>Fill in city and country</value>
+  </data>
+  <data name="MetadataFillPlaceTooltip" xml:space="preserve">
+    <value>Fills in City, State and Country from the photo's GPS position, using the list of towns that comes with Images. Nothing is sent over the internet. Undo puts the old values back.</value>
+  </data>
+  <data name="MetadataFillPlaceDoneFormat" xml:space="preserve">
+    <value>Filled in the place: {0}.</value>
+  </data>
+  <data name="MetadataFillPlaceUnchangedFormat" xml:space="preserve">
+    <value>The place already says {0}.</value>
+  </data>
+  <data name="MetadataFillPlaceNoPosition" xml:space="preserve">
+    <value>This photo has no GPS position to look up. Add one under Location first.</value>
+  </data>
+  <data name="MetadataFillPlaceNoTown" xml:space="preserve">
+    <value>No town in the list is within 150 km (93 miles) of this photo's position.</value>
+  </data>
+  <data name="MetadataFillPlaceNoList" xml:space="preserve">
+    <value>The list of towns that comes with Images is missing or damaged, so the place can't be looked up. Reinstalling Images puts it back.</value>
+  </data>
+  <data name="MetadataFillPlaceRecoveryTitle" xml:space="preserve">
+    <value>Place filled in from GPS</value>
+  </data>
   <data name="MetadataTemplatesHeader" xml:space="preserve">
     <value>Metadata templates</value>
   </data>

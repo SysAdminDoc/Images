@@ -2075,6 +2075,14 @@ public static class Strings
     public static string MetadataDetailsHint => Get(nameof(MetadataDetailsHint));
     public static string MetadataDetailsSavedFormat => Get(nameof(MetadataDetailsSavedFormat));
     public static string MetadataDetailsRecoveryTitle => Get(nameof(MetadataDetailsRecoveryTitle));
+    public static string MetadataFillPlace => Get(nameof(MetadataFillPlace));
+    public static string MetadataFillPlaceTooltip => Get(nameof(MetadataFillPlaceTooltip));
+    public static string MetadataFillPlaceDoneFormat => Get(nameof(MetadataFillPlaceDoneFormat));
+    public static string MetadataFillPlaceUnchangedFormat => Get(nameof(MetadataFillPlaceUnchangedFormat));
+    public static string MetadataFillPlaceNoPosition => Get(nameof(MetadataFillPlaceNoPosition));
+    public static string MetadataFillPlaceNoTown => Get(nameof(MetadataFillPlaceNoTown));
+    public static string MetadataFillPlaceNoList => Get(nameof(MetadataFillPlaceNoList));
+    public static string MetadataFillPlaceRecoveryTitle => Get(nameof(MetadataFillPlaceRecoveryTitle));
     public static string MetadataTemplatesHeader => Get(nameof(MetadataTemplatesHeader));
     public static string MetadataTemplatesHint => Get(nameof(MetadataTemplatesHint));
     public static string MetadataTemplateSavedList => Get(nameof(MetadataTemplateSavedList));

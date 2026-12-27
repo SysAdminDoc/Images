@@ -6228,6 +6228,16 @@
                                           ItemTemplate="{StaticResource MetadataFieldRowTemplate}"
                                           IsEnabled="{Binding CanEditDetails}"
                                           AutomationProperties.Name="{loc:Loc MetadataDetailsHeader}" />
+                            <Button x:Name="MetadataFillPlaceButton"
+                                    Command="{Binding FillPlaceCommand}"
+                                    Style="{StaticResource ChromeButton}"
+                                    HorizontalAlignment="Left"
+                                    Margin="0,0,0,8"
+                                    ToolTip="{loc:Loc MetadataFillPlaceTooltip}"
+                                    AutomationProperties.Name="{loc:Loc MetadataFillPlace}"
+                                    AutomationProperties.HelpText="{loc:Loc MetadataFillPlaceTooltip}">
+                                <TextBlock Text="{loc:Loc MetadataFillPlace}" />
+                            </Button>
                         </StackPanel>
                     </Expander>
 

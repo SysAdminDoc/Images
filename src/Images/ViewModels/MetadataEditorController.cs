@@ -96,6 +96,7 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
     private readonly Action<string, Action?> _toast;
     private readonly Action<IReadOnlyCollection<string>> _beforeWrite;
     private readonly Action<IReadOnlyCollection<string>> _afterWrite;
+    private readonly ReverseGeocodeService _places;
     private MetadataTemplate? _selectedTemplate;
     private string _templateName = "";
     private bool _templateReplaceExisting;
@@ -111,6 +112,7 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
 
     /// <param name="beforeWrite">Runs on the UI thread before files change.</param>
     /// <param name="afterWrite">Runs on the UI thread after files changed or were put back.</param>
+    /// <param name="places">The town list the place is filled in from; the bundled one by default.</param>
     public MetadataEditorController(
         MetadataTemplateService templates,
         MetadataWriteService writer,
@@ -119,7 +121,8 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
         Action<string, Action?> toast,
         Action<IReadOnlyCollection<string>>? beforeWrite = null,
         Action<IReadOnlyCollection<string>>? afterWrite = null,
-        TimeSpan? saveDelay = null)
+        TimeSpan? saveDelay = null,
+        ReverseGeocodeService? places = null)
     {
         _templates = templates ?? throw new ArgumentNullException(nameof(templates));
         _writer = writer ?? throw new ArgumentNullException(nameof(writer));
@@ -128,6 +131,7 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
         _toast = toast ?? throw new ArgumentNullException(nameof(toast));
         _beforeWrite = beforeWrite ?? (_ => { });
         _afterWrite = afterWrite ?? (_ => { });
+        _places = places ?? ReverseGeocodeService.Shared;
 
         foreach (var template in _templates.Templates)
             Templates.Add(template);
@@ -147,6 +151,9 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
         ApplyTemplateToFolderCommand = new AsyncRelayCommand(
             () => ApplyTemplateAsync(_folderPaths()),
             () => !IsWriting && _currentPath() is not null);
+        FillPlaceCommand = new AsyncRelayCommand(
+            FillPlaceAsync,
+            () => !IsWriting && CanEditDetails && GpsText.TryParse(DetailRow(MetadataField.Location).Value, out _));
     }
 
     public ObservableCollection<MetadataTemplate> Templates { get; } = new();
@@ -176,6 +183,9 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
     public ICommand ApplyTemplateToPhotoCommand { get; }
 
     public ICommand ApplyTemplateToFolderCommand { get; }
+
+    /// <summary>Fills in the open photo's City, State and Country from its position.</summary>
+    public ICommand FillPlaceCommand { get; }
 
     public MetadataTemplate? SelectedTemplate
     {
@@ -426,6 +436,80 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
         await ReloadDetailsOfAsync(paths);
         return changed > 0 || result.Failed.Count == 0;
     }
+
+    /// <summary>
+    /// V140-284: fills in City, State and Country from the open photo's position, looked up in the
+    /// bundled town list off the UI thread, and saves them as one Undo step.
+    /// </summary>
+    internal async Task FillPlaceAsync()
+    {
+        if (_detailsPath is not { } path || IsDetailsLoading || IsWriting)
+            return;
+
+        if (!GpsText.TryParse(DetailRow(MetadataField.Location).Value, out var position))
+        {
+            _toast(Strings.MetadataFillPlaceNoPosition, null);
+            return;
+        }
+
+        IsWriting = true;
+        await SaveDetailsAsync();
+        PlaceName? place = null;
+        var listReadable = _places.IsAvailable;
+        try
+        {
+            place = listReadable ? await Task.Run(() => _places.Lookup(position.Latitude, position.Longitude)) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Log.LogWarning(ex, "Could not read the town list {Path}", _places.IndexPath);
+            listReadable = false;
+        }
+
+        if (place is null)
+        {
+            IsWriting = false;
+            _toast(listReadable ? Strings.MetadataFillPlaceNoTown : Strings.MetadataFillPlaceNoList, null);
+            return;
+        }
+
+        // A part the list doesn't name is left as it is rather than emptied.
+        var changes = new Dictionary<MetadataField, string>();
+        foreach (var (field, value) in new[] { (MetadataField.City, place.City), (MetadataField.State, place.Region), (MetadataField.Country, place.Country) })
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+                changes[field] = value;
+        }
+
+        var batchId = Guid.NewGuid().ToString("N");
+        IReadOnlyCollection<string> paths = [path];
+        await _gate.WaitAsync();
+        _beforeWrite(paths);
+        MetadataWriteResult? result = null;
+        try
+        {
+            result = await Task.Run(() => _writer.Write(path, changes, Strings.MetadataFillPlaceRecoveryTitle, batchId));
+        }
+        catch (Exception ex) when (MetadataWriteService.IsWriteFailure(ex) || ex is InvalidOperationException)
+        {
+            Log.LogWarning(ex, "Filling in the place of a {Extension} file failed", Path.GetExtension(path));
+            _toast(Strings.Format(nameof(Strings.MetadataWriteFailedFormat), 1, Plural(1), ex.Message), null);
+        }
+        finally
+        {
+            _gate.Release();
+            IsWriting = false;
+            _afterWrite(paths);
+        }
+
+        if (result is { Changed: true })
+            _toast(Strings.Format(nameof(Strings.MetadataFillPlaceDoneFormat), place.Display), () => _ = UndoAsync(batchId, paths));
+        else if (result is not null)
+            _toast(Strings.Format(nameof(Strings.MetadataFillPlaceUnchangedFormat), place.Display), null);
+        await ReloadDetailsOfAsync(paths);
+    }
+
+    private MetadataFieldRow DetailRow(MetadataField field) => DetailRows.Single(row => row.Field == field);
 
     /// <summary>Puts back every file of one write.</summary>
     internal async Task UndoAsync(string batchId, IReadOnlyCollection<string> paths)
