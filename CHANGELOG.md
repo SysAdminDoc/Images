@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Paging past a microscopy file no longer starts a Bio-Formats conversion in the background. Opening the file still converts it. (V140-290)
 - With RAW pairing on, a RAW file now pairs with a HEIC, HEIF or HIF file too, and shows a RAW+HEIF badge. Delete, move and rename act on both files. (V140-283)
 - Images now follows an Explorer window sorted by Date or Date taken. A file with no capture date sorts by the earlier of its created and modified dates, as Explorer does. (V140-265)
 - Scans, the library and the next-folder step now skip the thumbnail, recycle and snapshot folders that Synology and QNAP keep on shares. (V140-264)

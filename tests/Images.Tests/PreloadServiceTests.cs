@@ -66,6 +66,40 @@ public sealed class PreloadServiceTests
         Assert.Equal([photo], decoded);
     }
 
+    // V140-290: preload skipped Ghostscript files but not microscopy ones, so paging next to a CZI
+    // started a Java conversion nobody had opened. Opening the file still converts it.
+    [Fact]
+    public void Enqueue_NeverStartsABioFormatsConversion_ButOpeningTheFileStillDoes()
+    {
+        using var temp = TestDirectory.Create();
+        var czi = temp.WriteFile("cells.czi", "ZISRAWFILE not really");
+        // Lists the microscopy extensions in folders, as the app does at start.
+        BioFormatsBridge.Configure(null, null);
+        var probes = 0;
+        var loads = 0;
+        using var service = new PreloadService(
+            probeCandidate: _ =>
+            {
+                Interlocked.Increment(ref probes);
+                return PreloadProbeResult.Allow((DateTime.UtcNow, 1));
+            },
+            load: path =>
+            {
+                Interlocked.Increment(ref loads);
+                return ImageLoader.Load(path);
+            });
+
+        service.Enqueue(czi);
+
+        Assert.Null(service.TryGetInFlight(czi));
+        Assert.Equal(0, Volatile.Read(ref probes));
+        Assert.Equal(0, Volatile.Read(ref loads));
+
+        // Opening it goes to the conversion, which here says the tools aren't set.
+        var error = Assert.Throws<InvalidOperationException>(() => ImageLoader.Load(czi));
+        Assert.Contains("needs Bio-Formats tools", error.Message);
+    }
+
     [Fact]
     public async Task Enqueue_WhenTheTypeCannotBeRead_DoesNotDecode()
     {

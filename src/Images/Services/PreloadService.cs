@@ -60,6 +60,9 @@ public sealed class PreloadService : IDisposable
         if (string.IsNullOrEmpty(path)) return;
         if (!DirectoryNavigator.SupportedExtensions.Contains(Path.GetExtension(path))) return;
         if (SupportedImageFormats.RequiresGhostscript(path)) return;
+        // Opening a microscopy file converts it with Bio-Formats in a Java process; only the
+        // person opening it should start that, never a neighbor's preload (V140-290).
+        if (BioFormatsBridge.IsBioFormatsExtension(Path.GetExtension(path))) return;
         // A neighbor that is still in the cloud stays there until someone opens it.
         if (CloudFileState.IsOnlineOnly(path)) return;
 
