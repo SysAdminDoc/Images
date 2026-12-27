@@ -1800,6 +1800,7 @@ public static class Strings
     public static string MainWatchFolderProcessedFormat => Get(nameof(MainWatchFolderProcessedFormat));
     public static string MainWatchFolderFailedFormat => Get(nameof(MainWatchFolderFailedFormat));
     public static string MainWatchFolderRuleOffFormat => Get(nameof(MainWatchFolderRuleOffFormat));
+    public static string WatchFolderHeldDetailFormat => Get(nameof(WatchFolderHeldDetailFormat));
     public static string ContactSheetOutput => Get(nameof(ContactSheetOutput));
     public static string ContactSheetOutputPicture => Get(nameof(ContactSheetOutputPicture));
     public static string ContactSheetOutputPdf => Get(nameof(ContactSheetOutputPdf));

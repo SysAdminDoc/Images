@@ -94,8 +94,18 @@ public sealed class BatchProcessorService
     };
 
     private ScriptActionService? _scripts;
+    private readonly Func<string, MagickImage> _readSource;
 
-    public BatchProcessorService(ScriptActionService? scripts = null) => _scripts = scripts;
+    /// <param name="scripts">Runs the C# script steps; made on first use when null.</param>
+    /// <param name="readSource">
+    /// Reads each source picture for <see cref="Run"/> and <see cref="RunAsync"/>; null reads it here
+    /// with <see cref="ReadSource"/>. Watch folders read in the decode host instead (V140-252).
+    /// </param>
+    public BatchProcessorService(ScriptActionService? scripts = null, Func<string, MagickImage>? readSource = null)
+    {
+        _scripts = scripts;
+        _readSource = readSource ?? ReadSource;
+    }
 
     /// <summary>Runs the C# script steps. Made on first use, since most presets have none.</summary>
     public ScriptActionService Scripts => _scripts ??= new ScriptActionService(SettingsService.Instance);
@@ -187,7 +197,7 @@ public sealed class BatchProcessorService
         for (var index = 0; index < paths.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            results.Add(RunOne(paths[index], index + 1, preset, outputFolder, dryRun, cancellationToken, scripts: scripts));
+            results.Add(RunOne(paths[index], index + 1, preset, outputFolder, dryRun, cancellationToken, scripts: scripts, readSource: _readSource));
         }
 
         return new BatchRunResult(results);
@@ -230,7 +240,7 @@ public sealed class BatchProcessorService
                 await semaphore.WaitAsync(cancellationToken);
                 try
                 {
-                    var result = RunOne(path, index + 1, preset, outputFolder, dryRun, cancellationToken, reservedNames, scripts);
+                    var result = RunOne(path, index + 1, preset, outputFolder, dryRun, cancellationToken, reservedNames, scripts, _readSource);
                     results[index] = result;
                     var done = Interlocked.Increment(ref completed);
                     progress?.Report(new BatchProgressUpdate(
@@ -342,6 +352,25 @@ public sealed class BatchProcessorService
             status);
     }
 
+    /// <summary>
+    /// Reads a source picture for a run: its first frame, upright, with the metadata ImageMagick
+    /// doesn't keep restored. The decode host reads watch-folder pictures with this too.
+    /// </summary>
+    internal static MagickImage ReadSource(string path)
+    {
+        var image = MagickSafeReader.Read(path);
+        try
+        {
+            CodecMetadata.Restore(path, [image]);
+            return image;
+        }
+        catch
+        {
+            image.Dispose();
+            throw;
+        }
+    }
+
     private static MacroRunItemResult RunOne(
         string sourcePath,
         int sourceIndex,
@@ -350,7 +379,8 @@ public sealed class BatchProcessorService
         bool dryRun,
         CancellationToken cancellationToken,
         ConcurrentDictionary<string, byte>? reservedNames = null,
-        ScriptBatch? scripts = null)
+        ScriptBatch? scripts = null,
+        Func<string, MagickImage>? readSource = null)
     {
         var messages = new List<string>();
         var currentPath = sourcePath;
@@ -379,10 +409,9 @@ public sealed class BatchProcessorService
             }
 
             // Not a using: a script step may hand back a new picture in its place.
-            var image = MagickSafeReader.Read(sourcePath);
+            var image = (readSource ?? ReadSource)(sourcePath);
             try
             {
-                CodecMetadata.Restore(sourcePath, [image]);
                 ToneMapForOutput(image, sourcePath, preset);
                 var scriptName = ApplyPipelineOperations(ref image, sourcePath, preset, messages, cancellationToken, scripts);
                 if (scriptName is not null)

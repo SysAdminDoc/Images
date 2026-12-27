@@ -52,6 +52,11 @@ public static class DecodeHostServer
                     WritePyramid(writer, request);
                     sentBigPicture = true;
                 }
+                else if (request.Kind == DecodeHostRequestKind.Source)
+                {
+                    WriteSource(writer, request);
+                    sentBigPicture = true;
+                }
                 else
                 {
                     var (width, height, pixels) = request.Kind switch
@@ -110,6 +115,16 @@ public static class DecodeHostServer
             DecodeHostProtocol.WriteTile(writer, key, tileWidth, tileHeight, pixels);
         }, CancellationToken.None);
         DecodeHostProtocol.WritePyramidEnd(writer, tiles);
+    }
+
+    /// <summary>
+    /// V140-252: reads a whole picture the way a batch reads it and sends it as ImageMagick's own
+    /// MIFF, which keeps its bit depth, colours and metadata. The viewer reads back only that format.
+    /// </summary>
+    private static void WriteSource(BinaryWriter writer, DecodeHostRequest request)
+    {
+        using var image = BatchProcessorService.ReadSource(request.Path);
+        DecodeHostProtocol.WriteSource(writer, image.Format, image.ToByteArray(MagickFormat.Miff));
     }
 
     /// <summary>Reads one frame the way a thumbnail has always read it, then shrinks it to the size asked for.</summary>
@@ -234,7 +249,11 @@ internal enum DecodeHostRequestKind : byte
     SlideAssociated = 3,
     View = 4,
     Pyramid = 5,
+    Source = 6,
 }
+
+/// <summary>A whole picture read in the child for a batch: its format and the picture as MIFF bytes.</summary>
+internal sealed record SourceReply(MagickFormat Format, byte[] Miff);
 
 /// <summary>A tile pyramid's shape, which the child sends before its first tile.</summary>
 internal sealed record PyramidLayout(int Width, int Height, int MaxLevel, bool ToneMapped);
@@ -282,6 +301,9 @@ internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame)
 
     public static DecodeHostRequest ForView(ViewDecodeRequest view)
         => new(view.Path ?? "", view.MaxEdge, view.PageIndex) { Kind = DecodeHostRequestKind.View, View = view };
+
+    public static DecodeHostRequest ForSource(string path, bool background)
+        => new(path, 0, 0) { Kind = DecodeHostRequestKind.Source, Background = background };
 }
 
 /// <summary>
@@ -293,7 +315,8 @@ internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame)
 /// it's colour managed, the tone map operator and view, the display's label and profile, and the
 /// file's bytes (length 0 for a read by path). A reply starts with a byte: 0 and then width,
 /// height and the BGRA bytes; 1 and then the error's type and message; 2 and a slide's description;
-/// or 3 and a view read's frames with what it found out about the picture.
+/// 3 and a view read's frames with what it found out about the picture; or 7, the picture's format
+/// and a whole picture as MIFF for a batch (a source request).
 /// </summary>
 internal static class DecodeHostProtocol
 {
@@ -304,6 +327,7 @@ internal static class DecodeHostProtocol
     private const byte PyramidStart = 4;
     private const byte PyramidTile = 5;
     private const byte PyramidEnd = 6;
+    private const byte Source = 7;
 
     /// <summary>The largest file a view request carries; bigger ones are read by path.</summary>
     public const int MaxViewBytes = 1024 * 1024 * 1024;
@@ -623,6 +647,16 @@ internal static class DecodeHostProtocol
         }
     }
 
+    public static void WriteSource(BinaryWriter writer, MagickFormat format, byte[] miff)
+    {
+        if (miff.Length > MaxViewBytes)
+            throw new InvalidOperationException("The picture is too big to send to the viewer.");
+        writer.Write(Source);
+        writer.Write((int)format);
+        writer.Write(miff.Length);
+        WriteLarge(writer, miff);
+    }
+
     public static void WriteText(BinaryWriter writer, string text)
     {
         writer.Write(Text);
@@ -649,6 +683,8 @@ internal static class DecodeHostProtocol
             return new DecodeHostReply(null, null, null) { Text = ReadShortString(reader) };
         if (status == View)
             return new DecodeHostReply(null, null, null) { View = ReadView(reader) };
+        if (status == Source)
+            return new DecodeHostReply(null, null, null) { Source = ReadSource(reader) };
         if (status != Pixels)
             throw new InvalidDataException($"The decoder sent an unknown reply ({status}).");
 
@@ -727,6 +763,19 @@ internal static class DecodeHostProtocol
         };
     }
 
+    private static SourceReply ReadSource(BinaryReader reader)
+    {
+        var format = (MagickFormat)reader.ReadInt32();
+        var length = reader.ReadInt32();
+        if (!Enum.IsDefined(format) || length is < 1 or > MaxViewBytes)
+            throw new InvalidDataException($"The decoder sent a {length}-byte picture in format {(int)format}.");
+
+        var miff = ReadLarge(reader, length);
+        if (miff.Length != length)
+            throw new EndOfStreamException("The decoder stopped while sending the picture.");
+        return new SourceReply(format, miff);
+    }
+
     private static string ReadShortString(BinaryReader reader)
     {
         const int maxBytes = 64 * 1024;
@@ -746,6 +795,8 @@ internal sealed record DecodeHostReply(DecodedPixels? Pixels, string? ErrorKind,
     public string? Text { get; init; }
 
     public ViewDecodeResult? View { get; init; }
+
+    public SourceReply? Source { get; init; }
 }
 
 /// <summary>Straight (not premultiplied) 8-bit BGRA, top row first.</summary>

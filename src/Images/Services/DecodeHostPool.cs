@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using ImageMagick;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -58,6 +59,9 @@ public sealed class DecodeHostPool : IDisposable
 
     // A tile pyramid can take minutes, so it gets one child to itself and holds up no picture being opened.
     private static readonly Lazy<DecodeHostPool?> PyramidPool = new(() => DefaultHostPath.Value is { } path ? new DecodeHostPool(path, maxHosts: 1, deadline: ViewDeadline) : null);
+
+    // Watch folders read one whole picture at a time, as long as opening it may take.
+    private static readonly Lazy<DecodeHostPool?> SourcePool = new(() => DefaultHostPath.Value is { } path ? new DecodeHostPool(path, maxHosts: 1, deadline: ViewDeadline) : null);
     private static int _workDirectorySwept;
 
     private readonly string _hostPath;
@@ -99,6 +103,9 @@ public sealed class DecodeHostPool : IDisposable
 
     /// <summary>The child that cuts tile pyramids, or null in a plain build.</summary>
     internal static DecodeHostPool? PyramidDefault => PyramidPool.Value;
+
+    /// <summary>The child that reads watch-folder pictures (<see cref="ReadSource"/>), or null in a plain build.</summary>
+    internal static DecodeHostPool? SourceDefault => SourcePool.Value;
 
     /// <summary>
     /// Starts the child that opens pictures ahead of the first one, so that open doesn't wait for a
@@ -230,6 +237,34 @@ public sealed class DecodeHostPool : IDisposable
         var wire = request.Path is null ? request : request with { Path = Path.GetFullPath(request.Path) };
         return Send(DecodeHostRequest.ForView(wire), cancellationToken).View
             ?? throw new DecodeHostException("The decoder sent no picture.");
+    }
+
+    /// <summary>
+    /// V140-252: reads a whole picture in the child the way <see cref="BatchProcessorService.ReadSource"/>
+    /// reads it here, depth, colours and metadata included. A <paramref name="background"/> read of a
+    /// file <see cref="BackgroundDecodePolicy"/> holds is refused before any decoder sees it. Fails
+    /// like <see cref="Decode"/>.
+    /// </summary>
+    internal MagickImage ReadSource(string path, bool background, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var source = Send(DecodeHostRequest.ForSource(Path.GetFullPath(path), background), cancellationToken).Source
+            ?? throw new DecodeHostException("The decoder sent no picture.");
+
+        // Only ImageMagick's own format is read back, so a child that misbehaves reaches no other decoder.
+        CodecRuntime.Configure();
+        var image = new MagickImage();
+        try
+        {
+            image.Read(source.Miff, new MagickReadSettings { Format = MagickFormat.Miff });
+            image.Format = source.Format;
+            return image;
+        }
+        catch
+        {
+            image.Dispose();
+            throw;
+        }
     }
 
     /// <summary>
@@ -616,7 +651,7 @@ internal sealed class DecodeHostProcess : IDisposable
         LastUsedUtc = DateTime.UtcNow;
         if (Interlocked.CompareExchange(ref state, answered, running) == late)
             _broken = true;
-        if (reply.Pixels is not null || reply.Text is not null || reply.View is not null)
+        if (reply.Pixels is not null || reply.Text is not null || reply.View is not null || reply.Source is not null)
             return reply;
 
         // A file that can't be opened right now may open later, so it isn't a decode failure.

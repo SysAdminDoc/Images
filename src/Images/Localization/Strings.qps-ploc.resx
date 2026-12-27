@@ -5502,6 +5502,9 @@ Details written to:
   <data name="MainWatchFolderRuleOffFormat" xml:space="preserve">
     <value>[!!!!!! Watching {0} is off. {1} !!!!!!]</value>
   </data>
+  <data name="WatchFolderHeldDetailFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Watch folders skip {0} files. Convert this one from the Batch processor instead. !!!!!!!!!!!!]</value>
+  </data>
   <data name="ContactSheetOutput" xml:space="preserve">
     <value>[!! Save as !!]</value>
   </data>

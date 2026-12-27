@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Watch folders now skip documents, archives and formats Images holds back, even when they're renamed to look like pictures, and say so in a notification. The other pictures are read by the protected decoder. (V140-252)
 - Explorer thumbnails no longer open documents or PostScript files that are renamed to look like pictures. The thumbnail helper can no longer start any other program. (V140-251)
 - The software bill of materials published with each release now lists every native library and tool in the package with its checksum, including the SQLite version that actually ships. Releases now need SQLite 3.55.0 or newer. (V140-257)
 - Every release now has to include the bundled export encoders and quality tools, so the bundled PNG, WebP, AVIF and JPEG XL export and best-of export work right after a download. (V140-247)

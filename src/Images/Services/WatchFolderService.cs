@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.IO;
 using System.Text.Json;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -80,7 +81,8 @@ public sealed record WatchFolderReport(WatchFolderOutcome Outcome, string Path, 
 /// writing, so a half-copied file is left alone. A ledger beside the settings records each file
 /// done (by path, size and time), so a restart neither redoes work nor skips a file that was
 /// interrupted: one stopped part way isn't in the ledger and runs again on the next start. A file
-/// that fails is logged, recorded and skipped, and the watch goes on.
+/// that fails is logged, recorded and skipped, and the watch goes on. A file the background policy
+/// holds (a document, an archive, a held format) is skipped the same way without being read.
 /// </summary>
 public sealed class WatchFolderService : IDisposable
 {
@@ -259,6 +261,17 @@ public sealed class WatchFolderService : IDisposable
     {
         try
         {
+            // V140-252: whatever lands in a watched folder is untrusted. A document, an archive or a
+            // held format is skipped by its first bytes, whatever it's called, before anything decodes
+            // it, so no Ghostscript and no held decoder runs for it.
+            if (BackgroundDecodePolicy.GetHeldType(path) is { } held)
+            {
+                Record(key, "held");
+                Log.LogWarning("watch-folder: {Path} skipped: {Type} files are never converted unasked", path, held);
+                _report(new WatchFolderReport(WatchFolderOutcome.Failed, path, Strings.Format(nameof(Strings.WatchFolderHeldDetailFormat), held)));
+                return;
+            }
+
             var result = _batch.Run([path], candidate.Preset, candidate.Rule.OutputFolder, dryRun: false, cancellationToken).Items.Single();
             if (result.Success)
             {
@@ -389,10 +402,17 @@ public static class WatchFolderHost
             var rules = WatchFolderRule.ParseList(json);
             if (rules.Count == 0)
                 return;
-            _current = new WatchFolderService(rules, Path.Combine(root, "watch-folders-ledger.txt"), new BatchProcessorService(), report => Reported?.Invoke(report));
+            _current = new WatchFolderService(rules, Path.Combine(root, "watch-folders-ledger.txt"), CreateBatch(DecodeHostPool.SourceDefault), report => Reported?.Invoke(report));
             _current.Start();
         }
     }
+
+    /// <summary>
+    /// V140-252: the batch a watch runs, which reads each picture in the decode host as a background
+    /// read. A build without the host reads here; held files never get this far either way.
+    /// </summary>
+    internal static BatchProcessorService CreateBatch(DecodeHostPool? pool)
+        => new(readSource: pool is null ? null : path => pool.ReadSource(path, background: true));
 
     public static void Stop()
     {

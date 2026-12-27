@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.IO;
 using ImageMagick;
+using Images.Localization;
 using Images.Services;
 
 namespace Images.Tests;
@@ -80,13 +81,105 @@ public sealed class WatchFolderServiceTests
         Assert.Equal(WatchFolderOutcome.RuleOff, Assert.Single(refused).Outcome);
     }
 
-    private static (WatchFolderRule Rule, string Ledger) Setup(string root)
+    // V140-252: PostScript named .jpg is skipped by its first bytes before anything reads it, so no
+    // decoder (and so no Ghostscript) runs for it, and the picture beside it is still converted.
+    [Fact]
+    public void PostScriptNamedAsAJpeg_IsSkippedUnread_WhileThePictureBesideItIsConverted()
+    {
+        using var temp = TestDirectory.Create();
+        var (rule, ledger) = Setup(temp.Path);
+        var reports = new ConcurrentQueue<WatchFolderReport>();
+        var reads = new ConcurrentQueue<string>();
+        var batch = new BatchProcessorService(readSource: path =>
+        {
+            reads.Enqueue(path);
+            return BatchProcessorService.ReadSource(path);
+        });
+        var disguised = Path.Combine(rule.Folder, "invoice.jpg");
+        var scan = Path.Combine(rule.Folder, "scan.png");
+
+        using (var watch = new WatchFolderService([rule], ledger, batch, reports.Enqueue, StableFor, Poll))
+        {
+            watch.Start();
+            File.WriteAllText(disguised, PostScript);
+            File.WriteAllBytes(scan, Png());
+            WaitFor(() => reports.Count >= 2);
+        }
+
+        var skipped = Assert.Single(reports, report => report.Path == disguised);
+        Assert.Equal(WatchFolderOutcome.Failed, skipped.Outcome);
+        Assert.Equal(Strings.Format(nameof(Strings.WatchFolderHeldDetailFormat), "PS"), skipped.Detail);
+        Assert.Equal(WatchFolderOutcome.Processed, Assert.Single(reports, report => report.Path == scan).Outcome);
+        Assert.Equal(new[] { scan }, reads);
+        Assert.Single(Directory.GetFiles(rule.OutputFolder));
+        Assert.Contains("\theld\t", File.ReadAllText(ledger), StringComparison.Ordinal);
+    }
+
+    // V140-252: the app's watch reads each picture in the decode host, depth and all, so the result is
+    // the one a read in this process gives; the host itself refuses a disguised document too.
+    [Fact]
+    public void AWatchedPicture_IsReadInTheDecodeHost_AndConvertsAsItWouldHere()
+    {
+        using var temp = TestDirectory.Create();
+        var toPng = new BatchProcessorPreset("To PNG", ".png", 85, 0, 0);
+        var (rule, ledger) = Setup(temp.Path, toPng);
+        var source = Path.Combine(temp.Path, "deep.png");
+        File.WriteAllBytes(source, DeepPng());
+        using var pool = new DecodeHostPool(DecodeHostTests.HostPath(), maxHosts: 1, deadline: DecodeHostPool.ViewDeadline);
+        var requests = 0;
+        pool.RequestSent += _ => Interlocked.Increment(ref requests);
+        var reports = new ConcurrentQueue<WatchFolderReport>();
+
+        using (var watch = new WatchFolderService([rule], ledger, WatchFolderHost.CreateBatch(pool), reports.Enqueue, StableFor, Poll))
+        {
+            watch.Start();
+            File.Copy(source, Path.Combine(rule.Folder, "deep.png"));
+            WaitFor(() => !reports.IsEmpty);
+        }
+
+        var report = Assert.Single(reports);
+        Assert.True(report.Outcome == WatchFolderOutcome.Processed, report.Detail);
+        Assert.Equal(1, requests);
+        var here = new BatchProcessorService().Run([source], toPng, Path.Combine(temp.Path, "here"), dryRun: false).Items.Single();
+        Assert.True(here.Success, here.Error);
+        using (var fromHost = MagickSafeReader.Read(Assert.Single(Directory.GetFiles(rule.OutputFolder))))
+        using (var fromHere = MagickSafeReader.Read(here.FinalPath))
+        {
+            Assert.Equal(16u, fromHere.Depth);
+            Assert.Equal(fromHere.Depth, fromHost.Depth);
+            using var hostPixels = fromHost.GetPixels();
+            using var herePixels = fromHere.GetPixels();
+            Assert.Equal(herePixels.ToShortArray(PixelMapping.RGB), hostPixels.ToShortArray(PixelMapping.RGB));
+        }
+
+        var disguised = temp.WriteFile("disguised.png", PostScript);
+        var refused = Assert.Throws<DecodeHostException>(() => pool.ReadSource(disguised, background: true));
+        Assert.StartsWith(nameof(BackgroundDecodeRefusedException) + ":", refused.Message, StringComparison.Ordinal);
+    }
+
+    private const string PostScript = "%!PS-Adobe-3.0\n0 0 moveto 100 100 lineto stroke showpage\n";
+
+    private static (WatchFolderRule Rule, string Ledger) Setup(string root, BatchProcessorPreset? preset = null)
     {
         var watched = Directory.CreateDirectory(Path.Combine(root, "scans")).FullName;
         var output = Path.Combine(root, "converted");
-        var preset = Path.Combine(root, "preset.json");
-        File.WriteAllText(preset, BatchProcessorService.SerializePreset(new BatchProcessorPreset("To JPEG", ".jpg", 85, 0, 0)));
-        return (new WatchFolderRule(watched, preset, output), Path.Combine(root, "ledger.txt"));
+        var presetPath = Path.Combine(root, "preset.json");
+        File.WriteAllText(presetPath, BatchProcessorService.SerializePreset(preset ?? new BatchProcessorPreset("To JPEG", ".jpg", 85, 0, 0)));
+        return (new WatchFolderRule(watched, presetPath, output), Path.Combine(root, "ledger.txt"));
+    }
+
+    // A 16-bit gradient built from raw pixels, so the read back shows whether the depth survived.
+    private static byte[] DeepPng()
+    {
+        CodecRuntime.Configure();
+        const uint width = 48, height = 32;
+        var samples = new ushort[width * height * 3];
+        for (var i = 0; i < samples.Length; i++)
+            samples[i] = (ushort)(i * 977 % 65536);
+        using var image = new MagickImage();
+        image.ReadPixels(System.Runtime.InteropServices.MemoryMarshal.AsBytes(samples.AsSpan()).ToArray(), new PixelReadSettings(width, height, StorageType.Short, PixelMapping.RGB));
+        image.Depth = 16;
+        return image.ToByteArray(MagickFormat.Png);
     }
 
     private static byte[] Png()
