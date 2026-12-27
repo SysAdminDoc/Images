@@ -2180,6 +2180,76 @@ public sealed class MainViewModelStateTests
         });
     }
 
+    // V140-306: a slideshow step moved the navigator and then skipped the load when the app was
+    // busy, so the picture on screen no longer matched the position. During a slow decode the step
+    // now replaces that load, as next does.
+    [Fact]
+    public void ASlideshowStepDuringASlowDecode_ShowsThePictureItMovedTo()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var first = WritePng(temp.Path, "a.png");
+            WritePng(temp.Path, "b.png");
+            var third = WritePng(temp.Path, "c.png");
+            using var viewModel = new MainViewModel(CreateSettings(temp));
+            viewModel.OpenFile(first);
+            PumpUntil(() => !viewModel.IsOperationBusy && viewModel.PositionText == "1 / 3", timeoutSeconds: 15);
+
+            // b.png's decode never finishes by itself.
+            var slow = new TaskCompletionSource();
+            var slowDecode = CancellationToken.None;
+            viewModel.DecodeStartingForTests = (path, superseded) =>
+            {
+                if (!path.EndsWith("b.png", StringComparison.OrdinalIgnoreCase))
+                    return Task.CompletedTask;
+                slowDecode = superseded;
+                return slow.Task;
+            };
+
+            viewModel.NextCommand.Execute(null);
+            PumpUntil(() => slowDecode.CanBeCanceled, timeoutSeconds: 15);
+
+            var step = viewModel.StepSlideshowForTests(SlideshowStep.Next);
+            PumpUntil(() => step.IsCompleted && !viewModel.IsOperationBusy && viewModel.CurrentPath == third, timeoutSeconds: 15);
+
+            Assert.True(step.Result);
+            Assert.True(slowDecode.IsCancellationRequested);
+            Assert.Equal("3 / 3", viewModel.PositionText);
+            Assert.NotNull(viewModel.CurrentImage);
+            slow.SetResult();
+        });
+    }
+
+    [Fact]
+    public void ASlideshowStepDuringAWrite_LeavesThePositionAlone()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var first = WritePng(temp.Path, "a.png");
+            WritePng(temp.Path, "b.png");
+            using var viewModel = new MainViewModel(CreateSettings(temp));
+            viewModel.OpenFile(first);
+            PumpUntil(() => !viewModel.IsOperationBusy && viewModel.PositionText == "1 / 2", timeoutSeconds: 15);
+
+            viewModel.BeginOperationForTests();
+            try
+            {
+                var step = viewModel.StepSlideshowForTests(SlideshowStep.Next);
+
+                Assert.True(step.IsCompleted);
+                Assert.True(step.Result);
+                Assert.Equal("1 / 2", viewModel.PositionText);
+                Assert.Equal(first, viewModel.CurrentPath);
+            }
+            finally
+            {
+                viewModel.EndOperationForTests();
+            }
+        });
+    }
+
     [Fact]
     public void CropMode_StartsAutomaticallyAfterBusyWrappedNavigation()
     {

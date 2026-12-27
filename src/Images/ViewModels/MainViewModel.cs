@@ -3048,6 +3048,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     // One slideshow step: move the navigator and load the picture it lands on.
     private async Task<bool> MoveSlideshowAsync(SlideshowStep step, int index)
     {
+        // V140-306: the step used to move and then skip the load when the app was busy, so the
+        // picture on screen no longer matched the position. A step during a slow decode now
+        // replaces that load, as next does. Any other busy operation holds the step back, and the
+        // show tries again on its next tick.
+        var replacing = _replaceableLoad;
+        if (IsOperationBusy && replacing is null)
+            return true;
+
         var moved = step switch
         {
             SlideshowStep.First => _nav.MoveFirst(),
@@ -3058,9 +3066,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             return false;
 
         ResetPageState();
-        await LoadCurrentWithOperationStatusAsync(
-            Strings.MainOpLoadingNext,
-            BuildDecodeOperationDetail(_nav.CurrentPath ?? ""));
+        var detail = BuildDecodeOperationDetail(_nav.CurrentPath ?? "");
+        if (replacing is not null)
+        {
+            ReplaceRunningLoad(replacing, Strings.MainOpLoadingNext, detail);
+            return true;
+        }
+
+        await LoadCurrentWithOperationStatusAsync(Strings.MainOpLoadingNext, detail);
         return true;
     }
 
@@ -9139,6 +9152,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     internal void BeginOperationForTests() => BeginOperationStatus("", "");
 
     internal void EndOperationForTests() => EndOperationStatus();
+
+    /// <summary>Takes one slideshow step, as the slideshow's timer does. Tests only.</summary>
+    internal Task<bool> StepSlideshowForTests(SlideshowStep step, int index = 0) => MoveSlideshowAsync(step, index);
 
     private void ApplyPendingDisplayColorReload()
     {
