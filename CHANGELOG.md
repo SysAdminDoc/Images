@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- The ZIP and the installer now include the Images licence, the notices, and a full list of the third-party software in the release with the licence texts it needs. The About window opens each of them. (V140-246)
 - A privacy reset now keeps what it cleared for 7 days so you can undo it, and the first start after that deletes it for good. Location-free copies made for the Windows share sheet now appear in the local data list and are cleared by a privacy reset. (V140-256)
 - Two Images windows changing files at the same time no longer damage each other's undo history. (V140-277)
 - Clearing the recovery log can now be undone, and it keeps the changes you can still undo. No backup file is ever deleted by clearing the log. (V140-255)

@@ -2577,6 +2577,24 @@ Details written to:
   <data name="AboutGitHubProject" xml:space="preserve">
     <value>GitHub project</value>
   </data>
+  <data name="AboutOpenLicenseAutomationName" xml:space="preserve">
+    <value>Open the license</value>
+  </data>
+  <data name="AboutOpenLicense" xml:space="preserve">
+    <value>License</value>
+  </data>
+  <data name="AboutOpenNoticeAutomationName" xml:space="preserve">
+    <value>Open the notices</value>
+  </data>
+  <data name="AboutOpenNotice" xml:space="preserve">
+    <value>Notices</value>
+  </data>
+  <data name="AboutOpenThirdPartyNoticesAutomationName" xml:space="preserve">
+    <value>Open the third-party notices</value>
+  </data>
+  <data name="AboutOpenThirdPartyNotices" xml:space="preserve">
+    <value>Third-party notices</value>
+  </data>
   <data name="AboutCrashLogsAutomationName" xml:space="preserve">
     <value>Open crash log folder</value>
   </data>
@@ -2603,6 +2621,9 @@ Details written to:
   </data>
   <data name="AboutCouldNotOpenGitHubFormat" xml:space="preserve">
     <value>Could not open GitHub: {0}</value>
+  </data>
+  <data name="AboutCouldNotOpenNoticeFileFormat" xml:space="preserve">
+    <value>Could not open {0}: {1}</value>
   </data>
   <data name="AboutCouldNotOpenCrashLogsFormat" xml:space="preserve">
     <value>Could not open crash logs: {0}</value>

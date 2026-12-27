@@ -225,6 +225,18 @@ function Assert-PackageManifestOutput {
     }
 }
 
+# The licence and notice files, and the rest of what a package must or must not carry.
+function Assert-PackageContents {
+    param([Parameter(Mandatory)][string]$Path)
+
+    Write-Host "Checking what $Path carries..."
+    $global:LASTEXITCODE = 0
+    & (Join-Path $PSScriptRoot "Test-PackageContents.ps1") -PackagePath $Path
+    if ($LASTEXITCODE -ne 0) {
+        throw "The release package $Path failed its contents check; the reasons are above."
+    }
+}
+
 $versionScript = Join-Path $PSScriptRoot "Test-VersionSync.ps1"
 if ([string]::IsNullOrWhiteSpace($Version)) {
     & $versionScript -RepositoryRoot $RepositoryRoot
@@ -519,6 +531,11 @@ if (-not [string]::IsNullOrWhiteSpace($ReleaseAssetsDir)) {
     if ($LASTEXITCODE -ne 0) {
         throw "This release ships Ghostscript without its pinned source archive."
     }
+
+    $releaseZip = Join-Path $ReleaseAssetsDir "Images-v${Version}-win-x64.zip"
+    if (Test-Path -LiteralPath $releaseZip) {
+        Assert-PackageContents -Path $releaseZip
+    }
 }
 
 foreach ($outputDir in @($PortableDir, $InstalledDir)) {
@@ -527,6 +544,7 @@ foreach ($outputDir in @($PortableDir, $InstalledDir)) {
         & $encoderBundleScript -VerifyOnly -PinsPath $encoderPinsPath -Destination (Join-Path $outputDir "Codecs\Encoders") -RequireAll:$RequireEncoders
         Write-Host "Checking the map shapes in $outputDir..."
         & $naturalEarthScript -VerifyOnly -Destination (Join-Path $outputDir "Codecs\NaturalEarth") | Out-Null
+        Assert-PackageContents -Path $outputDir
     }
 }
 

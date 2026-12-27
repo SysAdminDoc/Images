@@ -727,6 +727,12 @@ public static class Strings
     public static string AboutCheckUpdates => Get(nameof(AboutCheckUpdates));
     public static string AboutGitHubProjectAutomationName => Get(nameof(AboutGitHubProjectAutomationName));
     public static string AboutGitHubProject => Get(nameof(AboutGitHubProject));
+    public static string AboutOpenLicenseAutomationName => Get(nameof(AboutOpenLicenseAutomationName));
+    public static string AboutOpenLicense => Get(nameof(AboutOpenLicense));
+    public static string AboutOpenNoticeAutomationName => Get(nameof(AboutOpenNoticeAutomationName));
+    public static string AboutOpenNotice => Get(nameof(AboutOpenNotice));
+    public static string AboutOpenThirdPartyNoticesAutomationName => Get(nameof(AboutOpenThirdPartyNoticesAutomationName));
+    public static string AboutOpenThirdPartyNotices => Get(nameof(AboutOpenThirdPartyNotices));
     public static string AboutCrashLogsAutomationName => Get(nameof(AboutCrashLogsAutomationName));
     public static string AboutCrashLogs => Get(nameof(AboutCrashLogs));
     public static string AboutCodecReport => Get(nameof(AboutCodecReport));
@@ -736,6 +742,7 @@ public static class Strings
     public static string AboutOpenDataFolderTooltip => Get(nameof(AboutOpenDataFolderTooltip));
     public static string AboutCloseAutomationName => Get(nameof(AboutCloseAutomationName));
     public static string AboutCouldNotOpenGitHubFormat => Get(nameof(AboutCouldNotOpenGitHubFormat));
+    public static string AboutCouldNotOpenNoticeFileFormat => Get(nameof(AboutCouldNotOpenNoticeFileFormat));
     public static string AboutCouldNotOpenCrashLogsFormat => Get(nameof(AboutCouldNotOpenCrashLogsFormat));
     public static string AboutCodecReportCopied => Get(nameof(AboutCodecReportCopied));
     public static string AboutCouldNotCopyCodecReportFormat => Get(nameof(AboutCouldNotCopyCodecReportFormat));

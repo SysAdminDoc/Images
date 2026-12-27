@@ -153,7 +153,12 @@ Name: "batchverb"; Description: "Add ""Convert or resize with Images"" to Explor
 ; `dotnet publish ... --self-contained true -o publish` from the repo root first.
 ; portable.txt is what makes the ZIP keep its data beside the exe, so the installed app never
 ; gets it, and never gets a Data folder a test run left in publish either.
-Source: "..\publish\*"; DestDir: "{app}"; Excludes: "Images.ThumbnailProvider.dll,\portable.txt,\Data"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\publish\*"; DestDir: "{app}"; Excludes: "Images.ThumbnailProvider.dll,\portable.txt,\Data,\LICENSE,\NOTICE,\THIRD-PARTY-NOTICES.txt"; Flags: ignoreversion recursesubdirs createallsubdirs
+; The licence and the notices are named one by one, so the installer can't be built from a publish
+; folder that lacks any of them.
+Source: "..\publish\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\publish\NOTICE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\publish\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 ; Explorer's thumbnail surrogate can hold the handler open, so when it's in use an upgrade replaces
 ; it, and an uninstall removes it, at the next restart.
 ; An upgrade installs over the old version, so a file a release stops shipping stays behind until

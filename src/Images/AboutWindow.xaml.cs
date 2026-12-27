@@ -81,6 +81,23 @@ public partial class AboutWindow : Window
         }
     }
 
+    /// <summary>Where the licence or notice file a button names in its Tag sits: beside Images.exe.</summary>
+    internal static string NoticeFilePath(string fileName) => Path.Combine(AppContext.BaseDirectory, fileName);
+
+    private void NoticeFileButton_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not string fileName) return;
+
+        try
+        {
+            ShellIntegration.OpenTextFile(NoticeFilePath(fileName));
+        }
+        catch (Exception ex)
+        {
+            ShowUpdateStatus(Strings.Format(nameof(Strings.AboutCouldNotOpenNoticeFileFormat), fileName, ex.Message), "Warning");
+        }
+    }
+
     private void CrashLogButton_Click(object sender, RoutedEventArgs e)
     {
         var dir = Path.GetDirectoryName(CrashLog.LogPath);

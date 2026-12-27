@@ -89,7 +89,24 @@
     <None Include="Resources\FileTypes\*.ico" Link="FileTypes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Settings copies these into the scripts folder when asked; each stays off until turned on. -->
     <None Include="ScriptSamples\*.csx" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The licence and the notices ship beside Images.exe, and the About window opens them.
+         THIRD-PARTY-NOTICES.txt is written into the publish folder by WriteThirdPartyNotices below. -->
+    <None Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\NOTICE" Link="NOTICE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!-- Lists every NuGet package and Codecs pack the publish folder holds, with the notices the
+       packages supply (Magick.NET's ImageMagick notice among them), in THIRD-PARTY-NOTICES.txt.
+       PSModulePath is cleared so Windows PowerShell loads its own modules under a PowerShell 7 parent. -->
+  <Target Name="WriteThirdPartyNotices" AfterTargets="Publish">
+    <PropertyGroup>
+      <_ThirdPartyNoticesScript>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..\scripts\New-ThirdPartyNotices.ps1'))</_ThirdPartyNoticesScript>
+      <_ThirdPartyNoticesFolder>$([System.IO.Path]::GetFullPath('$(PublishDir)'))</_ThirdPartyNoticesFolder>
+      <_ThirdPartyNoticesNuGetRoot Condition="'$(NuGetPackageRoot)' != ''"> -NuGetPackageRoot &quot;$(NuGetPackageRoot).&quot;</_ThirdPartyNoticesNuGetRoot>
+    </PropertyGroup>
+    <Exec Command="set PSModulePath=&amp; &quot;$(SystemRoot)\System32\WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(_ThirdPartyNoticesScript)&quot; -PackageDir &quot;$(_ThirdPartyNoticesFolder).&quot;$(_ThirdPartyNoticesNuGetRoot)" />
+    <Error Condition="!Exists('$(_ThirdPartyNoticesFolder)THIRD-PARTY-NOTICES.txt')" Text="THIRD-PARTY-NOTICES.txt was not written to the publish folder." />
+  </Target>
 
   <!-- Images embeds its own symbols, so every .pdb left in the publish list is a third-party
        native one, such as the 89 MB libSkiaSharp.pdb. -->

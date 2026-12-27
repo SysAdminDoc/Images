@@ -1,6 +1,21 @@
 Images
 Copyright (c) SysAdminDoc. Licensed under the MIT License (see LICENSE).
 
+Bundled software
+================
+
+A release also carries third-party libraries and tools, each under its own
+licence: Magick.NET and ImageMagick (with the libraries ImageMagick links,
+LibRaw among them), SkiaSharp and Skia, OpenTK and GLFW, Serilog,
+SharpCompress, SQLite and SQLitePCLRaw, Microsoft's .NET libraries and Windows
+ML, Wasmtime, NTwain and PSFilterHost, and under Codecs, when a release
+includes them, Ghostscript, jpegtran (libjpeg-turbo), c2patool and the export
+encoders. THIRD-PARTY-NOTICES.txt beside this file names every one with its
+version and licence, and copies in word for word the notices they supply,
+among them the ImageMagick attribution notices that its licence asks to keep
+with the binaries. The release build writes that file from what the release
+holds.
+
 Third-party data
 
 Place names (src/Images/Codecs/GeoNames/cities.tsv.gz)

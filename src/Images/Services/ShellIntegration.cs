@@ -22,6 +22,28 @@ public static class ShellIntegration
         });
     }
 
+    /// <summary>
+    /// Opens a plain-text file in Notepad, started by its full path. LICENSE and NOTICE have no
+    /// extension, so asking the shell would show the "How do you want to open this file?" picker.
+    /// </summary>
+    public static void OpenTextFile(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            throw new ArgumentException("A file path is required.", nameof(path));
+
+        var fullPath = Path.GetFullPath(path);
+        if (!File.Exists(fullPath))
+            throw new FileNotFoundException($"File not found: {fullPath}", fullPath);
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = Path.Combine(Environment.SystemDirectory, "notepad.exe"),
+            UseShellExecute = false,
+        };
+        psi.ArgumentList.Add(fullPath);
+        Process.Start(psi);
+    }
+
     public static void OpenFolder(string folderPath)
     {
         if (string.IsNullOrWhiteSpace(folderPath))
