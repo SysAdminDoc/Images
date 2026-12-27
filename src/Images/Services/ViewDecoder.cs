@@ -171,7 +171,8 @@ internal static class ViewDecoder
         }
         catch (DecodeHostUnavailableException ex)
         {
-            // The picture still opens; it's read here until the child can start again.
+            // The picture still opens; it's read here until the child can start again. A child that
+            // started and refused (DecodeHostRefusedException, V140-300) isn't caught: the open fails.
             if (Interlocked.Exchange(ref _unavailableLogged, 1) == 0)
                 Log.For<DecodeHostPool>().LogWarning(ex, "The decode host could not start, so pictures are read inside the viewer.");
             return Decode(request);

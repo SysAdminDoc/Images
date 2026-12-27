@@ -6426,6 +6426,18 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
+        // V140-300: the separate decoder refused to start, and the picture is never read here instead.
+        if (DecodeHostRefusedException.FindIn(ex) is not null)
+        {
+            LoadErrorTitle = Strings.MainLoadErrorDecoderRefusedTitle;
+            LoadErrorMessage = Strings.MainLoadErrorDecoderRefusedMessage;
+            LoadErrorHelpText = Strings.MainLoadErrorDecoderRefusedHelp;
+            LoadErrorShowsCodecDetails = false;
+            _log.LogWarning(ex, "The decoder refused to open {Path}", path);
+            Toast(Strings.MainToastDecoderRefused);
+            return;
+        }
+
         // V20-18: Store extension detection for HEIC/AVIF/JXL.
         if (!string.IsNullOrEmpty(ext))
         {

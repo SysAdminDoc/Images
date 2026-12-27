@@ -452,13 +452,44 @@ public sealed class DecodeHostTests
             var sent = 0;
             pool.RequestSent += _ => Interlocked.Increment(ref sent);
 
-            var refused = Assert.Throws<DecodeHostUnavailableException>(() => pool.Decode(picture, 64));
+            var refused = Assert.Throws<DecodeHostRefusedException>(() => pool.Decode(picture, 64));
 
             Assert.Contains("protocol 99", refused.Message, StringComparison.Ordinal);
             Assert.Equal(0, sent);
             Assert.Equal(0, pool.IdleHostCount);
         }
     }
+
+    // V140-300: a decoder that is there but refuses to start (it ends before its hello, as one that
+    // can't lower its integrity does, or it comes from another build) leaves the picture unread:
+    // the viewer neither opens nor cuts it itself, and the open fails with the refusal.
+    [Fact]
+    public void AHostThatRefusesToStart_LeavesThePictureUnread_InsteadOfReadingItInTheViewer()
+    {
+        using var temp = TestDirectory.Create();
+        var picture = WritePicture(temp.Path, "still.tga", 64, 48, MagickFormat.Tga);
+        var wide = WritePicture(temp.Path, "wide.png", 600, 400);
+        var cacheRoot = Path.Combine(temp.Path, "tiles");
+
+        foreach (var refusing in new[] { EndingHostPool(), StandInHostPool(Hello(99)) })
+        {
+            using (refusing)
+            {
+                Exception? opened;
+                using (ViewDecoder.UsePool(refusing))
+                    opened = Record.Exception(() => ImageLoader.Load(picture));
+                using (TileService.UsePyramidPool(refusing))
+                    Assert.Throws<DecodeHostRefusedException>(() => TileService.BuildPyramid(wide, cacheRoot));
+
+                Assert.NotNull(DecodeHostRefusedException.FindIn(opened));
+                Assert.Empty(Directory.GetDirectories(cacheRoot));
+            }
+        }
+    }
+
+    /// <summary>A decoder that ends before its hello, as one that can't lower its integrity does (V140-272).</summary>
+    internal static DecodeHostPool EndingHostPool()
+        => new(Path.Combine(Environment.SystemDirectory, "cmd.exe"), maxHosts: 1) { HostArguments = ["/c", "exit 3"] };
 
     private static byte[] Hello(byte version) => [(byte)'I', (byte)'M', (byte)'D', (byte)'H', version];
 

@@ -886,6 +886,29 @@ public sealed class MainViewModelStateTests
         });
     }
 
+    // V140-300: a decoder that refuses to start leaves the picture unopened, and the card says why.
+    [Fact]
+    public void OpenFile_WhenTheDecoderRefusesToStart_ShowsTheRefusalAndNoPicture()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var picture = WritePng(temp.Path, "a.png");
+            using var refusing = DecodeHostTests.EndingHostPool();
+            using var chosen = ViewDecoder.UsePool(refusing);
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+
+            viewModel.OpenFile(picture);
+            PumpUntil(() => !viewModel.IsImageLoading, timeoutSeconds: 30);
+
+            Assert.False(viewModel.HasDisplayImage);
+            Assert.True(viewModel.HasLoadError);
+            Assert.Equal(Images.Localization.Strings.MainLoadErrorDecoderRefusedTitle, viewModel.LoadErrorTitle);
+            Assert.Equal(Images.Localization.Strings.MainLoadErrorDecoderRefusedMessage, viewModel.LoadErrorMessage);
+            Assert.Equal(Images.Localization.Strings.MainToastDecoderRefused, viewModel.ToastMessage);
+        });
+    }
+
     [Fact]
     public void OpenRecentFolderCommand_WhenFolderMissing_ShowsRecoveryStatusAndRefreshesList()
     {

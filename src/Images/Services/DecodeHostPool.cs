@@ -21,6 +21,26 @@ public sealed class DecodeHostException(string message, Exception? inner = null,
 public sealed class DecodeHostUnavailableException(string message, Exception inner) : IOException(message, inner);
 
 /// <summary>
+/// V140-300: the child started but refused to work: it couldn't lower its integrity and ended, it
+/// came from another build, or it never said hello. Unlike <see cref="DecodeHostUnavailableException"/>,
+/// the picture is then not read inside the viewer instead, since that is what the child is there to prevent.
+/// </summary>
+public sealed class DecodeHostRefusedException(string message, Exception inner) : IOException(message, inner)
+{
+    /// <summary>The refusal behind <paramref name="exception"/>, or null when a refusal didn't cause it.</summary>
+    public static DecodeHostRefusedException? FindIn(Exception? exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is DecodeHostRefusedException refused)
+                return refused;
+        }
+
+        return null;
+    }
+}
+
+/// <summary>
 /// Decodes pictures in Images.DecodeHost.exe instead of in the viewer. Each child runs in its own job
 /// object, which caps its memory, stops it from starting programs and ends it when the viewer
 /// closes; it lowers itself to low integrity before reading anything. A decode that takes longer
@@ -538,10 +558,6 @@ internal sealed class DecodeHostProcess : IDisposable
         {
             job = ChildProcessJob.Create(memoryLimitBytes);
             child = job.Start(start);
-            var host = new DecodeHostProcess(child, job);
-            child.PumpErrorLines(line => host.RememberError(line, log));
-            host.WaitForHello(helloDeadline, log);
-            return host;
         }
         catch (Exception ex)
         {
@@ -550,6 +566,22 @@ internal sealed class DecodeHostProcess : IDisposable
             job?.Dispose();
             // Something about this PC, not the file, so the file isn't marked as undecodable.
             throw new DecodeHostUnavailableException($"The decoder could not start: {ex.Message}", ex);
+        }
+
+        try
+        {
+            var host = new DecodeHostProcess(child, job);
+            child.PumpErrorLines(line => host.RememberError(line, log));
+            host.WaitForHello(helloDeadline, log);
+            return host;
+        }
+        catch (Exception ex)
+        {
+            TryKill(child.Process);
+            child.Dispose();
+            job.Dispose();
+            // V140-300: the child ran and turned the work down, so nothing may read the file here instead.
+            throw new DecodeHostRefusedException($"The decoder refused to start: {ex.Message}", ex);
         }
     }
 

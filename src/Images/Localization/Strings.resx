@@ -7765,6 +7765,15 @@ Details written to:
   <data name="MainLoadErrorOomHelp" xml:space="preserve">
     <value>Close other applications to free memory, or try reopening the file.</value>
   </data>
+  <data name="MainLoadErrorDecoderRefusedTitle" xml:space="preserve">
+    <value>Picture decoder refused to start</value>
+  </data>
+  <data name="MainLoadErrorDecoderRefusedMessage" xml:space="preserve">
+    <value>Images reads pictures in a separate, locked-down process, and that process refused to start, so this picture was not opened.</value>
+  </data>
+  <data name="MainLoadErrorDecoderRefusedHelp" xml:space="preserve">
+    <value>Install Images again so the viewer and its decoder come from the same build, then reopen the file. Images won't read the picture inside the viewer instead.</value>
+  </data>
   <data name="MainLoadErrorDecodeHelp" xml:space="preserve">
     <value>Try another file, reveal the file in Explorer, or reload after another app finishes writing it.</value>
   </data>
@@ -8583,6 +8592,9 @@ Details written to:
   </data>
   <data name="MainToastImageTooLarge" xml:space="preserve">
     <value>Image too large for available memory</value>
+  </data>
+  <data name="MainToastDecoderRefused" xml:space="preserve">
+    <value>The picture decoder refused to start</value>
   </data>
   <data name="MainToastCouldNotDecode" xml:space="preserve">
     <value>Could not decode this file</value>

@@ -157,7 +157,8 @@ public static class TileService
                 return ((uint)Math.Max(0, header.Width), (uint)Math.Max(0, header.Height));
             });
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException)
+        // V140-300: a decode host that refused goes up as it is, so the user is told why.
+        catch (Exception ex) when (ex is (IOException and not DecodeHostRefusedException) or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException)
         {
             _log.LogWarning(ex, "image-preflight: could not inspect {Path}", path);
             return new ImagePreflightResult(ImagePreflightStatus.Unknown, Detail: "The source could not be inspected safely.");
@@ -198,7 +199,7 @@ public static class TileService
             _log.LogDebug(ex, "image-preflight: decoder rejected the dimension header");
             return new ImagePreflightResult(ImagePreflightStatus.Rejected, Detail: "The image dimensions could not be decoded.");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        catch (Exception ex) when (ex is (IOException and not DecodeHostRefusedException) or UnauthorizedAccessException or System.Security.SecurityException)
         {
             _log.LogWarning(ex, "image-preflight: dimension probe did not complete");
             return new ImagePreflightResult(ImagePreflightStatus.Unknown, Detail: "The dimension probe did not complete safely.");
@@ -394,6 +395,8 @@ public static class TileService
                 },
                 cancellationToken);
         }
+        // A child that started and refused (DecodeHostRefusedException, V140-300) isn't caught, so
+        // the picture is never cut here behind its back.
         catch (DecodeHostUnavailableException ex)
         {
             _log.LogWarning(ex, "tile-pyramid: the decode host could not start, so {Path} is cut here", sourcePath);

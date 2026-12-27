@@ -2580,6 +2580,9 @@ public static class Strings
     public static string MainLoadErrorOomTitle => Get(nameof(MainLoadErrorOomTitle));
     public static string MainLoadErrorOomMessage => Get(nameof(MainLoadErrorOomMessage));
     public static string MainLoadErrorOomHelp => Get(nameof(MainLoadErrorOomHelp));
+    public static string MainLoadErrorDecoderRefusedTitle => Get(nameof(MainLoadErrorDecoderRefusedTitle));
+    public static string MainLoadErrorDecoderRefusedMessage => Get(nameof(MainLoadErrorDecoderRefusedMessage));
+    public static string MainLoadErrorDecoderRefusedHelp => Get(nameof(MainLoadErrorDecoderRefusedHelp));
     public static string MainLoadErrorDecodeHelp => Get(nameof(MainLoadErrorDecodeHelp));
     public static string MainLoadErrorDecodeMessage => Get(nameof(MainLoadErrorDecodeMessage));
     public static string MainLoadErrorStoreExtensionTitle => Get(nameof(MainLoadErrorStoreExtensionTitle));
@@ -2892,6 +2895,7 @@ public static class Strings
     public static string MainToastFileNotFound => Get(nameof(MainToastFileNotFound));
     public static string MainToastAccessDenied => Get(nameof(MainToastAccessDenied));
     public static string MainToastImageTooLarge => Get(nameof(MainToastImageTooLarge));
+    public static string MainToastDecoderRefused => Get(nameof(MainToastDecoderRefused));
     public static string MainToastCouldNotDecode => Get(nameof(MainToastCouldNotDecode));
     public static string MainToastGhostscriptNeeded => Get(nameof(MainToastGhostscriptNeeded));
     public static string MainToastStoreExtensionNeeded => Get(nameof(MainToastStoreExtensionNeeded));
