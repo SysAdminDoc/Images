@@ -9762,7 +9762,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             }
             else
             {
-                _recoveryCenter.RecordWriteback(
+                var record = _recoveryCenter.RecordWriteback(
                     path,
                     Strings.MainGpsWriteback,
                     removed == 1
@@ -9771,7 +9771,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     backupPath);
                 _preload.Reset();
                 LoadCurrent();
-                Toast(Strings.Format(nameof(Strings.MainToastGpsRemovedFormat), removed, Plural(removed)));
+                var message = Strings.Format(nameof(Strings.MainToastGpsRemovedFormat), removed, Plural(removed));
+                // V140-136: the copy kept before the write puts the coordinates back byte for byte.
+                if (record.IsRestorable)
+                    ToastWithUndo(message, () => _ = PutLocationBackAsync(path, record.Id));
+                else
+                    Toast(message);
             }
         }
         catch (InPlaceEditRefusedException ex)
@@ -9786,6 +9791,27 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             EndOperationStatus();
         }
+    }
+
+    /// <summary>Puts back the copy kept before Strip location, off the window's thread, and reloads.</summary>
+    private async Task PutLocationBackAsync(string path, string recordId)
+    {
+        var restored = await Task.Run(() => _recoveryCenter.Restore(recordId));
+        if (_isDisposed)
+            return;
+
+        if (restored.Status != RecoveryRestoreStatus.Restored)
+        {
+            _log.LogWarning("Could not put the location of {File} back: {Message}", path, restored.Message);
+            Toast(Strings.Format(nameof(Strings.MainToastGpsPutBackFailedFormat), restored.Message));
+            return;
+        }
+
+        _preload.Reset();
+        ShellChangeNotificationService.NotifyFileUpdated(path);
+        if (string.Equals(CurrentPath, path, StringComparison.OrdinalIgnoreCase))
+            LoadCurrent();
+        Toast(Strings.MainToastGpsPutBack);
     }
 
     private async Task StripMetadataAsync(MetadataStripCategory categories)

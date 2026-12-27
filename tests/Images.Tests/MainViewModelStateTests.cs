@@ -1228,6 +1228,32 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
+    public void StripLocation_UndoOnTheToast_PutsTheCoordinatesBackByteForByte_AndTheRowReturns()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var photo = WriteGpsJpeg(temp.Path, "venice.jpg");
+            var original = File.ReadAllBytes(photo);
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+            viewModel.OpenFile(photo);
+            PumpUntil(() => viewModel.PhotoMetadataRows.Any(row => row.HasLocation), timeoutSeconds: 10);
+
+            viewModel.StripLocationCommand.Execute(viewModel.PhotoMetadataRows.Single(row => row.HasLocation));
+            PumpUntil(() => !viewModel.IsOperationBusy, timeoutSeconds: 30);
+            PumpUntil(() => !viewModel.IsMetadataLoading && !viewModel.PhotoMetadataRows.Any(fact => fact.HasLocation), timeoutSeconds: 30);
+            Assert.NotEqual(original, File.ReadAllBytes(photo));
+            Assert.True(viewModel.HasToastUndo);
+
+            viewModel.ToastUndoCommand.Execute(null);
+            PumpUntil(() => viewModel.ToastMessage == Images.Localization.Strings.MainToastGpsPutBack, timeoutSeconds: 15);
+
+            Assert.Equal(original, File.ReadAllBytes(photo));
+            PumpUntil(() => !viewModel.IsMetadataLoading && viewModel.PhotoMetadataRows.Any(fact => fact.HasLocation), timeoutSeconds: 30);
+        });
+    }
+
+    [Fact]
     public void DeleteCommand_EvenWithTheOldConfirmSettingOn_SendsAtOnceAndAdvances()
     {
         RunOnSta(() =>

@@ -8236,6 +8236,12 @@ Details written to:
   <data name="MainToastGpsRemovedFormat" xml:space="preserve">
     <value>GPS location removed ({0} field{1})</value>
   </data>
+  <data name="MainToastGpsPutBack" xml:space="preserve">
+    <value>GPS location put back</value>
+  </data>
+  <data name="MainToastGpsPutBackFailedFormat" xml:space="preserve">
+    <value>Could not put the GPS location back: {0}</value>
+  </data>
   <data name="MainToastSavedAsNameTakenFormat" xml:space="preserve">
     <value>Saved as {0} (name taken)</value>
   </data>
