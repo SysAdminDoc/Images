@@ -596,6 +596,56 @@ public sealed class JpegTranTransformServiceTests
         Assert.Equal((75, 61), ReadImageSize(path));
     }
 
+    // Greek and Japanese fit no single Windows ANSI code page, and jpegtran reads its arguments through one.
+    private const string NonAnsiFolderName = "Φωτογραφίες 写真";
+
+    [Fact]
+    public void RotateAndCrop_WorkInAFolderNamedOutsideTheAnsiCodePage()
+    {
+        var runtime = JpegTranRuntime.Inspect();
+        Assert.SkipUnless(runtime.Available, "jpegtran isn't staged in this checkout; run scripts\\Prepare-JpegTranBundle.ps1.");
+        using var temp = TestDirectory.Create();
+        var folder = Directory.CreateDirectory(Path.Combine(temp.Path, NonAnsiFolderName)).FullName;
+        var path = WritePhoto(Path.Combine(folder, "παραλία.jpg"), "4:2:0", 96, 64);
+
+        var rotated = JpegTranTransformService.TryApplyExactRotation(path, LosslessJpegRotation.Rotate90, 96, 64, runtime);
+        Assert.True(rotated.Applied, rotated.Message);
+        Assert.Equal((64, 96), ReadImageSize(path));
+
+        var cropped = JpegTranTransformService.TryApplyExactCrop(path, new PixelSelection(16, 16, 32, 48), 64, 96, runtime);
+        Assert.True(cropped.Applied, cropped.Message);
+        Assert.Equal((32, 48), ReadImageSize(path));
+        Assert.Equal("παραλία.jpg", Path.GetFileName(Assert.Single(Directory.EnumerateFileSystemEntries(folder))));
+    }
+
+    [Fact]
+    public void JpegTran_IsHandedACopyWithAPlainPath()
+    {
+        using var temp = TestDirectory.Create();
+        var folder = Directory.CreateDirectory(Path.Combine(temp.Path, NonAnsiFolderName)).FullName;
+        var source = WriteJpeg(folder, "πηγή.jpg", 32, 32, MagickColors.Red);
+        var seen = new List<IReadOnlyList<string>>();
+
+        JpegTranProcessResult Run(string executable, IReadOnlyList<string> args, int timeout)
+        {
+            seen.Add(args.ToList());
+            Assert.Equal(File.ReadAllBytes(source), File.ReadAllBytes(args[^1]));
+            WriteJpeg(PathFromOutfile(args), (uint)(args.Contains("-crop") ? 16 : 32), (uint)(args.Contains("-crop") ? 16 : 32), MagickColors.Blue);
+            return new JpegTranProcessResult(0, "", "");
+        }
+
+        Assert.True(JpegTranTransformService.TryApplyExactRotation(source, LosslessJpegRotation.Rotate90, 32, 32, RuntimeFor(temp), Run).Applied);
+        Assert.True(JpegTranTransformService.TryApplyExactCrop(source, new PixelSelection(0, 0, 16, 16), 32, 32, RuntimeFor(temp), Run).Applied);
+
+        Assert.Equal(2, seen.Count);
+        Assert.All(seen.SelectMany(args => args), argument =>
+        {
+            Assert.DoesNotContain(NonAnsiFolderName, argument, StringComparison.Ordinal);
+            Assert.DoesNotContain("πηγή", argument, StringComparison.Ordinal);
+        });
+        Assert.Equal((16, 16), ReadImageSize(source));
+    }
+
     [Fact]
     public void ReadMcuSize_FallsBackForADamagedFile()
     {

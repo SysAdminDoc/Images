@@ -84,7 +84,8 @@ internal static class JpegTranTransformService
 
         try
         {
-            var arguments = BuildCropArguments(crop, outputPath, normalizedSourcePath);
+            using var work = WorkCopy.Of(normalizedSourcePath);
+            var arguments = BuildCropArguments(crop, work.Output, work.Input);
             var runner = processRunner ?? RunProcess;
             var result = runner(runtime.ExecutablePath, arguments, TransformTimeoutMilliseconds);
             if (result.TimedOut)
@@ -93,7 +94,7 @@ internal static class JpegTranTransformService
             if (result.OutputLimitExceeded)
                 return JpegTranWriteResult.Failed("JPEG crop failed: jpegtran output exceeded the 4 MiB safety limit.");
 
-            if (!WroteFile(result, outputPath))
+            if (!WroteFile(result, work.Output))
             {
                 var details = FirstNonEmptyLine(result.StandardError, result.StandardOutput);
                 return JpegTranWriteResult.Failed(
@@ -104,10 +105,11 @@ internal static class JpegTranTransformService
 
             var regions = RegionMap.Start(imageWidth, imageHeight);
             regions.Crop(crop.X, crop.Y, crop.Width, crop.Height);
-            if (!FinishJpegOutput(outputPath, crop.Width, crop.Height, turnedUpright: false, regions, out var validationError))
+            if (!FinishJpegOutput(work.Output, crop.Width, crop.Height, turnedUpright: false, regions, out var validationError))
                 return JpegTranWriteResult.Failed($"JPEG crop failed: {validationError}");
 
             cancellationToken.ThrowIfCancellationRequested();
+            File.Copy(work.Output, outputPath);
             ReplaceAtomically(outputPath, normalizedSourcePath, backupPath);
             return JpegTranWriteResult.AppliedResult(
                 plan.RequiresTrimConfirmation
@@ -182,10 +184,11 @@ internal static class JpegTranTransformService
 
         try
         {
+            using var work = WorkCopy.Of(normalizedSourcePath);
             var arguments = BuildRotateArguments(
                 rotation,
-                outputPath,
-                normalizedSourcePath,
+                work.Output,
+                work.Input,
                 trimIncompleteEdgeBlocks: plan.RequiresTrimConfirmation);
             var runner = processRunner ?? RunProcess;
             var result = runner(runtime.ExecutablePath, arguments, TransformTimeoutMilliseconds);
@@ -195,7 +198,7 @@ internal static class JpegTranTransformService
             if (result.OutputLimitExceeded)
                 return JpegTranWriteResult.Failed("JPEG rotation failed: jpegtran output exceeded the 4 MiB safety limit.");
 
-            if (!WroteFile(result, outputPath))
+            if (!WroteFile(result, work.Output))
             {
                 var details = FirstNonEmptyLine(result.StandardError, result.StandardOutput);
                 return JpegTranWriteResult.Failed(
@@ -208,10 +211,11 @@ internal static class JpegTranTransformService
             var regions = RegionMap.Start(imageWidth, imageHeight);
             regions.Crop(preservedSourceBounds.X, preservedSourceBounds.Y, preservedSourceBounds.Width, preservedSourceBounds.Height);
             regions.Rotate((int)rotation, expectedSize.Width, expectedSize.Height);
-            if (!FinishJpegOutput(outputPath, expectedSize.Width, expectedSize.Height, turnedUpright: true, regions, out var validationError))
+            if (!FinishJpegOutput(work.Output, expectedSize.Width, expectedSize.Height, turnedUpright: true, regions, out var validationError))
                 return JpegTranWriteResult.Failed($"JPEG rotation failed: {validationError}");
 
             cancellationToken.ThrowIfCancellationRequested();
+            File.Copy(work.Output, outputPath);
             ReplaceAtomically(outputPath, normalizedSourcePath, backupPath);
             return JpegTranWriteResult.AppliedResult(
                 plan.RequiresTrimConfirmation
@@ -417,6 +421,56 @@ internal static class JpegTranTransformService
         catch
         {
             // Best-effort cleanup; rollback/temp files are intentionally hidden and unique.
+        }
+    }
+
+    /// <summary>
+    /// jpegtran reads its arguments through the ANSI code page, so it can't open a photo in a folder
+    /// named in, say, Greek or Japanese. It works on a copy with a plain name in a temporary folder,
+    /// and only the finished file is copied back beside the photo, where File.Replace needs it.
+    /// </summary>
+    private sealed class WorkCopy : IDisposable
+    {
+        private readonly string _folder;
+
+        private WorkCopy(string folder)
+        {
+            _folder = folder;
+            Input = Path.Combine(folder, "input.jpg");
+            Output = Path.Combine(folder, "output.jpg");
+        }
+
+        public string Input { get; }
+
+        public string Output { get; }
+
+        public static WorkCopy Of(string sourcePath)
+        {
+            var work = new WorkCopy(Path.Combine(Path.GetTempPath(), "Images", "jpegtran-" + Guid.NewGuid().ToString("N")));
+            try
+            {
+                Directory.CreateDirectory(work._folder);
+                File.Copy(sourcePath, work.Input);
+                return work;
+            }
+            catch
+            {
+                work.Dispose();
+                throw;
+            }
+        }
+
+        public void Dispose()
+        {
+            try
+            {
+                if (Directory.Exists(_folder))
+                    Directory.Delete(_folder, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Best-effort cleanup of a folder under %TEMP%.
+            }
         }
     }
 }
