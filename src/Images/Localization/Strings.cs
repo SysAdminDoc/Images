@@ -64,6 +64,8 @@ public static class Strings
     public static string EditOperationDisabledState => Get(nameof(EditOperationDisabledState));
     public static string EditOperationEnabledState => Get(nameof(EditOperationEnabledState));
     public static string EditOperationsHeading => Get(nameof(EditOperationsHeading));
+    public static string EditStackTooManyStrokesFormat => Get(nameof(EditStackTooManyStrokesFormat));
+    public static string EditStackResizeTooLargeFormat => Get(nameof(EditStackResizeTooLargeFormat));
     public static string EditOpenImageBeforeChanging => Get(nameof(EditOpenImageBeforeChanging));
     public static string EditOpenImageBeforeUsing => Get(nameof(EditOpenImageBeforeUsing));
     public static string EditSelectOperationFirst => Get(nameof(EditSelectOperationFirst));

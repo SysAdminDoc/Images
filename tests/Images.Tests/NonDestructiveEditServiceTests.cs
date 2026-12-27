@@ -86,6 +86,31 @@ public sealed class NonDestructiveEditServiceTests
         }
     }
 
+    [Theory]
+    [InlineData("100000", "100000", "false")]
+    [InlineData("9000", "8000", "true")]
+    public void ApplyOperations_RefusesAResizeLargerThanTheLimit(string width, string height, string ignoreAspectRatio)
+    {
+        using var image = new MagickImage(MagickColors.Red, 40, 30);
+        var resize = new EditOperation("r", "resize", DateTimeOffset.UtcNow, true,
+            new Dictionary<string, string> { ["width"] = width, ["height"] = height, ["ignoreAspectRatio"] = ignoreAspectRatio });
+
+        Assert.Throws<EditStackLimitException>(() => NonDestructiveEditService.ApplyOperations(image, [resize]));
+        Assert.Equal((40u, 30u), (image.Width, image.Height));
+    }
+
+    [Fact]
+    public void ApplyOperations_AllowsAResizeWithinTheLimit()
+    {
+        using var image = new MagickImage(MagickColors.Red, 40, 30);
+        var resize = new EditOperation("r", "resize", DateTimeOffset.UtcNow, true,
+            new Dictionary<string, string> { ["width"] = "80", ["height"] = "60" });
+
+        NonDestructiveEditService.ApplyOperations(image, [resize]);
+
+        Assert.Equal((80u, 60u), (image.Width, image.Height));
+    }
+
     [Fact]
     public void Export_AppliesEnabledOperationsAndWritesProvenanceSidecar()
     {

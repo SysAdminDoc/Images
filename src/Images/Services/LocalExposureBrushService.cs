@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -20,6 +21,10 @@ public static class LocalExposureBrushService
     public const double MaxRadius = 320;
     public const double MinStrength = -1;
     public const double MaxStrength = 1;
+
+    /// <summary>More strokes than anyone paints. A saved edit with more is refused, not replayed.</summary>
+    public const int MaxStrokes = 10_000;
+
     private const string StrokesKey = "strokes";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.General)
@@ -70,7 +75,16 @@ public static class LocalExposureBrushService
 
         try
         {
-            return JsonSerializer.Deserialize<List<LocalExposureBrushStroke>>(raw, JsonOptions)
+            var strokes = JsonSerializer.Deserialize<List<LocalExposureBrushStroke>>(raw, JsonOptions);
+            if (strokes is { Count: > MaxStrokes })
+            {
+                throw new EditStackLimitException(Strings.Format(
+                    nameof(Strings.EditStackTooManyStrokesFormat),
+                    strokes.Count.ToString("N0", CultureInfo.CurrentCulture),
+                    MaxStrokes.ToString("N0", CultureInfo.CurrentCulture)));
+            }
+
+            return strokes
                 ?.Where(stroke => stroke.Radius > 0 && Math.Abs(stroke.Strength) > 0.0001)
                 .Select(stroke => new LocalExposureBrushStroke(
                     Math.Max(0, stroke.X),

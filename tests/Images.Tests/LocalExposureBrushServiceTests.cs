@@ -41,6 +41,18 @@ public sealed class LocalExposureBrushServiceTests
     }
 
     [Fact]
+    public void FromParameters_RefusesMoreStrokesThanTheLimit()
+    {
+        IReadOnlyDictionary<string, string> Strokes(int count)
+            => LocalExposureBrushService.ToEditParameters(
+                Enumerable.Range(0, count).Select(index => new LocalExposureBrushStroke(index % 100, index / 100, 8, 0.2)));
+
+        Assert.Equal(LocalExposureBrushService.MaxStrokes, LocalExposureBrushService.FromParameters(Strokes(LocalExposureBrushService.MaxStrokes)).Count);
+        var refused = Assert.Throws<EditStackLimitException>(() => LocalExposureBrushService.FromParameters(Strokes(LocalExposureBrushService.MaxStrokes + 1)));
+        Assert.Contains((LocalExposureBrushService.MaxStrokes + 1).ToString("N0", System.Globalization.CultureInfo.CurrentCulture), refused.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Apply_DodgeAndBurnChangeOnlyPaintedPixels()
     {
         using var dodge = new MagickImage(MagickColors.Gray, 9, 9);

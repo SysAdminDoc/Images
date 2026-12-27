@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Xml.Linq;
 using ImageMagick;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -50,9 +51,18 @@ public sealed record EditExportResult(
     string Message,
     C2paExportHandoff? C2paHandoff = null);
 
+/// <summary>
+/// An edit stack asks for more than any real edit does. A sidecar is untrusted input, and replaying
+/// such a stack could take very long or run out of memory, so none of it is applied.
+/// </summary>
+public sealed class EditStackLimitException(string message) : InvalidOperationException(message);
+
 public sealed class NonDestructiveEditService
 {
     public const string MasterCopyId = "master";
+
+    /// <summary>The largest picture a resize step may make, unless the picture is already larger.</summary>
+    public const long MaxResizePixels = 64_000_000;
 
     // Version 1 measured edits on the picture as stored, version 2 on the picture turned upright.
     private const int CurrentSchemaVersion = 2;
@@ -503,10 +513,12 @@ public sealed class NonDestructiveEditService
 
         if (width > 0 || height > 0)
         {
-            image.Resize(new MagickGeometry(width == 0 ? image.Width : width, height == 0 ? image.Height : height)
+            var geometry = new MagickGeometry(width == 0 ? image.Width : width, height == 0 ? image.Height : height)
             {
                 IgnoreAspectRatio = ParseBool(parameters, "ignoreAspectRatio", false)
-            }, filter);
+            };
+            CheckResizeTarget(image, geometry);
+            image.Resize(geometry, filter);
             return;
         }
 
@@ -518,6 +530,28 @@ public sealed class NonDestructiveEditService
                 // "Max dimensions" is a bound, never an upscale target.
                 Greater = true
             }, filter);
+        }
+    }
+
+    // A bounded resize only shrinks, so only an exact size is checked. It keeps the aspect ratio
+    // unless told not to, so the size it makes can be smaller than the one it was given.
+    private static void CheckResizeTarget(MagickImage image, MagickGeometry geometry)
+    {
+        double width = geometry.Width;
+        double height = geometry.Height;
+        if (!geometry.IgnoreAspectRatio)
+        {
+            var scale = Math.Min(width / image.Width, height / image.Height);
+            width = image.Width * scale;
+            height = image.Height * scale;
+        }
+
+        if (width * height > MaxResizePixels && width * height > (double)image.Width * image.Height)
+        {
+            throw new EditStackLimitException(Strings.Format(
+                nameof(Strings.EditStackResizeTooLargeFormat),
+                Math.Round(width).ToString("N0", CultureInfo.CurrentCulture),
+                Math.Round(height).ToString("N0", CultureInfo.CurrentCulture)));
         }
     }
 

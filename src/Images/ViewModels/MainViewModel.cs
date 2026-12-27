@@ -6076,9 +6076,18 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 var editOperations = diskState.EditOperations;
                 if (tilePyramid is null && editOperations.Count > 0 && image is BitmapSource bitmap)
                 {
-                    image = ImageExportService.RenderPreview(bitmap, editOperations);
-                    animation = null;
-                    decoderUsed = $"{decoderUsed} + {editOperations.Count} edit preview";
+                    try
+                    {
+                        image = ImageExportService.RenderPreview(bitmap, editOperations);
+                        animation = null;
+                        decoderUsed = $"{decoderUsed} + {editOperations.Count} edit preview";
+                    }
+                    catch (EditStackLimitException refused)
+                    {
+                        // The saved edits ask for more than any real edit does: show the picture as it is.
+                        _log.LogWarning("Edits for {Path} were not applied: {Reason}", path, refused.Message);
+                        Toast(refused.Message);
+                    }
                 }
 
                 // Order matters: CurrentImage first so ZoomPanImage.OnSourceChanged runs and clears

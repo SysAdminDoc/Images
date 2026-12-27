@@ -426,6 +426,12 @@ Details written to:
   <data name="EditOperationsHeading" xml:space="preserve">
     <value>Operations</value>
   </data>
+  <data name="EditStackTooManyStrokesFormat" xml:space="preserve">
+    <value>The saved edits hold {0} brush strokes, more than the limit of {1}, so they were not applied.</value>
+  </data>
+  <data name="EditStackResizeTooLargeFormat" xml:space="preserve">
+    <value>The saved edits ask for a resize to {0} x {1} pixels, larger than the 64-megapixel limit, so they were not applied.</value>
+  </data>
   <data name="EditOperationsHeadingFormat" xml:space="preserve">
     <value>{0} operations</value>
   </data>

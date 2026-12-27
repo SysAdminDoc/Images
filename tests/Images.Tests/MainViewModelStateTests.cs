@@ -2136,6 +2136,31 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
+    public void OpenFile_WhenTheSavedEditsAskTooMuch_ShowsThePictureUneditedAndSaysWhy()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var image = WritePng(temp.Path, "photo.png");
+            var editStack = new NonDestructiveEditService();
+            Assert.True(editStack.AppendOperation(
+                image,
+                "resize",
+                new Dictionary<string, string> { ["width"] = "100000", ["height"] = "100000", ["ignoreAspectRatio"] = "true" },
+                "Crafted resize").Success);
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+
+            viewModel.OpenFile(image);
+
+            Assert.Equal(image, viewModel.CurrentPath);
+            Assert.NotNull(viewModel.CurrentImage);
+            Assert.DoesNotContain("edit preview", viewModel.DecoderUsed);
+            Assert.Equal(ReadImageSize(image), (viewModel.PixelWidth, viewModel.PixelHeight));
+            Assert.Contains(100000.ToString("N0", System.Globalization.CultureInfo.CurrentCulture), viewModel.ToastMessage, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
     public void CropMode_BakesExistingCropPreviewIntoSourceAndClearsEditStack()
     {
         RunOnSta(() =>
