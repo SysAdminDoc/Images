@@ -257,10 +257,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         PrevCommand = new AsyncRelayCommand(PrevAsync, () => CanNavigateImages);
         FirstCommand = new AsyncRelayCommand(FirstAsync, () => CanNavigateImages);
         LastCommand = new AsyncRelayCommand(LastAsync, () => CanNavigateImages);
-        NextPageCommand = new AsyncRelayCommand(NextPageAsync, () => (HasNextPage || CanRollToNextArchive) && !IsOperationBusy);
-        PrevPageCommand = new AsyncRelayCommand(PrevPageAsync, () => (HasPreviousPage || CanRollToPreviousArchive) && !IsOperationBusy);
-        FirstPageCommand = new AsyncRelayCommand(FirstPageAsync, () => HasPreviousPage && !IsOperationBusy);
-        LastPageCommand = new AsyncRelayCommand(LastPageAsync, () => HasNextPage && !IsOperationBusy);
+        NextPageCommand = new AsyncRelayCommand(NextPageAsync, () => (HasNextPage || CanRollToNextArchive) && IsFreeToNavigate);
+        PrevPageCommand = new AsyncRelayCommand(PrevPageAsync, () => (HasPreviousPage || CanRollToPreviousArchive) && IsFreeToNavigate);
+        FirstPageCommand = new AsyncRelayCommand(FirstPageAsync, () => HasPreviousPage && IsFreeToNavigate);
+        LastPageCommand = new AsyncRelayCommand(LastPageAsync, () => HasNextPage && IsFreeToNavigate);
         LeftBookPageTurnCommand = new AsyncRelayCommand(TurnLeftBookPageAsync, () => CanTurnLeftBookPage);
         RightBookPageTurnCommand = new AsyncRelayCommand(TurnRightBookPageAsync, () => CanTurnRightBookPage);
         DeleteCommand = new RelayCommand(DeleteCurrent, () => CanUseImageCommands);
@@ -909,9 +909,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool ShowArchiveContinuousReader => ArchiveContinuousModeEnabled && IsArchiveBook && HasDisplayImage && !ShowCompareMode;
     public bool ShowArchivePagedControls => IsArchiveBook && !ArchiveContinuousModeEnabled;
     public bool ShowPrimaryImageCanvas => !ShowCompareMode && !ShowArchiveContinuousReader;
-    public bool CanTurnLeftBookPage => IsArchiveBook && !IsOperationBusy &&
+    public bool CanTurnLeftBookPage => IsArchiveBook && IsFreeToNavigate &&
         (ArchiveRightToLeft ? HasNextPage || CanRollToNextArchive : HasPreviousPage || CanRollToPreviousArchive);
-    public bool CanTurnRightBookPage => IsArchiveBook && !IsOperationBusy &&
+    public bool CanTurnRightBookPage => IsArchiveBook && IsFreeToNavigate &&
         (ArchiveRightToLeft ? HasPreviousPage || CanRollToPreviousArchive : HasNextPage || CanRollToNextArchive);
 
     // V110-12: past either end of a comic book, Next and Previous open the neighbouring
@@ -1075,7 +1075,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     // V140-263: a picture that is still decoding gives way to next and previous. Any other
     // operation that holds the busy state, such as a write, still blocks them.
-    private bool CanNavigateImages => HasImage && (!IsOperationBusy || _replaceableLoad is not null);
+    private bool CanNavigateImages => HasImage && IsFreeToNavigate;
+
+    // V140-263, V140-305: nothing is busy, or only a decode that a picture or page turn replaces.
+    private bool IsFreeToNavigate => !IsOperationBusy || _replaceableLoad is not null;
     private bool CanStripMetadata => CanUseImageCommands && InPlaceEditBlockedText is null;
     private bool CanUseDisplayImageCommands => CurrentImage is not null && !IsTilePyramidActive && !IsOperationBusy;
     public bool CanUsePhotoCullingOverlays => CanUseDisplayImageCommands && !IsCompareMode && !IsAnimated;
@@ -5171,7 +5174,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     break;
                 load = new CancellationTokenSource();
                 _replaceableLoad = load;
-                OperationStatusDetail = BuildDecodeOperationDetail(_nav.CurrentPath ?? "");
             }
         }
         finally
@@ -5735,15 +5737,25 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ResetPageState();
         if (replacing is not null)
         {
-            OperationStatusTitle = title;
-            Raise(nameof(PositionText));
-            replacing.Cancel();
+            ReplaceRunningLoad(replacing, title, BuildDecodeOperationDetail(_nav.CurrentPath ?? ""));
             return Task.CompletedTask;
         }
 
         // Not awaited: the command has to be free for the next press while this picture decodes.
         _ = LoadCurrentWithOperationStatusAsync(title, BuildDecodeOperationDetail(_nav.CurrentPath ?? ""));
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// V140-263: a press during a decode takes over its load. The status names where the press
+    /// landed, and the load starts again there.
+    /// </summary>
+    private void ReplaceRunningLoad(CancellationTokenSource replacing, string title, string detail)
+    {
+        OperationStatusTitle = title;
+        OperationStatusDetail = detail;
+        Raise(nameof(PositionText));
+        replacing.Cancel();
     }
 
     private int PageStep => ArchiveSpreadModeEnabled && IsArchiveBook ? Math.Max(1, PageSpan) : 1;
@@ -5764,25 +5776,33 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             await GoToPageAsync(PageIndex - PageStep, Strings.MainOpLoadingPrevPage);
     }
 
-    private async Task RollToAdjacentArchiveAsync(int direction)
+    private Task RollToAdjacentArchiveAsync(int direction)
     {
-        if (IsOperationBusy)
-            return;
+        // V140-305: a page turn while a page decodes replaces that load, as next and previous do.
+        var replacing = _replaceableLoad;
+        if (IsOperationBusy && replacing is null)
+            return Task.CompletedTask;
 
         var index = FindAdjacentArchiveIndex(direction);
         if (index < 0)
-            return;
+            return Task.CompletedTask;
 
         FlushPendingRename();
         if (!_nav.MoveToIndex(index))
-            return;
+            return Task.CompletedTask;
 
         ResetPageState();
         // The loader clamps the page to the book, so going back lands on its last page
         // without a second decode. Half of int.MaxValue keeps PageIndex + PageSpan from overflowing.
         if (direction < 0)
             PageIndex = int.MaxValue / 2;
-        await LoadCurrentWithOperationStatusAsync(Strings.MainOpOpeningArchive, BuildDecodeOperationDetail(_nav.CurrentPath ?? ""));
+        var detail = BuildDecodeOperationDetail(_nav.CurrentPath ?? "");
+        if (replacing is not null)
+            ReplaceRunningLoad(replacing, Strings.MainOpOpeningArchive, detail);
+        else
+            // Not awaited, so the command is free for the next press while the book opens.
+            _ = LoadCurrentWithOperationStatusAsync(Strings.MainOpOpeningArchive, detail);
+        return Task.CompletedTask;
     }
 
     private async Task FirstPageAsync()
@@ -5811,24 +5831,35 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             await NextPageAsync();
     }
 
-    private async Task GoToPageAsync(int targetPageIndex, string title)
+    private Task GoToPageAsync(int targetPageIndex, string title)
     {
-        if (IsOperationBusy || !HasMultiplePages)
-            return;
+        // V140-305: a page turn while a page decodes replaces that load, as next and previous do;
+        // anything else holding the busy state, such as a write, still blocks it.
+        var replacing = _replaceableLoad;
+        if ((IsOperationBusy && replacing is null) || !HasMultiplePages)
+            return Task.CompletedTask;
 
         targetPageIndex = Math.Clamp(targetPageIndex, 0, PageCount - 1);
         if (targetPageIndex == PageIndex)
-            return;
+            return Task.CompletedTask;
 
         if (ArchiveContinuousModeEnabled && IsArchiveBook)
         {
-            UpdateContinuousArchivePosition(targetPageIndex);
-            return;
+            // Continuous reading moves without a decode of its own, so it waits for the running one.
+            if (!IsOperationBusy)
+                UpdateContinuousArchivePosition(targetPageIndex);
+            return Task.CompletedTask;
         }
 
         FlushPendingRename();
         PageIndex = targetPageIndex;
-        await LoadCurrentWithOperationStatusAsync(title, Strings.Format(nameof(Strings.MainOpDetailPageFormat), PageLabel, PageIndex + 1, PageCount));
+        var detail = Strings.Format(nameof(Strings.MainOpDetailPageFormat), PageLabel, PageIndex + 1, PageCount);
+        if (replacing is not null)
+            ReplaceRunningLoad(replacing, title, detail);
+        else
+            // Not awaited, so the command is free for the next press while this page decodes.
+            _ = LoadCurrentWithOperationStatusAsync(title, detail);
+        return Task.CompletedTask;
     }
 
     private bool LoadCurrent(bool startCropMode = true)
@@ -5902,6 +5933,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 await decodeStarting(path!, superseded).WaitAsync(superseded);
             var result = await UntilSuperseded(DecodeDevelopedRawAsync(path!, diskState.EditOperations), superseded)
                 ?? await UntilSuperseded(DecodeCurrentPathAsync(path!), superseded);
+            // A page turn keeps the path, so a page that finished just as the turn came is dropped here.
+            superseded.ThrowIfCancellationRequested();
             if (!string.Equals(_nav.CurrentPath, path, StringComparison.OrdinalIgnoreCase))
             {
                 IsImageLoading = false;
@@ -5918,7 +5951,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             var diskState = await diskStateTask;
-            if (!string.Equals(_nav.CurrentPath, path, StringComparison.OrdinalIgnoreCase))
+            if (superseded.IsCancellationRequested ||
+                !string.Equals(_nav.CurrentPath, path, StringComparison.OrdinalIgnoreCase))
             {
                 IsImageLoading = false;
                 return false;

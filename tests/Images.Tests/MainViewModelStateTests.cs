@@ -2108,6 +2108,78 @@ public sealed class MainViewModelStateTests
         });
     }
 
+    // V140-305: page turns were dropped while a page decoded. Each turn now moves on and cancels
+    // the decode it replaces, as next and previous do since V140-263.
+    [Fact]
+    public void NextPageTwiceDuringASlowPageDecode_LandsTwoPagesLater_AndCancelsTheReplacedDecode()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var book = WriteCbz(temp.Path, "book.cbz", "page1.png", "page2.png", "page3.png", "page4.png");
+            using var viewModel = new MainViewModel(CreateSettings(temp));
+            viewModel.OpenFile(book);
+            Assert.Equal("Page 1 / 4", viewModel.PagePositionText);
+
+            // Page 2's decode never finishes by itself; the decodes after it run as usual.
+            var slow = new TaskCompletionSource();
+            var slowStarted = false;
+            var slowDecode = CancellationToken.None;
+            viewModel.DecodeStartingForTests = (_, superseded) =>
+            {
+                if (slowStarted)
+                    return Task.CompletedTask;
+                slowStarted = true;
+                slowDecode = superseded;
+                return slow.Task;
+            };
+
+            viewModel.NextPageCommand.Execute(null);
+            PumpUntil(() => slowStarted, timeoutSeconds: 15);
+            Assert.True(viewModel.IsOperationBusy);
+            Assert.True(viewModel.NextPageCommand.CanExecute(null));
+            Assert.True(viewModel.RightBookPageTurnCommand.CanExecute(null));
+
+            viewModel.NextPageCommand.Execute(null);
+            viewModel.NextPageCommand.Execute(null);
+            PumpUntil(() => !viewModel.IsOperationBusy && viewModel.PageIndex == 3, timeoutSeconds: 15);
+
+            Assert.True(slowDecode.IsCancellationRequested);
+            Assert.Equal("Page 4 / 4", viewModel.PagePositionText);
+            Assert.NotNull(viewModel.CurrentImage);
+            slow.SetResult();
+        });
+    }
+
+    [Fact]
+    public void ARunningWriteOrBatch_StillBlocksPageTurns()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var book = WriteCbz(temp.Path, "book.cbz", "page1.png", "page2.png", "page3.png");
+            using var viewModel = new MainViewModel(CreateSettings(temp));
+            viewModel.OpenFile(book);
+            Assert.Equal("Page 1 / 3", viewModel.PagePositionText);
+
+            viewModel.BeginOperationForTests();
+            try
+            {
+                Assert.False(viewModel.NextPageCommand.CanExecute(null));
+                Assert.False(viewModel.LastPageCommand.CanExecute(null));
+                Assert.False(viewModel.RightBookPageTurnCommand.CanExecute(null));
+                viewModel.NextPageCommand.Execute(null);
+                viewModel.LastPageCommand.Execute(null);
+
+                Assert.Equal("Page 1 / 3", viewModel.PagePositionText);
+            }
+            finally
+            {
+                viewModel.EndOperationForTests();
+            }
+        });
+    }
+
     [Fact]
     public void CropMode_StartsAutomaticallyAfterBusyWrappedNavigation()
     {
@@ -2610,7 +2682,7 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
-    public void MultiPageNavigation_ShowsOperationStatusAndDisablesPageTurns()
+    public void MultiPageNavigation_ShowsOperationStatus_AndKeepsTheTurnBackLive()
     {
         RunOnSta(() =>
         {
@@ -2629,8 +2701,9 @@ public sealed class MainViewModelStateTests
             Assert.True(viewModel.ShowOperationStatus);
             Assert.Equal("Loading next page", viewModel.OperationStatusTitle);
             Assert.Equal("Page 2 of 2.", viewModel.OperationStatusDetail);
+            // There is no page after 2 of 2; the turn back replaces the decode (V140-305).
             Assert.False(viewModel.NextPageCommand.CanExecute(null));
-            Assert.False(viewModel.PrevPageCommand.CanExecute(null));
+            Assert.True(viewModel.PrevPageCommand.CanExecute(null));
 
             PumpUntil(() => !viewModel.IsOperationBusy);
 
