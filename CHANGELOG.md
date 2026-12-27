@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- When another program rewrites a photo or its XMP sidecar, the gallery tile's marks update without reopening the folder. A burst of writes causes one re-read per tile, and nothing is read while marks are off. (V140-313)
 - Following an Explorer window sorted by Date taken now pages photos with no capture date, such as screenshots, where Explorer puts them: first going up, last going down. A new Date sort (newest or oldest first) matches Explorer's Date column, which dates those files by when they were made. (V140-304)
 - Settings now has a search box. Typing shows only the matching settings on every page, and clearing it brings every page back. (V140-287)
 - Face review can now accept and name every face in a group at once, and suggests names of people already in your library as you type. You can rename a person across your reviewed photos in one step, or merge two names into one, with Undo. Two faces in one photo given the same name are flagged. (V140-261)

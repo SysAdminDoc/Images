@@ -120,6 +120,25 @@ public static class SidecarCompanionFiles
     }
 
     /// <summary>
+    /// Whether a sidecar holds this picture's metadata, or would once written: its "name.ext.xmp",
+    /// or the "stem.xmp" when there's no "name.ext.xmp" and the stem sidecar isn't another
+    /// picture's. A gallery tile uses it to tell whether a changed sidecar moved its marks (V140-313).
+    /// </summary>
+    internal static bool IsSidecarOf(string sidecarPath, string imagePath)
+    {
+        if (SamePathIgnoreCase(sidecarPath, imagePath + ".xmp"))
+            return true;
+
+        var folder = Path.GetDirectoryName(imagePath);
+        var stem = Path.GetFileNameWithoutExtension(imagePath);
+        return !string.IsNullOrWhiteSpace(folder) &&
+            !string.IsNullOrWhiteSpace(stem) &&
+            SamePathIgnoreCase(sidecarPath, Path.Combine(folder, stem + ".xmp")) &&
+            !File.Exists(imagePath + ".xmp") &&
+            !BelongsToAnotherImage(imagePath, folder, stem);
+    }
+
+    /// <summary>
     /// The sidecars of a RAW+JPEG pair taken as a whole: each file's "name.ext.xmp", and the
     /// "stem.xmp" when it belongs to either of them rather than to a third picture.
     /// </summary>

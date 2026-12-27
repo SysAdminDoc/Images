@@ -139,23 +139,103 @@ public sealed class FolderPreviewController : IDisposable
 
     /// <summary>
     /// Reads a tile's stars, color label and reject mark from the photo's sidecar on a worker, once
-    /// per tile (V140-268). A mark set in the viewer meanwhile wins over the read.
+    /// per tile (V140-268), and again when the file changes on disk (<see cref="MarksSourceChanged"/>).
+    /// A mark set in the viewer meanwhile wins over the read.
     /// </summary>
     public void EnsureMarks(FolderPreviewItem? item)
     {
-        if (_isDisposed() || item is null || !Holds(item) || !item.TryMarkMarksRequested(out var version)) return;
+        if (_isDisposed() || item is null || !Holds(item) || !item.TryMarkMarksRequested(out var read)) return;
+        QueueMarksRead(item, read, stemSidecar: null);
+    }
 
+    private void QueueMarksRead(FolderPreviewItem item, int read, string? stemSidecar)
+    {
         var token = _previewCts.Token;
         _ = BackgroundTaskTracker.Queue("folder-preview-marks", () =>
         {
             token.ThrowIfCancellationRequested();
+            // V140-250/297: a "photo.xmp" beside photo.cr3 is the RAW's, so photo.jpg's tile keeps its marks.
+            if (stemSidecar is not null && !SidecarCompanionFiles.IsSidecarOf(stemSidecar, item.Path)) return;
             var marks = _readMarks(item.Path);
             _ = _uiDispatcher.InvokeAsync(() =>
             {
                 if (_isDisposed() || token.IsCancellationRequested || !Holds(item)) return;
-                item.ApplyReadMarks(marks, version);
+                item.ApplyReadMarks(marks, read);
             });
         }, token);
+    }
+
+    /// <summary>How long the folder has to stay quiet before changed marks are read again.</summary>
+    internal TimeSpan MarksRereadDelay { get; set; } = TimeSpan.FromMilliseconds(250);
+
+    private readonly HashSet<string> _changedMarkSources = new(StringComparer.OrdinalIgnoreCase);
+    private DispatcherTimer? _marksRereadTimer;
+
+    /// <summary>
+    /// A photo, or an .xmp sidecar beside one, changed on disk (V140-313), as when another program
+    /// rates it. Once the changes stop for a moment, each tile the file belongs to reads its marks
+    /// again, once, if that tile shows marks.
+    /// </summary>
+    public void MarksSourceChanged(string path)
+    {
+        if (_isDisposed() || string.IsNullOrEmpty(path)) return;
+
+        _changedMarkSources.Add(path);
+        if (_marksRereadTimer is null)
+        {
+            _marksRereadTimer = new DispatcherTimer(DispatcherPriority.Background, _uiDispatcher);
+            _marksRereadTimer.Tick += (_, _) => RereadChangedMarks();
+        }
+
+        _marksRereadTimer.Interval = MarksRereadDelay;
+        _marksRereadTimer.Stop();
+        _marksRereadTimer.Start();
+    }
+
+    private void RereadChangedMarks()
+    {
+        _marksRereadTimer?.Stop();
+        var changed = _changedMarkSources.ToArray();
+        _changedMarkSources.Clear();
+        if (_isDisposed()) return;
+
+        // Null when the tile's marks surely moved: its photo or its "photo.jpg.xmp" changed. Otherwise
+        // the "photo.xmp" that the read checks is the tile's own before reading.
+        var tiles = new Dictionary<FolderPreviewItem, string?>();
+        foreach (var path in changed)
+        {
+            if (!path.EndsWith(".xmp", StringComparison.OrdinalIgnoreCase))
+            {
+                if (FindItem(path) is { } photo)
+                    tiles[photo] = null;
+                continue;
+            }
+
+            if (FindItem(path[..^4]) is { } named)
+                tiles[named] = null;
+
+            var stemPrefix = path[..^3];
+            foreach (var item in Items)
+            {
+                if (IsStemOf(item.Path, stemPrefix))
+                    tiles.TryAdd(item, path);
+            }
+        }
+
+        foreach (var (item, stemSidecar) in tiles)
+        {
+            if (item.TryMarkMarksReread(out var read))
+                QueueMarksRead(item, read, stemSidecar);
+        }
+    }
+
+    // "C:\a\photo.cr3" has the stem prefix "C:\a\photo.": the rest is one extension.
+    private static bool IsStemOf(string path, string stemPrefix)
+    {
+        if (path.Length <= stemPrefix.Length || !path.StartsWith(stemPrefix, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        return path.AsSpan(stemPrefix.Length).IndexOfAny('.', '\\', '/') < 0;
     }
 
     /// <summary>Asks for the marks of every tile that has been on screen, as when they are turned back on.</summary>
@@ -450,6 +530,7 @@ public sealed class FolderPreviewController : IDisposable
     public void Dispose()
     {
         _generation++;
+        _marksRereadTimer?.Stop();
         _previewCts.Cancel();
         _ = DisposeSourceLaterAsync(_previewCts);
         _ = DisposeGateLaterAsync(_thumbnailDecodeGate);
@@ -468,7 +549,11 @@ public sealed class FolderPreviewItem : ObservableObject
     private bool _isCurrent;
     private PhotoFlags _marks = PhotoFlags.Empty;
     private bool _marksRequested;
-    private int _marksVersion;
+    // Every read of the sidecar takes the next number. A read lands only when it is newer than the
+    // one shown and was asked for after the viewer last set a mark or marks last went off.
+    private int _marksReads;
+    private int _marksShownRead;
+    private int _marksSetAfterRead;
     private int _stackCount;
     private bool _isStackCover;
     private bool _isStackExpanded;
@@ -627,31 +712,45 @@ public sealed class FolderPreviewItem : ObservableObject
             IsRejected ? Strings.PhotoFlagRejected : ""
         }.Where(part => part.Length > 0));
 
-    internal bool TryMarkMarksRequested(out int version)
+    internal bool TryMarkMarksRequested(out int read)
     {
-        version = _marksVersion;
+        read = 0;
         if (_marksRequested) return false;
         _marksRequested = true;
+        read = ++_marksReads;
         return true;
     }
 
-    /// <summary>A read finished. It's dropped when the viewer set a mark or marks went off meanwhile.</summary>
-    internal void ApplyReadMarks(PhotoFlags marks, int version)
+    /// <summary>The marks changed on disk; a tile that shows marks reads them again (V140-313).</summary>
+    internal bool TryMarkMarksReread(out int read)
     {
-        if (version == _marksVersion && _marksRequested)
-            Marks = marks;
+        read = 0;
+        if (!_marksRequested) return false;
+        read = ++_marksReads;
+        return true;
+    }
+
+    /// <summary>
+    /// A read finished. It's dropped when the viewer set a mark or marks went off meanwhile, and
+    /// when a later read already landed.
+    /// </summary>
+    internal void ApplyReadMarks(PhotoFlags marks, int read)
+    {
+        if (!_marksRequested || read <= _marksSetAfterRead || read < _marksShownRead) return;
+        _marksShownRead = read;
+        Marks = marks;
     }
 
     internal void SetMarks(PhotoFlags marks)
     {
-        _marksVersion++;
+        _marksSetAfterRead = _marksReads;
         _marksRequested = true;
         Marks = marks;
     }
 
     internal void ClearMarks()
     {
-        _marksVersion++;
+        _marksSetAfterRead = _marksReads;
         _marksRequested = false;
         Marks = PhotoFlags.Empty;
     }

@@ -476,6 +476,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         // External file add/remove/rename from Explorer or another app re-enumerates the folder.
         // Resync position chip + stale-current guard (if our current file vanished, advance).
         _nav.ListChanged += OnDirectoryListChanged;
+        _nav.FileChanged += OnDirectoryFileChanged;
+    }
+
+    // V140-313: another program rated a photo; its tile reads the marks again.
+    private void OnDirectoryFileChanged(object? sender, string path)
+    {
+        if (!_isDisposed && ShowGalleryMarks)
+            _folderPreview.MarksSourceChanged(path);
     }
 
     private void OnDirectoryListChanged(object? sender, EventArgs e)
@@ -10452,6 +10460,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         AsyncRelayCommand.CommandFaulted -= OnCommandFaulted;
         BackgroundJobsService.Changed -= OnBackgroundJobsChanged;
         _nav.ListChanged -= OnDirectoryListChanged;
+        _nav.FileChanged -= OnDirectoryFileChanged;
         _ocrWorkflow.Dispose();
         _photoMetadata.Dispose();
         _metadataEditor.Dispose();

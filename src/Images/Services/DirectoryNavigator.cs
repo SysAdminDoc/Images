@@ -103,6 +103,13 @@ public sealed class DirectoryNavigator : IDisposable
 
     public event EventHandler? ListChanged;
 
+    /// <summary>
+    /// A photo in the folder was written, or an .xmp sidecar beside one was written, made or
+    /// removed (V140-313). The list stays the same; what a tile shows may not. Raised on the UI
+    /// thread with the file's full path.
+    /// </summary>
+    public event EventHandler<string>? FileChanged;
+
     public DirectoryNavigator()
         : this(null)
     {
@@ -1049,6 +1056,7 @@ public sealed class DirectoryNavigator : IDisposable
             _watcher.Created += OnFsEvent;
             _watcher.Deleted += OnFsEvent;
             _watcher.Renamed += OnFsEvent;
+            _watcher.Changed += OnFsEvent;
             _watcher.Error += OnWatcherError;
             _watcher.EnableRaisingEvents = true;
         }
@@ -1069,6 +1077,7 @@ public sealed class DirectoryNavigator : IDisposable
             _watcher.Created -= OnFsEvent;
             _watcher.Deleted -= OnFsEvent;
             _watcher.Renamed -= OnFsEvent;
+            _watcher.Changed -= OnFsEvent;
             _watcher.Error -= OnWatcherError;
             _watcher.Dispose();
         }
@@ -1078,8 +1087,11 @@ public sealed class DirectoryNavigator : IDisposable
 
     private void OnFsEvent(object sender, FileSystemEventArgs e)
     {
-        // Filter early on the background thread — ignore non-image changes.
-        if (!ShouldHandleFileSystemEvent(e)) return;
+        ReportFileChange(e);
+
+        // Filter early on the background thread — ignore non-image changes. A write to a file
+        // already in the list leaves the list as it is.
+        if (e.ChangeType == WatcherChangeTypes.Changed || !ShouldHandleFileSystemEvent(e)) return;
 
         // Debounce on the UI thread: FSW often fires a burst (create + several write events)
         // for a single file copy. One Refresh per quiet period is enough.
@@ -1113,6 +1125,41 @@ public sealed class DirectoryNavigator : IDisposable
             // Dispatcher is shutting down; ignore late file-system notifications.
         }
     }
+
+    // V140-313: a rating written by another program lands in a sidecar, or in the photo itself.
+    // Any change to an .xmp counts, since programs often save one by writing a copy and renaming it.
+    private void ReportFileChange(FileSystemEventArgs e)
+    {
+        if (FileChanged is null) return;
+
+        if (IsSidecarName(e.Name) ||
+            (e.ChangeType is WatcherChangeTypes.Changed or WatcherChangeTypes.Renamed && HasSupportedExtension(e.Name)))
+            RaiseFileChanged(e.FullPath);
+        if (e is RenamedEventArgs renamed && IsSidecarName(renamed.OldName))
+            RaiseFileChanged(renamed.OldFullPath);
+    }
+
+    private void RaiseFileChanged(string path)
+    {
+        try
+        {
+            _dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!_disposed)
+                    FileChanged?.Invoke(this, path);
+            }));
+        }
+        catch (InvalidOperationException)
+        {
+            // Dispatcher is shutting down; ignore late file-system notifications.
+        }
+    }
+
+    private static bool IsSidecarName(string? name)
+        => Path.GetExtension(name ?? string.Empty).Equals(".xmp", StringComparison.OrdinalIgnoreCase);
+
+    private static bool HasSupportedExtension(string? name)
+        => SupportedExtensions.Contains(Path.GetExtension(name ?? string.Empty));
 
     internal static bool ShouldHandleFileSystemEvent(FileSystemEventArgs e)
     {

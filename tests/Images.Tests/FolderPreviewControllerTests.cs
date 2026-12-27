@@ -157,6 +157,69 @@ public sealed class FolderPreviewControllerTests
         });
     }
 
+    // V140-313: another program rates photos while the gallery shows their marks. A burst of change
+    // events reads each tile once more; "photo.xmp" beside photo.cr3 is the RAW's, so photo.jpg's
+    // tile isn't read again; and once marks are off, a change reads nothing.
+    [Fact]
+    public void MarksSourceChanged_ReadsEachTileItBelongsToOnceAfterABurst_AndNothingWhenMarksAreOff()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var raw = temp.WriteFile("photo.cr3");
+            var jpeg = temp.WriteFile("photo.jpg");
+            var other = temp.WriteFile("other.jpg");
+            var stemSidecar = temp.WriteFile("photo.xmp", "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"/>");
+            var marks = new System.Collections.Concurrent.ConcurrentDictionary<string, PhotoFlags>(StringComparer.OrdinalIgnoreCase);
+            var reads = new System.Collections.Concurrent.ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var thumbnail = CreateThumbnail();
+            using var controller = new FolderPreviewController(
+                Dispatcher.CurrentDispatcher,
+                isDisposed: () => false,
+                loadThumbnail: (_, _) => thumbnail,
+                readMarks: path =>
+                {
+                    reads.AddOrUpdate(path, 1, (_, count) => count + 1);
+                    return marks.GetValueOrDefault(path, PhotoFlags.Empty);
+                })
+            {
+                MarksRereadDelay = TimeSpan.FromMilliseconds(100)
+            };
+            controller.Refresh([raw, jpeg, other], currentIndex: 0);
+            foreach (var item in controller.Items)
+                controller.EnsureMarks(item);
+            PumpUntil(() => reads.Count == 3);
+            int Reads(string path) => reads.GetValueOrDefault(path);
+
+            marks[raw] = new PhotoFlags(5, "Red", PhotoPick.None);
+            marks[jpeg] = new PhotoFlags(1, null, PhotoPick.None);
+            marks[other] = new PhotoFlags(0, null, PhotoPick.Rejected);
+            for (var i = 0; i < 5; i++)
+                controller.MarksSourceChanged(stemSidecar);
+            for (var i = 0; i < 3; i++)
+                controller.MarksSourceChanged(other);
+            controller.MarksSourceChanged(other + ".xmp");
+            PumpUntil(() => controller.Items[0].HasMarks && controller.Items[2].HasMarks);
+            PumpFor(TimeSpan.FromMilliseconds(400));
+
+            Assert.Equal(5, controller.Items[0].Marks.Rating);
+            Assert.True(controller.Items[2].IsRejected);
+            Assert.False(controller.Items[1].HasMarks);
+            Assert.Equal(2, Reads(raw));
+            Assert.Equal(1, Reads(jpeg));
+            Assert.Equal(2, Reads(other));
+
+            controller.ClearMarks();
+            controller.MarksSourceChanged(stemSidecar);
+            controller.MarksSourceChanged(other);
+            PumpFor(TimeSpan.FromMilliseconds(400));
+
+            Assert.Equal(2, Reads(raw));
+            Assert.Equal(2, Reads(other));
+            Assert.All(controller.Items, item => Assert.False(item.HasMarks));
+        });
+    }
+
     [Fact]
     public void Refresh_WhenPreviousLoadFinishesLate_IgnoresSupersededThumbnail()
     {

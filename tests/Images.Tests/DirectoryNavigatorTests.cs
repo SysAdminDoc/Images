@@ -691,6 +691,65 @@ public sealed class DirectoryNavigatorTests
             throw new Xunit.Sdk.XunitException(failure.ToString());
     }
 
+    // V140-313: a rating written by another program lands in a sidecar or in the photo itself. The
+    // navigator says which file changed, on the UI thread, and a write to a listed photo leaves the
+    // list alone.
+    [Fact]
+    public void FileChanged_ReportsSidecarAndPhotoWrites_WithoutReadingTheFolderAgain()
+    {
+        using var temp = TestDirectory.Create();
+        var photo = temp.WriteFile("a.jpg");
+        temp.WriteFile("b.jpg");
+        Exception? failure = null;
+
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                using var nav = new DirectoryNavigator();
+                Assert.True(nav.Open(photo));
+                var uiThread = Environment.CurrentManagedThreadId;
+                var seen = new List<string>();
+                var offThread = false;
+                var listChanges = 0;
+                nav.FileChanged += (_, path) =>
+                {
+                    seen.Add(path);
+                    offThread |= Environment.CurrentManagedThreadId != uiThread;
+                };
+                nav.ListChanged += (_, _) => listChanges++;
+
+                temp.WriteFile("notes.txt", "not a photo");
+                var sidecar = temp.WriteFile("a.jpg.xmp", "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"/>");
+                File.AppendAllText(photo, "rated");
+                PumpUntil(
+                    () => seen.Contains(sidecar, StringComparer.OrdinalIgnoreCase) && seen.Contains(photo, StringComparer.OrdinalIgnoreCase),
+                    TimeSpan.FromSeconds(15));
+                PumpDispatcher(TimeSpan.FromMilliseconds(600));
+
+                Assert.Contains(sidecar, seen, StringComparer.OrdinalIgnoreCase);
+                Assert.Contains(photo, seen, StringComparer.OrdinalIgnoreCase);
+                Assert.DoesNotContain(seen, path => path.EndsWith("notes.txt", StringComparison.OrdinalIgnoreCase));
+                Assert.False(offThread);
+                Assert.Equal(0, listChanges);
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+            finally
+            {
+                WindowThread.EndDispatcher();
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        if (failure is not null)
+            throw new Xunit.Sdk.XunitException(failure.ToString());
+    }
+
     [Fact]
     public void ExternalChange_ReadsTheFolderOffTheDispatcherAndKeepsItResponsive()
     {
