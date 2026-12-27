@@ -146,7 +146,7 @@ public static class ImageMetadataService
     /// for files that aren't JPEGs, or for a JPEG in its own XMP packet or its sidecar.
     /// </summary>
     private static PhotoLocation? XmpLocation(string path)
-        => (MetadataWriteService.WritesEmbedded(path) || File.Exists(PhotoFlagSidecar.SidecarPathFor(path))) &&
+        => (MetadataWriteService.WritesEmbedded(path) || File.Exists(SidecarCompanionFiles.SidecarPathFor(path))) &&
            GpsText.TryParse(MetadataWriteService.Read(path).GetValueOrDefault(MetadataField.Location), out var position)
             ? PhotoLocation.TryCreate(position.Latitude, position.Longitude)
             : null;

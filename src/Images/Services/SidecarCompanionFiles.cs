@@ -109,6 +109,17 @@ public static class SidecarCompanionFiles
     }
 
     /// <summary>
+    /// The sidecar that holds a picture's own metadata: <c>photo.jpg.xmp</c>, then <c>photo.xmp</c>
+    /// when it is this picture's, and otherwise a new <c>photo.jpg.xmp</c>. Every write goes through
+    /// here, so a JPEG shot along with a RAW file never changes the RAW's sidecar.
+    /// </summary>
+    public static string SidecarPathFor(string imagePath)
+    {
+        var full = imagePath + ".xmp";
+        return File.Exists(full) ? full : FindStemSidecar(imagePath) ?? full;
+    }
+
+    /// <summary>
     /// The sidecars of a RAW+JPEG pair taken as a whole: each file's "name.ext.xmp", and the
     /// "stem.xmp" when it belongs to either of them rather than to a third picture.
     /// </summary>

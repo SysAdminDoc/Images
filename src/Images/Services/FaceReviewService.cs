@@ -221,7 +221,7 @@ public static class FaceReviewService
                      StringComparer.OrdinalIgnoreCase))
         {
             var sourcePath = imageGroup.Key;
-            var sidecarPath = sourcePath + ".xmp";
+            var sidecarPath = SidecarCompanionFiles.SidecarPathFor(sourcePath);
             try
             {
                 var document = File.Exists(sidecarPath)

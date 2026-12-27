@@ -8248,6 +8248,9 @@ Details written to:
   <data name="MainToastGpsRemovedFromSidecar" xml:space="preserve">
     <value>GPS location removed from the sidecar file</value>
   </data>
+  <data name="MainToastGpsSidecarFailed" xml:space="preserve">
+    <value>GPS location removed from the photo, but its sidecar file could not be changed</value>
+  </data>
   <data name="MainToastGpsPutBack" xml:space="preserve">
     <value>GPS location put back</value>
   </data>

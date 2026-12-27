@@ -9754,47 +9754,28 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         BeginOperationStatus(Strings.MainOpRemovingLocation, Strings.Format(nameof(Strings.MainOpDetailUpdatingFormat), Path.GetFileName(path)));
         try
         {
-            string? backupPath = null;
-            var batchId = Guid.NewGuid().ToString("N");
-            var removed = await Task.Run(() => MetadataEditService.StripGpsMetadata(
-                path,
-                () => backupPath = WritebackGuardService.EnsureBackup(path, _settings)));
-            if (removed > 0)
-            {
-                _recoveryCenter.RecordWriteback(
-                    path,
-                    Strings.MainGpsWriteback,
-                    removed == 1
-                        ? Strings.Format(nameof(Strings.MainGpsWritebackDetailOneFormat), Path.GetFileName(path))
-                        : Strings.Format(nameof(Strings.MainGpsWritebackDetailManyFormat), removed, Path.GetFileName(path)),
-                    backupPath,
-                    batchId);
-            }
-
             // V140-135, V140-243: a file can keep its location only in its XMP sidecar, a JPEG's
             // included, so that is emptied too, in the same Recovery Center group, and one Undo
-            // puts every copy back.
-            var (sidecarCleared, undoable) = await Task.Run(() =>
+            // puts every copy back. V140-250: a sidecar that can't be written keeps that Undo.
+            var batchId = Guid.NewGuid().ToString("N");
+            var result = await Task.Run(() => _metadataWrite.StripLocation(path, Strings.MainGpsWriteback, batchId));
+            var removed = result.RemovedFromPhoto;
+            if (removed == 0 && !result.SidecarCleared)
             {
-                // V140-245: the catalog's pin goes too, and comes back with Undo.
-                if (removed > 0)
-                    _metadataWrite.RecordLocationChange(path, batchId);
-                var cleared = _metadataWrite.ClearSidecarLocation(path, Strings.MainGpsWriteback, batchId).Changed;
-                return (cleared, _recoveryCenter.ListRestorableBatch(batchId).Count > 0);
-            });
-            if (removed == 0 && !sidecarCleared)
-            {
-                Toast(Strings.MainToastNoGpsData);
+                if (result.SidecarFailure is { } failure)
+                    ReportOperationFailure(failure, "Remove GPS metadata", Strings.MainToastGpsStripFailed);
+                else
+                    Toast(Strings.MainToastNoGpsData);
                 return;
             }
 
             _preload.Reset();
             LoadCurrent();
-            var message = removed > 0
-                ? Strings.Format(nameof(Strings.MainToastGpsRemovedFormat), removed, Plural(removed))
+            var message = result.SidecarFailure is not null ? Strings.MainToastGpsSidecarFailed
+                : removed > 0 ? Strings.Format(nameof(Strings.MainToastGpsRemovedFormat), removed, Plural(removed))
                 : Strings.MainToastGpsRemovedFromSidecar;
             // V140-136: the copies kept before the writes put the coordinates back byte for byte.
-            if (undoable)
+            if (result.Undoable)
                 ToastWithUndo(message, () => _ = PutLocationBackAsync(path, batchId));
             else
                 Toast(message);

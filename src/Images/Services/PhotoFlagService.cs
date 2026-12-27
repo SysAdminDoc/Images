@@ -39,25 +39,6 @@ internal static class PhotoFlagSidecar
 
     public static readonly IReadOnlyList<string> Labels = ["Red", "Yellow", "Green", "Blue", "Purple"];
 
-    /// <summary>The sidecar the catalog reads first: <c>photo.jpg.xmp</c>, then <c>photo.xmp</c>; a new one is <c>photo.jpg.xmp</c>.</summary>
-    public static string SidecarPathFor(string imagePath)
-    {
-        var full = imagePath + ".xmp";
-        if (File.Exists(full))
-            return full;
-
-        var directory = Path.GetDirectoryName(imagePath);
-        var basename = Path.GetFileNameWithoutExtension(imagePath);
-        if (!string.IsNullOrWhiteSpace(directory) && !string.IsNullOrWhiteSpace(basename))
-        {
-            var shared = Path.Combine(directory, basename + ".xmp");
-            if (File.Exists(shared))
-                return shared;
-        }
-
-        return full;
-    }
-
     public static bool TryNormalizeLabel(string? value, out string? label)
     {
         label = null;
@@ -70,7 +51,7 @@ internal static class PhotoFlagSidecar
 
     public static PhotoFlags Read(string imagePath)
     {
-        var sidecarPath = SidecarPathFor(imagePath);
+        var sidecarPath = SidecarCompanionFiles.SidecarPathFor(imagePath);
         return File.Exists(sidecarPath)
             ? Read(BoundedXmlReader.Load(sidecarPath, LoadOptions.None))
             : PhotoFlags.Empty;
@@ -88,7 +69,7 @@ internal static class PhotoFlagSidecar
     }
 
     public static PhotoFlags Update(string imagePath, Func<PhotoFlags, PhotoFlags> change)
-        => UpdateSidecar(SidecarPathFor(imagePath), change);
+        => UpdateSidecar(SidecarCompanionFiles.SidecarPathFor(imagePath), change);
 
     /// <summary>Writes an import rating (-1 is a reject) to an exact sidecar path.</summary>
     public static void WriteRating(string sidecarPath, int rating)

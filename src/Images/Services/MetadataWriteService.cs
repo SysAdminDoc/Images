@@ -13,6 +13,12 @@ public sealed record MetadataWriteResult(string Path, string TargetPath, bool Ch
 
 public sealed record MetadataWriteFailure(string Path, string Message);
 
+/// <summary>What Strip location did to a photo and its own sidecar.</summary>
+/// <param name="RemovedFromPhoto">How many location fields left the photo itself.</param>
+/// <param name="SidecarFailure">Why the sidecar couldn't be changed, or null.</param>
+/// <param name="Undoable">True when one Undo can put back what changed.</param>
+public sealed record LocationStripResult(int RemovedFromPhoto, bool SidecarCleared, Exception? SidecarFailure, bool Undoable);
+
 /// <summary>A write to several files, recorded as one group so one Undo puts all of them back.</summary>
 public sealed record MetadataBatchResult(
     string BatchId,
@@ -81,7 +87,7 @@ public sealed class MetadataWriteService
 
     /// <summary>The file a write changes: the JPEG itself, or the sidecar another program would read first.</summary>
     public static string TargetFor(string path)
-        => WritesEmbedded(path) ? path : PhotoFlagSidecar.SidecarPathFor(path);
+        => WritesEmbedded(path) ? path : SidecarCompanionFiles.SidecarPathFor(path);
 
     /// <summary>
     /// The values the file has now. A JPEG's own metadata comes first and its sidecar fills gaps;
@@ -213,12 +219,53 @@ public sealed class MetadataWriteService
     /// </summary>
     public MetadataWriteResult ClearSidecarLocation(string path, string title, string batchId)
     {
-        var sidecar = PhotoFlagSidecar.SidecarPathFor(path);
+        var sidecar = SidecarCompanionFiles.SidecarPathFor(path);
         if (!File.Exists(path) || !File.Exists(sidecar))
             return new MetadataWriteResult(path, sidecar, Changed: false);
 
         ThrowIfReadOnly(sidecar);
         return WriteSidecar(path, sidecar, new Dictionary<MetadataField, string> { [MetadataField.Location] = string.Empty }, title, batchId, TimeSpan.Zero);
+    }
+
+    /// <summary>
+    /// Strip location, as one Recovery Center group under <paramref name="batchId"/>: the location
+    /// leaves the photo, the catalog's pin and the photo's own sidecar. When the sidecar can't be
+    /// written, the photo keeps its change and the Undo for it, and the failure comes back in the
+    /// result; a failure in the photo itself throws. Reads and writes files, so keep it off the
+    /// window's thread.
+    /// </summary>
+    public LocationStripResult StripLocation(string path, string title, string batchId)
+    {
+        string? backupPath = null;
+        var removed = MetadataEditService.StripGpsMetadata(path, () => backupPath = _backup(path));
+        if (removed > 0)
+        {
+            var name = Path.GetFileName(path);
+            _recoveryCenter.RecordWriteback(
+                path,
+                title,
+                removed == 1
+                    ? Strings.Format(nameof(Strings.MainGpsWritebackDetailOneFormat), name)
+                    : Strings.Format(nameof(Strings.MainGpsWritebackDetailManyFormat), removed, name),
+                backupPath,
+                batchId);
+            // V140-245: the catalog's pin goes too, and comes back with Undo.
+            RecordLocationChange(path, batchId);
+        }
+
+        var cleared = false;
+        Exception? sidecarFailure = null;
+        try
+        {
+            cleared = ClearSidecarLocation(path, title, batchId).Changed;
+        }
+        catch (Exception ex) when (IsWriteFailure(ex))
+        {
+            Log.LogWarning(ex, "Could not remove the location from the sidecar of {Path}", path);
+            sidecarFailure = ex;
+        }
+
+        return new LocationStripResult(removed, cleared, sidecarFailure, _recoveryCenter.ListRestorableBatch(batchId).Count > 0);
     }
 
     private static void ThrowIfReadOnly(string target)
@@ -496,7 +543,7 @@ public sealed class MetadataWriteService
 
     private static Dictionary<MetadataField, string> ReadSidecar(string path)
     {
-        var sidecarPath = PhotoFlagSidecar.SidecarPathFor(path);
+        var sidecarPath = SidecarCompanionFiles.SidecarPathFor(path);
         if (!File.Exists(sidecarPath))
             return [];
 

@@ -1,0 +1,173 @@
+using System.IO;
+using System.Xml.Linq;
+using ImageMagick;
+using Images.Services;
+
+namespace Images.Tests;
+
+/// <summary>
+/// V140-250: a JPEG shot along with a RAW file shares its name, and the shared photo.xmp holds the
+/// RAW's edits. Every writer gives the JPEG a sidecar of its own instead of changing that one.
+/// </summary>
+public sealed class SidecarOwnerTests
+{
+    [Fact]
+    public void SidecarPathFor_SkipsASharedSidecarThatBelongsToTheRaw()
+    {
+        using var temp = TestDirectory.Create();
+        var (jpeg, raw, shared) = RawPlusJpeg(temp);
+
+        Assert.Equal(jpeg + ".xmp", SidecarCompanionFiles.SidecarPathFor(jpeg));
+        Assert.Equal(shared, SidecarCompanionFiles.SidecarPathFor(raw));
+
+        // On its own, a JPEG owns the sidecar named after it.
+        File.Delete(raw);
+        Assert.Equal(shared, SidecarCompanionFiles.SidecarPathFor(jpeg));
+    }
+
+    [Fact]
+    public void Flag_ForTheJpeg_GoesInItsOwnSidecar()
+    {
+        using var temp = TestDirectory.Create();
+        var (jpeg, raw, shared) = RawPlusJpeg(temp);
+        var before = File.ReadAllBytes(shared);
+        var flags = new PhotoFlagService(() => null);
+
+        Assert.Equal(PhotoFlags.Empty, flags.Read(jpeg));
+        flags.SetRating(jpeg, 5);
+
+        Assert.Equal(before, File.ReadAllBytes(shared));
+        Assert.Equal(5, XmpRating.Read(XDocument.Load(jpeg + ".xmp"), minRating: -1));
+        Assert.Equal(new PhotoFlags(2, null, PhotoPick.None), flags.Read(raw));
+    }
+
+    [Fact]
+    public void StripLocation_OfTheJpeg_LeavesTheRawsSidecarAlone()
+    {
+        using var temp = TestDirectory.Create();
+        var (jpeg, _, shared) = RawPlusJpeg(temp);
+        var before = File.ReadAllBytes(shared);
+
+        var result = JpegMetadataRewriteTests.Writer(temp.Path).StripLocation(jpeg, "Strip location", "batch");
+
+        Assert.True(result.RemovedFromPhoto > 0);
+        Assert.False(result.SidecarCleared);
+        Assert.Null(result.SidecarFailure);
+        Assert.Equal(before, File.ReadAllBytes(shared));
+        Assert.False(File.Exists(jpeg + ".xmp"));
+        Assert.False(MetadataWriteService.Read(jpeg).ContainsKey(MetadataField.Location));
+    }
+
+    [Fact]
+    public void StripLocation_WhenTheSidecarCantBeWritten_KeepsTheUndoForThePhoto()
+    {
+        using var temp = TestDirectory.Create();
+        var jpeg = GpsJpeg(temp.Path);
+        var original = File.ReadAllBytes(jpeg);
+        var sidecar = jpeg + ".xmp";
+        var document = XmpFieldEditor.CreatePacket(wrapped: false);
+        XmpFieldEditor.Apply(document, new Dictionary<MetadataField, string> { [MetadataField.Location] = "45.4375, 12.3358" });
+        SidecarWriter.SaveAtomically(document, sidecar);
+        var sidecarBytes = File.ReadAllBytes(sidecar);
+        File.SetAttributes(sidecar, FileAttributes.ReadOnly);
+        var writer = JpegMetadataRewriteTests.Writer(temp.Path);
+        try
+        {
+            var result = writer.StripLocation(jpeg, "Strip location", "batch");
+
+            Assert.True(result.RemovedFromPhoto > 0);
+            Assert.IsType<UnauthorizedAccessException>(result.SidecarFailure);
+            Assert.True(result.Undoable);
+            Assert.NotEqual(original, File.ReadAllBytes(jpeg));
+            Assert.Equal(sidecarBytes, File.ReadAllBytes(sidecar));
+
+            Assert.Equal((1, 0), writer.Undo("batch"));
+            Assert.Equal(original, File.ReadAllBytes(jpeg));
+        }
+        finally
+        {
+            File.SetAttributes(sidecar, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
+    public void TakeoutDetails_ForTheJpeg_GoInItsOwnSidecar()
+    {
+        using var temp = TestDirectory.Create();
+        var (jpeg, _, shared) = RawPlusJpeg(temp);
+        File.WriteAllText(jpeg + ".json", """{"title":"photo.jpg","description":"Beach day","photoTakenTime":{"timestamp":"1600000000"}}""");
+        var before = File.ReadAllBytes(shared);
+        var service = new GoogleTakeoutImportService(
+            new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery")),
+            new SettingsService(Path.Combine(temp.Path, "settings.db")));
+
+        var result = service.Apply(GoogleTakeoutImportService.Plan(temp.Path));
+
+        Assert.Equal((1, 0), (result.Written, result.Failed));
+        Assert.Equal(before, File.ReadAllBytes(shared));
+        Assert.Equal("Beach day", XmpFieldEditor.Read(XDocument.Load(jpeg + ".xmp"))[MetadataField.Description]);
+    }
+
+    [Fact]
+    public void FaceRegions_ForTheJpeg_GoInItsOwnSidecar()
+    {
+        using var temp = TestDirectory.Create();
+        var (jpeg, _, shared) = RawPlusJpeg(temp);
+        var before = File.ReadAllBytes(shared);
+        var key = new FaceReviewKey(jpeg, 0);
+
+        var result = FaceReviewService.MergeReviewedRegions(
+            [new FaceReviewCandidate(key, new FaceDetection(10, 10, 20, 16, 0.9, []), FaceEmbeddingQuality.Accepted, null, 1)],
+            [new FaceReviewEntry(key, FaceReviewDecision.Accepted, "Ada")]);
+
+        Assert.True(result.Success);
+        Assert.Equal(before, File.ReadAllBytes(shared));
+        Assert.Contains("Ada", File.ReadAllText(jpeg + ".xmp"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FieldWrite_ForAPngBesideTheRaw_GoesInItsOwnSidecar()
+    {
+        using var temp = TestDirectory.Create();
+        var (_, _, shared) = RawPlusJpeg(temp);
+        var png = Path.Combine(temp.Path, "photo.png");
+        using (var image = new MagickImage(MagickColors.Teal, 8, 8))
+            image.Write(png, MagickFormat.Png);
+        var before = File.ReadAllBytes(shared);
+
+        var result = JpegMetadataRewriteTests.Writer(temp.Path).Write(
+            png, new Dictionary<MetadataField, string> { [MetadataField.Description] = "Harbor" }, "Details", "batch");
+
+        Assert.Equal(png + ".xmp", result.TargetPath);
+        Assert.Equal(before, File.ReadAllBytes(shared));
+        Assert.Equal("Harbor", MetadataWriteService.Read(png)[MetadataField.Description]);
+    }
+
+    /// <summary>photo.jpg with a location, photo.cr3, and the RAW's photo.xmp with a rating and a location.</summary>
+    private static (string Jpeg, string Raw, string Shared) RawPlusJpeg(TestDirectory temp)
+    {
+        var jpeg = GpsJpeg(temp.Path);
+        var raw = temp.WriteFile("photo.cr3", "raw");
+        var shared = temp.WriteFile("photo.xmp",
+            "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">" +
+            "<rdf:Description rdf:about=\"\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\" xmp:Rating=\"2\" /></rdf:RDF></x:xmpmeta>");
+        JpegMetadataRewriteTests.Writer(temp.Path).Write(
+            raw, new Dictionary<MetadataField, string> { [MetadataField.Location] = "45.4375, 12.3358" }, "Details", "setup");
+        Assert.True(MetadataWriteService.Read(raw).ContainsKey(MetadataField.Location));
+        return (jpeg, raw, shared);
+    }
+
+    private static string GpsJpeg(string folder)
+    {
+        var path = Path.Combine(folder, "photo.jpg");
+        using var image = new MagickImage(MagickColors.SteelBlue, 64, 48) { Format = MagickFormat.Jpeg };
+        var exif = new ExifProfile();
+        exif.SetValue(ExifTag.GPSLatitude, [new Rational(27, 1), new Rational(5, 1), new Rational(59, 1)]);
+        exif.SetValue(ExifTag.GPSLatitudeRef, "N");
+        exif.SetValue(ExifTag.GPSLongitude, [new Rational(82, 1), new Rational(27, 1), new Rational(15, 1)]);
+        exif.SetValue(ExifTag.GPSLongitudeRef, "W");
+        image.SetProfile(exif);
+        image.Write(path);
+        return path;
+    }
+}

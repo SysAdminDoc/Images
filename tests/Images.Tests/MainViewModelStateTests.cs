@@ -1265,7 +1265,7 @@ public sealed class MainViewModelStateTests
                 new Dictionary<MetadataField, string> { [MetadataField.Location] = "27.099722, -82.454167" },
                 "Details",
                 "setup");
-            var sidecar = PhotoFlagSidecar.SidecarPathFor(photo);
+            var sidecar = SidecarCompanionFiles.SidecarPathFor(photo);
             var picture = File.ReadAllBytes(photo);
             var original = File.ReadAllBytes(sidecar);
             using var viewModel = CreateViewModelWithFastPreview(temp);

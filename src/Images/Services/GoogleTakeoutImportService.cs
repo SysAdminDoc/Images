@@ -159,7 +159,7 @@ public sealed class GoogleTakeoutImportService
     private bool WriteSidecar(TakeoutRow row, string batchId)
     {
         var photo = row.PhotoPath!;
-        var sidecarPath = PhotoFlagSidecar.SidecarPathFor(photo);
+        var sidecarPath = SidecarCompanionFiles.SidecarPathFor(photo);
         var exists = File.Exists(sidecarPath);
         var document = exists ? BoundedXmlReader.Load(sidecarPath, LoadOptions.None) : XmpFieldEditor.CreatePacket(wrapped: false);
         var current = XmpFieldEditor.Read(document);
