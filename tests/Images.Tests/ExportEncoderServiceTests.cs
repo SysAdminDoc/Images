@@ -248,6 +248,17 @@ public sealed class ExportEncoderServiceTests
         Assert.True(timer.Elapsed < TimeSpan.FromSeconds(20), $"took {timer.Elapsed}");
     }
 
+    [Fact]
+    public void RunProcess_StartsTheEncoderInsideAJobThatAllowsNoSecondProcess()
+    {
+        var cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+
+        var result = ExportEncoderService.RunProcess(cmd, ["/c", "cmd.exe /c echo inner-ran"], 10_000);
+
+        Assert.Equal(BoundedProcessStatus.Completed, result.Status);
+        Assert.DoesNotContain("inner-ran", result.StandardOutput, StringComparison.Ordinal);
+    }
+
     internal static ExportEncoderStatus StagedEncoder(string baseDirectory, ExportEncoderKind kind)
     {
         var real = ExportEncoderRuntime.Pins.First(pin => pin.Kind == kind);

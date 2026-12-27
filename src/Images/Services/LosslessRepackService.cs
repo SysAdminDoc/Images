@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using ImageMagick;
@@ -50,9 +49,6 @@ public sealed class LosslessRepackService
 {
     internal const int ToolTimeoutMilliseconds = 120_000;
 
-    // oxipng -o 4 holds several filtered copies of a large PNG at once.
-    private const long ToolMemoryLimitBytes = 4L * 1024 * 1024 * 1024;
-
     // Rows compared at a time, so two large pictures never sit in memory as whole pixel arrays.
     private const int CompareRows = 64;
 
@@ -80,7 +76,7 @@ public sealed class LosslessRepackService
         _backup = backup;
         _inspectEncoder = inspectEncoder ?? ExportEncoderRuntime.Inspect;
         _inspectJpegTran = inspectJpegTran ?? JpegTranRuntime.Inspect;
-        _runTool = runTool ?? RunInJob;
+        _runTool = runTool ?? ((exe, arguments, timeout) => ExportEncoderService.RunProcess(exe, arguments, timeout));
     }
 
     public RepackBatchResult Repack(
@@ -125,30 +121,6 @@ public sealed class LosslessRepackService
 
     // A u8 literal would encode \x89 as two UTF-8 bytes, so the signature is spelled out.
     private static ReadOnlySpan<byte> PngSignature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
-
-    // Each tool runs in a job of its own: one process, a memory cap, and gone if Images exits.
-    private static BoundedProcessResult RunInJob(string executablePath, IReadOnlyList<string> arguments, int timeoutMilliseconds)
-    {
-        var start = new ProcessStartInfo
-        {
-            FileName = executablePath,
-            WorkingDirectory = Path.GetDirectoryName(executablePath) ?? "",
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        foreach (var argument in arguments)
-            start.ArgumentList.Add(argument);
-
-        using var job = ChildProcessJob.Create(ToolMemoryLimitBytes);
-        return BoundedProcessRunner.Run(
-            start,
-            timeoutMilliseconds,
-            BoundedProcessRunner.OperationOutputLimitBytes,
-            BoundedProcessRunner.OperationOutputLimitBytes,
-            job: job);
-    }
 
     internal static RepackFormat DetectFormat(ReadOnlySpan<byte> header)
     {

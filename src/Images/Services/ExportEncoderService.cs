@@ -50,6 +50,9 @@ internal static class ExportEncoderService
 {
     internal const int EncodeTimeoutMilliseconds = 120_000;
 
+    // avifenc and cjxl hold several copies of a large picture while they search for the smallest file.
+    private const long EncoderMemoryLimitBytes = 4L * 1024 * 1024 * 1024;
+
     private const int StatusDllNotFound = unchecked((int)0xC0000135);
 
     internal static IReadOnlyList<string> BuildArguments(
@@ -180,11 +183,14 @@ internal static class ExportEncoderService
         foreach (var argument in arguments)
             psi.ArgumentList.Add(argument);
 
+        // In a job of its own: one process, a memory cap, and gone if Images exits.
+        using var job = ChildProcessJob.Create(EncoderMemoryLimitBytes);
         return BoundedProcessRunner.Run(
             psi,
             timeoutMilliseconds,
             BoundedProcessRunner.OperationOutputLimitBytes,
-            BoundedProcessRunner.OperationOutputLimitBytes);
+            BoundedProcessRunner.OperationOutputLimitBytes,
+            job: job);
     }
 
     internal static bool HasSignature(ExportEncoderKind kind, ReadOnlySpan<byte> bytes)

@@ -7,6 +7,17 @@ namespace Images.Tests;
 public sealed class JpegTranTransformServiceTests
 {
     [Fact]
+    public void RunProcess_StartsJpegTranInsideAJobThatAllowsNoSecondProcess()
+    {
+        var cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+
+        var result = JpegTranTransformService.RunProcess(cmd, ["/c", "cmd.exe /c echo inner-ran"], 10_000);
+
+        Assert.False(result.TimedOut);
+        Assert.DoesNotContain("inner-ran", result.StandardOutput, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void BuildCropArguments_CopiesAllMetadataAndUsesOutfile()
     {
         var args = JpegTranTransformService.BuildCropArguments(

@@ -33,6 +33,7 @@ internal sealed record JpegTranWriteResult(
 internal static class JpegTranTransformService
 {
     private const int TransformTimeoutMilliseconds = 30000;
+    private const long JpegTranMemoryLimitBytes = 2L * 1024 * 1024 * 1024;
 
     // The tool wrote the file, but met something odd on the way, such as stray bytes between segments.
     private const int ExitCodeWithWarnings = 2;
@@ -247,7 +248,7 @@ internal static class JpegTranTransformService
         ];
     }
 
-    private static JpegTranProcessResult RunProcess(
+    internal static JpegTranProcessResult RunProcess(
         string executablePath,
         IReadOnlyList<string> arguments,
         int timeoutMilliseconds)
@@ -264,11 +265,14 @@ internal static class JpegTranTransformService
         foreach (var argument in arguments)
             psi.ArgumentList.Add(argument);
 
+        // In a job of its own: one process, a memory cap, and gone if Images exits.
+        using var job = ChildProcessJob.Create(JpegTranMemoryLimitBytes);
         var result = BoundedProcessRunner.Run(
             psi,
             timeoutMilliseconds,
             BoundedProcessRunner.OperationOutputLimitBytes,
-            BoundedProcessRunner.OperationOutputLimitBytes);
+            BoundedProcessRunner.OperationOutputLimitBytes,
+            job: job);
         return new JpegTranProcessResult(
             result.ExitCode ?? -1,
             result.StandardOutput,
