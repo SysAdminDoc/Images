@@ -69,6 +69,7 @@
                     <TextBox x:Name="SearchBox"
                              Grid.Column="1"
                              TextChanged="SearchBox_TextChanged"
+                             KeyDown="SearchBox_KeyDown"
                              AutomationProperties.Name="{x:Static loc:Strings.SettingsSearchLabel}"
                              AutomationProperties.HelpText="{x:Static loc:Strings.SettingsSearchHelp}" />
                 </Grid>

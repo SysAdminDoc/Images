@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- In Settings, pressing Tab after a search now goes straight to the first setting found instead of stopping on the page name first. (V140-316)
 - Library search now finds photos by place whatever accents or capitals you type, so "zurich" finds Zürich and "Sao Paulo" finds São Paulo. (V140-315)
 - A redaction box drawn after cropping, turning or resizing a JPEG now hides whole blocks of the original photo, so no partly covered block can leak what is under the box. (V140-312)
 - The distribution, support and privacy docs and the README now match the v0.2.33 release files and how the privacy reset behaves. The release checklist now asks for these docs to be re-read before tagging. (V140-282)

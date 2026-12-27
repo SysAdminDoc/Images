@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Images.Localization;
 using Images.Services;
@@ -14,6 +16,7 @@ public partial class SettingsWindow : Window
     private readonly Dictionary<UIElement, object> _hiddenBySearch = [];
     private readonly List<UIElement> _searchDividers = [];
     private IReadOnlyList<SettingsSearchRow>? _searchRows;
+    private SettingsSearchRow? _firstMatch;
     private object? _tabBeforeSearch;
 
     public SettingsWindow()
@@ -40,6 +43,37 @@ public partial class SettingsWindow : Window
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => ApplySearch(SearchBox.Text);
 
     /// <summary>
+    /// V140-316: Tab from the search box goes straight to the first matching setting's control
+    /// instead of through the page header. Focus moves only on Tab, never while typing, so the
+    /// next typed key can't land in a checkbox. With no match Tab does what it always did.
+    /// </summary>
+    private void SearchBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Tab || e.KeyboardDevice.Modifiers != ModifierKeys.None || _firstMatch is null)
+            return;
+
+        if (_firstMatch.Elements.Select(FirstTabStop).FirstOrDefault(stop => stop is not null) is { } target && target.Focus())
+            e.Handled = true;
+    }
+
+    // The first control Tab can reach inside the element, in the order it is laid out.
+    private static UIElement? FirstTabStop(DependencyObject node)
+    {
+        if (node is UIElement { IsVisible: false })
+            return null;
+        if (node is UIElement { Focusable: true, IsEnabled: true } element && KeyboardNavigation.GetIsTabStop(element))
+            return element;
+
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(node); index++)
+        {
+            if (FirstTabStop(VisualTreeHelper.GetChild(node, index)) is { } stop)
+                return stop;
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Shows only the settings whose label or description holds every typed word, on every page,
     /// hides the pages with none, and turns to the first match. An empty search puts every page
     /// and setting back and returns to the page that was open before. Returns the match count.
@@ -49,6 +83,7 @@ public partial class SettingsWindow : Window
         var words = (query ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         _searchRows ??= BuildSearchRows();
         RestoreHiddenBySearch();
+        _firstMatch = null;
         if (words.Length == 0)
         {
             if (_tabBeforeSearch is not null)
@@ -82,7 +117,7 @@ public partial class SettingsWindow : Window
         SearchResultText.Visibility = Visibility.Visible;
         if (matches.Count > 0)
         {
-            var first = matches[0];
+            var first = _firstMatch = matches[0];
             SettingsTabs.SelectedItem = first.Tab;
             if (first.Elements[0] is FrameworkElement element)
                 Dispatcher.InvokeAsync(() => element.BringIntoView(), DispatcherPriority.Loaded);

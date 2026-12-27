@@ -1,6 +1,10 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Threading;
 using Images.Localization;
 using Images.Services;
 using Images.ViewModels;
@@ -63,6 +67,74 @@ public sealed class SettingsWindowSearchTests
                 window.Close();
             }
         });
+    }
+
+    // V140-316: one Tab from the search box reaches the first matching setting's control; with no
+    // match Tab leaves the box for the same place it always did.
+    [Fact]
+    public void Tab_FromTheSearchBox_LandsOnTheFirstMatchingSetting()
+    {
+        using var temp = TestDirectory.Create();
+        var settings = new SettingsService(Path.Combine(temp.Path, "settings.db"));
+
+        WindowThread.Run(() =>
+        {
+            var window = new SettingsWindow { DataContext = new SettingsViewModel(settings) };
+            try
+            {
+                var search = (TextBox)window.FindName("SearchBox");
+
+                // The keyboard needs a window handle. A message-only one is enough and never shows
+                // anything, so the layout moves there instead of opening the window.
+                var content = (FrameworkElement)window.Content;
+                window.Content = null;
+                content.DataContext = window.DataContext;
+                content.Width = 720;
+                content.Height = 640;
+                using var source = new HwndSource(new HwndSourceParameters("keyboard") { ParentWindow = new IntPtr(-3), WindowStyle = 0 })
+                {
+                    RootVisual = content
+                };
+                Idle(source);
+
+                Assert.True(search.Focus());
+                search.Text = Strings.SettingsRestoreSessionTitle;
+                Idle(source);
+                Assert.True(search.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)));
+                var withoutThis = Keyboard.FocusedElement;
+
+                Assert.True(search.Focus());
+                Press(source, Key.Tab);
+
+                var reached = Assert.IsType<CheckBox>(Keyboard.FocusedElement);
+                Assert.Equal(Strings.SettingsRestoreSessionTitle, AutomationProperties.GetName(reached));
+                Assert.NotSame(withoutThis, reached);
+
+                Assert.True(search.Focus());
+                search.Text = "zqxj nothing like this";
+                Idle(source);
+                Assert.True(search.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)));
+                var usual = Keyboard.FocusedElement;
+
+                Assert.True(search.Focus());
+                Press(source, Key.Tab);
+
+                Assert.Same(usual, Keyboard.FocusedElement);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    private static void Idle(HwndSource source) => source.Dispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+
+    private static void Press(HwndSource source, Key key)
+    {
+        var e = new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key) { RoutedEvent = Keyboard.KeyDownEvent };
+        InputManager.Current.ProcessInput(e);
+        Idle(source);
     }
 
     /// <summary>Whether the label is on a page that is shown, with nothing between them hidden.</summary>
