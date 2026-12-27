@@ -1729,6 +1729,8 @@ public static class Strings
     public static string MetadataShiftAppliedPartialFormat => Get(nameof(MetadataShiftAppliedPartialFormat));
     public static string SortTakenNewest => Get(nameof(SortTakenNewest));
     public static string SortTakenOldest => Get(nameof(SortTakenOldest));
+    public static string SortDateNewest => Get(nameof(SortDateNewest));
+    public static string SortDateOldest => Get(nameof(SortDateOldest));
     public static string SortWidthLargest => Get(nameof(SortWidthLargest));
     public static string SortHeightLargest => Get(nameof(SortHeightLargest));
     public static string SortMegapixelsLargest => Get(nameof(SortMegapixelsLargest));
@@ -1745,6 +1747,8 @@ public static class Strings
     public static string SortShortType => Get(nameof(SortShortType));
     public static string SortShortTaken => Get(nameof(SortShortTaken));
     public static string SortShortTakenOld => Get(nameof(SortShortTakenOld));
+    public static string SortShortDate => Get(nameof(SortShortDate));
+    public static string SortShortDateOld => Get(nameof(SortShortDateOld));
     public static string SortShortWidth => Get(nameof(SortShortWidth));
     public static string SortShortHeight => Get(nameof(SortShortHeight));
     public static string SortShortMegapixels => Get(nameof(SortShortMegapixels));

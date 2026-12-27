@@ -19,7 +19,9 @@ public enum DirectorySortMode
     WidthLargest,
     HeightLargest,
     MegapixelsLargest,
-    Random
+    Random,
+    DateNewest,
+    DateOldest
 }
 
 public static class DirectorySortModeInfo
@@ -31,6 +33,8 @@ public static class DirectorySortModeInfo
         DirectorySortMode.NameDescending,
         DirectorySortMode.TakenNewest,
         DirectorySortMode.TakenOldest,
+        DirectorySortMode.DateNewest,
+        DirectorySortMode.DateOldest,
         DirectorySortMode.ModifiedNewest,
         DirectorySortMode.ModifiedOldest,
         DirectorySortMode.CreatedNewest,
@@ -57,6 +61,8 @@ public static class DirectorySortModeInfo
         DirectorySortMode.ExtensionThenName => Strings.Get("MainUiTypeThenName"),
         DirectorySortMode.TakenNewest => Strings.SortTakenNewest,
         DirectorySortMode.TakenOldest => Strings.SortTakenOldest,
+        DirectorySortMode.DateNewest => Strings.SortDateNewest,
+        DirectorySortMode.DateOldest => Strings.SortDateOldest,
         DirectorySortMode.WidthLargest => Strings.SortWidthLargest,
         DirectorySortMode.HeightLargest => Strings.SortHeightLargest,
         DirectorySortMode.MegapixelsLargest => Strings.SortMegapixelsLargest,
@@ -77,6 +83,8 @@ public static class DirectorySortModeInfo
         DirectorySortMode.ExtensionThenName => Strings.SortShortType,
         DirectorySortMode.TakenNewest => Strings.SortShortTaken,
         DirectorySortMode.TakenOldest => Strings.SortShortTakenOld,
+        DirectorySortMode.DateNewest => Strings.SortShortDate,
+        DirectorySortMode.DateOldest => Strings.SortShortDateOld,
         DirectorySortMode.WidthLargest => Strings.SortShortWidth,
         DirectorySortMode.HeightLargest => Strings.SortShortHeight,
         DirectorySortMode.MegapixelsLargest => Strings.SortShortMegapixels,
@@ -87,6 +95,7 @@ public static class DirectorySortModeInfo
     /// <summary>The sorts that need each file's capture date or pixel size, read off the window's thread.</summary>
     public static bool ReadsPhotoFacts(DirectorySortMode mode) => mode
         is DirectorySortMode.TakenNewest or DirectorySortMode.TakenOldest
+        or DirectorySortMode.DateNewest or DirectorySortMode.DateOldest
         or DirectorySortMode.WidthLargest or DirectorySortMode.HeightLargest or DirectorySortMode.MegapixelsLargest;
 
     public static bool TryParseCommandParameter(object? value, out DirectorySortMode mode)

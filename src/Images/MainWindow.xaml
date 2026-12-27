@@ -3256,6 +3256,16 @@
                                                       CommandParameter="TakenOldest"
                                                       IsCheckable="True"
                                                       IsChecked="{Binding PlacementTarget.DataContext.CurrentSortMode, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource SortModeMatches}, ConverterParameter=TakenOldest, Mode=OneWay}" />
+                                            <MenuItem Header="{loc:Loc SortDateNewest}"
+                                                      Command="{Binding PlacementTarget.DataContext.SetFolderSortCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                      CommandParameter="DateNewest"
+                                                      IsCheckable="True"
+                                                      IsChecked="{Binding PlacementTarget.DataContext.CurrentSortMode, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource SortModeMatches}, ConverterParameter=DateNewest, Mode=OneWay}" />
+                                            <MenuItem Header="{loc:Loc SortDateOldest}"
+                                                      Command="{Binding PlacementTarget.DataContext.SetFolderSortCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                      CommandParameter="DateOldest"
+                                                      IsCheckable="True"
+                                                      IsChecked="{Binding PlacementTarget.DataContext.CurrentSortMode, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource SortModeMatches}, ConverterParameter=DateOldest, Mode=OneWay}" />
                                             <MenuItem Header="{loc:Loc MainUiModifiedNewestFirst}"
                                                       Command="{Binding PlacementTarget.DataContext.SetFolderSortCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                       CommandParameter="ModifiedNewest"

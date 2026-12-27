@@ -873,7 +873,7 @@ public sealed class DirectoryNavigator : IDisposable
             var keys = new Dictionary<string, long>(files.Count, StringComparer.OrdinalIgnoreCase);
             foreach (var file in files)
                 keys[file] = PhotoFactKey(file, mode);
-            var newestFirst = mode != DirectorySortMode.TakenOldest;
+            var newestFirst = mode is not (DirectorySortMode.TakenOldest or DirectorySortMode.DateOldest);
             files.Sort((a, b) => ThenByName(newestFirst ? CompareDescending(keys[a], keys[b]) : CompareAscending(keys[a], keys[b]), a, b));
             return;
         }
@@ -895,9 +895,12 @@ public sealed class DirectoryNavigator : IDisposable
     }
 
     /// <summary>
-    /// The value a photo-fact sort compares. Until a file's capture date is read, and when it has
-    /// none, the earlier of its created and modified dates stands in, which is what Explorer's
-    /// Date column shows for it (V140-265); a size not known yet counts as smaller than any.
+    /// The value a photo-fact sort compares. Until a file's capture date is read, the earlier of its
+    /// created and modified dates stands in. Once read, a file with no capture date keeps that date
+    /// in the Date sort, which is what Explorer's Date column (System.ItemDate) shows for it
+    /// (V140-265), and counts as earlier than any capture date in the Date taken sort, where
+    /// Explorer puts such files first going up and last going down, by name (V140-304). A size not
+    /// known yet counts as smaller than any.
     /// </summary>
     private static long PhotoFactKey(string file, DirectorySortMode mode)
     {
@@ -905,6 +908,8 @@ public sealed class DirectoryNavigator : IDisposable
         return mode switch
         {
             DirectorySortMode.TakenNewest or DirectorySortMode.TakenOldest =>
+                known ? facts.TakenUtc?.Ticks ?? long.MinValue : EarlierFileDate(file).Ticks,
+            DirectorySortMode.DateNewest or DirectorySortMode.DateOldest =>
                 (known ? facts.TakenUtc : null)?.Ticks ?? EarlierFileDate(file).Ticks,
             DirectorySortMode.WidthLargest => known ? facts.Width : -1,
             DirectorySortMode.HeightLargest => known ? facts.Height : -1,

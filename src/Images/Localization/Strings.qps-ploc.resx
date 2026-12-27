@@ -5281,6 +5281,12 @@ Details written to:
   <data name="SortTakenOldest" xml:space="preserve">
     <value>[!!!!!!! Date taken (oldest first) !!!!!!!]</value>
   </data>
+  <data name="SortDateNewest" xml:space="preserve">
+    <value>[!!!!! Date (newest first) !!!!!]</value>
+  </data>
+  <data name="SortDateOldest" xml:space="preserve">
+    <value>[!!!!! Date (oldest first) !!!!!]</value>
+  </data>
   <data name="SortWidthLargest" xml:space="preserve">
     <value>[!!!!! Width (widest first) !!!!!]</value>
   </data>
@@ -5328,6 +5334,12 @@ Details written to:
   </data>
   <data name="SortShortTakenOld" xml:space="preserve">
     <value>[!!!! Sort: Taken old !!!!]</value>
+  </data>
+  <data name="SortShortDate" xml:space="preserve">
+    <value>[!!! Sort: Date !!!]</value>
+  </data>
+  <data name="SortShortDateOld" xml:space="preserve">
+    <value>[!!!! Sort: Date old !!!!]</value>
   </data>
   <data name="SortShortWidth" xml:space="preserve">
     <value>[!!! Sort: Width !!!]</value>

@@ -32,8 +32,12 @@ public sealed class PhotoSortTests
             Assert.Equal(3, PhotoSortFacts.Fill(files));
         Assert.True(PhotoSortFacts.IsMissing(cloud));
 
-        Assert.Equal([cloud, a, c, b], Sorted(DirectorySortMode.TakenNewest));
-        Assert.Equal([b, c, a, cloud], Sorted(DirectorySortMode.TakenOldest));
+        // Date taken: c has no capture date, so it goes last going down and first going up (V140-304).
+        Assert.Equal([cloud, a, b, c], Sorted(DirectorySortMode.TakenNewest));
+        Assert.Equal([c, b, a, cloud], Sorted(DirectorySortMode.TakenOldest));
+        // Date: c is dated by its file instead, which puts it between a and b.
+        Assert.Equal([cloud, a, c, b], Sorted(DirectorySortMode.DateNewest));
+        Assert.Equal([b, c, a, cloud], Sorted(DirectorySortMode.DateOldest));
         Assert.Equal([a, c, b, cloud], Sorted(DirectorySortMode.WidthLargest));
         Assert.Equal([b, c, a, cloud], Sorted(DirectorySortMode.HeightLargest));
         Assert.Equal([c, b, a, cloud], Sorted(DirectorySortMode.MegapixelsLargest));
@@ -68,6 +72,35 @@ public sealed class PhotoSortTests
         Assert.Equal([fourth, third, second, first], Sorted(ExplorerViewOrderService.ItemDate, ascending: false));
         Assert.Equal([first, third], Sorted(ExplorerViewOrderService.DateTaken, ascending: true).Where(file => file.EndsWith(".jpg", StringComparison.Ordinal)).ToList());
         Assert.Equal([third, first], Sorted(ExplorerViewOrderService.DateTaken, ascending: false).Where(file => file.EndsWith(".jpg", StringComparison.Ordinal)).ToList());
+    }
+
+    // V140-304: an Explorer window sorted by Date taken (checked on Windows 11 build 26300) puts
+    // the files without a capture date before every dated file going up and after them going
+    // down, in name order both ways, wherever their file dates fall.
+    [Fact]
+    public void ExplorersDateTakenSort_PutsFilesWithoutACaptureDateFirstGoingUpAndLastGoingDown()
+    {
+        using var temp = TestDirectory.Create();
+        var early = Photo(temp.Path, "q_cam.jpg", new DateTime(2020, 1, 1, 10, 0, 0), 64, 48, modified: new DateTime(2026, 1, 1));
+        var late = Photo(temp.Path, "b_cam.jpg", new DateTime(2023, 3, 1, 10, 0, 0), 64, 48, modified: new DateTime(2026, 1, 1));
+        // Screenshots whose file dates fall after, between and before the capture dates.
+        var shotA = Screenshot(temp.Path, "a2.png", created: new DateTime(2025, 2, 1), modified: new DateTime(2025, 2, 1));
+        var shotM = Screenshot(temp.Path, "m1.png", created: new DateTime(2022, 2, 1), modified: new DateTime(2022, 2, 1));
+        var shotZ = Screenshot(temp.Path, "z3.png", created: new DateTime(2019, 2, 1), modified: new DateTime(2019, 2, 1));
+        List<string> files = [late, shotZ, early, shotA, shotM];
+        PhotoSortFacts.Fill(files);
+
+        List<string> Sorted(bool ascending)
+        {
+            var mode = ExplorerViewOrderService.Map(ExplorerViewOrderService.DateTaken, ascending, default, true);
+            Assert.NotNull(mode);
+            var list = files.ToList();
+            DirectoryNavigator.Sort(list, mode.Value);
+            return list;
+        }
+
+        Assert.Equal([shotA, shotM, shotZ, early, late], Sorted(ascending: true));
+        Assert.Equal([late, early, shotA, shotM, shotZ], Sorted(ascending: false));
     }
 
     [Fact]

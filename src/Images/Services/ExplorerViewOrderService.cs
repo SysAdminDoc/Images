@@ -29,8 +29,8 @@ public static class ExplorerViewOrderService
     internal static readonly ShellPropertyKey FileExtension = new(new Guid("E4F10A3C-49E6-405D-8288-A23BD4EEAA6C"), 100);
 
     // Explorer's "Date" column (System.ItemDate) is a picture's capture date, and for a file
-    // without one the earlier of its created and modified dates, which is the date-taken sort's
-    // stand-in too. "Date taken" is System.Photo.DateTaken.
+    // without one the earlier of its created and modified dates. "Date taken" is
+    // System.Photo.DateTaken, and Explorer sorts a file without one before every capture date.
     internal static readonly ShellPropertyKey ItemDate = new(new Guid("F7DB74B4-4287-4103-AFBA-F1B13DCD75CF"), 100);
     internal static readonly ShellPropertyKey DateTaken = new(new Guid("14B81DA1-0135-4D31-96D9-6CBFC9671A99"), 36867);
 
@@ -91,7 +91,9 @@ public static class ExplorerViewOrderService
             return ascending ? DirectorySortMode.ModifiedOldest : DirectorySortMode.ModifiedNewest;
         if (key == DateCreated)
             return ascending ? DirectorySortMode.CreatedOldest : DirectorySortMode.CreatedNewest;
-        if (key == ItemDate || key == DateTaken)
+        if (key == ItemDate)
+            return ascending ? DirectorySortMode.DateOldest : DirectorySortMode.DateNewest;
+        if (key == DateTaken)
             return ascending ? DirectorySortMode.TakenOldest : DirectorySortMode.TakenNewest;
         if (key == Size)
             return ascending ? DirectorySortMode.SizeSmallest : DirectorySortMode.SizeLargest;

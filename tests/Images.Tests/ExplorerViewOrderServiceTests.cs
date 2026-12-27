@@ -14,12 +14,13 @@ public sealed class ExplorerViewOrderServiceTests
         { "name", true, null, DirectorySortMode.ExplorerLike },
         { "name", false, null, DirectorySortMode.NameDescending },
         { "name", true, "type", DirectorySortMode.ExtensionThenName },
-        // V140-265: Explorer's default "Date" column and "Date taken".
-        { "date", true, null, DirectorySortMode.TakenOldest },
-        { "date", false, null, DirectorySortMode.TakenNewest },
+        // V140-265: Explorer's default "Date" column. V140-304: "Date taken" orders files without
+        // a capture date differently, so it has its own sort.
+        { "date", true, null, DirectorySortMode.DateOldest },
+        { "date", false, null, DirectorySortMode.DateNewest },
         { "date taken", true, null, DirectorySortMode.TakenOldest },
         { "date taken", false, null, DirectorySortMode.TakenNewest },
-        { "name", true, "date", DirectorySortMode.TakenOldest },
+        { "name", true, "date", DirectorySortMode.DateOldest },
     };
 
     [Theory]
