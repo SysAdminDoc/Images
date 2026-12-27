@@ -496,6 +496,10 @@ public static class Strings
     public static string SettingsWindowTitle => Get(nameof(SettingsWindowTitle));
     public static string SettingsHeading => Get(nameof(SettingsHeading));
     public static string SettingsSubtitle => Get(nameof(SettingsSubtitle));
+    public static string SettingsSearchLabel => Get(nameof(SettingsSearchLabel));
+    public static string SettingsSearchHelp => Get(nameof(SettingsSearchHelp));
+    public static string SettingsSearchMatchCountFormat => Get(nameof(SettingsSearchMatchCountFormat));
+    public static string SettingsSearchNoMatchFormat => Get(nameof(SettingsSearchNoMatchFormat));
     public static string SettingsSectionGeneral => Get(nameof(SettingsSectionGeneral));
     public static string SettingsLanguageTitle => Get(nameof(SettingsLanguageTitle));
     public static string SettingsLanguageDescription => Get(nameof(SettingsLanguageDescription));

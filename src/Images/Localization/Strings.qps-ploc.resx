@@ -1998,6 +1998,10 @@ Details written to:
   <data name="SettingsSubtitle" xml:space="preserve">
     <value>[!!!!!!!! Preferences save automatically. !!!!!!!!]</value>
   </data>
+  <data name="SettingsSearchLabel" xml:space="preserve"><value>[!!!! Search settings !!!!]</value></data>
+  <data name="SettingsSearchHelp" xml:space="preserve"><value>[!!!!!!!!!!!! Shows only the settings whose name or description contains every word you type. Clear the box to see every page again. !!!!!!!!!!!!]</value></data>
+  <data name="SettingsSearchMatchCountFormat" xml:space="preserve"><value>[!!!!!! {0} matching setting(s). !!!!!!]</value></data>
+  <data name="SettingsSearchNoMatchFormat" xml:space="preserve"><value>[!!!!!!! No setting matches "{0}". !!!!!!!]</value></data>
   <data name="SettingsSectionGeneral" xml:space="preserve">
     <value>[!! General !!]</value>
   </data>

@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Settings now has a search box. Typing shows only the matching settings on every page, and clearing it brings every page back. (V140-287)
 - Face review can now accept and name every face in a group at once, and suggests names of people already in your library as you type. You can rename a person across your reviewed photos in one step, or merge two names into one, with Undo. Two faces in one photo given the same name are flagged. (V140-261)
 - Opening a JPEG XL file that has no room for content credentials now says so in the info panel, instead of showing nothing. (V140-311)
 - When a RAW photo and its JPEG twin share one sidecar, the RAW's saved edits no longer show up on the JPEG. (V140-310)
