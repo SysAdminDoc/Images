@@ -11,6 +11,7 @@ namespace Images;
 public partial class RecoveryCenterWindow : Window
 {
     private readonly RecoveryCenterService _recoveryCenter;
+    private readonly Action<IReadOnlyList<string>> _refreshCatalog;
     private readonly ObservableCollection<RecoveryActionRecord> _records = [];
 
     public RecoveryCenterWindow()
@@ -18,9 +19,11 @@ public partial class RecoveryCenterWindow : Window
     {
     }
 
-    internal RecoveryCenterWindow(RecoveryCenterService? recoveryCenter)
+    /// <param name="refreshCatalog">Tells the catalog about files put back, so its map shows the location they hold now.</param>
+    internal RecoveryCenterWindow(RecoveryCenterService? recoveryCenter, Action<IReadOnlyList<string>>? refreshCatalog = null)
     {
         _recoveryCenter = recoveryCenter ?? new RecoveryCenterService();
+        _refreshCatalog = refreshCatalog ?? MetadataWriteService.RefreshCatalogAfterRestore;
         InitializeComponent();
 
         RecordsList.ItemsSource = _records;
@@ -69,7 +72,14 @@ public partial class RecoveryCenterWindow : Window
         }
     }
 
-    private void RestoreButton_Click(object sender, RoutedEventArgs e)
+    private async void RestoreButton_Click(object sender, RoutedEventArgs e)
+        => await RestoreSelectedAsync();
+
+    private async void RestoreBatchButton_Click(object sender, RoutedEventArgs e)
+        => await RestoreSelectedBatchAsync();
+
+    /// <summary>Puts the selected record back off the window's thread; V140-134: the catalog follows at once.</summary>
+    internal async Task RestoreSelectedAsync()
     {
         var record = SelectedRecord;
         if (record is null)
@@ -78,7 +88,16 @@ public partial class RecoveryCenterWindow : Window
             return;
         }
 
-        var result = _recoveryCenter.Restore(record.Id);
+        RestoreButton.IsEnabled = false;
+        RestoreBatchButton.IsEnabled = false;
+        var result = await Task.Run(() =>
+        {
+            var restored = _recoveryCenter.Restore(record.Id);
+            if (restored is { Status: RecoveryRestoreStatus.Restored, Record: { Kind: RecoveryOperationKind.Writeback } written })
+                _refreshCatalog([written.OriginalPath]);
+            return restored;
+        });
+        RestoreBatchButton.IsEnabled = true;
         if (!string.IsNullOrWhiteSpace(result.RestoredPath))
             ShellChangeNotificationService.NotifyFileUpdated(result.RestoredPath);
 
@@ -92,12 +111,24 @@ public partial class RecoveryCenterWindow : Window
                     : RecoveryStatus.Warning);
     }
 
-    private void RestoreBatchButton_Click(object sender, RoutedEventArgs e)
+    internal async Task RestoreSelectedBatchAsync()
     {
         if (SelectedRecord is not { BatchId: { } batchId } record)
             return;
 
-        var result = _recoveryCenter.RestoreBatch(batchId);
+        RestoreButton.IsEnabled = false;
+        RestoreBatchButton.IsEnabled = false;
+        var result = await Task.Run(() =>
+        {
+            var written = _recoveryCenter.ListRestorableBatch(batchId)
+                .Where(item => item.Kind == RecoveryOperationKind.Writeback)
+                .Select(item => item.OriginalPath)
+                .ToList();
+            var restored = _recoveryCenter.RestoreBatch(batchId);
+            _refreshCatalog(written);
+            return restored;
+        });
+        RestoreBatchButton.IsEnabled = true;
         RefreshRecords(record.Id);
         SetStatus(result.Message, result.FailedCount == 0 ? RecoveryStatus.Ready : RecoveryStatus.Warning);
     }

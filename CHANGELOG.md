@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Restoring a location change from the Recovery Center now moves the photo back to its old place on the catalog map right away.
 - PNG and RAW photos whose location is saved only in a sidecar file now show it in the details panel, with the map link. Strip location removes it, and Undo brings it back.
 - After you strip a photo's location, the message now offers Undo, which puts the original coordinates back exactly as they were.
 - A new Photo map in the Organize menu shows every photo with a location on a world map, grouped into clusters that split apart as you zoom in. Picking a place shows its photos in the gallery, and the map works fully offline.

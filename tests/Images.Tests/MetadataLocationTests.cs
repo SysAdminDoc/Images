@@ -258,7 +258,7 @@ public sealed class MetadataLocationTests
         => new() { [MetadataField.Location] = value };
 
     /// <summary>A camera's EXIF data: 33° 51' 24.4" S, 151° 12' 55.2" E, Sydney.</summary>
-    private static byte[] ExifWithLocation(bool littleEndian)
+    internal static byte[] ExifWithLocation(bool littleEndian)
     {
         var exif = new JpegMetadataSamples.ExifBuilder(littleEndian);
         var location = exif.AddDirectory(0,
@@ -294,7 +294,7 @@ public sealed class MetadataLocationTests
     private static void Near(double expected, double actual)
         => Assert.InRange(Math.Abs(expected - actual), 0, 1e-6);
 
-    private static void At(CatalogService catalog, string path, double latitude, double longitude)
+    internal static void At(CatalogService catalog, string path, double latitude, double longitude)
     {
         var facts = catalog.GetByPath(path)!.ExifFacts;
         Near(latitude, facts.Latitude!.Value);

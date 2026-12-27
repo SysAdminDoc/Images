@@ -248,11 +248,57 @@ public sealed class MetadataWriteService
 
     private void RefreshCatalogLocation(string path)
     {
-        if (_catalog.Value is not { } catalog)
-            return;
+        if (_catalog.Value is { } catalog)
+            RefreshCatalogLocation(catalog, path);
+    }
 
+    private static void RefreshCatalogLocation(CatalogService catalog, string path)
+    {
         GpsText? position = GpsText.TryParse(Read(path).GetValueOrDefault(MetadataField.Location), out var read) ? read : null;
         catalog.RefreshLocation(path, position?.Latitude, position?.Longitude);
+    }
+
+    /// <summary>
+    /// V140-134: the catalog's map follows the files the Recovery Center put back, whatever wrote
+    /// them. Only updates a catalog that's already there.
+    /// </summary>
+    public static void RefreshCatalogAfterRestore(IReadOnlyList<string> restoredPaths)
+    {
+        if (restoredPaths.Count > 0 && OpenExistingCatalog() is { } catalog)
+            RefreshCatalogLocations(catalog, restoredPaths);
+    }
+
+    /// <summary>Gives each photo behind <paramref name="changedPaths"/> the location it holds now.</summary>
+    internal static void RefreshCatalogLocations(CatalogService catalog, IEnumerable<string> changedPaths)
+    {
+        foreach (var photo in changedPaths.SelectMany(PhotosFor).Distinct(StringComparer.OrdinalIgnoreCase))
+            RefreshCatalogLocation(catalog, photo);
+    }
+
+    /// <summary>A photo stands for itself. <c>photo.jpg.xmp</c> stands for photo.jpg, and <c>photo.xmp</c> for every photo.* beside it.</summary>
+    private static IEnumerable<string> PhotosFor(string path)
+    {
+        if (!Path.GetExtension(path).Equals(".xmp", StringComparison.OrdinalIgnoreCase))
+            return [path];
+
+        var stem = path[..^4];
+        if (File.Exists(stem))
+            return [stem];
+
+        try
+        {
+            var folder = Path.GetDirectoryName(stem);
+            return string.IsNullOrEmpty(folder) || !Directory.Exists(folder)
+                ? []
+                : Directory.EnumerateFiles(folder, Path.GetFileName(stem) + ".*")
+                    .Where(file => !Path.GetExtension(file).Equals(".xmp", StringComparison.OrdinalIgnoreCase))
+                    .ToArray();
+        }
+        catch (Exception ex) when (IsWriteFailure(ex))
+        {
+            Log.LogDebug(ex, "Could not list the photos beside {Path}", path);
+            return [];
+        }
     }
 
     // A location change never creates a catalog; it only updates one that's already there.
