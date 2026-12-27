@@ -42,7 +42,7 @@ public sealed class DuplicateCleanupWindowTests
 
                 Assert.Equal("a.png", window.PrimaryNameText.Text);
                 Assert.Equal(1, ReviewCount(window, Strings.DuplicateCleanupRuleName));
-                Assert.Equal(Strings.Format(nameof(Strings.DuplicateCleanupReviewQuarantineFormat), 1, ""), window.QuarantinePlanText.Text);
+                Assert.Equal(Strings.FormatPlural("DuplicateCleanupReviewQuarantineFormat", 1), window.QuarantinePlanText.Text);
                 var saved = DuplicateKeepRules.Load(settings);
                 Assert.Equal(DuplicateKeepRuleKind.FileSize, saved[0].Kind);
                 Assert.Equal(new DuplicateKeepRule(DuplicateKeepRuleKind.Folder, DuplicateKeepRules.Reference, IsEnabled: false), saved[1]);

@@ -330,7 +330,7 @@ public sealed class NonDestructiveEditService
             return new EditStackMutationResult(
                 true,
                 PrimarySidecarPath(normalizedPath),
-                $"Cleared {removedCount} baked edit operation{Plural(removedCount)}." + DescribeKeptSidecar(kept));
+                Strings.FormatPlural("EditClearedBakedOperationsFormat", removedCount) + DescribeKeptSidecar(kept));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or System.Xml.XmlException)
         {
@@ -364,7 +364,7 @@ public sealed class NonDestructiveEditService
             var sidecarPath = WriteExportProvenance(outputPath, CreateProvenance(normalizedPath, snapshot, operations, virtualCopyId));
             var message = operations.Count == 0
                 ? "Saved copy and wrote export provenance."
-                : $"Applied {operations.Count} edit operation{Plural(operations.Count)} and wrote export provenance.";
+                : Strings.FormatPlural("EditAppliedOperationsWithProvenanceFormat", operations.Count);
             return new EditExportResult(
                 true,
                 outputPath,
@@ -1142,8 +1142,6 @@ public sealed class NonDestructiveEditService
         => parameters.TryGetValue(key, out var raw) && bool.TryParse(raw, out var parsed)
             ? parsed
             : fallback;
-
-    private static string Plural(int count) => count == 1 ? "" : "s";
 
     private static void TryDeleteFile(string path)
     {

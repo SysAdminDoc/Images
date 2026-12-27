@@ -179,7 +179,7 @@ public partial class FaceReviewWindow : Window, INotifyPropertyChanged
         using var analysisCts = new CancellationTokenSource();
         _analysisCts = analysisCts;
         SetBusy(true);
-        StatusText = Strings.Format("FaceReviewAnalyzingStatusFormat", paths.Count);
+        StatusText = Strings.FormatPlural("FaceReviewAnalyzingStatusFormat", paths.Count);
         try
         {
             var analysis = await Task.Run(
@@ -203,8 +203,14 @@ public partial class FaceReviewWindow : Window, INotifyPropertyChanged
             RefreshNameSuggestions();
             StatusText = CloudFileState.WithNote(
                 analysis.Failures.Count == 0
-                    ? Strings.Format("FaceReviewAnalyzedStatusFormat", Items.Count, paths.Count)
-                    : Strings.Format("FaceReviewAnalyzedWithFailuresStatusFormat", Items.Count, analysis.Failures.Count),
+                    ? Strings.Format(
+                        "FaceReviewAnalyzedStatusFormat",
+                        Strings.FormatPlural("FaceReviewAnalyzedRegionsFormat", Items.Count),
+                        Strings.FormatPlural("FaceReviewAnalyzedImagesFormat", paths.Count))
+                    : Strings.Format(
+                        "FaceReviewAnalyzedWithFailuresStatusFormat",
+                        Strings.FormatPlural("FaceReviewAnalyzedRegionsFormat", Items.Count),
+                        Strings.FormatPlural("FaceReviewAnalyzedImagesFormat", analysis.Failures.Count)),
                 analysis.LeftInCloudCount);
             RefreshGate();
         }
@@ -273,8 +279,8 @@ public partial class FaceReviewWindow : Window, INotifyPropertyChanged
         }
 
         StatusText = name.Length > 0
-            ? Strings.Format("FaceReviewGroupAcceptedNamedFormat", group.Count, selected.ClusterLabel, name)
-            : Strings.Format("FaceReviewGroupAcceptedFormat", group.Count, selected.ClusterLabel);
+            ? Strings.FormatPlural("FaceReviewGroupAcceptedNamedFormat", group.Count, group.Count, selected.ClusterLabel, name)
+            : Strings.FormatPlural("FaceReviewGroupAcceptedFormat", group.Count, group.Count, selected.ClusterLabel);
     }
 
     private void NameSuggestion_Click(object sender, RoutedEventArgs e)
@@ -346,8 +352,19 @@ public partial class FaceReviewWindow : Window, INotifyPropertyChanged
             }
 
             StatusText = rename.FailedSidecars == 0
-                ? Strings.Format("FaceReviewRenamedFormat", from, to, rename.RenamedFaces, rename.Sidecars.Count, renamedItems.Count)
-                : Strings.Format("FaceReviewRenamedWithFailuresFormat", from, to, rename.RenamedFaces, rename.FailedSidecars);
+                ? Strings.Format(
+                    "FaceReviewRenamedFormat",
+                    from,
+                    to,
+                    Strings.FormatPlural("FaceReviewSavedFacesFormat", rename.RenamedFaces),
+                    Strings.FormatPlural("FaceReviewSidecarsFormat", rename.Sidecars.Count),
+                    renamedItems.Count)
+                : Strings.Format(
+                    "FaceReviewRenamedWithFailuresFormat",
+                    from,
+                    to,
+                    Strings.FormatPlural("FaceReviewSavedFacesFormat", rename.RenamedFaces),
+                    Strings.FormatPlural("FaceReviewSidecarsFormat", rename.FailedSidecars));
             _statusUndo.Offer(() => LastUndo = UndoRenameAsync(rename, renamedItems));
         }
         catch (Exception ex)
@@ -375,7 +392,7 @@ public partial class FaceReviewWindow : Window, INotifyPropertyChanged
 
         StatusText = skipped == 0
             ? Strings.Format("FaceReviewRenameUndoneFormat", rename.OldName)
-            : Strings.Format("FaceReviewRenameUndonePartialFormat", restored, skipped);
+            : Strings.FormatPlural("FaceReviewRenameUndonePartialFormat", restored, restored, skipped);
     }
 
     private async void MergeButton_Click(object sender, RoutedEventArgs e)

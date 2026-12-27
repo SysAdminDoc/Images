@@ -128,8 +128,8 @@ public static class RetouchBrushService
         return (clone, heal) switch
         {
             (> 0, > 0) => $"Retouch ({clone} clone, {heal} heal)",
-            (> 0, 0) => $"Clone stamp ({clone} stroke{Plural(clone)})",
-            (0, > 0) => $"Healing brush ({heal} stroke{Plural(heal)})",
+            (> 0, 0) => Strings.FormatPlural("RetouchCloneLabelFormat", clone),
+            (0, > 0) => Strings.FormatPlural("RetouchHealLabelFormat", heal),
             _ => "Retouch"
         };
     }
@@ -141,9 +141,7 @@ public static class RetouchBrushService
 
         var averageRadius = strokes.Average(stroke => stroke.Radius);
         var averageStrength = strokes.Average(stroke => stroke.Strength);
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"{strokes.Count} stroke{Plural(strokes.Count)}, radius {averageRadius:0.#} px, strength {averageStrength:P0}");
+        return Strings.FormatPlural("RetouchSummaryFormat", strokes.Count, strokes.Count, averageRadius, averageStrength);
     }
 
     public static void Apply(MagickImage image, IEnumerable<RetouchBrushStroke> strokes)
@@ -280,8 +278,6 @@ public static class RetouchBrushService
         var blended = current + (target - current) * Math.Clamp(amount, 0, 1);
         return (byte)Math.Clamp((int)Math.Round(blended, MidpointRounding.AwayFromZero), 0, 255);
     }
-
-    private static string Plural(int count) => count == 1 ? "" : "s";
 
     private readonly record struct Rgba(double Red, double Green, double Blue)
     {

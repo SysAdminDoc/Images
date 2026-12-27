@@ -1731,7 +1731,7 @@
 
                         <Border Style="{StaticResource SettingsCard}">
                             <StackPanel>
-                                <TextBlock Text="Local storage"
+                                <TextBlock Text="{loc:Loc SettingsLocalStorageTitle}"
                                            Style="{StaticResource Text.Body}"
                                            FontWeight="SemiBold" />
                                 <TextBlock Text="{Binding StorageDetail}"
@@ -1746,7 +1746,7 @@
                                             MinHeight="32"
                                             Margin="0,0,8,8"
                                             AutomationProperties.Name="{loc:Loc AutomationSettingsWindowClearThumbnailCache}">
-                                        <TextBlock Text="Clear thumbnails" VerticalAlignment="Center" />
+                                        <TextBlock Text="{loc:Loc SettingsClearThumbnailsButton}" VerticalAlignment="Center" />
                                     </Button>
 
                                     <Button Style="{StaticResource ChromeButton}"
@@ -1755,7 +1755,7 @@
                                             MinHeight="32"
                                             Margin="0,0,8,8"
                                             AutomationProperties.Name="{loc:Loc AutomationSettingsWindowClearLogFiles}">
-                                        <TextBlock Text="Clear logs" VerticalAlignment="Center" />
+                                        <TextBlock Text="{loc:Loc SettingsClearLogsButton}" VerticalAlignment="Center" />
                                     </Button>
 
                                     <Button Style="{StaticResource ChromeButton}"
@@ -1764,7 +1764,7 @@
                                             MinHeight="32"
                                             Margin="0,0,8,8"
                                             AutomationProperties.Name="{loc:Loc AutomationSettingsWindowClearRecoveryActionLog}">
-                                        <TextBlock Text="Clear recovery log" VerticalAlignment="Center" />
+                                        <TextBlock Text="{loc:Loc SettingsClearRecoveryLogButton}" VerticalAlignment="Center" />
                                     </Button>
 
                                     <Button Style="{StaticResource ChromeButton}"
@@ -1773,7 +1773,7 @@
                                             MinHeight="32"
                                             Margin="0,0,8,8"
                                             AutomationProperties.Name="{loc:Loc AutomationSettingsWindowClearNetworkActivityLog}">
-                                        <TextBlock Text="Clear network log" VerticalAlignment="Center" />
+                                        <TextBlock Text="{loc:Loc SettingsClearNetworkLogButton}" VerticalAlignment="Center" />
                                     </Button>
 
                                     <Button Style="{StaticResource ChromeButton}"
@@ -1782,7 +1782,7 @@
                                             MinHeight="32"
                                             Margin="0,0,8,8"
                                             AutomationProperties.Name="{loc:Loc AutomationSettingsWindowClearLocalDerivedData}">
-                                        <TextBlock Text="Clear derived data" VerticalAlignment="Center" />
+                                        <TextBlock Text="{loc:Loc SettingsClearDerivedDataButton}" VerticalAlignment="Center" />
                                     </Button>
 
                                     <Button Style="{StaticResource ChromeButton}"
@@ -1797,7 +1797,7 @@
                                                        FontSize="12"
                                                        Margin="0,0,7,0"
                                                        VerticalAlignment="Center" />
-                                            <TextBlock Text="Refresh" VerticalAlignment="Center" />
+                                            <TextBlock Text="{loc:Loc SettingsRefreshStorageButton}" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Button>
                                 </WrapPanel>

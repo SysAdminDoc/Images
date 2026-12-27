@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Xml.Linq;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -257,7 +258,7 @@ public sealed class TagGraphService
                 tags,
                 tags.Count == 0
                     ? "Sidecar has no keyword tags."
-                    : $"Imported {tags.Count} tag{Plural(tags.Count)} from sidecar.");
+                    : Strings.FormatPlural("TagGraphImportedSidecarTagsFormat", tags.Count));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.Xml.XmlException)
         {
@@ -319,7 +320,7 @@ public sealed class TagGraphService
                 true,
                 sidecarPath,
                 expandedTags.Count,
-                $"Exported {expandedTags.Count} tag{Plural(expandedTags.Count)} to sidecar.");
+                Strings.FormatPlural("TagGraphExportedSidecarTagsFormat", expandedTags.Count));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.Xml.XmlException or InvalidOperationException)
         {
@@ -891,8 +892,6 @@ public sealed class TagGraphService
                     tags.OrderBy(tag => tag, StringComparer.OrdinalIgnoreCase)
                         .Select(tag => new XElement(rdf + "li", tag)))));
     }
-
-    private static string Plural(int count) => count == 1 ? "" : "s";
 
     private sealed class TagGraphDocument
     {

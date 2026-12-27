@@ -542,10 +542,9 @@ public sealed class RecoveryCenterService
             }
         }
 
-        var plural = restored == 1 ? "" : "s";
         var message = failed == 0
-            ? Strings.Format(nameof(Strings.RecoveryCenterBatchRestoredFormat), restored, plural)
-            : Strings.Format(nameof(Strings.RecoveryCenterBatchPartialFormat), restored, plural, failed);
+            ? Strings.FormatPlural("RecoveryCenterBatchRestoredFormat", restored)
+            : Strings.FormatPlural("RecoveryCenterBatchPartialFormat", restored, restored, failed);
         if (missing.Count > 0)
             message += " " + Strings.Format(nameof(Strings.RecoveryCenterBatchMissingFormat), NameList(missing));
 

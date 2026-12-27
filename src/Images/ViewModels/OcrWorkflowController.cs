@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using ImageMagick;
+using Images.Localization;
 using Images.Services;
 using Windows.Media.Ocr;
 
@@ -173,7 +174,7 @@ public sealed class OcrWorkflowController : ObservableObject, IDisposable
 
             OcrOverlayLines = new ObservableCollection<OcrTextLine>(lines);
             IsOcrMode = true;
-            _notify($"{lines.Count} text region{(lines.Count == 1 ? "" : "s")} found");
+            _notify(Strings.FormatPlural("OcrTextRegionsFoundFormat", lines.Count));
         }
         catch (OperationCanceledException)
         {

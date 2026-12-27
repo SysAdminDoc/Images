@@ -323,8 +323,9 @@ public partial class AboutWindow : Window
         else
         {
             var totalBytes = NetworkEgressService.TotalBytes;
-            NetworkActivitySummary.Text = Strings.Format(
-                nameof(Strings.AboutNetworkActivitySummaryFormat),
+            NetworkActivitySummary.Text = Strings.FormatPlural(
+                "AboutNetworkActivitySummaryFormat",
+                count,
                 count,
                 FormatBytes(totalBytes));
         }

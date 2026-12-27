@@ -51,7 +51,7 @@ public partial class ScanWindow : Window
         SourceCombo.SelectedIndex = 0;
         SourceCombo.IsEnabled = true;
         ScanButton.IsEnabled = true;
-        StatusText.Text = Strings.Format(nameof(Strings.ScanReadyFormat), sources.Count, sources.Count == 1 ? "" : "s");
+        StatusText.Text = Strings.FormatPlural("ScanReadyFormat", sources.Count);
     }
 
     private void ChangeFolderButton_Click(object sender, RoutedEventArgs e)

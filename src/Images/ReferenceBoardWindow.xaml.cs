@@ -74,9 +74,12 @@ public partial class ReferenceBoardWindow : Window
         }
 
         if (added > 0 && skipped > 0)
-            SetStatus(Strings.Format(nameof(Strings.ReferenceBoardAddedAndSkippedFormat), added, Plural(added), skipped, Plural(skipped)));
+            SetStatus(Strings.Format(
+                nameof(Strings.ReferenceBoardAddedAndSkippedFormat),
+                Strings.FormatPlural("ReferenceBoardAddedCountFormat", added),
+                Strings.FormatPlural("ReferenceBoardSkippedCountFormat", skipped)));
         else if (added > 0)
-            SetStatus(Strings.Format(nameof(Strings.ReferenceBoardAddedReferencesFormat), added, Plural(added)));
+            SetStatus(Strings.FormatPlural("ReferenceBoardAddedReferencesFormat", added));
         else if (skipped > 0)
             SetStatus(SupportedImageFormats.DropUnsupportedMessage);
 
@@ -800,6 +803,4 @@ public partial class ReferenceBoardWindow : Window
         scale = Math.Min(1, scale);
         return new Size(Math.Max(1, width * scale), Math.Max(1, height * scale));
     }
-
-    private static string Plural(int count) => count == 1 ? string.Empty : "s";
 }

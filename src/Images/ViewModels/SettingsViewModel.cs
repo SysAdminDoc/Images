@@ -1286,10 +1286,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         ArgumentNullException.ThrowIfNull(preview);
         var status = Strings.Format(
             nameof(Strings.SettingsTransferImportedFormat),
-            preview.Settings.Count,
-            Plural(preview.Settings.Count),
-            preview.Hotkeys.Count,
-            Plural(preview.Hotkeys.Count),
+            Strings.FormatPlural("SettingsTransferImportedSettingsFormat", preview.Settings.Count),
+            Strings.FormatPlural("SettingsTransferImportedShortcutsFormat", preview.Hotkeys.Count),
             preview.IgnoredCount);
         if (preview.WeakenedSafetySettings.Count == 0)
             return status;
@@ -1543,7 +1541,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
                 }
             }
             SetStatus(
-                kept == 0 ? Strings.SettingsLogsCleared : Strings.Format(nameof(Strings.SettingsLogsClearedPartialFormat), kept, Plural(kept)),
+                kept == 0 ? Strings.SettingsLogsCleared : Strings.FormatPlural("SettingsLogsClearedPartialFormat", kept),
                 kept == 0 ? SettingsStatusToneKind.Success : SettingsStatusToneKind.Warning);
             RefreshStorageDetail();
         }
@@ -1564,7 +1562,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             var cleared = _recovery.ClearLog();
             SetStatus(
                 cleared is { KeptCount: > 0 }
-                    ? Strings.Format(nameof(Strings.SettingsRecoveryLogClearedKeptFormat), cleared.KeptCount, Plural(cleared.KeptCount))
+                    ? Strings.FormatPlural("SettingsRecoveryLogClearedKeptFormat", cleared.KeptCount)
                     : Strings.SettingsRecoveryLogCleared,
                 SettingsStatusToneKind.Success);
             RefreshStorageDetail();
@@ -1634,16 +1632,16 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
         SetStatus(
             result.Succeeded
-                ? Strings.Format(
-                    nameof(Strings.SettingsLocalDataQuarantinedFormat),
+                ? Strings.FormatPlural(
+                    "SettingsLocalDataQuarantinedFormat",
                     result.ClearedStores,
-                    Plural(result.ClearedStores),
+                    result.ClearedStores,
                     LocalDataStoreRegistry.FormatBytes(result.ClearedBytes),
                     result.BatchDirectory)
-                : Strings.Format(
-                    nameof(Strings.SettingsLocalDataQuarantinedPartialFormat),
+                : Strings.FormatPlural(
+                    "SettingsLocalDataQuarantinedPartialFormat",
                     result.ClearedStores,
-                    Plural(result.ClearedStores),
+                    result.ClearedStores,
                     result.FailedStoreIds.Count,
                     result.BatchDirectory),
             result.Succeeded ? SettingsStatusToneKind.Success : SettingsStatusToneKind.Warning);
@@ -1669,8 +1667,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         GalleryStackCovers.Restore(_settings, covers);
         SetStatus(Strings.SettingsLocalDataRestored, SettingsStatusToneKind.Success);
     }
-
-    private static string Plural(int count) => count == 1 ? string.Empty : "s";
 
     private void OpenAppData()
     {

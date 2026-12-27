@@ -33,7 +33,7 @@ public partial class RenamePatternWindow : Window
         _renames = renames;
         InitializeComponent();
 
-        SubtitleText.Text = Strings.Format(nameof(Strings.RenamePatternSubtitleFormat), photos.Count, photos.Count == 1 ? "" : "s");
+        SubtitleText.Text = Strings.FormatPlural("RenamePatternSubtitleFormat", photos.Count);
         foreach (var token in RenamePattern.Tokens)
         {
             var button = new Button

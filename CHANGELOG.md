@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Messages that count things now use real singular and plural wording instead of adding an English "s", so translations can read naturally. A few labels in Settings, the Model Manager and the main window gesture guide can now be translated. (V140-281)
 - Scripts, plugins and the other sandboxed tools no longer share one sandbox, so a script can't read files that were opened only for another tool. (V140-301)
 - Pictures are now decoded inside a Windows sandbox with no network access that can read only the picture being opened, so a malformed picture can't reach your other files or the internet. Running a script in the portable version no longer stops pictures and Explorer thumbnails from opening. (V140-273)
 - In Settings, pressing Tab after a search now goes straight to the first setting found instead of stopping on the page name first. (V140-316)

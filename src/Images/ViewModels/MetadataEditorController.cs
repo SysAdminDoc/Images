@@ -314,7 +314,7 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
         catch (Exception ex) when (MetadataWriteService.IsWriteFailure(ex) || ex is InvalidOperationException)
         {
             Log.LogWarning(ex, "Applying the metadata template failed");
-            _toast(Strings.Format(nameof(Strings.MetadataWriteFailedFormat), paths.Count, Plural(paths.Count), ex.Message), null);
+            _toast(Strings.FormatPlural("MetadataWriteFailedFormat", paths.Count, paths.Count, ex.Message), null);
         }
         finally
         {
@@ -336,8 +336,8 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
         {
             var reason = result.Failed[0].Message;
             _toast(changed == 0
-                ? Strings.Format(nameof(Strings.MetadataWriteFailedFormat), result.Failed.Count, Plural(result.Failed.Count), reason)
-                : WithNote(Strings.Format(nameof(Strings.MetadataTemplateAppliedPartialFormat), template.Name, changed, Plural(changed), result.Failed.Count, reason), result), undo);
+                ? Strings.FormatPlural("MetadataWriteFailedFormat", result.Failed.Count, result.Failed.Count, reason)
+                : WithNote(Strings.FormatPlural("MetadataTemplateAppliedPartialFormat", changed, template.Name, changed, result.Failed.Count, reason), result), undo);
         }
         else if (changed == 0)
         {
@@ -345,7 +345,7 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
         }
         else
         {
-            _toast(WithNote(Strings.Format(nameof(Strings.MetadataTemplateAppliedFormat), template.Name, changed, Plural(changed)), result), undo);
+            _toast(WithNote(Strings.FormatPlural("MetadataTemplateAppliedFormat", changed, template.Name, changed), result), undo);
         }
     }
 
@@ -384,12 +384,12 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
         {
             var reason = result.Failed[0].Message;
             _toast(changed == 0
-                ? Strings.Format(nameof(Strings.MetadataWriteFailedFormat), result.Failed.Count, Plural(result.Failed.Count), reason)
-                : WithNote(Strings.Format(nameof(Strings.MetadataGpxAppliedPartialFormat), changed, Plural(changed), result.Failed.Count, reason), result), undo);
+                ? Strings.FormatPlural("MetadataWriteFailedFormat", result.Failed.Count, result.Failed.Count, reason)
+                : WithNote(Strings.FormatPlural("MetadataGpxAppliedPartialFormat", changed, changed, result.Failed.Count, reason), result), undo);
         }
         else
         {
-            _toast(WithNote(Strings.Format(nameof(Strings.MetadataGpxAppliedFormat), changed, Plural(changed)), result), undo);
+            _toast(WithNote(Strings.FormatPlural("MetadataGpxAppliedFormat", changed), result), undo);
         }
 
         await ReloadDetailsOfAsync(paths);
@@ -425,12 +425,12 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
         {
             var reason = result.Failed[0].Message;
             _toast(changed == 0
-                ? Strings.Format(nameof(Strings.MetadataWriteFailedFormat), result.Failed.Count, Plural(result.Failed.Count), reason)
-                : WithNote(Strings.Format(nameof(Strings.MetadataShiftAppliedPartialFormat), changed, Plural(changed), result.Failed.Count, reason), result), undo);
+                ? Strings.FormatPlural("MetadataWriteFailedFormat", result.Failed.Count, result.Failed.Count, reason)
+                : WithNote(Strings.FormatPlural("MetadataShiftAppliedPartialFormat", changed, changed, result.Failed.Count, reason), result), undo);
         }
         else
         {
-            _toast(WithNote(Strings.Format(nameof(Strings.MetadataShiftAppliedFormat), changed, Plural(changed)), result), undo);
+            _toast(WithNote(Strings.FormatPlural("MetadataShiftAppliedFormat", changed), result), undo);
         }
 
         await ReloadDetailsOfAsync(paths);
@@ -493,7 +493,7 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
         catch (Exception ex) when (MetadataWriteService.IsWriteFailure(ex) || ex is InvalidOperationException)
         {
             Log.LogWarning(ex, "Filling in the place of a {Extension} file failed", Path.GetExtension(path));
-            _toast(Strings.Format(nameof(Strings.MetadataWriteFailedFormat), 1, Plural(1), ex.Message), null);
+            _toast(Strings.FormatPlural("MetadataWriteFailedFormat", 1, 1, ex.Message), null);
         }
         finally
         {
@@ -531,8 +531,8 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
         }
 
         _toast(result.Failed == 0
-            ? Strings.Format(nameof(Strings.MetadataWriteUndoneFormat), result.Restored, Plural(result.Restored))
-            : Strings.Format(nameof(Strings.MetadataWriteUndoFailedFormat), result.Failed, Plural(result.Failed)), null);
+            ? Strings.FormatPlural("MetadataWriteUndoneFormat", result.Restored)
+            : Strings.FormatPlural("MetadataWriteUndoFailedFormat", result.Failed), null);
         await ReloadDetailsOfAsync(paths);
     }
 
@@ -633,7 +633,7 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
         catch (Exception ex) when (MetadataWriteService.IsWriteFailure(ex) || ex is InvalidOperationException)
         {
             Log.LogWarning(ex, "Saving the details of a {Extension} file failed", Path.GetExtension(path));
-            _toast(Strings.Format(nameof(Strings.MetadataWriteFailedFormat), 1, Plural(1), ex.Message), null);
+            _toast(Strings.FormatPlural("MetadataWriteFailedFormat", 1, 1, ex.Message), null);
         }
         finally
         {
@@ -678,6 +678,4 @@ public sealed class MetadataEditorController : ObservableObject, IDisposable
 
         _pending.Clear();
     }
-
-    private static string Plural(int count) => count == 1 ? "" : "s";
 }

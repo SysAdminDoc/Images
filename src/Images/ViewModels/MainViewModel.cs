@@ -4120,9 +4120,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 : $" · {GalleryFilterSummaryText}";
 
             if (HasGalleryFilter)
-                return Strings.Format(nameof(Strings.MainGalleryStatusFilteredFormat), GalleryItems.Count, total, Plural(total), FolderSortLabel, smartSummary);
+                return Strings.FormatPlural("MainGalleryStatusFilteredFormat", total, GalleryItems.Count, total, FolderSortLabel, smartSummary);
 
-            return Strings.Format(nameof(Strings.MainGalleryStatusFormat), total, Plural(total), FolderSortLabel);
+            return Strings.FormatPlural("MainGalleryStatusFormat", total, total, FolderSortLabel);
         }
     }
     public bool HasGalleryFilter => !string.IsNullOrWhiteSpace(GalleryFilterText);
@@ -5834,7 +5834,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
             await OpenFileListAsync(files, showOperationStatus: false, alreadyChecked: true);
             IsGalleryOpen = true;
-            Toast(Strings.Format(nameof(Strings.MainToastLoadedImagesFormat), files.Count, Plural(files.Count), Path.GetFileName(folder)));
+            Toast(Strings.FormatPlural("MainToastLoadedImagesFormat", files.Count, files.Count, Path.GetFileName(folder)));
         }
         finally
         {
@@ -7155,9 +7155,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     private bool PrefersLosslessJpegTrim => _settings.GetBool(Keys.LosslessJpegTrimPreferred, false);
-
-    /// <summary>The ending the resources' "{0} item{1}" formats add for counts other than one.</summary>
-    private static string Plural(int count) => count == 1 ? string.Empty : "s";
 
     /// <summary>
     /// A rotation or crop written to a JPEG that can go two ways: re-encoded with every pixel kept,
@@ -10139,7 +10136,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             _preload.Reset();
             LoadCurrent();
             var message = result.SidecarFailure is not null ? Strings.MainToastGpsSidecarFailed
-                : removed > 0 ? Strings.Format(nameof(Strings.MainToastGpsRemovedFormat), removed, Plural(removed))
+                : removed > 0 ? Strings.FormatPlural("MainToastGpsRemovedFormat", removed)
                 : Strings.MainToastGpsRemovedFromSidecar;
             // V140-136: the copies kept before the writes put the coordinates back byte for byte.
             if (result.Undoable)
@@ -10218,9 +10215,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     backupPath);
                 _preload.Reset();
                 LoadCurrent();
-                Toast(string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    Strings.MainToastMetadataStripped, label, result.RemovedCount,
-                    result.RemovedCount == 1 ? "field" : "fields"));
+                Toast(Strings.FormatPlural("MainToastMetadataStripped", result.RemovedCount, label, result.RemovedCount));
             }
         }
         catch (InPlaceEditRefusedException ex)

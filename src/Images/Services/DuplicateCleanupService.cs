@@ -63,7 +63,7 @@ public sealed record DuplicateCleanupFinding(
             var referenceCount = Candidates.Count(candidate => candidate.IsReference);
             var size = Candidates[0].SizeText;
             var root = referenceCount > 0
-                ? $"{referenceCount} reference candidate{Plural(referenceCount)}"
+                ? Strings.FormatPlural("DuplicateCleanupReferenceCandidatesFormat", referenceCount)
                 : "No reference candidate";
 
             return Kind == DuplicateCleanupFindingKind.ExactDuplicate
@@ -77,8 +77,6 @@ public sealed record DuplicateCleanupFinding(
     public string ActionSummary => ExtraCandidates.Count == 1
         ? $"Extra candidate: {ExtraCandidates[0].FileName}"
         : $"Extra candidates: {ExtraCandidates.Count}";
-
-    private static string Plural(int count) => count == 1 ? string.Empty : "s";
 }
 
 public sealed record DuplicateCleanupScanResult(

@@ -963,7 +963,7 @@ public partial class AnnotationsWindow : Window
         UpdateRedactWarning();
         StatusText.Text = _items.Count == 0
             ? Strings.AnnotationNoItemsStatus
-            : Strings.Format("AnnotationReadyStatusFormat", _items.Count, _items.Count == 1 ? "" : "s") + " " + Strings.AnnotationSelectHint;
+            : Strings.FormatPlural("AnnotationReadyStatusFormat", _items.Count) + " " + Strings.AnnotationSelectHint;
     }
 
     private void ShowLoadErrorStatus()

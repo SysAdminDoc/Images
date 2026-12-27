@@ -158,8 +158,7 @@ public sealed class RecycleBinDeleteService
         if (quarantined == 0)
             return recycleSummary;
 
-        var quarantineSummary = Strings.Format(
-            nameof(Strings.DeleteQuarantinedCountFormat), quarantined, quarantined == 1 ? "" : "s");
+        var quarantineSummary = Strings.FormatPlural("DeleteQuarantinedCountFormat", quarantined);
         return recycled == 0 && failed == 0 ? quarantineSummary : recycleSummary + " " + quarantineSummary;
     }
 

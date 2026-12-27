@@ -87,7 +87,7 @@ public partial class MacroActionWindow : Window
 
         foreach (var path in dialog.FileNames)
             AddSource(path);
-        SetStatus(Strings.Format(nameof(Strings.MacroAddedSourceFilesFormat), dialog.FileNames.Length, Plural(dialog.FileNames.Length)), MacroActionStatus.Ready);
+        SetStatus(Strings.FormatPlural("MacroAddedSourceFilesFormat", dialog.FileNames.Length), MacroActionStatus.Ready);
     }
 
     private void AddFolderButton_Click(object sender, RoutedEventArgs e)
@@ -254,7 +254,7 @@ public partial class MacroActionWindow : Window
             RefreshStepNumbers();
             RefreshEmptyState();
             RefreshSummary();
-            SetStatus(Strings.Format(nameof(Strings.MacroValidResultFormat), plan.Actions.Count, Plural(plan.Actions.Count)), MacroActionStatus.Ready);
+            SetStatus(Strings.FormatPlural("MacroValidResultFormat", plan.Actions.Count), MacroActionStatus.Ready);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -311,7 +311,7 @@ public partial class MacroActionWindow : Window
         var token = _cts.Token;
 
         SetBusy(true);
-        SetStatus(Strings.Format(nameof(Strings.MacroPreviewRunningFormat), sources.Count, Plural(sources.Count)), MacroActionStatus.Busy);
+        SetStatus(Strings.FormatPlural("MacroPreviewRunningFormat", sources.Count), MacroActionStatus.Busy);
         PreviewHeading.Text = Strings.MacroPreviewResults;
         _resultRows.Clear();
 
@@ -330,7 +330,7 @@ public partial class MacroActionWindow : Window
             if (result.Canceled)
                 SetStatus(Strings.MacroCancelled, MacroActionStatus.Warning);
             else
-                SetStatus(Strings.Format(nameof(Strings.MacroPreviewCompleteFormat), result.Items.Count, Plural(result.Items.Count)), MacroActionStatus.Ready);
+                SetStatus(Strings.FormatPlural("MacroPreviewCompleteFormat", result.Items.Count), MacroActionStatus.Ready);
         }
         catch (OperationCanceledException)
         {
@@ -368,7 +368,10 @@ public partial class MacroActionWindow : Window
         var token = _cts.Token;
 
         SetBusy(true);
-        SetStatus(Strings.Format(nameof(Strings.MacroRunningFormat), plan.Actions.Count, Plural(plan.Actions.Count), sources.Count, Plural(sources.Count)), MacroActionStatus.Busy);
+        SetStatus(Strings.Format(
+            nameof(Strings.MacroRunningFormat),
+            Strings.FormatPlural("MacroRunningActionsFormat", plan.Actions.Count),
+            Strings.FormatPlural("MacroRunningFilesFormat", sources.Count)), MacroActionStatus.Busy);
         PreviewHeading.Text = Strings.MacroRunLog;
         _resultRows.Clear();
         ShowUndo(null);
@@ -492,7 +495,7 @@ public partial class MacroActionWindow : Window
 
     private void RefreshSummary()
     {
-        PlanSummaryText.Text = Strings.Format(nameof(Strings.MacroPlanSummaryFormat), "Images macro", _steps.Count, Plural(_steps.Count));
+        PlanSummaryText.Text = Strings.FormatPlural("MacroPlanSummaryFormat", _steps.Count, "Images macro", _steps.Count);
     }
 
     private void SetBusy(bool busy)
@@ -527,8 +530,6 @@ public partial class MacroActionWindow : Window
 
         return dialog.ShowDialog() == true ? dialog.FolderName : null;
     }
-
-    private static string Plural(int count) => count == 1 ? "" : "s";
 
     private enum MacroActionStatus
     {

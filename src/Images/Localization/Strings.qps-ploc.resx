@@ -396,17 +396,35 @@ Details written to:
   <data name="EditNoSidecarYet" xml:space="preserve">
     <value>[!!!!!!!!!!!! No sidecar exists yet. Future edits will create one. !!!!!!!!!!!!]</value>
   </data>
-  <data name="EditOperationCountFormat" xml:space="preserve">
-    <value>[!!!! {0} operation{1} !!!!]</value>
+  <data name="EditOperationCountFormat_One" xml:space="preserve">
+    <value>[!!!! {0} operation !!!!]</value>
+  </data>
+  <data name="EditOperationCountFormat_Other" xml:space="preserve">
+    <value>[!!!! {0} operations !!!!]</value>
   </data>
   <data name="EditOperationEnabledState" xml:space="preserve">
     <value>[!! Enabled !!]</value>
   </data>
+  <data name="EditAppliedOperationsWithProvenanceFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Applied {0} edit operation and wrote export provenance. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="EditAppliedOperationsWithProvenanceFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Applied {0} edit operations and wrote export provenance. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="EditClearedBakedOperationsFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!! Cleared {0} baked edit operation. !!!!!!!!!]</value>
+  </data>
+  <data name="EditClearedBakedOperationsFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!! Cleared {0} baked edit operations. !!!!!!!!!]</value>
+  </data>
   <data name="EditOperationDisabledState" xml:space="preserve">
     <value>[!! Disabled !!]</value>
   </data>
-  <data name="EditOperationEnabledExportFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! {0} enabled operation{1} will apply when this copy is exported. !!!!!!!!!!!!]</value>
+  <data name="EditOperationEnabledExportFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} enabled operation will apply when this copy is exported. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="EditOperationEnabledExportFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} enabled operations will apply when this copy is exported. !!!!!!!!!!!!]</value>
   </data>
   <data name="EditOperationHeaderCreated" xml:space="preserve">
     <value>[!! Created !!]</value>
@@ -489,8 +507,11 @@ Details written to:
   <data name="EditVirtualCopyFileNameFallback" xml:space="preserve">
     <value>[!!! virtual-copy !!!]</value>
   </data>
-  <data name="EditVirtualCopyWithDateFormat" xml:space="preserve">
-    <value>[!!!!!! {0} operation{1} · {2:g} !!!!!!]</value>
+  <data name="EditVirtualCopyWithDateFormat_One" xml:space="preserve">
+    <value>[!!!!!! {0} operation · {1:g} !!!!!!]</value>
+  </data>
+  <data name="EditVirtualCopyWithDateFormat_Other" xml:space="preserve">
+    <value>[!!!!!! {0} operations · {1:g} !!!!!!]</value>
   </data>
   <data name="ExportEditedCopyDialogTitle" xml:space="preserve">
     <value>[!!!!! Export edited copy !!!!!]</value>
@@ -600,8 +621,11 @@ Details written to:
   <data name="AnnotationPreview" xml:space="preserve">
     <value>[!!!!! Annotation preview !!!!!]</value>
   </data>
-  <data name="AnnotationReadyStatusFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! {0} annotation{1} ready. Press Enter to apply. !!!!!!!!!!!!]</value>
+  <data name="AnnotationReadyStatusFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!! {0} annotation ready. Press Enter to apply. !!!!!!!!!!!]</value>
+  </data>
+  <data name="AnnotationReadyStatusFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!! {0} annotations ready. Press Enter to apply. !!!!!!!!!!!]</value>
   </data>
   <data name="AnnotationStepTool" xml:space="preserve">
     <value>[!! Step !!]</value>
@@ -686,6 +710,12 @@ Details written to:
   </data>
   <data name="OcrTextRegions" xml:space="preserve">
     <value>[!!!! OCR text regions !!!!]</value>
+  </data>
+  <data name="OcrTextRegionsFoundFormat_One" xml:space="preserve">
+    <value>[!!!!!! {0} text region found !!!!!!]</value>
+  </data>
+  <data name="OcrTextRegionsFoundFormat_Other" xml:space="preserve">
+    <value>[!!!!!! {0} text regions found !!!!!!]</value>
   </data>
   <data name="OcrTextRegionHelpText" xml:space="preserve">
     <value>[!!!!!!! Selectable OCR text region !!!!!!!]</value>
@@ -950,6 +980,9 @@ Details written to:
   </data>
   <data name="ModelManagerRefresh" xml:space="preserve">
     <value>[!! Refresh !!]</value>
+  </data>
+  <data name="ModelManagerValidate" xml:space="preserve">
+    <value>[!! Validate !!]</value>
   </data>
   <data name="ModelManagerRevealStorageAutomationName" xml:space="preserve">
     <value>[!!!!! Reveal model storage !!!!!]</value>
@@ -1242,11 +1275,17 @@ Details written to:
   <data name="RecoveryCenterRestoreBatchAutomationName" xml:space="preserve">
     <value>[!!!!!!!!!!!! Undo every file of the selected record's cleanup !!!!!!!!!!!!]</value>
   </data>
-  <data name="RecoveryCenterBatchRestoredFormat" xml:space="preserve">
-    <value>[!!!!!! Put back {0} file{1}. !!!!!!]</value>
+  <data name="RecoveryCenterBatchRestoredFormat_One" xml:space="preserve">
+    <value>[!!!!! Put back {0} file. !!!!!]</value>
   </data>
-  <data name="RecoveryCenterBatchPartialFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!!!!!!!!! Put back {0} file{1}. {2} could not be undone. Restore them one by one in Recovery Center to see why. !!!!!!!!!!!!!!!!!!!]</value>
+  <data name="RecoveryCenterBatchRestoredFormat_Other" xml:space="preserve">
+    <value>[!!!!! Put back {0} files. !!!!!]</value>
+  </data>
+  <data name="RecoveryCenterBatchPartialFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Put back {0} file. {1} could not be undone. Restore them one by one in Recovery Center to see why. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RecoveryCenterBatchPartialFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Put back {0} files. {1} could not be undone. Restore them one by one in Recovery Center to see why. !!!!!!!!!!!!]</value>
   </data>
   <data name="ContactSheetWindowTitle" xml:space="preserve">
     <value>[!!!!!! Images - Contact sheet !!!!!!]</value>
@@ -1548,8 +1587,11 @@ Details written to:
   <data name="BatchAddFilesDialogTitle" xml:space="preserve">
     <value>[!!!!!!! Add files to batch processor !!!!!!!]</value>
   </data>
-  <data name="BatchAddedSourceFilesFormat" xml:space="preserve">
-    <value>[!!!!!!! Added {0} source file{1}. !!!!!!!]</value>
+  <data name="BatchAddedSourceFilesFormat_One" xml:space="preserve">
+    <value>[!!!!!! Added {0} source file. !!!!!!]</value>
+  </data>
+  <data name="BatchAddedSourceFilesFormat_Other" xml:space="preserve">
+    <value>[!!!!!! Added {0} source files. !!!!!!]</value>
   </data>
   <data name="BatchAddFolderDialogTitle" xml:space="preserve">
     <value>[!!!!!!!! Add folder to batch processor !!!!!!!!]</value>
@@ -1572,8 +1614,11 @@ Details written to:
   <data name="BatchAddSourcesBeforeRunning" xml:space="preserve">
     <value>[!!!!!!!!!!!! Add supported source files before running a batch. !!!!!!!!!!!!]</value>
   </data>
-  <data name="BatchRunningFormat" xml:space="preserve">
-    <value>[!!!!!!!! Running batch for {0} file{1}... !!!!!!!!]</value>
+  <data name="BatchRunningFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! Running batch for {0} file... !!!!!!!!]</value>
+  </data>
+  <data name="BatchRunningFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!! Running batch for {0} files... !!!!!!!!]</value>
   </data>
   <data name="BatchProgressFormat" xml:space="preserve">
     <value>[!!!! {0}/{1} · {2} !!!!]</value>
@@ -1596,8 +1641,11 @@ Details written to:
   <data name="BatchBuildingPreview" xml:space="preserve">
     <value>[!!!!!!! Building batch preview... !!!!!!!]</value>
   </data>
-  <data name="BatchPreviewSummaryFormat" xml:space="preserve">
-    <value>[!!!!!!!!! Preview: {0} file{1}, {2} skipped. !!!!!!!!!]</value>
+  <data name="BatchPreviewSummaryFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! Preview: {0} file, {1} skipped. !!!!!!!!]</value>
+  </data>
+  <data name="BatchPreviewSummaryFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!! Preview: {0} files, {1} skipped. !!!!!!!!]</value>
   </data>
   <data name="BatchPreviewReady" xml:space="preserve">
     <value>[!!!!! Batch preview ready. !!!!!]</value>
@@ -1764,6 +1812,12 @@ Details written to:
   <data name="DuplicateCleanupReferenceCandidate" xml:space="preserve">
     <value>[!!!!! Reference candidate !!!!!]</value>
   </data>
+  <data name="DuplicateCleanupReferenceCandidatesFormat_One" xml:space="preserve">
+    <value>[!!!!!! {0} reference candidate !!!!!!]</value>
+  </data>
+  <data name="DuplicateCleanupReferenceCandidatesFormat_Other" xml:space="preserve">
+    <value>[!!!!!! {0} reference candidates !!!!!!]</value>
+  </data>
   <data name="DuplicateCleanupHelpText" xml:space="preserve">
     <value>[!!!!!!!!!!!! Cleanup actions remove the ticked files. !!!!!!!!!!!!]</value>
   </data>
@@ -1788,11 +1842,32 @@ Details written to:
   <data name="DuplicateCleanupScanningStatus" xml:space="preserve">
     <value>[!!!!!!!!!!!! Scanning folders for exact duplicates and similar images... !!!!!!!!!!!!]</value>
   </data>
-  <data name="DuplicateCleanupScanFailedSuffixFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!  {0} file or folder issue{1} was skipped. !!!!!!!!!!!]</value>
+  <data name="DuplicateCleanupScanFailedSuffixFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!  {0} file or folder issue was skipped. !!!!!!!!!!]</value>
+  </data>
+  <data name="DuplicateCleanupScanFailedSuffixFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!  {0} file or folder issues were skipped. !!!!!!!!!!]</value>
   </data>
   <data name="DuplicateCleanupScanResultFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Scanned {0} file{1}. Found {2} exact group{3} and {4} similar pair{5}.{6} !!!!!!!!!!!!]</value>
+    <value>[!!!!!!!!! Scanned {0}. Found {1} and {2}.{3} !!!!!!!!!]</value>
+  </data>
+  <data name="DuplicateCleanupScanFilesFormat_One" xml:space="preserve">
+    <value>[!! {0} file !!]</value>
+  </data>
+  <data name="DuplicateCleanupScanFilesFormat_Other" xml:space="preserve">
+    <value>[!!! {0} files !!!]</value>
+  </data>
+  <data name="DuplicateCleanupScanExactGroupsFormat_One" xml:space="preserve">
+    <value>[!!!! {0} exact group !!!!]</value>
+  </data>
+  <data name="DuplicateCleanupScanExactGroupsFormat_Other" xml:space="preserve">
+    <value>[!!!! {0} exact groups !!!!]</value>
+  </data>
+  <data name="DuplicateCleanupScanSimilarPairsFormat_One" xml:space="preserve">
+    <value>[!!!! {0} similar pair !!!!]</value>
+  </data>
+  <data name="DuplicateCleanupScanSimilarPairsFormat_Other" xml:space="preserve">
+    <value>[!!!!! {0} similar pairs !!!!!]</value>
   </data>
   <data name="DuplicateCleanupScanCanceled" xml:space="preserve">
     <value>[!!!! Scan canceled. !!!!]</value>
@@ -1818,8 +1893,11 @@ Details written to:
   <data name="DuplicateCleanupNoExtrasToQuarantine" xml:space="preserve">
     <value>[!!!!!!!!!!! Tick at least one extra file to quarantine. !!!!!!!!!!!]</value>
   </data>
-  <data name="DuplicateCleanupMovingToQuarantineFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!! Moving {0} extra file{1} to quarantine... !!!!!!!!!!!]</value>
+  <data name="DuplicateCleanupMovingToQuarantineFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!! Moving {0} extra file to quarantine... !!!!!!!!!!]</value>
+  </data>
+  <data name="DuplicateCleanupMovingToQuarantineFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!! Moving {0} extra files to quarantine... !!!!!!!!!!]</value>
   </data>
   <data name="DuplicateCleanupQuarantineRecoveryReason" xml:space="preserve">
     <value>[!!!!!!! Duplicate cleanup quarantine !!!!!!!]</value>
@@ -1830,11 +1908,17 @@ Details written to:
   <data name="DuplicateCleanupQuarantineUnavailable" xml:space="preserve">
     <value>[!!!!!!!!!!!! Quarantine storage is not available. No files were moved. !!!!!!!!!!!!]</value>
   </data>
-  <data name="DuplicateCleanupQuarantinePartialFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!! Moved {0} file{1} to quarantine. {2} failed. !!!!!!!!!!!]</value>
+  <data name="DuplicateCleanupQuarantinePartialFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!! Moved {0} file to quarantine. {1} failed. !!!!!!!!!!!]</value>
   </data>
-  <data name="DuplicateCleanupQuarantineSuccessFormat" xml:space="preserve">
-    <value>[!!!!!!!!! Moved {0} file{1} to quarantine: {2} !!!!!!!!!]</value>
+  <data name="DuplicateCleanupQuarantinePartialFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!! Moved {0} files to quarantine. {1} failed. !!!!!!!!!!!]</value>
+  </data>
+  <data name="DuplicateCleanupQuarantineSuccessFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!! Moved {0} file to quarantine: {1} !!!!!!!!!]</value>
+  </data>
+  <data name="DuplicateCleanupQuarantineSuccessFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!! Moved {0} files to quarantine: {1} !!!!!!!!!]</value>
   </data>
   <data name="DuplicateCleanupNoExtrasToRecycle" xml:space="preserve">
     <value>[!!!!!!!!!! Tick at least one extra file to recycle. !!!!!!!!!!]</value>
@@ -1845,14 +1929,23 @@ Details written to:
   <data name="DuplicateCleanupRecycleRecoveryDetailFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!! Sent duplicate candidate {0} to the Windows Recycle Bin. !!!!!!!!!!!!]</value>
   </data>
-  <data name="DuplicateCleanupRecycleCanceledFormat" xml:space="preserve">
-    <value>[!!!!!!!!! Recycle canceled after {0} file{1}. !!!!!!!!!]</value>
+  <data name="DuplicateCleanupRecycleCanceledFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! Recycle canceled after {0} file. !!!!!!!!]</value>
   </data>
-  <data name="DuplicateCleanupRecyclePartialFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Moved {0} file{1} to the Recycle Bin. {2} failed or was already missing. !!!!!!!!!!!!]</value>
+  <data name="DuplicateCleanupRecycleCanceledFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!! Recycle canceled after {0} files. !!!!!!!!!]</value>
   </data>
-  <data name="DuplicateCleanupRecycleSuccessFormat" xml:space="preserve">
-    <value>[!!!!!!!!!! Moved {0} file{1} to the Recycle Bin. !!!!!!!!!!]</value>
+  <data name="DuplicateCleanupRecyclePartialFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Moved {0} file to the Recycle Bin. {1} failed or was already missing. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="DuplicateCleanupRecyclePartialFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Moved {0} files to the Recycle Bin. {1} failed or was already missing. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="DuplicateCleanupRecycleSuccessFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!! Moved {0} file to the Recycle Bin. !!!!!!!!!]</value>
+  </data>
+  <data name="DuplicateCleanupRecycleSuccessFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!! Moved {0} files to the Recycle Bin. !!!!!!!!!]</value>
   </data>
   <data name="DuplicateCleanupHelpTextSingleExtra" xml:space="preserve">
     <value>[!!!!!!!!!!!! Cleanup actions remove the extra candidate on the right when it is ticked. !!!!!!!!!!!!]</value>
@@ -1932,17 +2025,26 @@ Details written to:
   <data name="DuplicateCleanupReviewEmpty" xml:space="preserve">
     <value>[!!!!!!!!!!!!!!!!! Nothing to remove. Scan folders first, or include similar images. !!!!!!!!!!!!!!!!!]</value>
   </data>
-  <data name="DuplicateCleanupReviewLineFormat" xml:space="preserve">
-    <value>[!!!! {0}: {1} file{2} !!!!]</value>
+  <data name="DuplicateCleanupReviewLineFormat_One" xml:space="preserve">
+    <value>[!!!! {0}: {1} file !!!!]</value>
   </data>
-  <data name="DuplicateCleanupReviewHeldFormat" xml:space="preserve">
-    <value>[!!!!!!!!! Left for you to check: {0} file{1} !!!!!!!!!]</value>
+  <data name="DuplicateCleanupReviewLineFormat_Other" xml:space="preserve">
+    <value>[!!!! {0}: {1} files !!!!]</value>
+  </data>
+  <data name="DuplicateCleanupReviewHeldFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! Left for you to check: {0} file !!!!!!!!]</value>
+  </data>
+  <data name="DuplicateCleanupReviewHeldFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!! Left for you to check: {0} files !!!!!!!!]</value>
   </data>
   <data name="DuplicateCleanupReviewHeldHint" xml:space="preserve">
     <value>[!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! These hold metadata or a color profile the kept file doesn't have, or another group keeps them. Open their group to decide. !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!]</value>
   </data>
-  <data name="DuplicateCleanupReviewQuarantineFormat" xml:space="preserve">
-    <value>[!!!!!!!! Move {0} file{1} to quarantine !!!!!!!!]</value>
+  <data name="DuplicateCleanupReviewQuarantineFormat_One" xml:space="preserve">
+    <value>[!!!!!!! Move {0} file to quarantine !!!!!!!]</value>
+  </data>
+  <data name="DuplicateCleanupReviewQuarantineFormat_Other" xml:space="preserve">
+    <value>[!!!!!!! Move {0} files to quarantine !!!!!!!]</value>
   </data>
   <data name="DuplicateCleanupReviewBack" xml:space="preserve">
     <value>[!!!! Back to findings !!!!]</value>
@@ -2000,7 +2102,12 @@ Details written to:
   </data>
   <data name="SettingsSearchLabel" xml:space="preserve"><value>[!!!! Search settings !!!!]</value></data>
   <data name="SettingsSearchHelp" xml:space="preserve"><value>[!!!!!!!!!!!! Shows only the settings whose name or description contains every word you type. Clear the box to see every page again. !!!!!!!!!!!!]</value></data>
-  <data name="SettingsSearchMatchCountFormat" xml:space="preserve"><value>[!!!!!! {0} matching setting(s). !!!!!!]</value></data>
+  <data name="SettingsSearchMatchCountFormat_One" xml:space="preserve">
+    <value>[!!!!!! {0} matching setting. !!!!!!]</value>
+  </data>
+  <data name="SettingsSearchMatchCountFormat_Other" xml:space="preserve">
+    <value>[!!!!!! {0} matching settings. !!!!!!]</value>
+  </data>
   <data name="SettingsSearchNoMatchFormat" xml:space="preserve"><value>[!!!!!!! No setting matches "{0}". !!!!!!!]</value></data>
   <data name="SettingsSectionGeneral" xml:space="preserve">
     <value>[!! General !!]</value>
@@ -2518,11 +2625,17 @@ Details written to:
   <data name="SettingsLocalDataQuarantineUnavailable" xml:space="preserve">
     <value>[!!!!!!!!!!!! Local data was not cleared because the quarantine folder could not be created. !!!!!!!!!!!!]</value>
   </data>
-  <data name="SettingsLocalDataQuarantinedFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Cleared {0} local data store{1} ({2}). A copy is kept in quarantine at {3} for 7 days. Settings, imported models and the tags you entered were kept. !!!!!!!!!!!!]</value>
+  <data name="SettingsLocalDataQuarantinedFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Cleared {0} local data store ({1}). A copy is kept in quarantine at {2} for 7 days. Settings, imported models and the tags you entered were kept. !!!!!!!!!!!!]</value>
   </data>
-  <data name="SettingsLocalDataQuarantinedPartialFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Cleared {0} local data store{1}; {2} in use could not be cleared. A copy of what was cleared is kept in quarantine at {3} for 7 days. !!!!!!!!!!!!]</value>
+  <data name="SettingsLocalDataQuarantinedFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Cleared {0} local data stores ({1}). A copy is kept in quarantine at {2} for 7 days. Settings, imported models and the tags you entered were kept. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsLocalDataQuarantinedPartialFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Cleared {0} local data store; {1} in use could not be cleared. A copy of what was cleared is kept in quarantine at {2} for 7 days. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsLocalDataQuarantinedPartialFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Cleared {0} local data stores; {1} in use could not be cleared. A copy of what was cleared is kept in quarantine at {2} for 7 days. !!!!!!!!!!!!]</value>
   </data>
   <data name="SettingsLocalDataRestored" xml:space="preserve">
     <value>[!!!!! Local data put back. !!!!!]</value>
@@ -2533,6 +2646,27 @@ Details written to:
   <data name="SettingsStorageReadFailed" xml:space="preserve">
     <value>[!!!!!!!! Could not read storage sizes. !!!!!!!!]</value>
   </data>
+  <data name="SettingsLocalStorageTitle" xml:space="preserve">
+    <value>[!!!! Local storage !!!!]</value>
+  </data>
+  <data name="SettingsClearThumbnailsButton" xml:space="preserve">
+    <value>[!!!! Clear thumbnails !!!!]</value>
+  </data>
+  <data name="SettingsClearLogsButton" xml:space="preserve">
+    <value>[!!! Clear logs !!!]</value>
+  </data>
+  <data name="SettingsClearRecoveryLogButton" xml:space="preserve">
+    <value>[!!!!! Clear recovery log !!!!!]</value>
+  </data>
+  <data name="SettingsClearNetworkLogButton" xml:space="preserve">
+    <value>[!!!!! Clear network log !!!!!]</value>
+  </data>
+  <data name="SettingsClearDerivedDataButton" xml:space="preserve">
+    <value>[!!!!! Clear derived data !!!!!]</value>
+  </data>
+  <data name="SettingsRefreshStorageButton" xml:space="preserve">
+    <value>[!! Refresh !!]</value>
+  </data>
   <data name="SettingsThumbnailCacheCleared" xml:space="preserve">
     <value>[!!!!!! Thumbnail cache cleared. !!!!!!]</value>
   </data>
@@ -2542,8 +2676,11 @@ Details written to:
   <data name="SettingsLogsCleared" xml:space="preserve">
     <value>[!!!!! Log files cleared. !!!!!]</value>
   </data>
-  <data name="SettingsLogsClearedPartialFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Logs cleared, but {0} file{1} couldn't be deleted. A log Images is still writing to stays until Images closes. !!!!!!!!!!!!]</value>
+  <data name="SettingsLogsClearedPartialFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Logs cleared, but {0} file couldn't be deleted. A log Images is still writing to stays until Images closes. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsLogsClearedPartialFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Logs cleared, but {0} files couldn't be deleted. A log Images is still writing to stays until Images closes. !!!!!!!!!!!!]</value>
   </data>
   <data name="SettingsLogsClearFailedFormat" xml:space="preserve">
     <value>[!!!!!!! Could not clear logs: {0} !!!!!!!]</value>
@@ -2554,8 +2691,11 @@ Details written to:
   <data name="SettingsRecoveryLogClearFailedFormat" xml:space="preserve">
     <value>[!!!!!!!!! Could not clear recovery log: {0} !!!!!!!!!]</value>
   </data>
-  <data name="SettingsRecoveryLogClearedKeptFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Recovery log cleared. Kept {0} change{1} you can still undo. !!!!!!!!!!!!]</value>
+  <data name="SettingsRecoveryLogClearedKeptFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Recovery log cleared. Kept {0} change you can still undo. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsRecoveryLogClearedKeptFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Recovery log cleared. Kept {0} changes you can still undo. !!!!!!!!!!!!]</value>
   </data>
   <data name="SettingsRecoveryLogRestored" xml:space="preserve">
     <value>[!!!!!! Recovery log restored. !!!!!!]</value>
@@ -2983,8 +3123,11 @@ Details written to:
   <data name="MacroAddFilesDialogTitle" xml:space="preserve">
     <value>[!!!!!!! Add files to macro runner !!!!!!!]</value>
   </data>
-  <data name="MacroAddedSourceFilesFormat" xml:space="preserve">
-    <value>[!!!!!!! Added {0} source file{1}. !!!!!!!]</value>
+  <data name="MacroAddedSourceFilesFormat_One" xml:space="preserve">
+    <value>[!!!!!! Added {0} source file. !!!!!!]</value>
+  </data>
+  <data name="MacroAddedSourceFilesFormat_Other" xml:space="preserve">
+    <value>[!!!!!! Added {0} source files. !!!!!!]</value>
   </data>
   <data name="MacroAddFolderDialogTitle" xml:space="preserve">
     <value>[!!!!!!! Add folder to macro runner !!!!!!!]</value>
@@ -2998,8 +3141,11 @@ Details written to:
   <data name="MacroChooseOutputFolderDialogTitle" xml:space="preserve">
     <value>[!!!!!!! Choose macro output folder !!!!!!!]</value>
   </data>
-  <data name="MacroValidResultFormat" xml:space="preserve">
-    <value>[!!!!!!!!! Macro JSON is valid: {0} action{1}. !!!!!!!!!]</value>
+  <data name="MacroValidResultFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! Macro JSON is valid: {0} action. !!!!!!!!]</value>
+  </data>
+  <data name="MacroValidResultFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!! Macro JSON is valid: {0} actions. !!!!!!!!!]</value>
   </data>
   <data name="MacroLoadDialogTitle" xml:space="preserve">
     <value>[!!!! Load macro JSON !!!!]</value>
@@ -3026,7 +3172,19 @@ Details written to:
     <value>[!!!!!!!!!!!! Add supported source files before running a macro. !!!!!!!!!!!!]</value>
   </data>
   <data name="MacroRunningFormat" xml:space="preserve">
-    <value>[!!!!!!!!!! Running {0} action{1} on {2} file{3}... !!!!!!!!!!]</value>
+    <value>[!!!!!! Running {0} on {1}... !!!!!!]</value>
+  </data>
+  <data name="MacroRunningActionsFormat_One" xml:space="preserve">
+    <value>[!!! {0} action !!!]</value>
+  </data>
+  <data name="MacroRunningActionsFormat_Other" xml:space="preserve">
+    <value>[!!! {0} actions !!!]</value>
+  </data>
+  <data name="MacroRunningFilesFormat_One" xml:space="preserve">
+    <value>[!! {0} file !!]</value>
+  </data>
+  <data name="MacroRunningFilesFormat_Other" xml:space="preserve">
+    <value>[!!! {0} files !!!]</value>
   </data>
   <data name="MacroResultOkFormat" xml:space="preserve">
     <value>[!!!! OK: {0} -&gt; {1} !!!!]</value>
@@ -3241,8 +3399,11 @@ Details written to:
   <data name="SemanticSearchSimilarSearchingFormat" xml:space="preserve">
     <value>[!!!!!!!!! Looking for photos similar to {0}... !!!!!!!!!]</value>
   </data>
-  <data name="SemanticSearchSimilarFoundFormat" xml:space="preserve">
-    <value>[!!!!!!!!! Found {0} result{1} similar to {2}. !!!!!!!!!]</value>
+  <data name="SemanticSearchSimilarFoundFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! Found {0} result similar to {1}. !!!!!!!!]</value>
+  </data>
+  <data name="SemanticSearchSimilarFoundFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!! Found {0} results similar to {1}. !!!!!!!!!]</value>
   </data>
   <data name="SemanticSearchSimilarUnreadable" xml:space="preserve">
     <value>[!!!!!!!!!!!! This photo couldn't be read, so there's nothing to compare it with. !!!!!!!!!!!!]</value>
@@ -3280,8 +3441,11 @@ Details written to:
   <data name="SemanticSearchFindText" xml:space="preserve">
     <value>[!!!!! Find text in photos !!!!!]</value>
   </data>
-  <data name="SemanticSearchTextFoundFormat" xml:space="preserve">
-    <value>[!!!!!!!!! Found {0} photo{1} with that text. !!!!!!!!!]</value>
+  <data name="SemanticSearchTextFoundFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! Found {0} photo with that text. !!!!!!!!]</value>
+  </data>
+  <data name="SemanticSearchTextFoundFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!! Found {0} photos with that text. !!!!!!!!]</value>
   </data>
   <data name="SemanticSearchTextNoMatches" xml:space="preserve">
     <value>[!!!!!!!!!!!! No photos with that text. Photos are read once "Make text in photos searchable" is on in Settings. !!!!!!!!!!!!]</value>
@@ -3298,8 +3462,11 @@ Details written to:
   <data name="RenamePatternHeading" xml:space="preserve">
     <value>[!!!!!! Rename from a pattern !!!!!!]</value>
   </data>
-  <data name="RenamePatternSubtitleFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Renames {0} photo{1}. Sidecars and RAW+JPEG partners keep their photo's new name, and one undo puts everything back. !!!!!!!!!!!!]</value>
+  <data name="RenamePatternSubtitleFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Renames {0} photo. Sidecars and RAW+JPEG partners keep their photo's new name, and one undo puts everything back. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RenamePatternSubtitleFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Renames {0} photos. Sidecars and RAW+JPEG partners keep their photo's new name, and one undo puts everything back. !!!!!!!!!!!!]</value>
   </data>
   <data name="RenamePatternPattern" xml:space="preserve">
     <value>[!!! Name pattern !!!]</value>
@@ -3583,8 +3750,11 @@ Details written to:
   <data name="GpxMatchHeading" xml:space="preserve">
     <value>[!!!!!!! Match photos to a GPX track !!!!!!!]</value>
   </data>
-  <data name="GpxMatchSubtitleFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! {0} photo{1}. Each one gets the track's position at the moment it was taken. !!!!!!!!!!!!]</value>
+  <data name="GpxMatchSubtitleFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} photo. Each one gets the track's position at the moment it was taken. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="GpxMatchSubtitleFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} photos. Each one gets the track's position at the moment it was taken. !!!!!!!!!!!!]</value>
   </data>
   <data name="GpxMatchTrack" xml:space="preserve">
     <value>[!!! GPX track !!!]</value>
@@ -3754,11 +3924,17 @@ Details written to:
   <data name="MetadataGpxWriteTitle" xml:space="preserve">
     <value>[!!!!!! Location from GPX track !!!!!!]</value>
   </data>
-  <data name="MetadataGpxAppliedFormat" xml:space="preserve">
-    <value>[!!!!!!!! Wrote locations to {0} photo{1}. !!!!!!!!]</value>
+  <data name="MetadataGpxAppliedFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! Wrote locations to {0} photo. !!!!!!!!]</value>
   </data>
-  <data name="MetadataGpxAppliedPartialFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Wrote locations to {0} photo{1}. {2} could not be written: {3} !!!!!!!!!!!!]</value>
+  <data name="MetadataGpxAppliedFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!! Wrote locations to {0} photos. !!!!!!!!]</value>
+  </data>
+  <data name="MetadataGpxAppliedPartialFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Wrote locations to {0} photo. {1} could not be written: {2} !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MetadataGpxAppliedPartialFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Wrote locations to {0} photos. {1} could not be written: {2} !!!!!!!!!!!!]</value>
   </data>
   <data name="ExportPreviewScoresAutomationName" xml:space="preserve">
     <value>[!!!! Quality scores !!!!]</value>
@@ -3853,8 +4029,11 @@ Details written to:
   <data name="ScanNoScanners" xml:space="preserve">
     <value>[!!!!!!!!!!!! No scanners were found. Check that the scanner is on and its TWAIN driver is installed. !!!!!!!!!!!!]</value>
   </data>
-  <data name="ScanReadyFormat" xml:space="preserve">
-    <value>[!!!!!! {0} scanner{1} found. !!!!!!]</value>
+  <data name="ScanReadyFormat_One" xml:space="preserve">
+    <value>[!!!!! {0} scanner found. !!!!!]</value>
+  </data>
+  <data name="ScanReadyFormat_Other" xml:space="preserve">
+    <value>[!!!!! {0} scanners found. !!!!!]</value>
   </data>
   <data name="ScanScanningFormat" xml:space="preserve">
     <value>[!!!!! Scanning from {0}... !!!!!]</value>
@@ -4645,11 +4824,17 @@ Details written to:
   <data name="PicasaImportRecoveryDetailFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!! Wrote Picasa's rating, albums and faces to the sidecar of {0}. !!!!!!!!!!!!]</value>
   </data>
-  <data name="ImportInboxPicasaUndoneFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Put back {0} sidecar{1} the Picasa import changed. !!!!!!!!!!!!]</value>
+  <data name="ImportInboxPicasaUndoneFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Put back {0} sidecar the Picasa import changed. !!!!!!!!!!!!]</value>
   </data>
-  <data name="ImportInboxPicasaUndonePartialFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Put back {0} sidecar{1} the Picasa import changed. {2} couldn't be put back. !!!!!!!!!!!!]</value>
+  <data name="ImportInboxPicasaUndoneFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Put back {0} sidecars the Picasa import changed. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ImportInboxPicasaUndonePartialFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Put back {0} sidecar the Picasa import changed. {1} couldn't be put back. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ImportInboxPicasaUndonePartialFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Put back {0} sidecars the Picasa import changed. {1} couldn't be put back. !!!!!!!!!!!!]</value>
   </data>
   <data name="CodecWindowsMissingFixesFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!! Windows is missing codec fixes from {0}. Install the latest updates from Windows Update. !!!!!!!!!!!!]</value>
@@ -5125,6 +5310,18 @@ Details written to:
   <data name="BatchOpExportUnderSummaryFormat" xml:space="preserve">
     <value>[!!!!!!! Export {0} q{1} under {2} !!!!!!!]</value>
   </data>
+  <data name="BatchStripFieldsFormat_One" xml:space="preserve">
+    <value>[!!!!! Strip {0} {1} field !!!!!]</value>
+  </data>
+  <data name="BatchStripFieldsFormat_Other" xml:space="preserve">
+    <value>[!!!!! Strip {0} {1} fields !!!!!]</value>
+  </data>
+  <data name="BatchWouldRunOperationsFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! Would run {0} operation on {1}. !!!!!!!!]</value>
+  </data>
+  <data name="BatchWouldRunOperationsFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!! Would run {0} operations on {1}. !!!!!!!!]</value>
+  </data>
   <data name="BatchOpScriptSummaryFormat" xml:space="preserve">
     <value>[!!!! Run script {0} !!!!]</value>
   </data>
@@ -5227,8 +5424,11 @@ Details written to:
   <data name="ShiftCaptureTimeTitle" xml:space="preserve">
     <value>[!!!!! Shift capture time !!!!!]</value>
   </data>
-  <data name="ShiftCaptureTimeSubtitleFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! {0} photo{1}. Fix a camera clock that was off, or line up photos from two cameras. !!!!!!!!!!!!]</value>
+  <data name="ShiftCaptureTimeSubtitleFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} photo. Fix a camera clock that was off, or line up photos from two cameras. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ShiftCaptureTimeSubtitleFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} photos. Fix a camera clock that was off, or line up photos from two cameras. !!!!!!!!!!!!]</value>
   </data>
   <data name="ShiftCaptureTimeBy" xml:space="preserve">
     <value>[!! Shift by !!]</value>
@@ -5272,11 +5472,17 @@ Details written to:
   <data name="MetadataShiftWriteTitle" xml:space="preserve">
     <value>[!!!!! Shift capture time !!!!!]</value>
   </data>
-  <data name="MetadataShiftAppliedFormat" xml:space="preserve">
-    <value>[!!!!!!!!!! Moved the capture time of {0} photo{1}. !!!!!!!!!!]</value>
+  <data name="MetadataShiftAppliedFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!! Moved the capture time of {0} photo. !!!!!!!!!]</value>
   </data>
-  <data name="MetadataShiftAppliedPartialFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Moved the capture time of {0} photo{1}. {2} could not be written: {3} !!!!!!!!!!!!]</value>
+  <data name="MetadataShiftAppliedFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!! Moved the capture time of {0} photos. !!!!!!!!!!]</value>
+  </data>
+  <data name="MetadataShiftAppliedPartialFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Moved the capture time of {0} photo. {1} could not be written: {2} !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MetadataShiftAppliedPartialFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Moved the capture time of {0} photos. {1} could not be written: {2} !!!!!!!!!!!!]</value>
   </data>
   <data name="SortTakenNewest" xml:space="preserve">
     <value>[!!!!!!! Date taken (newest first) !!!!!!!]</value>
@@ -5392,11 +5598,17 @@ Details written to:
   <data name="TakeoutImportCanceled" xml:space="preserve">
     <value>[!!!!!!!!!!!! Google Takeout import canceled. Nothing was written. !!!!!!!!!!!!]</value>
   </data>
-  <data name="TakeoutUndoneFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Put back {0} sidecar{1} the Google Takeout import changed. !!!!!!!!!!!!]</value>
+  <data name="TakeoutUndoneFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Put back {0} sidecar the Google Takeout import changed. !!!!!!!!!!!!]</value>
   </data>
-  <data name="TakeoutUndonePartialFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Put back {0} sidecar{1} the Google Takeout import changed. {2} couldn't be put back. !!!!!!!!!!!!]</value>
+  <data name="TakeoutUndoneFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Put back {0} sidecars the Google Takeout import changed. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="TakeoutUndonePartialFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Put back {0} sidecar the Google Takeout import changed. {1} couldn't be put back. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="TakeoutUndonePartialFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Put back {0} sidecars the Google Takeout import changed. {1} couldn't be put back. !!!!!!!!!!!!]</value>
   </data>
   <data name="TakeoutImportTitle" xml:space="preserve">
     <value>[!!!!!! Import Google Takeout !!!!!!]</value>
@@ -6403,11 +6615,17 @@ Details written to:
   <data name="MetadataTemplateDeletedFormat" xml:space="preserve">
     <value>[!!!!!!! Deleted the template "{0}". !!!!!!!]</value>
   </data>
-  <data name="MetadataTemplateAppliedFormat" xml:space="preserve">
-    <value>[!!!!!!!! Applied "{0}" to {1} photo{2}. !!!!!!!!]</value>
+  <data name="MetadataTemplateAppliedFormat_One" xml:space="preserve">
+    <value>[!!!!!!! Applied "{0}" to {1} photo. !!!!!!!]</value>
   </data>
-  <data name="MetadataTemplateAppliedPartialFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Applied "{0}" to {1} photo{2}. {3} could not be changed: {4} !!!!!!!!!!!!]</value>
+  <data name="MetadataTemplateAppliedFormat_Other" xml:space="preserve">
+    <value>[!!!!!!! Applied "{0}" to {1} photos. !!!!!!!]</value>
+  </data>
+  <data name="MetadataTemplateAppliedPartialFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Applied "{0}" to {1} photo. {2} could not be changed: {3} !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MetadataTemplateAppliedPartialFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Applied "{0}" to {1} photos. {2} could not be changed: {3} !!!!!!!!!!!!]</value>
   </data>
   <data name="MetadataTemplateNothingChanged" xml:space="preserve">
     <value>[!!!!!!!!!! These photos already have those details. !!!!!!!!!!]</value>
@@ -6424,14 +6642,23 @@ Details written to:
   <data name="MetadataWriteMissingFormat" xml:space="preserve">
     <value>[!!!!!! {0} is no longer there. !!!!!!]</value>
   </data>
-  <data name="MetadataWriteFailedFormat" xml:space="preserve">
-    <value>[!!!!!!!!! Could not change {0} photo{1}: {2} !!!!!!!!!]</value>
+  <data name="MetadataWriteFailedFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! Could not change {0} photo: {1} !!!!!!!!]</value>
   </data>
-  <data name="MetadataWriteUndoneFormat" xml:space="preserve">
-    <value>[!!!!!!!!!! Put back the metadata of {0} photo{1}. !!!!!!!!!!]</value>
+  <data name="MetadataWriteFailedFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!! Could not change {0} photos: {1} !!!!!!!!]</value>
   </data>
-  <data name="MetadataWriteUndoFailedFormat" xml:space="preserve">
-    <value>[!!!!!!!! Could not put back {0} photo{1}. !!!!!!!!]</value>
+  <data name="MetadataWriteUndoneFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!! Put back the metadata of {0} photo. !!!!!!!!!]</value>
+  </data>
+  <data name="MetadataWriteUndoneFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!! Put back the metadata of {0} photos. !!!!!!!!!]</value>
+  </data>
+  <data name="MetadataWriteUndoFailedFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! Could not put back {0} photo. !!!!!!!!]</value>
+  </data>
+  <data name="MetadataWriteUndoFailedFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!! Could not put back {0} photos. !!!!!!!!]</value>
   </data>
   <data name="MainToastGainMapOn" xml:space="preserve">
     <value>[!!!!!!!!!!!! Showing the HDR gain map. Brighter areas get more boost on an HDR screen. !!!!!!!!!!!!]</value>
@@ -6526,8 +6753,11 @@ Details written to:
   <data name="MacroAddedActionFormat" xml:space="preserve">
     <value>[!!!!! Added {0} action. !!!!!]</value>
   </data>
-  <data name="MacroPlanSummaryFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! {0}: {1} action{2}. JSON remains editable before running. !!!!!!!!!!!!]</value>
+  <data name="MacroPlanSummaryFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0}: {1} action. JSON remains editable before running. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MacroPlanSummaryFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0}: {1} actions. JSON remains editable before running. !!!!!!!!!!!!]</value>
   </data>
   <data name="MacroSkippedSourceFormat" xml:space="preserve">
     <value>[!!!!! Skipped source: {0} !!!!!]</value>
@@ -6574,11 +6804,17 @@ Details written to:
   <data name="MacroCancelButton" xml:space="preserve">
     <value>[!! Cancel !!]</value>
   </data>
-  <data name="MacroPreviewRunningFormat" xml:space="preserve">
-    <value>[!!!!!!! Previewing {0} file{1}... !!!!!!!]</value>
+  <data name="MacroPreviewRunningFormat_One" xml:space="preserve">
+    <value>[!!!!!! Previewing {0} file... !!!!!!]</value>
   </data>
-  <data name="MacroPreviewCompleteFormat" xml:space="preserve">
-    <value>[!!!!!!!!!! Preview complete: {0} file{1} processed. !!!!!!!!!!]</value>
+  <data name="MacroPreviewRunningFormat_Other" xml:space="preserve">
+    <value>[!!!!!! Previewing {0} files... !!!!!!]</value>
+  </data>
+  <data name="MacroPreviewCompleteFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!! Preview complete: {0} file processed. !!!!!!!!!!]</value>
+  </data>
+  <data name="MacroPreviewCompleteFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!! Preview complete: {0} files processed. !!!!!!!!!!]</value>
   </data>
   <data name="MacroCancelled" xml:space="preserve">
     <value>[!!!!! Operation canceled. !!!!!]</value>
@@ -6646,14 +6882,20 @@ Details written to:
   <data name="MacroWouldStripGpsFormat" xml:space="preserve">
     <value>[!!!!!!! Would strip GPS from {0}. !!!!!!!]</value>
   </data>
-  <data name="MacroRecoveryGpsRemovedFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!! A macro removed {0} GPS field{1} from {2}. !!!!!!!!!!!]</value>
+  <data name="MacroRecoveryGpsRemovedFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!! A macro removed {0} GPS field from {1}. !!!!!!!!!!]</value>
+  </data>
+  <data name="MacroRecoveryGpsRemovedFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!! A macro removed {0} GPS fields from {1}. !!!!!!!!!!]</value>
   </data>
   <data name="MacroNoGpsFoundFormat" xml:space="preserve">
     <value>[!!!!!!!! No GPS metadata found in {0}. !!!!!!!!]</value>
   </data>
-  <data name="MacroGpsRemovedFormat" xml:space="preserve">
-    <value>[!!!!!!!!! Removed {0} GPS field{1} from {2}. !!!!!!!!!]</value>
+  <data name="MacroGpsRemovedFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! Removed {0} GPS field from {1}. !!!!!!!!]</value>
+  </data>
+  <data name="MacroGpsRemovedFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!! Removed {0} GPS fields from {1}. !!!!!!!!]</value>
   </data>
   <data name="MacroMetadataStripSkippedFormat" xml:space="preserve">
     <value>[!!!!!!!! Metadata strip skipped for {0}. !!!!!!!!]</value>
@@ -6664,17 +6906,26 @@ Details written to:
   <data name="MacroNoMetadataToStripFormat" xml:space="preserve">
     <value>[!!!!!!!!! No {0} metadata to strip from {1}. !!!!!!!!!]</value>
   </data>
-  <data name="MacroWouldStripFieldsFormat" xml:space="preserve">
-    <value>[!!!!!!!!!! Would strip {0} {1} field{2} from {3}. !!!!!!!!!!]</value>
+  <data name="MacroWouldStripFieldsFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!! Would strip {0} {1} field from {2}. !!!!!!!!!]</value>
   </data>
-  <data name="MacroRecoveryFieldsRemovedFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!! A macro removed {0} {1} field{2} from {3}. !!!!!!!!!!!]</value>
+  <data name="MacroWouldStripFieldsFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!! Would strip {0} {1} fields from {2}. !!!!!!!!!]</value>
+  </data>
+  <data name="MacroRecoveryFieldsRemovedFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!! A macro removed {0} {1} field from {2}. !!!!!!!!!!]</value>
+  </data>
+  <data name="MacroRecoveryFieldsRemovedFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!! A macro removed {0} {1} fields from {2}. !!!!!!!!!!]</value>
   </data>
   <data name="MacroNoMetadataFoundFormat" xml:space="preserve">
     <value>[!!!!!!!! No {0} metadata found in {1}. !!!!!!!!]</value>
   </data>
-  <data name="MacroFieldsRemovedFormat" xml:space="preserve">
-    <value>[!!!!!!!!! Removed {0} {1} field{2} from {3}. !!!!!!!!!]</value>
+  <data name="MacroFieldsRemovedFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! Removed {0} {1} field from {2}. !!!!!!!!]</value>
+  </data>
+  <data name="MacroFieldsRemovedFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!! Removed {0} {1} fields from {2}. !!!!!!!!]</value>
   </data>
   <data name="MacroWouldExportFormat" xml:space="preserve">
     <value>[!!!!!! Would export {0} to {1}. !!!!!!]</value>
@@ -6794,7 +7045,25 @@ Details written to:
     <value>[!!!!!! Building import inbox... !!!!!!]</value>
   </data>
   <data name="ImportInboxStagedResultFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Staged {0} file{1}. {2} inbox duplicate{3}, {4} destination duplicate{5}. !!!!!!!!!!!!]</value>
+    <value>[!!!!!! Staged {0}. {1}, {2}. !!!!!!]</value>
+  </data>
+  <data name="ImportInboxStagedFilesFormat_One" xml:space="preserve">
+    <value>[!! {0} file !!]</value>
+  </data>
+  <data name="ImportInboxStagedFilesFormat_Other" xml:space="preserve">
+    <value>[!!! {0} files !!!]</value>
+  </data>
+  <data name="ImportInboxStagedInboxDuplicatesFormat_One" xml:space="preserve">
+    <value>[!!!!! {0} inbox duplicate !!!!!]</value>
+  </data>
+  <data name="ImportInboxStagedInboxDuplicatesFormat_Other" xml:space="preserve">
+    <value>[!!!!! {0} inbox duplicates !!!!!]</value>
+  </data>
+  <data name="ImportInboxStagedDestinationDuplicatesFormat_One" xml:space="preserve">
+    <value>[!!!!!!! {0} destination duplicate !!!!!!!]</value>
+  </data>
+  <data name="ImportInboxStagedDestinationDuplicatesFormat_Other" xml:space="preserve">
+    <value>[!!!!!!! {0} destination duplicates !!!!!!!]</value>
   </data>
   <data name="ImportInboxRefreshCanceled" xml:space="preserve">
     <value>[!!!!!!!! Import inbox refresh canceled. !!!!!!!!]</value>
@@ -6814,11 +7083,17 @@ Details written to:
   <data name="ImportInboxRecycleCanceled" xml:space="preserve">
     <value>[!!!!! Recycle canceled. !!!!!]</value>
   </data>
-  <data name="ImportInboxRecycledFormat" xml:space="preserve">
-    <value>[!!!!!!!!!! Moved {0} staged file{1} to Recycle Bin. !!!!!!!!!!]</value>
+  <data name="ImportInboxRecycledFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!! Moved {0} staged file to Recycle Bin. !!!!!!!!!!]</value>
   </data>
-  <data name="ImportInboxRecycledPartialFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Moved {0} staged file{1} to Recycle Bin. {2} failed. !!!!!!!!!!!!]</value>
+  <data name="ImportInboxRecycledFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!! Moved {0} staged files to Recycle Bin. !!!!!!!!!!]</value>
+  </data>
+  <data name="ImportInboxRecycledPartialFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Moved {0} staged file to Recycle Bin. {1} failed. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ImportInboxRecycledPartialFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Moved {0} staged files to Recycle Bin. {1} failed. !!!!!!!!!!!!]</value>
   </data>
   <data name="ImportInboxRecycleRecoveryReason" xml:space="preserve">
     <value>[!!!!!! Import inbox Recycle Bin !!!!!!]</value>
@@ -6841,26 +7116,41 @@ Details written to:
   <data name="ImportInboxImportingPicasa" xml:space="preserve">
     <value>[!!!!!!! Importing Picasa metadata... !!!!!!!]</value>
   </data>
-  <data name="ImportInboxImportingFormat" xml:space="preserve">
-    <value>[!!!!!! Importing {0} file{1}... !!!!!!]</value>
+  <data name="ImportInboxImportingFormat_One" xml:space="preserve">
+    <value>[!!!!!! Importing {0} file... !!!!!!]</value>
   </data>
-  <data name="ImportInboxImportedFormat" xml:space="preserve">
-    <value>[!!!!!! Imported {0} file{1}. !!!!!!]</value>
+  <data name="ImportInboxImportingFormat_Other" xml:space="preserve">
+    <value>[!!!!!! Importing {0} files... !!!!!!]</value>
   </data>
-  <data name="ImportInboxImportedPartialFormat" xml:space="preserve">
-    <value>[!!!!!!!!! Imported {0} file{1}. {2} failed. !!!!!!!!!]</value>
+  <data name="ImportInboxImportedFormat_One" xml:space="preserve">
+    <value>[!!!!! Imported {0} file. !!!!!]</value>
+  </data>
+  <data name="ImportInboxImportedFormat_Other" xml:space="preserve">
+    <value>[!!!!! Imported {0} files. !!!!!]</value>
+  </data>
+  <data name="ImportInboxImportedPartialFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! Imported {0} file. {1} failed. !!!!!!!!]</value>
+  </data>
+  <data name="ImportInboxImportedPartialFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!! Imported {0} files. {1} failed. !!!!!!!!]</value>
   </data>
   <data name="ImportInboxAddFilesBegin" xml:space="preserve">
     <value>[!!!!!!!!!!!! Add files or a folder to begin staging imports. !!!!!!!!!!!!]</value>
   </data>
-  <data name="ImportInboxIncludedSummaryFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! {0} of {1} staged file{2} included. Destination duplicates are skipped by default. !!!!!!!!!!!!]</value>
+  <data name="ImportInboxIncludedSummaryFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} of {1} staged file included. Destination duplicates are skipped by default. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ImportInboxIncludedSummaryFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} of {1} staged files included. Destination duplicates are skipped by default. !!!!!!!!!!!!]</value>
   </data>
   <data name="ImportInboxRejectedText" xml:space="preserve">
     <value>[!!!! Rejected (-1) !!!!]</value>
   </data>
-  <data name="ImportInboxStarFormat" xml:space="preserve">
-    <value>[!!! {0} star{1} !!!]</value>
+  <data name="ImportInboxStarFormat_One" xml:space="preserve">
+    <value>[!! {0} star !!]</value>
+  </data>
+  <data name="ImportInboxStarFormat_Other" xml:space="preserve">
+    <value>[!!! {0} stars !!!]</value>
   </data>
   <data name="ImportInboxPreviewUnavailable" xml:space="preserve">
     <value>[!!!!! Preview unavailable. !!!!!]</value>
@@ -7073,10 +7363,25 @@ Details written to:
     <value>[!!!!!!!!!!!! Scanning selected folders for file health issues... !!!!!!!!!!!!]</value>
   </data>
   <data name="FileHealthScanResultFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Scanned {0} file{1}. Found {2} health issue{3}.{4} !!!!!!!!!!!!]</value>
+    <value>[!!!!!!! Scanned {0}. Found {1}.{2} !!!!!!!]</value>
   </data>
-  <data name="FileHealthScanFailedSuffixFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!  {0} file or folder issue{1} was skipped. !!!!!!!!!!!]</value>
+  <data name="FileHealthScanFilesFormat_One" xml:space="preserve">
+    <value>[!! {0} file !!]</value>
+  </data>
+  <data name="FileHealthScanFilesFormat_Other" xml:space="preserve">
+    <value>[!!! {0} files !!!]</value>
+  </data>
+  <data name="FileHealthScanIssuesFormat_One" xml:space="preserve">
+    <value>[!!!! {0} health issue !!!!]</value>
+  </data>
+  <data name="FileHealthScanIssuesFormat_Other" xml:space="preserve">
+    <value>[!!!!! {0} health issues !!!!!]</value>
+  </data>
+  <data name="FileHealthScanFailedSuffixFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!  {0} file or folder issue was skipped. !!!!!!!!!!]</value>
+  </data>
+  <data name="FileHealthScanFailedSuffixFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!  {0} file or folder issues were skipped. !!!!!!!!!!]</value>
   </data>
   <data name="FileHealthScanCanceled" xml:space="preserve">
     <value>[!!!! Scan canceled. !!!!]</value>
@@ -7411,8 +7716,11 @@ Details written to:
   <data name="SemanticSearchRootOffline" xml:space="preserve">
     <value>[!!!!!!!!!!!! Offline, cached photos kept. Moved it? Pick it and use Locate folder. !!!!!!!!!!!!]</value>
   </data>
-  <data name="SemanticSearchOfflineRootsFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! {0} library root(s) offline. Reconnect them to resume scanning; cached assets were retained. !!!!!!!!!!!!]</value>
+  <data name="SemanticSearchOfflineRootsFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} library root offline. Reconnect it to resume scanning; cached assets were retained. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SemanticSearchOfflineRootsFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} library roots offline. Reconnect them to resume scanning; cached assets were retained. !!!!!!!!!!!!]</value>
   </data>
   <data name="SemanticSearchAddFolderBeforeIndexing" xml:space="preserve">
     <value>[!!!!!!!!!! Add at least one folder before indexing. !!!!!!!!!!]</value>
@@ -7421,7 +7729,19 @@ Details written to:
     <value>[!!!!!!!! Building local semantic index... !!!!!!!!]</value>
   </data>
   <data name="SemanticSearchIndexedResultFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Indexed {0} of {1} cataloged asset{2}. {3} file{4} skipped. !!!!!!!!!!!!]</value>
+    <value>[!!!!!!!! Indexed {0} of {1}. {2} skipped. !!!!!!!!]</value>
+  </data>
+  <data name="SemanticSearchIndexedAssetsFormat_One" xml:space="preserve">
+    <value>[!!!!! {0} cataloged asset !!!!!]</value>
+  </data>
+  <data name="SemanticSearchIndexedAssetsFormat_Other" xml:space="preserve">
+    <value>[!!!!! {0} cataloged assets !!!!!]</value>
+  </data>
+  <data name="SemanticSearchIndexedSkippedFilesFormat_One" xml:space="preserve">
+    <value>[!! {0} file !!]</value>
+  </data>
+  <data name="SemanticSearchIndexedSkippedFilesFormat_Other" xml:space="preserve">
+    <value>[!!! {0} files !!!]</value>
   </data>
   <data name="SemanticSearchIndexingCanceled" xml:space="preserve">
     <value>[!!!!!!!!!!!! Indexing canceled; previous semantic index remains usable. !!!!!!!!!!!!]</value>
@@ -7441,8 +7761,11 @@ Details written to:
   <data name="SemanticSearchNoMatches" xml:space="preserve">
     <value>[!!!!!!!! No local semantic matches found. !!!!!!!!]</value>
   </data>
-  <data name="SemanticSearchFoundResultsFormat" xml:space="preserve">
-    <value>[!!!!!!! Found {0} local result{1}. !!!!!!!]</value>
+  <data name="SemanticSearchFoundResultsFormat_One" xml:space="preserve">
+    <value>[!!!!!! Found {0} local result. !!!!!!]</value>
+  </data>
+  <data name="SemanticSearchFoundResultsFormat_Other" xml:space="preserve">
+    <value>[!!!!!! Found {0} local results. !!!!!!]</value>
   </data>
   <data name="SemanticSearchSelectBeforeOpening" xml:space="preserve">
     <value>[!!!!!!!!!! Select a search result before opening. !!!!!!!!!!]</value>
@@ -7465,8 +7788,11 @@ Details written to:
   <data name="SemanticSearchProviderStatusFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!! {0} Model: {1}; provider: {2}; dimensions: {3}. !!!!!!!!!!!!]</value>
   </data>
-  <data name="SemanticSearchIndexStatusFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! {0} indexed asset{1} in {2}. Last indexed: {3}. !!!!!!!!!!!!]</value>
+  <data name="SemanticSearchIndexStatusFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!! {0} indexed asset in {1}. Last indexed: {2}. !!!!!!!!!!!]</value>
+  </data>
+  <data name="SemanticSearchIndexStatusFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} indexed assets in {1}. Last indexed: {2}. !!!!!!!!!!!!]</value>
   </data>
   <data name="SemanticSearchIndexStatusNever" xml:space="preserve">
     <value>[!! never !!]</value>
@@ -7507,8 +7833,20 @@ Details written to:
   <data name="TagGraphImportSidecar" xml:space="preserve">
     <value>[!!!! Import sidecar !!!!]</value>
   </data>
+  <data name="TagGraphImportedSidecarTagsFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! Imported {0} tag from sidecar. !!!!!!!!]</value>
+  </data>
+  <data name="TagGraphImportedSidecarTagsFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!! Imported {0} tags from sidecar. !!!!!!!!]</value>
+  </data>
   <data name="TagGraphExportSidecar" xml:space="preserve">
     <value>[!!!! Export sidecar !!!!]</value>
+  </data>
+  <data name="TagGraphExportedSidecarTagsFormat_One" xml:space="preserve">
+    <value>[!!!!!!! Exported {0} tag to sidecar. !!!!!!!]</value>
+  </data>
+  <data name="TagGraphExportedSidecarTagsFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!! Exported {0} tags to sidecar. !!!!!!!!]</value>
   </data>
   <data name="TagGraphNamespaces" xml:space="preserve">
     <value>[!!! Namespaces !!!]</value>
@@ -7592,7 +7930,25 @@ Details written to:
     <value>[!!!!!!! No parent relationships yet. !!!!!!!]</value>
   </data>
   <data name="TagGraphSummaryFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! {0} namespace{1}, {2} alias{3}, {4} parent{5} !!!!!!!!!!!!]</value>
+    <value>[!!!! {0}, {1}, {2} !!!!]</value>
+  </data>
+  <data name="TagGraphNamespacesFormat_One" xml:space="preserve">
+    <value>[!!!! {0} namespace !!!!]</value>
+  </data>
+  <data name="TagGraphNamespacesFormat_Other" xml:space="preserve">
+    <value>[!!!! {0} namespaces !!!!]</value>
+  </data>
+  <data name="TagGraphAliasesFormat_One" xml:space="preserve">
+    <value>[!!! {0} alias !!!]</value>
+  </data>
+  <data name="TagGraphAliasesFormat_Other" xml:space="preserve">
+    <value>[!!! {0} aliases !!!]</value>
+  </data>
+  <data name="TagGraphParentsFormat_One" xml:space="preserve">
+    <value>[!!! {0} parent !!!]</value>
+  </data>
+  <data name="TagGraphParentsFormat_Other" xml:space="preserve">
+    <value>[!!! {0} parents !!!]</value>
   </data>
   <data name="TagGraphEnterTagsToPreview" xml:space="preserve">
     <value>[!!!!!! Enter tags to preview. !!!!!!]</value>
@@ -7603,8 +7959,11 @@ Details written to:
   <data name="TagGraphNoParents" xml:space="preserve">
     <value>[!!! no parents !!!]</value>
   </data>
-  <data name="TagGraphPreviewedTagsFormat" xml:space="preserve">
-    <value>[!!!!!! Previewed {0} tag{1}. !!!!!!]</value>
+  <data name="TagGraphPreviewedTagsFormat_One" xml:space="preserve">
+    <value>[!!!!! Previewed {0} tag. !!!!!]</value>
+  </data>
+  <data name="TagGraphPreviewedTagsFormat_Other" xml:space="preserve">
+    <value>[!!!!! Previewed {0} tags. !!!!!]</value>
   </data>
   <data name="TagGraphCategorySets" xml:space="preserve">
     <value>[!!!! Category sets !!!!]</value>
@@ -7684,11 +8043,26 @@ Details written to:
   <data name="ReferenceBoardZoomAutomationName" xml:space="preserve">
     <value>[!!!!! Reference board zoom !!!!!]</value>
   </data>
-  <data name="ReferenceBoardAddedReferencesFormat" xml:space="preserve">
-    <value>[!!!!!! Added {0} reference{1}. !!!!!!]</value>
+  <data name="ReferenceBoardAddedReferencesFormat_One" xml:space="preserve">
+    <value>[!!!!! Added {0} reference. !!!!!]</value>
+  </data>
+  <data name="ReferenceBoardAddedReferencesFormat_Other" xml:space="preserve">
+    <value>[!!!!!! Added {0} references. !!!!!!]</value>
   </data>
   <data name="ReferenceBoardAddedAndSkippedFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Added {0} reference{1}. Skipped {2} unsupported or unreadable file{3}. !!!!!!!!!!!!]</value>
+    <value>[!!!!!! Added {0}. Skipped {1}. !!!!!!]</value>
+  </data>
+  <data name="ReferenceBoardAddedCountFormat_One" xml:space="preserve">
+    <value>[!!!! {0} reference !!!!]</value>
+  </data>
+  <data name="ReferenceBoardAddedCountFormat_Other" xml:space="preserve">
+    <value>[!!!! {0} references !!!!]</value>
+  </data>
+  <data name="ReferenceBoardSkippedCountFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!! {0} unsupported or unreadable file !!!!!!!!!]</value>
+  </data>
+  <data name="ReferenceBoardSkippedCountFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!! {0} unsupported or unreadable files !!!!!!!!!]</value>
   </data>
   <data name="ReferenceBoardAddedNote" xml:space="preserve">
     <value>[!!!! Added note card. !!!!]</value>
@@ -8482,8 +8856,11 @@ Details written to:
   <data name="MainToastNoImagesInFormat" xml:space="preserve">
     <value>[!!!! No images in {0} !!!!]</value>
   </data>
-  <data name="MainToastLoadedImagesFormat" xml:space="preserve">
-    <value>[!!!!!!!! Loaded {0:N0} image{1} from {2} !!!!!!!!]</value>
+  <data name="MainToastLoadedImagesFormat_One" xml:space="preserve">
+    <value>[!!!!!!! Loaded {0:N0} image from {1} !!!!!!!]</value>
+  </data>
+  <data name="MainToastLoadedImagesFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!! Loaded {0:N0} images from {1} !!!!!!!!]</value>
   </data>
   <data name="MainToastFileNoLongerExistsFormat" xml:space="preserve">
     <value>[!!!!!!! File no longer exists: {0} !!!!!!!]</value>
@@ -8545,8 +8922,11 @@ Details written to:
   <data name="MainSavedCopyFirstFrameOnly" xml:space="preserve">
     <value>[!!!!! First frame only. !!!!!]</value>
   </data>
-  <data name="MainToastGpsRemovedFormat" xml:space="preserve">
-    <value>[!!!!!!!!! GPS location removed ({0} field{1}) !!!!!!!!!]</value>
+  <data name="MainToastGpsRemovedFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! GPS location removed ({0} field) !!!!!!!!]</value>
+  </data>
+  <data name="MainToastGpsRemovedFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!! GPS location removed ({0} fields) !!!!!!!!!]</value>
   </data>
   <data name="MainToastGpsRemovedFromSidecar" xml:space="preserve">
     <value>[!!!!!!!!!!! GPS location removed from the sidecar file !!!!!!!!!!!]</value>
@@ -8575,11 +8955,17 @@ Details written to:
   <data name="MainToastCouldNotOpenFormat" xml:space="preserve">
     <value>[!!!!! Could not open {0} !!!!!]</value>
   </data>
-  <data name="MainGalleryStatusFilteredFormat" xml:space="preserve">
-    <value>[!!!!!!! {0} of {1} item{2} · {3}{4} !!!!!!!]</value>
+  <data name="MainGalleryStatusFilteredFormat_One" xml:space="preserve">
+    <value>[!!!!!! {0} of {1} item · {2}{3} !!!!!!]</value>
   </data>
-  <data name="MainGalleryStatusFormat" xml:space="preserve">
-    <value>[!!!!! {0} item{1} · {2} !!!!!]</value>
+  <data name="MainGalleryStatusFilteredFormat_Other" xml:space="preserve">
+    <value>[!!!!!!! {0} of {1} items · {2}{3} !!!!!!!]</value>
+  </data>
+  <data name="MainGalleryStatusFormat_One" xml:space="preserve">
+    <value>[!!!! {0} item · {1} !!!!]</value>
+  </data>
+  <data name="MainGalleryStatusFormat_Other" xml:space="preserve">
+    <value>[!!!! {0} items · {1} !!!!]</value>
   </data>
   <data name="MainFolderSortTooltipFormat" xml:space="preserve">
     <value>[!!!!! Sort folder by {0} !!!!!]</value>
@@ -8656,6 +9042,24 @@ Details written to:
   <data name="MainToastExposureBrushAdded" xml:space="preserve">
     <value>[!!!!!!!!! Exposure brush added to edit history !!!!!!!!!]</value>
   </data>
+  <data name="ExposureBrushSummaryFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} stroke, radius {1:0.#} px, strength {2:P0} !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ExposureBrushSummaryFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} strokes, radius {1:0.#} px, strength {2:P0} !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ExposureBrushBurnLabelFormat_One" xml:space="preserve">
+    <value>[!!!!!! Burn brush ({0} stroke) !!!!!!]</value>
+  </data>
+  <data name="ExposureBrushBurnLabelFormat_Other" xml:space="preserve">
+    <value>[!!!!!! Burn brush ({0} strokes) !!!!!!]</value>
+  </data>
+  <data name="ExposureBrushDodgeLabelFormat_One" xml:space="preserve">
+    <value>[!!!!!! Dodge brush ({0} stroke) !!!!!!]</value>
+  </data>
+  <data name="ExposureBrushDodgeLabelFormat_Other" xml:space="preserve">
+    <value>[!!!!!!! Dodge brush ({0} strokes) !!!!!!!]</value>
+  </data>
   <data name="MainToastExposureBrushFailed" xml:space="preserve">
     <value>[!!!!!! Exposure brush failed !!!!!!]</value>
   </data>
@@ -8668,6 +9072,18 @@ Details written to:
   <data name="MainToastRedEyeAdded" xml:space="preserve">
     <value>[!!!!!!!!!! Red-eye correction added to edit history !!!!!!!!!!]</value>
   </data>
+  <data name="RedEyeSummaryFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!! {0} mark, radius {1:0.#} px, strength {2:P0} !!!!!!!!!!!]</value>
+  </data>
+  <data name="RedEyeSummaryFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} marks, radius {1:0.#} px, strength {2:P0} !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RedEyeLabelFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! Red-eye correction ({0} mark) !!!!!!!!]</value>
+  </data>
+  <data name="RedEyeLabelFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!! Red-eye correction ({0} marks) !!!!!!!!]</value>
+  </data>
   <data name="MainToastRedEyeFailed" xml:space="preserve">
     <value>[!!!!!!! Red-eye correction failed !!!!!!!]</value>
   </data>
@@ -8679,6 +9095,24 @@ Details written to:
   </data>
   <data name="MainToastRetouchAdded" xml:space="preserve">
     <value>[!!!!!!!! Retouch added to edit history !!!!!!!!]</value>
+  </data>
+  <data name="RetouchSummaryFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} stroke, radius {1:0.#} px, strength {2:P0} !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RetouchSummaryFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} strokes, radius {1:0.#} px, strength {2:P0} !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RetouchHealLabelFormat_One" xml:space="preserve">
+    <value>[!!!!!!! Healing brush ({0} stroke) !!!!!!!]</value>
+  </data>
+  <data name="RetouchHealLabelFormat_Other" xml:space="preserve">
+    <value>[!!!!!!! Healing brush ({0} strokes) !!!!!!!]</value>
+  </data>
+  <data name="RetouchCloneLabelFormat_One" xml:space="preserve">
+    <value>[!!!!!! Clone stamp ({0} stroke) !!!!!!]</value>
+  </data>
+  <data name="RetouchCloneLabelFormat_Other" xml:space="preserve">
+    <value>[!!!!!!! Clone stamp ({0} strokes) !!!!!!!]</value>
   </data>
   <data name="MainToastRetouchFailed" xml:space="preserve">
     <value>[!!!! Retouch failed !!!!]</value>
@@ -8930,8 +9364,11 @@ Details written to:
   <data name="AboutNetworkActivityEmpty" xml:space="preserve">
     <value>[!!!!!!!!!!!! No network activity recorded. Images only connects to check for updates. !!!!!!!!!!!!]</value>
   </data>
-  <data name="AboutNetworkActivitySummaryFormat" xml:space="preserve">
-    <value>[!!!!!! {0} event(s), {1} total !!!!!!]</value>
+  <data name="AboutNetworkActivitySummaryFormat_One" xml:space="preserve">
+    <value>[!!!!! {0} event, {1} total !!!!!]</value>
+  </data>
+  <data name="AboutNetworkActivitySummaryFormat_Other" xml:space="preserve">
+    <value>[!!!!!! {0} events, {1} total !!!!!!]</value>
   </data>
   <data name="AboutNetworkActivityCopyAutomationName" xml:space="preserve">
     <value>[!!!!!!!!!! Copy network activity log to clipboard !!!!!!!!!!]</value>
@@ -9359,8 +9796,11 @@ Details written to:
   <data name="MainMetadataWriteback" xml:space="preserve">
     <value>[!!!!!! {0} metadata writeback !!!!!!]</value>
   </data>
-  <data name="MainToastMetadataStripped" xml:space="preserve">
-    <value>[!!!!!! {0} removed ({1} {2}) !!!!!!]</value>
+  <data name="MainToastMetadataStripped_One" xml:space="preserve">
+    <value>[!!!!!! {0} removed ({1} field) !!!!!!]</value>
+  </data>
+  <data name="MainToastMetadataStripped_Other" xml:space="preserve">
+    <value>[!!!!!! {0} removed ({1} fields) !!!!!!]</value>
   </data>
   <data name="MainToastMetadataStripFailed" xml:space="preserve">
     <value>[!!!!!!!!!!!! Could not strip {0}. Open Diagnostics for technical details. !!!!!!!!!!!!]</value>
@@ -10322,6 +10762,21 @@ Details written to:
   <data name="MainUiPanHorizontally" xml:space="preserve">
     <value>[!!!! Pan horizontally !!!!]</value>
   </data>
+  <data name="MainUiGestureMouseX1X2" xml:space="preserve">
+    <value>[!!!! Mouse X1 / X2 !!!!]</value>
+  </data>
+  <data name="MainUiGestureWheel" xml:space="preserve">
+    <value>[!! Wheel !!]</value>
+  </data>
+  <data name="MainUiGestureShiftWheel" xml:space="preserve">
+    <value>[!!!! Shift + Wheel !!!!]</value>
+  </data>
+  <data name="MainUiGestureHoldMiddle" xml:space="preserve">
+    <value>[!!! Hold Middle !!!]</value>
+  </data>
+  <data name="MainUiGestureCtrlShiftDrag" xml:space="preserve">
+    <value>[!!!! Ctrl+Shift+Drag !!!!]</value>
+  </data>
   <data name="MainUiZoomInOut" xml:space="preserve">
     <value>[!!!! Zoom in / out !!!!]</value>
   </data>
@@ -10676,8 +11131,11 @@ Details written to:
   <data name="DeleteQuarantineRecoveryDetailFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!!!!!!!! Deleted {0} from a place without a Recycle Bin. The file is in quarantine. !!!!!!!!!!!!!!!!!!]</value>
   </data>
-  <data name="DeleteQuarantinedCountFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!!!!!!!!!!!!!!!! Moved {0} file{1} to quarantine because there is no Recycle Bin there. Recovery Center can restore them. !!!!!!!!!!!!!!!!!!!!!!!!!!]</value>
+  <data name="DeleteQuarantinedCountFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Moved {0} file to quarantine because there is no Recycle Bin there. Recovery Center can restore them. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="DeleteQuarantinedCountFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Moved {0} files to quarantine because there is no Recycle Bin there. Recovery Center can restore them. !!!!!!!!!!!!]</value>
   </data>
   <data name="MainToastDeletedToQuarantineFormat" xml:space="preserve">
     <value>[!!!!!!!!!!! No Recycle Bin here, so {0} went to quarantine !!!!!!!!!!!]</value>
@@ -11733,7 +12191,19 @@ Details written to:
     <value>[!!!!!!!!!!!! This settings file is invalid, unsupported, or too large. No settings were changed. !!!!!!!!!!!!]</value>
   </data>
   <data name="SettingsTransferImportedFormat" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Imported {0} portable setting{1} and {2} custom shortcut{3}. Unknown entries ignored: {4}. Private paths, history, window position and update-check consent were not changed. Restart Images to apply every setting. !!!!!!!!!!!!]</value>
+    <value>[!!!!!!!!!!!! Imported {0} and {1}. Unknown entries ignored: {2}. Private paths, history, window position and update-check consent were not changed. Restart Images to apply every setting. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="SettingsTransferImportedSettingsFormat_One" xml:space="preserve">
+    <value>[!!!!! {0} portable setting !!!!!]</value>
+  </data>
+  <data name="SettingsTransferImportedSettingsFormat_Other" xml:space="preserve">
+    <value>[!!!!!! {0} portable settings !!!!!!]</value>
+  </data>
+  <data name="SettingsTransferImportedShortcutsFormat_One" xml:space="preserve">
+    <value>[!!!!! {0} custom shortcut !!!!!]</value>
+  </data>
+  <data name="SettingsTransferImportedShortcutsFormat_Other" xml:space="preserve">
+    <value>[!!!!! {0} custom shortcuts !!!!!]</value>
   </data>
   <data name="SettingsTransferImportUndone" xml:space="preserve">
     <value>[!!!!!! Settings import undone. !!!!!!]</value>
@@ -11862,9 +12332,30 @@ Details written to:
   <data name="FaceReviewMergeSidecars" xml:space="preserve"><value>[!!!! Merge reviewed regions into XMP !!!!]</value></data>
   <data name="FaceReviewReadyStatus" xml:space="preserve"><value>[!!!! Ready. Face analysis stays local and starts only after an explicit workbench action. !!!!]</value></data>
   <data name="FaceReviewNoRegions" xml:space="preserve"><value>[!!!! No detected face regions are available to review. !!!!]</value></data>
-  <data name="FaceReviewAnalyzingStatusFormat" xml:space="preserve"><value>[!!!! Analyzing {0} image(s) locally... !!!!]</value></data>
-  <data name="FaceReviewAnalyzedStatusFormat" xml:space="preserve"><value>[!!!! Found {0} face region(s) across {1} image(s). No files were modified. !!!!]</value></data>
-  <data name="FaceReviewAnalyzedWithFailuresStatusFormat" xml:space="preserve"><value>[!!!! Found {0} face region(s); {1} image(s) could not be analyzed. No files were modified. !!!!]</value></data>
+  <data name="FaceReviewAnalyzingStatusFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! Analyzing {0} image locally... !!!!!!!!]</value>
+  </data>
+  <data name="FaceReviewAnalyzingStatusFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!! Analyzing {0} images locally... !!!!!!!!]</value>
+  </data>
+  <data name="FaceReviewAnalyzedStatusFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Found {0} across {1}. No files were modified. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="FaceReviewAnalyzedRegionsFormat_One" xml:space="preserve">
+    <value>[!!!! {0} face region !!!!]</value>
+  </data>
+  <data name="FaceReviewAnalyzedRegionsFormat_Other" xml:space="preserve">
+    <value>[!!!! {0} face regions !!!!]</value>
+  </data>
+  <data name="FaceReviewAnalyzedImagesFormat_One" xml:space="preserve">
+    <value>[!!! {0} image !!!]</value>
+  </data>
+  <data name="FaceReviewAnalyzedImagesFormat_Other" xml:space="preserve">
+    <value>[!!! {0} images !!!]</value>
+  </data>
+  <data name="FaceReviewAnalyzedWithFailuresStatusFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Found {0}; {1} could not be analyzed. No files were modified. !!!!!!!!!!!!]</value>
+  </data>
   <data name="FaceReviewAnalyzeFailedFormat" xml:space="preserve"><value>[!!!! Face analysis failed: {0} !!!!]</value></data>
   <data name="FaceReviewAnalyzeCanceled" xml:space="preserve"><value>[!!!! Face analysis canceled. No files were modified. !!!!]</value></data>
   <data name="FaceReviewMergingStatus" xml:space="preserve"><value>[!!!! Merging only the fully reviewed face regions into XMP sidecars... !!!!]</value></data>
@@ -11881,8 +12372,18 @@ Details written to:
   <data name="FaceReviewSameNameInPhoto" xml:space="preserve"><value>[!!!!!!!!!! Same name as another face in this photo !!!!!!!!!!]</value></data>
   <data name="FaceReviewKnownNames" xml:space="preserve"><value>[!!! Known names !!!]</value></data>
   <data name="FaceReviewAcceptGroup" xml:space="preserve"><value>[!!!!!!!!!! Accept the whole group with this name !!!!!!!!!!]</value></data>
-  <data name="FaceReviewGroupAcceptedFormat" xml:space="preserve"><value>[!!!!!!! Accepted {0} face(s) in {1}. !!!!!!!]</value></data>
-  <data name="FaceReviewGroupAcceptedNamedFormat" xml:space="preserve"><value>[!!!!!!!!! Accepted {0} face(s) in {1} as {2}. !!!!!!!!!]</value></data>
+  <data name="FaceReviewGroupAcceptedFormat_One" xml:space="preserve">
+    <value>[!!!!!!! Accepted {0} face in {1}. !!!!!!!]</value>
+  </data>
+  <data name="FaceReviewGroupAcceptedFormat_Other" xml:space="preserve">
+    <value>[!!!!!!! Accepted {0} faces in {1}. !!!!!!!]</value>
+  </data>
+  <data name="FaceReviewGroupAcceptedNamedFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! Accepted {0} face in {1} as {2}. !!!!!!!!]</value>
+  </data>
+  <data name="FaceReviewGroupAcceptedNamedFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!! Accepted {0} faces in {1} as {2}. !!!!!!!!!]</value>
+  </data>
   <data name="FaceReviewRenameHeading" xml:space="preserve"><value>[!!!! Rename a person !!!!]</value></data>
   <data name="FaceReviewRenameFrom" xml:space="preserve"><value>[!!! Current name !!!]</value></data>
   <data name="FaceReviewRenameTo" xml:space="preserve"><value>[!! New name !!]</value></data>
@@ -11890,10 +12391,31 @@ Details written to:
   <data name="FaceReviewRenameEverywhere" xml:space="preserve"><value>[!!!!! Rename everywhere !!!!!]</value></data>
   <data name="FaceReviewRenameNeedsNames" xml:space="preserve"><value>[!!!!!!!!!!!! Type the current name and the new name first. !!!!!!!!!!!!]</value></data>
   <data name="FaceReviewRenamingFormat" xml:space="preserve"><value>[!!!!!! Renaming {0} to {1}... !!!!!!]</value></data>
-  <data name="FaceReviewRenamedFormat" xml:space="preserve"><value>[!!!!!!!!!!!! Renamed {0} to {1}: {2} saved face(s) in {3} sidecar(s) and {4} in this review. !!!!!!!!!!!!]</value></data>
-  <data name="FaceReviewRenamedWithFailuresFormat" xml:space="preserve"><value>[!!!!!!!!!!!! Renamed {0} to {1} on {2} saved face(s); {3} sidecar(s) could not be changed. !!!!!!!!!!!!]</value></data>
+  <data name="FaceReviewRenamedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Renamed {0} to {1}: {2} in {3} and {4} in this review. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="FaceReviewSavedFacesFormat_One" xml:space="preserve">
+    <value>[!!!! {0} saved face !!!!]</value>
+  </data>
+  <data name="FaceReviewSavedFacesFormat_Other" xml:space="preserve">
+    <value>[!!!! {0} saved faces !!!!]</value>
+  </data>
+  <data name="FaceReviewSidecarsFormat_One" xml:space="preserve">
+    <value>[!!! {0} sidecar !!!]</value>
+  </data>
+  <data name="FaceReviewSidecarsFormat_Other" xml:space="preserve">
+    <value>[!!! {0} sidecars !!!]</value>
+  </data>
+  <data name="FaceReviewRenamedWithFailuresFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Renamed {0} to {1} on {2}; {3} could not be changed. !!!!!!!!!!!!]</value>
+  </data>
   <data name="FaceReviewRenameNoneFormat" xml:space="preserve"><value>[!!!!!!!!!!!! No reviewed face is named {0} in these photos or the library. !!!!!!!!!!!!]</value></data>
   <data name="FaceReviewRenameFailedFormat" xml:space="preserve"><value>[!!!!!! Could not rename: {0} !!!!!!]</value></data>
   <data name="FaceReviewRenameUndoneFormat" xml:space="preserve"><value>[!!!!!!!!!!!! Rename undone. Those faces are named {0} again. !!!!!!!!!!!!]</value></data>
-  <data name="FaceReviewRenameUndonePartialFormat" xml:space="preserve"><value>[!!!!!!!!!!!! Rename undone in {0} sidecar(s); {1} changed since and were left as they are. !!!!!!!!!!!!]</value></data>
+  <data name="FaceReviewRenameUndonePartialFormat_One" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Rename undone in {0} sidecar; {1} changed since and were left as they are. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="FaceReviewRenameUndonePartialFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Rename undone in {0} sidecars; {1} changed since and were left as they are. !!!!!!!!!!!!]</value>
+  </data>
 </root>

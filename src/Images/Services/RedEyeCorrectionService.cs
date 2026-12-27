@@ -108,7 +108,7 @@ public static class RedEyeCorrectionService
         if (marks.Count == 0)
             return "Red-eye correction";
 
-        return $"Red-eye correction ({marks.Count} mark{Plural(marks.Count)})";
+        return Strings.FormatPlural("RedEyeLabelFormat", marks.Count);
     }
 
     public static string CreateSummary(IReadOnlyList<RedEyeCorrectionMark> marks)
@@ -118,9 +118,7 @@ public static class RedEyeCorrectionService
 
         var averageRadius = marks.Average(mark => mark.Radius);
         var averageStrength = marks.Average(mark => mark.Strength);
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"{marks.Count} mark{Plural(marks.Count)}, radius {averageRadius:0.#} px, strength {averageStrength:P0}");
+        return Strings.FormatPlural("RedEyeSummaryFormat", marks.Count, marks.Count, averageRadius, averageStrength);
     }
 
     public static void Apply(MagickImage image, IEnumerable<RedEyeCorrectionMark> marks)
@@ -219,6 +217,4 @@ public static class RedEyeCorrectionService
         var blended = current + (target - current) * Math.Clamp(amount, 0, 1);
         return (byte)Math.Clamp((int)Math.Round(blended, MidpointRounding.AwayFromZero), 0, 255);
     }
-
-    private static string Plural(int count) => count == 1 ? "" : "s";
 }

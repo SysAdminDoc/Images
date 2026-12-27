@@ -85,7 +85,7 @@
                                        FontSize="13"
                                        Margin="0,0,8,0"
                                        VerticalAlignment="Center" />
-                            <TextBlock Text="Validate" />
+                            <TextBlock Text="{loc:Loc ModelManagerValidate}" />
                         </StackPanel>
                     </Button>
                 </WrapPanel>

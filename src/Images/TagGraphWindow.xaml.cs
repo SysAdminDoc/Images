@@ -256,9 +256,9 @@ public partial class TagGraphWindow : Window
             _parentRows.Add(Strings.TagGraphNoParentRelationships);
 
         GraphSummaryText.Text = Strings.Format(nameof(Strings.TagGraphSummaryFormat),
-            snapshot.Namespaces.Count, Plural(snapshot.Namespaces.Count),
-            snapshot.Aliases.Count, Plural(snapshot.Aliases.Count),
-            snapshot.Parents.Count, Plural(snapshot.Parents.Count));
+            Strings.FormatPlural("TagGraphNamespacesFormat", snapshot.Namespaces.Count),
+            Strings.FormatPlural("TagGraphAliasesFormat", snapshot.Aliases.Count),
+            Strings.FormatPlural("TagGraphParentsFormat", snapshot.Parents.Count));
     }
 
     private void PreviewExpansion()
@@ -284,7 +284,7 @@ public partial class TagGraphWindow : Window
             _previewRows.Add($"{expansion.Original} => {expansion.Canonical} ({parents})");
         }
 
-        SetStatus(Strings.Format(nameof(Strings.TagGraphPreviewedTagsFormat), tags.Count, Plural(tags.Count)), TagGraphStatus.Ready);
+        SetStatus(Strings.FormatPlural("TagGraphPreviewedTagsFormat", tags.Count), TagGraphStatus.Ready);
     }
 
     private void SetStatus(string message, TagGraphStatus status)
@@ -299,8 +299,6 @@ public partial class TagGraphWindow : Window
             _ => "GreenBrush"
         });
     }
-
-    private static string Plural(int count) => count == 1 ? "" : "s";
 
     private enum TagGraphStatus
     {

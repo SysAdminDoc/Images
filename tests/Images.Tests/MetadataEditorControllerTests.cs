@@ -51,7 +51,7 @@ public sealed class MetadataEditorControllerTests
             Assert.True(controller.IsWriting);
             PumpUntil(() => toasts.Count == 1);
 
-            Assert.Equal(Strings.Format(nameof(Strings.MetadataTemplateAppliedFormat), "Studio", 10, "s"), toasts[0].Message);
+            Assert.Equal(Strings.FormatPlural("MetadataTemplateAppliedFormat", 10, "Studio", 10), toasts[0].Message);
             Assert.False(controller.IsWriting);
             Assert.Equal(["before 10", "after 10"], calls);
             Assert.All(paths, path => Assert.Equal("Ana Lima", MetadataWriteService.Read(path)[MetadataField.Creator]));
@@ -63,7 +63,7 @@ public sealed class MetadataEditorControllerTests
             toasts[0].Undo!();
             PumpUntil(() => toasts.Count == 2);
 
-            Assert.Equal(Strings.Format(nameof(Strings.MetadataWriteUndoneFormat), 10, "s"), toasts[1].Message);
+            Assert.Equal(Strings.FormatPlural("MetadataWriteUndoneFormat", 10), toasts[1].Message);
             Assert.All(paths, path => Assert.Equal(before[path], File.ReadAllBytes(path)));
             Assert.All(paths, path => Assert.False(File.Exists(path + ".xmp")));
         });

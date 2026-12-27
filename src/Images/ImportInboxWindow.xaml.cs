@@ -114,7 +114,11 @@ public partial class ImportInboxWindow : Window
             UpdateCounts();
             SetStatus(
                 CloudFileState.WithNote(
-                    Strings.Format(nameof(Strings.ImportInboxStagedResultFormat), result.SourceCount, Plural(result.SourceCount), result.DuplicateCount, Plural(result.DuplicateCount), result.DestinationDuplicateCount, Plural(result.DestinationDuplicateCount)),
+                    Strings.Format(
+                        nameof(Strings.ImportInboxStagedResultFormat),
+                        Strings.FormatPlural("ImportInboxStagedFilesFormat", result.SourceCount),
+                        Strings.FormatPlural("ImportInboxStagedInboxDuplicatesFormat", result.DuplicateCount),
+                        Strings.FormatPlural("ImportInboxStagedDestinationDuplicatesFormat", result.DestinationDuplicateCount)),
                     result.LeftInCloudCount),
                 result.SourceCount > 0 ? ImportInboxStatus.Ready : ImportInboxStatus.Warning);
         }
@@ -214,8 +218,8 @@ public partial class ImportInboxWindow : Window
         await ReloadAsync();
         SetStatus(
             undone.Failed == 0
-                ? Strings.Format(nameof(Strings.ImportInboxPicasaUndoneFormat), undone.Restored, Plural(undone.Restored))
-                : Strings.Format(nameof(Strings.ImportInboxPicasaUndonePartialFormat), undone.Restored, Plural(undone.Restored), undone.Failed),
+                ? Strings.FormatPlural("ImportInboxPicasaUndoneFormat", undone.Restored)
+                : Strings.FormatPlural("ImportInboxPicasaUndonePartialFormat", undone.Restored, undone.Restored, undone.Failed),
             undone.Failed == 0 ? ImportInboxStatus.Ready : ImportInboxStatus.Warning);
     }
 
@@ -300,8 +304,8 @@ public partial class ImportInboxWindow : Window
         await ReloadAsync();
         SetStatus(
             undone.Failed == 0
-                ? Strings.Format(nameof(Strings.TakeoutUndoneFormat), undone.Restored, Plural(undone.Restored))
-                : Strings.Format(nameof(Strings.TakeoutUndonePartialFormat), undone.Restored, Plural(undone.Restored), undone.Failed),
+                ? Strings.FormatPlural("TakeoutUndoneFormat", undone.Restored)
+                : Strings.FormatPlural("TakeoutUndonePartialFormat", undone.Restored, undone.Restored, undone.Failed),
             undone.Failed == 0 ? ImportInboxStatus.Ready : ImportInboxStatus.Warning);
     }
 
@@ -421,8 +425,8 @@ public partial class ImportInboxWindow : Window
         else
         {
             var status = failed == 0
-                ? Strings.Format(nameof(Strings.ImportInboxRecycledFormat), deleted, Plural(deleted))
-                : Strings.Format(nameof(Strings.ImportInboxRecycledPartialFormat), deleted, Plural(deleted), failed);
+                ? Strings.FormatPlural("ImportInboxRecycledFormat", deleted)
+                : Strings.FormatPlural("ImportInboxRecycledPartialFormat", deleted, deleted, failed);
             SetStatus(
                 RecycleBinDeleteService.DescribeResult(status, deleted, quarantined, failed),
                 failed == 0 ? ImportInboxStatus.Ready : ImportInboxStatus.Warning);
@@ -472,7 +476,7 @@ public partial class ImportInboxWindow : Window
             .ToList();
 
         SetBusy(true);
-        SetStatus(Strings.Format(nameof(Strings.ImportInboxImportingFormat), requests.Count, Plural(requests.Count)), ImportInboxStatus.Busy);
+        SetStatus(Strings.FormatPlural("ImportInboxImportingFormat", requests.Count), ImportInboxStatus.Busy);
 
         try
         {
@@ -488,8 +492,8 @@ public partial class ImportInboxWindow : Window
                 SetDetail(null);
 
             var summary = result.FailedCount == 0
-                ? Strings.Format(nameof(Strings.ImportInboxImportedFormat), result.ImportedCount, Plural(result.ImportedCount))
-                : Strings.Format(nameof(Strings.ImportInboxImportedPartialFormat), result.ImportedCount, Plural(result.ImportedCount), result.FailedCount);
+                ? Strings.FormatPlural("ImportInboxImportedFormat", result.ImportedCount)
+                : Strings.FormatPlural("ImportInboxImportedPartialFormat", result.ImportedCount, result.ImportedCount, result.FailedCount);
             SetStatus(
                 result.BackupNote is { } note ? summary + " " + note : summary,
                 result.FailedCount == 0 ? ImportInboxStatus.Ready : ImportInboxStatus.Warning);
@@ -585,7 +589,7 @@ public partial class ImportInboxWindow : Window
         InboxCountText.Text = _rows.Count.ToString(CultureInfo.InvariantCulture);
         ImportSummaryText.Text = _rows.Count == 0
             ? Strings.ImportInboxAddFilesBegin
-            : Strings.Format(nameof(Strings.ImportInboxIncludedSummaryFormat), included, _rows.Count, Plural(_rows.Count));
+            : Strings.FormatPlural("ImportInboxIncludedSummaryFormat", _rows.Count, included, _rows.Count);
     }
 
     private void SetStatus(string message, ImportInboxStatus status)
@@ -610,8 +614,6 @@ public partial class ImportInboxWindow : Window
 
         return dialog.ShowDialog() == true ? dialog.FolderName : null;
     }
-
-    private static string Plural(int count) => count == 1 ? "" : "s";
 
     private enum ImportInboxStatus
     {
@@ -672,7 +674,7 @@ public partial class ImportInboxWindow : Window
 
         public string RatingText => RatingValue < 0
             ? Strings.ImportInboxRejectedText
-            : Strings.Format(nameof(Strings.ImportInboxStarFormat), $"{RatingValue:0}", Math.Abs(RatingValue - 1) < 0.1 ? "" : "s");
+            : Strings.FormatPlural("ImportInboxStarFormat", (long)Math.Round(RatingValue, MidpointRounding.AwayFromZero));
 
         public static ImportInboxRow FromItem(ImportInboxItem item)
         {

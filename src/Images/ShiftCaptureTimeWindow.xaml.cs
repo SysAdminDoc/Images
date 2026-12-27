@@ -37,7 +37,7 @@ public partial class ShiftCaptureTimeWindow : Window
         _readCaptureDate = readCaptureDate ?? CaptureTimeShift.ReadCaptureDate;
         InitializeComponent();
 
-        SubtitleText.Text = Strings.Format(nameof(Strings.ShiftCaptureTimeSubtitleFormat), photos.Count, photos.Count == 1 ? "" : "s");
+        SubtitleText.Text = Strings.FormatPlural("ShiftCaptureTimeSubtitleFormat", photos.Count);
         _previewDelay = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, async (_, _) =>
         {
             _previewDelay!.Stop();

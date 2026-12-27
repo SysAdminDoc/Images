@@ -39,7 +39,7 @@ public partial class GpxMatchWindow : Window
         _readFacts = readFacts ?? GpxMatchService.ReadFacts;
         InitializeComponent();
 
-        SubtitleText.Text = Strings.Format(nameof(Strings.GpxMatchSubtitleFormat), photos.Count, photos.Count == 1 ? "" : "s");
+        SubtitleText.Text = Strings.FormatPlural("GpxMatchSubtitleFormat", photos.Count);
         StatusText.Text = Strings.GpxMatchNoTrack;
 
         _previewDelay = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, async (_, _) =>

@@ -403,7 +403,7 @@ public sealed class BatchProcessorService
                 // Reuse the destination already reserved above so the preview reports the exact path
                 // the real run would write — recomputing here would double-reserve and drift by one.
                 var preview = BuildPreviewItem(sourcePath, sourceIndex, preset, outputFolder, cancellationToken, precomputedOutputPath: outputPath);
-                messages.Add($"Would run {preset.Operations?.Count ?? 0} operation{Plural(preset.Operations?.Count ?? 0)} on {Path.GetFileName(sourcePath)}.");
+                messages.Add(Strings.FormatPlural("BatchWouldRunOperationsFormat", preset.Operations?.Count ?? 0, preset.Operations?.Count ?? 0, Path.GetFileName(sourcePath)));
                 messages.Add($"Would write {preview.OutputDimensions} {preview.Format} to {preview.OutputPath}.");
                 return new MacroRunItemResult(sourcePath, outputPath, messages, null);
             }
@@ -520,7 +520,7 @@ public sealed class BatchProcessorService
                     var result = MetadataEditService.StripMetadata(image, categories);
                     messages.Add(result.RemovedCount == 0
                         ? $"No {MetadataEditService.CategoryLabel(categories)} metadata to strip"
-                        : $"Strip {result.RemovedCount} {MetadataEditService.CategoryLabel(categories)} field{Plural(result.RemovedCount)}");
+                        : Strings.FormatPlural("BatchStripFieldsFormat", result.RemovedCount, result.RemovedCount, MetadataEditService.CategoryLabel(categories)));
                     break;
                 case BatchOperationKinds.Script:
                     var script = GetParameter(operation.Parameters, "script", "");
@@ -906,6 +906,4 @@ public sealed class BatchProcessorService
 
     private static string NormalizeKind(string kind)
         => (kind ?? "").Trim().ToLowerInvariant().Replace("_", "-", StringComparison.OrdinalIgnoreCase);
-
-    private static string Plural(int count) => count == 1 ? "" : "s";
 }

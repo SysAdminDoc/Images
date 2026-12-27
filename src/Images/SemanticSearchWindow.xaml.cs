@@ -79,7 +79,7 @@ public partial class SemanticSearchWindow : Window
         RefreshStatus();
         var offlineCount = _roots.Count(root => !root.IsOnline);
         if (offlineCount > 0)
-            SetStatus(Strings.Format(nameof(Strings.SemanticSearchOfflineRootsFormat), offlineCount), SearchStatus.Warning);
+            SetStatus(Strings.FormatPlural("SemanticSearchOfflineRootsFormat", offlineCount), SearchStatus.Warning);
         ShowLibraryInUse();
         UpdateResultState();
 
@@ -242,7 +242,11 @@ public partial class SemanticSearchWindow : Window
             RefreshStatus();
             SetStatus(
                 CloudFileState.WithNote(
-                    Strings.Format(nameof(Strings.SemanticSearchIndexedResultFormat), result.IndexedCount, result.CatalogedCount, Plural(result.CatalogedCount), result.FailedCount, Plural(result.FailedCount)),
+                    Strings.Format(
+                        nameof(Strings.SemanticSearchIndexedResultFormat),
+                        result.IndexedCount,
+                        Strings.FormatPlural("SemanticSearchIndexedAssetsFormat", result.CatalogedCount),
+                        Strings.FormatPlural("SemanticSearchIndexedSkippedFilesFormat", result.FailedCount)),
                     result.LeftInCloudCount),
                 result.IndexedCount > 0 ? SearchStatus.Ready : SearchStatus.Warning);
         }
@@ -463,7 +467,7 @@ public partial class SemanticSearchWindow : Window
         SetStatus(
             _results.Count == 0
                 ? Strings.SemanticSearchTextNoMatches
-                : Strings.Format(nameof(Strings.SemanticSearchTextFoundFormat), _results.Count, Plural(_results.Count)),
+                : Strings.FormatPlural("SemanticSearchTextFoundFormat", _results.Count),
             _results.Count == 0 ? SearchStatus.Warning : SearchStatus.Ready);
     }
 
@@ -515,7 +519,7 @@ public partial class SemanticSearchWindow : Window
 
         ShowResults(matches);
         if (_results.Count > 0)
-            SetStatus(Strings.Format(nameof(Strings.SemanticSearchSimilarFoundFormat), _results.Count, Plural(_results.Count), fileName), SearchStatus.Ready);
+            SetStatus(Strings.FormatPlural("SemanticSearchSimilarFoundFormat", _results.Count, _results.Count, fileName), SearchStatus.Ready);
     }
 
     private void RunSearch()
@@ -566,7 +570,7 @@ public partial class SemanticSearchWindow : Window
         SetStatus(
             _results.Count == 0
                 ? Strings.SemanticSearchNoMatches
-                : Strings.Format(nameof(Strings.SemanticSearchFoundResultsFormat), _results.Count, Plural(_results.Count)),
+                : Strings.FormatPlural("SemanticSearchFoundResultsFormat", _results.Count),
             _results.Count == 0 ? SearchStatus.Warning : SearchStatus.Ready);
     }
 
@@ -711,7 +715,7 @@ public partial class SemanticSearchWindow : Window
             : $"{status.ProviderStatus} {status.ProviderFallbackReason}";
         ProviderStatusText.Text = Strings.Format(nameof(Strings.SemanticSearchProviderStatusFormat), providerStatus, status.ModelId, status.ProviderId, status.Dimensions);
         IndexStatusText.Text = status.IsAvailable
-            ? Strings.Format(nameof(Strings.SemanticSearchIndexStatusFormat), status.IndexedCount, Plural(status.IndexedCount), status.IndexPath, status.LastIndexedUtc is null ? Strings.SemanticSearchIndexStatusNever : status.LastIndexedUtc.Value.ToLocalTime().ToString("g", CultureInfo.CurrentCulture))
+            ? Strings.FormatPlural("SemanticSearchIndexStatusFormat", status.IndexedCount, status.IndexedCount, status.IndexPath, status.LastIndexedUtc is null ? Strings.SemanticSearchIndexStatusNever : status.LastIndexedUtc.Value.ToLocalTime().ToString("g", CultureInfo.CurrentCulture))
             : Strings.SemanticSearchStorageUnavailable;
     }
 
@@ -802,8 +806,6 @@ public partial class SemanticSearchWindow : Window
             return false;
         }
     }
-
-    private static string Plural(int count) => count == 1 ? string.Empty : "s";
 
     private void CancelAndDisposeAfterIndexing()
     {

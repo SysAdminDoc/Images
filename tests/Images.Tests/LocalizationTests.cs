@@ -37,6 +37,36 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public void FormatPlural_PicksTheWholeWordFormForTheCount()
+    {
+        Assert.Equal("Put back 1 file.", Strings.FormatPlural("RecoveryCenterBatchRestoredFormat", 1));
+        Assert.Equal("Put back 2 files.", Strings.FormatPlural("RecoveryCenterBatchRestoredFormat", 2));
+        Assert.Equal("Put back 0 files.", Strings.FormatPlural("RecoveryCenterBatchRestoredFormat", 0));
+        Assert.Equal("Applied \"Studio\" to 1 photo.", Strings.FormatPlural("MetadataTemplateAppliedFormat", 1, "Studio", 1));
+        Assert.Equal(
+            "1 namespace, 2 aliases, 0 parents",
+            Strings.Format(
+                nameof(Strings.TagGraphSummaryFormat),
+                Strings.FormatPlural("TagGraphNamespacesFormat", 1),
+                Strings.FormatPlural("TagGraphAliasesFormat", 2),
+                Strings.FormatPlural("TagGraphParentsFormat", 0)));
+
+        var previousCulture = Strings.Culture;
+        try
+        {
+            Strings.Culture = CultureInfo.GetCultureInfo("qps-ploc");
+            var pseudo = Strings.FormatPlural("RecoveryCenterBatchRestoredFormat", 1);
+            AssertPseudo(pseudo);
+            Assert.Contains("Put back 1 file.", pseudo, StringComparison.Ordinal);
+            Assert.Equal("Put back 1 file.", Strings.English(pseudo));
+        }
+        finally
+        {
+            Strings.Culture = previousCulture;
+        }
+    }
+
+    [Fact]
     public void PseudoLocaleResource_ExpandsTextAndPreservesPlaceholders()
     {
         var manager = GetResourceManager();

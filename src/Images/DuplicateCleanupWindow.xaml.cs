@@ -127,12 +127,17 @@ public partial class DuplicateCleanupWindow : Window
             ShowFindings(result.Findings);
 
             var failedText = result.FailedCount > 0
-                ? Strings.Format(nameof(Strings.DuplicateCleanupScanFailedSuffixFormat), result.FailedCount, Plural(result.FailedCount))
+                ? Strings.FormatPlural("DuplicateCleanupScanFailedSuffixFormat", result.FailedCount)
                 : string.Empty;
 
             SetStatus(
                 CloudFileState.WithNote(
-                    Strings.Format(nameof(Strings.DuplicateCleanupScanResultFormat), result.FileCount, Plural(result.FileCount), result.ExactGroupCount, Plural(result.ExactGroupCount), result.SimilarPairCount, Plural(result.SimilarPairCount), failedText),
+                    Strings.Format(
+                        nameof(Strings.DuplicateCleanupScanResultFormat),
+                        Strings.FormatPlural("DuplicateCleanupScanFilesFormat", result.FileCount),
+                        Strings.FormatPlural("DuplicateCleanupScanExactGroupsFormat", result.ExactGroupCount),
+                        Strings.FormatPlural("DuplicateCleanupScanSimilarPairsFormat", result.SimilarPairCount),
+                        failedText),
                     result.LeftInCloudCount),
                 _findings.Count > 0 ? CleanupStatus.Ready : CleanupStatus.Warning);
         }
@@ -276,7 +281,7 @@ public partial class DuplicateCleanupWindow : Window
         }
 
         SetBusy(true);
-        SetStatus(Strings.Format(nameof(Strings.DuplicateCleanupMovingToQuarantineFormat), removals.Count, Plural(removals.Count)), CleanupStatus.Busy);
+        SetStatus(Strings.FormatPlural("DuplicateCleanupMovingToQuarantineFormat", removals.Count), CleanupStatus.Busy);
 
         try
         {
@@ -299,13 +304,13 @@ public partial class DuplicateCleanupWindow : Window
             else if (result.FailedCount > 0)
             {
                 SetStatus(
-                    Strings.Format(nameof(Strings.DuplicateCleanupQuarantinePartialFormat), result.MovedCount, Plural(result.MovedCount), result.FailedCount) +
+                    Strings.FormatPlural("DuplicateCleanupQuarantinePartialFormat", result.MovedCount, result.MovedCount, result.FailedCount) +
                     " " + Path.GetFileName(result.Failed[0].Path) + ": " + result.Failed[0].Error,
                     CleanupStatus.Warning);
             }
             else
             {
-                SetStatus(Strings.Format(nameof(Strings.DuplicateCleanupQuarantineSuccessFormat), result.MovedCount, Plural(result.MovedCount), result.BatchDirectory), CleanupStatus.Ready);
+                SetStatus(Strings.FormatPlural("DuplicateCleanupQuarantineSuccessFormat", result.MovedCount, result.MovedCount, result.BatchDirectory), CleanupStatus.Ready);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
@@ -386,15 +391,15 @@ public partial class DuplicateCleanupWindow : Window
 
         if (result.IsCanceled)
         {
-            SetStatus(Strings.Format(nameof(Strings.DuplicateCleanupRecycleCanceledFormat), result.RemovedPaths.Count, Plural(result.RemovedPaths.Count)), CleanupStatus.Warning);
+            SetStatus(Strings.FormatPlural("DuplicateCleanupRecycleCanceledFormat", result.RemovedPaths.Count), CleanupStatus.Warning);
             return;
         }
 
         var deleted = result.Recycled.Count;
         var failed = result.FailedCount;
         var status = failed > 0
-            ? Strings.Format(nameof(Strings.DuplicateCleanupRecyclePartialFormat), deleted, Plural(deleted), failed)
-            : Strings.Format(nameof(Strings.DuplicateCleanupRecycleSuccessFormat), deleted, Plural(deleted));
+            ? Strings.FormatPlural("DuplicateCleanupRecyclePartialFormat", deleted, deleted, failed)
+            : Strings.FormatPlural("DuplicateCleanupRecycleSuccessFormat", deleted);
         SetStatus(
             RecycleBinDeleteService.DescribeResult(status, deleted, result.QuarantinedCount, failed),
             failed > 0 ? CleanupStatus.Warning : CleanupStatus.Ready);
@@ -507,11 +512,11 @@ public partial class DuplicateCleanupWindow : Window
             .Select(row => (DuplicateKeepRuleKind?)row.ToRule().Kind)
             .Append(null)
             .Select(rule => (Name: DuplicateKeepRuleRow.DisplayName(rule), Count: _plan.CountDecidedBy(rule)))
-            .Select(line => Strings.Format(nameof(Strings.DuplicateCleanupReviewLineFormat), line.Name, line.Count, Plural(line.Count)))
+            .Select(line => Strings.FormatPlural("DuplicateCleanupReviewLineFormat", line.Count, line.Name, line.Count))
             .ToList();
         var held = _plan.HeldBack.Count;
         if (held > 0)
-            lines.Add(Strings.Format(nameof(Strings.DuplicateCleanupReviewHeldFormat), held, Plural(held)));
+            lines.Add(Strings.FormatPlural("DuplicateCleanupReviewHeldFormat", held));
 
         var count = _plan.Removals.Count;
         var isEmpty = count == 0 && held == 0;
@@ -519,7 +524,7 @@ public partial class DuplicateCleanupWindow : Window
         ReviewList.Visibility = isEmpty ? Visibility.Collapsed : Visibility.Visible;
         ReviewEmptyText.Visibility = isEmpty ? Visibility.Visible : Visibility.Collapsed;
         ReviewHeldText.Visibility = held > 0 ? Visibility.Visible : Visibility.Collapsed;
-        QuarantinePlanText.Text = Strings.Format(nameof(Strings.DuplicateCleanupReviewQuarantineFormat), count, Plural(count));
+        QuarantinePlanText.Text = Strings.FormatPlural("DuplicateCleanupReviewQuarantineFormat", count);
         QuarantinePlanButton.IsEnabled = count > 0;
     }
 
@@ -684,8 +689,6 @@ public partial class DuplicateCleanupWindow : Window
             return false;
         }
     }
-
-    private static string Plural(int count) => count == 1 ? string.Empty : "s";
 
     private enum CleanupStatus
     {

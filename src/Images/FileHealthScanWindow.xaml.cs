@@ -90,12 +90,16 @@ public partial class FileHealthScanWindow : Window
                 ResetDetail();
 
             var failed = result.FailedCount > 0
-                ? Strings.Format(nameof(Strings.FileHealthScanFailedSuffixFormat), result.FailedCount, Plural(result.FailedCount))
+                ? Strings.FormatPlural("FileHealthScanFailedSuffixFormat", result.FailedCount)
                 : string.Empty;
 
             SetStatus(
                 CloudFileState.WithNote(
-                    Strings.Format(nameof(Strings.FileHealthScanResultFormat), result.ScannedCount, Plural(result.ScannedCount), _findings.Count, Plural(_findings.Count), failed),
+                    Strings.Format(
+                        nameof(Strings.FileHealthScanResultFormat),
+                        Strings.FormatPlural("FileHealthScanFilesFormat", result.ScannedCount),
+                        Strings.FormatPlural("FileHealthScanIssuesFormat", _findings.Count),
+                        failed),
                     result.LeftInCloudCount),
                 _findings.Count > 0 ? FileHealthStatus.Ready : FileHealthStatus.Warning);
         }
@@ -319,8 +323,6 @@ public partial class FileHealthScanWindow : Window
             return false;
         }
     }
-
-    private static string Plural(int count) => count == 1 ? string.Empty : "s";
 
     private enum FileHealthStatus
     {

@@ -193,20 +193,42 @@ if (Test-Path -LiteralPath $stringsCs) {
 
     $resxOnlyCount = ($baseKeys | Where-Object { $_ -notin $csProperties }).Count
     if ($resxOnlyCount -gt 0) {
-        Write-Host "Note: $resxOnlyCount resx keys have no Strings.cs property (used via XAML {Loc} only)."
+        Write-Host "Note: $resxOnlyCount resx keys have no Strings.cs property (used via XAML {Loc}, a quoted key or Strings.FormatPlural)."
     }
 }
 
-# --- Scan XAML for obvious hard-coded UI strings ---
-$xamlFiles = @(Get-ChildItem -LiteralPath $SourceRoot -Filter '*.xaml' -Recurse -File |
-    Where-Object { $_.Name -notmatch 'Theme|\.g\.' })
-$strictVisibleFiles = @('MainWindow.xaml', 'AboutWindow.xaml')
-$nonLocalizableVisibleLiterals = @(
-    'A', 'B', 'A/B', 'Ctrl+Alt+O', 'Ctrl+Shift+Drag', 'Enter', 'Esc', 'F11',
-    'Hex', 'Hold Middle', 'HSV / Alpha', 'Left arrow or Backspace',
-    'Mouse X1 / X2', 'O / X', 'RGB', 'Right arrow or Space',
-    'Shift + Wheel', 'Space / Bksp', 'Wheel'
-)
+# --- Literal user-facing text: every XAML file, toast and message box calls, plural suffixes ---
+function Get-SourceFiles {
+    param([Parameter(Mandatory)][string]$Filter)
+
+    @(Get-ChildItem -LiteralPath $SourceRoot -Filter $Filter -Recurse -File |
+        Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' -and $_.Name -notmatch '\.g\.' })
+}
+
+function Get-LineNumber {
+    param([string]$Content, [int]$Index)
+
+    ([regex]::Matches($Content.Substring(0, $Index), "`n")).Count + 1
+}
+
+# Text that reads the same in every language. Each entry says why it is not translated.
+$xamlLiteralAllowList = @{
+    'A' = 'compare slot letter, the same mark as the A/B compare overlay'
+    'B' = 'compare slot letter, the same mark as the A/B compare overlay'
+    'Enter' = 'key cap name, printed unlocalized like CommandShortcutService.ToDisplayText'
+    'Esc' = 'key cap name, printed unlocalized like CommandShortcutService.ToDisplayText'
+    'F11' = 'key cap name, printed unlocalized like CommandShortcutService.ToDisplayText'
+    'O / X' = 'key cap names, printed unlocalized like CommandShortcutService.ToDisplayText'
+    'Space / Bksp' = 'key cap names, printed unlocalized like CommandShortcutService.ToDisplayText'
+    'Hex' = 'colour notation'
+    'RGB' = 'colour model abbreviation'
+    'HSV / Alpha' = 'colour model abbreviation and channel name'
+    '{date}_{counter}' = 'default rename pattern; its tokens are pattern syntax the user types as they are'
+}
+$codeLiteralAllowList = @{
+    'Images' = 'product name, the message box caption'
+    'G4' = 'numeric format specifier'
+}
 
 function Test-IgnoredXamlLiteral {
     param([AllowEmptyString()][string]$Value)
@@ -214,73 +236,145 @@ function Test-IgnoredXamlLiteral {
     if ([string]::IsNullOrWhiteSpace($Value)) { return $true }
     $decoded = [System.Net.WebUtility]::HtmlDecode($Value)
     if ($decoded -notmatch '[A-Za-z]') { return $true }
-    if ($decoded -in $nonLocalizableVisibleLiterals) { return $true }
-    if ($decoded -match '^(Auto|Segoe|Consolas|Courier)$') { return $true }
+    if ($xamlLiteralAllowList.ContainsKey($decoded)) { return $true }
+    if ($decoded -match '^(Auto|Segoe|Consolas|Courier)') { return $true }
     if ($decoded -match '^pack://' -or $decoded -match '^[A-Z]:\\') { return $true }
     return $false
 }
 
-$hardCodedCount = 0
-$hardCodedAutomationNameMatches = New-Object System.Collections.Generic.List[string]
-$hardCodedVisibleMatches = New-Object System.Collections.Generic.List[string]
+$baseKeySet = [System.Collections.Generic.HashSet[string]]::new([string[]]$baseKeys, [System.StringComparer]::Ordinal)
+
+function Test-ResourceKeyLiteral {
+    param([string]$Value)
+
+    # A resource key, or the base name Strings.FormatPlural adds _One/_Other to.
+    $baseKeySet.Contains($Value) -or $baseKeySet.Contains("$($Value)_One")
+}
+
+function Get-CallArguments {
+    param([string]$Content, [int]$OpenIndex)
+
+    $depth = 0
+    $i = $OpenIndex
+    while ($i -lt $Content.Length) {
+        $c = $Content[$i]
+        if ($c -eq '"') {
+            $verbatim = $i -gt 0 -and ($Content[$i - 1] -eq '@' -or ($i -gt 1 -and $Content[$i - 1] -eq '$' -and $Content[$i - 2] -eq '@'))
+            $i++
+            while ($i -lt $Content.Length) {
+                if ($verbatim -and $Content[$i] -eq '"' -and $i + 1 -lt $Content.Length -and $Content[$i + 1] -eq '"') { $i += 2; continue }
+                if (-not $verbatim -and $Content[$i] -eq '\') { $i += 2; continue }
+                if ($Content[$i] -eq '"') { break }
+                $i++
+            }
+        } elseif ($c -eq '(') {
+            $depth++
+        } elseif ($c -eq ')') {
+            $depth--
+            if ($depth -eq 0) { return $Content.Substring($OpenIndex, $i - $OpenIndex + 1) }
+        }
+        $i++
+    }
+    return $Content.Substring($OpenIndex)
+}
+
 $missingXamlResourceMatches = New-Object System.Collections.Generic.List[string]
-foreach ($xamlFile in $xamlFiles) {
-    $content = Get-Content -LiteralPath $xamlFile.FullName -Raw
+$xamlLiteralMatches = New-Object System.Collections.Generic.List[string]
+$xamlAttributePattern = '(?<![\w.:])(Text|Content|Header|Title|ToolTip|AutomationProperties\.Name|AutomationProperties\.HelpText)\s*=\s*"([^"]*)"'
+$xamlElementPattern = '<(TextBlock|Run|Label|Hyperlink|Span|Bold|Italic|Underline|Paragraph|ToolTip|Button|CheckBox|RadioButton|MenuItem|ComboBoxItem|ListBoxItem|GroupBox|Expander|TabItem)\b[^>]*(?<!/)>([^<]*[A-Za-z][^<]*)<'
+foreach ($xamlFile in (Get-SourceFiles -Filter '*.xaml')) {
+    $content = [System.IO.File]::ReadAllText($xamlFile.FullName)
     $locMatches = [regex]::Matches($content, '\{loc:Loc\s+(?:Key\s*=\s*)?([A-Za-z_][A-Za-z0-9_.]*)')
     foreach ($m in $locMatches) {
         $key = $m.Groups[1].Value
-        if ($key -notin $baseKeys) {
+        if (-not $baseKeySet.Contains($key)) {
             $missingXamlResourceMatches.Add("$($xamlFile.Name): $key")
         }
     }
 
-    $automationNameMatches = [regex]::Matches($content,
-        'AutomationProperties\.Name\s*=\s*"([^"{][^"]*)"')
-    foreach ($m in $automationNameMatches) {
-        $hardCodedAutomationNameMatches.Add("$($xamlFile.Name): $($m.Groups[1].Value)")
-    }
-
-    $hardCodedMatches = [regex]::Matches($content,
-        '(?:Content|Text|Header|Title|ToolTip|AutomationProperties\.Name)\s*=\s*"([^"{][^"]{3,})"')
-    foreach ($m in $hardCodedMatches) {
-        $value = $m.Groups[1].Value
-        if ($value -match '^\{' -or $value -match '^\d' -or $value -match '^#' -or
-            $value -match '^pack://' -or $value -match '^\*$' -or $value -match '^Auto$' -or
-            $value -match '^\d+(\.\d+)?$' -or $value -match '^[A-Z]:\\' -or
-            $value -match 'Segoe|Consolas|Courier') {
-            continue
+    foreach ($m in [regex]::Matches($content, $xamlAttributePattern)) {
+        $value = $m.Groups[2].Value
+        if ($value.StartsWith('{}')) { $value = $value.Substring(2) }
+        elseif ($value.StartsWith('{')) { continue }
+        if (-not (Test-IgnoredXamlLiteral $value)) {
+            $xamlLiteralMatches.Add("$($xamlFile.Name):$(Get-LineNumber $content $m.Index) $($m.Groups[1].Value)=""$value""")
         }
-        $hardCodedCount++
     }
 
-    if ($xamlFile.Name -in $strictVisibleFiles) {
-        $visibleMatches = [regex]::Matches($content,
-            '(?:Content|Text|Header|Title|ToolTip)\s*=\s*"([^"{][^"]*)"')
-        foreach ($m in $visibleMatches) {
-            $value = $m.Groups[1].Value
-            if (-not (Test-IgnoredXamlLiteral $value)) {
-                $hardCodedVisibleMatches.Add("$($xamlFile.Name): $value")
-            }
+    foreach ($m in [regex]::Matches($content, $xamlElementPattern)) {
+        $value = $m.Groups[2].Value.Trim()
+        if (-not (Test-IgnoredXamlLiteral $value)) {
+            $xamlLiteralMatches.Add("$($xamlFile.Name):$(Get-LineNumber $content $m.Index) <$($m.Groups[1].Value)>$value")
         }
     }
 }
 
-if ($hardCodedCount -gt 0) {
-    Write-Warning "Found $hardCodedCount potential hard-coded UI strings in XAML files. Review for localization."
+$codeLiteralMatches = New-Object System.Collections.Generic.List[string]
+$codeSuffixMatches = New-Object System.Collections.Generic.List[string]
+$pluralKeyMatches = New-Object System.Collections.Generic.List[string]
+$callPattern = '(?<![\w.])(?:\w*[Tt]oast(?:WithUndo)?|MessageBox\.Show)\s*\('
+$literalPattern = '(?:\$@|@\$|\$|@)?"(?:[^"\\\r\n]|\\.)*"'
+$suffixPattern = '\?\s*(?:""|string\.Empty)\s*:\s*"s"|\?\s*"s"\s*:\s*(?:""|string\.Empty)'
+$sourceRootLength = (Resolve-Path -LiteralPath $SourceRoot).Path.TrimEnd('\').Length + 1
+foreach ($csFile in (Get-SourceFiles -Filter '*.cs')) {
+    $content = [System.IO.File]::ReadAllText($csFile.FullName)
+    $relative = $csFile.FullName.Substring($sourceRootLength)
+
+    foreach ($call in [regex]::Matches($content, $callPattern)) {
+        $arguments = Get-CallArguments -Content $content -OpenIndex ($call.Index + $call.Length - 1)
+        foreach ($literal in [regex]::Matches($arguments, $literalPattern)) {
+            $text = $literal.Value
+            if ($text.StartsWith('$') -or $text.StartsWith('@$')) { $text = [regex]::Replace($text, '\{[^{}]*\}', '') }
+            $text = $text.TrimStart('$', '@').Trim('"')
+            if ($text -notmatch '[A-Za-z]' -or (Test-ResourceKeyLiteral $text) -or $codeLiteralAllowList.ContainsKey($text)) { continue }
+            $codeLiteralMatches.Add("$($relative):$(Get-LineNumber $content $call.Index) $($literal.Value)")
+        }
+    }
+
+    foreach ($m in [regex]::Matches($content, $suffixPattern)) {
+        $codeSuffixMatches.Add("$($relative):$(Get-LineNumber $content $m.Index)")
+    }
+
+    foreach ($m in [regex]::Matches($content, 'FormatPlural\(\s*"([A-Za-z_][A-Za-z0-9_]*)"')) {
+        $key = $m.Groups[1].Value
+        if (-not $baseKeySet.Contains("$($key)_One") -or -not $baseKeySet.Contains("$($key)_Other")) {
+            $pluralKeyMatches.Add("$($relative):$(Get-LineNumber $content $m.Index) $key")
+        }
+    }
 }
 
-if ($hardCodedAutomationNameMatches.Count -gt 0) {
-    Write-Error "Hard-coded AutomationProperties.Name values must use localization resources: $($hardCodedAutomationNameMatches -join '; ')"
+[xml]$baseDocumentForPlurals = Get-Content -LiteralPath $basePath
+$resourceSuffixMatches = @($baseDocumentForPlurals.root.data |
+    Where-Object { $_.name -and [string]$_.value -match '[A-Za-z]{2}\{\d+(?:[,:][^}]*)?\}|[A-Za-z]\((?:s|es)\)' } |
+    ForEach-Object { $_.name })
+
+if ($xamlLiteralMatches.Count -gt 0) {
+    Write-Error "XAML Text, Content, Header, Title, ToolTip and automation values must use {loc:Loc} or a binding: $($xamlLiteralMatches -join '; ')" -ErrorAction Continue
     $failed = $true
 }
 
-if ($hardCodedVisibleMatches.Count -gt 0) {
-    Write-Error "MainWindow/AboutWindow visible Content, Text, Header, Title, and ToolTip values must use localization resources: $($hardCodedVisibleMatches -join '; ')"
+if ($codeLiteralMatches.Count -gt 0) {
+    Write-Error "Toast and MessageBox calls must take resource text, not string literals: $($codeLiteralMatches -join '; ')" -ErrorAction Continue
+    $failed = $true
+}
+
+if ($codeSuffixMatches.Count -gt 0) {
+    Write-Error "Code picks an English plural ending; use Strings.FormatPlural with _One/_Other resources: $($codeSuffixMatches -join '; ')" -ErrorAction Continue
+    $failed = $true
+}
+
+if ($resourceSuffixMatches.Count -gt 0) {
+    Write-Error "Resources make a plural by gluing a placeholder or (s) to a word; split them into _One/_Other forms: $($resourceSuffixMatches -join ', ')" -ErrorAction Continue
+    $failed = $true
+}
+
+if ($pluralKeyMatches.Count -gt 0) {
+    Write-Error "Strings.FormatPlural keys need both _One and _Other resources: $($pluralKeyMatches -join '; ')" -ErrorAction Continue
     $failed = $true
 }
 
 if ($missingXamlResourceMatches.Count -gt 0) {
-    Write-Error "XAML localization references have no base resource: $($missingXamlResourceMatches -join '; ')"
+    Write-Error "XAML localization references have no base resource: $($missingXamlResourceMatches -join '; ')" -ErrorAction Continue
     $failed = $true
 }
 

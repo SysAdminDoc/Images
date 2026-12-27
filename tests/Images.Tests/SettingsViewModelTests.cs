@@ -376,7 +376,7 @@ public sealed class SettingsViewModelTests
         viewModel.ClearRecoveryLogCommand.Execute(null);
 
         Assert.Equal(restorable.Order(), log.ListRecent().Select(record => record.Id).Order());
-        Assert.Equal(Strings.Format(nameof(Strings.SettingsRecoveryLogClearedKeptFormat), 2, "s"), viewModel.SettingsStatusText);
+        Assert.Equal(Strings.FormatPlural("SettingsRecoveryLogClearedKeptFormat", 2), viewModel.SettingsStatusText);
         Assert.True(viewModel.StatusUndo.IsAvailable);
 
         viewModel.StatusUndo.UndoCommand.Execute(null);
@@ -424,7 +424,7 @@ public sealed class SettingsViewModelTests
             viewModel.ClearLogsIn(logs);
 
         Assert.Equal([held], Directory.GetFiles(logs));
-        Assert.Equal(Strings.Format(nameof(Strings.SettingsLogsClearedPartialFormat), 1, ""), viewModel.SettingsStatusText);
+        Assert.Equal(Strings.FormatPlural("SettingsLogsClearedPartialFormat", 1), viewModel.SettingsStatusText);
         Assert.Equal(SettingsViewModel.SettingsStatusToneKind.Warning, viewModel.SettingsStatusTone);
     }
 

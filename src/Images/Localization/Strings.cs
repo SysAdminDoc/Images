@@ -153,6 +153,7 @@ public static class Strings
     public static string ModelManagerSubtitle => Get(nameof(ModelManagerSubtitle));
     public static string ModelManagerRefreshAutomationName => Get(nameof(ModelManagerRefreshAutomationName));
     public static string ModelManagerRefresh => Get(nameof(ModelManagerRefresh));
+    public static string ModelManagerValidate => Get(nameof(ModelManagerValidate));
     public static string ModelManagerRevealStorageAutomationName => Get(nameof(ModelManagerRevealStorageAutomationName));
     public static string ModelManagerRevealStorage => Get(nameof(ModelManagerRevealStorage));
     public static string ModelManagerImportAutomationName => Get(nameof(ModelManagerImportAutomationName));
@@ -250,8 +251,6 @@ public static class Strings
     public static string RecoveryCenterLeftoverNotDiscarded => Get(nameof(RecoveryCenterLeftoverNotDiscarded));
     public static string RecoveryCenterRestoreBatch => Get(nameof(RecoveryCenterRestoreBatch));
     public static string RecoveryCenterRestoreBatchAutomationName => Get(nameof(RecoveryCenterRestoreBatchAutomationName));
-    public static string RecoveryCenterBatchRestoredFormat => Get(nameof(RecoveryCenterBatchRestoredFormat));
-    public static string RecoveryCenterBatchPartialFormat => Get(nameof(RecoveryCenterBatchPartialFormat));
 
     public static string ContactSheetWindowTitle => Get(nameof(ContactSheetWindowTitle));
     public static string ContactSheetHeading => Get(nameof(ContactSheetHeading));
@@ -424,7 +423,6 @@ public static class Strings
     public static string DuplicateCleanupAddReferenceFolderDialogTitle => Get(nameof(DuplicateCleanupAddReferenceFolderDialogTitle));
     public static string DuplicateCleanupAddFolderBeforeScanning => Get(nameof(DuplicateCleanupAddFolderBeforeScanning));
     public static string DuplicateCleanupScanningStatus => Get(nameof(DuplicateCleanupScanningStatus));
-    public static string DuplicateCleanupScanFailedSuffixFormat => Get(nameof(DuplicateCleanupScanFailedSuffixFormat));
     public static string DuplicateCleanupScanResultFormat => Get(nameof(DuplicateCleanupScanResultFormat));
     public static string DuplicateCleanupScanCanceled => Get(nameof(DuplicateCleanupScanCanceled));
     public static string DuplicateCleanupCancelingScan => Get(nameof(DuplicateCleanupCancelingScan));
@@ -434,18 +432,12 @@ public static class Strings
     public static string DuplicateCleanupCompareFileUnavailable => Get(nameof(DuplicateCleanupCompareFileUnavailable));
     public static string DuplicateCleanupOpenedCompare => Get(nameof(DuplicateCleanupOpenedCompare));
     public static string DuplicateCleanupNoExtrasToQuarantine => Get(nameof(DuplicateCleanupNoExtrasToQuarantine));
-    public static string DuplicateCleanupMovingToQuarantineFormat => Get(nameof(DuplicateCleanupMovingToQuarantineFormat));
     public static string DuplicateCleanupQuarantineRecoveryReason => Get(nameof(DuplicateCleanupQuarantineRecoveryReason));
     public static string DuplicateCleanupQuarantineRecoveryDetailFormat => Get(nameof(DuplicateCleanupQuarantineRecoveryDetailFormat));
     public static string DuplicateCleanupQuarantineUnavailable => Get(nameof(DuplicateCleanupQuarantineUnavailable));
-    public static string DuplicateCleanupQuarantinePartialFormat => Get(nameof(DuplicateCleanupQuarantinePartialFormat));
-    public static string DuplicateCleanupQuarantineSuccessFormat => Get(nameof(DuplicateCleanupQuarantineSuccessFormat));
     public static string DuplicateCleanupNoExtrasToRecycle => Get(nameof(DuplicateCleanupNoExtrasToRecycle));
     public static string DuplicateCleanupRecycleRecoveryReason => Get(nameof(DuplicateCleanupRecycleRecoveryReason));
     public static string DuplicateCleanupRecycleRecoveryDetailFormat => Get(nameof(DuplicateCleanupRecycleRecoveryDetailFormat));
-    public static string DuplicateCleanupRecycleCanceledFormat => Get(nameof(DuplicateCleanupRecycleCanceledFormat));
-    public static string DuplicateCleanupRecyclePartialFormat => Get(nameof(DuplicateCleanupRecyclePartialFormat));
-    public static string DuplicateCleanupRecycleSuccessFormat => Get(nameof(DuplicateCleanupRecycleSuccessFormat));
     public static string DuplicateCleanupHelpTextSingleExtra => Get(nameof(DuplicateCleanupHelpTextSingleExtra));
     public static string DuplicateCleanupHelpTextMultipleExtrasFormat => Get(nameof(DuplicateCleanupHelpTextMultipleExtrasFormat));
     public static string DuplicateCleanupPreviewUnavailable => Get(nameof(DuplicateCleanupPreviewUnavailable));
@@ -472,10 +464,7 @@ public static class Strings
     public static string DuplicateCleanupIncludeSimilar => Get(nameof(DuplicateCleanupIncludeSimilar));
     public static string DuplicateCleanupReviewHeading => Get(nameof(DuplicateCleanupReviewHeading));
     public static string DuplicateCleanupReviewEmpty => Get(nameof(DuplicateCleanupReviewEmpty));
-    public static string DuplicateCleanupReviewLineFormat => Get(nameof(DuplicateCleanupReviewLineFormat));
-    public static string DuplicateCleanupReviewHeldFormat => Get(nameof(DuplicateCleanupReviewHeldFormat));
     public static string DuplicateCleanupReviewHeldHint => Get(nameof(DuplicateCleanupReviewHeldHint));
-    public static string DuplicateCleanupReviewQuarantineFormat => Get(nameof(DuplicateCleanupReviewQuarantineFormat));
     public static string DuplicateCleanupReviewBack => Get(nameof(DuplicateCleanupReviewBack));
     public static string DuplicateCleanupExtrasAutomationName => Get(nameof(DuplicateCleanupExtrasAutomationName));
     public static string DuplicateCleanupDecidedByFormat => Get(nameof(DuplicateCleanupDecidedByFormat));
@@ -498,7 +487,6 @@ public static class Strings
     public static string SettingsSubtitle => Get(nameof(SettingsSubtitle));
     public static string SettingsSearchLabel => Get(nameof(SettingsSearchLabel));
     public static string SettingsSearchHelp => Get(nameof(SettingsSearchHelp));
-    public static string SettingsSearchMatchCountFormat => Get(nameof(SettingsSearchMatchCountFormat));
     public static string SettingsSearchNoMatchFormat => Get(nameof(SettingsSearchNoMatchFormat));
     public static string SettingsSectionGeneral => Get(nameof(SettingsSectionGeneral));
     public static string SettingsLanguageTitle => Get(nameof(SettingsLanguageTitle));
@@ -708,19 +696,22 @@ public static class Strings
     public static string SettingsLocalDataNothingToClear => Get(nameof(SettingsLocalDataNothingToClear));
     public static string SettingsLocalDataOnlyStackCoversCleared => Get(nameof(SettingsLocalDataOnlyStackCoversCleared));
     public static string SettingsLocalDataQuarantineUnavailable => Get(nameof(SettingsLocalDataQuarantineUnavailable));
-    public static string SettingsLocalDataQuarantinedFormat => Get(nameof(SettingsLocalDataQuarantinedFormat));
-    public static string SettingsLocalDataQuarantinedPartialFormat => Get(nameof(SettingsLocalDataQuarantinedPartialFormat));
     public static string SettingsLocalDataRestored => Get(nameof(SettingsLocalDataRestored));
     public static string SettingsLocalDataRestorePartialFormat => Get(nameof(SettingsLocalDataRestorePartialFormat));
     public static string SettingsStorageReadFailed => Get(nameof(SettingsStorageReadFailed));
+    public static string SettingsLocalStorageTitle => Get(nameof(SettingsLocalStorageTitle));
+    public static string SettingsClearThumbnailsButton => Get(nameof(SettingsClearThumbnailsButton));
+    public static string SettingsClearLogsButton => Get(nameof(SettingsClearLogsButton));
+    public static string SettingsClearRecoveryLogButton => Get(nameof(SettingsClearRecoveryLogButton));
+    public static string SettingsClearNetworkLogButton => Get(nameof(SettingsClearNetworkLogButton));
+    public static string SettingsClearDerivedDataButton => Get(nameof(SettingsClearDerivedDataButton));
+    public static string SettingsRefreshStorageButton => Get(nameof(SettingsRefreshStorageButton));
     public static string SettingsThumbnailCacheCleared => Get(nameof(SettingsThumbnailCacheCleared));
     public static string SettingsThumbnailCacheClearFailedFormat => Get(nameof(SettingsThumbnailCacheClearFailedFormat));
     public static string SettingsLogsCleared => Get(nameof(SettingsLogsCleared));
-    public static string SettingsLogsClearedPartialFormat => Get(nameof(SettingsLogsClearedPartialFormat));
     public static string SettingsLogsClearFailedFormat => Get(nameof(SettingsLogsClearFailedFormat));
     public static string SettingsRecoveryLogCleared => Get(nameof(SettingsRecoveryLogCleared));
     public static string SettingsRecoveryLogClearFailedFormat => Get(nameof(SettingsRecoveryLogClearFailedFormat));
-    public static string SettingsRecoveryLogClearedKeptFormat => Get(nameof(SettingsRecoveryLogClearedKeptFormat));
     public static string SettingsRecoveryLogRestored => Get(nameof(SettingsRecoveryLogRestored));
     public static string SettingsRecoveryLogRestoreFailedFormat => Get(nameof(SettingsRecoveryLogRestoreFailedFormat));
     public static string SettingsNetworkLogCleared => Get(nameof(SettingsNetworkLogCleared));
@@ -829,7 +820,6 @@ public static class Strings
     public static string AboutNetworkActivityHeading => Get(nameof(AboutNetworkActivityHeading));
     public static string AboutNetworkActivityAutomationName => Get(nameof(AboutNetworkActivityAutomationName));
     public static string AboutNetworkActivityEmpty => Get(nameof(AboutNetworkActivityEmpty));
-    public static string AboutNetworkActivitySummaryFormat => Get(nameof(AboutNetworkActivitySummaryFormat));
     public static string AboutNetworkActivityCopyAutomationName => Get(nameof(AboutNetworkActivityCopyAutomationName));
     public static string AboutNetworkActivityCopy => Get(nameof(AboutNetworkActivityCopy));
     public static string AboutNetworkActivityClearAutomationName => Get(nameof(AboutNetworkActivityClearAutomationName));
@@ -963,12 +953,10 @@ public static class Strings
     public static string MacroReadyStatus => Get(nameof(MacroReadyStatus));
     public static string MacroCouldNotAddSource => Get(nameof(MacroCouldNotAddSource));
     public static string MacroAddFilesDialogTitle => Get(nameof(MacroAddFilesDialogTitle));
-    public static string MacroAddedSourceFilesFormat => Get(nameof(MacroAddedSourceFilesFormat));
     public static string MacroAddFolderDialogTitle => Get(nameof(MacroAddFolderDialogTitle));
     public static string MacroAddedSourceFolder => Get(nameof(MacroAddedSourceFolder));
     public static string MacroSourcesCleared => Get(nameof(MacroSourcesCleared));
     public static string MacroChooseOutputFolderDialogTitle => Get(nameof(MacroChooseOutputFolderDialogTitle));
-    public static string MacroValidResultFormat => Get(nameof(MacroValidResultFormat));
     public static string MacroLoadDialogTitle => Get(nameof(MacroLoadDialogTitle));
     public static string MacroLoadDialogFilter => Get(nameof(MacroLoadDialogFilter));
     public static string MacroCouldNotLoad => Get(nameof(MacroCouldNotLoad));
@@ -1043,7 +1031,6 @@ public static class Strings
     public static string FindSimilarPhotos => Get(nameof(FindSimilarPhotos));
     public static string SemanticSearchMoreLikeThis => Get(nameof(SemanticSearchMoreLikeThis));
     public static string SemanticSearchSimilarSearchingFormat => Get(nameof(SemanticSearchSimilarSearchingFormat));
-    public static string SemanticSearchSimilarFoundFormat => Get(nameof(SemanticSearchSimilarFoundFormat));
     public static string SemanticSearchSimilarUnreadable => Get(nameof(SemanticSearchSimilarUnreadable));
     public static string SettingsPhotoTextIndexTitle => Get(nameof(SettingsPhotoTextIndexTitle));
     public static string SettingsPhotoTextIndexDescription => Get(nameof(SettingsPhotoTextIndexDescription));
@@ -1056,13 +1043,11 @@ public static class Strings
     public static string SettingsPhotoTextIndexPause => Get(nameof(SettingsPhotoTextIndexPause));
     public static string SettingsPhotoTextIndexResume => Get(nameof(SettingsPhotoTextIndexResume));
     public static string SemanticSearchFindText => Get(nameof(SemanticSearchFindText));
-    public static string SemanticSearchTextFoundFormat => Get(nameof(SemanticSearchTextFoundFormat));
     public static string SemanticSearchTextNoMatches => Get(nameof(SemanticSearchTextNoMatches));
     public static string CatalogSetAsideToastFormat => Get(nameof(CatalogSetAsideToastFormat));
     public static string SemanticSearchLibraryInUse => Get(nameof(SemanticSearchLibraryInUse));
     public static string RenamePatternWindowTitle => Get(nameof(RenamePatternWindowTitle));
     public static string RenamePatternHeading => Get(nameof(RenamePatternHeading));
-    public static string RenamePatternSubtitleFormat => Get(nameof(RenamePatternSubtitleFormat));
     public static string RenamePatternPattern => Get(nameof(RenamePatternPattern));
     public static string RenamePatternInsertTokenFormat => Get(nameof(RenamePatternInsertTokenFormat));
     public static string RenamePatternCounterStart => Get(nameof(RenamePatternCounterStart));
@@ -1157,7 +1142,6 @@ public static class Strings
     public static string SettingsWasmSandboxMissingStatus => Get(nameof(SettingsWasmSandboxMissingStatus));
     public static string GpxMatchWindowTitle => Get(nameof(GpxMatchWindowTitle));
     public static string GpxMatchHeading => Get(nameof(GpxMatchHeading));
-    public static string GpxMatchSubtitleFormat => Get(nameof(GpxMatchSubtitleFormat));
     public static string GpxMatchTrack => Get(nameof(GpxMatchTrack));
     public static string GpxMatchBrowse => Get(nameof(GpxMatchBrowse));
     public static string GpxMatchNoTrack => Get(nameof(GpxMatchNoTrack));
@@ -1214,8 +1198,6 @@ public static class Strings
     public static string PhotoMapShownFormat => Get(nameof(PhotoMapShownFormat));
     public static string MainMatchGpxTrack => Get(nameof(MainMatchGpxTrack));
     public static string MetadataGpxWriteTitle => Get(nameof(MetadataGpxWriteTitle));
-    public static string MetadataGpxAppliedFormat => Get(nameof(MetadataGpxAppliedFormat));
-    public static string MetadataGpxAppliedPartialFormat => Get(nameof(MetadataGpxAppliedPartialFormat));
     public static string ExportPreviewScoresAutomationName => Get(nameof(ExportPreviewScoresAutomationName));
     public static string ExportPreviewScoresScoring => Get(nameof(ExportPreviewScoresScoring));
     public static string ExportPreviewScoresFormat => Get(nameof(ExportPreviewScoresFormat));
@@ -1247,7 +1229,6 @@ public static class Strings
     public static string ScanNoScannerSoftware => Get(nameof(ScanNoScannerSoftware));
     public static string ScanLookingForScanners => Get(nameof(ScanLookingForScanners));
     public static string ScanNoScanners => Get(nameof(ScanNoScanners));
-    public static string ScanReadyFormat => Get(nameof(ScanReadyFormat));
     public static string ScanScanningFormat => Get(nameof(ScanScanningFormat));
     public static string ScanCanceled => Get(nameof(ScanCanceled));
     public static string ScanFailedFormat => Get(nameof(ScanFailedFormat));
@@ -1517,8 +1498,6 @@ public static class Strings
     public static string BatchWebGalleryDoneInSubfolderFormat => Get(nameof(BatchWebGalleryDoneInSubfolderFormat));
     public static string PicasaImportRecoveryTitle => Get(nameof(PicasaImportRecoveryTitle));
     public static string PicasaImportRecoveryDetailFormat => Get(nameof(PicasaImportRecoveryDetailFormat));
-    public static string ImportInboxPicasaUndoneFormat => Get(nameof(ImportInboxPicasaUndoneFormat));
-    public static string ImportInboxPicasaUndonePartialFormat => Get(nameof(ImportInboxPicasaUndonePartialFormat));
     public static string CodecWindowsMissingFixesFormat => Get(nameof(CodecWindowsMissingFixesFormat));
     public static string OiioExrHeldOldFormat => Get(nameof(OiioExrHeldOldFormat));
     public static string OiioExrHeldUnknownFormat => Get(nameof(OiioExrHeldUnknownFormat));
@@ -1711,7 +1690,6 @@ public static class Strings
     public static string ProjectorWindowTitleFormat => Get(nameof(ProjectorWindowTitleFormat));
     public static string MainShiftCaptureTime => Get(nameof(MainShiftCaptureTime));
     public static string ShiftCaptureTimeTitle => Get(nameof(ShiftCaptureTimeTitle));
-    public static string ShiftCaptureTimeSubtitleFormat => Get(nameof(ShiftCaptureTimeSubtitleFormat));
     public static string ShiftCaptureTimeBy => Get(nameof(ShiftCaptureTimeBy));
     public static string ShiftCaptureTimeByHint => Get(nameof(ShiftCaptureTimeByHint));
     public static string ShiftCaptureTimeColumnPhoto => Get(nameof(ShiftCaptureTimeColumnPhoto));
@@ -1726,8 +1704,6 @@ public static class Strings
     public static string ShiftCaptureTimeWriting => Get(nameof(ShiftCaptureTimeWriting));
     public static string ShiftCaptureTimeApply => Get(nameof(ShiftCaptureTimeApply));
     public static string MetadataShiftWriteTitle => Get(nameof(MetadataShiftWriteTitle));
-    public static string MetadataShiftAppliedFormat => Get(nameof(MetadataShiftAppliedFormat));
-    public static string MetadataShiftAppliedPartialFormat => Get(nameof(MetadataShiftAppliedPartialFormat));
     public static string SortTakenNewest => Get(nameof(SortTakenNewest));
     public static string SortTakenOldest => Get(nameof(SortTakenOldest));
     public static string SortDateNewest => Get(nameof(SortDateNewest));
@@ -1766,8 +1742,6 @@ public static class Strings
     public static string ImportInboxImportingTakeout => Get(nameof(ImportInboxImportingTakeout));
     public static string TakeoutNothingFound => Get(nameof(TakeoutNothingFound));
     public static string TakeoutImportCanceled => Get(nameof(TakeoutImportCanceled));
-    public static string TakeoutUndoneFormat => Get(nameof(TakeoutUndoneFormat));
-    public static string TakeoutUndonePartialFormat => Get(nameof(TakeoutUndonePartialFormat));
     public static string TakeoutImportTitle => Get(nameof(TakeoutImportTitle));
     public static string TakeoutImportSubtitleFormat => Get(nameof(TakeoutImportSubtitleFormat));
     public static string TakeoutColumnPhoto => Get(nameof(TakeoutColumnPhoto));
@@ -2105,16 +2079,11 @@ public static class Strings
     public static string MetadataTemplateNeedsName => Get(nameof(MetadataTemplateNeedsName));
     public static string MetadataTemplateNeedsValue => Get(nameof(MetadataTemplateNeedsValue));
     public static string MetadataTemplateDeletedFormat => Get(nameof(MetadataTemplateDeletedFormat));
-    public static string MetadataTemplateAppliedFormat => Get(nameof(MetadataTemplateAppliedFormat));
-    public static string MetadataTemplateAppliedPartialFormat => Get(nameof(MetadataTemplateAppliedPartialFormat));
     public static string MetadataTemplateNothingChanged => Get(nameof(MetadataTemplateNothingChanged));
     public static string MetadataTemplateRecoveryTitleFormat => Get(nameof(MetadataTemplateRecoveryTitleFormat));
     public static string MetadataWriteRecoveryDetailFormat => Get(nameof(MetadataWriteRecoveryDetailFormat));
     public static string MetadataWriteReadOnlyFormat => Get(nameof(MetadataWriteReadOnlyFormat));
     public static string MetadataWriteMissingFormat => Get(nameof(MetadataWriteMissingFormat));
-    public static string MetadataWriteFailedFormat => Get(nameof(MetadataWriteFailedFormat));
-    public static string MetadataWriteUndoneFormat => Get(nameof(MetadataWriteUndoneFormat));
-    public static string MetadataWriteUndoFailedFormat => Get(nameof(MetadataWriteUndoFailedFormat));
     public static string SmartRuleKind => Get(nameof(SmartRuleKind));
     public static string SmartRuleKindScreenshots => Get(nameof(SmartRuleKindScreenshots));
     public static string SmartRuleKindReceipts => Get(nameof(SmartRuleKindReceipts));
@@ -2152,7 +2121,6 @@ public static class Strings
     public static string LightTableRotateLeft => Get(nameof(LightTableRotateLeft));
     public static string LightTableRotateRight => Get(nameof(LightTableRotateRight));
     public static string MacroAddedActionFormat => Get(nameof(MacroAddedActionFormat));
-    public static string MacroPlanSummaryFormat => Get(nameof(MacroPlanSummaryFormat));
     public static string MacroSkippedSourceFormat => Get(nameof(MacroSkippedSourceFormat));
     public static string MacroLoadJson => Get(nameof(MacroLoadJson));
     public static string MacroSaveJson => Get(nameof(MacroSaveJson));
@@ -2170,8 +2138,6 @@ public static class Strings
     public static string MacroPreview => Get(nameof(MacroPreview));
     public static string MacroPreviewResults => Get(nameof(MacroPreviewResults));
     public static string MacroCancelButton => Get(nameof(MacroCancelButton));
-    public static string MacroPreviewRunningFormat => Get(nameof(MacroPreviewRunningFormat));
-    public static string MacroPreviewCompleteFormat => Get(nameof(MacroPreviewCompleteFormat));
     public static string MacroCancelled => Get(nameof(MacroCancelled));
     public static string MacroStripMetadataCategories => Get(nameof(MacroStripMetadataCategories));
     public static string MacroExportExtension => Get(nameof(MacroExportExtension));
@@ -2194,16 +2160,11 @@ public static class Strings
     public static string MacroSkippedUnknownActionFormat => Get(nameof(MacroSkippedUnknownActionFormat));
     public static string MacroGpsStripSkippedFormat => Get(nameof(MacroGpsStripSkippedFormat));
     public static string MacroWouldStripGpsFormat => Get(nameof(MacroWouldStripGpsFormat));
-    public static string MacroRecoveryGpsRemovedFormat => Get(nameof(MacroRecoveryGpsRemovedFormat));
     public static string MacroNoGpsFoundFormat => Get(nameof(MacroNoGpsFoundFormat));
-    public static string MacroGpsRemovedFormat => Get(nameof(MacroGpsRemovedFormat));
     public static string MacroMetadataStripSkippedFormat => Get(nameof(MacroMetadataStripSkippedFormat));
     public static string MacroNoMetadataCategoriesFormat => Get(nameof(MacroNoMetadataCategoriesFormat));
     public static string MacroNoMetadataToStripFormat => Get(nameof(MacroNoMetadataToStripFormat));
-    public static string MacroWouldStripFieldsFormat => Get(nameof(MacroWouldStripFieldsFormat));
-    public static string MacroRecoveryFieldsRemovedFormat => Get(nameof(MacroRecoveryFieldsRemovedFormat));
     public static string MacroNoMetadataFoundFormat => Get(nameof(MacroNoMetadataFoundFormat));
-    public static string MacroFieldsRemovedFormat => Get(nameof(MacroFieldsRemovedFormat));
     public static string MacroWouldExportFormat => Get(nameof(MacroWouldExportFormat));
     public static string MacroExportedFormat => Get(nameof(MacroExportedFormat));
     public static string MacroExportLossCheckFailedFormat => Get(nameof(MacroExportLossCheckFailedFormat));
@@ -2255,19 +2216,12 @@ public static class Strings
     public static string ImportInboxAppliedMetadata => Get(nameof(ImportInboxAppliedMetadata));
     public static string ImportInboxSelectBeforeRecycling => Get(nameof(ImportInboxSelectBeforeRecycling));
     public static string ImportInboxRecycleCanceled => Get(nameof(ImportInboxRecycleCanceled));
-    public static string ImportInboxRecycledFormat => Get(nameof(ImportInboxRecycledFormat));
-    public static string ImportInboxRecycledPartialFormat => Get(nameof(ImportInboxRecycledPartialFormat));
     public static string ImportInboxRecycleRecoveryReason => Get(nameof(ImportInboxRecycleRecoveryReason));
     public static string ImportInboxRecycleRecoveryDetailFormat => Get(nameof(ImportInboxRecycleRecoveryDetailFormat));
     public static string ImportInboxChooseDestinationBeforeImporting => Get(nameof(ImportInboxChooseDestinationBeforeImporting));
     public static string ImportInboxCheckBeforeImporting => Get(nameof(ImportInboxCheckBeforeImporting));
-    public static string ImportInboxImportingFormat => Get(nameof(ImportInboxImportingFormat));
-    public static string ImportInboxImportedFormat => Get(nameof(ImportInboxImportedFormat));
-    public static string ImportInboxImportedPartialFormat => Get(nameof(ImportInboxImportedPartialFormat));
     public static string ImportInboxAddFilesBegin => Get(nameof(ImportInboxAddFilesBegin));
-    public static string ImportInboxIncludedSummaryFormat => Get(nameof(ImportInboxIncludedSummaryFormat));
     public static string ImportInboxRejectedText => Get(nameof(ImportInboxRejectedText));
-    public static string ImportInboxStarFormat => Get(nameof(ImportInboxStarFormat));
     public static string ImportInboxPreviewUnavailable => Get(nameof(ImportInboxPreviewUnavailable));
 
     // ---- Export preview window ----
@@ -2343,7 +2297,6 @@ public static class Strings
     public static string FileHealthScanAddFolderBeforeScanning => Get(nameof(FileHealthScanAddFolderBeforeScanning));
     public static string FileHealthScanScanningStatus => Get(nameof(FileHealthScanScanningStatus));
     public static string FileHealthScanResultFormat => Get(nameof(FileHealthScanResultFormat));
-    public static string FileHealthScanFailedSuffixFormat => Get(nameof(FileHealthScanFailedSuffixFormat));
     public static string FileHealthScanCanceled => Get(nameof(FileHealthScanCanceled));
     public static string FileHealthScanCanceling => Get(nameof(FileHealthScanCanceling));
     public static string FileHealthScanRenameRecoveryReason => Get(nameof(FileHealthScanRenameRecoveryReason));
@@ -2458,7 +2411,6 @@ public static class Strings
     public static string SemanticSearchAddedRootFormat => Get(nameof(SemanticSearchAddedRootFormat));
     public static string SemanticSearchRootOnline => Get(nameof(SemanticSearchRootOnline));
     public static string SemanticSearchRootOffline => Get(nameof(SemanticSearchRootOffline));
-    public static string SemanticSearchOfflineRootsFormat => Get(nameof(SemanticSearchOfflineRootsFormat));
     public static string SemanticSearchAddFolderBeforeIndexing => Get(nameof(SemanticSearchAddFolderBeforeIndexing));
     public static string SemanticSearchBuildingIndex => Get(nameof(SemanticSearchBuildingIndex));
     public static string SemanticSearchIndexedResultFormat => Get(nameof(SemanticSearchIndexedResultFormat));
@@ -2468,7 +2420,6 @@ public static class Strings
     public static string SemanticSearchFilterSet => Get(nameof(SemanticSearchFilterSet));
     public static string SemanticSearchEnterQuery => Get(nameof(SemanticSearchEnterQuery));
     public static string SemanticSearchNoMatches => Get(nameof(SemanticSearchNoMatches));
-    public static string SemanticSearchFoundResultsFormat => Get(nameof(SemanticSearchFoundResultsFormat));
     public static string SemanticSearchSelectBeforeOpening => Get(nameof(SemanticSearchSelectBeforeOpening));
     public static string SemanticSearchResultNoLongerExists => Get(nameof(SemanticSearchResultNoLongerExists));
     public static string SemanticSearchOpenedFormat => Get(nameof(SemanticSearchOpenedFormat));
@@ -2476,7 +2427,6 @@ public static class Strings
     public static string SemanticSearchRevealedFormat => Get(nameof(SemanticSearchRevealedFormat));
     public static string SemanticSearchCouldNotRevealFormat => Get(nameof(SemanticSearchCouldNotRevealFormat));
     public static string SemanticSearchProviderStatusFormat => Get(nameof(SemanticSearchProviderStatusFormat));
-    public static string SemanticSearchIndexStatusFormat => Get(nameof(SemanticSearchIndexStatusFormat));
     public static string SemanticSearchIndexStatusNever => Get(nameof(SemanticSearchIndexStatusNever));
     public static string SemanticSearchStorageUnavailable => Get(nameof(SemanticSearchStorageUnavailable));
     public static string SemanticSearchOperationFailedFormat => Get(nameof(SemanticSearchOperationFailedFormat));
@@ -2524,7 +2474,6 @@ public static class Strings
     public static string TagGraphEnterTagsToPreview => Get(nameof(TagGraphEnterTagsToPreview));
     public static string TagGraphEnterAtLeastOneTag => Get(nameof(TagGraphEnterAtLeastOneTag));
     public static string TagGraphNoParents => Get(nameof(TagGraphNoParents));
-    public static string TagGraphPreviewedTagsFormat => Get(nameof(TagGraphPreviewedTagsFormat));
     public static string TagGraphCategorySets => Get(nameof(TagGraphCategorySets));
     public static string TagGraphCategorySetsHint => Get(nameof(TagGraphCategorySetsHint));
     public static string TagGraphCategorySetName => Get(nameof(TagGraphCategorySetName));
@@ -2553,7 +2502,6 @@ public static class Strings
     public static string ReferenceBoardReadyStatus => Get(nameof(ReferenceBoardReadyStatus));
     public static string ReferenceBoardPinOnTop => Get(nameof(ReferenceBoardPinOnTop));
     public static string ReferenceBoardZoomAutomationName => Get(nameof(ReferenceBoardZoomAutomationName));
-    public static string ReferenceBoardAddedReferencesFormat => Get(nameof(ReferenceBoardAddedReferencesFormat));
     public static string ReferenceBoardAddedAndSkippedFormat => Get(nameof(ReferenceBoardAddedAndSkippedFormat));
     public static string ReferenceBoardAddedNote => Get(nameof(ReferenceBoardAddedNote));
     public static string ReferenceBoardAddedGroup => Get(nameof(ReferenceBoardAddedGroup));
@@ -2829,7 +2777,6 @@ public static class Strings
     public static string MainToastCouldNotOpenProvidedFiles => Get(nameof(MainToastCouldNotOpenProvidedFiles));
     public static string MainToastContinuedAtFormat => Get(nameof(MainToastContinuedAtFormat));
     public static string MainToastNoImagesInFormat => Get(nameof(MainToastNoImagesInFormat));
-    public static string MainToastLoadedImagesFormat => Get(nameof(MainToastLoadedImagesFormat));
     public static string MainToastFileNoLongerExistsFormat => Get(nameof(MainToastFileNoLongerExistsFormat));
     public static string MainToastSentToRecycleBinFormat => Get(nameof(MainToastSentToRecycleBinFormat));
     public static string MainToastRotationAppliedToFile => Get(nameof(MainToastRotationAppliedToFile));
@@ -2850,7 +2797,6 @@ public static class Strings
     public static string MainToastSavedCopyFormat => Get(nameof(MainToastSavedCopyFormat));
     public static string MainSavedCopyPageOnlyFormat => Get(nameof(MainSavedCopyPageOnlyFormat));
     public static string MainSavedCopyFirstFrameOnly => Get(nameof(MainSavedCopyFirstFrameOnly));
-    public static string MainToastGpsRemovedFormat => Get(nameof(MainToastGpsRemovedFormat));
     public static string MainToastGpsRemovedFromSidecar => Get(nameof(MainToastGpsRemovedFromSidecar));
     public static string MainToastGpsSidecarFailed => Get(nameof(MainToastGpsSidecarFailed));
     public static string MainToastGpsPutBack => Get(nameof(MainToastGpsPutBack));
@@ -2860,8 +2806,6 @@ public static class Strings
     public static string MainToastUnsupportedFileTypeFormat => Get(nameof(MainToastUnsupportedFileTypeFormat));
     public static string MainToastUnsupportedWithSuggestionFormat => Get(nameof(MainToastUnsupportedWithSuggestionFormat));
     public static string MainToastCouldNotOpenFormat => Get(nameof(MainToastCouldNotOpenFormat));
-    public static string MainGalleryStatusFilteredFormat => Get(nameof(MainGalleryStatusFilteredFormat));
-    public static string MainGalleryStatusFormat => Get(nameof(MainGalleryStatusFormat));
     public static string MainFolderSortTooltipFormat => Get(nameof(MainFolderSortTooltipFormat));
     public static string MainPositionFormat => Get(nameof(MainPositionFormat));
     public static string MainThumbnailFailureHintFormat => Get(nameof(MainThumbnailFailureHintFormat));
@@ -2909,7 +2853,6 @@ public static class Strings
     public static string MainToastDeleteFailed => Get(nameof(MainToastDeleteFailed));
     public static string DeleteQuarantineRecoveryTitle => Get(nameof(DeleteQuarantineRecoveryTitle));
     public static string DeleteQuarantineRecoveryDetailFormat => Get(nameof(DeleteQuarantineRecoveryDetailFormat));
-    public static string DeleteQuarantinedCountFormat => Get(nameof(DeleteQuarantinedCountFormat));
     public static string MainToastDeletedToQuarantineFormat => Get(nameof(MainToastDeletedToQuarantineFormat));
     public static string MainToastDeleteQuarantineFailedFormat => Get(nameof(MainToastDeleteQuarantineFailedFormat));
     public static string MainToastDeleteUndoneFormat => Get(nameof(MainToastDeleteUndoneFormat));
@@ -3045,7 +2988,6 @@ public static class Strings
     public static string MainOpStrippingMetadata => Get(nameof(MainOpStrippingMetadata));
     public static string MainToastNoMetadataFound => Get(nameof(MainToastNoMetadataFound));
     public static string MainMetadataWriteback => Get(nameof(MainMetadataWriteback));
-    public static string MainToastMetadataStripped => Get(nameof(MainToastMetadataStripped));
     public static string MainToastMetadataStripFailed => Get(nameof(MainToastMetadataStripFailed));
 
     // ---- Format mismatch ----
@@ -3442,6 +3384,20 @@ public static class Strings
         Remember(text, key, args);
         return text;
     }
+
+    /// <summary>
+    /// Formats the plural form of <paramref name="key"/> that fits <paramref name="count"/>: the resource
+    /// <c>{key}_One</c> or <c>{key}_Other</c>, so a translation writes whole words for each form instead of
+    /// receiving an English "s". With no <paramref name="args"/> the count is the only argument ({0}).
+    /// </summary>
+    public static string FormatPlural(string key, long count, params object?[] args)
+        => Format($"{key}_{PluralCategory(count)}", args.Length == 0 ? [count] : args);
+
+    /// <summary>
+    /// The CLDR plural category of a whole number. .NET exposes no plural rules for a culture, so every
+    /// culture gets the English rule: "One" for exactly 1, "Other" for everything else.
+    /// </summary>
+    public static string PluralCategory(long count) => count == 1 ? "One" : "Other";
 
     /// <summary>
     /// The English text behind a string this class produced, so code that reads a message's wording

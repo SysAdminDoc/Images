@@ -113,7 +113,7 @@ public partial class SettingsWindow : Window
 
         SearchResultText.Text = matches.Count == 0
             ? Strings.Format(nameof(Strings.SettingsSearchNoMatchFormat), string.Join(' ', words))
-            : Strings.Format(nameof(Strings.SettingsSearchMatchCountFormat), matches.Count);
+            : Strings.FormatPlural("SettingsSearchMatchCountFormat", matches.Count);
         SearchResultText.Visibility = Visibility.Visible;
         if (matches.Count > 0)
         {

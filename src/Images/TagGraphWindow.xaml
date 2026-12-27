@@ -204,7 +204,6 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock x:Name="GraphSummaryText"
-                                   Text="3 namespaces, 0 aliases, 0 parents"
                                    Style="{StaticResource Text.Caption}"
                                    VerticalAlignment="Center" />
                         <StackPanel Grid.Column="1" Orientation="Horizontal">

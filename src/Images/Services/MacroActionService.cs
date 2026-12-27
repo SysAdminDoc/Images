@@ -298,11 +298,11 @@ public sealed class MacroActionService
             _recoveryCenter.RecordWriteback(
                 path,
                 Images.Localization.Strings.MainGpsWriteback,
-                Strings.Format(nameof(Strings.MacroRecoveryGpsRemovedFormat), removed, Plural(removed), Path.GetFileName(path)),
+                Strings.FormatPlural("MacroRecoveryGpsRemovedFormat", removed, removed, Path.GetFileName(path)),
                 backupPath);
         return removed == 0
             ? Strings.Format(nameof(Strings.MacroNoGpsFoundFormat), Path.GetFileName(path))
-            : Strings.Format(nameof(Strings.MacroGpsRemovedFormat), removed, Plural(removed), Path.GetFileName(path));
+            : Strings.FormatPlural("MacroGpsRemovedFormat", removed, removed, Path.GetFileName(path));
     }
 
     /// <summary>What runs right before the file is rewritten: a backup, unless the macro made the file itself.</summary>
@@ -325,7 +325,7 @@ public sealed class MacroActionService
             var preview = MetadataEditService.PreviewStrip(path, categories);
             return preview.RemovedCount == 0
                 ? Strings.Format(nameof(Strings.MacroNoMetadataToStripFormat), label, Path.GetFileName(path))
-                : Strings.Format(nameof(Strings.MacroWouldStripFieldsFormat), preview.RemovedCount, label, Plural(preview.RemovedCount), Path.GetFileName(path));
+                : Strings.FormatPlural("MacroWouldStripFieldsFormat", preview.RemovedCount, preview.RemovedCount, label, Path.GetFileName(path));
         }
 
         string? backupPath = null;
@@ -334,11 +334,11 @@ public sealed class MacroActionService
             _recoveryCenter.RecordWriteback(
                 path,
                 string.Format(CultureInfo.InvariantCulture, Images.Localization.Strings.MainMetadataWriteback, label),
-                Strings.Format(nameof(Strings.MacroRecoveryFieldsRemovedFormat), result.RemovedCount, label, Plural(result.RemovedCount), Path.GetFileName(path)),
+                Strings.FormatPlural("MacroRecoveryFieldsRemovedFormat", result.RemovedCount, result.RemovedCount, label, Path.GetFileName(path)),
                 backupPath);
         return result.RemovedCount == 0
             ? Strings.Format(nameof(Strings.MacroNoMetadataFoundFormat), label, Path.GetFileName(path))
-            : Strings.Format(nameof(Strings.MacroFieldsRemovedFormat), result.RemovedCount, label, Plural(result.RemovedCount), Path.GetFileName(path));
+            : Strings.FormatPlural("MacroFieldsRemovedFormat", result.RemovedCount, result.RemovedCount, label, Path.GetFileName(path));
     }
 
     private static MetadataStripCategory ParseCategories(string value)
@@ -603,8 +603,6 @@ public sealed class MacroActionService
 
     private static string NormalizeKind(string kind)
         => kind.Trim().ToLowerInvariant().Replace("_", "-", StringComparison.OrdinalIgnoreCase);
-
-    private static string Plural(int count) => count == 1 ? "" : "s";
 
     private sealed class MacroActionDocument
     {

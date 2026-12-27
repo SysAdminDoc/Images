@@ -98,7 +98,7 @@ public partial class BatchProcessorWindow : Window
 
         foreach (var path in dialog.FileNames)
             AddSource(path);
-        SetStatus(Strings.Format("BatchAddedSourceFilesFormat", dialog.FileNames.Length, Plural(dialog.FileNames.Length)), BatchProcessorStatus.Ready);
+        SetStatus(Strings.FormatPlural("BatchAddedSourceFilesFormat", dialog.FileNames.Length), BatchProcessorStatus.Ready);
     }
 
     private void AddFolderButton_Click(object sender, RoutedEventArgs e)
@@ -173,7 +173,7 @@ public partial class BatchProcessorWindow : Window
         _resultRows.Clear();
         var preset = ReadPreset();
         var dryRun = DryRunCheckBox.IsChecked == true;
-        SetStatus(Strings.Format("BatchRunningFormat", sources.Count, Plural(sources.Count)), BatchProcessorStatus.Busy);
+        SetStatus(Strings.FormatPlural("BatchRunningFormat", sources.Count), BatchProcessorStatus.Busy);
         _batchCts = new CancellationTokenSource();
 
         var progress = new UiProgress<BatchProgressUpdate>(update =>
@@ -415,7 +415,7 @@ public partial class BatchProcessorWindow : Window
             foreach (var item in result.Items)
                 _previewRows.Add(item);
 
-            PreviewSummaryText.Text = Strings.Format("BatchPreviewSummaryFormat", result.Items.Count, Plural(result.Items.Count), result.FailedCount);
+            PreviewSummaryText.Text = Strings.FormatPlural("BatchPreviewSummaryFormat", result.Items.Count, result.Items.Count, result.FailedCount);
             SetStatus(Strings.BatchPreviewReady, BatchProcessorStatus.Ready);
         }
         catch (OperationCanceledException)
@@ -774,8 +774,6 @@ public partial class BatchProcessorWindow : Window
 
         return dialog.ShowDialog() == true ? dialog.FolderName : null;
     }
-
-    private static string Plural(int count) => count == 1 ? "" : "s";
 
     private sealed record BatchOperationOption(
         string Kind,

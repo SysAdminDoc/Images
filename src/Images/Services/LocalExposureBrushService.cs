@@ -109,8 +109,8 @@ public static class LocalExposureBrushService
         return (dodge, burn) switch
         {
             (> 0, > 0) => $"Local exposure ({dodge} dodge, {burn} burn)",
-            (> 0, 0) => $"Dodge brush ({dodge} stroke{Plural(dodge)})",
-            (0, > 0) => $"Burn brush ({burn} stroke{Plural(burn)})",
+            (> 0, 0) => Strings.FormatPlural("ExposureBrushDodgeLabelFormat", dodge),
+            (0, > 0) => Strings.FormatPlural("ExposureBrushBurnLabelFormat", burn),
             _ => "Local exposure"
         };
     }
@@ -122,9 +122,7 @@ public static class LocalExposureBrushService
 
         var averageRadius = strokes.Average(stroke => stroke.Radius);
         var averageStrength = strokes.Average(stroke => Math.Abs(stroke.Strength));
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"{strokes.Count} stroke{Plural(strokes.Count)}, radius {averageRadius:0.#} px, strength {averageStrength:P0}");
+        return Strings.FormatPlural("ExposureBrushSummaryFormat", strokes.Count, strokes.Count, averageRadius, averageStrength);
     }
 
     public static void Apply(MagickImage image, IEnumerable<LocalExposureBrushStroke> strokes)
@@ -198,6 +196,4 @@ public static class LocalExposureBrushService
             : channel * (1 + amount);
         return (byte)Math.Clamp((int)Math.Round(adjusted, MidpointRounding.AwayFromZero), 0, 255);
     }
-
-    private static string Plural(int count) => count == 1 ? "" : "s";
 }

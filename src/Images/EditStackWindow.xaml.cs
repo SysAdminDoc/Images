@@ -186,14 +186,14 @@ public partial class EditStackWindow : Window
             _copyRows.Add(new EditCopyRow(
                 NonDestructiveEditService.MasterCopyId,
                 Strings.MasterCopyName,
-                Strings.Format("EditOperationCountFormat", _snapshot.Operations.Count, Plural(_snapshot.Operations.Count))));
+                Strings.FormatPlural("EditOperationCountFormat", _snapshot.Operations.Count)));
 
             foreach (var copy in _snapshot.VirtualCopies)
             {
                 _copyRows.Add(new EditCopyRow(
                     copy.Id,
                     copy.Name,
-                    Strings.Format("EditVirtualCopyWithDateFormat", copy.Operations.Count, Plural(copy.Operations.Count), copy.CreatedUtc.LocalDateTime)));
+                    Strings.FormatPlural("EditVirtualCopyWithDateFormat", copy.Operations.Count, copy.Operations.Count, copy.CreatedUtc.LocalDateTime)));
             }
 
             CopyList.SelectedItem = _copyRows.FirstOrDefault(row =>
@@ -225,10 +225,7 @@ public partial class EditStackWindow : Window
         OperationTitleText.Text = Strings.Format("EditOperationsHeadingFormat", selectedName);
         EmptyHintText.Text = operations.Count == 0
             ? Strings.EditNoOperationsYet
-            : Strings.Format(
-                "EditOperationEnabledExportFormat",
-                operations.Count(operation => operation.Enabled),
-                Plural(operations.Count(operation => operation.Enabled)));
+            : Strings.FormatPlural("EditOperationEnabledExportFormat", operations.Count(operation => operation.Enabled));
     }
 
     private bool CanMutate()
@@ -285,8 +282,6 @@ public partial class EditStackWindow : Window
         var cleaned = new string(value.Select(ch => invalid.Contains(ch) ? '-' : ch).ToArray()).Trim('-', ' ');
         return string.IsNullOrWhiteSpace(cleaned) ? Strings.EditVirtualCopyFileNameFallback : cleaned;
     }
-
-    private static string Plural(int count) => count == 1 ? "" : "s";
 
     private sealed record EditCopyRow(string Id, string Name, string Detail)
     {
