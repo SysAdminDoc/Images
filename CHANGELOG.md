@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Strip location on a JPEG that keeps its coordinates in its own EXIF or XMP data now also removes the photo's pin from the catalog map, and Undo puts the pin back. (V140-245)
 - A JPEG whose location is kept only in its XMP data or in a sidecar file now shows the location row. Strip location removes those coordinates everywhere they are kept, and one Undo puts them all back. (V140-243)
 - An open photo map now moves or removes a pin when that photo's location is written, stripped or restored from the Recovery Center. It keeps its zoom and position, and you no longer have to reopen the window. (V140-242)
 - The release publish is now precompiled with ReadyToRun. On the development PC the first image appears about 180 ms sooner from a warm start (727 ms instead of 904 ms) and 150 ms sooner from a cold one (1095 ms instead of 1245 ms). The viewer's workstation, background garbage collection is now set explicitly, and the app logs when the main window first renders. The release checklist records the startup baseline and the 500 ms target. (V130-06)

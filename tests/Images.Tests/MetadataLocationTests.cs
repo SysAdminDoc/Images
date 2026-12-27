@@ -254,6 +254,32 @@ public sealed class MetadataLocationTests
         At(catalog, png, 45.5, -122.6);
     }
 
+    // V140-245: Strip location rewrites a JPEG outside this service; the catalog pin still goes, and
+    // Undo of the same group brings it back.
+    [Fact]
+    public void RecordLocationChange_ClearsTheCatalogPinAfterAJpegStrip_AndUndoPutsItBack()
+    {
+        using var temp = TestDirectory.Create();
+        var photos = Directory.CreateDirectory(Path.Combine(temp.Path, "photos")).FullName;
+        var jpeg = Path.Combine(photos, "sydney.jpg");
+        File.WriteAllBytes(jpeg, JpegMetadataRewriteTests.Jpeg((0xE1, ExifWithLocation(littleEndian: true))));
+        var catalog = new CatalogService(Path.Combine(temp.Path, "catalog.db"));
+        catalog.Rebuild([photos]);
+        At(catalog, jpeg, -33.856778, 151.215333);
+        var recovery = new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery"));
+        var backup = JpegMetadataRewriteTests.Backup(temp.Path);
+        var writer = new MetadataWriteService(recovery, backup, () => catalog);
+
+        string? copy = null;
+        Assert.True(MetadataEditService.StripGpsMetadata(jpeg, () => copy = backup(jpeg)) > 0);
+        recovery.RecordWriteback(jpeg, "Strip location", "sydney.jpg", copy, "strip");
+        writer.RecordLocationChange(jpeg, "strip");
+        Assert.False(catalog.GetByPath(jpeg)!.ExifFacts.HasGeo);
+
+        Assert.Equal((1, 0), writer.Undo("strip"));
+        At(catalog, jpeg, -33.856778, 151.215333);
+    }
+
     internal static Dictionary<MetadataField, string> Location(string value)
         => new() { [MetadataField.Location] = value };
 

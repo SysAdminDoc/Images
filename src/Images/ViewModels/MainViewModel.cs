@@ -9776,6 +9776,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             // puts every copy back.
             var (sidecarCleared, undoable) = await Task.Run(() =>
             {
+                // V140-245: the catalog's pin goes too, and comes back with Undo.
+                if (removed > 0)
+                    _metadataWrite.RecordLocationChange(path, batchId);
                 var cleared = _metadataWrite.ClearSidecarLocation(path, Strings.MainGpsWriteback, batchId).Changed;
                 return (cleared, _recoveryCenter.ListRestorableBatch(batchId).Count > 0);
             });

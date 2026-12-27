@@ -265,9 +265,17 @@ public sealed class MetadataWriteService
     /// <summary>The catalog's map shows a new or removed location at once, and again after Undo.</summary>
     private void Written(string path, IReadOnlyDictionary<MetadataField, string> changes, string batchId)
     {
-        if (!changes.ContainsKey(MetadataField.Location))
-            return;
+        if (changes.ContainsKey(MetadataField.Location))
+            RecordLocationChange(path, batchId);
+    }
 
+    /// <summary>
+    /// V140-245: tells the catalog about a location change made outside this service, such as Strip
+    /// location rewriting a JPEG, and again when <see cref="Undo"/> puts <paramref name="batchId"/> back.
+    /// Reads the file, so keep it off the window's thread.
+    /// </summary>
+    public void RecordLocationChange(string path, string batchId)
+    {
         _locationWrites.GetOrAdd(batchId, _ => new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase))[path] = 0;
         RefreshCatalogLocation(path);
     }
