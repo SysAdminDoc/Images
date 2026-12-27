@@ -100,7 +100,7 @@ The ZIP keeps its settings, library and caches in a `Data` folder beside `Images
 
 Official packages are self-contained. They include the .NET Desktop runtime, Magick.NET, Ghostscript, SharpCompress, the Roslyn C# scripting compiler for script actions, the approved `jpegtran` sidecar, and a table of town names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 
-Images is not code signed yet. Windows SmartScreen may ask you to confirm the first launch (More info, then Run anyway). Smart App Control is stricter. If it's on, Windows stops the installer or `Images.exe` from starting and Windows Security says Smart App Control blocked it, with no Run anyway button. There's no way to make an exception for one app. You can turn Smart App Control off under App & browser control in Windows Security, and recent Windows updates let you turn it back on later without reinstalling. Every release includes SHA-256 checksums, a software bill of materials, and provenance notes so you can verify what you downloaded.
+Images is not code signed, by design. Windows SmartScreen may ask you to confirm the first launch (More info, then Run anyway). Smart App Control is stricter. If it's on, Windows stops the installer or `Images.exe` from starting and Windows Security says Smart App Control blocked it, with no Run anyway button. There's no way to make an exception for one app. You can turn Smart App Control off under App & browser control in Windows Security, and recent Windows updates let you turn it back on later without reinstalling. Every release includes SHA-256 checksums, a software bill of materials, and provenance notes so you can verify what you downloaded.
 
 ### Requirements
 
@@ -114,7 +114,7 @@ Images is not code signed yet. Windows SmartScreen may ask you to confirm the fi
 - OCR uses installed Windows language packs and runs locally.
 - Search and analysis models are optional. You download and import them yourself, and Images checks their pinned hashes before use.
 - The local-data inventory in Settings explains every cache, index, log, model, backup, and draft.
-- A privacy reset clears rebuildable and diagnostic stores at once while keeping imported models and recovery files you own. What it clears waits in a quarantine folder for 7 days, so you can put it back, and the next start after that deletes it.
+- A privacy reset (Settings > Clear derived data) acts at once, with no question first. It moves the caches, the catalog, logs, the Recovery Center history and other rebuildable or diagnostic stores into a quarantine folder, and removes the photos picked as gallery stack covers. Undo puts it all back. It keeps your settings, imported models, plugins and scripts, the tags, keyword sets, collections and templates you made, filter results, the wallpaper copy, email drafts, writeback backups and quarantined originals. What it clears waits in the quarantine folder for 7 days, so you can still copy something back by hand, and the next start after that deletes it.
 
 See the [privacy policy](docs/privacy-policy.md) for exact paths and a verification recipe.
 

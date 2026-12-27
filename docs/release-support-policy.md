@@ -15,12 +15,12 @@ There is no LTS line yet; one will be considered when Images reaches `1.0`.
 ## Servicing surface
 
 - **NuGet packages**: checked locally by `scripts\Test-ReleaseReadiness.ps1` with `dotnet list package --vulnerable --include-transitive`. High or critical advisories block the next release until reviewed and fixed.
-- **Bundled native runtimes** (Magick.NET native pack, optional Ghostscript): tracked by version + SHA-256 in the runtime provenance surface. The SHA-256 of `gsdll64.dll` is shown in About → Runtime provenance and `Images.exe --system-info`. Replacement only after a license + CVE review.
+- **Bundled native runtimes** (the Magick.NET native pack, and Ghostscript, which the official ZIP and installer both include for PDF, EPS and PostScript previews): tracked by version + SHA-256 in the runtime provenance surface. The SHA-256 of `gsdll64.dll` is shown in About → Runtime provenance and `Images.exe --system-info`. Replacement only after a license + CVE review.
 - **.NET runtime**: pinned to `net10.0-windows`. Move to a newer version will be staged behind a roadmap decision record.
 
 ## Breaking change policy
 
-- Settings/cache schema migrations are **forward-only and hop-by-hop** (see `SettingsService` and ROADMAP SCH-04). A v1→v5 user upgrades through v1→v2→v3→v4→v5 with integrity checks at each hop.
+- Settings and catalog schema migrations are **forward-only and hop-by-hop**: a file several versions behind is upgraded one version at a time, never in one jump. Before each catalog step, `CatalogService` checks the database's integrity and keeps a copy; it checks again after the step and puts the copy back if the step fails. `settings.db` is still on its first schema version (`SettingsService`).
 - Local caches (`thumbs/`, `Logs/`, `update-check.json`) are **disposable**. Any release may rebuild them; deleting them is always a safe recovery.
 - File formats produced by export are not silently changed. Quality/encoding regressions are documented in CHANGELOG.
 
@@ -31,6 +31,6 @@ There is no LTS line yet; one will be considered when Images reaches `1.0`.
 
 ## Distribution channels
 
-The official release surface is [GitHub Releases](https://github.com/SysAdminDoc/Images/releases). Both the portable ZIP and the Inno Setup installer are uploaded to the same release; both are byte-for-byte identical builds. Distributions outside that surface (mirrors, package-manager-of-the-week) are unsupported until they appear in this list.
+The official release surface is [GitHub Releases](https://github.com/SysAdminDoc/Images/releases). Both the portable ZIP and the Inno Setup installer are uploaded to the same release, built from the same publish folder. The ZIP adds `portable.txt`, which keeps its data in a `Data` folder beside `Images.exe`; otherwise the two hold the same files. Distributions outside that surface (mirrors, package-manager-of-the-week) are unsupported until they appear in this list.
 
 WinGet and Scoop publication are scoped in [Distribution trust plan](distribution-trust.md). Until accepted manifests exist, package-manager installs are not an official support surface.

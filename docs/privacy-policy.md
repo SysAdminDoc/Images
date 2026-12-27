@@ -51,14 +51,14 @@ The installer has one optional task that uses the internet: **Download Windows O
 
 ## Files written to disk
 
-All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\Images\` when LocalAppData is unwritable). The portable ZIP puts them under `Data\Images\` beside `Images.exe` instead, unless that folder can't be written or the copy already kept its data in LocalAppData. About shows which folder is in use. Settings uses the same `LocalDataStoreRegistry` as `--system-info`, support bundles, and the confirmed privacy reset. “Rebuildable” stores can be deleted safely; preserved stores contain preferences, user-authored data, imported models, originals, drafts, or safety copies.
+All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\Images\` when LocalAppData is unwritable). The portable ZIP puts them under `Data\Images\` beside `Images.exe` instead, unless that folder can't be written or the copy already kept its data in LocalAppData. About shows which folder is in use. Settings uses the same `LocalDataStoreRegistry` as `--system-info`, support bundles, and the privacy reset. “Rebuildable” stores can be deleted safely; preserved stores contain preferences, user-authored data, imported models, originals, drafts, or safety copies.
 
 | Path | Class | Contains / clear behavior |
 |---|---|---|
-| `settings.db` | Preserved preferences/history | Window state, recent paths, archive progress, shortcuts, and preferences. A damaged file set aside as `settings.db.corrupt-*` counts toward its size |
+| `settings.db` | Preserved preferences/history | Window state, recent paths, archive progress, shortcuts, preferences, and the photos you picked as gallery stack covers (up to 2,000). The privacy reset keeps the file but removes the stack covers. A damaged file set aside as `settings.db.corrupt-*` counts toward its size |
 | `catalog.db` | Rebuildable derived data | Folder catalog, extracted image metadata and, once you turn on "Make text in photos searchable", the words Windows OCR read in your photos. The copy made before a schema upgrade (`catalog.db.bak.v*`, only the newest is kept) and a damaged catalog set aside as `catalog.db.set-aside-*` count toward its size, and a privacy reset clears them with it |
 | `semantic-index.db` | Rebuildable derived data | Local CLIP or SigLIP 2 embeddings and indexed source paths; cleared by privacy reset |
-| `tag-graph.json` | Preserved user content | Tag aliases and parent tags you entered; a privacy reset asks separately before deleting them |
+| `tag-graph.json` | Preserved user content | Tag aliases and parent tags you entered; the privacy reset leaves them |
 | `smart-collections.json` | Preserved user content | User-authored saved collection rules |
 | `keyword-sets.json` | Preserved user content | User-authored reusable keyword sets |
 | `metadata-templates.json` | Preserved user content | Creator, copyright, credit and contact templates you saved in the details panel; the privacy reset leaves them |
@@ -96,7 +96,7 @@ Thumbnails are decoded by `Images.DecodeHost.exe`, a helper that runs at low int
 
 When Explorer thumbnails are turned on, Explorer hands the thumbnail handler each file it wants a picture for. The handler copies it to `%LOCALAPPDATA%Low\Images\ThumbnailTemp\` so the same low-integrity helper can read it, and deletes the copy as soon as the thumbnail is back. A copy left behind when Explorer stops mid-thumbnail is deleted after an hour. Nothing leaves the PC.
 
-The privacy reset (Settings > Clear derived data) acts at once. It moves every registry entry marked for reset into a dated folder under `quarantine\`, and Undo puts it all back. The folder stays for 7 days, so you can still copy something back by hand, and the first start of Images after that deletes it. The reset preserves settings, imported models, plugins, scripts, smart collections, keyword sets, metadata templates, tag aliases and parent tags, wallpaper, email drafts, writeback backups, and quarantined originals. Original image files outside app data are not removed by this action.
+The privacy reset (Settings > Clear derived data) acts at once. It moves every registry entry marked for reset into a dated folder under `quarantine\`, and Undo puts it all back. The folder stays for 7 days, so you can still copy something back by hand, and the first start of Images after that deletes it. It also removes the photos you picked as gallery stack covers from `settings.db`, and Undo puts those back too. The reset preserves the rest of settings, imported models, plugins, scripts, smart collections, keyword sets, metadata templates, tag aliases and parent tags, wallpaper, email drafts, writeback backups, and quarantined originals. Original image files outside app data are not removed by this action.
 
 ## Keeping windows out of screenshots and Recall
 

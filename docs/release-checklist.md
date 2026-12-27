@@ -11,6 +11,7 @@ Before bumping or publishing a release:
 3. Confirm the "Current verified state" and "Important gaps" sections do not repeat stale claims from the historical roadmap appendix.
 4. Confirm any known local-only or ignored working files are intentionally excluded from the release commit.
 5. Move `global.json` to the newest stable .NET 10 SDK and regenerate the lock files with `dotnet restore Images.sln --force-evaluate`. The package ships the runtime that SDK knows, so an old pin means an old runtime.
+6. Before tagging, re-read `docs\distribution-trust.md`, `docs\release-support-policy.md`, `docs\privacy-policy.md` and the README's install and "A local app by design" sections against the assets you are about to upload and what the app does now: the file list, what ships in each package, the privacy reset and every stored file. Fix any sentence that no longer matches in the release commit.
 
 ## Shipped-Roadmap Closure Pass
 

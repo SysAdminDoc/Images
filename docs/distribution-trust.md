@@ -6,13 +6,16 @@ Scope: packaging, package-manager submission, checksum continuity, and the perma
 
 ## Current Official Distribution
 
-The only official distribution channel today is GitHub Releases:
+The only official distribution channel today is GitHub Releases. Each release carries six files:
 
-- `Images-vX.Y.Z-win-x64.zip`
-- `Images-vX.Y.Z-setup-win-x64.exe`
-- `Images-vX.Y.Z-checksums.txt`
+- `Images-vX.Y.Z-win-x64.zip`, the portable build
+- `Images-vX.Y.Z-setup-win-x64.exe`, the installer
+- `Images-vX.Y.Z-checksums.txt`, the SHA-256 of the ZIP and the installer
+- `Images-vX.Y.Z-sbom.cdx.json`, a CycloneDX software bill of materials
+- `Images-vX.Y.Z-provenance.txt`, a plain-text list of the NuGet packages, native runtimes, encoders and native binaries in the build, with SHA-256 values for the native files
+- the Ghostscript source archive pinned in `docs\codec-bundling.md` (today `ghostscript-10.08.1.tar.xz`), because both packages ship Ghostscript
 
-Both artifacts are produced locally from the same source checkout. `scripts\Test-ReleaseReadiness.ps1` is the release gate for version sync, restore, build, tests, vulnerable-package scanning, localization parity, release diagnostics, checksums, and package-manifest validation. SBOM/provenance bundle generation is tracked separately and is not currently promised as a shipped artifact.
+The ZIP and the installer are produced locally from the same source checkout. `scripts\Test-ReleaseReadiness.ps1` is the release gate for version sync, restore, build, tests, vulnerable-package scanning, localization parity, release diagnostics, checksums, and package-manifest validation. It also runs `scripts\New-Sbom.ps1`, which writes the SBOM and the provenance file, and `scripts\Test-GhostscriptSourceArchive.ps1`, which fails a release that ships Ghostscript without its source archive.
 
 ## Trust Goals
 
