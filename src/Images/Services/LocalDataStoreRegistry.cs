@@ -262,7 +262,8 @@ public sealed class LocalDataStoreRegistry
 
     /// <summary>
     /// Deletes each privacy reset folder whose <see cref="PrivacyResetUndoWindow"/> has passed. Images
-    /// calls this once at start. Returns how many went.
+    /// calls this once at start. A folder from before the reset left a marker is known by its
+    /// manifest and aged by the folder's creation time. Returns how many went.
     /// </summary>
     public int PruneExpiredPrivacyResets()
     {
@@ -280,13 +281,8 @@ public sealed class LocalDataStoreRegistry
 
             foreach (var batch in System.IO.Directory.EnumerateDirectories(quarantine).ToArray())
             {
-                var marker = Path.Combine(batch, PrivacyResetMarkerFileName);
-                if (!System.IO.File.Exists(marker) ||
-                    !DateTimeOffset.TryParse(System.IO.File.ReadAllText(marker).Trim(), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var resetAt) ||
-                    now - resetAt < PrivacyResetUndoWindow)
-                {
+                if (!IsExpiredPrivacyReset(root, batch, now))
                     continue;
-                }
 
                 try
                 {
@@ -310,6 +306,88 @@ public sealed class LocalDataStoreRegistry
 
     private static LocalDataStoreDefinition QuarantineDefinition
         => Definitions.Single(definition => definition.Id == "quarantine");
+
+    private static bool IsExpiredPrivacyReset(string root, string batch, DateTimeOffset now)
+    {
+        var marker = Path.Combine(batch, PrivacyResetMarkerFileName);
+        if (System.IO.File.Exists(marker))
+        {
+            return DateTimeOffset.TryParse(System.IO.File.ReadAllText(marker).Trim(), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var resetAt) &&
+                now - resetAt >= PrivacyResetUndoWindow;
+        }
+
+        var created = new DateTimeOffset(System.IO.Directory.GetCreationTimeUtc(batch), TimeSpan.Zero);
+        return now - created >= PrivacyResetUndoWindow && IsUnmarkedPrivacyReset(root, batch);
+    }
+
+    /// <summary>
+    /// V140-298: a reset made before the marker existed is known by its manifest. Every line moved,
+    /// or failed to move, one of Images' own stores, and each moved store sits at the same place
+    /// under the folder as it did under the app-data folder. Duplicate cleanup moves pictures, flat
+    /// into its folder, and health repair writes a different header, so neither ever matches.
+    /// </summary>
+    private static bool IsUnmarkedPrivacyReset(string root, string batch)
+    {
+        try
+        {
+            var manifest = Path.Combine(batch, "manifest.tsv");
+            if (!System.IO.File.Exists(manifest))
+                return false;
+
+            var lines = System.IO.File.ReadAllLines(manifest);
+            if (lines.Length == 0 || lines[0] != "Images quarantine")
+                return false;
+
+            var moved = 0;
+            foreach (var line in lines.Skip(1))
+            {
+                if (line.Length == 0 || line.StartsWith("Created: ", StringComparison.Ordinal))
+                    continue;
+
+                var fields = line.Split('\t', 3);
+                if (fields.Length != 3 || !IsStorePath(root, fields[1]))
+                    return false;
+                if (fields[0] == "FAILED")
+                    continue;
+                if (fields[0] != "MOVED")
+                    return false;
+
+                var expected = Path.GetFullPath(Path.Combine(batch, Path.GetRelativePath(root, fields[1])));
+                if (!string.Equals(Path.GetFullPath(fields[2]), expected, StringComparison.OrdinalIgnoreCase))
+                    return false;
+                moved++;
+            }
+
+            return moved > 0;
+        }
+        catch (Exception ex) when (IsStorageFailure(ex))
+        {
+            return false;
+        }
+    }
+
+    // One of the stores in Definitions (the quarantine aside), or a file Images keeps beside a file store.
+    private static bool IsStorePath(string root, string path)
+    {
+        var full = Path.GetFullPath(path);
+        foreach (var definition in Definitions)
+        {
+            if (definition.Id == QuarantineDefinition.Id)
+                continue;
+
+            var store = Path.GetFullPath(Path.Combine(root, definition.RelativePath));
+            if (full.Equals(store, StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (!definition.IsDirectory &&
+                string.Equals(Path.GetDirectoryName(full), Path.GetDirectoryName(store), StringComparison.OrdinalIgnoreCase) &&
+                IsStoreFileName(Path.GetFileName(store), Path.GetFileName(full)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>Returns why the path stayed, or null.</summary>
     private static string? MoveIntoBatch(string root, string path, string batch, List<DuplicateCleanupMoveResult> moved)
@@ -422,16 +500,15 @@ public sealed class LocalDataStoreRegistry
         // The name test runs here rather than in the search pattern, because Windows matches a
         // pattern against short 8.3 names as well, and "catalog.db.*" also matches "catalog.db".
         return System.IO.Directory.EnumerateFiles(folder, name + "*")
-            .Where(path =>
-            {
-                var file = Path.GetFileName(path);
-                return file.Equals(name, StringComparison.OrdinalIgnoreCase)
-                    || file.Equals(name + "-wal", StringComparison.OrdinalIgnoreCase)
-                    || file.Equals(name + "-shm", StringComparison.OrdinalIgnoreCase)
-                    || file.StartsWith(name + ".", StringComparison.OrdinalIgnoreCase);
-            })
+            .Where(path => IsStoreFileName(name, Path.GetFileName(path)))
             .ToArray();
     }
+
+    private static bool IsStoreFileName(string name, string file)
+        => file.Equals(name, StringComparison.OrdinalIgnoreCase)
+            || file.Equals(name + "-wal", StringComparison.OrdinalIgnoreCase)
+            || file.Equals(name + "-shm", StringComparison.OrdinalIgnoreCase)
+            || file.StartsWith(name + ".", StringComparison.OrdinalIgnoreCase);
 
     private static long TryGetFileSize(string path)
     {

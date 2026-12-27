@@ -197,6 +197,66 @@ public sealed class LocalDataStoreRegistryTests
         Assert.True(File.Exists(Path.Combine(cleanup, "original.jpg")));
     }
 
+    // V140-298: a reset folder made before the marker existed is still pruned once it's 7 days old,
+    // judged by its manifest and aged by the folder's creation time.
+    [Fact]
+    public void PruneExpiredPrivacyResets_DeletesAnUnmarkedResetFolderOlderThanSevenDays()
+    {
+        using var temp = TestDirectory.Create();
+        var now = new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero);
+        var registry = new LocalDataStoreRegistry(() => temp.Path, () => now);
+        var old = UnmarkedReset(temp, registry, "catalog");
+        var recent = UnmarkedReset(temp, registry, "catalog-again");
+        Directory.SetCreationTimeUtc(old, now.UtcDateTime.AddDays(-8));
+        Directory.SetCreationTimeUtc(recent, now.UtcDateTime.AddDays(-6));
+
+        Assert.Equal(1, registry.PruneExpiredPrivacyResets());
+
+        Assert.False(Directory.Exists(old));
+        Assert.True(File.Exists(Path.Combine(recent, "catalog.db")));
+    }
+
+    // V140-298: duplicate cleanup's originals are never pruned, however old their folder is, even
+    // when the picture lay directly in the app-data folder the way a reset's stores do.
+    [Fact]
+    public void PruneExpiredPrivacyResets_KeepsAnUnmarkedDuplicateCleanupFolderAtAnyAge()
+    {
+        using var temp = TestDirectory.Create();
+        var pictures = Directory.CreateDirectory(Path.Combine(temp.Path, "pictures")).FullName;
+        var appData = Directory.CreateDirectory(Path.Combine(temp.Path, "appdata")).FullName;
+        var outside = Path.Combine(pictures, "beach.jpg");
+        var inside = Path.Combine(appData, "beach copy.jpg");
+        File.WriteAllText(outside, "duplicate one");
+        File.WriteAllText(inside, "duplicate two");
+        var cleanup = new DuplicateCleanupService(() => Path.Combine(appData, "quarantine")).Quarantine([outside, inside]);
+        Assert.Equal(2, cleanup.Moved.Count);
+        var batch = cleanup.BatchDirectory!;
+        Directory.SetCreationTimeUtc(batch, new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        var now = new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero);
+        var registry = new LocalDataStoreRegistry(() => appData, () => now);
+
+        Assert.Equal(0, registry.PruneExpiredPrivacyResets());
+        now = now.AddYears(5);
+        Assert.Equal(0, registry.PruneExpiredPrivacyResets());
+
+        Assert.Equal("duplicate one", File.ReadAllText(Path.Combine(batch, "beach.jpg")));
+        Assert.Equal("duplicate two", File.ReadAllText(Path.Combine(batch, "beach copy.jpg")));
+    }
+
+    // A reset folder as the release before the marker left it: the reset's own moves and manifest, no marker.
+    private static string UnmarkedReset(TestDirectory temp, LocalDataStoreRegistry registry, string catalogText)
+    {
+        temp.WriteFile("catalog.db", catalogText);
+        Directory.CreateDirectory(Path.Combine(temp.Path, "thumbs"));
+        temp.WriteFile(Path.Combine("thumbs", "a.jpg"), "thumb");
+        var reset = registry.QuarantinePrivacyResetStores();
+        Assert.True(reset.Succeeded);
+        var batch = reset.BatchDirectory!;
+        File.Delete(Path.Combine(batch, "privacy-reset.txt"));
+        Assert.True(File.Exists(Path.Combine(batch, "manifest.tsv")));
+        return batch;
+    }
+
     [Fact]
     public void RestoreQuarantined_WithinTheUndoWindow_LeavesNothingForPruning()
     {
