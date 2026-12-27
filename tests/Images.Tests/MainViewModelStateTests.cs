@@ -3057,6 +3057,33 @@ public sealed class MainViewModelStateTests
         });
     }
 
+    // V40-31: a place picked on the photo map opens in the gallery like a collection.
+    [Fact]
+    public void PhotoMapCommand_OpensTheMap_AndAPickedPlaceOpensInTheGallery()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var first = WritePng(temp.Path, "first.png");
+            var second = WritePng(Directory.CreateDirectory(Path.Combine(temp.Path, "trip")).FullName, "second.png");
+            Func<string, IReadOnlyList<string>, Task>? showPhotos = null;
+            using var viewModel = CreateViewModelWithFastPreview(temp, showPhotoMap: show => showPhotos = show);
+
+            Assert.True(viewModel.OpenPhotoMapCommand.CanExecute(null));
+            viewModel.OpenPhotoMapCommand.Execute(null);
+            var shown = showPhotos!("Paris, France", [first, second]);
+            PumpUntil(() => shown.IsCompleted, timeoutSeconds: 10);
+
+            Assert.Null(shown.Exception);
+            Assert.True(viewModel.IsGalleryOpen);
+            Assert.Equal([first, second], viewModel.GalleryItems.Select(item => item.Path));
+            Assert.Equal("Paris, France: 2 photos", viewModel.ToastMessage);
+
+            viewModel.CommandPaletteFilterText = Images.Localization.Strings.CommandPalette_PhotoMap;
+            Assert.Contains(viewModel.FilteredCommandPaletteItems, item => item.Command == viewModel.OpenPhotoMapCommand);
+        });
+    }
+
     [Fact]
     public void ContactSheetAndSmartCollections_AreInTheCommandPalette()
     {
@@ -3087,7 +3114,8 @@ public sealed class MainViewModelStateTests
         Action<IReadOnlyList<string>>? showContactSheet = null,
         Action<string?, Func<string, IReadOnlyList<string>, Task>>? showSmartCollections = null,
         JpegTranRuntimeStatus? jpegTranRuntime = null,
-        JpegTranProcessRunner? jpegTranProcessRunner = null)
+        JpegTranProcessRunner? jpegTranProcessRunner = null,
+        Action<Func<string, IReadOnlyList<string>, Task>>? showPhotoMap = null)
         => new(
             CreateSettings(temp),
             clipboardImport,
@@ -3111,7 +3139,8 @@ public sealed class MainViewModelStateTests
             openShellTarget: openShellTarget,
             printDefault: printDefault,
             showContactSheet: showContactSheet,
-            showSmartCollections: showSmartCollections);
+            showSmartCollections: showSmartCollections,
+            showPhotoMap: showPhotoMap);
 
     private static SettingsService CreateSettings(TestDirectory temp)
         => new(Path.Combine(temp.Path, "settings.db"));

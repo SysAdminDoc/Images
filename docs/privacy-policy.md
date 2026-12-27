@@ -23,7 +23,7 @@ Images makes one kind of outbound network call, the update check. The only other
 - **Limits**: 20 new connections a second, 8 at once, lines of up to 32,768 characters, and 5 minutes idle once a client has sent the token. It accepts only full paths to local files that exist. Network (UNC) paths are refused, so a request can't make Images connect to another machine.
 - **What is logged locally**: each received path and each rejected client adds an inbound entry to `network-egress.jsonl` with the port, the reason, the byte count and the time. The entry never holds the path. The structured log names the file it opens.
 
-That's the whole network surface. Opening images, decoding RAW files, finding codecs and renaming files never contact the network. The place name shown under a photo's GPS position comes from a table of towns bundled with the app (GeoNames, CC BY 4.0), so naming it doesn't either.
+That's the whole network surface. Opening images, decoding RAW files, finding codecs and renaming files never contact the network. The place name shown under a photo's GPS position comes from a table of towns bundled with the app (GeoNames, CC BY 4.0), so naming it doesn't either. The photo map doesn't either: see "Photo map" below.
 
 ### Plugins you turn on
 
@@ -38,6 +38,12 @@ A script action is a C# file (`.csx`) in `%LOCALAPPDATA%\Images\scripts\`, copie
 - **What it does**: "Open in OpenStreetMap" hands `https://www.openstreetmap.org/?mlat=<lat>&mlon=<lon>#map=15/<lat>/<lon>` to your default browser.
 - **When**: only when you click it. Showing the coordinates, copying them and stripping them never open anything.
 - **What is sent**: your browser loads the page, so openstreetmap.org sees that place and whatever your browser normally sends. Images itself makes no request and adds nothing to `network-egress.jsonl`.
+
+### Photo map
+
+- **What it does**: **Photo map** (in the Organize menu) puts every photo the library has indexed with a GPS position on a map. Pins merge into counted groups as you zoom out, and picking a group shows its photos in the gallery.
+- **Where the map comes from**: the pins come from `catalog.db`. The land, coastlines and borders are Natural Earth's 1:50m shapes (public domain; "All versions of Natural Earth raster + vector map data found on this website are in the public domain.", https://www.naturalearthdata.com/about/terms-of-use/, read 2026-12-24 and again 2026-12-27), staged beside the app under `Codecs\NaturalEarth` by `scripts/Prepare-NaturalEarthBundle.ps1`. Without them the map shows the pins on a plain background.
+- **What is sent**: nothing. The map reads only those files and the catalog, loads no online tiles, uses no web view and adds nothing to `network-egress.jsonl`. It writes no file of its own.
 
 ### Installer OCR task
 

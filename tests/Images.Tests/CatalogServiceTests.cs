@@ -679,6 +679,24 @@ public sealed class CatalogServiceTests
         Assert.Empty(outside);
     }
 
+    // V40-31: the photo map gets every located photo and nothing else.
+    [Fact]
+    public void GetLocatedPhotos_ListsEveryPhotoWithAPositionAndNoOther()
+    {
+        using var temp = TestDirectory.Create();
+        var paris = WriteImageWithExif(temp.Path, "paris.jpg");
+        WriteImage(temp.Path, "no-gps.png", 8, 8);
+        var service = new CatalogService(Path.Combine(temp.Path, "catalog.db"));
+        service.Rebuild([temp.Path]);
+
+        var pin = Assert.Single(service.GetLocatedPhotos());
+
+        Assert.Equal(paris, pin.Path);
+        Assert.Equal(48.8583, pin.Latitude, 2);
+        Assert.Equal(2.2945, pin.Longitude, 2);
+        Assert.Empty(new CatalogService(dbPath: null).GetLocatedPhotos());
+    }
+
     [Fact]
     public void FindWithinBounds_AntimeridianBoxWrapsLongitude()
     {

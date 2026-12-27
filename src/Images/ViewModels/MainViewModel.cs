@@ -49,6 +49,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly Func<string?> _pickCompareFile;
     private readonly Action<IReadOnlyList<string>> _showContactSheet;
     private readonly Action<string?, Func<string, IReadOnlyList<string>, Task>> _showSmartCollections;
+    private readonly Action<Func<string, IReadOnlyList<string>, Task>> _showPhotoMap;
     private readonly RenameEditorController _renameEditor;
     private readonly SlideshowController _slideshow;
     private readonly ArchiveReaderController _archiveReader;
@@ -111,7 +112,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Func<string?>? pickCompareFile = null,
         Action<IReadOnlyList<string>>? showContactSheet = null,
         Action<string?, Func<string, IReadOnlyList<string>, Task>>? showSmartCollections = null,
-        Func<string, bool>? folderExists = null)
+        Func<string, bool>? folderExists = null,
+        Action<Func<string, IReadOnlyList<string>, Task>>? showPhotoMap = null)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _folderExists = folderExists ?? Directory.Exists;
@@ -171,6 +173,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _pickCompareFile = pickCompareFile ?? PickCompareFile;
         _showContactSheet = showContactSheet ?? ShowContactSheetWindow;
         _showSmartCollections = showSmartCollections ?? ShowSmartCollectionsWindow;
+        _showPhotoMap = showPhotoMap ?? ShowPhotoMapWindow;
         _updateCheck.PropertyChanged += (_, e) =>
         {
             if (!string.IsNullOrEmpty(e.PropertyName))
@@ -377,6 +380,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 Toast(Strings.Format(nameof(Strings.CatalogSetAsideToastFormat), Path.GetFileName(asidePath))));
         FindSimilarPhotosCommand = new RelayCommand(FindSimilarPhotos, () => HasImage && !IsArchiveBook && File.Exists(CurrentPath));
         OpenSmartCollectionsCommand = new RelayCommand(OpenSmartCollections);
+        OpenPhotoMapCommand = new RelayCommand(OpenPhotoMap);
         OpenRenamePatternCommand = new RelayCommand(OpenRenamePattern, () => !IsOperationBusy && (_nav.Files.Count > 0 || SelectedGalleryPaths?.Invoke().Count > 1));
         OpenScanCommand = new RelayCommand(OpenScan, () => !IsOperationBusy);
         OpenGpxMatchCommand = new RelayCommand(OpenGpxMatch, () => !IsOperationBusy && (_nav.Files.Count > 0 || SelectedGalleryPaths?.Invoke().Count > 1));
@@ -1651,6 +1655,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             new() { Name = Strings.CommandPalette_SemanticSearch, Category = advancedTools, Priority = 80, SearchText = "search ai clip text embedding find", Command = OpenSemanticSearchCommand },
             new() { Name = Strings.FindSimilarPhotos, Category = advancedTools, Priority = 80, SearchText = "similar look alike reverse image search more like this", Command = FindSimilarPhotosCommand },
             new() { Name = Strings.CommandPalette_SmartCollections, Category = advancedTools, Priority = 80, SearchText = "saved search rules rating tag folder filter", Command = OpenSmartCollectionsCommand },
+            new() { Name = Strings.CommandPalette_PhotoMap, Category = advancedTools, Priority = 80, SearchText = "map places location gps geotag where world", Command = OpenPhotoMapCommand },
             new() { Name = Strings.MainRenameFromPattern, Category = advancedTools, Priority = 80, SearchText = "rename batch pattern counter date camera tokens files", Command = OpenRenamePatternCommand },
             new() { Name = Strings.MainFilterPlugins, Category = advancedTools, Priority = 79, SearchText = "8bf photoshop plugin filter nik topaz plug-in", Command = OpenFilterPluginsCommand },
             new() { Name = Strings.MainMergeExposures, Category = advancedTools, Priority = 78, SearchText = "exposure fusion enfuse bracket hdr merge hugin", Command = MergeExposuresCommand },
@@ -4874,6 +4879,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand OpenSemanticSearchCommand { get; }
     public ICommand FindSimilarPhotosCommand { get; }
     public ICommand OpenSmartCollectionsCommand { get; }
+    public ICommand OpenPhotoMapCommand { get; }
     public ICommand OpenRenamePatternCommand { get; }
     public ICommand OpenGpxMatchCommand { get; }
     public ICommand OpenShiftCaptureTimeCommand { get; }
@@ -9463,6 +9469,23 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         await OpenFileListAsync(paths);
         IsGalleryOpen = true;
         Toast(Strings.Format(nameof(Strings.MainToastSmartCollectionFormat), name, paths.Count));
+    }
+
+    // V40-31: one map at a time; opening it again brings the open one forward.
+    private void OpenPhotoMap() => _showPhotoMap(ShowCollectionPhotosAsync);
+
+    private void ShowPhotoMapWindow(Func<string, IReadOnlyList<string>, Task> showPhotos)
+    {
+        if (Application.Current.Windows.OfType<Images.PhotoMapWindow>().FirstOrDefault() is { } open)
+        {
+            open.Activate();
+            return;
+        }
+
+        new Images.PhotoMapWindow(showPhotos)
+        {
+            Owner = TryGetApplicationMainWindow()
+        }.Show();
     }
 
     private void OpenTagGraph()

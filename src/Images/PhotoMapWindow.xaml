@@ -1,0 +1,175 @@
+<Window x:Class="Images.PhotoMapWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:Images.Localization"
+        xmlns:a11y="clr-namespace:Images.Services"
+        xmlns:controls="clr-namespace:Images.Controls"
+        Title="{x:Static loc:Strings.PhotoMapWindowTitle}"
+        Width="1100"
+        Height="760"
+        MinWidth="760"
+        MinHeight="520"
+        WindowStartupLocation="CenterOwner">
+    <Grid Background="{DynamicResource BaseBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0"
+                Style="{StaticResource ToolWindowHeader}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="{x:Static loc:Strings.PhotoMapHeading}" Style="{StaticResource Text.Title}" />
+                    <TextBlock Text="{x:Static loc:Strings.PhotoMapSubtitle}"
+                               Style="{StaticResource Text.Caption}"
+                               TextWrapping="Wrap"
+                               Margin="0,3,0,0" />
+                </StackPanel>
+                <WrapPanel Grid.Column="1"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Center">
+                    <Button x:Name="ZoomOutButton"
+                            Style="{StaticResource ChromeButton}"
+                            Margin="8,0,0,0"
+                            Click="ZoomOutButton_Click"
+                            AutomationProperties.Name="{x:Static loc:Strings.PhotoMapZoomOut}">
+                        <TextBlock Text="{x:Static loc:Strings.PhotoMapZoomOut}" />
+                    </Button>
+                    <Button x:Name="ZoomInButton"
+                            Style="{StaticResource ChromeButton}"
+                            Margin="8,0,0,0"
+                            Click="ZoomInButton_Click"
+                            AutomationProperties.Name="{x:Static loc:Strings.PhotoMapZoomIn}">
+                        <TextBlock Text="{x:Static loc:Strings.PhotoMapZoomIn}" />
+                    </Button>
+                    <Button x:Name="ShowAllButton"
+                            Style="{StaticResource ChromeButton}"
+                            Margin="8,0,0,0"
+                            Click="ShowAllButton_Click"
+                            AutomationProperties.Name="{x:Static loc:Strings.PhotoMapShowAll}">
+                        <TextBlock Text="{x:Static loc:Strings.PhotoMapShowAll}" />
+                    </Button>
+                    <Button x:Name="ShowPhotosButton"
+                            Style="{StaticResource PrimaryButton}"
+                            Margin="8,0,0,0"
+                            IsEnabled="False"
+                            Click="ShowPhotosButton_Click"
+                            AutomationProperties.Name="{x:Static loc:Strings.PhotoMapShowPhotos}">
+                        <TextBlock Text="{x:Static loc:Strings.PhotoMapShowPhotos}" />
+                    </Button>
+                </WrapPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="280" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0"
+                    Style="{StaticResource ToolWindowSidebar}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="{x:Static loc:Strings.PhotoMapPlacesHeading}" Style="{StaticResource SectionLabel}" />
+                    <TextBlock x:Name="PlacesSummaryText"
+                               Grid.Row="1"
+                               Style="{StaticResource Text.Caption}"
+                               TextWrapping="Wrap"
+                               Margin="0,3,0,0" />
+                    <ListBox x:Name="PlacesList"
+                             Grid.Row="2"
+                             Margin="0,8,0,0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             SelectionChanged="PlacesList_SelectionChanged"
+                             AutomationProperties.Name="{x:Static loc:Strings.PhotoMapPlacesHeading}">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="8,6">
+                                    <TextBlock Text="{Binding Name}"
+                                               FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding CountText}"
+                                               Style="{StaticResource Text.Caption}"
+                                               Margin="0,2,0,0" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+
+            <GridSplitter Grid.Column="1"
+                          Style="{StaticResource VerticalGridSplitter}" />
+
+            <Border Grid.Column="2"
+                    Style="{StaticResource ToolWindowWorkspace}">
+                <Grid>
+                    <controls:MapPane x:Name="Map"
+                                      WaterBrush="{DynamicResource CrustBrush}"
+                                      LandBrush="{DynamicResource Surface0Brush}"
+                                      CoastBrush="{DynamicResource Surface2Brush}"
+                                      BorderLineBrush="{DynamicResource OverlayBrush}"
+                                      PinBrush="{DynamicResource AccentBrush}"
+                                      PinOutlineBrush="{DynamicResource BaseBrush}"
+                                      PinTextBrush="{DynamicResource OnAccentBrush}"
+                                      SelectionBrush="{DynamicResource TextBrush}"
+                                      ClusterInvoked="Map_ClusterInvoked"
+                                      ViewChanged="Map_ViewChanged"
+                                      AutomationProperties.Name="{x:Static loc:Strings.PhotoMapPaneName}"
+                                      AutomationProperties.HelpText="{x:Static loc:Strings.PhotoMapPaneHelp}" />
+
+                    <Border x:Name="EmptyState"
+                            Style="{StaticResource EmptyStateCard}"
+                            Visibility="Collapsed">
+                        <StackPanel>
+                            <TextBlock Text="{x:Static loc:Strings.PhotoMapEmptyTitle}"
+                                       Style="{StaticResource Text.Display}"
+                                       TextAlignment="Center"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Text="{x:Static loc:Strings.PhotoMapEmptyText}"
+                                       Style="{StaticResource Text.Subtitle}"
+                                       TextAlignment="Center"
+                                       TextWrapping="Wrap"
+                                       Margin="0,10,0,0" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="2"
+                Style="{StaticResource WindowStatusBar}">
+            <DockPanel>
+                <Ellipse x:Name="StatusDot"
+                         Width="8"
+                         Height="8"
+                         Fill="{DynamicResource GreenBrush}"
+                         Margin="0,0,9,0"
+                         VerticalAlignment="Center" />
+                <TextBlock x:Name="StatusText"
+                           Style="{StaticResource Text.Caption}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center"
+                           AutomationProperties.LiveSetting="Polite"
+                           a11y:LiveRegionBehavior.AnnounceChanges="True" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

@@ -3522,6 +3522,72 @@ Details written to:
   <data name="GpxMatchKilometersFormat" xml:space="preserve">
     <value>[!!! {0:N1} km !!!]</value>
   </data>
+  <data name="PhotoMapWindowTitle" xml:space="preserve">
+    <value>[!!! Photo map !!!]</value>
+  </data>
+  <data name="PhotoMapHeading" xml:space="preserve">
+    <value>[!!! Photo map !!!]</value>
+  </data>
+  <data name="PhotoMapSubtitle" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Every photo in your library that has a location. Dots merge into counted groups as you zoom out. Click one, or pick a place in the list, to show its photos in the gallery. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="PhotoMapZoomIn" xml:space="preserve">
+    <value>[!! Zoom in !!]</value>
+  </data>
+  <data name="PhotoMapZoomOut" xml:space="preserve">
+    <value>[!! Zoom out !!]</value>
+  </data>
+  <data name="PhotoMapShowAll" xml:space="preserve">
+    <value>[!! Show all !!]</value>
+  </data>
+  <data name="PhotoMapShowPhotos" xml:space="preserve">
+    <value>[!!! Show photos !!!]</value>
+  </data>
+  <data name="PhotoMapPlacesHeading" xml:space="preserve">
+    <value>[!!!! Places in view !!!!]</value>
+  </data>
+  <data name="PhotoMapPlacesInViewFormat" xml:space="preserve">
+    <value>[!!!!!! {0:N0} places in view !!!!!!]</value>
+  </data>
+  <data name="PhotoMapPlacesLargestFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!! The {0:N0} largest of {1:N0} places in view !!!!!!!!!!!]</value>
+  </data>
+  <data name="PhotoMapPaneName" xml:space="preserve">
+    <value>[!!!!!! Map of photo locations !!!!!!]</value>
+  </data>
+  <data name="PhotoMapPaneHelp" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Drag to move the map and turn the mouse wheel to zoom. The list beside it holds every place in view. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="PhotoMapOnePhoto" xml:space="preserve">
+    <value>[!! 1 photo !!]</value>
+  </data>
+  <data name="PhotoMapPhotoCountFormat" xml:space="preserve">
+    <value>[!!!! {0:N0} photos !!!!]</value>
+  </data>
+  <data name="PhotoMapPlaceAutomationFormat" xml:space="preserve">
+    <value>[!! {0}, {1} !!]</value>
+  </data>
+  <data name="PhotoMapEmptyTitle" xml:space="preserve">
+    <value>[!!!!!!!! No photos with a location yet !!!!!!!!]</value>
+  </data>
+  <data name="PhotoMapEmptyText" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Photos the library has indexed with a GPS position appear here. Add folders to the library, or give photos a location with Match to GPX track. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="PhotoMapReading" xml:space="preserve">
+    <value>[!!!!!!! Reading photo locations... !!!!!!!]</value>
+  </data>
+  <data name="PhotoMapReadyFormat" xml:space="preserve">
+    <value>[!!!!!!!! {0:N0} photos with a location. !!!!!!!!]</value>
+  </data>
+  <data name="PhotoMapNoShapes" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The map shapes aren't installed, so the pins sit on a plain background. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="PhotoMapFailedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!! Couldn't read the photo locations: {0} !!!!!!!!!!]</value>
+  </data>
+  <data name="PhotoMapShownFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Showing {0:N0} photos from {1} in the gallery. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MainMatchGpxTrack" xml:space="preserve">
     <value>[!!!!!! Match to GPX track... !!!!!!]</value>
   </data>
@@ -8764,6 +8830,9 @@ Details written to:
   </data>
   <data name="CommandPalette_SmartCollections" xml:space="preserve">
     <value>[!!!!! Smart collections !!!!!]</value>
+  </data>
+  <data name="CommandPalette_PhotoMap" xml:space="preserve">
+    <value>[!!! Photo map !!!]</value>
   </data>
   <data name="CommandPalette_SemanticSearch" xml:space="preserve">
     <value>[!!!! Semantic search !!!!]</value>

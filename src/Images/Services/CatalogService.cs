@@ -1021,6 +1021,42 @@ public sealed class CatalogService
         }
     }
 
+    /// <summary>
+    /// Every indexed photo with a map position, by path, for the photo map. Reads only the path
+    /// and the two numbers, so even a large catalog comes back in one pass.
+    /// </summary>
+    public IReadOnlyList<MapPin> GetLocatedPhotos(CancellationToken cancellationToken = default)
+    {
+        var pins = new List<MapPin>();
+        if (!_isAvailable)
+            return pins;
+
+        try
+        {
+            using var conn = Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                SELECT source_path, gps_lat, gps_lon
+                FROM catalog_assets
+                WHERE gps_lat IS NOT NULL AND gps_lon IS NOT NULL
+                ORDER BY source_path COLLATE NOCASE;
+                """;
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                pins.Add(new MapPin(reader.GetString(0), reader.GetDouble(1), reader.GetDouble(2)));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or InvalidOperationException or NotSupportedException or SqliteException)
+        {
+            Log.LogWarning(ex, "Could not read the catalog's photo locations");
+            return [];
+        }
+
+        return pins;
+    }
+
     public IReadOnlyList<CatalogAssetRecord> GetAllAssets(int limit = 1000)
     {
         var assets = new List<CatalogAssetRecord>();

@@ -44,6 +44,7 @@ public sealed class SecondaryWindowXamlTests
             ["MacroActionWindow.xaml"] = ["StatusText"],
             ["ModelManagerWindow.xaml"] = ["DetailStatus", "RuntimeStatusText", "StatusText"],
             ["PerspectiveCorrectionWindow.xaml"] = ["StatusText"],
+            ["PhotoMapWindow.xaml"] = ["StatusText"],
             ["PrintLayoutWindow.xaml"] = ["StatusText"],
             ["RecoveryCenterWindow.xaml"] = ["StatusText", "StatusValueText"],
             ["ReferenceBoardWindow.xaml"] = ["StatusText"],
@@ -134,6 +135,7 @@ public sealed class SecondaryWindowXamlTests
     [InlineData("ContactSheetHeading", "OpenContactSheetCommand")]
     [InlineData("PrintLayoutHeading", "OpenPrintLayoutCommand")]
     [InlineData("SmartCollectionsHeading", "OpenSmartCollectionsCommand")]
+    [InlineData("PhotoMapHeading", "OpenPhotoMapCommand")]
     public void MainMenuOpensTheWindow(string header, string command)
     {
         var menu = XDocument.Load(IOPath.Combine(RepositoryRoot(), "src", "Images", "MainWindow.xaml"));
@@ -505,6 +507,16 @@ public sealed class SecondaryWindowXamlTests
                 Strings.SmartCollectionsListHeading,
                 Strings.SmartCollectionsNew,
                 Strings.SmartCollectionsShowPhotos
+            ]),
+        new(
+            Strings.PhotoMapWindowTitle,
+            static () => new Images.PhotoMapWindow(static (_, _) => Task.CompletedTask),
+            [
+                Strings.PhotoMapPlacesHeading,
+                Strings.PhotoMapZoomIn,
+                Strings.PhotoMapShowAll,
+                Strings.PhotoMapShowPhotos,
+                Strings.PhotoMapPaneName
             ]),
         new(
             Strings.ModelManagerWindowTitle,

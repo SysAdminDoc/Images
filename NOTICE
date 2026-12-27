@@ -11,6 +11,17 @@ town's name, first-level region, country and position by
 scripts/Prepare-GeoNamesBundle.ps1; PROVENANCE.txt beside it records the
 download date and the SHA-256 of every input.
 
+Map shapes (src/Images/Codecs/NaturalEarth, staged, not committed)
+Made with Natural Earth (https://www.naturalearthdata.com/): the 1:50m land,
+admin 0 boundary lines (land) and admin 1 state and province lines. Natural
+Earth's terms of use (https://www.naturalearthdata.com/about/terms-of-use/,
+read 2026-12-24 and again 2026-12-27) say: "All versions of Natural Earth
+raster + vector map data found on this website are in the public domain." and
+"Crediting the authors is unnecessary." scripts/Prepare-NaturalEarthBundle.ps1
+keeps only each layer's .shp geometry and VERSION.txt; PROVENANCE.txt beside
+them records the versions, the staging date and the SHA-256 of every archive
+and shape file.
+
 Search test photos (tests/Images.Tests/Fixtures/semantic-labelled)
 Twenty photos from Wikimedia Commons and Openverse, used only by the tests.
 All are CC0 or public domain except skyline.jpg, "Lower Manhattan from Staten

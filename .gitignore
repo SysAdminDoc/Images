@@ -47,6 +47,7 @@ codec-artifacts/
 .tmp-encoder-bundle/
 .tmp-openslide-bundle/
 .tmp-ocio-luts/
+.tmp-naturalearth-bundle/
 release-diagnostics/
 
 ## Generated package manifests
@@ -79,6 +80,9 @@ src/Images/Codecs/OpenImageIO/**
 !src/Images/Codecs/OpenImageIO/
 !src/Images/Codecs/OpenImageIO/README.txt
 src/Images/Codecs/WasmDecoders/**
+src/Images/Codecs/NaturalEarth/**
+!src/Images/Codecs/NaturalEarth/
+!src/Images/Codecs/NaturalEarth/README.txt
 
 ## OS
 Thumbs.db
