@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Security;
 using System.Text;
@@ -101,14 +102,24 @@ public sealed class LocalDataStoreRegistry
         Directory("clipboard", "Clipboard imports", "clipboard", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Temporary images materialized from the clipboard."),
         Directory("animation-frames", "Animation frame previews", "animation-frames", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Temporary exported animation frames."),
         Directory("motion-video", "Motion-photo video", "motion-video", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Temporary extracted embedded videos."),
+        Directory("share", "Share copies", "share", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Copies with the location taken out, handed to the Windows share sheet and pruned after 7 days."),
         Directory("c2patool", "C2PA runtime settings", "c2patool", LocalDataSensitivity.ServiceMetadata, true, LocalDataClearAction.ClearOnPrivacyReset, "Generated no-network settings for the optional C2PA tool."),
     ];
 
-    private readonly Func<string?> _getRoot;
+    /// <summary>How long a privacy reset's folder stays in the quarantine before the next start deletes it.</summary>
+    public static readonly TimeSpan PrivacyResetUndoWindow = TimeSpan.FromDays(7);
 
-    public LocalDataStoreRegistry(Func<string?>? getRoot = null)
+    // Only a reset's own folder carries this, holding the time of the reset, so pruning never
+    // touches the originals duplicate cleanup put in the same quarantine.
+    internal const string PrivacyResetMarkerFileName = "privacy-reset.txt";
+
+    private readonly Func<string?> _getRoot;
+    private readonly Func<DateTimeOffset> _clock;
+
+    public LocalDataStoreRegistry(Func<string?>? getRoot = null, Func<DateTimeOffset>? clock = null)
     {
         _getRoot = getRoot ?? (() => AppStorage.TryGetAppDirectory());
+        _clock = clock ?? (() => DateTimeOffset.UtcNow);
     }
 
     public IReadOnlyList<LocalDataStoreSnapshot> GetSnapshots()
@@ -140,8 +151,10 @@ public sealed class LocalDataStoreRegistry
 
     /// <summary>
     /// Clears every store marked for the reset by moving it into a dated folder under the
-    /// quarantine, the way duplicate cleanup does, so the reset can be undone. Stores the user wrote,
-    /// such as the tag graph, are never part of it. A file that is in use stays where it is.
+    /// quarantine, the way duplicate cleanup does, so the reset can be undone. The folder is deleted
+    /// on the first start after <see cref="PrivacyResetUndoWindow"/> (<see cref="PruneExpiredPrivacyResets"/>).
+    /// Stores the user wrote, such as the tag graph, are never part of it. A file that is in use stays
+    /// where it is.
     /// </summary>
     public LocalDataQuarantineResult QuarantinePrivacyResetStores()
     {
@@ -156,6 +169,8 @@ public sealed class LocalDataStoreRegistry
         try
         {
             batch = new DuplicateCleanupService(() => Path.Combine(root, QuarantineDefinition.RelativePath)).CreateBatchDirectory();
+            if (batch is not null)
+                System.IO.File.WriteAllText(Path.Combine(batch, PrivacyResetMarkerFileName), _clock().ToString("O", CultureInfo.InvariantCulture));
         }
         catch (Exception ex) when (IsStorageFailure(ex))
         {
@@ -237,11 +252,60 @@ public sealed class LocalDataStoreRegistry
         if (failed == 0 && result.BatchDirectory is { } batch)
         {
             TryDelete(Path.Combine(batch, "manifest.tsv"));
+            TryDelete(Path.Combine(batch, PrivacyResetMarkerFileName));
             try { System.IO.Directory.Delete(batch, recursive: false); }
             catch (Exception ex) when (IsStorageFailure(ex)) { }
         }
 
         return new LocalDataRestoreResult(restored, failed);
+    }
+
+    /// <summary>
+    /// Deletes each privacy reset folder whose <see cref="PrivacyResetUndoWindow"/> has passed. Images
+    /// calls this once at start. Returns how many went.
+    /// </summary>
+    public int PruneExpiredPrivacyResets()
+    {
+        var root = _getRoot();
+        if (string.IsNullOrWhiteSpace(root))
+            return 0;
+
+        var now = _clock();
+        var pruned = 0;
+        try
+        {
+            var quarantine = Path.Combine(root, QuarantineDefinition.RelativePath);
+            if (!System.IO.Directory.Exists(quarantine))
+                return 0;
+
+            foreach (var batch in System.IO.Directory.EnumerateDirectories(quarantine).ToArray())
+            {
+                var marker = Path.Combine(batch, PrivacyResetMarkerFileName);
+                if (!System.IO.File.Exists(marker) ||
+                    !DateTimeOffset.TryParse(System.IO.File.ReadAllText(marker).Trim(), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var resetAt) ||
+                    now - resetAt < PrivacyResetUndoWindow)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    foreach (var file in System.IO.Directory.EnumerateFiles(batch, "*", SearchOption.AllDirectories))
+                        System.IO.File.SetAttributes(file, FileAttributes.Normal);
+                    System.IO.Directory.Delete(batch, recursive: true);
+                    pruned++;
+                }
+                catch (Exception ex) when (IsStorageFailure(ex))
+                {
+                    // A file still in use; the next start tries again.
+                }
+            }
+        }
+        catch (Exception ex) when (IsStorageFailure(ex))
+        {
+        }
+
+        return pruned;
     }
 
     private static LocalDataStoreDefinition QuarantineDefinition

@@ -81,21 +81,22 @@ All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\I
 | `script-runs/` | Rebuildable temporary media | A copy of each picture a script works on and the pixels passed to and from the script host, deleted when the macro ends; cleared by privacy reset |
 | `diagnostics/` | User-requested diagnostics | `images-support-*.zip` bundles; textual paths are replaced with `%PATH%`; cleared by privacy reset |
 | `Logs/` | Local diagnostics | Rolling `images-*.log` files and `crash-*.dmp` minidumps; cleared by privacy reset |
-| `recovery/` | Local operation history | `recovery-log.jsonl`; cleared by privacy reset after confirmation |
+| `recovery/` | Local operation history | `recovery-log.jsonl`; cleared by privacy reset |
 | `wallpaper/` | Preserved user content | Stable image copy selected for Windows wallpaper |
 | `email-drafts/` | Preserved user content | User-requested unsent MIME drafts with image attachments |
 | `writeback-backups/` | Preserved safety copies | Backups made before metadata writeback |
-| `quarantine/` | Preserved originals | Files moved by duplicate cleanup or health repair |
+| `quarantine/` | Preserved originals | Files moved by duplicate cleanup or health repair, kept until you delete them. A privacy reset's own folder here is deleted 7 days after the reset |
 | `clipboard/` | Rebuildable temporary media | Images materialized from the clipboard; cleared by privacy reset |
 | `animation-frames/` | Rebuildable temporary media | User-requested temporary frame exports; cleared by privacy reset |
 | `motion-video/` | Rebuildable temporary media | Extracted embedded motion-photo video; cleared by privacy reset |
+| `share/` | Rebuildable temporary media | Copies of photos with the location taken out, handed to the Windows share sheet; folders older than 7 days are pruned and a privacy reset clears the rest |
 | `c2patool/` | Rebuildable service metadata | Generated no-network settings for the optional C2PA tool; cleared by privacy reset |
 
 Thumbnails are decoded by `Images.DecodeHost.exe`, a helper that runs at low integrity and can write only to `%LOCALAPPDATA%Low\Images\DecodeHost\`. A picture you open is read by the same helper whenever ImageMagick or Ghostscript decodes it. Formats Windows decodes itself are read in the viewer. That folder holds the decoders' temporary files; leftovers older than a day are deleted the next time the helper starts.
 
 When Explorer thumbnails are turned on, Explorer hands the thumbnail handler each file it wants a picture for. The handler copies it to `%LOCALAPPDATA%Low\Images\ThumbnailTemp\` so the same low-integrity helper can read it, and deletes the copy as soon as the thumbnail is back. A copy left behind when Explorer stops mid-thumbnail is deleted after an hour. Nothing leaves the PC.
 
-The confirmed privacy reset clears every registry entry marked for reset. It preserves settings, imported models, plugins, scripts, smart collections, keyword sets, metadata templates, tag aliases and parent tags, wallpaper, email drafts, writeback backups, and quarantined originals. Original image files outside app data are not removed by this action.
+The privacy reset (Settings > Clear derived data) acts at once. It moves every registry entry marked for reset into a dated folder under `quarantine\`, and Undo puts it all back. The folder stays for 7 days, so you can still copy something back by hand, and the first start of Images after that deletes it. The reset preserves settings, imported models, plugins, scripts, smart collections, keyword sets, metadata templates, tag aliases and parent tags, wallpaper, email drafts, writeback backups, and quarantined originals. Original image files outside app data are not removed by this action.
 
 ## Keeping windows out of screenshots and Recall
 

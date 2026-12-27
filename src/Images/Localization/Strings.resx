@@ -2416,10 +2416,10 @@ Details written to:
     <value>Local data was not cleared because the quarantine folder could not be created.</value>
   </data>
   <data name="SettingsLocalDataQuarantinedFormat" xml:space="preserve">
-    <value>Cleared {0} local data store{1} ({2}). A copy is kept in quarantine at {3}. Settings, imported models and the tags you entered were kept.</value>
+    <value>Cleared {0} local data store{1} ({2}). A copy is kept in quarantine at {3} for 7 days. Settings, imported models and the tags you entered were kept.</value>
   </data>
   <data name="SettingsLocalDataQuarantinedPartialFormat" xml:space="preserve">
-    <value>Cleared {0} local data store{1}; {2} in use could not be cleared. A copy of what was cleared is kept in quarantine at {3}.</value>
+    <value>Cleared {0} local data store{1}; {2} in use could not be cleared. A copy of what was cleared is kept in quarantine at {3} for 7 days.</value>
   </data>
   <data name="SettingsLocalDataRestored" xml:space="preserve">
     <value>Local data put back.</value>

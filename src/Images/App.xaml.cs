@@ -332,6 +332,7 @@ public partial class App : Application
 
         _ = Task.Run(DecodeHostPool.WarmViewHost);
         _ = Task.Run(EmailShareService.PruneOldDrafts);
+        _ = Task.Run(() => new LocalDataStoreRegistry().PruneExpiredPrivacyResets());
         _ = Task.Run(() => NetworkEgressService.LoadPersistedEntries());
         if (!uiaBackground)
         {

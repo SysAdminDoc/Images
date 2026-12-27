@@ -114,7 +114,7 @@ Images is not code signed yet. Windows SmartScreen may ask you to confirm the fi
 - OCR uses installed Windows language packs and runs locally.
 - Search and analysis models are optional. You download and import them yourself, and Images checks their pinned hashes before use.
 - The local-data inventory in Settings explains every cache, index, log, model, backup, and draft.
-- A privacy reset clears rebuildable and diagnostic stores while keeping imported models and recovery files you own.
+- A privacy reset clears rebuildable and diagnostic stores at once while keeping imported models and recovery files you own. What it clears waits in a quarantine folder for 7 days, so you can put it back, and the next start after that deletes it.
 
 See the [privacy policy](docs/privacy-policy.md) for exact paths and a verification recipe.
 

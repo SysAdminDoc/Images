@@ -17,7 +17,7 @@ public sealed class LocalDataStoreRegistryTests
             "catalog.db", "semantic-index.db", "thumbs", "tiles", "models", "diagnostics",
             "Logs", "recovery", "network-egress.jsonl", "wallpaper", "email-drafts",
             "keyword-sets.json", "writeback-backups", "quarantine", "clipboard",
-            "animation-frames", "motion-video", "settings.db", "update-check.json", "plugins", "plugin-runs", "scripts", "script-runs"
+            "animation-frames", "motion-video", "share", "settings.db", "update-check.json", "plugins", "plugin-runs", "scripts", "script-runs"
         ];
 
         Assert.All(required, path => Assert.Contains(path, paths));
@@ -163,6 +163,61 @@ public sealed class LocalDataStoreRegistryTests
         Assert.False(restore.Succeeded);
         Assert.Equal("new catalog", File.ReadAllText(catalog));
         Assert.Equal("old catalog", File.ReadAllText(Path.Combine(result.BatchDirectory!, "catalog.db")));
+    }
+
+    // V140-256: a reset's copy waits in the quarantine for the Undo window, then the next start
+    // deletes it. Duplicate cleanup's originals share the quarantine and are never pruned.
+    [Fact]
+    public void PruneExpiredPrivacyResets_DeletesAResetOnlyAfterSevenDaysAndNeverDuplicateCleanupOriginals()
+    {
+        using var temp = TestDirectory.Create();
+        temp.WriteFile("catalog.db", "catalog");
+        Directory.CreateDirectory(Path.Combine(temp.Path, "share", "copy"));
+        temp.WriteFile(Path.Combine("share", "copy", "photo.jpg"), "copy without location");
+        var now = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        var registry = new LocalDataStoreRegistry(() => temp.Path, () => now);
+        var reset = registry.QuarantinePrivacyResetStores();
+        Assert.True(reset.Succeeded);
+        Assert.True(File.Exists(Path.Combine(reset.BatchDirectory!, "share", "copy", "photo.jpg")));
+        File.SetAttributes(Path.Combine(reset.BatchDirectory!, "catalog.db"), FileAttributes.ReadOnly);
+        var cleanup = new DuplicateCleanupService(() => Path.Combine(temp.Path, "quarantine")).CreateBatchDirectory()!;
+        File.WriteAllText(Path.Combine(cleanup, "original.jpg"), "duplicate cleanup original");
+
+        now = now.AddDays(6).AddHours(23);
+        Assert.Equal(0, registry.PruneExpiredPrivacyResets());
+        Assert.True(File.Exists(Path.Combine(reset.BatchDirectory!, "catalog.db")));
+
+        now = now.AddHours(1);
+        Assert.Equal(1, registry.PruneExpiredPrivacyResets());
+        Assert.False(Directory.Exists(reset.BatchDirectory));
+        Assert.Equal("duplicate cleanup original", File.ReadAllText(Path.Combine(cleanup, "original.jpg")));
+
+        now = now.AddDays(30);
+        Assert.Equal(0, registry.PruneExpiredPrivacyResets());
+        Assert.True(File.Exists(Path.Combine(cleanup, "original.jpg")));
+    }
+
+    [Fact]
+    public void RestoreQuarantined_WithinTheUndoWindow_LeavesNothingForPruning()
+    {
+        using var temp = TestDirectory.Create();
+        temp.WriteFile("catalog.db", "catalog");
+        var now = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        var registry = new LocalDataStoreRegistry(() => temp.Path, () => now);
+        var reset = registry.QuarantinePrivacyResetStores();
+
+        Assert.True(registry.RestoreQuarantined(reset).Succeeded);
+
+        Assert.False(Directory.Exists(reset.BatchDirectory));
+        now = now.AddDays(8);
+        Assert.Equal(0, registry.PruneExpiredPrivacyResets());
+        Assert.Equal("catalog", File.ReadAllText(Path.Combine(temp.Path, "catalog.db")));
+    }
+
+    [Fact]
+    public void SystemInfo_ListsTheShareFolder()
+    {
+        Assert.Contains("- Share copies:", CliReport.BuildSystemInfo(), StringComparison.Ordinal);
     }
 
     [Fact]

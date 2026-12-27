@@ -1544,7 +1544,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
     /// <summary>
     /// Clears at once. The stores go to a dated quarantine folder first, so Undo can put them back
-    /// and the copy stays there afterwards. The tags the user entered are never part of it.
+    /// and the copy stays there for 7 days. The tags the user entered are never part of it.
     /// </summary>
     private void ClearDerivedData()
     {
