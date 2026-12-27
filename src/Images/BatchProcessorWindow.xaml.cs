@@ -28,6 +28,8 @@ public partial class BatchProcessorWindow : Window
         new(BatchOperationKinds.Script, Strings.MacroScript, Strings.MacroScriptLabel, "", null, null),
         new(BatchOperationKinds.ExportCopy, Strings.BatchOpExportCopy, Strings.BatchOpExtension, ".jpg", Strings.BatchOpQuality, "88")
     ];
+    private readonly LosslessRepackService _repack = new(new RecoveryCenterService(), SettingsService.Instance);
+    private string? _repackBatchId;
     private string? _outputFolder;
     private CancellationTokenSource? _batchCts;
     private bool _loadingPreset;
@@ -264,6 +266,115 @@ public partial class BatchProcessorWindow : Window
             SetBusy(false);
         }
     }
+
+    private async void RepackButton_Click(object sender, RoutedEventArgs e)
+    {
+        var sources = CollectSourceFiles();
+        if (sources.Count == 0)
+        {
+            SetStatus(Strings.BatchAddSourcesBeforeRunning, BatchProcessorStatus.Warning);
+            return;
+        }
+
+        SetBusy(true);
+        _resultRows.Clear();
+        _repackBatchId = null;
+        RepackUndoButton.Visibility = Visibility.Collapsed;
+        var options = new RepackOptions(RepackStripCheckBox.IsChecked == true, RepackProgressiveCheckBox.IsChecked == true);
+        _batchCts = new CancellationTokenSource();
+        var progress = new UiProgress<RepackProgress>(update =>
+            SetStatus(Strings.Format(nameof(Strings.RepackProgressFormat), update.Completed, update.Total, update.FileName), BatchProcessorStatus.Busy));
+        try
+        {
+            var token = _batchCts.Token;
+            var result = await Task.Run(() => _repack.Repack(sources, options, progress, token), token);
+            foreach (var row in BuildRepackRows(result.Files))
+                _resultRows.Add(row);
+
+            if (result.RepackedCount > 0 && _repack.CanUndo(result.BatchId))
+            {
+                _repackBatchId = result.BatchId;
+                RepackUndoButton.Visibility = Visibility.Visible;
+            }
+            else if (result.RepackedCount > 0)
+            {
+                _resultRows.Add(Strings.RepackNoUndoNote);
+            }
+
+            var saved = LosslessRepackService.FormatBytes(result.BytesSaved);
+            if (result.Canceled)
+                SetStatus(Strings.Format(nameof(Strings.RepackCanceledFormat), result.Files.Count, sources.Count, result.RepackedCount, saved), BatchProcessorStatus.Warning);
+            else
+                SetStatus(
+                    Strings.Format(nameof(Strings.RepackCompleteFormat), result.RepackedCount, result.Files.Count, saved),
+                    result.Files.Any(file => file.Outcome is RepackOutcome.Failed or RepackOutcome.ToolMissing or RepackOutcome.PixelsChanged)
+                        ? BatchProcessorStatus.Warning
+                        : BatchProcessorStatus.Ready);
+        }
+        catch (OperationCanceledException)
+        {
+            SetStatus(Strings.BatchCanceled, BatchProcessorStatus.Warning);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            var message = Strings.Format("BatchResultFailedFormat", Strings.RepackRun, ex.Message);
+            _resultRows.Add(message);
+            SetStatus(message, BatchProcessorStatus.Error);
+        }
+        finally
+        {
+            progress.Finish();
+            _batchCts?.Dispose();
+            _batchCts = null;
+            SetBusy(false);
+        }
+    }
+
+    private async void RepackUndoButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_repackBatchId is not { } batchId)
+            return;
+
+        SetBusy(true);
+        try
+        {
+            var (restored, failed) = await Task.Run(() => _repack.Undo(batchId));
+            _repackBatchId = null;
+            RepackUndoButton.Visibility = Visibility.Collapsed;
+            SetStatus(
+                failed == 0
+                    ? Strings.Format(nameof(Strings.RepackUndoneFormat), restored)
+                    : Strings.Format(nameof(Strings.RepackUndoPartlyFormat), restored, failed),
+                failed == 0 ? BatchProcessorStatus.Ready : BatchProcessorStatus.Warning);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            SetStatus(Strings.Format("BatchResultFailedFormat", Strings.RepackUndo, ex.Message), BatchProcessorStatus.Error);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    internal static IReadOnlyList<string> BuildRepackRows(IEnumerable<RepackFileResult> files)
+        => files.Select(file =>
+        {
+            var name = Path.GetFileName(file.Path);
+            return file.Outcome switch
+            {
+                RepackOutcome.Repacked => Strings.Format(
+                    nameof(Strings.RepackResultRepackedFormat),
+                    name,
+                    LosslessRepackService.FormatBytes(file.BytesBefore),
+                    LosslessRepackService.FormatBytes(file.BytesAfter),
+                    LosslessRepackService.FormatBytes(file.BytesSaved)),
+                RepackOutcome.NotSmaller => Strings.Format(nameof(Strings.RepackResultNotSmallerFormat), name),
+                RepackOutcome.PixelsChanged => Strings.Format(nameof(Strings.RepackResultPixelsChangedFormat), name),
+                RepackOutcome.Unsupported when file.Detail is null => Strings.Format(nameof(Strings.RepackResultUnsupportedFormat), name),
+                _ => Strings.Format(nameof(Strings.RepackResultSkippedFormat), name, file.Detail ?? ""),
+            };
+        }).ToList();
 
     internal static IReadOnlyList<string> BuildResultRows(IEnumerable<MacroRunItemResult?> items)
     {
@@ -624,6 +735,10 @@ public partial class BatchProcessorWindow : Window
         PreviewButton.IsEnabled = !busy;
         RunButton.IsEnabled = !busy;
         WebGalleryButton.IsEnabled = !busy;
+        RepackButton.IsEnabled = !busy;
+        RepackUndoButton.IsEnabled = !busy;
+        RepackStripCheckBox.IsEnabled = !busy;
+        RepackProgressiveCheckBox.IsEnabled = !busy;
         CancelButton.IsEnabled = busy;
         PresetCombo.IsEnabled = !busy;
         OperationKindCombo.IsEnabled = !busy;

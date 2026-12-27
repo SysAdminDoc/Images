@@ -1389,6 +1389,84 @@ Details written to:
   <data name="BatchRunBatch" xml:space="preserve">
     <value>[!!! Run batch !!!]</value>
   </data>
+  <data name="RepackHeading" xml:space="preserve">
+    <value>[!!!! Re-pack in place !!!!]</value>
+  </data>
+  <data name="RepackDescription" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Makes PNG, JPEG, lossless WebP and GIF files smaller without changing a pixel. Each file is decoded and compared before it is replaced, and one Undo puts every file back. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RepackStripMetadata" xml:space="preserve">
+    <value>[!!!! Remove metadata !!!!]</value>
+  </data>
+  <data name="RepackProgressiveJpeg" xml:space="preserve">
+    <value>[!!!!!!!! Save JPEG files as progressive !!!!!!!!]</value>
+  </data>
+  <data name="RepackRun" xml:space="preserve">
+    <value>[!!!!! Re-pack losslessly !!!!!]</value>
+  </data>
+  <data name="RepackUndo" xml:space="preserve">
+    <value>[!!! Undo re-pack !!!]</value>
+  </data>
+  <data name="RepackProgressFormat" xml:space="preserve">
+    <value>[!!!!!!! Re-packing {0} of {1}: {2} !!!!!!!]</value>
+  </data>
+  <data name="RepackCompleteFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!! Re-packed {0} of {1} files and saved {2}. !!!!!!!!!!!]</value>
+  </data>
+  <data name="RepackCanceledFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Stopped after {0} of {1} files: {2} re-packed, {3} saved. The files not reached were left alone. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RepackNoUndoNote" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Keeping a copy before changing a file is off in Settings, so this re-pack can't be undone. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RepackUndoneFormat" xml:space="preserve">
+    <value>[!!!!! Put back {0} files. !!!!!]</value>
+  </data>
+  <data name="RepackUndoPartlyFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Put back {0} files; {1} could not be put back. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RepackResultRepackedFormat" xml:space="preserve">
+    <value>[!!!!!!! {0}: {1} to {2}, saved {3} !!!!!!!]</value>
+  </data>
+  <data name="RepackResultNotSmallerFormat" xml:space="preserve">
+    <value>[!!!!!!!!!! {0}: already as small as it gets, kept !!!!!!!!!!]</value>
+  </data>
+  <data name="RepackResultUnsupportedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0}: not a PNG, JPEG, lossless WebP or GIF file, skipped !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RepackResultPixelsChangedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0}: the re-packed copy decoded differently, so the original was kept !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RepackResultSkippedFormat" xml:space="preserve">
+    <value>[!! {0}: {1} !!]</value>
+  </data>
+  <data name="RepackFileMissing" xml:space="preserve">
+    <value>[!!!!!!! The file is no longer there. !!!!!!!]</value>
+  </data>
+  <data name="RepackFileReadOnly" xml:space="preserve">
+    <value>[!!!!!! The file is read-only. !!!!!!]</value>
+  </data>
+  <data name="RepackFileChanged" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The file changed while it was being re-packed, so it was left alone. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RepackRecoveryTitle" xml:space="preserve">
+    <value>[!!!!! Re-pack losslessly !!!!!]</value>
+  </data>
+  <data name="RepackRecoveryDetailFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} re-packed from {1} to {2} with the same pixels. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RepackToolMissingFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} isn't available, so these files were skipped. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RepackToolTimedOutFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} took longer than two minutes and was stopped. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RepackToolFailedFormat" xml:space="preserve">
+    <value>[!!!!!!! {0} exited with code {1}. !!!!!!!]</value>
+  </data>
+  <data name="RepackWebPNotLossless" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Only lossless still WebP files can be re-packed without a change. !!!!!!!!!!!!]</value>
+  </data>
   <data name="BatchReadyStatus" xml:space="preserve">
     <value>[!!!!!!!!!! Ready. Add files or a folder to begin. !!!!!!!!!!]</value>
   </data>

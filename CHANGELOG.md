@@ -2,6 +2,10 @@
 
 All notable changes to **Images** are documented here.
 
+## Unreleased
+
+- The Batch processor can re-pack PNG, JPEG, lossless WebP and GIF files in place without changing a pixel. Each file is decoded and compared before it is replaced, a file that wouldn't get smaller is left alone, metadata stays unless you choose Remove metadata, JPEG files can be made progressive, the run log lists the bytes saved per file and in total, and one Undo puts every file back.
+
 ## v0.2.33 - 2026-12-25
 
 - A locked restore of the solution no longer fails after a release publish. The slideshow player now lists the same win-x64 runtime its lock file records.
