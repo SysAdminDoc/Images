@@ -1613,9 +1613,19 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private void ClearDerivedData()
     {
         var result = _localDataStores.QuarantinePrivacyResetStores();
+        // V140-314: the photos picked to stand for gallery stacks sit in settings.db, which the reset
+        // keeps, so they are taken out here. Nothing is when the quarantine folder couldn't be made.
+        var covers = result.Succeeded || result.BatchDirectory is not null ? GalleryStackCovers.Wipe(_settings) : null;
         RefreshStorageDetail();
         if (result.BatchDirectory is null)
         {
+            if (covers is not null)
+            {
+                SetStatus(Strings.SettingsLocalDataOnlyStackCoversCleared, SettingsStatusToneKind.Success);
+                StatusUndo.Offer(() => UndoClearStackCovers(covers));
+                return;
+            }
+
             SetStatus(
                 result.Succeeded ? Strings.SettingsLocalDataNothingToClear : Strings.SettingsLocalDataQuarantineUnavailable,
                 result.Succeeded ? SettingsStatusToneKind.Info : SettingsStatusToneKind.Warning);
@@ -1637,12 +1647,14 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
                     result.FailedStoreIds.Count,
                     result.BatchDirectory),
             result.Succeeded ? SettingsStatusToneKind.Success : SettingsStatusToneKind.Warning);
-        if (result.Moved.Count > 0)
-            StatusUndo.Offer(() => UndoClearDerivedData(result));
+        if (result.Moved.Count > 0 || covers is not null)
+            StatusUndo.Offer(() => UndoClearDerivedData(result, covers));
     }
 
-    private void UndoClearDerivedData(LocalDataQuarantineResult cleared)
+    private void UndoClearDerivedData(LocalDataQuarantineResult cleared, string? covers)
     {
+        if (covers is not null)
+            GalleryStackCovers.Restore(_settings, covers);
         var result = _localDataStores.RestoreQuarantined(cleared);
         RefreshStorageDetail();
         SetStatus(
@@ -1650,6 +1662,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
                 ? Strings.SettingsLocalDataRestored
                 : Strings.Format(nameof(Strings.SettingsLocalDataRestorePartialFormat), cleared.BatchDirectory),
             result.Succeeded ? SettingsStatusToneKind.Success : SettingsStatusToneKind.Warning);
+    }
+
+    private void UndoClearStackCovers(string covers)
+    {
+        GalleryStackCovers.Restore(_settings, covers);
+        SetStatus(Strings.SettingsLocalDataRestored, SettingsStatusToneKind.Success);
     }
 
     private static string Plural(int count) => count == 1 ? string.Empty : "s";

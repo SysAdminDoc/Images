@@ -33,6 +33,33 @@ public sealed class GalleryStackServiceTests
         Assert.Contains(stack.Cover.SourcePath, burst);
     }
 
+    // V140-314: the photos picked to stand for stacks are bounded. A new choice goes first, the oldest
+    // falls off, and picking a stack's photo replaces whatever was chosen among its photos before.
+    [Fact]
+    public void ChosenCovers_KeepTheNewestUpToTheBound_OneChoicePerStack()
+    {
+        using var temp = TestDirectory.Create();
+        var settings = new SettingsService(Path.Combine(temp.Path, "settings.db"));
+        var full = Enumerable.Range(0, GalleryStackCovers.MaxChoices).Select(index => $@"C:\photos\IMG_{index:D5}.jpg").ToArray();
+        settings.SetString(Keys.GalleryStackCovers, System.Text.Json.JsonSerializer.Serialize(full));
+
+        GalleryStackCovers.Choose(settings, [@"C:\photos\new-1.jpg", @"C:\photos\IMG_00005.jpg"], @"C:\photos\new-1.jpg");
+
+        var kept = GalleryStackCovers.Read(settings);
+        Assert.Equal(GalleryStackCovers.MaxChoices, kept.Count);
+        Assert.Equal(0, kept[@"C:\PHOTOS\new-1.jpg"]);
+        Assert.False(kept.ContainsKey(@"C:\photos\IMG_00005.jpg"));
+        Assert.True(kept.ContainsKey(full[^1]));
+
+        GalleryStackCovers.Choose(settings, [@"C:\photos\new-2.jpg"], @"C:\photos\new-2.jpg");
+
+        kept = GalleryStackCovers.Read(settings);
+        Assert.Equal(GalleryStackCovers.MaxChoices, kept.Count);
+        Assert.Equal(0, kept[@"C:\photos\new-2.jpg"]);
+        Assert.Equal(1, kept[@"C:\photos\new-1.jpg"]);
+        Assert.False(kept.ContainsKey(full[^1]));
+    }
+
     // A huge folder is never one long run of decodes: photos the catalog knows aren't read, and the
     // rest are read up to the bound.
     [Fact]

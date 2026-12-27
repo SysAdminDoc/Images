@@ -688,6 +688,7 @@ public static class Keys
     public const string GalleryTileSize = "gallery.tile-size";
     public const string GalleryShowMarks = "gallery.show-marks";
     public const string GalleryStackBursts = "gallery.stack-bursts";
+    public const string GalleryStackCovers = "gallery.stack-covers";
     public const string WritebackBackupPolicy = "writeback.backup-policy";
     public const string WritebackConfirmFirst = "writeback.confirm-first";
     public const string WritebackBackupCapMb = "writeback.backup-cap-mb";

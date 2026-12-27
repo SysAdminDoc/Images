@@ -706,6 +706,7 @@ public static class Strings
     public static string SettingsStorageUnavailableStatus => Get(nameof(SettingsStorageUnavailableStatus));
     public static string SettingsStorageOpenFailedFormat => Get(nameof(SettingsStorageOpenFailedFormat));
     public static string SettingsLocalDataNothingToClear => Get(nameof(SettingsLocalDataNothingToClear));
+    public static string SettingsLocalDataOnlyStackCoversCleared => Get(nameof(SettingsLocalDataOnlyStackCoversCleared));
     public static string SettingsLocalDataQuarantineUnavailable => Get(nameof(SettingsLocalDataQuarantineUnavailable));
     public static string SettingsLocalDataQuarantinedFormat => Get(nameof(SettingsLocalDataQuarantinedFormat));
     public static string SettingsLocalDataQuarantinedPartialFormat => Get(nameof(SettingsLocalDataQuarantinedPartialFormat));

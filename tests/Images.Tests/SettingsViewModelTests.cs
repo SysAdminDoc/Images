@@ -259,6 +259,42 @@ public sealed class SettingsViewModelTests
         Assert.False(viewModel.StatusUndo.IsAvailable);
     }
 
+    // V140-314: the photos picked to stand for gallery stacks are kept in settings.db, which the
+    // reset otherwise keeps. The reset takes them out and Undo puts them back.
+    [Fact]
+    public void LocalStorageReset_WipesChosenStackCovers_AndUndoPutsThemBack()
+    {
+        using var temp = TestDirectory.Create();
+        var settings = new SettingsService(Path.Combine(temp.Path, "settings.db"));
+        File.WriteAllText(Path.Combine(temp.Path, "catalog.db"), "catalog");
+        var cover = Path.Combine(temp.Path, "b.jpg");
+        GalleryStackCovers.Choose(settings, [Path.Combine(temp.Path, "a.jpg"), cover], cover);
+        var viewModel = new SettingsViewModel(settings, new LocalDataStoreRegistry(() => temp.Path));
+
+        viewModel.ClearDerivedDataCommand.Execute(null);
+
+        Assert.Empty(GalleryStackCovers.Read(settings));
+        Assert.Equal(SettingsViewModel.SettingsStatusToneKind.Success, viewModel.SettingsStatusTone);
+        Assert.True(viewModel.StatusUndo.IsAvailable);
+
+        viewModel.StatusUndo.UndoCommand.Execute(null);
+
+        Assert.Equal([cover], GalleryStackCovers.Read(settings).Keys);
+
+        // With no other store left to clear, the covers still go, the status says so, and Undo works.
+        File.Delete(Path.Combine(temp.Path, "catalog.db"));
+        viewModel.ClearDerivedDataCommand.Execute(null);
+
+        Assert.Empty(GalleryStackCovers.Read(settings));
+        Assert.Equal(Strings.SettingsLocalDataOnlyStackCoversCleared, viewModel.SettingsStatusText);
+        Assert.True(viewModel.StatusUndo.IsAvailable);
+
+        viewModel.StatusUndo.UndoCommand.Execute(null);
+
+        Assert.Equal([cover], GalleryStackCovers.Read(settings).Keys);
+        Assert.Equal(Strings.SettingsLocalDataRestored, viewModel.SettingsStatusText);
+    }
+
     [Fact]
     public void SettingsTransfer_PreviewsAppliesAndRefreshesPortableState()
     {

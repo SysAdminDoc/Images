@@ -117,6 +117,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Action<Func<string, IReadOnlyList<string>, Task>>? showPhotoMap = null)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        _galleryStacks = new GalleryStackState(_settings);
         _folderExists = folderExists ?? Directory.Exists;
         _rename = new RenameService(_recoveryCenter);
         _commandShortcuts = new CommandShortcutService(_settings);
@@ -4505,7 +4506,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     // -------------------- Gallery stacks (V140-269) --------------------
 
-    private readonly GalleryStackState _galleryStacks = new();
+    private readonly GalleryStackState _galleryStacks;
     private int _galleryStackListVersion = -1;
     private int _galleryStackPendingVersion = -1;
     private CancellationTokenSource? _galleryStackCts;

@@ -2512,6 +2512,9 @@ Details written to:
   <data name="SettingsLocalDataNothingToClear" xml:space="preserve">
     <value>There is no local data to clear.</value>
   </data>
+  <data name="SettingsLocalDataOnlyStackCoversCleared" xml:space="preserve">
+    <value>Removed the photos picked as gallery stack covers. There was no other local data to clear.</value>
+  </data>
   <data name="SettingsLocalDataQuarantineUnavailable" xml:space="preserve">
     <value>Local data was not cleared because the quarantine folder could not be created.</value>
   </data>

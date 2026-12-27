@@ -436,6 +436,57 @@ public sealed class MainViewModelStateTests
             DateTimeOffset.UnixEpoch);
     }
 
+    // V140-314: the photo picked to stand for a stack still does after a restart, even though
+    // another photo joined the stack and gave it a new id. Once the chosen photo leaves the stack,
+    // the stack shows its default cover again.
+    [Fact]
+    public void GalleryStacks_KeepAChosenCoverAfterARestart_UntilThePhotoLeavesTheStack()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var a = WritePng(temp.Path, "a.png");
+            var b = WritePng(temp.Path, "b.png");
+            var c = WritePng(temp.Path, "c.png");
+            var d = WritePng(temp.Path, "d.png");
+            var e = WritePng(temp.Path, "e.png");
+
+            using (var first = OpenWithStack(3, a, b, c))
+            {
+                Assert.Equal([a, d, e], Tiles(first));
+                first.ToggleGalleryStackCommand.Execute(first.GalleryItems[0]);
+                first.UseAsStackCoverCommand.Execute(first.GalleryItems.Single(item => item.Path == b));
+            }
+
+            using (var restarted = OpenWithStack(2, a, b, c, d))
+                Assert.Equal([b, e], Tiles(restarted));
+
+            using (var chosenLeft = OpenWithStack(3, a, c, d))
+                Assert.Equal([a, b, e], Tiles(chosenLeft));
+
+            MainViewModel OpenWithStack(int tiles, params string[] burst)
+            {
+                var viewModel = CreateViewModelWithFastPreview(temp);
+                viewModel.GalleryStackBuilder = (_, _) =>
+                {
+                    var records = burst.Select(StackRecord).ToArray();
+                    var id = string.Join("+", burst.Select(Path.GetFileName));
+                    return [new NearDuplicateStack(id, records[0], records, 0, TimeSpan.Zero, null)];
+                };
+                viewModel.OpenFile(e);
+                viewModel.ToggleGalleryCommand.Execute(null);
+                PumpUntil(() => viewModel.GalleryItems.Count == tiles, timeoutSeconds: 10);
+                return viewModel;
+            }
+
+            static string[] Tiles(MainViewModel viewModel) => viewModel.GalleryItems.Select(item => item.Path).ToArray();
+        });
+
+        static CatalogAssetRecord StackRecord(string path) => new(
+            path, path, 1, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 1, 1, "PNG", "PNG", null, [], null, null,
+            DateTimeOffset.UnixEpoch);
+    }
+
     [Fact]
     public void PseudoLocale_GalleryStatusFilmstripLabelsAndSortToastAreTranslated()
     {

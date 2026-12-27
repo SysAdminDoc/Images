@@ -4,32 +4,67 @@ namespace Images.ViewModels;
 
 /// <summary>
 /// The gallery's near-duplicate stacks (V140-269): which photos belong together, which stacks are
-/// open, and which photo stands for each one. Stacks are known by id, so an open stack or a chosen
-/// cover survives the stacks being worked out again for the same photos.
+/// open, and which photo stands for each one. Stacks are known by id, so an open stack survives the
+/// stacks being worked out again for the same photos. A chosen cover is kept in settings by photo
+/// (V140-314), so it outlasts a folder change, a restart and the stack's id changing.
 /// </summary>
 internal sealed class GalleryStackState
 {
+    private readonly SettingsService? _settings;
     private Dictionary<string, Stack> _byPath = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _expanded = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _covers = new(StringComparer.Ordinal);
     private bool _itemsMarked;
+
+    /// <param name="settings">Keeps chosen covers between folders and sessions; without it they last only in memory.</param>
+    public GalleryStackState(SettingsService? settings = null)
+    {
+        _settings = settings;
+    }
 
     public bool IsEmpty => _byPath.Count == 0;
 
     public void Use(IReadOnlyList<NearDuplicateStack> stacks)
     {
         var byPath = new Dictionary<string, Stack>(StringComparer.OrdinalIgnoreCase);
+        var all = new List<Stack>(stacks.Count);
         foreach (var found in stacks)
         {
             var stack = new Stack(
                 found.StackId,
                 found.Assets.Select(asset => asset.SourcePath).ToHashSet(StringComparer.OrdinalIgnoreCase),
                 found.Cover.SourcePath);
+            all.Add(stack);
             foreach (var path in stack.Members)
                 byPath.TryAdd(path, stack);
         }
 
         _byPath = byPath;
+        if (_settings is not null)
+            UseChosenCovers(all, GalleryStackCovers.Read(_settings));
+    }
+
+    // Each stack takes the most recently chosen of its photos. A stack none of whose photos was
+    // chosen, as when the chosen one left it, shows its default cover.
+    private void UseChosenCovers(IReadOnlyList<Stack> stacks, IReadOnlyDictionary<string, int> chosen)
+    {
+        _covers.Clear();
+        if (chosen.Count == 0)
+            return;
+
+        foreach (var stack in stacks)
+        {
+            string? cover = null;
+            var newest = int.MaxValue;
+            foreach (var path in stack.Members)
+            {
+                if (chosen.TryGetValue(path, out var rank) && rank < newest)
+                    (cover, newest) = (path, rank);
+            }
+
+            if (cover is not null)
+                _covers[stack.Id] = cover;
+        }
     }
 
     public void Clear()
@@ -52,7 +87,18 @@ internal sealed class GalleryStackState
             _expanded.Add(stack.Id);
     }
 
-    public void SetCover(Stack stack, string path) => _covers[stack.Id] = path;
+    /// <summary>Picking the default cover again, as an Undo does, forgets the stack's choice.</summary>
+    public void SetCover(Stack stack, string path)
+    {
+        var chosen = string.Equals(path, stack.DefaultCover, StringComparison.OrdinalIgnoreCase) ? null : path;
+        if (chosen is null)
+            _covers.Remove(stack.Id);
+        else
+            _covers[stack.Id] = chosen;
+
+        if (_settings is not null)
+            GalleryStackCovers.Choose(_settings, stack.Members, chosen);
+    }
 
     /// <summary>
     /// Folds each closed stack into one tile: its cover, or the first of its photos the filter
