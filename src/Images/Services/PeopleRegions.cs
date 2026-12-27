@@ -150,16 +150,17 @@ public static class PeopleRegions
     {
         using var header = MagickSafeReader.Ping(path);
         var regions = new List<PeopleRegion>(FromProfile(header));
-        foreach (var sidecar in SidecarPaths(path).Where(File.Exists))
+        // The lookup every sidecar write uses, so a JPEG never takes the faces in its RAW twin's photo.xmp.
+        var sidecar = SidecarCompanionFiles.SidecarPathFor(path);
+        if (File.Exists(sidecar))
         {
             try
             {
                 regions.AddRange(Read(BoundedXmlReader.Load(sidecar), header.Orientation));
-                break;
             }
             catch (Exception ex) when (ex is XmlException or InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException)
             {
-                break;
+                // A sidecar that can't be read adds no one; the picture's own XMP still counts.
             }
         }
 
@@ -214,15 +215,6 @@ public static class PeopleRegions
             if (TagGraphService.TryNormalizeTag("person:" + region.Name, out var tag, out _))
                 yield return tag;
         }
-    }
-
-    private static IEnumerable<string> SidecarPaths(string path)
-    {
-        yield return path + ".xmp";
-        var directory = Path.GetDirectoryName(path);
-        var basename = Path.GetFileNameWithoutExtension(path);
-        if (!string.IsNullOrWhiteSpace(directory) && !string.IsNullOrWhiteSpace(basename))
-            yield return Path.Combine(directory, basename + ".xmp");
     }
 
     private static string? Field(XElement element, XName name)

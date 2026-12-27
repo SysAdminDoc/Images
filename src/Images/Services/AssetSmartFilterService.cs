@@ -452,10 +452,9 @@ public static class AssetSmartFilterService
     {
         yield return path + ".xmp";
 
-        var directory = System.IO.Path.GetDirectoryName(path);
-        var basename = System.IO.Path.GetFileNameWithoutExtension(path);
-        if (!string.IsNullOrWhiteSpace(directory) && !string.IsNullOrWhiteSpace(basename))
-            yield return System.IO.Path.Combine(directory, basename + ".xmp");
+        // photo.xmp only when it is this picture's: beside a RAW file it holds the RAW's metadata.
+        if (SidecarCompanionFiles.FindStemSidecar(path) is { } stemSidecar)
+            yield return stemSidecar;
     }
 
     private static int? ParseRating(string value)

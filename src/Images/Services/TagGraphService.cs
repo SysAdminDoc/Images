@@ -228,43 +228,42 @@ public sealed class TagGraphService
             return new TagSidecarImportResult(false, "", [], pathError);
         }
 
-        foreach (var sidecarPath in SidecarPaths(normalizedPath))
+        // The lookup every sidecar write uses, so a JPEG never takes its RAW twin's photo.xmp.
+        var sidecarPath = SidecarCompanionFiles.SidecarPathFor(normalizedPath);
+        if (!File.Exists(sidecarPath))
         {
-            if (!File.Exists(sidecarPath))
-                continue;
-
-            try
-            {
-                var document = BoundedXmlReader.Load(sidecarPath, LoadOptions.None);
-                var tags = ExtractTagElements(document)
-                    .SelectMany(SplitTagValues)
-                    .Select(NormalizeTagOrNull)
-                    .Where(tag => tag is not null)
-                    .Select(tag => tag!)
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .OrderBy(tag => tag, StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-
-                return new TagSidecarImportResult(
-                    true,
-                    sidecarPath,
-                    tags,
-                    tags.Count == 0
-                        ? "Sidecar has no keyword tags."
-                        : $"Imported {tags.Count} tag{Plural(tags.Count)} from sidecar.");
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.Xml.XmlException)
-            {
-                Log.LogWarning(ex, "Could not import tag sidecar {Path}", sidecarPath);
-                return new TagSidecarImportResult(false, sidecarPath, [], "Sidecar could not be read.");
-            }
+            return new TagSidecarImportResult(
+                false,
+                sidecarPath,
+                [],
+                "No XMP sidecar was found for this image.");
         }
 
-        return new TagSidecarImportResult(
-            false,
-            SidecarPaths(normalizedPath).First(),
-            [],
-            "No XMP sidecar was found for this image.");
+        try
+        {
+            var document = BoundedXmlReader.Load(sidecarPath, LoadOptions.None);
+            var tags = ExtractTagElements(document)
+                .SelectMany(SplitTagValues)
+                .Select(NormalizeTagOrNull)
+                .Where(tag => tag is not null)
+                .Select(tag => tag!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(tag => tag, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            return new TagSidecarImportResult(
+                true,
+                sidecarPath,
+                tags,
+                tags.Count == 0
+                    ? "Sidecar has no keyword tags."
+                    : $"Imported {tags.Count} tag{Plural(tags.Count)} from sidecar.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.Xml.XmlException)
+        {
+            Log.LogWarning(ex, "Could not import tag sidecar {Path}", sidecarPath);
+            return new TagSidecarImportResult(false, sidecarPath, [], "Sidecar could not be read.");
+        }
     }
 
     public TagSidecarExportResult ExportSidecarTags(
@@ -301,12 +300,12 @@ public sealed class TagGraphService
         {
             return new TagSidecarExportResult(
                 false,
-                SidecarPaths(normalizedPath).First(),
+                normalizedPath + ".xmp",
                 0,
                 "Add at least one valid tag before exporting.");
         }
 
-        var sidecarPath = SidecarPaths(normalizedPath).First();
+        var sidecarPath = normalizedPath + ".xmp";
         try
         {
             var document = File.Exists(sidecarPath)
@@ -788,16 +787,6 @@ public sealed class TagGraphService
             error = "Selected image path is not valid.";
             return false;
         }
-    }
-
-    private static IEnumerable<string> SidecarPaths(string imagePath)
-    {
-        yield return imagePath + ".xmp";
-
-        var directory = Path.GetDirectoryName(imagePath);
-        var basename = Path.GetFileNameWithoutExtension(imagePath);
-        if (!string.IsNullOrWhiteSpace(directory) && !string.IsNullOrWhiteSpace(basename))
-            yield return Path.Combine(directory, basename + ".xmp");
     }
 
     private static IEnumerable<string> SplitTagValues(string value)

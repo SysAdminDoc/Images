@@ -822,21 +822,19 @@ public sealed class CatalogService
 
     internal static CatalogSidecarFileSummary ReadSidecarFileSummary(string imagePath)
     {
-        foreach (var sidecarPath in SidecarPaths(imagePath))
+        // The same lookup every sidecar write uses, so a JPEG beside a RAW file never takes the
+        // RAW's photo.xmp for its own.
+        var sidecarPath = SidecarCompanionFiles.SidecarPathFor(imagePath);
+        try
         {
-            try
-            {
-                _ = File.GetAttributes(sidecarPath);
-                var info = new FileInfo(sidecarPath);
-                return new CatalogSidecarFileSummary(sidecarPath, ToOffset(info.LastWriteTimeUtc));
-            }
-            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-            {
-                continue;
-            }
+            _ = File.GetAttributes(sidecarPath);
+            var info = new FileInfo(sidecarPath);
+            return new CatalogSidecarFileSummary(sidecarPath, ToOffset(info.LastWriteTimeUtc));
         }
-
-        return new CatalogSidecarFileSummary(null, null);
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return new CatalogSidecarFileSummary(null, null);
+        }
     }
 
     private static long? ToUnixOrNull(DateTimeOffset? value)
@@ -2857,52 +2855,38 @@ public sealed class CatalogService
 
     private static SidecarState ReadSidecarState(string imagePath)
     {
-        foreach (var sidecarPath in SidecarPaths(imagePath))
+        var sidecarPath = SidecarCompanionFiles.SidecarPathFor(imagePath);
+        if (!File.Exists(sidecarPath))
+            return new SidecarState(null, null, null, []);
+
+        try
         {
-            if (!File.Exists(sidecarPath))
-                continue;
-
-            try
+            var info = new FileInfo(sidecarPath);
+            var document = BoundedXmlReader.Load(sidecarPath, LoadOptions.None);
+            var fields = XmpFieldEditor.Read(document);
+            return new SidecarState(
+                sidecarPath,
+                ToOffset(info.LastWriteTimeUtc),
+                ReadRating(document),
+                ReadTags(document))
             {
-                var info = new FileInfo(sidecarPath);
-                var document = BoundedXmlReader.Load(sidecarPath, LoadOptions.None);
-                var fields = XmpFieldEditor.Read(document);
-                return new SidecarState(
-                    sidecarPath,
-                    ToOffset(info.LastWriteTimeUtc),
-                    ReadRating(document),
-                    ReadTags(document))
-                {
-                    Location = fields.TryGetValue(MetadataField.Location, out var text) && GpsText.TryParse(text, out var place)
-                        ? (place.Latitude, place.Longitude)
-                        : null,
-                    Taken = fields.TryGetValue(MetadataField.CaptureDate, out var dateText) && CaptureDateText.TryParse(dateText, out var date)
-                        ? date.Offset is { } offset
-                            ? new DateTimeOffset(date.Local, offset)
-                            : new DateTimeOffset(DateTime.SpecifyKind(date.Local, DateTimeKind.Local))
-                        : null
-                };
-            }
-            // InvalidDataException is the bounded reader refusing a sidecar over its size limit. It
-            // isn't an IOException, and letting it out would end the whole scan over one file.
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or System.Xml.XmlException or InvalidOperationException or InvalidDataException)
-            {
-                Log.LogDebug(ex, "Could not read catalog sidecar {Path}", sidecarPath);
-                return new SidecarState(sidecarPath, null, null, []);
-            }
+                Location = fields.TryGetValue(MetadataField.Location, out var text) && GpsText.TryParse(text, out var place)
+                    ? (place.Latitude, place.Longitude)
+                    : null,
+                Taken = fields.TryGetValue(MetadataField.CaptureDate, out var dateText) && CaptureDateText.TryParse(dateText, out var date)
+                    ? date.Offset is { } offset
+                        ? new DateTimeOffset(date.Local, offset)
+                        : new DateTimeOffset(DateTime.SpecifyKind(date.Local, DateTimeKind.Local))
+                    : null
+            };
         }
-
-        return new SidecarState(null, null, null, []);
-    }
-
-    private static IEnumerable<string> SidecarPaths(string imagePath)
-    {
-        yield return imagePath + ".xmp";
-
-        var directory = Path.GetDirectoryName(imagePath);
-        var basename = Path.GetFileNameWithoutExtension(imagePath);
-        if (!string.IsNullOrWhiteSpace(directory) && !string.IsNullOrWhiteSpace(basename))
-            yield return Path.Combine(directory, basename + ".xmp");
+        // InvalidDataException is the bounded reader refusing a sidecar over its size limit. It
+        // isn't an IOException, and letting it out would end the whole scan over one file.
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or System.Xml.XmlException or InvalidOperationException or InvalidDataException)
+        {
+            Log.LogDebug(ex, "Could not read catalog sidecar {Path}", sidecarPath);
+            return new SidecarState(sidecarPath, null, null, []);
+        }
     }
 
     private static int? ReadRating(XDocument document)

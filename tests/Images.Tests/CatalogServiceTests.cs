@@ -84,6 +84,37 @@ public sealed class CatalogServiceTests
         %%EOF
         """;
 
+    // V140-297: photo.xmp beside photo.cr3 and photo.jpg holds the RAW's metadata (the file every
+    // sidecar write skips for the JPEG), so the catalog shows it on the RAW file only.
+    [Fact]
+    public void Rebuild_ShowsARawTwinsSharedSidecar_OnTheRawFileOnly()
+    {
+        using var temp = TestDirectory.Create();
+        // Document bytes are listed without being decoded, so neither file needs real camera data.
+        var raw = temp.WriteFile("photo.cr3", MinimalPdf);
+        var jpeg = temp.WriteFile("photo.jpg", MinimalPdf);
+        var shared = temp.WriteFile("photo.xmp", SidecarOwnerTests.SharedRawSidecar);
+        var service = new CatalogService(Path.Combine(temp.Path, "catalog.db"));
+
+        var result = service.Rebuild([temp.Path]);
+
+        Assert.Equal(0, result.FailedCount);
+        var rawAsset = Assert.Single(result.Assets, asset => asset.SourcePath == Path.GetFullPath(raw));
+        Assert.Equal(3, rawAsset.Rating);
+        Assert.Contains("harbor", rawAsset.Tags);
+        Assert.Contains("person:ada-lovelace", rawAsset.Tags);
+        Assert.Equal(Path.GetFullPath(shared), rawAsset.SidecarPath);
+
+        var jpegAsset = Assert.Single(result.Assets, asset => asset.SourcePath == Path.GetFullPath(jpeg));
+        Assert.Null(jpegAsset.Rating);
+        Assert.DoesNotContain("harbor", jpegAsset.Tags);
+        Assert.DoesNotContain("person:ada-lovelace", jpegAsset.Tags);
+        Assert.Null(jpegAsset.SidecarPath);
+
+        // A rebuild finds both rows unchanged: the change check uses the same lookup.
+        Assert.Equal(2, service.Rebuild([temp.Path]).ReusedCount);
+    }
+
     [Fact]
     public void Rebuild_StoresPerceptualHashAndBackfillsAnUnattemptedV3Row()
     {

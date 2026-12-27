@@ -143,6 +143,64 @@ public sealed class SidecarOwnerTests
         Assert.Equal("Harbor", MetadataWriteService.Read(png)[MetadataField.Description]);
     }
 
+    // V140-297: the readers take the sidecar the writers use, so the JPEG shows none of the RAW's
+    // rating, keywords or faces until it has a sidecar of its own.
+    [Fact]
+    public void Readers_ForTheJpeg_SkipTheRawsSidecar_UntilTheJpegIsAlone()
+    {
+        using var temp = TestDirectory.Create();
+        var jpeg = GpsJpeg(temp.Path);
+        var raw = temp.WriteFile("photo.cr3", "raw");
+        var shared = temp.WriteFile("photo.xmp", SharedRawSidecar);
+        var tagGraph = new TagGraphService(Path.Combine(temp.Path, "tag-graph.json"));
+
+        Assert.Empty(PeopleRegions.ReadFile(jpeg).Regions);
+        Assert.False(tagGraph.ImportSidecarTags(jpeg).Success);
+        var rawImport = tagGraph.ImportSidecarTags(raw);
+        Assert.Equal((true, shared), (rawImport.Success, rawImport.SidecarPath));
+        Assert.Contains("harbor", rawImport.Tags);
+
+        var index = AssetSmartFilterService.BuildIndex([jpeg, raw], readPalette: false, findDuplicates: false);
+        var jpegItem = Assert.Single(index, item => item.FileName == "photo.jpg");
+        Assert.Null(jpegItem.Rating);
+        Assert.Empty(jpegItem.Tags);
+        Assert.Equal(0, jpegItem.FaceCount);
+        var rawItem = Assert.Single(index, item => item.FileName == "photo.cr3");
+        Assert.Equal(3, rawItem.Rating);
+        Assert.Equal(1, rawItem.FaceCount);
+        Assert.Contains("Harbor", rawItem.Tags);
+
+        // On its own, the JPEG owns photo.xmp and every reader takes it.
+        File.Delete(raw);
+        Assert.Equal("Ada Lovelace", Assert.Single(PeopleRegions.ReadFile(jpeg).Regions).Name);
+        Assert.True(tagGraph.ImportSidecarTags(jpeg).Success);
+        Assert.Equal(3, Assert.Single(AssetSmartFilterService.BuildIndex([jpeg], readPalette: false, findDuplicates: false)).Rating);
+    }
+
+    /// <summary>A RAW file's photo.xmp with a rating, a keyword and a named face.</summary>
+    internal const string SharedRawSidecar = """
+        <x:xmpmeta xmlns:x="adobe:ns:meta/">
+          <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+            <rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/"
+                xmlns:mwg-rs="http://www.metadataworkinggroup.com/schemas/regions/" xmlns:stArea="http://ns.adobe.com/xmp/sType/Area#"
+                xmp:Rating="3">
+              <dc:subject><rdf:Bag><rdf:li>Harbor</rdf:li></rdf:Bag></dc:subject>
+              <mwg-rs:Regions rdf:parseType="Resource">
+                <mwg-rs:RegionList>
+                  <rdf:Bag>
+                    <rdf:li rdf:parseType="Resource">
+                      <mwg-rs:Type>Face</mwg-rs:Type>
+                      <mwg-rs:Name>Ada Lovelace</mwg-rs:Name>
+                      <mwg-rs:Area stArea:x="0.5" stArea:y="0.5" stArea:w="0.2" stArea:h="0.2" stArea:unit="normalized"/>
+                    </rdf:li>
+                  </rdf:Bag>
+                </mwg-rs:RegionList>
+              </mwg-rs:Regions>
+            </rdf:Description>
+          </rdf:RDF>
+        </x:xmpmeta>
+        """;
+
     /// <summary>photo.jpg with a location, photo.cr3, and the RAW's photo.xmp with a rating and a location.</summary>
     private static (string Jpeg, string Raw, string Shared) RawPlusJpeg(TestDirectory temp)
     {
