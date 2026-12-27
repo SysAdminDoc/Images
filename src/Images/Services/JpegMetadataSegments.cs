@@ -542,9 +542,10 @@ internal static class JpegMetadataSegments
 
     /// <summary>
     /// A multi-picture file (MPO, Ultra HDR and other gain-map photos) finds its other pictures by
-    /// their distance from its own segment. New segments go in front of it, which doesn't change
-    /// that distance; a segment behind it that changed size moves the pictures, so the distances
-    /// are corrected.
+    /// their distance from its own segment, and records how long the main picture is. New segments
+    /// go in front of it, which doesn't change that distance; a segment behind it that changed size
+    /// moves the pictures, so the distances are corrected. Any segment that changed size changes
+    /// the main picture's length.
     /// </summary>
     private static void KeepMultiPictureOffsets(List<Segment> original, List<Segment> segments)
     {
@@ -554,8 +555,9 @@ internal static class JpegMetadataSegments
             return;
 
         var shift = SizeBehind(segments, after) - SizeBehind(original, before);
-        if (shift != 0)
-            segments[after] = segments[after] with { Payload = MultiPictureIndex.Shift(segments[after].Payload, shift) };
+        var growth = SizeBehind(segments, -1) - SizeBehind(original, -1);
+        if (shift != 0 || growth != 0)
+            segments[after] = segments[after] with { Payload = MultiPictureIndex.Shift(segments[after].Payload, shift, growth) };
     }
 
     private static long SizeBehind(List<Segment> segments, int index)
@@ -738,8 +740,11 @@ internal static class JpegMetadataSegments
         private const ushort EntriesTag = 0xB002;
         private const int EntrySize = 16;
 
-        /// <summary>Moves every other picture by <paramref name="shift"/> bytes. This picture stays at 0.</summary>
-        internal static byte[] Shift(byte[] payload, long shift)
+        /// <summary>
+        /// Moves every other picture by <paramref name="shift"/> bytes and makes this picture, the
+        /// first one listed, <paramref name="growth"/> bytes longer. This picture stays at 0.
+        /// </summary>
+        internal static byte[] Shift(byte[] payload, long shift, long growth)
         {
             var copy = payload.ToArray();
             var tiff = copy.AsSpan(4);
@@ -764,7 +769,14 @@ internal static class JpegMetadataSegments
                 {
                     var offset = Read32(tiff, (int)at, little);
                     if (offset == 0)
+                    {
+                        // A size of 0 means the writer didn't record it, and one the change can't
+                        // fit was wrong already; both are left alone.
+                        var size = Read32(tiff, (int)at - 4, little);
+                        if (at == start + 8 && size != 0 && size + growth is > 0 and <= uint.MaxValue)
+                            Write32(tiff, (int)at - 4, (uint)(size + growth), little);
                         continue;
+                    }
 
                     var moved = offset + shift;
                     if (moved is < 0 or > uint.MaxValue)

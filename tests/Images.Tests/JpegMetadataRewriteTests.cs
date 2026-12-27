@@ -82,6 +82,38 @@ public sealed class JpegMetadataRewriteTests
     }
 
     [Fact]
+    public void Write_KeywordIntoAMultiPictureJpeg_KeepsTheMainPicturesLengthTrue()
+    {
+        using var temp = TestDirectory.Create();
+        using var gainMap = new MagickImage(MagickColors.Gray, 8, 8);
+        var second = gainMap.ToByteArray(MagickFormat.Jpeg);
+        // A new XMP packet goes in front of the index and the IPTC block behind it grows.
+        var photoshop = (Marker: (byte)0xED, Payload: (byte[])[.. "Photoshop 3.0\0"u8, .. Resource(1028, [0x1C, 2, 120, 0, 9, .. "A caption"u8])]);
+        var first = Jpeg((0xE2, MultiPictureIndex(0, 0, (uint)second.Length)), photoshop);
+        const int indexStart = 20 + 4 + 4;
+        first = Jpeg((0xE2, MultiPictureIndex((uint)first.Length, (uint)(first.Length - indexStart), (uint)second.Length)), photoshop);
+        var path = Path.Combine(temp.Path, "photo.jpg");
+        File.WriteAllBytes(path, [.. first, .. second]);
+
+        Assert.True(Writer(temp.Path).Write(path, new Dictionary<MetadataField, string> { [MetadataField.Keywords] = "harbor" }, "Template", "batch").Changed);
+
+        var after = File.ReadAllBytes(path);
+        Assert.Equal("harbor", MetadataWriteService.Read(path)[MetadataField.Keywords]);
+        var tiff = SegmentsWithPositions(after).Single(segment => segment.Marker == 0xE2).At + 4 + 4;
+        var entries = tiff + 50;
+        var firstSize = (int)BinaryPrimitives.ReadUInt32LittleEndian(after.AsSpan(entries + 4));
+        var secondOffset = (int)BinaryPrimitives.ReadUInt32LittleEndian(after.AsSpan(entries + 16 + 8));
+        Assert.True(firstSize > first.Length);
+        Assert.Equal(after.Length - second.Length, firstSize);
+        Assert.Equal([0xFF, 0xD9], after[(firstSize - 2)..firstSize]);
+        // The first picture's offset stays 0, the start of the file.
+        Assert.Equal(0u, BinaryPrimitives.ReadUInt32LittleEndian(after.AsSpan(entries + 8)));
+        Assert.Equal([0xFF, 0xD8], after[..2]);
+        Assert.Equal([0xFF, 0xD8], after[(tiff + secondOffset)..(tiff + secondOffset + 2)]);
+        Assert.Equal(second, after[(tiff + secondOffset)..]);
+    }
+
+    [Fact]
     public void Write_LegacyIptcText_IsKeptAndTheBlockIsDeclaredUtf8()
     {
         using var temp = TestDirectory.Create();

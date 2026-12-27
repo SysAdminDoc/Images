@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Adding keywords or other details to an Ultra HDR or multi-picture JPEG keeps its picture index correct, so other apps still find the main picture and the gain map. (V140-259)
 - Removing metadata from a JPEG no longer re-encodes the picture, so quality is untouched and an Ultra HDR photo keeps its gain map. A photo turned by its orientation tag keeps that tag when everything else is removed. (V140-249)
 - The viewer starts a little faster because it no longer builds the hidden tools panel at launch: about 500 controls that were never shown (about 25 ms on the development PC). (V140-244)
 - Strip location on a JPEG that keeps its coordinates in its own EXIF or XMP data now also removes the photo's pin from the catalog map, and Undo puts the pin back. (V140-245)
