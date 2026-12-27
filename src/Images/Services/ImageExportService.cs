@@ -803,7 +803,7 @@ public static class ImageExportService
         {
             try
             {
-                File.Move(tempPath, targetPath, overwrite: true);
+                AtomicFileReplace.Replace(tempPath, targetPath);
                 return;
             }
             catch (Exception ex) when (

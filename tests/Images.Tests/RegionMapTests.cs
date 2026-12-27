@@ -16,7 +16,7 @@ public sealed class RegionMapTests
     private static readonly XNamespace MpReg = "http://ns.microsoft.com/photo/1.2/t/Region#";
 
     // A 400 x 200 picture with one face at pixels 80-120 by 40-60, saved both ways.
-    private const string Packet = """
+    internal const string Packet = """
         <x:xmpmeta xmlns:x="adobe:ns:meta/">
           <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
             <rdf:Description rdf:about=""

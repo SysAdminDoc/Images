@@ -167,7 +167,7 @@ internal static class XmpRegions
 
             var temporary = sidecar + "." + Guid.NewGuid().ToString("N") + ".tmp";
             document.Save(temporary);
-            File.Move(temporary, sidecar, overwrite: true);
+            AtomicFileReplace.Replace(temporary, sidecar);
         }
         catch (Exception ex) when (ex is XmlException or InvalidDataException or IOException or UnauthorizedAccessException)
         {

@@ -892,7 +892,7 @@ public sealed class NonDestructiveEditService
         try
         {
             document.Save(tempPath);
-            File.Move(tempPath, sidecarPath, overwrite: true);
+            AtomicFileReplace.Replace(tempPath, sidecarPath);
         }
         finally
         {

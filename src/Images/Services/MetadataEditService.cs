@@ -671,7 +671,7 @@ public static class MetadataEditService
         try
         {
             document.Save(temporaryPath);
-            File.Move(temporaryPath, sidecarPath, overwrite: true);
+            AtomicFileReplace.Replace(temporaryPath, sidecarPath);
         }
         finally
         {
