@@ -58,6 +58,48 @@
             </Style.Resources>
         </Style>
 
+        <!-- A gallery tile's stars, color label and reject mark, read from the photo's sidecar. Settings turns them off. -->
+        <Style x:Key="GalleryTileMarks" TargetType="Border">
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Margin" Value="4" />
+            <Setter Property="Padding" Value="5,1" />
+            <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HairlineBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm.CR}" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Visibility" Value="{Binding HasMarks, Converter={StaticResource BoolToVis}}" />
+        </Style>
+
+        <!-- The color label's dot. The outline keeps it visible on any panel, and its name is written beside it. -->
+        <Style x:Key="PhotoLabelDot" TargetType="Ellipse">
+            <Setter Property="Width" Value="12" />
+            <Setter Property="Height" Value="12" />
+            <Setter Property="Margin" Value="4,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Stroke" Value="{DynamicResource TextBrush}" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="Visibility" Value="{Binding HasColorLabel, Converter={StaticResource BoolToVis}}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ColorLabel}" Value="Red">
+                    <Setter Property="Fill" Value="{DynamicResource PhotoLabelRedBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ColorLabel}" Value="Yellow">
+                    <Setter Property="Fill" Value="{DynamicResource PhotoLabelYellowBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ColorLabel}" Value="Green">
+                    <Setter Property="Fill" Value="{DynamicResource PhotoLabelGreenBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ColorLabel}" Value="Blue">
+                    <Setter Property="Fill" Value="{DynamicResource PhotoLabelBlueBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ColorLabel}" Value="Purple">
+                    <Setter Property="Fill" Value="{DynamicResource PhotoLabelPurpleBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <!-- One editable metadata field: its name, a text box or a list, and a hint or a problem under it. -->
         <DataTemplate x:Key="MetadataFieldRowTemplate">
             <StackPanel Margin="0,0,0,8">
@@ -1968,7 +2010,7 @@
                                             Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                             AutomationProperties.Name="{Binding AccessibleName}"
                                             AutomationProperties.HelpText="{Binding StatusText}"
-                                            AutomationProperties.ItemStatus="{Binding StatusText}">
+                                            AutomationProperties.ItemStatus="{Binding GalleryItemStatus}">
                                         <Button.ContextMenu>
                                             <ContextMenu Style="{StaticResource ViewportContextMenu}">
                                                 <MenuItem Header="{loc:Loc SemanticSearchOpen}"
@@ -2031,6 +2073,36 @@
                                                     <TextBlock Style="{StaticResource ThumbnailPlaceholder}" FontSize="23" />
                                                     <Border Style="{StaticResource RawJpegPairTileBadge}">
                                                         <TextBlock Text="{Binding PairBadgeText}" />
+                                                    </Border>
+                                                    <Border x:Name="GalleryTileMarks" Style="{StaticResource GalleryTileMarks}">
+                                                        <DockPanel>
+                                                            <TextBlock DockPanel.Dock="Left"
+                                                                       Text="&#xE711;"
+                                                                       FontFamily="{StaticResource IconFontFamily}"
+                                                                       FontSize="12"
+                                                                       Foreground="{DynamicResource PhotoMarkRejectBrush}"
+                                                                       VerticalAlignment="Center"
+                                                                       Visibility="{Binding IsRejected, Converter={StaticResource BoolToVis}}"
+                                                                       AutomationProperties.Name="{loc:Loc PhotoFlagRejected}" />
+                                                            <TextBlock DockPanel.Dock="Left"
+                                                                       Text="{Binding RatingStars}"
+                                                                       Foreground="{DynamicResource PhotoMarkStarBrush}"
+                                                                       FontSize="13"
+                                                                       VerticalAlignment="Center"
+                                                                       Visibility="{Binding HasRating, Converter={StaticResource BoolToVis}}"
+                                                                       AutomationProperties.Name="{Binding RatingAutomationName}" />
+                                                            <Ellipse DockPanel.Dock="Left"
+                                                                     Style="{StaticResource PhotoLabelDot}"
+                                                                     AutomationProperties.Name="{Binding ColorLabelAutomationName}" />
+                                                            <TextBlock Text="{Binding ColorLabelName}"
+                                                                       Foreground="{DynamicResource TextBrush}"
+                                                                       FontSize="13"
+                                                                       Margin="4,0,0,0"
+                                                                       VerticalAlignment="Center"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       Visibility="{Binding HasColorLabel, Converter={StaticResource BoolToVis}}"
+                                                                       AutomationProperties.Name="{Binding ColorLabelAutomationName}" />
+                                                        </DockPanel>
                                                     </Border>
                                                 </Grid>
                                             </Border>

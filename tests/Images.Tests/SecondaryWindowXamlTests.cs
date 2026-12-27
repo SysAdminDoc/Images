@@ -332,6 +332,45 @@ public sealed class SecondaryWindowXamlTests
             throw new InvalidOperationException("Hint text contrast smoke failed.", exception);
     }
 
+    // V140-268: a gallery tile's stars and reject glyph are text on the panel brush.
+    [Fact]
+    [Trait("Category", "SmokeGate")]
+    public void GalleryTileMarksMeetAaContrastInCustomThemes()
+    {
+        Exception? exception = null;
+
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                foreach (var themeFileName in new[] { "DarkTheme.xaml", "LatteTheme.xaml" })
+                {
+                    AssertThemeContrast(themeFileName, "PhotoMarkStarBrush", "PanelBrush", minimumRatio: 4.5);
+                    AssertThemeContrast(themeFileName, "PhotoMarkRejectBrush", "PanelBrush", minimumRatio: 4.5);
+                }
+
+                var highContrast = LoadThemeDictionary("HighContrastTheme.xaml");
+                Assert.Equal(SystemColors.ControlTextColor, Assert.IsType<SolidColorBrush>(highContrast["PhotoMarkStarBrush"]).Color);
+                Assert.Equal(SystemColors.ControlTextColor, Assert.IsType<SolidColorBrush>(highContrast["PhotoMarkRejectBrush"]).Color);
+            }
+            catch (Exception ex)
+            {
+                exception = ex;
+            }
+            finally
+            {
+                WindowThread.EndDispatcher();
+            }
+        });
+
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        if (exception is not null)
+            throw new InvalidOperationException("Gallery tile mark contrast smoke failed.", exception);
+    }
+
     [Fact]
     [Trait("Category", "SmokeGate")]
     public void SecondaryWindowsOpenAndExposeAutomationContract()

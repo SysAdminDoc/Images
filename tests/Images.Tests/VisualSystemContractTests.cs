@@ -383,6 +383,51 @@ public sealed partial class VisualSystemContractTests
     private static HashSet<string> DefinedKeys(string path)
         => DefinedKey().Matches(File.ReadAllText(path)).Select(match => match.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
 
+    /// <summary>
+    /// V140-268: every mark on a gallery tile has a name a screen reader can say, and its colors
+    /// are theme brushes that all three themes define.
+    /// </summary>
+    [Fact]
+    public void GalleryTileMarksHaveNamesAndTakeTheirColorsFromEveryTheme()
+    {
+        var root = RepositoryRoot();
+        var window = XDocument.Load(Path.Combine(root, "src", "Images", "MainWindow.xaml"));
+        var marks = window.Descendants().Single(element => (string?)element.Attribute(Xaml + "Name") == "GalleryTileMarks");
+        var markElements = marks.Descendants().Where(element => element.Name.LocalName is "TextBlock" or "Ellipse").ToArray();
+
+        Assert.Equal(4, markElements.Length);
+        Assert.All(markElements, element => Assert.False(string.IsNullOrWhiteSpace((string?)element.Attribute("AutomationProperties.Name"))));
+
+        var dot = FindStyle(window, "PhotoLabelDot");
+        var keys = markElements
+            .Select(element => (string?)element.Attribute("Foreground"))
+            .Concat(dot.Descendants(Presentation + "Setter").Select(setter => (string?)setter.Attribute("Value")))
+            .Concat(FindStyle(window, "GalleryTileMarks").Elements(Presentation + "Setter").Select(setter => (string?)setter.Attribute("Value")))
+            .Select(value => DynamicResourceKey().Match(value ?? "") is { Success: true } match ? match.Groups[1].Value : null)
+            .OfType<string>()
+            .Distinct()
+            .ToArray();
+
+        foreach (var label in new[] { "Red", "Yellow", "Green", "Blue", "Purple" })
+            Assert.Contains($"PhotoLabel{label}Brush", keys);
+        Assert.Contains("PhotoMarkStarBrush", keys);
+        Assert.Contains("PhotoMarkRejectBrush", keys);
+        foreach (var theme in new[] { "DarkTheme.xaml", "LatteTheme.xaml", "HighContrastTheme.xaml" })
+        {
+            var defined = XDocument.Load(Path.Combine(root, "src", "Images", "Themes", theme)).Root!.Elements()
+                .Select(element => (string?)element.Attribute(Xaml + "Key"))
+                .ToHashSet(StringComparer.Ordinal);
+            Assert.All(keys.Where(key => key.StartsWith("Photo", StringComparison.Ordinal)), key => Assert.Contains(key, defined));
+        }
+
+        Assert.All(
+            markElements.Where(element => element.Attribute("Foreground") is not null),
+            element => Assert.StartsWith("{DynamicResource ", (string?)element.Attribute("Foreground"), StringComparison.Ordinal));
+    }
+
+    [GeneratedRegex(@"^\{DynamicResource (\w+)\}$")]
+    private static partial Regex DynamicResourceKey();
+
     private static void AssertSetter(XDocument theme, string key, string property, string expected)
         => Assert.Equal(expected, SetterValue(FindStyle(theme, key), property));
 

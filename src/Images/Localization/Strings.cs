@@ -654,6 +654,10 @@ public static class Strings
     public static string SettingsRawJpegPairDescription => Get(nameof(SettingsRawJpegPairDescription));
     public static string SettingsRawJpegPairOnStatus => Get(nameof(SettingsRawJpegPairOnStatus));
     public static string SettingsRawJpegPairOffStatus => Get(nameof(SettingsRawJpegPairOffStatus));
+    public static string SettingsGalleryMarksTitle => Get(nameof(SettingsGalleryMarksTitle));
+    public static string SettingsGalleryMarksDescription => Get(nameof(SettingsGalleryMarksDescription));
+    public static string SettingsGalleryMarksOnStatus => Get(nameof(SettingsGalleryMarksOnStatus));
+    public static string SettingsGalleryMarksOffStatus => Get(nameof(SettingsGalleryMarksOffStatus));
     public static string SettingsReduceMotionOnStatus => Get(nameof(SettingsReduceMotionOnStatus));
     public static string SettingsReduceMotionOffStatus => Get(nameof(SettingsReduceMotionOffStatus));
     public static string SettingsArchiveRtlOnStatus => Get(nameof(SettingsArchiveRtlOnStatus));
@@ -2704,6 +2708,8 @@ public static class Strings
     public static string MainPreviewTileHeifPairNameFormat => Get(nameof(MainPreviewTileHeifPairNameFormat));
     public static string MainPreviewTileHeldFormat => Get(nameof(MainPreviewTileHeldFormat));
     public static string MainPreviewTileFailedStatus => Get(nameof(MainPreviewTileFailedStatus));
+    public static string MainPreviewTileRatingFormat => Get(nameof(MainPreviewTileRatingFormat));
+    public static string MainPreviewTileLabelFormat => Get(nameof(MainPreviewTileLabelFormat));
     public static string MainSecondaryFileTypeNotSupported => Get(nameof(MainSecondaryFileTypeNotSupported));
     public static string MainSecondaryFileGone => Get(nameof(MainSecondaryFileGone));
     public static string MainSecondaryFileGoneDetail => Get(nameof(MainSecondaryFileGoneDetail));

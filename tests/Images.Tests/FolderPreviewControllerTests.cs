@@ -105,6 +105,58 @@ public sealed class FolderPreviewControllerTests
         });
     }
 
+    // V140-268: a gallery tile's stars, color label and reject mark come from the photo's sidecar,
+    // read on a worker, and each has words a screen reader can say. Turning marks off clears them.
+    [Fact]
+    public void EnsureMarks_ReadsStarsLabelAndRejectOnAWorker_AndClearMarksTakesThemOff()
+    {
+        RunOnSta(() =>
+        {
+            var uiThread = Environment.CurrentManagedThreadId;
+            var readThreads = new System.Collections.Concurrent.ConcurrentBag<int>();
+            var thumbnail = CreateThumbnail();
+            using var controller = new FolderPreviewController(
+                Dispatcher.CurrentDispatcher,
+                isDisposed: () => false,
+                loadThumbnail: (_, _) => thumbnail,
+                readMarks: path =>
+                {
+                    readThreads.Add(Environment.CurrentManagedThreadId);
+                    return path.EndsWith("rated.jpg", StringComparison.OrdinalIgnoreCase)
+                        ? new PhotoFlags(3, "Red", PhotoPick.None)
+                        : new PhotoFlags(0, null, PhotoPick.Rejected);
+                });
+
+            controller.Refresh(new[] { @"C:\photos\rated.jpg", @"C:\photos\rejected.jpg" }, currentIndex: 0);
+            var rated = controller.Items[0];
+            var rejected = controller.Items[1];
+            controller.EnsureMarks(rated);
+            controller.EnsureMarks(rejected);
+            for (var i = 0; i < 50 && !(rated.HasMarks && rejected.HasMarks && rated.HasThumbnail); i++)
+                PumpFor(TimeSpan.FromMilliseconds(100));
+
+            Assert.Equal(2, readThreads.Count);
+            Assert.DoesNotContain(uiThread, readThreads);
+            Assert.Equal("\u2605\u2605\u2605", rated.RatingStars);
+            Assert.Equal("Rated 3 of 5", rated.RatingAutomationName);
+            Assert.Equal("Red", rated.ColorLabel);
+            Assert.Equal("Red label", rated.ColorLabelAutomationName);
+            Assert.False(rated.IsRejected);
+            Assert.Equal("Rated 3 of 5, Red label", rated.GalleryItemStatus);
+            Assert.True(rejected.IsRejected);
+            Assert.False(rejected.HasRating);
+            Assert.False(rejected.HasColorLabel);
+            Assert.Equal("Rejected", rejected.GalleryItemStatus);
+
+            controller.ClearMarks();
+
+            Assert.False(rated.HasMarks);
+            Assert.False(rejected.HasMarks);
+            Assert.Equal("", rated.RatingStars);
+            Assert.Equal("", rated.GalleryItemStatus);
+        });
+    }
+
     [Fact]
     public void Refresh_WhenPreviousLoadFinishesLate_IgnoresSupersededThumbnail()
     {

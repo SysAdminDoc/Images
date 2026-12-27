@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Gallery tiles now show a photo's star rating, its color label and a reject mark, with the label's name written beside its color so it reads in every theme. A new Settings switch turns these marks off. (V140-268)
 - Copies left by a privacy reset in an older version of Images are now deleted after 7 days too, and originals kept by duplicate cleanup are never touched. (V140-298)
 - Annotations have a new Redact tool that covers an area with solid black, grown to the picture's compression blocks so nothing shows at the edges. Redacting a lossy WebP shows a warning that hidden detail may still be recoverable, and a redacted picture is saved as PNG by default. (V140-267)
 - Removing a watch folder, a program from Open with, or a tag category set now offers Undo, which puts it back where it was. Clear logs now says how many log files it couldn't delete, such as the one Images is still writing. (V140-285)

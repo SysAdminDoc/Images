@@ -14,6 +14,7 @@ public sealed class FolderPreviewController : IDisposable
     private readonly Func<bool> _isDisposed;
     private readonly Func<string, CancellationToken, ImageSource?> _loadThumbnail;
     private readonly Func<string, BitmapSource, ImageSource?> _storeThumbnail;
+    private readonly Func<string, PhotoFlags> _readMarks;
     private readonly SemaphoreSlim _thumbnailDecodeGate = new(2);
     private CancellationTokenSource _previewCts = new();
     private int _generation;
@@ -24,13 +25,18 @@ public sealed class FolderPreviewController : IDisposable
         Dispatcher uiDispatcher,
         Func<bool> isDisposed,
         Func<string, CancellationToken, ImageSource?>? loadThumbnail = null,
-        Func<string, BitmapSource, ImageSource?>? storeThumbnail = null)
+        Func<string, BitmapSource, ImageSource?>? storeThumbnail = null,
+        Func<string, PhotoFlags>? readMarks = null)
     {
         _uiDispatcher = uiDispatcher;
         _isDisposed = isDisposed;
         _loadThumbnail = loadThumbnail ?? ((path, token) => ThumbnailCache.Instance.GetOrCreateImageSource(path, token));
         _storeThumbnail = storeThumbnail ?? ((path, page) => ThumbnailCache.Instance.StoreRendered(path, page));
+        _readMarks = readMarks ?? MarksReader.Read;
     }
+
+    // Reading never opens the catalog, so one reader serves every folder.
+    private static readonly PhotoFlagService MarksReader = new();
 
     public BulkObservableCollection<FolderPreviewItem> Items { get; } = new();
 
@@ -123,7 +129,53 @@ public sealed class FolderPreviewController : IDisposable
     public void EnsureThumbnail(FolderPreviewItem? item)
     {
         if (_isDisposed() || item is null || !Holds(item)) return;
+        item.HasBeenShown = true;
         QueueThumbnailLoad(item, _generation, _previewCts.Token);
+    }
+
+    /// <summary>
+    /// Reads a tile's stars, color label and reject mark from the photo's sidecar on a worker, once
+    /// per tile (V140-268). A mark set in the viewer meanwhile wins over the read.
+    /// </summary>
+    public void EnsureMarks(FolderPreviewItem? item)
+    {
+        if (_isDisposed() || item is null || !Holds(item) || !item.TryMarkMarksRequested(out var version)) return;
+
+        var token = _previewCts.Token;
+        _ = BackgroundTaskTracker.Queue("folder-preview-marks", () =>
+        {
+            token.ThrowIfCancellationRequested();
+            var marks = _readMarks(item.Path);
+            _ = _uiDispatcher.InvokeAsync(() =>
+            {
+                if (_isDisposed() || token.IsCancellationRequested || !Holds(item)) return;
+                item.ApplyReadMarks(marks, version);
+            });
+        }, token);
+    }
+
+    /// <summary>Asks for the marks of every tile that has been on screen, as when they are turned back on.</summary>
+    public void EnsureMarksForShownTiles()
+    {
+        foreach (var item in Items)
+        {
+            if (item.HasBeenShown)
+                EnsureMarks(item);
+        }
+    }
+
+    /// <summary>Takes the marks off every tile, as when they are turned off.</summary>
+    public void ClearMarks()
+    {
+        foreach (var item in Items)
+            item.ClearMarks();
+    }
+
+    /// <summary>A mark changed in the viewer, so the photo's tile shows it at once.</summary>
+    public void UseMarks(string path, PhotoFlags marks)
+    {
+        if (!_isDisposed() && FindItem(path) is { } item)
+            item.SetMarks(marks);
     }
 
     /// <summary>
@@ -409,6 +461,9 @@ public sealed class FolderPreviewItem : ObservableObject
     private readonly int _position;
     private readonly int _count;
     private bool _isCurrent;
+    private PhotoFlags _marks = PhotoFlags.Empty;
+    private bool _marksRequested;
+    private int _marksVersion;
 
     public FolderPreviewItem(string path, string fileName, int position, int count, bool isCurrent, bool isRawJpegPair = false, bool isHeifPair = false)
     {
@@ -472,7 +527,7 @@ public sealed class FolderPreviewItem : ObservableObject
         private set
         {
             if (Set(ref _thumbnailFailed, value))
-                Raise(nameof(StatusText));
+                RaiseStatusText();
         }
     }
 
@@ -484,7 +539,7 @@ public sealed class FolderPreviewItem : ObservableObject
         {
             if (!Set(ref _heldType, value)) return;
             Raise(nameof(IsHeld));
-            Raise(nameof(StatusText));
+            RaiseStatusText();
         }
     }
 
@@ -497,7 +552,7 @@ public sealed class FolderPreviewItem : ObservableObject
         private set
         {
             if (Set(ref _isOnlineOnly, value))
-                Raise(nameof(StatusText));
+                RaiseStatusText();
         }
     }
 
@@ -507,6 +562,89 @@ public sealed class FolderPreviewItem : ObservableObject
             : IsOnlineOnly ? Strings.MainPreviewTileOnlineOnlyStatus
             : IsHeld ? string.Format(CultureInfo.CurrentCulture, Strings.MainPreviewTileHeldFormat, HeldType)
             : "";
+
+    private void RaiseStatusText()
+    {
+        Raise(nameof(StatusText));
+        Raise(nameof(GalleryItemStatus));
+    }
+
+    /// <summary>The tile has been on screen in a strip or the gallery.</summary>
+    internal bool HasBeenShown { get; set; }
+
+    /// <summary>
+    /// The photo's culling marks as the gallery shows them (V140-268). Empty until they are read,
+    /// and again once marks are turned off.
+    /// </summary>
+    public PhotoFlags Marks
+    {
+        get => _marks;
+        private set
+        {
+            if (!Set(ref _marks, value)) return;
+            Raise(nameof(HasRating));
+            Raise(nameof(RatingStars));
+            Raise(nameof(RatingAutomationName));
+            Raise(nameof(IsRejected));
+            Raise(nameof(ColorLabel));
+            Raise(nameof(HasColorLabel));
+            Raise(nameof(ColorLabelName));
+            Raise(nameof(ColorLabelAutomationName));
+            Raise(nameof(HasMarks));
+            Raise(nameof(GalleryItemStatus));
+        }
+    }
+
+    public bool HasRating => _marks.Pick != PhotoPick.Rejected && _marks.Rating > 0;
+    public string RatingStars => HasRating ? PhotoFlagText.Stars(_marks.Rating) : "";
+    public string RatingAutomationName => HasRating ? Strings.Format(nameof(Strings.MainPreviewTileRatingFormat), _marks.Rating) : "";
+    public bool IsRejected => _marks.Pick == PhotoPick.Rejected;
+
+    /// <summary>The sidecar's label: Red, Yellow, Green, Blue or Purple. The tile picks its theme color by it.</summary>
+    public string? ColorLabel => _marks.Label;
+    public bool HasColorLabel => _marks.Label is not null;
+    public string ColorLabelName => _marks.Label is { } label ? PhotoFlagText.LabelName(label) : "";
+    public string ColorLabelAutomationName => HasColorLabel ? Strings.Format(nameof(Strings.MainPreviewTileLabelFormat), ColorLabelName) : "";
+    public bool HasMarks => HasRating || IsRejected || HasColorLabel;
+
+    /// <summary>What a screen reader adds after a gallery tile's name: its picture's state, then its marks.</summary>
+    public string GalleryItemStatus
+        => string.Join(", ", new[]
+        {
+            StatusText,
+            RatingAutomationName,
+            ColorLabelAutomationName,
+            IsRejected ? Strings.PhotoFlagRejected : ""
+        }.Where(part => part.Length > 0));
+
+    internal bool TryMarkMarksRequested(out int version)
+    {
+        version = _marksVersion;
+        if (_marksRequested) return false;
+        _marksRequested = true;
+        return true;
+    }
+
+    /// <summary>A read finished. It's dropped when the viewer set a mark or marks went off meanwhile.</summary>
+    internal void ApplyReadMarks(PhotoFlags marks, int version)
+    {
+        if (version == _marksVersion && _marksRequested)
+            Marks = marks;
+    }
+
+    internal void SetMarks(PhotoFlags marks)
+    {
+        _marksVersion++;
+        _marksRequested = true;
+        Marks = marks;
+    }
+
+    internal void ClearMarks()
+    {
+        _marksVersion++;
+        _marksRequested = false;
+        Marks = PhotoFlags.Empty;
+    }
 
     public bool TryMarkThumbnailRequested()
     {

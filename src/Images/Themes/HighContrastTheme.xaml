@@ -43,6 +43,16 @@
     <SolidColorBrush x:Key="GreenBrush" Color="{StaticResource GreenColor}" />
     <SolidColorBrush x:Key="YellowBrush" Color="{StaticResource YellowColor}" />
 
+    <!-- Gallery tile marks keep the system text color; the stars, the reject glyph and the label's
+         written name carry the meaning. -->
+    <SolidColorBrush x:Key="PhotoMarkStarBrush" Color="{StaticResource TextColor}" />
+    <SolidColorBrush x:Key="PhotoMarkRejectBrush" Color="{StaticResource TextColor}" />
+    <SolidColorBrush x:Key="PhotoLabelRedBrush" Color="{StaticResource TextColor}" />
+    <SolidColorBrush x:Key="PhotoLabelYellowBrush" Color="{StaticResource TextColor}" />
+    <SolidColorBrush x:Key="PhotoLabelGreenBrush" Color="{StaticResource TextColor}" />
+    <SolidColorBrush x:Key="PhotoLabelBlueBrush" Color="{StaticResource TextColor}" />
+    <SolidColorBrush x:Key="PhotoLabelPurpleBrush" Color="{StaticResource TextColor}" />
+
     <SolidColorBrush x:Key="ViewportBrush" Color="{StaticResource BaseColor}" />
     <SolidColorBrush x:Key="ViewerSurfaceBrush" Color="{StaticResource BaseColor}" />
     <SolidColorBrush x:Key="PanelBrush" Color="{StaticResource MantleColor}" />

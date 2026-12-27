@@ -58,6 +58,16 @@
     <SolidColorBrush x:Key="GreenBrush" Color="{StaticResource GreenColor}" />
     <SolidColorBrush x:Key="YellowBrush" Color="{StaticResource YellowColor}" />
 
+    <!-- Culling marks on gallery tiles: stars, the reject mark and the five XMP color labels.
+         The label name is written beside its dot, so the color is never the only cue. -->
+    <SolidColorBrush x:Key="PhotoMarkStarBrush" Color="{StaticResource YellowColor}" />
+    <SolidColorBrush x:Key="PhotoMarkRejectBrush" Color="{StaticResource RedColor}" />
+    <SolidColorBrush x:Key="PhotoLabelRedBrush" Color="{StaticResource RedColor}" />
+    <SolidColorBrush x:Key="PhotoLabelYellowBrush" Color="{StaticResource YellowColor}" />
+    <SolidColorBrush x:Key="PhotoLabelGreenBrush" Color="{StaticResource GreenColor}" />
+    <SolidColorBrush x:Key="PhotoLabelBlueBrush" Color="#FF89B4FA" />
+    <SolidColorBrush x:Key="PhotoLabelPurpleBrush" Color="{StaticResource MauveColor}" />
+
     <!-- ============ Semantic surfaces + chrome ============ -->
     <!-- Viewport is deep near-black for image contrast; panels use Mantle; overlays use translucent Crust -->
     <SolidColorBrush x:Key="ViewportBrush" Color="#FF090B0F" />

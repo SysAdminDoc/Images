@@ -48,6 +48,15 @@
     <SolidColorBrush x:Key="GreenBrush" Color="{StaticResource GreenColor}" />
     <SolidColorBrush x:Key="YellowBrush" Color="{StaticResource YellowColor}" />
 
+    <!-- Gallery tile marks. Latte's yellow is too light for stars on a light panel, so they take the amber accent. -->
+    <SolidColorBrush x:Key="PhotoMarkStarBrush" Color="{StaticResource BlueColor}" />
+    <SolidColorBrush x:Key="PhotoMarkRejectBrush" Color="{StaticResource RedColor}" />
+    <SolidColorBrush x:Key="PhotoLabelRedBrush" Color="{StaticResource RedColor}" />
+    <SolidColorBrush x:Key="PhotoLabelYellowBrush" Color="{StaticResource YellowColor}" />
+    <SolidColorBrush x:Key="PhotoLabelGreenBrush" Color="{StaticResource GreenColor}" />
+    <SolidColorBrush x:Key="PhotoLabelBlueBrush" Color="#FF1E66F5" />
+    <SolidColorBrush x:Key="PhotoLabelPurpleBrush" Color="{StaticResource MauveColor}" />
+
     <!-- ============ Semantic surfaces + chrome ============ -->
     <SolidColorBrush x:Key="ViewportBrush" Color="#FFF8F9FB" />
     <SolidColorBrush x:Key="ViewerSurfaceBrush" Color="#FFF8F9FB" />

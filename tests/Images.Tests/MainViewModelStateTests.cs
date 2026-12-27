@@ -338,6 +338,40 @@ public sealed class MainViewModelStateTests
         });
     }
 
+    // V140-268: a gallery tile shows the marks in its photo's sidecar once it is on screen, a mark
+    // set in the viewer reaches the tile at once, and turning marks off takes them all away.
+    [Fact]
+    public void GalleryMarks_ShowSidecarMarksAndViewerChanges_AndTheSettingTakesThemOff()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var first = WritePng(temp.Path, "a.png");
+            var second = WritePng(temp.Path, "b.png");
+            PhotoFlagSidecar.Update(second, flags => flags with { Rating = 4, Label = "Green" });
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+            viewModel.PhotoFlagWriter = new PhotoFlagService(() => null);
+
+            viewModel.OpenFile(first);
+            viewModel.ToggleGalleryCommand.Execute(null);
+            var marked = viewModel.GalleryItems.Single(item => item.Path == second);
+            viewModel.EnsurePreviewThumbnailCommand.Execute(marked);
+            PumpUntil(() => marked.HasMarks, timeoutSeconds: 10);
+
+            Assert.True(viewModel.ShowGalleryMarks);
+            Assert.Equal(4, marked.Marks.Rating);
+            Assert.Equal("Green", marked.ColorLabel);
+
+            viewModel.SetRatingCommand.Execute(2);
+
+            Assert.Equal("\u2605\u2605", viewModel.GalleryItems.Single(item => item.Path == first).RatingStars);
+
+            viewModel.ShowGalleryMarks = false;
+
+            Assert.All(viewModel.GalleryItems, item => Assert.False(item.HasMarks));
+        });
+    }
+
     [Fact]
     public void PseudoLocale_GalleryStatusFilmstripLabelsAndSortToastAreTranslated()
     {

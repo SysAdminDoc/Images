@@ -2103,6 +2103,18 @@ Details written to:
   <data name="SettingsRawJpegPairOffStatus" xml:space="preserve">
     <value>RAW and JPEG files show separately.</value>
   </data>
+  <data name="SettingsGalleryMarksTitle" xml:space="preserve">
+    <value>Show marks on gallery tiles</value>
+  </data>
+  <data name="SettingsGalleryMarksDescription" xml:space="preserve">
+    <value>Gallery tiles show the stars, color label and reject mark saved in each photo's sidecar.</value>
+  </data>
+  <data name="SettingsGalleryMarksOnStatus" xml:space="preserve">
+    <value>Gallery tiles show marks.</value>
+  </data>
+  <data name="SettingsGalleryMarksOffStatus" xml:space="preserve">
+    <value>Gallery tiles hide marks.</value>
+  </data>
   <data name="SettingsStopAtEndsTitle" xml:space="preserve">
     <value>Stop at first and last image</value>
   </data>
@@ -8136,6 +8148,12 @@ Details written to:
   </data>
   <data name="MainPreviewTileFailedStatus" xml:space="preserve">
     <value>No preview, this file could not be read</value>
+  </data>
+  <data name="MainPreviewTileRatingFormat" xml:space="preserve">
+    <value>Rated {0} of 5</value>
+  </data>
+  <data name="MainPreviewTileLabelFormat" xml:space="preserve">
+    <value>{0} label</value>
   </data>
   <data name="MainSecondaryFileTypeNotSupported" xml:space="preserve">
     <value>File type not supported</value>

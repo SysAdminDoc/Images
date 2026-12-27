@@ -686,6 +686,7 @@ public static class Keys
     public const string SiblingFolderAutoSwitch = "viewer.sibling-folder-auto-switch";
     public const string PairRawAndJpeg = "viewer.pair-raw-jpeg";
     public const string GalleryTileSize = "gallery.tile-size";
+    public const string GalleryShowMarks = "gallery.show-marks";
     public const string WritebackBackupPolicy = "writeback.backup-policy";
     public const string WritebackConfirmFirst = "writeback.confirm-first";
     public const string WritebackBackupCapMb = "writeback.backup-cap-mb";

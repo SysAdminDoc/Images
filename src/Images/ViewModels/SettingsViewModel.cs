@@ -724,6 +724,19 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool GalleryShowMarks
+    {
+        get => _settings.GetBool(Keys.GalleryShowMarks, true);
+        set
+        {
+            _settings.SetBool(Keys.GalleryShowMarks, value);
+            Raise(nameof(GalleryShowMarks));
+            SetStatus(
+                value ? Strings.SettingsGalleryMarksOnStatus : Strings.SettingsGalleryMarksOffStatus,
+                SettingsStatusToneKind.Success);
+        }
+    }
+
     public bool StopAtEnds
     {
         get => _settings.GetBool(Keys.StopAtEnds, false);
@@ -1341,6 +1354,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Raise(nameof(SelectedWritebackBackupCap));
         Raise(nameof(SiblingFolderAutoSwitch));
         Raise(nameof(PairRawAndJpeg));
+        Raise(nameof(GalleryShowMarks));
         Raise(nameof(StopAtEnds));
         Raise(nameof(SelectedSemanticSearchLimit));
         MotionPolicy.NotifyChanged();

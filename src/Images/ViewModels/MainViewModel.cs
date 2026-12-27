@@ -4069,6 +4069,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             {
                 RefreshGalleryItems();
                 SelectedGalleryItem = CurrentFolderPreviewItem ?? GalleryItems.FirstOrDefault() ?? FolderPreviewItems.FirstOrDefault();
+                if (ShowGalleryMarks)
+                    _folderPreview.EnsureMarksForShownTiles();
             }
 
             Raise(nameof(CanToggleGallery));
@@ -4184,6 +4186,29 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void EnsurePreviewThumbnail(FolderPreviewItem? item)
     {
         _folderPreview.EnsureThumbnail(item);
+        if (ShowGalleryMarks && IsGalleryOpen)
+            _folderPreview.EnsureMarks(item);
+    }
+
+    private bool? _showGalleryMarks;
+
+    /// <summary>
+    /// Gallery tiles show stars, a color label and a reject mark (V140-268). Turning it off takes
+    /// the marks off every tile; turning it on reads them again for the tiles already shown.
+    /// </summary>
+    public bool ShowGalleryMarks
+    {
+        get => _showGalleryMarks ??= _settings.GetBool(Keys.GalleryShowMarks, true);
+        internal set
+        {
+            if (_showGalleryMarks == value) return;
+            _showGalleryMarks = value;
+            Raise(nameof(ShowGalleryMarks));
+            if (!value)
+                _folderPreview.ClearMarks();
+            else if (IsGalleryOpen)
+                _folderPreview.EnsureMarksForShownTiles();
+        }
     }
 
     private void OpenPreviewItem(FolderPreviewItem? item)
@@ -9416,7 +9441,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         try
         {
-            Toast(describe(change(PhotoFlagWriter, path)));
+            var marks = change(PhotoFlagWriter, path);
+            if (ShowGalleryMarks)
+                _folderPreview.UseMarks(path, marks);
+            Toast(describe(marks));
         }
         catch (Exception ex) when (PhotoFlagService.IsSidecarFailure(ex))
         {
@@ -9870,6 +9898,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _nav.StopAtEnds = _settings.GetBool(Keys.StopAtEnds, false);
         WheelNavigation = _settings.GetBool(Keys.WheelNavigation, false);
         DontEnlargeSmallPictures = _settings.GetBool(Keys.DontEnlargeSmallPictures, false);
+        ShowGalleryMarks = _settings.GetBool(Keys.GalleryShowMarks, true);
 
         BioFormatsBridge.Configure(_settings.GetString(Keys.BioFormatsTools), _settings.GetString(Keys.BioFormatsJava));
         OiioToolRuntime.Enabled = _settings.GetBool(Keys.OiioSidecar, false);

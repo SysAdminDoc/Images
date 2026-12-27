@@ -49,6 +49,7 @@ public sealed class SettingsTransferService
                 [Keys.SiblingFolderAutoSwitch] = IsBool,
                 [Keys.PairRawAndJpeg] = IsBool,
                 [Keys.GalleryTileSize] = IsGalleryTileSize,
+                [Keys.GalleryShowMarks] = IsBool,
                 [Keys.WritebackBackupPolicy] = value => IsOneOf(value, "none", "same-folder", "app-local"),
                 [Keys.WritebackConfirmFirst] = IsBool,
                 [Keys.KeepModifiedDate] = IsBool,
