@@ -884,6 +884,33 @@ public sealed class CatalogServiceTests
         Assert.Empty(service.Search("zurich").Assets);
     }
 
+    // V140-320: letters of their own (ø, ł, ß) have no accent to strip, so they match the way they
+    // are typed without them.
+    [Fact]
+    public void Search_MatchesPlaceNamesWithLettersThatHaveNoAccentToStrip()
+    {
+        using var temp = TestDirectory.Create();
+        var photos = Directory.CreateDirectory(Path.Combine(temp.Path, "photos")).FullName;
+        var located = WriteImageWithExif(photos, "img_0001.jpg");
+        var service = new CatalogService(Path.Combine(temp.Path, "catalog.db")) { PlaceNames = WritePlaceTable(temp.Path) };
+        service.Rebuild([photos]);
+
+        foreach (var (latitude, longitude, queries) in new[]
+                 {
+                     (69.6489, 18.95508, new[] { "tromso", "TROMSO norway", "Tromsø" }),
+                     (51.75, 19.46667, new[] { "lodz", "LODZ", "Łódź" }),
+                     (50.48, 7.53, new[] { "strasse", "STRASSENHAUS", "Straßenhaus" }),
+                 })
+        {
+            Assert.True(service.RefreshLocation(located, latitude, longitude));
+            service.Rebuild([photos]);
+            foreach (var query in queries)
+                Assert.Equal(located, Assert.Single(service.Search(query).Assets).SourcePath);
+        }
+
+        Assert.Empty(service.Search("tromso").Assets);
+    }
+
     // V140-284: a catalog from version 9 gets the place table, and the next scan fills it for the
     // photos already catalogued without reading them again.
     [Fact]
@@ -923,6 +950,9 @@ public sealed class CatalogServiceTests
             writer.Write("Lyon\tAuvergne-Rhône-Alpes\tFrance\t45.74846\t4.84671\n");
             writer.Write("Zürich\tZürich\tSwitzerland\t47.36667\t8.55\n");
             writer.Write("São Paulo\tSão Paulo\tBrazil\t-23.5475\t-46.63611\n");
+            writer.Write("Tromsø\tTroms\tNorway\t69.6489\t18.95508\n");
+            writer.Write("Łódź\tŁódź Voivodeship\tPoland\t51.75\t19.46667\n");
+            writer.Write("Straßenhaus\tRhineland-Palatinate\tGermany\t50.48\t7.53\n");
         }
 
         return new ReverseGeocodeService(index);

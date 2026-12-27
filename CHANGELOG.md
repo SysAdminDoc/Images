@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Place search now finds names that contain letters such as ø, ł or ß when you type plain letters, so "tromso" finds Tromsø and "lodz" finds Łódź. (V140-320)
 - Clearing local data in Settings now shows the gallery's default stack covers straight away, and Undo brings back the covers you picked. The confirmation message now says that the chosen covers were cleared too. (V140-317)
 - Face review, tag relationships, the edit stack, batch processing, duplicate cleanup, macros and the retouch, red-eye and local exposure brushes now show their messages in the chosen language. Merge results in face review now say "region" and "regions" instead of "region(s)". (V140-292)
 - Messages that count things now use real singular and plural wording instead of adding an English "s", so translations can read naturally. A few labels in Settings, the Model Manager and the main window gesture guide can now be translated. (V140-281)

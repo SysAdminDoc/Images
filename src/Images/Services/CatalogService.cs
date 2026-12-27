@@ -2437,18 +2437,39 @@ public sealed class CatalogService
         catch (ArgumentException)
         {
             // Text that isn't valid Unicode (a lone surrogate) can't be decomposed.
-            return text.ToLowerInvariant();
+            decomposed = text;
         }
 
         var folded = new StringBuilder(decomposed.Length);
-        foreach (var character in decomposed)
+        foreach (var character in decomposed.ToLowerInvariant())
         {
-            if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)
+            if (CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark)
+                continue;
+
+            if (SpellWithoutLetter(character) is { } spelling)
+                folded.Append(spelling);
+            else
                 folded.Append(character);
         }
 
-        return folded.ToString().ToLowerInvariant();
+        return folded.ToString();
     }
+
+    // V140-320: letters of their own, rather than a base letter with a mark, don't decompose, so
+    // they are spelled the way they are typed without them: "tromso" finds Tromsø, "lodz" Łódź and
+    // "strasse" a Straße. Upper-case forms are lowered first.
+    private static string? SpellWithoutLetter(char letter) => letter switch
+    {
+        '\u00F8' => "o", // ø
+        '\u00E6' => "ae", // æ
+        '\u0153' => "oe", // œ
+        '\u00DF' => "ss", // ß
+        '\u0142' => "l", // ł
+        '\u0111' or '\u00F0' => "d", // đ, ð
+        '\u00FE' => "th", // þ
+        '\u0131' => "i", // dotless ı
+        _ => null,
+    };
 
     private const double EarthRadiusKm = 6371.0088d;
 
