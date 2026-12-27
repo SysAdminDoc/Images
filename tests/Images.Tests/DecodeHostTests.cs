@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using ImageMagick;
 using Images.Services;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Images.Tests;
 
@@ -68,6 +69,47 @@ public sealed class DecodeHostTests
         Assert.Equal(LowIntegrity, IntegrityLevelOf(child));
         pool.Dispose();
         Assert.True(child.WaitForExit(5000), "The child outlived its pool.");
+    }
+
+    // V140-273: the child runs in the offline AppContainer with no capabilities, so no network, and
+    // opens none of the user's files but the one the viewer hands it, while pictures still decode.
+    [Fact]
+    public void Child_RunsInTheOfflineAppContainer_AndCannotOpenAFileItWasNotHanded()
+    {
+        using var temp = TestDirectory.Create();
+        var picture = WritePicture(temp.Path, "photo.png", 64, 48);
+        var secret = WritePicture(temp.Path, "secret.png", 16, 16);
+        using var pool = new DecodeHostPool(HostPath(), maxHosts: 1);
+        var pid = 0;
+        pool.RequestSent += id => pid = id;
+
+        var decoded = pool.Decode(picture, 64);
+
+        Assert.Equal((64, 48), (decoded.Width, decoded.Height));
+        using (var child = Process.GetProcessById(pid))
+        {
+            Assert.Equal(1, TokenValue(child, TokenIsAppContainer));
+            // The first field of the capability list is its length.
+            Assert.Equal(0, TokenValue(child, TokenCapabilities));
+        }
+
+        // A slide request names its file and hands nothing; as a background read the child reads the
+        // file's first bytes by that name before anything else.
+        var unhanded = DecodeHostRequest.ForSlideInfo(secret) with { Background = true };
+        using (var contained = DecodeHostProcess.Start(HostPath(), [], DecodeHostPool.DefaultMemoryLimitBytes, DecodeHostPool.WorkDirectory(sandboxed: true), TimeSpan.FromSeconds(60), sandboxed: true, NullLogger.Instance))
+            Assert.Throws<UnauthorizedAccessException>(() => contained.Send(unhanded, TimeSpan.FromSeconds(60), null));
+
+        // Outside the container the same read goes through, so the container is what refused it. That
+        // child runs at low integrity from the same folder and with the same work folder as the
+        // Explorer thumbnail decoder and the slide decoder, and still loads ImageMagick and writes its
+        // temporary files after container children have started: Windows refuses a low-integrity
+        // program outside a container any file or folder whose access list names one container.
+        using (var outside = DecodeHostProcess.Start(HostPath(), [], DecodeHostPool.DefaultMemoryLimitBytes, DecodeHostPool.WorkDirectory(sandboxed: false), TimeSpan.FromSeconds(60), sandboxed: false, NullLogger.Instance))
+        {
+            Assert.IsNotType<UnauthorizedAccessException>(Record.Exception(() => outside.Send(unhanded, TimeSpan.FromSeconds(60), null)));
+            var thumbnail = outside.Send(new DecodeHostRequest(picture, 32, 0) { Background = true }, TimeSpan.FromSeconds(60), null);
+            Assert.Equal((32, 24), (thumbnail.Pixels!.Width, thumbnail.Pixels.Height));
+        }
     }
 
     [Fact]
@@ -646,6 +688,37 @@ public sealed class DecodeHostTests
                 var sid = Marshal.ReadIntPtr(buffer);
                 var count = Marshal.ReadByte(GetSidSubAuthorityCount(sid));
                 return Marshal.ReadInt32(GetSidSubAuthority(sid, (uint)(count - 1)));
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+        finally
+        {
+            CloseHandle(token);
+        }
+    }
+
+    private const int TokenIsAppContainer = 29;
+    private const int TokenCapabilities = 30;
+
+    /// <summary>The first four bytes of one of the process token's information classes.</summary>
+    private static int TokenValue(Process process, int informationClass)
+    {
+        const uint TokenQuery = 0x0008;
+
+        if (!OpenProcessToken(process.Handle, TokenQuery, out var token))
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+        try
+        {
+            GetTokenInformation(token, informationClass, IntPtr.Zero, 0, out var length);
+            var buffer = Marshal.AllocHGlobal((int)Math.Max(length, 4));
+            try
+            {
+                if (!GetTokenInformation(token, informationClass, buffer, Math.Max(length, 4), out _))
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+                return Marshal.ReadInt32(buffer);
             }
             finally
             {

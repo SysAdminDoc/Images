@@ -1,9 +1,11 @@
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
 using System.Text;
 using ImageMagick;
 using Microsoft.Extensions.Logging;
+using Microsoft.Win32.SafeHandles;
 
 namespace Images.Services;
 
@@ -43,7 +45,10 @@ public sealed class DecodeHostRefusedException(string message, Exception inner) 
 /// <summary>
 /// Decodes pictures in Images.DecodeHost.exe instead of in the viewer. Each child runs in its own job
 /// object, which caps its memory, stops it from starting programs and ends it when the viewer
-/// closes; it lowers itself to low integrity before reading anything. A decode that takes longer
+/// closes; it lowers itself to low integrity before reading anything. V140-273: it also runs in the
+/// offline AppContainer (<see cref="OfflineSandbox"/>), with no network and none of the user's files
+/// but the one the viewer opens and hands it for each request; only slides, which OpenSlide opens by
+/// name, are read by a child outside it. A decode that takes longer
 /// than the deadline is stopped by ending the child. A child serves request after request and is
 /// replaced after a crash, a kill or a while without work.
 /// </summary>
@@ -84,6 +89,7 @@ public sealed class DecodeHostPool : IDisposable
     // Watch folders read one whole picture at a time, as long as opening it may take.
     private static readonly Lazy<DecodeHostPool?> SourcePool = new(() => DefaultHostPath.Value is { } path ? new DecodeHostPool(path, maxHosts: 1, deadline: ViewDeadline) : null);
     private static int _workDirectorySwept;
+    private static int _offlineWorkDirectorySwept;
 
     private readonly string _hostPath;
     private readonly long _memoryLimitBytes;
@@ -158,7 +164,7 @@ public sealed class DecodeHostPool : IDisposable
             return;
         try
         {
-            Return(DecodeHostProcess.Start(_hostPath, HostArguments, _memoryLimitBytes, WorkDirectory(), HelloDeadline, _log));
+            Return(StartHost(sandboxed: true));
         }
         finally
         {
@@ -323,7 +329,7 @@ public sealed class DecodeHostPool : IDisposable
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            host = TakeIdle() ?? DecodeHostProcess.Start(_hostPath, HostArguments, _memoryLimitBytes, WorkDirectory(), HelloDeadline, _log);
+            host = TakeIdle(sandboxed: true) ?? StartHost(sandboxed: true);
             var request = DecodeHostRequest.ForPyramid(Path.GetFullPath(path), pageIndex, tileSize, overlap, toneMap);
             return host.SendPyramid(request, _deadline, RequestSent, onLayout, onTile, cancellationToken);
         }
@@ -344,7 +350,8 @@ public sealed class DecodeHostPool : IDisposable
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            host = TakeIdle() ?? DecodeHostProcess.Start(_hostPath, HostArguments, _memoryLimitBytes, WorkDirectory(), HelloDeadline, _log);
+            var sandboxed = !request.OpensByName;
+            host = TakeIdle(sandboxed) ?? StartHost(sandboxed);
             return host.Send(request, _deadline, RequestSent);
         }
         finally
@@ -386,14 +393,19 @@ public sealed class DecodeHostPool : IDisposable
         return null;
     }
 
-    private DecodeHostProcess? TakeIdle()
+    private DecodeHostProcess StartHost(bool sandboxed)
+        => DecodeHostProcess.Start(_hostPath, HostArguments, _memoryLimitBytes, WorkDirectory(sandboxed), HelloDeadline, sandboxed, _log);
+
+    private DecodeHostProcess? TakeIdle(bool sandboxed)
     {
         lock (_sync)
         {
-            while (_idle.Count > 0)
+            for (var index = _idle.Count - 1; index >= 0; index--)
             {
-                var host = _idle[^1];
-                _idle.RemoveAt(_idle.Count - 1);
+                var host = _idle[index];
+                if (host.IsUsable && host.Sandboxed != sandboxed)
+                    continue;
+                _idle.RemoveAt(index);
                 if (host.IsUsable)
                     return host;
                 host.Dispose();
@@ -436,14 +448,17 @@ public sealed class DecodeHostPool : IDisposable
 
     /// <summary>
     /// A folder a low-integrity child can write to, for ImageMagick's temporary files. Under
-    /// %LOCALAPPDATA%Low, which Windows labels low integrity for exactly this.
+    /// %LOCALAPPDATA%Low, which Windows labels low integrity for exactly this. A child in the container
+    /// gets a folder of its own (V140-273): the container is let into it by name, and Windows then
+    /// refuses that folder to a low-integrity child outside the container, such as the Explorer
+    /// thumbnail decoder, which shares the other one.
     /// </summary>
-    private static string WorkDirectory()
+    internal static string WorkDirectory(bool sandboxed)
     {
         var localLow = TryGetLocalAppDataLow() ?? Path.GetTempPath();
-        var path = Path.Combine(localLow, "Images", "DecodeHost");
+        var path = Path.Combine(localLow, "Images", sandboxed ? "DecodeHostOffline" : "DecodeHost");
         Directory.CreateDirectory(path);
-        if (Interlocked.Exchange(ref _workDirectorySwept, 1) == 0)
+        if (Interlocked.Exchange(ref sandboxed ? ref _offlineWorkDirectorySwept : ref _workDirectorySwept, 1) == 0)
             DeleteLeftovers(path);
         return path;
     }
@@ -511,11 +526,12 @@ internal sealed class DecodeHostProcess : IDisposable
     private readonly StringBuilder _lastError = new();
     private bool _broken;
 
-    private DecodeHostProcess(JobProcess child, ChildProcessJob job)
+    private DecodeHostProcess(JobProcess child, ChildProcessJob job, bool sandboxed)
     {
         _child = child;
         _process = child.Process;
         _job = job;
+        Sandboxed = sandboxed;
         _writer = new BinaryWriter(child.StandardInput.BaseStream, Encoding.UTF8, leaveOpen: true);
         _reader = new BinaryReader(child.StandardOutput.BaseStream, Encoding.UTF8, leaveOpen: true);
         LastUsedUtc = DateTime.UtcNow;
@@ -527,13 +543,18 @@ internal sealed class DecodeHostProcess : IDisposable
 
     public bool IsUsable => !_broken && !HasExited();
 
+    /// <summary>Whether the child runs in the offline AppContainer; a slide's child doesn't.</summary>
+    public bool Sandboxed { get; }
+
     /// <param name="helloDeadline">How long the child may take to start and say hello.</param>
+    /// <param name="sandboxed">Start it in the offline AppContainer (V140-273).</param>
     public static DecodeHostProcess Start(
         string hostPath,
         IReadOnlyList<string> arguments,
         long memoryLimitBytes,
         string workDirectory,
         TimeSpan helloDeadline,
+        bool sandboxed,
         ILogger log)
     {
         var start = new ProcessStartInfo(hostPath)
@@ -556,7 +577,15 @@ internal sealed class DecodeHostProcess : IDisposable
         JobProcess? child = null;
         try
         {
-            job = ChildProcessJob.Create(memoryLimitBytes);
+            if (sandboxed)
+            {
+                // The container reads its own folder, without the Data folder a portable copy keeps
+                // there, and changes its work folder. No folder of the user's is opened to it.
+                OfflineSandbox.AllowExcept(Path.GetDirectoryName(hostPath)!, AppStorage.PortableDataFolderName, FileSystemRights.ReadAndExecute);
+                OfflineSandbox.Allow(workDirectory, FileSystemRights.Modify);
+            }
+
+            job = ChildProcessJob.Create(memoryLimitBytes, offline: sandboxed);
             child = job.Start(start);
         }
         catch (Exception ex)
@@ -570,7 +599,7 @@ internal sealed class DecodeHostProcess : IDisposable
 
         try
         {
-            var host = new DecodeHostProcess(child, job);
+            var host = new DecodeHostProcess(child, job, sandboxed);
             child.PumpErrorLines(line => host.RememberError(line, log));
             host.WaitForHello(helloDeadline, log);
             return host;
@@ -603,6 +632,7 @@ internal sealed class DecodeHostProcess : IDisposable
         var canceled = false;
         Exception? ownError = null;
         PyramidReply reply;
+        using var file = OpenForChild(request);
         using (var timer = new Timer(_ =>
                {
                    if (Interlocked.CompareExchange(ref state, late, running) == running)
@@ -617,7 +647,7 @@ internal sealed class DecodeHostProcess : IDisposable
             try
             {
                 timer.Change(deadline, Timeout.InfiniteTimeSpan);
-                DecodeHostProtocol.WriteRequest(_writer, request);
+                DecodeHostProtocol.WriteRequest(_writer, HandOver(request, file));
                 requestSent?.Invoke(ProcessId);
                 reply = DecodeHostProtocol.ReadPyramid(
                     _reader,
@@ -676,6 +706,7 @@ internal sealed class DecodeHostProcess : IDisposable
         const int running = 0, answered = 1, late = 2;
         var state = running;
         DecodeHostReply reply;
+        using var file = OpenForChild(request);
         // Whichever comes first, the reply or the deadline, decides: a reply that arrives as the
         // deadline passes is used, and a child ended for being late is never used again.
         using (var timer = new Timer(_ =>
@@ -687,7 +718,7 @@ internal sealed class DecodeHostProcess : IDisposable
             try
             {
                 timer.Change(deadline, Timeout.InfiniteTimeSpan);
-                DecodeHostProtocol.WriteRequest(_writer, request);
+                DecodeHostProtocol.WriteRequest(_writer, HandOver(request, file));
                 requestSent?.Invoke(ProcessId);
                 reply = DecodeHostProtocol.ReadReply(_reader, request.MaxSize);
             }
@@ -740,6 +771,48 @@ internal sealed class DecodeHostProcess : IDisposable
         _job.Dispose();
         _child.Dispose();
     }
+
+    /// <summary>
+    /// V140-273: the request's file, opened here for reading. A child in the offline AppContainer
+    /// can't open the user's files by name. A file that can't be opened fails here as it did in the
+    /// child, with an <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/>, and the
+    /// child stays up.
+    /// </summary>
+    private static SafeFileHandle? OpenForChild(DecodeHostRequest request)
+    {
+        if (request.OpensByName || string.IsNullOrEmpty(request.Path))
+            return null;
+
+        try
+        {
+            return File.OpenHandle(request.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        }
+        catch (IOException ex)
+        {
+            throw new IOException(ex.Message, ex);
+        }
+    }
+
+    // Reading the file and its size, nothing more: no writing, no access list, no attributes to change.
+    private const uint ReadOnlyFileAccess = 0x0001 | 0x0080 | 0x00100000;
+
+    /// <summary>The request with a read-only copy of <paramref name="file"/> put into the child.</summary>
+    private DecodeHostRequest HandOver(DecodeHostRequest request, SafeFileHandle? file)
+    {
+        if (file is null)
+            return request;
+        if (!DuplicateHandle(GetCurrentProcess(), file, _process.SafeHandle, out var copy, ReadOnlyFileAccess, false, 0))
+            throw new IOException($"The file couldn't be handed to the decoder: {new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()).Message}");
+        return request with { FileHandle = (long)copy };
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DuplicateHandle(
+        IntPtr sourceProcess, SafeFileHandle source, SafeProcessHandle targetProcess, out IntPtr target, uint access, bool inherit, uint options);
 
     private const string UnreadableReply = "The decoder sent a reply that can't be read, so it was stopped.";
 

@@ -1,8 +1,9 @@
 // Images.ThumbnailProvider: Explorer thumbnails for picture formats Windows can't preview.
 //
 // Explorer loads this DLL in its thumbnail surrogate and hands it the file as a stream. Nothing is
-// decoded here: the bytes go to a temporary file and Images.DecodeHost.exe, which runs at low
-// integrity in a job with a memory cap, sends back the shrunken picture as BGRA pixels. A file the
+// decoded here: the bytes go to a temporary file, a read-only handle to it goes to
+// Images.DecodeHost.exe, which runs at low integrity in a job with a memory cap, and that sends back
+// the shrunken picture as BGRA pixels. A file the
 // decoder can't read, one it takes too long on, or one it refuses to read unasked (a document or a
 // format Images holds back), gets Explorer's generic icon.
 //
@@ -42,7 +43,7 @@ constexpr ULONGLONG kMaxFileBytes = 1ull << 30;
 constexpr ULONGLONG kReplyTimeoutMs = 20000;
 // What the decoder sends first, once it runs at low integrity, and the protocol it speaks.
 constexpr BYTE kHelloMark[] = { 'I', 'M', 'D', 'H' };
-constexpr BYTE kProtocolVersion = 1;
+constexpr BYTE kProtocolVersion = 2;
 constexpr SIZE_T kHostMemoryLimit = SIZE_T(3) << 30;
 constexpr UINT kMaxEdge = 2560;
 constexpr ULONGLONG kStaleTempAge = 60ull * 60 * 10000000;  // an hour, in FILETIME ticks
@@ -397,8 +398,16 @@ bool SkipString(const Host& host, ULONGLONG deadline)
 
 enum class SendResult { Sent, HostGone, Failed };
 
-SendResult SendRequest(const Host& host, const std::wstring& path, UINT maxEdge)
+// The decoder reads the file through a handle put into it, never by name (protocol 2): only reading,
+// the file and its size.
+constexpr DWORD kHandedFileAccess = FILE_READ_DATA | FILE_READ_ATTRIBUTES | SYNCHRONIZE;
+
+SendResult SendRequest(const Host& host, const std::wstring& path, HANDLE file, UINT maxEdge)
 {
+    HANDLE handed = nullptr;
+    if (!DuplicateHandle(GetCurrentProcess(), file, host.process, &handed, kHandedFileAccess, FALSE, 0))
+        return SendResult::HostGone;
+
     int utf8Length = WideCharToMultiByte(CP_UTF8, 0, path.c_str(), static_cast<int>(path.size()), nullptr, 0, nullptr, nullptr);
     if (utf8Length <= 0)
         return SendResult::Failed;
@@ -415,6 +424,10 @@ SendResult SendRequest(const Host& host, const std::wstring& path, UINT maxEdge)
     // A background read: the host refuses a document, an archive or a held format by its first
     // bytes, whatever the file is called, so a renamed PostScript file never reaches Ghostscript.
     message.push_back(1);
+    // The handle's value in the decoder; it closes the handle once it has replied.
+    INT64 handle = static_cast<INT64>(reinterpret_cast<INT_PTR>(handed));
+    const BYTE* handleBytes = reinterpret_cast<const BYTE*>(&handle);
+    message.insert(message.end(), handleBytes, handleBytes + sizeof(handle));
     // A plain decode also says how to bring HDR down: the curve (Reinhard, 4 bytes) and no
     // OpenColorIO view (1 byte). The host waits for both.
     message.insert(message.end(), 5, 0);
@@ -423,6 +436,10 @@ SendResult SendRequest(const Host& host, const std::wstring& path, UINT maxEdge)
 
 HRESULT Decode(const std::wstring& path, UINT maxEdge, UINT& width, UINT& height, std::vector<BYTE>& pixels)
 {
+    ScopedHandle file(CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr));
+    if (!file.Valid())
+        return HRESULT_FROM_WIN32(GetLastError());
+
     AcquireSRWLockExclusive(&g_hostLock);
     struct Unlock { ~Unlock() { ReleaseSRWLockExclusive(&g_hostLock); } } unlock;
 
@@ -433,7 +450,7 @@ HRESULT Decode(const std::wstring& path, UINT maxEdge, UINT& width, UINT& height
         if (!g_host.process && !StartHost(g_host))
             return E_FAIL;
 
-        SendResult sent = SendRequest(g_host, path, maxEdge);
+        SendResult sent = SendRequest(g_host, path, file.Get(), maxEdge);
         if (sent == SendResult::Failed)
             return E_FAIL;
         if (sent == SendResult::HostGone)

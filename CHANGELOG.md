@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Pictures are now decoded inside a Windows sandbox with no network access that can read only the picture being opened, so a malformed picture can't reach your other files or the internet. Running a script in the portable version no longer stops pictures and Explorer thumbnails from opening. (V140-273)
 - In Settings, pressing Tab after a search now goes straight to the first setting found instead of stopping on the page name first. (V140-316)
 - Library search now finds photos by place whatever accents or capitals you type, so "zurich" finds Zürich and "Sao Paulo" finds São Paulo. (V140-315)
 - A redaction box drawn after cropping, turning or resizing a JPEG now hides whole blocks of the original photo, so no partly covered block can leak what is under the box. (V140-312)

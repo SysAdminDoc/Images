@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using ImageMagick;
+using Microsoft.Win32.SafeHandles;
 
 namespace Images.Services;
 
@@ -45,6 +46,10 @@ public static class DecodeHostServer
         while (DecodeHostProtocol.TryReadRequest(reader) is { } request)
         {
             var sentBigPicture = false;
+            // V140-273: in the offline AppContainer this child can't open the user's files, so the
+            // viewer opens the request's file and puts a read-only handle to it here. It's closed
+            // once the reply is sent, whatever the request did with it.
+            using var handed = HandedFile.Use(request);
             try
             {
                 // V140-251: a read nobody asked for, such as an Explorer thumbnail, never reaches
@@ -258,6 +263,64 @@ public static class DecodeHostServer
     private static extern bool SetTokenInformation(IntPtr token, int informationClass, ref TokenMandatoryLabel information, uint length);
 }
 
+/// <summary>
+/// V140-273: the file the request being served is about, as a handle the viewer opened and put into
+/// this child. A decode host in the offline AppContainer can't open the user's files by name, so every
+/// read of that path (<see cref="MagickSafeReader.OpenSharedRead"/>) gets a stream of its own over
+/// the handle instead. Nothing else of the user's can be opened.
+/// </summary>
+internal static class HandedFile
+{
+    private const uint DuplicateSameAccess = 0x2;
+    private static Handed? _current;
+
+    private sealed record Handed(string Path, SafeFileHandle Handle);
+
+    /// <summary>Hands <paramref name="request"/>'s file to the reads until disposed, which closes the handle.</summary>
+    public static IDisposable? Use(DecodeHostRequest request)
+    {
+        if (request.FileHandle == 0)
+            return null;
+
+        var handed = new Handed(request.Path, new SafeFileHandle((IntPtr)request.FileHandle, ownsHandle: true));
+        Volatile.Write(ref _current, handed);
+        return new Scope(handed);
+    }
+
+    /// <summary>A stream of its own, from the start, over the handed file; null when <paramref name="path"/> isn't it.</summary>
+    public static FileStream? TryOpen(string path)
+    {
+        if (Volatile.Read(ref _current) is not { } current || !string.Equals(current.Path, path, StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        // Each stream gets its own handle, so closing one leaves the others and the request's open.
+        if (!DuplicateHandle(GetCurrentProcess(), current.Handle, GetCurrentProcess(), out var copy, 0, false, DuplicateSameAccess))
+            throw new IOException(new Win32Exception(Marshal.GetLastWin32Error()).Message);
+
+        var stream = new FileStream(copy, FileAccess.Read);
+        // A copy shares the file position, which an earlier stream's reads moved.
+        stream.Position = 0;
+        return stream;
+    }
+
+    private sealed class Scope(Handed handed) : IDisposable
+    {
+        public void Dispose()
+        {
+            Interlocked.CompareExchange(ref _current, null, handed);
+            handed.Handle.Dispose();
+        }
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DuplicateHandle(
+        IntPtr sourceProcess, SafeFileHandle source, IntPtr targetProcess, out SafeFileHandle target, uint access, bool inherit, uint options);
+}
+
 internal enum DecodeHostRequestKind : byte
 {
     Decode = 0,
@@ -281,6 +344,18 @@ internal sealed record PyramidReply(int Tiles, string? ErrorKind = null, string?
 internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame)
 {
     public DecodeHostRequestKind Kind { get; init; }
+
+    /// <summary>
+    /// V140-273: the value, in the child, of a read-only handle to <see cref="Path"/> that the viewer
+    /// opened and put there; 0 for none. The child reads the file through it (<see cref="HandedFile"/>).
+    /// </summary>
+    public long FileHandle { get; init; }
+
+    /// <summary>
+    /// OpenSlide opens a slide by its name and reads the files beside it (a MIRAX slide is a folder
+    /// of them), so a slide request gets no handle and its child runs outside the AppContainer.
+    /// </summary>
+    public bool OpensByName => Kind is DecodeHostRequestKind.SlideInfo or DecodeHostRequestKind.SlideRegion or DecodeHostRequestKind.SlideAssociated;
 
     /// <summary>
     /// A read nobody asked for (an Explorer thumbnail, a watch folder): the host refuses a file
@@ -326,7 +401,8 @@ internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame)
 /// <summary>
 /// What crosses the pipe. The decoder speaks first, once it runs at low integrity: the four bytes
 /// "IMDH" and the protocol <see cref="Version"/>. A request is the path, the longest edge, the
-/// frame, its kind and whether it's a background read (one byte, 1 for <see cref="DecodeHostRequest.Background"/>); a
+/// frame, its kind, whether it's a background read (one byte, 1 for <see cref="DecodeHostRequest.Background"/>)
+/// and the handle to the file the viewer put in the child (eight bytes, 0 for none); a
 /// thumbnail decode adds its tone map operator and view, a slide region adds its rectangle and
 /// output size, an associated image its name, and both of those then carry a target colour profile
 /// as its length (0 for none) and its bytes. A view request adds its read, the extension, whether
@@ -349,9 +425,9 @@ internal static class DecodeHostProtocol
 
     /// <summary>
     /// V140-272: this protocol's version. A decoder from another build may speak another one, and
-    /// the parent refuses it rather than misread its replies.
+    /// the parent refuses it rather than misread its replies. Version 2 (V140-273) added the file handle.
     /// </summary>
-    public const byte Version = 1;
+    public const byte Version = 2;
 
     private static ReadOnlySpan<byte> HelloMark => "IMDH"u8;
 
@@ -385,6 +461,7 @@ internal static class DecodeHostProtocol
         writer.Write(request.Frame);
         writer.Write((byte)request.Kind);
         writer.Write(request.Background);
+        writer.Write(request.FileHandle);
         if (request.Kind is DecodeHostRequestKind.Decode or DecodeHostRequestKind.Pyramid)
         {
             writer.Write((int)request.ToneMap.Operator);
@@ -461,6 +538,7 @@ internal static class DecodeHostProtocol
         var frame = reader.ReadInt32();
         var kind = (DecodeHostRequestKind)reader.ReadByte();
         var background = reader.ReadBoolean();
+        var fileHandle = reader.ReadInt64();
         SlideRegion? region = null;
         string? name = null;
         byte[]? profile = null;
@@ -526,6 +604,7 @@ internal static class DecodeHostProtocol
         {
             Kind = kind,
             Background = background,
+            FileHandle = fileHandle,
             Region = region,
             Name = name,
             Profile = profile,

@@ -434,8 +434,12 @@ public static class MagickSafeReader
         };
     }
 
-    internal static FileStream OpenSharedRead(string path)
-        => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+    /// <summary>
+    /// Every read of a picture's file goes through here. In the decode host that is the file the
+    /// viewer handed over (V140-273), since the host can't open the user's files by name.
+    /// </summary>
+    internal static FileStream OpenSharedRead(string path, FileOptions options = FileOptions.None)
+        => HandedFile.TryOpen(path) ?? new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, options);
 
     private static void ReadPath(MagickImage image, string path, MagickReadSettings? settings)
     {

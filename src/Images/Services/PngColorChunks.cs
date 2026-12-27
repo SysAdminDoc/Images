@@ -105,7 +105,7 @@ public sealed record PngColorChunks(PngCicp? Cicp, PngMasteringDisplay? Masterin
     {
         try
         {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096);
+            using var stream = MagickSafeReader.OpenSharedRead(path);
             Span<byte> head = stackalloc byte[8];
             if (stream.ReadAtLeast(head, 8, throwOnEndOfStream: false) < 8 || !head.SequenceEqual(Signature))
                 return null;

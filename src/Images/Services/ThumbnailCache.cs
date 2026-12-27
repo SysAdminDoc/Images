@@ -426,7 +426,7 @@ public sealed class ThumbnailCache
         try
         {
             Span<byte> head = stackalloc byte[3];
-            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var stream = MagickSafeReader.OpenSharedRead(path))
             {
                 if (stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false) < head.Length ||
                     head[0] != 0xFF || head[1] != 0xD8 || head[2] != 0xFF)

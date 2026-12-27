@@ -56,11 +56,16 @@ internal static class OfflineSandbox
     }
 
     /// <summary>
-    /// <see cref="Allow"/> for <paramref name="directory"/> with one subfolder, <paramref name="keepOut"/>,
-    /// left out. The container's access check takes no notice of a deny entry for it, so a subfolder
-    /// stays closed only if nothing above it is opened with inheritance: the folder itself and the
-    /// files directly in it are opened, then each other subfolder on its own. An entry an older
-    /// Images set on the whole folder is taken back first, and with it what the subfolder inherited.
+    /// Opens a program folder, <paramref name="directory"/>, with <paramref name="rights"/> to every
+    /// application package, this container among them, leaving one subfolder, <paramref name="keepOut"/>,
+    /// closed. The entries name all application packages, as Program Files does, rather than this
+    /// container: Windows refuses a low-integrity program that isn't in a container any file whose
+    /// access list names one container, and the Explorer thumbnail decoder and the slide decoder run
+    /// from this folder that way (V140-273). The container's access check takes no notice of a deny
+    /// entry, so the subfolder stays closed only if nothing above it is opened with inheritance: the
+    /// folder itself and the files directly in it are opened, then each other subfolder on its own.
+    /// Entries an older Images set for the container are taken back, and with them what the
+    /// subfolder inherited.
     /// </summary>
     public static void AllowExcept(string directory, string keepOut, FileSystemRights rights)
     {
@@ -68,26 +73,33 @@ internal static class OfflineSandbox
         lock (AclLock)
         {
             var security = info.GetAccessControl(AccessControlSections.Access);
-            var own = security.GetAccessRules(includeExplicit: true, includeInherited: false, typeof(SecurityIdentifier))
-                .Cast<FileSystemAccessRule>()
-                .Where(rule => rule.IdentityReference.Equals(ContainerSid))
-                .ToList();
-            var filesOnly = own.Any(rule => rule.AccessControlType == AccessControlType.Allow &&
-                                            (rule.FileSystemRights & rights) == rights &&
-                                            rule.InheritanceFlags == InheritanceFlags.ObjectInherit &&
-                                            rule.PropagationFlags == PropagationFlags.NoPropagateInherit);
-            var whole = own.Any(rule => (rule.InheritanceFlags & InheritanceFlags.ContainerInherit) != 0);
+            var named = ExplicitRules(security, ContainerSid);
+            var filesOnly = ExplicitRules(security, AllApplicationPackages).Any(rule =>
+                rule.AccessControlType == AccessControlType.Allow &&
+                (rule.FileSystemRights & rights) == rights &&
+                rule.InheritanceFlags == InheritanceFlags.ObjectInherit &&
+                rule.PropagationFlags == PropagationFlags.NoPropagateInherit);
 
-            // A folder already open through an entry Images didn't set (Program Files) is left as it is.
-            if ((!filesOnly || whole) && !(own.Count == 0 && Allows(security, rights)))
+            // A folder already open through an entry Images didn't set (Program Files, System32) is
+            // left as it is, and so is everything in it: what inherits that entry is open already, and
+            // a subfolder that doesn't (System32 has several, whose access lists can't even be read)
+            // isn't Images' to open.
+            if (named.Count == 0 && !filesOnly && Allows(security, rights))
+                return;
+
+            if (named.Count > 0 || !filesOnly)
             {
                 security.PurgeAccessRules(ContainerSid);
-                security.AddAccessRule(new FileSystemAccessRule(
-                    ContainerSid,
-                    rights,
-                    InheritanceFlags.ObjectInherit,
-                    PropagationFlags.NoPropagateInherit,
-                    AccessControlType.Allow));
+                if (!filesOnly)
+                {
+                    security.AddAccessRule(new FileSystemAccessRule(
+                        AllApplicationPackages,
+                        rights,
+                        InheritanceFlags.ObjectInherit,
+                        PropagationFlags.NoPropagateInherit,
+                        AccessControlType.Allow));
+                }
+
                 try
                 {
                     info.SetAccessControl(security);
@@ -101,9 +113,55 @@ internal static class OfflineSandbox
         foreach (var folder in info.EnumerateDirectories())
         {
             if (!folder.Name.Equals(keepOut, StringComparison.OrdinalIgnoreCase))
-                Allow(folder.FullName, rights);
+                AllowPackages(folder, rights);
         }
     }
+
+    // One subfolder of a program folder: every application package may use it with these rights, and
+    // an entry an older Images set there for the container alone, giving no more, is taken back.
+    private static void AllowPackages(DirectoryInfo folder, FileSystemRights rights)
+    {
+        lock (AclLock)
+        {
+            var security = folder.GetAccessControl(AccessControlSections.Access);
+            var changed = false;
+            foreach (var rule in ExplicitRules(security, ContainerSid))
+            {
+                if (rule.AccessControlType != AccessControlType.Allow ||
+                    (rule.FileSystemRights & ~(rights | FileSystemRights.Synchronize)) != 0)
+                    continue;
+                security.RemoveAccessRuleSpecific(rule);
+                changed = true;
+            }
+
+            if (!Allows(security, rights))
+            {
+                security.AddAccessRule(new FileSystemAccessRule(
+                    AllApplicationPackages,
+                    rights,
+                    InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                    PropagationFlags.None,
+                    AccessControlType.Allow));
+                changed = true;
+            }
+
+            if (!changed)
+                return;
+            try
+            {
+                folder.SetAccessControl(security);
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
+    private static List<FileSystemAccessRule> ExplicitRules(DirectorySecurity security, SecurityIdentifier sid)
+        => security.GetAccessRules(includeExplicit: true, includeInherited: false, typeof(SecurityIdentifier))
+            .Cast<FileSystemAccessRule>()
+            .Where(rule => rule.IdentityReference.Equals(sid))
+            .ToList();
 
     /// <summary>Takes back every entry for the container set on <paramref name="directory"/> itself.</summary>
     public static void Revoke(string directory)

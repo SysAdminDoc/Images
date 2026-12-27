@@ -92,7 +92,7 @@ internal static class RawEmbeddedPreview
 
         try
         {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.RandomAccess);
+            using var stream = MagickSafeReader.OpenSharedRead(path, FileOptions.RandomAccess);
             return ReadCr3Jpeg(stream, minEdge);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
