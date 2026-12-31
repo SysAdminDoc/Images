@@ -12456,4 +12456,94 @@ Details written to:
   <data name="FormatsDecodeArchive" xml:space="preserve">
     <value>This archive has no pages Images can show. It may be encrypted or damaged, or its pictures may sit outside safe folder paths. Extract it and open the pictures instead.</value>
   </data>
+  <data name="C2paActionColorAdjustments" xml:space="preserve">
+    <value>Adjusted colors</value>
+  </data>
+  <data name="C2paActionConverted" xml:space="preserve">
+    <value>Converted to another format</value>
+  </data>
+  <data name="C2paActionCreated" xml:space="preserve">
+    <value>Created</value>
+  </data>
+  <data name="C2paActionCropped" xml:space="preserve">
+    <value>Cropped</value>
+  </data>
+  <data name="C2paActionDeleted" xml:space="preserve">
+    <value>Removed part of the content</value>
+  </data>
+  <data name="C2paActionDrawing" xml:space="preserve">
+    <value>Drawn on</value>
+  </data>
+  <data name="C2paActionDubbed" xml:space="preserve">
+    <value>Dubbed</value>
+  </data>
+  <data name="C2paActionEdited" xml:space="preserve">
+    <value>Edited</value>
+  </data>
+  <data name="C2paActionEditedMetadata" xml:space="preserve">
+    <value>Edited the metadata</value>
+  </data>
+  <data name="C2paActionEnhanced" xml:space="preserve">
+    <value>Enhanced</value>
+  </data>
+  <data name="C2paActionFiltered" xml:space="preserve">
+    <value>Filtered</value>
+  </data>
+  <data name="C2paActionModified" xml:space="preserve">
+    <value>Modified</value>
+  </data>
+  <data name="C2paActionOpened" xml:space="preserve">
+    <value>Opened</value>
+  </data>
+  <data name="C2paActionOrientation" xml:space="preserve">
+    <value>Turned or flipped</value>
+  </data>
+  <data name="C2paActionPlaced" xml:space="preserve">
+    <value>Placed into another picture</value>
+  </data>
+  <data name="C2paActionPublished" xml:space="preserve">
+    <value>Published</value>
+  </data>
+  <data name="C2paActionRedacted" xml:space="preserve">
+    <value>Redacted</value>
+  </data>
+  <data name="C2paActionRendered" xml:space="preserve">
+    <value>Rendered</value>
+  </data>
+  <data name="C2paActionRepackaged" xml:space="preserve">
+    <value>Repackaged</value>
+  </data>
+  <data name="C2paActionResized" xml:space="preserve">
+    <value>Resized</value>
+  </data>
+  <data name="C2paActionReviewed" xml:space="preserve">
+    <value>Reviewed</value>
+  </data>
+  <data name="C2paActionTranscoded" xml:space="preserve">
+    <value>Re-encoded</value>
+  </data>
+  <data name="C2paActionTranslated" xml:space="preserve">
+    <value>Translated</value>
+  </data>
+  <data name="C2paActionTrimmed" xml:space="preserve">
+    <value>Trimmed</value>
+  </data>
+  <data name="C2paActionUnknown" xml:space="preserve">
+    <value>Changed in an unstated way</value>
+  </data>
+  <data name="C2paActionWatermarked" xml:space="preserve">
+    <value>Watermarked</value>
+  </data>
+  <data name="C2paActionsRecorded" xml:space="preserve">
+    <value>Actions recorded</value>
+  </data>
+  <data name="C2paHashFormat" xml:space="preserve">
+    <value>Hash: {0}</value>
+  </data>
+  <data name="C2paContentHash" xml:space="preserve">
+    <value>Content hash</value>
+  </data>
+  <data name="C2paEmbeddedMetadata" xml:space="preserve">
+    <value>Embedded metadata</value>
+  </data>
 </root>

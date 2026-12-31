@@ -64,7 +64,7 @@ public sealed class C2paManifestServiceTests
         Assert.Equal("2026-01-15T10:30:00Z", claim.SignatureDate);
         Assert.Equal("Adobe Inc.", claim.SignatureIssuer);
         Assert.Equal(2, claim.Assertions.Count);
-        Assert.Contains("c2pa.created", claim.Assertions[0].Summary);
+        Assert.Contains("Created", claim.Assertions[0].Summary);
         Assert.Single(claim.Ingredients);
         Assert.Equal("original.jpg", claim.Ingredients[0].Title);
     }
@@ -346,8 +346,19 @@ public sealed class C2paManifestServiceTests
         Assert.Equal(C2paStatus.Found, result.Status);
         Assert.Equal(C2paTrustLevel.SignedUntrusted, result.TrustLevel);
         var actions = Assert.Single(result.Claims).Assertions.Single(assertion => assertion.Label.StartsWith("c2pa.actions", StringComparison.Ordinal));
-        Assert.Equal("c2pa.created (Digital camera capture), c2pa.edited (Composite with AI-generated parts)", actions.Summary);
+        Assert.Equal("Created (Digital camera capture), Edited (Composite with AI-generated parts)", actions.Summary);
     }
+
+    // V140-369: C2PA 2.5's actions in plain words; c2pa.removed reads as its replacement c2pa.deleted.
+    [Theory]
+    [InlineData("c2pa.created", "Created")]
+    [InlineData("c2pa.edited", "Edited")]
+    [InlineData("c2pa.deleted", "Removed part of the content")]
+    [InlineData("c2pa.removed", "Removed part of the content")]
+    [InlineData("c2pa.reviewed", "Reviewed")]
+    [InlineData("com.vendor.x", "com.vendor.x")]
+    public void DescribeAction_GivesStandardActionsPlainWords_AndShowsOthersAsWritten(string action, string expected)
+        => Assert.Equal(expected, C2paManifestService.DescribeAction(action));
 
     // V140-334: the container can't open the user's folders, so c2patool is handed copies of the
     // picture and the settings file in a run folder that's gone once the read is done.
@@ -543,6 +554,7 @@ public sealed class C2paManifestServiceTests
         using var temp = TestDirectory.Create();
         var path = temp.WriteFile("plain.jpg", "fake image bytes");
         ProcessStartInfo? captured = null;
+        byte[]? settingsBytes = null;
         var previousMarshalling = NetworkEgressService.DisableDispatcherMarshallingForTests;
         NetworkEgressService.DisableDispatcherMarshallingForTests = true;
         NetworkEgressService.Clear();
@@ -555,18 +567,18 @@ public sealed class C2paManifestServiceTests
                 processRunner: psi =>
                 {
                     captured = psi;
+                    // The settings copy lives in the run folder, which goes once the read is done.
+                    var settingsIndex = psi.ArgumentList.IndexOf("--settings");
+                    if (settingsIndex >= 0 && settingsIndex + 1 < psi.ArgumentList.Count)
+                        settingsBytes = File.ReadAllBytes(psi.ArgumentList[settingsIndex + 1]);
                     return (0, "", "");
                 });
 
             Assert.Equal(C2paStatus.NoManifest, result.Status);
             Assert.NotNull(captured);
-            var args = captured.ArgumentList.ToArray();
-            var settingsIndex = Array.IndexOf(args, "--settings");
-            Assert.True(settingsIndex >= 0, "c2patool should receive a settings file.");
-            Assert.True(settingsIndex + 1 < args.Length, "settings file path should follow --settings.");
-            var settingsBytes = File.ReadAllBytes(args[settingsIndex + 1]);
+            Assert.NotNull(settingsBytes);
             Assert.NotEqual((byte)0xEF, settingsBytes[0]);
-            var settingsJson = File.ReadAllText(args[settingsIndex + 1]);
+            var settingsJson = System.Text.Encoding.UTF8.GetString(settingsBytes);
             Assert.Contains("\"remote_manifest_fetch\": false", settingsJson, StringComparison.Ordinal);
             Assert.Contains("\"ocsp_fetch\": false", settingsJson, StringComparison.Ordinal);
             Assert.Contains(NetworkEgressService.Entries, entry =>

@@ -652,13 +652,14 @@ public static class C2paManifestService
                 {
                     var name = TryGetString(action, "action");
                     if (name is null) continue;
+                    var words = DescribeAction(name);
                     actionNames.Add(TryGetString(action, "digitalSourceType") is { } source && !string.IsNullOrWhiteSpace(source)
-                        ? Strings.Format(nameof(Strings.C2paActionSourceFormat), name, DescribeDigitalSourceType(source))
-                        : name);
+                        ? Strings.Format(nameof(Strings.C2paActionSourceFormat), words, DescribeDigitalSourceType(source))
+                        : words);
                 }
                 return actionNames.Count > 0
                     ? string.Join(", ", actionNames)
-                    : "actions recorded";
+                    : Strings.C2paActionsRecorded;
             }
         }
 
@@ -667,18 +668,57 @@ public static class C2paManifestService
             if (element.TryGetProperty("data", out var data))
             {
                 var alg = TryGetString(data, "name") ?? TryGetString(data, "alg");
-                return alg is not null ? $"hash: {alg}" : "content hash";
+                return alg is not null ? Strings.Format(nameof(Strings.C2paHashFormat), alg) : Strings.C2paContentHash;
             }
         }
 
         if (label.StartsWith("stds.schema", StringComparison.OrdinalIgnoreCase) ||
             label.StartsWith("stds.exif", StringComparison.OrdinalIgnoreCase))
         {
-            return "embedded metadata";
+            return Strings.C2paEmbeddedMetadata;
         }
 
         return label;
     }
+
+    /// <summary>
+    /// Plain words for a standard C2PA action (specification 2.5, which added c2pa.modified,
+    /// c2pa.rendered and c2pa.reviewed and replaced c2pa.removed with c2pa.deleted). Any other
+    /// action, a vendor's own included, shows as written.
+    /// </summary>
+    internal static string DescribeAction(string action) => action.Trim() switch
+    {
+        "c2pa.color_adjustments" => Strings.C2paActionColorAdjustments,
+        "c2pa.converted" => Strings.C2paActionConverted,
+        "c2pa.created" => Strings.C2paActionCreated,
+        "c2pa.cropped" => Strings.C2paActionCropped,
+        "c2pa.deleted" => Strings.C2paActionDeleted,
+        "c2pa.drawing" => Strings.C2paActionDrawing,
+        "c2pa.dubbed" => Strings.C2paActionDubbed,
+        "c2pa.edited" => Strings.C2paActionEdited,
+        "c2pa.edited.metadata" => Strings.C2paActionEditedMetadata,
+        "c2pa.enhanced" => Strings.C2paActionEnhanced,
+        "c2pa.filtered" => Strings.C2paActionFiltered,
+        "c2pa.modified" => Strings.C2paActionModified,
+        "c2pa.opened" => Strings.C2paActionOpened,
+        "c2pa.orientation" => Strings.C2paActionOrientation,
+        "c2pa.placed" => Strings.C2paActionPlaced,
+        "c2pa.published" => Strings.C2paActionPublished,
+        "c2pa.redacted" => Strings.C2paActionRedacted,
+        "c2pa.removed" => Strings.C2paActionDeleted,
+        "c2pa.rendered" => Strings.C2paActionRendered,
+        "c2pa.repackaged" => Strings.C2paActionRepackaged,
+        "c2pa.resized" => Strings.C2paActionResized,
+        "c2pa.reviewed" => Strings.C2paActionReviewed,
+        "c2pa.transcoded" => Strings.C2paActionTranscoded,
+        "c2pa.translated" => Strings.C2paActionTranslated,
+        "c2pa.trimmed" => Strings.C2paActionTrimmed,
+        "c2pa.unknown" => Strings.C2paActionUnknown,
+        "c2pa.watermarked" => Strings.C2paActionWatermarked,
+        "c2pa.watermarked.bound" => Strings.C2paActionWatermarked,
+        "c2pa.watermarked.unbound" => Strings.C2paActionWatermarked,
+        _ => action,
+    };
 
     /// <summary>
     /// The words for an IPTC digital source type (cv.iptc.org/newscodes/digitalsourcetype), the
