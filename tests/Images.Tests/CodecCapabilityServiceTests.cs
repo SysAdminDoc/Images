@@ -169,7 +169,7 @@ public sealed class CodecCapabilityServiceTests
             SqliteRuntimeVersion: "3.55.0",
             MagickAssemblyPath: null,
             MagickPolicy: MagickSecurityPolicy.Configure(true, "test Ghostscript"),
-            SharpCompressVersion: "0.48.1.0",
+            SharpCompressVersion: "0.51.0.0",
             SharpCompressAssemblyPath: null,
             GhostscriptAvailable: true,
             GhostscriptDirectory: @"C:\Images\Codecs\Ghostscript",
