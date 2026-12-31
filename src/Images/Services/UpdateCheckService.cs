@@ -41,7 +41,17 @@ public static class UpdateCheckService
         string? LatestTag,
         string? LatestHtmlUrl,
         string? Error,
-        bool ShouldUpdateLastChecked);
+        bool ShouldUpdateLastChecked)
+    {
+        /// <summary>The answer's size in bytes, when the check got far enough to know it.</summary>
+        public long? ResponseBytes { get; init; }
+    }
+
+    /// <summary>
+    /// V140-375: the last check that ran, whether or not it advanced <see cref="LastCheckedUtc"/>,
+    /// so --system-info and the support bundle can show a check that keeps failing.
+    /// </summary>
+    public sealed record CheckAttempt(DateTime CheckedUtc, string? Error, string? LatestTag, long? ResponseBytes);
 
     /// <summary>
     /// Query the latest release tag. Compares semantic-ish strings — returns newer-available if
@@ -49,8 +59,12 @@ public static class UpdateCheckService
     /// failure (timeout, network, 404) returns <see cref="CheckResult.Error"/> non-null instead
     /// of throwing; caller toasts the error.
     /// </summary>
-    public static Task<CheckResult> CheckAsync(CancellationToken ct = default)
-        => CheckAsync(_http, () => DateTime.UtcNow, ct);
+    public static async Task<CheckResult> CheckAsync(CancellationToken ct = default)
+    {
+        var result = await CheckAsync(_http, () => DateTime.UtcNow, ct).ConfigureAwait(false);
+        WriteLastAttemptToFile(StateFilePath(), new CheckAttempt(DateTime.UtcNow, result.Error, result.LatestTag, result.ResponseBytes));
+        return result;
+    }
 
     internal static async Task<CheckResult> CheckAsync(HttpClient http, Func<DateTime> utcNow, CancellationToken ct = default)
     {
@@ -76,7 +90,7 @@ public static class UpdateCheckService
                     "Update check (GitHub Releases API)",
                     contentLength.Value,
                     rejectedMs);
-                return CompletedCheck(false, null, null, "update response too large");
+                return CompletedCheck(false, null, null, "update response too large") with { ResponseBytes = contentLength };
             }
 
             if (!resp.IsSuccessStatusCode)
@@ -93,7 +107,7 @@ public static class UpdateCheckService
                     "Update check (GitHub Releases API)",
                     failedBytes,
                     failedMs);
-                return CompletedCheck(false, null, null, $"HTTP {(int)resp.StatusCode}");
+                return CompletedCheck(false, null, null, $"HTTP {(int)resp.StatusCode}") with { ResponseBytes = contentLength };
             }
 
             var (release, bytesRead) = await ReadReleaseJsonAsync(resp.Content, ct).ConfigureAwait(false);
@@ -101,15 +115,15 @@ public static class UpdateCheckService
             _log.LogInformation("update-check: {Status} {Bytes} bytes in {Ms} ms", (int)resp.StatusCode, bytesRead, ms);
             NetworkEgressService.Record(ReleasesApiUrl, "Update check (GitHub Releases API)", bytesRead, ms);
             if (release?.TagName is null)
-                return CompletedCheck(false, null, null, "no tag in response");
+                return CompletedCheck(false, null, null, "no tag in response") with { ResponseBytes = bytesRead };
 
             var latest = ParseVersionTag(release.TagName);
             var current = ParseVersionTag("v" + AppInfo.Current.DisplayVersion);
             if (latest is null || current is null)
-                return CompletedCheck(false, release.TagName, release.HtmlUrl, "version parse failed");
+                return CompletedCheck(false, release.TagName, release.HtmlUrl, "version parse failed") with { ResponseBytes = bytesRead };
 
             var newer = CompareVersion(latest.Value, current.Value) > 0;
-            return CompletedCheck(newer, release.TagName, NormalizeTrustedReleaseUrl(release.HtmlUrl), null);
+            return CompletedCheck(newer, release.TagName, NormalizeTrustedReleaseUrl(release.HtmlUrl), null) with { ResponseBytes = bytesRead };
         }
         catch (TaskCanceledException)
         {
@@ -232,7 +246,16 @@ public static class UpdateCheckService
         }
     }
 
+    /// <summary>The last check that ran (V140-375), or null before the first one.</summary>
+    public static CheckAttempt? LastAttempt => ReadStateFromFile(StateFilePath())?.LastAttempt;
+
     internal static DateTime? ReadLastCheckedUtcFromFile(string? path)
+        => ReadStateFromFile(path)?.LastCheckedUtc;
+
+    internal static CheckAttempt? ReadLastAttemptFromFile(string? path)
+        => ReadStateFromFile(path)?.LastAttempt;
+
+    private static UpdateState? ReadStateFromFile(string? path)
     {
         try
         {
@@ -246,8 +269,7 @@ public static class UpdateCheckService
             }
 
             var json = BoundedTextFileReader.ReadUtf8(path, MaxStateFileBytes, "Update-check state");
-            var state = JsonSerializer.Deserialize(json, UpdateStateJsonContext.Default.UpdateState);
-            return state?.LastCheckedUtc;
+            return JsonSerializer.Deserialize(json, UpdateStateJsonContext.Default.UpdateState);
         }
         catch (Exception ex)
         {
@@ -257,18 +279,30 @@ public static class UpdateCheckService
     }
 
     internal static void WriteLastCheckedUtcToFile(string? path, DateTime? value)
+        => WriteStateToFile(path, state => state with { LastCheckedUtc = value });
+
+    internal static void WriteLastAttemptToFile(string? path, CheckAttempt attempt)
+        => WriteStateToFile(path, state => state with { LastAttempt = attempt });
+
+    // Each write keeps the other field, so recording an attempt never resets the 24-hour gate.
+    private static void WriteStateToFile(string? path, Func<UpdateState, UpdateState> change)
     {
         try
         {
             if (path is null) return;
-            var state = new UpdateState(value);
-            WriteStateAtomically(path, JsonSerializer.Serialize(state, UpdateStateJsonContext.Default.UpdateState));
+            lock (StateLock)
+            {
+                var state = change(ReadStateFromFile(path) ?? new UpdateState(null));
+                WriteStateAtomically(path, JsonSerializer.Serialize(state, UpdateStateJsonContext.Default.UpdateState));
+            }
         }
         catch (Exception ex)
         {
             _log.LogWarning(ex, "update-check: could not write state file");
         }
     }
+
+    private static readonly object StateLock = new();
 
     private static void WriteStateAtomically(string path, string json)
     {
@@ -344,7 +378,7 @@ internal sealed class GitHubRelease
 [JsonSerializable(typeof(GitHubRelease))]
 internal partial class ReleaseJsonContext : JsonSerializerContext { }
 
-internal sealed record UpdateState(DateTime? LastCheckedUtc);
+internal sealed record UpdateState(DateTime? LastCheckedUtc, UpdateCheckService.CheckAttempt? LastAttempt = null);
 
 [JsonSerializable(typeof(UpdateState))]
 internal partial class UpdateStateJsonContext : JsonSerializerContext { }

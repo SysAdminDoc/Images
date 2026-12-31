@@ -82,6 +82,24 @@ public static class CliReport
         }
     }
 
+    // V140-375: when the last update check ran, whether it worked, and how big its answer was.
+    internal static void AppendUpdateCheck(StringBuilder report, UpdateCheckService.CheckAttempt? attempt)
+    {
+        if (attempt is null)
+        {
+            report.AppendLine("- Last check:        never");
+            return;
+        }
+
+        report.AppendLine($"- Last check:        {attempt.CheckedUtc:yyyy-MM-dd HH:mm:ss} UTC");
+        report.AppendLine(attempt.Error is null
+            ? $"- Result:            worked (latest {attempt.LatestTag})"
+            : $"- Result:            failed: {attempt.Error}");
+        report.AppendLine(attempt.ResponseBytes is { } bytes
+            ? $"- Answer size:       {bytes:N0} bytes"
+            : "- Answer size:       no answer");
+    }
+
     internal static void AppendDecoderStatus(StringBuilder report, string directory)
     {
         var complete = true;
@@ -187,6 +205,10 @@ public static class CliReport
         sb.AppendLine("Format coverage");
         sb.AppendLine($"- Open extensions:   {SupportedImageFormats.Extensions.Count}");
         sb.AppendLine($"- Export extensions: {ImageExportService.ExportExtensions.Length}");
+        sb.AppendLine();
+
+        sb.AppendLine("Update check");
+        AppendUpdateCheck(sb, UpdateCheckService.LastAttempt);
         sb.AppendLine();
 
         sb.AppendLine("Local data stores");

@@ -200,6 +200,33 @@ public sealed class UpdateCheckServiceTests
         Assert.Null(UpdateCheckService.ReadLastCheckedUtcFromFile(statePath));
     }
 
+    [Fact]
+    public async Task LastAttempt_KeepsTimeResultAndAnswerSize_BesideTheDailyGate_ForTheSystemReport()
+    {
+        const string json = """{"tag_name":"v99.0.0"}""";
+        using var http = ClientReturningJson(json);
+        var result = await UpdateCheckService.CheckAsync(http, FixedClock());
+        Assert.Equal(Encoding.UTF8.GetByteCount(json), result.ResponseBytes);
+
+        using var temp = TestDirectory.Create();
+        var statePath = Path.Combine(temp.Path, "update-check.json");
+        var gate = new DateTime(2026, 5, 4, 8, 0, 0, DateTimeKind.Utc);
+        var when = new DateTime(2026, 5, 5, 12, 30, 0, DateTimeKind.Utc);
+        UpdateCheckService.WriteLastCheckedUtcToFile(statePath, gate);
+        UpdateCheckService.WriteLastAttemptToFile(statePath, new UpdateCheckService.CheckAttempt(when, "HTTP 503", null, 120));
+
+        Assert.Equal(gate, UpdateCheckService.ReadLastCheckedUtcFromFile(statePath));
+        var attempt = UpdateCheckService.ReadLastAttemptFromFile(statePath);
+        var report = new StringBuilder();
+        CliReport.AppendUpdateCheck(report, attempt);
+        Assert.Contains("Last check:        2026-05-05 12:30:00 UTC", report.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Result:            failed: HTTP 503", report.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Answer size:       120 bytes", report.ToString(), StringComparison.Ordinal);
+
+        UpdateCheckService.WriteLastCheckedUtcToFile(statePath, when);
+        Assert.Equal(attempt, UpdateCheckService.ReadLastAttemptFromFile(statePath));
+    }
+
     private static Func<DateTime> FixedClock()
         => () => new DateTime(2026, 5, 5, 12, 0, 0, DateTimeKind.Utc);
 
