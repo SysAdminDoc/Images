@@ -50,6 +50,32 @@ public sealed class CatalogServiceTests
         Assert.Equal(asset.Tags, stored.Tags);
     }
 
+    [Fact]
+    public void Search_LeavesOutAWordWithADash_AndSearchesALoneDashOrDoubleDashAsWritten()
+    {
+        using var temp = TestDirectory.Create();
+        var clear = WriteImage(temp.Path, "clear.png", 8, 8);
+        var cloudy = WriteImage(temp.Path, "cloudy.png", 8, 8);
+        var dashed = WriteImage(temp.Path, "c--x.png", 8, 8);
+        WriteSubjects(clear, "sky");
+        WriteSubjects(cloudy, "sky", "clouds");
+        var service = new CatalogService(Path.Combine(temp.Path, "catalog.db"));
+        service.Rebuild([temp.Path]);
+
+        Assert.Equal(2, service.Search("sky").Assets.Count);
+        Assert.Equal(Path.GetFullPath(clear), Assert.Single(service.Search("sky -clouds").Assets).SourcePath);
+        Assert.Equal(Path.GetFullPath(dashed), Assert.Single(service.Search("--x").Assets).SourcePath);
+        Assert.Contains(service.Search("-").Assets, asset => asset.SourcePath == Path.GetFullPath(dashed));
+
+        static void WriteSubjects(string image, params string[] subjects) => File.WriteAllText(
+            image + ".xmp",
+            $"""
+            <x:xmpmeta xmlns:x="adobe:ns:meta/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/">
+              <rdf:RDF><rdf:Description><dc:subject><rdf:Bag>{string.Concat(subjects.Select(s => $"<rdf:li>{s}</rdf:li>"))}</rdf:Bag></dc:subject></rdf:Description></rdf:RDF>
+            </x:xmpmeta>
+            """);
+    }
+
     [Theory]
     [InlineData("manual.pdf")]
     [InlineData("photo.jpg")]

@@ -1427,15 +1427,19 @@ public sealed class CatalogService
         if (terms.Length == 0)
             return new CatalogAssetPage([], 0);
 
+        // V140-371: "-word" leaves out what matches the word; "-" alone and "--x" are searched as written.
+        var excluded = terms.Select(term => term.Length > 1 && term[0] == '-' && term[1] != '-').ToArray();
+        var words = terms.Select((term, i) => excluded[i] ? term[1..] : term).ToArray();
+
         limit = Math.Min(limit, 50_000);
         try
         {
             using var conn = Open();
-            var predicate = BuildSearchPredicate(terms.Length);
+            var predicate = BuildSearchPredicate(excluded);
             Action<SqliteCommand> addParameters = cmd =>
             {
-                for (var i = 0; i < terms.Length; i++)
-                    cmd.Parameters.AddWithValue($"$term{i}", $"%{EscapeLikePattern(terms[i])}%");
+                for (var i = 0; i < words.Length; i++)
+                    cmd.Parameters.AddWithValue($"$term{i}", $"%{EscapeLikePattern(words[i])}%");
             };
 
             var totalMatched = CountAssets(conn, predicate, addParameters);
@@ -2416,13 +2420,13 @@ public sealed class CatalogService
         return assets;
     }
 
-    private static string BuildSearchPredicate(int termCount)
+    private static string BuildSearchPredicate(IReadOnlyList<bool> excluded)
     {
-        var predicates = new string[termCount];
-        for (var i = 0; i < termCount; i++)
+        var predicates = new string[excluded.Count];
+        for (var i = 0; i < excluded.Count; i++)
         {
             var parameter = $"$term{i}";
-            predicates[i] = $"""
+            var match = $"""
                 (a.source_path LIKE {parameter} ESCAPE '\' COLLATE NOCASE
                  OR a.format LIKE {parameter} ESCAPE '\' COLLATE NOCASE
                  OR a.codec LIKE {parameter} ESCAPE '\' COLLATE NOCASE
@@ -2443,6 +2447,9 @@ public sealed class CatalogService
                             OR fold_text(p.region) LIKE fold_text({parameter}) ESCAPE '\'
                             OR fold_text(p.country) LIKE fold_text({parameter}) ESCAPE '\')))
                 """;
+            // An empty column makes its LIKE unknown, so a left-out word counts as matched only when
+            // some field really holds it.
+            predicates[i] = excluded[i] ? $"NOT COALESCE({match}, 0)" : match;
         }
         return string.Join(" AND ", predicates);
     }

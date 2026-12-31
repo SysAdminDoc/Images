@@ -254,6 +254,7 @@ public static class CliReport
         sb.AppendLine();
         sb.AppendLine("  Images.exe --catalog-search \"<terms>\"");
         sb.AppendLine("    Print indexed assets matching every filename, metadata, or tag term.");
+        sb.AppendLine("    A term starting with - leaves out what matches it: \"sky -clouds\".");
         sb.AppendLine();
         sb.AppendLine("  Images.exe --catalog-near <lat> <lon> <radiusKm>");
         sb.AppendLine("    Print indexed assets within the requested great-circle radius.");
