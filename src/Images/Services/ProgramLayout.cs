@@ -16,7 +16,8 @@ internal sealed record ProgramLayout(IReadOnlySet<string> Files, IReadOnlySet<st
     // The data and runtimes Images copies beside its programs.
     private static readonly string[] ShippedFolders = ["Codecs"];
 
-    private static readonly string[] AssetKinds = ["runtime", "native", "resources"];
+    // A build that isn't for one runtime lists its natives (ImageMagick's among them) under runtimeTargets.
+    private static readonly string[] AssetKinds = ["runtime", "native", "runtimeTargets", "resources"];
 
     /// <exception cref="IOException">
     /// <paramref name="programStem"/> has no .deps.json, so its files can't be told from others, or one can't be read.

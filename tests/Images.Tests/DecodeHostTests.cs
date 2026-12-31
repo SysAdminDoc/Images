@@ -232,6 +232,27 @@ public sealed class DecodeHostTests
             Assert.Contains($"{file}: {(files.Contains(file) ? "present" : "missing")}", report.ToString(), StringComparison.Ordinal);
     }
 
+    // A build that isn't for one runtime keeps ImageMagick's native library under runtimes, listed in
+    // runtimeTargets; leaving that folder closed stopped every decode in the container.
+    [Fact]
+    public void ProgramLayout_OpensTheRuntimesFolder_ABuildKeepsNativesIn()
+    {
+        using var temp = TestDirectory.Create();
+        Directory.CreateDirectory(Path.Combine(temp.Path, "runtimes", "win-x64", "native"));
+        Directory.CreateDirectory(Path.Combine(temp.Path, "Unrelated"));
+        File.WriteAllText(Path.Combine(temp.Path, "Images.DecodeHost.deps.json"), """
+            {"targets":{".NETCoreApp,Version=v10.0":{"Magick.NET-Q16-HDRI-AnyCPU/15.1.2":{
+              "runtime":{"lib/net8.0/Magick.NET-Q16-HDRI-AnyCPU.dll":{}},
+              "runtimeTargets":{"runtimes/win-x64/native/Magick.Native-Q16-HDRI-x64.dll":{"rid":"win-x64","assetType":"native"}}}}}}
+            """);
+
+        var layout = ProgramLayout.Read(temp.Path, "Images.DecodeHost");
+
+        Assert.Contains("runtimes", layout.Folders);
+        Assert.DoesNotContain("Unrelated", layout.Folders);
+        Assert.Contains("Magick.NET-Q16-HDRI-AnyCPU.dll", layout.Files);
+    }
+
     [Fact]
     public void FindHost_UsesACompleteCopy()
     {
