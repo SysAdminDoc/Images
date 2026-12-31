@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -96,7 +97,7 @@ public partial class SettingsWindow : Window
 
         _tabBeforeSearch ??= SettingsTabs.SelectedItem;
         var matches = _searchRows
-            .Where(row => words.All(word => row.Text.Contains(word, StringComparison.CurrentCultureIgnoreCase)))
+            .Where(row => words.All(word => SearchMatches(row.Text, word)))
             .ToList();
         foreach (var row in _searchRows.Except(matches))
         {
@@ -221,6 +222,14 @@ public partial class SettingsWindow : Window
         else
             element.SetCurrentValue(VisibilityProperty, Visibility.Collapsed);
     }
+
+    /// <summary>
+    /// Whether a setting's text holds a search word, compared the way the language the labels are
+    /// in compares (V140-359): under a Turkish regional format with English labels "image" still
+    /// finds "Image", and in French "resolution" finds the accented label.
+    /// </summary>
+    internal static bool SearchMatches(string text, string word)
+        => CultureInfo.CurrentUICulture.CompareInfo.IndexOf(text, word, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
 
     private void RestoreHiddenBySearch()
     {

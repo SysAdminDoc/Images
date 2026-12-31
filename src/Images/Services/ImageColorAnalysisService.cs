@@ -30,6 +30,12 @@ public static class ImageColorAnalysisService
                 Strings.ColorAnalysisArchiveUnavailable,
                 "");
 
+        return ViewDecoder.ReadBatch([new BrowseFile(path, BrowseRead.Color)])[0].Color
+            ?? new ImageColorAnalysis([], Strings.ColorAnalysisUnavailable, "");
+    }
+
+    internal static ImageColorAnalysis Analyze(string path)
+    {
         try
         {
             CodecRuntime.Configure();

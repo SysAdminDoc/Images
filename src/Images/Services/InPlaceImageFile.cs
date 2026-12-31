@@ -66,11 +66,11 @@ internal static class InPlaceImageFile
                 return FrameLayout.Other;
 
             var isGif = header.StartsWith("GIF8"u8);
-            if (MagickSafeReader.CountFrames(path) <= 1)
+            if (ViewDecoder.CountFrames(path) <= 1)
                 return FrameLayout.Single;
             return isGif || isWebP ? FrameLayout.Animation : isTiff ? FrameLayout.Pages : FrameLayout.Other;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or MagickException or ArgumentException or NotSupportedException or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or MagickException or DecodeHostException or ArgumentException or NotSupportedException or InvalidOperationException)
         {
             // An unknown count must never be treated as "one frame": the rest would be lost.
             return FrameLayout.Other;

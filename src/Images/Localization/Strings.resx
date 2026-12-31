@@ -450,6 +450,15 @@ Details written to:
   <data name="EditStackResizeTooLargeFormat" xml:space="preserve">
     <value>The saved edits ask for a resize to {0} x {1} pixels, larger than the 64-megapixel limit, so they were not applied.</value>
   </data>
+  <data name="EditStackStepTooLargeFormat" xml:space="preserve">
+    <value>A saved edit would make the picture {0} x {1} pixels, larger than the 64-megapixel limit, so the edits were not applied.</value>
+  </data>
+  <data name="EditStackTooManyStepsFormat" xml:space="preserve">
+    <value>The saved edits have {0} steps, more than the limit of {1}, so they were not applied.</value>
+  </data>
+  <data name="EditStackNumberNotUsableFormat" xml:space="preserve">
+    <value>A saved edit has a {0} value Images can't use, so the edits were not applied.</value>
+  </data>
   <data name="EditStackTooManyRedEyeMarksFormat" xml:space="preserve">
     <value>The saved edits hold {0} red-eye marks, more than the limit of {1}, so they were not applied.</value>
   </data>
@@ -1370,6 +1379,9 @@ Details written to:
   </data>
   <data name="RecoveryCenterLeftoverBackupDetailFormat" xml:space="preserve">
     <value>A rotate or crop that was cut short left {0}. It may be the only copy of a photo, but it doesn't say which one. Restore it under a name you choose, or discard it.</value>
+  </data>
+  <data name="RecoveryCenterLeftoverBackupPhotoGoneFormat" xml:space="preserve">
+    <value>{1} is the copy of {0} from before a rotate or crop. {0} was removed after that edit, so it wasn't put back on its own. Restore it, or discard it.</value>
   </data>
   <data name="RecoveryCenterLeftoverBackupHint" xml:space="preserve">
     <value>Restore puts the backup back in its folder under the name below. Discard sends it to the Recycle Bin.</value>
@@ -4605,14 +4617,14 @@ Details written to:
   <data name="CodecKeepWindowsUpdateCurrentAnd" xml:space="preserve">
     <value>Keep Windows Update current and update Store codec extensions from Microsoft Store &gt; Library &gt; Get updates.</value>
   </data>
-  <data name="CodecOK0481Clears" xml:space="preserve">
-    <value>OK: 0.48.1+ clears GHSA-6c8g-7p36-r338 / CVE-2026-44788 for this package gate; Images uses read-only archive streams.</value>
+  <data name="CodecOKSharpCompressFloor" xml:space="preserve">
+    <value>OK: 0.51.0+ clears GHSA-9wqh-c734-p5x8 and the ten advisories fixed with it; Images uses read-only archive streams.</value>
   </data>
-  <data name="CodecNeedsUpgradeGHSA6c8g7p36" xml:space="preserve">
-    <value>Needs upgrade: GHSA-6c8g-7p36-r338 / CVE-2026-44788 affects older SharpCompress versions.</value>
+  <data name="CodecNeedsUpgradeSharpCompress" xml:space="preserve">
+    <value>Needs upgrade: GHSA-9wqh-c734-p5x8 and ten more advisories affect SharpCompress before 0.51.0.</value>
   </data>
-  <data name="CodecKeepSharpCompressAt048" xml:space="preserve">
-    <value>Keep SharpCompress at 0.48.1+ and avoid WriteToDirectory() extraction helpers.</value>
+  <data name="CodecKeepSharpCompressAtFloor" xml:space="preserve">
+    <value>Keep SharpCompress at 0.51.0+ and avoid WriteToDirectory() extraction helpers.</value>
   </data>
   <data name="CodecOptionalRuntime" xml:space="preserve">
     <value>Optional runtime</value>
@@ -4671,6 +4683,9 @@ Details written to:
   <data name="CodecSelectedPathWindowsMLRegistersFormat" xml:space="preserve">
     <value>Selected path: {0}. Windows ML registers only already-ready certified providers; no provider is downloaded silently.</value>
   </data>
+  <data name="OnnxNeedsWindows1903" xml:space="preserve">
+    <value>Needs Windows 10 version 1903 or later.</value>
+  </data>
   <data name="CodecKeepTheWindowsMLRuntime" xml:space="preserve">
     <value>Keep the Windows ML runtime current and run the pinned add-model smoke through every detected NPU, GPU, and CPU path.</value>
   </data>
@@ -4726,7 +4741,7 @@ Details written to:
     <value>PDF/EPS/PS/AI rasterized at 144 DPI; multi-page documents navigate page-by-page.</value>
   </data>
   <data name="CodecInstallGhostscriptOrPlaceA" xml:space="preserve">
-    <value>Install Ghostscript or place a redistributable runtime under Codecs\Ghostscript to enable previews.</value>
+    <value>The Ghostscript that comes with Images is missing or damaged. Reinstall Images to turn document previews back on.</value>
   </data>
   <data name="CodecArchiveBooks" xml:space="preserve">
     <value>Archive books</value>
@@ -4814,6 +4829,9 @@ Details written to:
   </data>
   <data name="RecoveryPutBackTheCopyOfFormat" xml:space="preserve">
     <value>Put back the copy of {0} kept before "{1}". The changed version was kept.</value>
+  </data>
+  <data name="RecoverySidecarChangedSinceFormat" xml:space="preserve">
+    <value>{0} changed after the edit, so it was left as it is.</value>
   </data>
   <data name="RecoveryPutBackTheCopyOfFormat2" xml:space="preserve">
     <value>Put back the copy of {0} kept before the change.</value>
@@ -5073,6 +5091,9 @@ Details written to:
   <data name="AboutDataPortableFormat" xml:space="preserve">
     <value>{0} (portable)</value>
   </data>
+  <data name="AboutDataPortableOlderCopyFormat" xml:space="preserve">
+    <value>{0} (portable). This copy was unpacked inside an older one, whose settings and library are still in {1}. Close Images and move what's in that folder here to keep using them.</value>
+  </data>
   <data name="AboutDataPortableKeptFormat" xml:space="preserve">
     <value>{0}. This copy kept its data here before portable.txt was added, so it stays here. Move it into a Data folder beside Images.exe to go portable.</value>
   </data>
@@ -5153,6 +5174,9 @@ Details written to:
   </data>
   <data name="MetadataTemplateNotWrittenFormat" xml:space="preserve">
     <value>The change to template "{0}" couldn't be written to disk. It holds until Images closes.</value>
+  </data>
+  <data name="MetadataStripJpegUnreadable" xml:space="preserve">
+    <value>Images can't take this JPEG's metadata apart safely, so the file was left unchanged instead of being re-encoded.</value>
   </data>
   <data name="SettingsTransferWeakenedFormat" xml:space="preserve">
     <value>This file switched off: {0}. Undo puts it back.</value>
@@ -8622,6 +8646,18 @@ Details written to:
   </data>
   <data name="MainLoadErrorDecoderRefusedHelp" xml:space="preserve">
     <value>Install Images again so the viewer and its decoder come from the same build, then reopen the file. Images won't read the picture inside the viewer instead.</value>
+  </data>
+  <data name="MainLoadErrorDecoderMissingFormat" xml:space="preserve">
+    <value>Images couldn't find {0}.</value>
+  </data>
+  <data name="MainLoadErrorDecoderMissingHelp" xml:space="preserve">
+    <value>Reinstall Images or extract the whole ZIP again. Your antivirus may have quarantined Images.DecodeHost.exe.</value>
+  </data>
+  <data name="MainLoadErrorDecoderSandboxFormat" xml:space="preserve">
+    <value>Windows couldn't start the decoder sandbox. {0}</value>
+  </data>
+  <data name="MainLoadErrorDecoderSandboxHelp" xml:space="preserve">
+    <value>Check that you can read the Images folder and write to your temporary folder, then try again. Run Images --system-info for details.</value>
   </data>
   <data name="MainLoadErrorDecodeHelp" xml:space="preserve">
     <value>Try another file, reveal the file in Explorer, or reload after another app finishes writing it.</value>
@@ -12341,5 +12377,83 @@ Details written to:
   </data>
   <data name="FaceReviewRenameUndonePartialFormat_Other" xml:space="preserve">
     <value>Rename undone in {0} sidecars; {1} changed since and were left as they are.</value>
+  </data>
+  <data name="FormatsFilterSupportedFiles" xml:space="preserve">
+    <value>Supported files</value>
+  </data>
+  <data name="FormatsFilterVectorAndDocument" xml:space="preserve">
+    <value>Vector and document previews</value>
+  </data>
+  <data name="FormatsFilterAllFiles" xml:space="preserve">
+    <value>All files</value>
+  </data>
+  <data name="FormatsDropUnsupported" xml:space="preserve">
+    <value>Drop a supported image, archive book, RAW, design, vector, or document preview file.</value>
+  </data>
+  <data name="FormatsFamilyDocument" xml:space="preserve">
+    <value>document/vector</value>
+  </data>
+  <data name="FormatsFamilyAdobeRaster" xml:space="preserve">
+    <value>Adobe raster</value>
+  </data>
+  <data name="FormatsFamilyVector" xml:space="preserve">
+    <value>vector</value>
+  </data>
+  <data name="FormatsFamilyArchiveBook" xml:space="preserve">
+    <value>archive book</value>
+  </data>
+  <data name="FormatsFamilyImage" xml:space="preserve">
+    <value>image</value>
+  </data>
+  <data name="FormatsUnsupportedVideo" xml:space="preserve">
+    <value>Images shows still pictures. Open videos in Media Player, VLC or mpv.</value>
+  </data>
+  <data name="FormatsUnsupportedAudio" xml:space="preserve">
+    <value>Audio files can't be shown. Open them in Media Player, foobar2000 or VLC.</value>
+  </data>
+  <data name="FormatsUnsupportedWordProcessor" xml:space="preserve">
+    <value>Word processor documents aren't pictures. Open them in Word, LibreOffice or your usual editor.</value>
+  </data>
+  <data name="FormatsUnsupportedSpreadsheet" xml:space="preserve">
+    <value>Spreadsheets aren't pictures. Open them in Excel or LibreOffice Calc.</value>
+  </data>
+  <data name="FormatsUnsupportedPresentation" xml:space="preserve">
+    <value>Presentations aren't pictures. Open them in PowerPoint, Keynote or LibreOffice Impress.</value>
+  </data>
+  <data name="FormatsUnsupportedText" xml:space="preserve">
+    <value>Text files aren't pictures. Open them in Notepad, VS Code or a browser.</value>
+  </data>
+  <data name="FormatsUnsupportedDesignSuite" xml:space="preserve">
+    <value>Images can't read native design suite documents. Export the artboards to PSD, PDF, PNG or TIFF and open the export.</value>
+  </data>
+  <data name="FormatsDecodeHeif" xml:space="preserve">
+    <value>This HEIC or HEIF photo couldn't be decoded. It may be damaged, or it may use a feature the decoder doesn't handle. Save a JPEG or PNG copy from the phone or app that made it, then open that.</value>
+  </data>
+  <data name="FormatsDecodeAvif" xml:space="preserve">
+    <value>This AVIF image couldn't be decoded. It may be damaged, or it may use a feature the decoder doesn't handle. Save a PNG or JPEG copy from the app that made it, then open that.</value>
+  </data>
+  <data name="FormatsDecodeRaw" xml:space="preserve">
+    <value>Some cameras write RAW files this decoder doesn't know yet. Convert the file to DNG with Adobe DNG Converter, then open the DNG.</value>
+  </data>
+  <data name="FormatsDecodePsd" xml:space="preserve">
+    <value>Photoshop files with 32-bit channels or newer adjustment layer types may not decode. Export a PNG or TIFF from Photoshop and open that.</value>
+  </data>
+  <data name="FormatsDecodeTiff" xml:space="preserve">
+    <value>This TIFF uses a compression or channel layout the decoder can't read. Save it again as a standard TIFF (LZW or no compression) from another editor, then reload.</value>
+  </data>
+  <data name="FormatsDecodeSvg" xml:space="preserve">
+    <value>SVG files with scripts, advanced filters or outside references may not render. Open it in a browser to see it, or export a PNG.</value>
+  </data>
+  <data name="FormatsDecodeXcf" xml:space="preserve">
+    <value>GIMP files with newer blend modes may not decode. Flatten the image and export a PNG or TIFF from GIMP, then open that.</value>
+  </data>
+  <data name="FormatsDecodeExr" xml:space="preserve">
+    <value>This OpenEXR file uses a channel layout the decoder can't read. Convert it to PNG or TIFF with ImageMagick or another EXR viewer.</value>
+  </data>
+  <data name="FormatsDecodeDocument" xml:space="preserve">
+    <value>This document couldn't be previewed. It may be damaged or password protected. If no PDF, EPS or AI file opens, the Ghostscript that comes with Images is missing or damaged. Check Document previews in About Images, under Diagnostics, and reinstall Images to put it back.</value>
+  </data>
+  <data name="FormatsDecodeArchive" xml:space="preserve">
+    <value>This archive has no pages Images can show. It may be encrypted or damaged, or its pictures may sit outside safe folder paths. Extract it and open the pictures instead.</value>
   </data>
 </root>

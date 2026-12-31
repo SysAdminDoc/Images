@@ -6,6 +6,9 @@ using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
 
+internal sealed record PictureDetails(List<MetadataFact> Rows, double? Latitude, double? Longitude,
+    PhotoDescription Description, IReadOnlyList<GenerationFact> GenerationRows, string? DigitalSourceType);
+
 /// <summary>
 /// Read-only photo metadata summary for the viewer details panel. This deliberately stays
 /// local and side-effect-free: no metadata writes, no map opens, no file mutation.
@@ -33,74 +36,14 @@ public static class ImageMetadataService
 
         try
         {
-            using var stream = OpenSharedRead(path);
-            using var image = MagickSafeReader.Ping(path, new MagickReadSettings
-            {
-                FrameIndex = 0,
-                FrameCount = 1,
-                BackgroundColor = MagickColors.White
-            });
+            var details = ViewDecoder.ReadBatch([new BrowseFile(path, BrowseRead.Details)])[0].Details;
+            if (details is null)
+                return PhotoMetadata.Empty;
 
-            var rows = new List<MetadataFact>(16);
-            var exif = image.GetExifProfile();
-            if (exif is not null)
-            {
-                // Taken before any value is read: once the library has parsed the profile it hands
-                // back a rewritten copy without the values it set aside.
-                var exifBytes = exif.ToByteArray();
-                var captured = MetadataDate.FromExif(exif);
-                if (captured.HasValue)
-                    rows.Add(new MetadataFact(Strings.MetadataCaptured, captured.ToDisplay(CultureInfo.CurrentCulture)));
-                else
-                    AddFileNameDate(rows, path);
-
-                // ComfyUI borrows these two for its node graph.
-                var camera = FormatCamera(
-                    Clean(ReadCameraTag(exif, ExifTag.Make)),
-                    Clean(ReadCameraTag(exif, ExifTag.Model)));
-                if (camera is not null)
-                    rows.Add(new MetadataFact(Strings.MetadataCamera, camera));
-
-                var lens = Clean(ReadString(exif, ExifTag.LensModel));
-                if (lens is not null)
-                    rows.Add(new MetadataFact(Strings.MetadataLens, lens));
-
-                var exposure = FormatExposure(
-                    ReadRational(exif, ExifTag.ExposureTime),
-                    ReadRational(exif, ExifTag.FNumber),
-                    ReadIso(exif));
-                if (exposure is not null)
-                    rows.Add(new MetadataFact(Strings.MetadataExposure, exposure));
-
-                var focal = FormatFocalLength(
-                    ReadRational(exif, ExifTag.FocalLength),
-                    ReadUInt16(exif, ExifTag.FocalLengthIn35mmFilm));
-                if (focal is not null)
-                    rows.Add(new MetadataFact(Strings.MetadataFocal, focal));
-
-                AppendExif31Rows(rows, Exif31MetadataReader.Read(stream, exif.ToByteArray()));
-
-                var latitude = ToDecimalDegrees(
-                    ReadRationalArray(exif, ExifTag.GPSLatitude),
-                    Clean(ReadString(exif, ExifTag.GPSLatitudeRef)));
-                var longitude = ToDecimalDegrees(
-                    ReadRationalArray(exif, ExifTag.GPSLongitude),
-                    Clean(ReadString(exif, ExifTag.GPSLongitudeRef)));
-                if ((latitude is null || longitude is null) && MetadataWriteService.TryReadExifLocation(exifBytes, out var stored))
-                    (latitude, longitude) = (stored.Latitude, stored.Longitude);
-                // A coordinate that isn't a number or is off the globe gives no row and no map link.
-                if (PhotoLocation.TryCreate(latitude, longitude) is { } location)
-                    AddLocationRows(rows, location);
-            }
-            else
-            {
-                AddFileNameDate(rows, path);
-            }
-
-            // V140-135, V140-243: a file can keep its location only in its XMP sidecar, and a JPEG
-            // in its own XMP packet too.
-            if (!rows.Any(row => row.Location is not null) && XmpLocation(path) is { } xmpLocation)
-                AddLocationRows(rows, xmpLocation);
+            // Sidecars and the place-name database stay with the viewer.
+            var rows = details.Rows;
+            if ((PhotoLocation.TryCreate(details.Latitude, details.Longitude) ?? XmpLocation(path)) is { } location)
+                AddLocationRows(rows, location);
 
             var extension = Path.GetExtension(path);
             var gainMap = GainMapInspection.Absent;
@@ -112,14 +55,13 @@ public static class ImageMetadataService
             if (extension.Equals(".jxl", StringComparison.OrdinalIgnoreCase))
                 AppendJxlRow(rows, JxlInspectionService.Inspect(path));
 
-            var generation = AiGenerationMetadataReader.Read(path, image);
-            if (generation.DigitalSourceType is not null)
-                rows.Add(new MetadataFact(Strings.MetadataDigitalSourceType, generation.DigitalSourceType));
+            if (details.DigitalSourceType is not null)
+                rows.Add(new MetadataFact(Strings.MetadataDigitalSourceType, details.DigitalSourceType));
 
             return new PhotoMetadata(rows.Count == 0 ? PhotoMetadata.Empty.Rows : rows)
             {
-                Description = PhotoDescriptionReader.Read(image),
-                GenerationRows = generation.Facts.Count == 0 ? PhotoMetadata.Empty.GenerationRows : generation.Facts,
+                Description = details.Description,
+                GenerationRows = details.GenerationRows.Count == 0 ? PhotoMetadata.Empty.GenerationRows : details.GenerationRows,
                 GainMap = gainMap
             };
         }
@@ -130,8 +72,67 @@ public static class ImageMetadataService
         }
     }
 
-    private static FileStream OpenSharedRead(string path)
-        => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+    internal static PictureDetails ExtractDetails(string path, MagickImage image)
+    {
+        using var stream = MagickSafeReader.OpenSharedRead(path);
+        var rows = new List<MetadataFact>(16);
+        double? latitude = null, longitude = null;
+        var exif = image.GetExifProfile();
+        if (exif is not null)
+        {
+            // Taken before any value is read: once the library has parsed the profile it hands
+            // back a rewritten copy without the values it set aside.
+            var exifBytes = exif.ToByteArray();
+            var captured = MetadataDate.FromExif(exif);
+            if (captured.HasValue)
+                rows.Add(new MetadataFact(Strings.MetadataCaptured, captured.ToDisplay(CultureInfo.CurrentCulture)));
+            else
+                AddFileNameDate(rows, path);
+
+            // ComfyUI borrows these two for its node graph.
+            var camera = FormatCamera(
+                Clean(ReadCameraTag(exif, ExifTag.Make)),
+                Clean(ReadCameraTag(exif, ExifTag.Model)));
+            if (camera is not null)
+                rows.Add(new MetadataFact(Strings.MetadataCamera, camera));
+
+            var lens = Clean(ReadString(exif, ExifTag.LensModel));
+            if (lens is not null)
+                rows.Add(new MetadataFact(Strings.MetadataLens, lens));
+
+            var exposure = FormatExposure(
+                ReadRational(exif, ExifTag.ExposureTime),
+                ReadRational(exif, ExifTag.FNumber),
+                ReadIso(exif));
+            if (exposure is not null)
+                rows.Add(new MetadataFact(Strings.MetadataExposure, exposure));
+
+            var focal = FormatFocalLength(
+                ReadRational(exif, ExifTag.FocalLength),
+                ReadUInt16(exif, ExifTag.FocalLengthIn35mmFilm));
+            if (focal is not null)
+                rows.Add(new MetadataFact(Strings.MetadataFocal, focal));
+
+            AppendExif31Rows(rows, Exif31MetadataReader.Read(stream, exif.ToByteArray()));
+
+            latitude = ToDecimalDegrees(
+                ReadRationalArray(exif, ExifTag.GPSLatitude),
+                Clean(ReadString(exif, ExifTag.GPSLatitudeRef)));
+            longitude = ToDecimalDegrees(
+                ReadRationalArray(exif, ExifTag.GPSLongitude),
+                Clean(ReadString(exif, ExifTag.GPSLongitudeRef)));
+            if ((latitude is null || longitude is null) && MetadataWriteService.TryReadExifLocation(exifBytes, out var stored))
+                (latitude, longitude) = (stored.Latitude, stored.Longitude);
+        }
+        else
+        {
+            AddFileNameDate(rows, path);
+        }
+
+        var generation = AiGenerationMetadataReader.Read(path, image);
+        return new PictureDetails(rows, latitude, longitude, PhotoDescriptionReader.Read(image),
+            generation.Facts, generation.DigitalSourceType);
+    }
 
     private static void AddLocationRows(List<MetadataFact> rows, PhotoLocation location)
     {

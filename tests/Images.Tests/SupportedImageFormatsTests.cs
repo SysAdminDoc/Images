@@ -55,6 +55,19 @@ public sealed class SupportedImageFormatsTests
         Assert.Equal(expected, SupportedImageFormats.FamilyLabelForExtension(extension));
     }
 
+    [Fact]
+    public void DecodeAdvice_PointsDocumentsAtTheBundledGhostscript_AndOffersNoMissingButton()
+    {
+        var document = SupportedImageFormats.SuggestionForDecodeFailure("pdf");
+        Assert.Contains("the Ghostscript that comes with Images is missing or damaged", document, StringComparison.Ordinal);
+        Assert.Contains("About Images", document, StringComparison.Ordinal);
+        Assert.DoesNotContain("Install Ghostscript", document, StringComparison.Ordinal);
+
+        // A missing Store extension gets its own card with the Get button, so this hint never sits beside one.
+        foreach (var extension in new[] { "heic", "avif" })
+            Assert.DoesNotContain("button", SupportedImageFormats.SuggestionForDecodeFailure(extension), StringComparison.OrdinalIgnoreCase);
+    }
+
     [Theory]
     [InlineData("JPG", true)]
     [InlineData("png", true)]

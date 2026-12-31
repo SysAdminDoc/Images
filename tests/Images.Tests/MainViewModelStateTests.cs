@@ -436,6 +436,63 @@ public sealed class MainViewModelStateTests
             DateTimeOffset.UnixEpoch);
     }
 
+    // V140-343: renaming a photo outside the burst keeps the burst folded while its stacks are
+    // worked out again, and a re-sort of the same photos works nothing out again.
+    [Fact]
+    public void GalleryStacks_StayFoldedThroughARename_AndAResortStartsNoBuild()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var a = WritePng(temp.Path, "a.png");
+            var b = WritePng(temp.Path, "b.png");
+            var c = WritePng(temp.Path, "c.png");
+            var d = WritePng(temp.Path, "d.png");
+            var renamed = Path.Combine(temp.Path, "z.png");
+            using var viewModel = CreateViewModelWithFastPreview(temp);
+            using var hold = new ManualResetEventSlim(true);
+            var builds = 0;
+            viewModel.GalleryStackBuilder = (_, token) =>
+            {
+                Interlocked.Increment(ref builds);
+                hold.Wait(token);
+                var burst = new[] { a, b, c }.Select(StackRecord).ToArray();
+                return [new NearDuplicateStack("burst", burst[0], burst, 0, TimeSpan.Zero, null)];
+            };
+
+            viewModel.OpenFile(d);
+            viewModel.ToggleGalleryCommand.Execute(null);
+            PumpUntil(() => viewModel.GalleryItems.Count == 2, timeoutSeconds: 10);
+
+            hold.Reset();
+            viewModel.EditableStem = "z";
+            viewModel.FlushPendingRename();
+            PumpUntil(() => viewModel.GalleryItems.Any(item => item.Path == renamed) && Volatile.Read(ref builds) >= 2, timeoutSeconds: 10);
+            var counts = new List<int>();
+            for (var i = 0; i < 20; i++)
+            {
+                PumpFor(TimeSpan.FromMilliseconds(20));
+                counts.Add(viewModel.GalleryItems.Count);
+            }
+
+            Assert.All(counts, count => Assert.Equal(2, count));
+            Assert.Equal(3, viewModel.GalleryItems[0].StackCount);
+            hold.Set();
+            PumpFor(TimeSpan.FromMilliseconds(300));
+            var built = Volatile.Read(ref builds);
+
+            viewModel.SetFolderSortCommand.Execute(DirectorySortMode.NameDescending);
+            PumpFor(TimeSpan.FromMilliseconds(300));
+
+            Assert.Equal(built, Volatile.Read(ref builds));
+            Assert.Equal([renamed, a], viewModel.GalleryItems.Select(item => item.Path).ToArray());
+        });
+
+        static CatalogAssetRecord StackRecord(string path) => new(
+            path, path, 1, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 1, 1, "PNG", "PNG", null, [], null, null,
+            DateTimeOffset.UnixEpoch);
+    }
+
     // V140-314: the photo picked to stand for a stack still does after a restart, even though
     // another photo joined the stack and gave it a new id. Once the chosen photo leaves the stack,
     // the stack shows its default cover again.
@@ -1040,6 +1097,37 @@ public sealed class MainViewModelStateTests
     }
 
     [Fact]
+    public void ANameTypedOverARawsEmbeddedPreview_RenamesTheRaw_AndKeepsItsExtension()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var first = WritePng(temp.Path, "a.png");
+            var raw = Path.Combine(temp.Path, "b.cr3");
+            var preview = RawEmbeddedPreviewTests.Jpeg(64, 48);
+            File.WriteAllBytes(raw, RawEmbeddedPreviewTests.BuildCr3(preview, preview, preview));
+            using var viewModel = new MainViewModel(CreateSettings(temp));
+            viewModel.OpenFile(first);
+            PumpUntil(() => !viewModel.IsOperationBusy && !viewModel.IsImageLoading, timeoutSeconds: 15);
+
+            // The preview shows at once; the full decode waits until the test is done.
+            var fullDecode = new TaskCompletionSource();
+            viewModel.DecodeStartingForTests = (path, _) =>
+                path.EndsWith(".cr3", StringComparison.OrdinalIgnoreCase) ? fullDecode.Task : Task.CompletedTask;
+            viewModel.BeginOpenFile(raw);
+            PumpUntil(() => viewModel.CurrentPath == raw, timeoutSeconds: 15);
+
+            viewModel.EditableStem = "x";
+            viewModel.FlushPendingRename();
+
+            Assert.True(File.Exists(Path.Combine(temp.Path, "x.cr3")));
+            Assert.False(File.Exists(Path.Combine(temp.Path, "x.png")));
+            Assert.True(File.Exists(first));
+            fullDecode.SetResult();
+        });
+    }
+
+    [Fact]
     public void AFilmstripClick_ReturnsBeforeTheDecode_AndShowsTheLoadingState()
     {
         RunOnSta(() =>
@@ -1114,7 +1202,10 @@ public sealed class MainViewModelStateTests
         RunOnSta(() =>
         {
             using var temp = TestDirectory.Create();
-            var picture = WritePng(temp.Path, "a.png");
+            var picture = Path.Combine(temp.Path, "a.tga");
+            using (var image = new ImageMagick.MagickImage(ImageMagick.MagickColors.SteelBlue, 16, 16))
+                image.Write(picture, ImageMagick.MagickFormat.Tga);
+            using var isolation = DecodeHostPool.RequireIsolationForTests();
             using var refusing = DecodeHostTests.EndingHostPool();
             using var chosen = ViewDecoder.UsePool(refusing);
             using var viewModel = CreateViewModelWithFastPreview(temp);
@@ -2321,6 +2412,66 @@ public sealed class MainViewModelStateTests
             Assert.NotNull(viewModel.CurrentImage);
             slow.SetResult();
         });
+    }
+
+    [Fact]
+    public void NextPressedAgainBeforeAnEncryptedArchiveFails_AsksForNoPassword()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var first = WritePng(temp.Path, "a.png");
+            var page = WritePng(Directory.CreateDirectory(Path.Combine(temp.Path, "pages")).FullName, "page.png");
+            var archive = Path.Combine(temp.Path, "b.cbz");
+            using (var zip = ZipFile.Open(archive, ZipArchiveMode.Create))
+                zip.CreateEntryFromFile(page, "page.png", CompressionLevel.NoCompression);
+            MarkEveryZipEntryEncrypted(archive);
+            var third = WritePng(temp.Path, "c.png");
+            using var viewModel = new MainViewModel(CreateSettings(temp));
+            var prompts = 0;
+            viewModel.RequestArchivePassword = _ =>
+            {
+                prompts++;
+                return "secret";
+            };
+            viewModel.OpenFile(first);
+            PumpUntil(() => !viewModel.IsOperationBusy && viewModel.PositionText == "1 / 3", timeoutSeconds: 15);
+
+            // Next is pressed again once the archive's decode has started and before it fails.
+            var archiveDecodeStarted = false;
+            viewModel.DecodeStartingForTests = (path, _) =>
+            {
+                if (path.EndsWith(".cbz", StringComparison.OrdinalIgnoreCase) && !archiveDecodeStarted)
+                {
+                    archiveDecodeStarted = true;
+                    Dispatcher.CurrentDispatcher.BeginInvoke(() => viewModel.NextCommand.Execute(null));
+                }
+                return Task.CompletedTask;
+            };
+            viewModel.NextCommand.Execute(null);
+            PumpUntil(() => viewModel.CurrentPath == third && !viewModel.IsImageLoading, timeoutSeconds: 15);
+            // The archive's own failure lands a moment later.
+            PumpFor(TimeSpan.FromSeconds(1));
+
+            Assert.True(archiveDecodeStarted);
+            Assert.Equal(0, prompts);
+        });
+    }
+
+    // Sets the "encrypted" bit in every local and central header, so a reader asks for a password.
+    private static void MarkEveryZipEntryEncrypted(string path)
+    {
+        var bytes = File.ReadAllBytes(path);
+        for (var at = 0; at + 4 <= bytes.Length; at++)
+        {
+            var signature = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(at));
+            if (signature == 0x04034B50)
+                bytes[at + 6] |= 1;
+            else if (signature == 0x02014B50)
+                bytes[at + 8] |= 1;
+        }
+
+        File.WriteAllBytes(path, bytes);
     }
 
     [Fact]

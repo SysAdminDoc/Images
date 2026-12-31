@@ -38,6 +38,30 @@ public static class GalleryStackCovers
         settings.SetString(Keys.GalleryStackCovers, JsonSerializer.Serialize(choices.Take(MaxChoices).ToArray()));
     }
 
+    /// <summary>
+    /// Moves the choices of renamed photos to their new names, keeping their places in the list, so
+    /// a renamed cover still stands for its stack (V140-361). True when a choice moved.
+    /// </summary>
+    public static bool Rename(SettingsService settings, IEnumerable<(string From, string To)> moves)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(moves);
+        var renamed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (from, to) in moves)
+            renamed[from] = to;
+
+        var stored = Parse(settings.GetString(Keys.GalleryStackCovers));
+        if (renamed.Count == 0 || !stored.Any(renamed.ContainsKey))
+            return false;
+
+        var choices = stored
+            .Select(path => renamed.TryGetValue(path, out var to) ? to : path)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        settings.SetString(Keys.GalleryStackCovers, JsonSerializer.Serialize(choices));
+        return true;
+    }
+
     /// <summary>Takes every choice out, for the privacy reset, and returns what was stored so its Undo can put it back.</summary>
     public static string? Wipe(SettingsService settings)
     {

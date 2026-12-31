@@ -91,6 +91,35 @@ internal sealed class GalleryStackState
         _covers.Clear();
     }
 
+    /// <summary>
+    /// Takes out photos that left the folder while its stacks are worked out again (V140-343). A
+    /// stack left with one photo goes, and one that lost its default cover shows its first photo left.
+    /// </summary>
+    public void KeepOnly(IReadOnlySet<string> present)
+    {
+        if (_byPath.Keys.All(present.Contains))
+            return;
+
+        var byPath = new Dictionary<string, Stack>(StringComparer.OrdinalIgnoreCase);
+        var kept = new List<Stack>(_stacks.Count);
+        foreach (var stack in _stacks)
+        {
+            var members = stack.Members.Where(present.Contains).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (members.Count < 2)
+                continue;
+
+            var keptStack = members.Count == stack.Members.Count
+                ? stack
+                : stack with { Members = members, DefaultCover = members.Contains(stack.DefaultCover) ? stack.DefaultCover : members.First() };
+            kept.Add(keptStack);
+            foreach (var path in keptStack.Members)
+                byPath.TryAdd(path, keptStack);
+        }
+
+        _byPath = byPath;
+        _stacks = kept;
+    }
+
     public bool TryGet(string path, out Stack stack) => _byPath.TryGetValue(path, out stack!);
 
     public string CoverOf(Stack stack)

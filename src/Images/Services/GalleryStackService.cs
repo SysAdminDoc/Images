@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.IO;
-using ImageMagick;
 
 namespace Images.Services;
 
@@ -22,17 +21,17 @@ public sealed class GalleryStackService
     private static readonly ConcurrentDictionary<string, CachedRecord> ReadCache = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly Func<string, IReadOnlyList<CatalogAssetRecord>> _catalogFolder;
-    private readonly Func<string, CancellationToken, CatalogAssetRecord?> _read;
+    private readonly Func<string, CancellationToken, CatalogAssetRecord?>? _read;
     private readonly NearDuplicateStackService _stacks = new();
 
     public GalleryStackService()
-        : this(CatalogFolder, ReadRecord)
+        : this(CatalogFolder)
     {
     }
 
     internal GalleryStackService(
         Func<string, IReadOnlyList<CatalogAssetRecord>> catalogFolder,
-        Func<string, CancellationToken, CatalogAssetRecord?> read)
+        Func<string, CancellationToken, CatalogAssetRecord?>? read = null)
     {
         _catalogFolder = catalogFolder;
         _read = read;
@@ -53,7 +52,7 @@ public sealed class GalleryStackService
             ReadCache.Clear();
 
         var records = new List<CatalogAssetRecord>(paths.Count);
-        var reads = 0;
+        var pending = new List<(string Path, long Length, DateTimeOffset ModifiedUtc)>();
         foreach (var path in paths)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -74,14 +73,24 @@ public sealed class GalleryStackService
                 continue;
             }
 
-            if (reads >= MaxReadPerBuild)
-                continue;
+            if (pending.Count < MaxReadPerBuild)
+                pending.Add((path, length, modifiedUtc));
+        }
 
-            reads++;
-            var record = _read(path, cancellationToken);
-            ReadCache[path] = new CachedRecord(length, modifiedUtc, record);
-            if (record is not null)
-                records.Add(record);
+        foreach (var batch in pending.Chunk(DecodeHostProtocol.MaxBatch))
+        {
+            var facts = _read is null
+                ? ViewDecoder.ReadBatch(batch.Select(item => new BrowseFile(item.Path, BrowseRead.Stack)).ToArray(), cancellationToken)
+                : null;
+            for (var i = 0; i < batch.Length; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var (path, length, modifiedUtc) = batch[i];
+                var record = _read is null ? ReadRecord(path, facts![i]) : _read(path, cancellationToken);
+                ReadCache[path] = new CachedRecord(length, modifiedUtc, record);
+                if (record is not null)
+                    records.Add(record);
+            }
         }
 
         return _stacks.Build(records.Where(record => record.ExifFacts.CapturedUtc.HasValue), limit: 10_000);
@@ -92,27 +101,15 @@ public sealed class GalleryStackService
     /// perceptual hash. Files still in the cloud and documents are left alone, and a photo with no
     /// capture time is never decoded, since it can't stack.
     /// </summary>
-    internal static CatalogAssetRecord? ReadRecord(string path, CancellationToken cancellationToken)
+    private static CatalogAssetRecord? ReadRecord(string path, BrowseFacts facts)
     {
+        if (facts.Header is not { } header || header.Exif.CapturedUtc is null || facts.PerceptualHash is not { } hash)
+            return null;
+
         try
         {
-            // Asked first: the held check reads the start of the file, and that downloads it.
-            if (CloudFileState.IsOnlineOnly(path) || SupportedImageFormats.IsArchive(path) ||
-                BackgroundDecodePolicy.GetHeldType(path) is not null)
-                return null;
-
-            CodecRuntime.Configure();
             var info = new FileInfo(path);
-            using var header = MagickSafeReader.Ping(path, new MagickReadSettings { FrameIndex = 0, FrameCount = 1 });
-            var exif = CatalogExifExtractor.Extract(header);
-            if (exif.CapturedUtc is null)
-                return null;
-
-            var (width, height) = MagickSafeReader.GetUprightSize(header);
-            Span<double> luminance = stackalloc double[PerceptualHashService.SampleCount];
-            var hash = PerceptualHashService.TryComputeAverageHash(path, luminance, cancellationToken);
-            if (hash is null)
-                return null;
+            var (width, height) = header.UprightSize;
 
             return new CatalogAssetRecord(
                 SourcePath: path,
@@ -121,8 +118,8 @@ public sealed class GalleryStackService
                 SizeBytes: info.Length,
                 CreatedUtc: new DateTimeOffset(info.CreationTimeUtc),
                 ModifiedUtc: new DateTimeOffset(info.LastWriteTimeUtc),
-                Width: (int)Math.Min(width, int.MaxValue),
-                Height: (int)Math.Min(height, int.MaxValue),
+                Width: width,
+                Height: height,
                 Format: Path.GetExtension(path).TrimStart('.').ToUpperInvariant(),
                 Codec: header.Format.ToString(),
                 Rating: null,
@@ -130,14 +127,10 @@ public sealed class GalleryStackService
                 SidecarPath: null,
                 SidecarModifiedUtc: null,
                 ScannedUtc: DateTimeOffset.UtcNow,
-                Exif: exif,
+                Exif: header.Exif,
                 PerceptualHash: hash);
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
                                        InvalidOperationException or ArgumentException or NotSupportedException)
         {
             return null;

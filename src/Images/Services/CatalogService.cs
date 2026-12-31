@@ -254,57 +254,83 @@ public sealed class CatalogService
             StringComparer.OrdinalIgnoreCase);
 
         var unreadable = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var candidate in CollectCandidateFiles(onlineRoots, unreadable, cancellationToken))
+        // Reused rows need at most one header, even when both their date and size are due.
+        IEnumerable<(BrowseFile File, CatalogRootScanStats Stats, bool Resize)> Pending()
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var path = candidate.Path;
-            var stats = rootStats[candidate.Root];
-            currentPaths.Add(path);
-
-            // Reading an online-only file would download it. It is catalogued once it is on this
-            // PC, and a row made while it was keeps what it has.
-            if (CloudFileState.IsOnlineOnly(path))
+            foreach (var candidate in CollectCandidateFiles(onlineRoots, unreadable, cancellationToken))
             {
-                leftInCloud++;
-                if (existing.ContainsKey(path))
+                cancellationToken.ThrowIfCancellationRequested();
+                var path = candidate.Path;
+                var stats = rootStats[candidate.Root];
+                currentPaths.Add(path);
+
+                // Reading an online-only file would download it. It is catalogued once it is on this
+                // PC, and a row made while it was keeps what it has.
+                if (CloudFileState.IsOnlineOnly(path))
                 {
+                    leftInCloud++;
+                    if (existing.ContainsKey(path))
+                    {
+                        reused++;
+                        stats.IndexedCount++;
+                    }
+                    continue;
+                }
+
+                var change = existing.TryGetValue(path, out var cached)
+                    ? GetChangeState(path, cached)
+                    : CatalogFileChangeState.Changed;
+                if (change is CatalogFileChangeState.Unchanged or CatalogFileChangeState.SidecarProbeDeferred)
+                {
+                    var resize = cached!.HasStoredSize;
+                    if (resize || dateRecheck.Contains(path))
+                        yield return (new BrowseFile(path), stats, resize);
                     reused++;
                     stats.IndexedCount++;
+                    continue;
                 }
-                continue;
+                yield return (new BrowseFile(path, BrowseRead.Catalog), stats, false);
             }
+        }
 
-            var change = existing.TryGetValue(path, out var cached)
-                ? GetChangeState(path, cached)
-                : CatalogFileChangeState.Changed;
-            if (change is CatalogFileChangeState.Unchanged or CatalogFileChangeState.SidecarProbeDeferred)
+        foreach (var batch in Pending().Chunk(DecodeHostProtocol.MaxBatch))
+        {
+            var facts = ViewDecoder.ReadBatch(batch.Select(item => item.File).ToArray(), cancellationToken);
+            for (var i = 0; i < batch.Length; i++)
             {
-                if (cached!.HasStoredSize && TryReadSize(path, out var width, out var height))
-                    resized.Add((path, width, height));
-                if (dateRecheck.Contains(path))
-                    redated.Add((path, TryReadCaptureDate(path) ?? MetadataDate.FromFileName(path).Value?.ToUniversalTime()));
-                reused++;
-                stats.IndexedCount++;
-                continue;
-            }
+                cancellationToken.ThrowIfCancellationRequested();
+                var (file, stats, resize) = batch[i];
+                var path = file.Path;
+                if (file.Read == BrowseRead.Header)
+                {
+                    // A file the decoder can't read still gets its date from its name, as before
+                    // the reads moved out of process. One the decoder never reached waits.
+                    var header = facts[i].Header;
+                    if (resize && header is not null)
+                        resized.Add((path, header.UprightSize.Width, header.UprightSize.Height));
+                    if (dateRecheck.Contains(path) && !facts[i].IsNoReply)
+                        redated.Add((path, header?.Exif.CapturedUtc ?? MetadataDate.FromFileName(path).Value?.ToUniversalTime()));
+                    continue;
+                }
 
-            try
-            {
-                assets.Add(BuildAsset(path, scannedUtc, cancellationToken));
-                updated++;
-                stats.IndexedCount++;
-                if (assets.Count >= ScanSaveBatchSize)
-                    SaveScanBatch(assets, resized, redated, dateRecheck);
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or MagickException or InvalidDataException or System.Xml.XmlException)
-            {
-                failed++;
-                stats.FailedCount++;
-                Log.LogDebug(ex, "Could not catalog asset {Path}", path);
+                try
+                {
+                    assets.Add(BuildAsset(path, facts[i], scannedUtc, cancellationToken));
+                    updated++;
+                    stats.IndexedCount++;
+                    if (assets.Count >= ScanSaveBatchSize)
+                        SaveScanBatch(assets, resized, redated, dateRecheck);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or MagickException or InvalidDataException or System.Xml.XmlException)
+                {
+                    failed++;
+                    stats.FailedCount++;
+                    Log.LogDebug(ex, "Could not catalog asset {Path}", path);
+                }
             }
         }
 
@@ -431,17 +457,24 @@ public sealed class CatalogService
                 pending.Add(reader.GetString(0));
         }
 
-        foreach (var path in pending)
+        foreach (var batch in pending.Where(path => !CloudFileState.IsOnlineOnly(path)).Chunk(DecodeHostProtocol.MaxBatch))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (CloudFileState.IsOnlineOnly(path))
-                continue;
-            var grid = File.Exists(path) ? SketchSearchService.TryComputeGrid(path) : null;
-            using var write = conn.CreateCommand();
-            write.CommandText = "UPDATE catalog_assets SET color_grid = $grid, color_grid_state = 1 WHERE source_path = $path AND color_grid_state = 0;";
-            write.Parameters.AddWithValue("$grid", grid is null ? DBNull.Value : grid);
-            write.Parameters.AddWithValue("$path", path);
-            write.ExecuteNonQuery();
+            var facts = ViewDecoder.ReadBatch(batch.Select(path => new BrowseFile(path, BrowseRead.Grid)).ToArray(), cancellationToken);
+            for (var i = 0; i < batch.Length; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                // A decoder that couldn't start read nothing, so the rest wait for the next scan
+                // instead of being marked as files with no grid.
+                if (facts[i].IsNoReply)
+                    return;
+                var path = batch[i];
+                var grid = facts[i].Grid;
+                using var write = conn.CreateCommand();
+                write.CommandText = "UPDATE catalog_assets SET color_grid = $grid, color_grid_state = 1 WHERE source_path = $path AND color_grid_state = 0;";
+                write.Parameters.AddWithValue("$grid", grid is null ? DBNull.Value : grid);
+                write.Parameters.AddWithValue("$path", path);
+                write.ExecuteNonQuery();
+            }
         }
     }
 
@@ -2499,10 +2532,12 @@ public sealed class CatalogService
 
     /// <summary>Reads one file the way a scan would, without adding it to the catalog.</summary>
     internal CatalogAssetRecord ReadFileAsset(string path, CancellationToken cancellationToken = default)
-        => BuildAsset(path, DateTimeOffset.UtcNow, cancellationToken);
+        => BuildAsset(path, ViewDecoder.ReadBatch([new BrowseFile(path, BrowseRead.Catalog)], cancellationToken)[0],
+            DateTimeOffset.UtcNow, cancellationToken);
 
     private CatalogAssetRecord BuildAsset(
         string path,
+        BrowseFacts facts,
         DateTimeOffset scannedUtc,
         CancellationToken cancellationToken)
     {
@@ -2510,22 +2545,22 @@ public sealed class CatalogService
         if (!info.Exists || info.Length <= 0)
             throw new IOException("Catalog source file does not exist or is empty.");
 
-        var fingerprint = _computeSha256(info.FullName, cancellationToken);
-        using var image = ReadHeader(info.FullName, out var heldType);
-        var (width, height) = GetSize(image);
-        var sidecar = ReadSidecarState(info.FullName);
-        var tags = WithPeople(sidecar.Tags, PeopleRegions.FromProfile(image));
+        // Documents are listed by name and sidecar without rendering them. A failed header
+        // instead leaves this row for the next scan, as a damaged picture would.
+        var header = facts.Header;
+        if (header is null && facts.HeldType is null)
+            throw new InvalidDataException("The picture header could not be read.");
 
-        var palette = image is null ? null : TryExtractPalette(info.FullName);
-        var exif = WithFileNameDate(WithSidecarDate(WithSidecarLocation(CatalogExifExtractor.Extract(image), sidecar, info.FullName), sidecar), info.FullName);
+        var fingerprint = _computeSha256(info.FullName, cancellationToken);
+        var (width, height) = header?.UprightSize ?? (0, 0);
+        var sidecar = ReadSidecarState(info.FullName);
+        var tags = WithPeople(sidecar.Tags, facts.People ?? []);
+        var palette = facts.Palette;
+        var exif = WithFileNameDate(WithSidecarDate(WithSidecarLocation(header?.Exif ?? CatalogExifFacts.Empty, sidecar, info.FullName), sidecar), info.FullName);
         var format = Path.GetExtension(info.Name).TrimStart('.').ToUpperInvariant();
-        var contentKind = image is null
+        var contentKind = header is null
             ? null
             : ContentKindClassifier.Classify(info.FullName, width, height, format, exif.CameraMake is not null, palette, () => _readTextStats(info.FullName));
-        Span<double> luminance = stackalloc double[PerceptualHashService.SampleCount];
-        var perceptualHash = image is null
-            ? null
-            : PerceptualHashService.TryComputeAverageHash(info.FullName, luminance, cancellationToken);
 
         return new CatalogAssetRecord(
             info.FullName,
@@ -2536,7 +2571,7 @@ public sealed class CatalogService
             width,
             height,
             format,
-            heldType ?? image!.Format.ToString(),
+            facts.HeldType ?? header!.Format.ToString(),
             sidecar.Rating,
             tags,
             sidecar.Path,
@@ -2544,7 +2579,7 @@ public sealed class CatalogService
             scannedUtc,
             palette,
             exif,
-            perceptualHash)
+            facts.PerceptualHash)
         {
             ContentKind = contentKind
         };
@@ -2575,23 +2610,6 @@ public sealed class CatalogService
             return exif;
 
         return exif with { Latitude = place.Latitude, Longitude = place.Longitude };
-    }
-
-    // Scans run on their own at startup and on folder changes, so a document is listed by name,
-    // tags and dates and its pages stay unrendered.
-    private static MagickImage? ReadHeader(string path, out string? heldType)
-    {
-        heldType = SupportedImageFormats.IsArchive(path) ? null : BackgroundDecodePolicy.GetHeldType(path);
-        return heldType is null ? MagickSafeReader.Ping(path) : null;
-    }
-
-    private static (int Width, int Height) GetSize(MagickImage? header)
-    {
-        if (header is null)
-            return (0, 0);
-
-        var (width, height) = MagickSafeReader.GetUprightSize(header);
-        return ((int)Math.Min(width, int.MaxValue), (int)Math.Min(height, int.MaxValue));
     }
 
     private HashSet<string> LoadDateRecheck()
@@ -2660,95 +2678,6 @@ public sealed class CatalogService
                OR source_path IN (SELECT source_path FROM catalog_assets WHERE captured_utc IS NOT NULL);
             """;
         sweep.ExecuteNonQuery();
-    }
-
-    private static DateTimeOffset? TryReadCaptureDate(string path)
-    {
-        try
-        {
-            using var header = ReadHeader(path, out _);
-            return header?.GetExifProfile() is { } exif
-                ? MetadataDate.FromExif(exif).Value?.ToUniversalTime()
-                : null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or MagickException)
-        {
-            Log.LogDebug(ex, "Could not read the capture date of catalog asset {Path}", path);
-            return null;
-        }
-    }
-
-    private static bool TryReadSize(string path, out int width, out int height)
-    {
-        try
-        {
-            using var header = ReadHeader(path, out _);
-            (width, height) = GetSize(header);
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or MagickException)
-        {
-            Log.LogDebug(ex, "Could not read the size of catalog asset {Path}", path);
-            (width, height) = (0, 0);
-            return false;
-        }
-    }
-
-    private static string? TryExtractPalette(string path)
-    {
-        try
-        {
-            var settings = new MagickReadSettings { Width = 64, Height = 64 };
-            using var image = MagickSafeReader.Read(path, settings);
-            image.Resize(new MagickGeometry(1, 1) { IgnoreAspectRatio = true });
-            var color = image.Histogram()
-                .OrderByDescending(pair => pair.Value)
-                .Select(pair => pair.Key)
-                .FirstOrDefault();
-
-            if (color is null) return null;
-
-            var r = (byte)Math.Clamp((int)Math.Round(color.R / 257d), 0, 255);
-            var g = (byte)Math.Clamp((int)Math.Round(color.G / 257d), 0, 255);
-            var b = (byte)Math.Clamp((int)Math.Round(color.B / 257d), 0, 255);
-
-            var max = Math.Max(r, Math.Max(g, b));
-            var min = Math.Min(r, Math.Min(g, b));
-            var brightness = max / 255d;
-
-            if (brightness < 0.18) return "dark";
-
-            var saturation = max == 0 ? 0 : (max - min) / (double)max;
-            if (saturation < 0.18) return brightness > 0.82 ? "light" : "gray";
-
-            double hue;
-            if (max == min)
-                hue = 0;
-            else if (max == r)
-                hue = 60 * (((g - b) / (double)(max - min)) % 6);
-            else if (max == g)
-                hue = 60 * (((b - r) / (double)(max - min)) + 2);
-            else
-                hue = 60 * (((r - g) / (double)(max - min)) + 4);
-            if (hue < 0) hue += 360;
-
-            return hue switch
-            {
-                < 15 or >= 345 => "red",
-                < 45 => "orange",
-                < 70 => "yellow",
-                < 155 => "green",
-                < 190 => "cyan",
-                < 250 => "blue",
-                < 285 => "purple",
-                _ => "pink"
-            };
-        }
-        catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidOperationException)
-        {
-            Log.LogDebug(ex, "Could not extract palette for catalog asset {Path}", path);
-            return null;
-        }
     }
 
     private static IEnumerable<string> NormalizeRoots(IEnumerable<string> roots)
@@ -3150,18 +3079,7 @@ public sealed class CatalogService
             .ToList();
 
     private static IReadOnlyList<PeopleRegion> ReadEmbeddedPeople(string path)
-    {
-        try
-        {
-            using var header = ReadHeader(path, out _);
-            return PeopleRegions.FromProfile(header);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or MagickException or InvalidDataException)
-        {
-            Log.LogDebug(ex, "Could not read the people named in {Path}", path);
-            return [];
-        }
-    }
+        => ViewDecoder.ReadBatch([new BrowseFile(path, BrowseRead.People)])[0].People ?? [];
 
     private static bool IsKeywordElement(XElement element)
     {

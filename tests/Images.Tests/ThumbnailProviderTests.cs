@@ -35,6 +35,10 @@ public sealed class ThumbnailProviderTests
         Assert.True(File.Exists(Path.Combine(hostDirectory, DecodeHostPool.HostFileName)), $"The decode host was not built in {hostDirectory}.");
         var target = Path.Combine(hostDirectory, "Images.ThumbnailProvider.dll");
         File.Copy(built, target, overwrite: true);
+        // The decoder runs in the offline container, which can read only what Images opened to it in
+        // its program folder; Images does this for a portable copy the first time it starts a decoder.
+        OfflineSandbox.AllowProgramFolder(Path.Combine(hostDirectory, DecodeHostPool.HostFileName), AppStorage.PortableDataFolderName,
+            System.Security.AccessControl.FileSystemRights.ReadAndExecute);
         return target;
     });
 
@@ -146,6 +150,79 @@ public sealed class ThumbnailProviderTests
             Assert.Equal(1u, job.ActiveProcessLimit);
         });
     }
+
+    // V140-322: the provider's decoder runs in Images' offline AppContainer with no capabilities.
+    [Fact]
+    public void ProvidersDecoderRunsInTheOfflineContainer_WithNoCapabilities()
+    {
+        var psd = Path.Combine(AppContext.BaseDirectory, "Fixtures", "codec-corpus", "20110626_213900.psd");
+        Assert.Equal(0, GetThumbnail(psd, 64).Result);
+
+        var hostFolder = Path.GetDirectoryName(DllPath)!;
+        var hosts = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(DecodeHostPool.HostFileName))
+            .Select(process => (process.Id, Token: ContainerToken(process.Id)))
+            .Where(host => host.Token is { } token &&
+                string.Equals(Path.GetDirectoryName(token.ImagePath), hostFolder, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        Assert.NotEmpty(hosts);
+        Assert.All(hosts, host =>
+        {
+            var token = host.Token!.Value;
+            Assert.True(token.IsAppContainer, $"Decoder {host.Id} isn't in an AppContainer.");
+            Assert.Equal(0, token.Capabilities);
+        });
+    }
+
+    private static (string ImagePath, bool IsAppContainer, int Capabilities)? ContainerToken(int processId)
+    {
+        const uint queryLimitedInformation = 0x1000, tokenQuery = 0x0008;
+        const int tokenCapabilities = 30, tokenIsAppContainer = 29;
+        var process = OpenProcess(queryLimitedInformation, false, processId);
+        if (process == IntPtr.Zero)
+            return null;
+        try
+        {
+            var path = new char[1024];
+            var length = path.Length;
+            if (!QueryFullProcessImageName(process, 0, path, ref length) || !OpenProcessToken(process, tokenQuery, out var token))
+                return null;
+            try
+            {
+                var flag = new byte[4];
+                var groups = new byte[4096];
+                if (!GetTokenInformation(token, tokenIsAppContainer, flag, flag.Length, out _) ||
+                    !GetTokenInformation(token, tokenCapabilities, groups, groups.Length, out _))
+                    return null;
+                return (new string(path, 0, length), BitConverter.ToInt32(flag) != 0, BitConverter.ToInt32(groups));
+            }
+            finally
+            {
+                CloseHandle(token);
+            }
+        }
+        finally
+        {
+            CloseHandle(process);
+        }
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr OpenProcess(uint access, bool inherit, int processId);
+
+    [DllImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool QueryFullProcessImageName(IntPtr process, int flags, char[] name, ref int size);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetTokenInformation(IntPtr token, int informationClass, byte[] information, int length, out int returnLength);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool CloseHandle(IntPtr handle);
 
     private const uint JobLimitActiveProcess = 0x00000008;
 

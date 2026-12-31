@@ -200,28 +200,9 @@ function Assert-PackageManifestOutput {
         throw "Checksum file missing entry for installer: $setupName"
     }
 
-    $wingetDir = Join-Path $OutputDir "winget\manifests\s\SysAdminDoc\Images\$ReleaseVersion"
-    $versionManifestPath = Join-Path $wingetDir "SysAdminDoc.Images.yaml"
-    $installerManifestPath = Join-Path $wingetDir "SysAdminDoc.Images.installer.yaml"
-    $localeManifestPath = Join-Path $wingetDir "SysAdminDoc.Images.locale.en-US.yaml"
     $scoopManifestPath = Join-Path $OutputDir "scoop\images.json"
-
-    foreach ($path in @($versionManifestPath, $installerManifestPath, $localeManifestPath, $scoopManifestPath)) {
-        if (-not (Test-Path -LiteralPath $path)) {
-            throw "Package manifest output missing: $path"
-        }
-    }
-
-    $versionManifest = Get-Content -Raw -LiteralPath $versionManifestPath
-    if ($versionManifest -notmatch "PackageIdentifier:\s+SysAdminDoc\.Images" -or
-        $versionManifest -notmatch "PackageVersion:\s+$([regex]::Escape($ReleaseVersion))") {
-        throw "WinGet version manifest does not match SysAdminDoc.Images v$ReleaseVersion."
-    }
-
-    $installerManifest = Get-Content -Raw -LiteralPath $installerManifestPath
-    if ($installerManifest -notmatch "InstallerUrl:\s+https://github\.com/SysAdminDoc/Images/releases/download/v$([regex]::Escape($ReleaseVersion))/$([regex]::Escape($setupName))" -or
-        $installerManifest -notmatch "InstallerSha256:\s+$($Checksums[$setupName])") {
-        throw "WinGet installer manifest does not match the release asset URL/checksum."
+    if (-not (Test-Path -LiteralPath $scoopManifestPath)) {
+        throw "Package manifest output missing: $scoopManifestPath"
     }
 
     $scoop = Get-Content -Raw -LiteralPath $scoopManifestPath | ConvertFrom-Json

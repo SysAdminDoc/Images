@@ -47,6 +47,25 @@ public sealed class UpdateCheckServiceTests
     }
 
     [Fact]
+    public async Task CheckAsync_WhenReleaseNotesAreLong_StillReadsTheTag()
+    {
+        var notes = new string('n', 200 * 1024);
+        using var http = ClientReturningJson($$"""
+            {
+              "tag_name": "v99.0.0",
+              "html_url": "https://github.com/SysAdminDoc/Images/releases/tag/v99.0.0",
+              "body": "{{notes}}"
+            }
+            """);
+
+        var result = await UpdateCheckService.CheckAsync(http, FixedClock());
+
+        Assert.Null(result.Error);
+        Assert.True(result.NewerAvailable);
+        Assert.Equal("v99.0.0", result.LatestTag);
+    }
+
+    [Fact]
     public async Task CheckAsync_WhenContentLengthIsUnknown_RecordsActualBytesRead()
     {
         var json = """

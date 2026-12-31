@@ -1,4 +1,5 @@
 using System.IO;
+using Images.Localization;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 using Microsoft.Windows.AI.MachineLearning;
@@ -47,14 +48,31 @@ public static class OnnxRuntimeService
     private sealed record ProbeResult(
         IReadOnlyList<Candidate> Candidates,
         bool WindowsMlCatalogAvailable,
-        int ReadyCertifiedProviderCount);
+        int ReadyCertifiedProviderCount,
+        string? UnavailableReason = null);
 
-    private static readonly Lazy<ProbeResult> _probe = new(Probe);
+    /// <summary>
+    /// The oldest Windows the Windows ML package Images ships supports: Windows 10 version 1903
+    /// (build 18362), the minimum nuget.org lists for Microsoft.Windows.AI.MachineLearning 2.6.93 (V140-364).
+    /// </summary>
+    internal const int MinimumWindowsBuild = 18362;
+
+    private static readonly Lazy<ProbeResult> _probe = new(() => Probe(Environment.OSVersion.Version));
     private static OnnxRuntimeInfo? _activeRuntime;
 
     private static OnnxRuntimeInfo PreferredRuntime =>
         _probe.Value.Candidates.FirstOrDefault()?.Info ??
-        new OnnxRuntimeInfo(OnnxProvider.Unavailable, "Unavailable", "Unavailable", null, null, false);
+        new OnnxRuntimeInfo(OnnxProvider.Unavailable, "Unavailable", _probe.Value.UnavailableReason ?? "Unavailable", null, null, false);
+
+    /// <summary>Why no picture-understanding model can run here, when the reason is known.</summary>
+    public static string? UnavailableReason => _probe.Value.UnavailableReason;
+
+    /// <summary>For tests: what the probe finds on <paramref name="windows"/>, and why nothing runs when nothing does.</summary>
+    internal static (int Paths, string? Reason) ProbeForTests(Version windows)
+    {
+        var result = Probe(windows);
+        return (result.Candidates.Count, result.UnavailableReason);
+    }
 
     public static OnnxProvider Provider => (Volatile.Read(ref _activeRuntime) ?? PreferredRuntime).Provider;
 
@@ -210,8 +228,12 @@ public static class OnnxRuntimeService
         }
     }
 
-    private static ProbeResult Probe()
+    private static ProbeResult Probe(Version windows)
     {
+        // Below 1903 the runtime isn't supported, so it isn't even started.
+        if (windows.Major < 10 || (windows.Major == 10 && windows.Minor == 0 && windows.Build < MinimumWindowsBuild))
+            return new ProbeResult([], false, 0, Strings.OnnxNeedsWindows1903);
+
         var candidates = new List<Candidate>();
         var catalogAvailable = false;
         var readyCertified = 0;

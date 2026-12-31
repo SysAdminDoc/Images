@@ -468,6 +468,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         // A batch rename finishes on a worker thread; the undo list belongs to this model's thread.
         _rename.Renamed += (_, e) =>
         {
+            CarryStackCovers(e);
             if (_uiDispatcher.CheckAccess())
                 PushUndoEntry(e);
             else
@@ -4508,7 +4509,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private readonly GalleryStackState _galleryStacks;
     private int _galleryStackListVersion = -1;
-    private int _galleryStackPendingVersion = -1;
+    // The photos the stacks were worked out for, and those of the build under way (V140-343): a
+    // re-sort or a refresh with the same photos needs no new build.
+    private HashSet<string>? _galleryStackPaths;
+    private HashSet<string>? _galleryStackPendingPaths;
+    private int _galleryStackBuild;
+    private bool _galleryStacksFolding;
     private CancellationTokenSource? _galleryStackCts;
     private bool? _stackGalleryBursts;
 
@@ -4534,7 +4540,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 _galleryStackCts = null;
                 _galleryStacks.Clear();
                 _galleryStackListVersion = -1;
-                _galleryStackPendingVersion = -1;
+                _galleryStackPaths = null;
+                _galleryStackPendingPaths = null;
+                _galleryStackBuild++;
             }
 
             if (IsGalleryOpen || HasGalleryFilter)
@@ -4544,7 +4552,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private IReadOnlyList<FolderPreviewItem> ApplyGalleryStacks(IReadOnlyList<FolderPreviewItem> visible)
     {
-        if (!StackGalleryBursts || !EnsureGalleryStacks())
+        _galleryStacksFolding = StackGalleryBursts && EnsureGalleryStacks();
+        if (!_galleryStacksFolding)
         {
             _galleryStacks.Reset(FolderPreviewItems);
             return visible;
@@ -4553,31 +4562,52 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         return _galleryStacks.Apply(FolderPreviewItems, visible);
     }
 
-    // True when the stacks fit the folder as it is. Otherwise they are worked out again on a worker
-    // and the gallery shows every photo meanwhile.
+    // True when there are stacks to fold. When the folder's photos changed, the stacks are worked
+    // out again on a worker, and meanwhile the old ones fold what is still there (V140-343), so a
+    // rename or a new file doesn't open every stack and move the scroll position.
     private bool EnsureGalleryStacks()
     {
         var version = _folderPreview.ListVersion;
         if (version == _galleryStackListVersion)
-            return true;
-        if (version == _galleryStackPendingVersion)
-            return false;
+            return !_galleryStacks.IsEmpty;
 
-        _galleryStackCts?.Cancel();
-        var cts = new CancellationTokenSource();
-        _galleryStackCts = cts;
-        _galleryStackPendingVersion = version;
-        _ = BuildGalleryStacksAsync(FolderPreviewItems.Select(item => item.Path).ToArray(), version, cts.Token);
-        return false;
+        var paths = FolderPreviewItems.Select(item => item.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (_galleryStackPaths is not null && _galleryStackPaths.SetEquals(paths))
+        {
+            if (_galleryStackPendingPaths is not null)
+            {
+                _galleryStackCts?.Cancel();
+                _galleryStackCts = null;
+                _galleryStackPendingPaths = null;
+                _galleryStackBuild++;
+            }
+
+            _galleryStackListVersion = version;
+            return !_galleryStacks.IsEmpty;
+        }
+
+        if (_galleryStackPendingPaths is null || !_galleryStackPendingPaths.SetEquals(paths))
+        {
+            _galleryStackCts?.Cancel();
+            var cts = new CancellationTokenSource();
+            _galleryStackCts = cts;
+            _galleryStackPendingPaths = paths;
+            _ = BuildGalleryStacksAsync(paths.ToArray(), paths, ++_galleryStackBuild, cts.Token);
+        }
+
+        // What is folded now no longer matches a finished build, so only that build marks the stacks as fitting.
+        _galleryStackPaths = null;
+        _galleryStacks.KeepOnly(paths);
+        return !_galleryStacks.IsEmpty;
     }
 
-    private async Task BuildGalleryStacksAsync(string[] paths, int version, CancellationToken token)
+    private async Task BuildGalleryStacksAsync(string[] paths, HashSet<string> pathSet, int build, CancellationToken token)
     {
         IReadOnlyList<NearDuplicateStack> stacks;
         try
         {
-            var build = GalleryStackBuilder;
-            stacks = await Task.Run(() => build(paths, token), token).ConfigureAwait(false);
+            var builder = GalleryStackBuilder;
+            stacks = await Task.Run(() => builder(paths, token), token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -4597,12 +4627,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             await _uiDispatcher.InvokeAsync(
                 () =>
                 {
-                    if (_isDisposed || token.IsCancellationRequested || version != _galleryStackPendingVersion)
+                    if (_isDisposed || token.IsCancellationRequested || build != _galleryStackBuild)
                         return;
 
                     _galleryStacks.Use(stacks);
-                    _galleryStackListVersion = version;
-                    _galleryStackPendingVersion = -1;
+                    _galleryStackPaths = pathSet;
+                    _galleryStackPendingPaths = null;
+                    _galleryStackListVersion = -1;
                     if (IsGalleryOpen || HasGalleryFilter)
                         RefreshGalleryItems();
                 },
@@ -4619,8 +4650,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     /// <summary>The tile that shows a photo's closed stack, which is the photo itself when it is the one shown.</summary>
     private FolderPreviewItem? StackTileFor(string? path)
     {
-        // Stacks still being worked out for a changed folder don't fold anything yet.
-        if (path is null || !StackGalleryBursts || _galleryStackListVersion != _folderPreview.ListVersion ||
+        if (path is null || !_galleryStacksFolding ||
             !_galleryStacks.TryGet(path, out var stack) || _galleryStacks.IsExpanded(stack))
             return null;
 
@@ -4684,6 +4714,23 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ClearSecondaryStatus(SecondaryStatusSource.FolderPreview);
     }
 
+    // V140-361: a chosen stack cover keeps standing for its stack under the photo's new name. Each
+    // move goes from its FromPath to its ToPath, an undo's included.
+    private void CarryStackCovers(RenameService.UndoEntry entry)
+    {
+        var moves = (entry.Batch ?? [entry])
+            .SelectMany(move => move.Paired is { } paired ? new[] { move, paired } : [move])
+            .Select(move => (move.FromPath, move.ToPath));
+        try
+        {
+            GalleryStackCovers.Rename(_settings, moves);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
+        {
+            _log.LogWarning(ex, "Could not move the chosen stack covers to their new names");
+        }
+    }
+
     private void PushUndoEntry(RenameService.UndoEntry entry)
     {
         RecentRenames.Insert(0, entry);
@@ -4704,6 +4751,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             }
 
             RecentRenames.Remove(entry);
+            CarryStackCovers(result);
 
             if (result.Batch is { } batch)
             {
@@ -6162,7 +6210,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (DecodeStartingForTests is { } decodeStarting)
                 await decodeStarting(path!, superseded).WaitAsync(superseded);
             var result = await UntilSuperseded(DecodeDevelopedRawAsync(path!, diskState.EditOperations), superseded)
-                ?? await UntilSuperseded(DecodeCurrentPathAsync(path!), superseded);
+                ?? await UntilSuperseded(DecodeCurrentPathAsync(path!, superseded), superseded);
             // A page turn keeps the path, so a page that finished just as the turn came is dropped here.
             superseded.ThrowIfCancellationRequested();
             if (!string.Equals(_nav.CurrentPath, path, StringComparison.OrdinalIgnoreCase))
@@ -6272,7 +6320,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             ? BackgroundTaskTracker.Run($"raw-develop:{Path.GetFileName(path)}", () => RawDevelopService.TryLoad(path, operations))
             : Task.FromResult<ImageLoader.LoadResult?>(null);
 
-    private async Task<ImageLoader.LoadResult> DecodeCurrentPathAsync(string path)
+    private async Task<ImageLoader.LoadResult> DecodeCurrentPathAsync(string path, CancellationToken superseded = default)
     {
         var pageIndex = PageIndex;
         var archiveSpreadMode = ArchiveSpreadModeEnabled;
@@ -6298,6 +6346,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
         catch (ArchiveBookService.ArchivePasswordRequiredException)
         {
+            // The user has moved past this archive, so its prompt would land on the next picture
+            // and the password typed there would be tried on every later archive.
+            if (superseded.IsCancellationRequested ||
+                !string.Equals(_nav.CurrentPath, path, StringComparison.OrdinalIgnoreCase))
+                throw;
             var password = RequestArchivePassword?.Invoke(Path.GetFileName(path));
             if (string.IsNullOrEmpty(password))
                 throw;
@@ -6440,9 +6493,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             ApplyLoadFailure(error);
 
         ClearPhotoMetadataOfOtherFile(path);
+        var pathChanged = !string.Equals(CurrentPath, path, StringComparison.OrdinalIgnoreCase);
         CurrentPath = path;
         if (isIntermediatePreview)
+        {
+            // A name typed over a RAW's embedded preview renames this file, not the one before it.
+            if (pathChanged)
+                SyncRenameEditorFromDisk();
             return loaded;
+        }
 
         if (loaded)
             RebuildContinuousArchivePages();
@@ -6488,7 +6547,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 StartFreehandCropModeForCurrentImage();
         }
 
-        SyncRenameEditorFromDisk();
+        // A name being typed over the embedded preview survives the full decode of the same file.
+        if (pathChanged || string.Equals(EditableStem, _renameEditor.CommittedStem, StringComparison.Ordinal))
+            SyncRenameEditorFromDisk();
 
         // V20-03: after loading, enqueue neighbours so the next arrow-press is instant.
         // The preload itself runs off the UI thread.
@@ -6629,12 +6690,24 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        // V140-300: the separate decoder refused to start, and the picture is never read here instead.
-        if (DecodeHostRefusedException.FindIn(ex) is not null)
+        if (DecodeHostRefusedException.FindIn(ex) is { } refusal)
         {
             LoadErrorTitle = Strings.MainLoadErrorDecoderRefusedTitle;
-            LoadErrorMessage = Strings.MainLoadErrorDecoderRefusedMessage;
-            LoadErrorHelpText = Strings.MainLoadErrorDecoderRefusedHelp;
+            if (refusal is DecodeHostUnavailableException { MissingFile: { } file })
+            {
+                LoadErrorMessage = Strings.Format(nameof(Strings.MainLoadErrorDecoderMissingFormat), file);
+                LoadErrorHelpText = Strings.MainLoadErrorDecoderMissingHelp;
+            }
+            else if (refusal is DecodeHostUnavailableException unavailable)
+            {
+                LoadErrorMessage = Strings.Format(nameof(Strings.MainLoadErrorDecoderSandboxFormat), unavailable.Reason);
+                LoadErrorHelpText = Strings.MainLoadErrorDecoderSandboxHelp;
+            }
+            else
+            {
+                LoadErrorMessage = Strings.MainLoadErrorDecoderRefusedMessage;
+                LoadErrorHelpText = Strings.MainLoadErrorDecoderRefusedHelp;
+            }
             LoadErrorShowsCodecDetails = false;
             _log.LogWarning(ex, "The decoder refused to open {Path}", path);
             Toast(Strings.MainToastDecoderRefused);
@@ -6795,12 +6868,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 return;
             }
 
+            // A locked extension is always the file's own, whatever the box last held.
+            var extension = IsExtensionUnlocked ? Extension : Path.GetExtension(CurrentPath);
             // A RAW+JPEG pair keeps one stem, so both files are renamed when only the name changes.
             var pairedPath = _nav.GetPairCompanion(CurrentPath);
             var commit = pairedPath is not null &&
-                string.Equals(Extension, Path.GetExtension(CurrentPath), StringComparison.OrdinalIgnoreCase)
+                string.Equals(extension, Path.GetExtension(CurrentPath), StringComparison.OrdinalIgnoreCase)
                     ? _rename.CommitPair(CurrentPath, pairedPath, EditableStem)
-                    : _rename.Commit(CurrentPath, EditableStem, Extension);
+                    : _rename.Commit(CurrentPath, EditableStem, extension);
             var newPath = commit.FinalPath;
             if (string.Equals(newPath, CurrentPath, StringComparison.Ordinal))
             {
@@ -9787,6 +9862,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void OnBatchRenamed(RenameService.UndoEntry entry)
     {
+        CarryStackCovers(entry);
         FollowBatchRename(entry.Batch ?? [entry]);
         var count = entry.Batch?.Count ?? 1;
         ToastWithUndo(Strings.Format(nameof(Strings.MainToastBatchRenamedFormat), count), () => UndoOne(entry));

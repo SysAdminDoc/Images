@@ -204,10 +204,13 @@ internal static class XmpRegions
         }
     }
 
-    /// <summary>Applies the same move to the photo's own <c>photo.jpg.xmp</c> after an in-place edit.</summary>
+    /// <summary>
+    /// Applies the same move to the photo's own sidecar after an in-place edit: <c>photo.jpg.xmp</c>,
+    /// or the <c>photo.xmp</c> it owns, where face names can live since V140-250 (V140-340).
+    /// </summary>
     public static void MoveInSidecar(string imagePath, RegionMap? map, int sourceOrientation)
     {
-        var sidecar = imagePath + ".xmp";
+        var sidecar = SidecarCompanionFiles.SidecarPathFor(imagePath);
         if (map is not { CanMap: true } || !File.Exists(sidecar))
             return;
 

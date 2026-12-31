@@ -27,5 +27,5 @@ cl /nologo /std:c++17 /O2 /EHsc /W4 /WX /permissive- /sdl /guard:cf /MT /DUNICOD
   /Fo"%OUT%obj\\" /c "%SRC%ThumbnailProvider.cpp" || exit /b 1
 link /nologo /DLL /OUT:"%OUT%Images.ThumbnailProvider.dll" /DEF:"%SRC%Images.ThumbnailProvider.def" ^
   /IMPLIB:"%OUT%obj\Images.ThumbnailProvider.lib" /INCREMENTAL:NO /OPT:REF /OPT:ICF /DYNAMICBASE /NXCOMPAT /GUARD:CF /CETCOMPAT ^
-  "%OUT%obj\ThumbnailProvider.obj" ole32.lib shell32.lib shlwapi.lib advapi32.lib gdi32.lib windowscodecs.lib || exit /b 1
+  "%OUT%obj\ThumbnailProvider.obj" ole32.lib shell32.lib shlwapi.lib advapi32.lib gdi32.lib windowscodecs.lib userenv.lib || exit /b 1
 endlocal

@@ -1,4 +1,5 @@
 using System.IO;
+using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
 
@@ -19,21 +20,31 @@ public static class ModifiedDatePolicy
     public static DateTime? Capture(string path)
         => IsOn() && File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
 
+    /// <summary>For tests: sets a file's modified date in place of <see cref="File.SetLastWriteTimeUtc"/>.</summary>
+    internal static readonly AsyncLocal<Action<string, DateTime>?> SetLastWriteForTests = new();
+
     /// <summary>
     /// Called after the write. A kept date stays in the same second but moves by its fraction, so
     /// the thumbnail cache, which is keyed on the exact time, still sees that the pixels changed;
-    /// the catalog compares whole seconds and is told directly.
+    /// the catalog compares whole seconds and is told directly. The write is done by then, so a
+    /// date that can't be set (antivirus or a thumbnailer holding the new file) is logged and the
+    /// write still counts as done (V140-348).
     /// </summary>
     public static void Stamp(string path, DateTime? kept)
     {
-        if (kept is not { } original)
+        var date = kept is { } original ? SameSecondButDifferent(original) : DateTime.UtcNow;
+        try
         {
-            File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+            (SetLastWriteForTests.Value ?? File.SetLastWriteTimeUtc)(path, date);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Get(nameof(ModifiedDatePolicy)).LogWarning(ex, "Saved {Path}, but couldn't set its modified date", path);
             return;
         }
 
-        File.SetLastWriteTimeUtc(path, SameSecondButDifferent(original));
-        CatalogService.MarkChangedInExisting(path);
+        if (kept is not null)
+            CatalogService.MarkChangedInExisting(path);
     }
 
     internal static DateTime SameSecondButDifferent(DateTime original)

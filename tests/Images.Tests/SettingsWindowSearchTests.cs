@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Automation;
@@ -14,6 +15,26 @@ namespace Images.Tests;
 [Collection("WpfSmoke")]
 public sealed class SettingsWindowSearchTests
 {
+    [Fact]
+    public void SearchMatches_FollowsTheLabelsLanguage_NotTheRegionalFormat()
+    {
+        var (culture, ui) = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("tr-TR");
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            Assert.True(SettingsWindow.SearchMatches("Image quality", "image"));
+            Assert.False(SettingsWindow.SearchMatches("Image quality", "video"));
+
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("fr-FR");
+            Assert.True(SettingsWindow.SearchMatches("R\u00e9solution maximale", "resolution"));
+        }
+        finally
+        {
+            (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = (culture, ui);
+        }
+    }
+
     [Fact]
     public void Search_ShowsOnlyMatchingSettingsOnEveryPage_TurnsToTheFirst_AndClearingRestoresThePages()
     {

@@ -9,6 +9,7 @@ internal static class TestAssemblyInitializer
     [ModuleInitializer]
     internal static void Initialize()
     {
+        DecodeHostPool.AllowInProcessDecodeForTests = true;
         IsolateAppData();
         CodecRuntime.Configure();
     }

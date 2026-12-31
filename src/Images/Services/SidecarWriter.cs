@@ -40,12 +40,7 @@ internal static class SidecarWriter
             writeTemp(tempPath);
 
             lock (SwapGate)
-            {
-                if (File.Exists(sidecarPath))
-                    File.Replace(tempPath, sidecarPath, null);
-                else
-                    File.Move(tempPath, sidecarPath);
-            }
+                AtomicFileReplace.Replace(tempPath, sidecarPath);
         }
         finally
         {

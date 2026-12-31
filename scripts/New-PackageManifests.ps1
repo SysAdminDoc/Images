@@ -73,89 +73,6 @@ $zipHash = $hashes[$zipName]
 $setupHash = $hashes[$setupName]
 $ghBase = "https://github.com/SysAdminDoc/Images/releases/download/v${Version}"
 
-# --- WinGet manifests (multi-file format) ---
-
-$wingetDir = Join-Path $OutputDir "winget"
-$wingetDir = Join-Path $wingetDir "manifests"
-$wingetDir = Join-Path $wingetDir "s"
-$wingetDir = Join-Path $wingetDir "SysAdminDoc"
-$wingetDir = Join-Path $wingetDir "Images"
-$wingetDir = Join-Path $wingetDir $Version
-New-Item -ItemType Directory -Path $wingetDir -Force | Out-Null
-
-$versionManifest = @"
-# yaml-language-server: `$schema=https://aka.ms/winget-manifest.version.1.9.0.schema.json
-PackageIdentifier: SysAdminDoc.Images
-PackageVersion: ${Version}
-DefaultLocale: en-US
-ManifestType: version
-ManifestVersion: 1.9.0
-"@
-
-$installerManifest = @"
-# yaml-language-server: `$schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
-PackageIdentifier: SysAdminDoc.Images
-PackageVersion: ${Version}
-MinimumOSVersion: 10.0.17763.0
-InstallerType: inno
-Scope: machine
-InstallModes:
-  - interactive
-  - silent
-  - silentWithProgress
-InstallerSwitches:
-  Silent: /VERYSILENT /NORESTART /SKIPOCR
-  SilentWithProgress: /SILENT /NORESTART /SKIPOCR
-  InstallLocation: /DIR="<INSTALLPATH>"
-UpgradeBehavior: install
-Installers:
-  - Architecture: x64
-    InstallerUrl: ${ghBase}/${setupName}
-    InstallerSha256: ${setupHash}
-ManifestType: installer
-ManifestVersion: 1.9.0
-"@
-
-$localeManifest = @"
-# yaml-language-server: `$schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
-PackageIdentifier: SysAdminDoc.Images
-PackageVersion: ${Version}
-PackageLocale: en-US
-Publisher: SysAdminDoc
-PublisherUrl: https://github.com/SysAdminDoc
-PackageName: Images
-PackageUrl: https://github.com/SysAdminDoc/Images
-License: MIT
-LicenseUrl: https://github.com/SysAdminDoc/Images/blob/main/LICENSE
-ShortDescription: Local-first Windows image viewer with broad codec support and inline rename.
-Description: >-
-  A premium, local-first Windows image viewer with a compact image-first workspace.
-  Supports 100+ formats via WIC and Magick.NET, inline rename-while-viewing with
-  conflict resolution and undo, folder navigation with natural sort, animated
-  GIF/WebP/APNG playback, text extraction via Windows OCR, archive book previews,
-  gallery browsing, non-destructive editing, batch processing, and export with
-  visual diff preview. No cloud, no telemetry, and transparent network behavior.
-Tags:
-  - image-viewer
-  - photo-viewer
-  - image-editor
-  - dark-mode
-  - wpf
-  - dotnet
-  - ocr
-  - batch-converter
-  - local-first
-ReleaseNotesUrl: https://github.com/SysAdminDoc/Images/releases/tag/v${Version}
-ManifestType: defaultLocale
-ManifestVersion: 1.9.0
-"@
-
-Set-Utf8NoBomContent -Path (Join-Path $wingetDir "SysAdminDoc.Images.yaml") -Value $versionManifest
-Set-Utf8NoBomContent -Path (Join-Path $wingetDir "SysAdminDoc.Images.installer.yaml") -Value $installerManifest
-Set-Utf8NoBomContent -Path (Join-Path $wingetDir "SysAdminDoc.Images.locale.en-US.yaml") -Value $localeManifest
-
-Write-Host "WinGet manifests written to: $wingetDir"
-
 # --- Scoop manifest ---
 
 $scoopDir = Join-Path $OutputDir "scoop"
@@ -173,6 +90,17 @@ $scoopJson = @"
       "hash": "${zipHash}"
     }
   },
+  "extract_dir": "Images-v${Version}-win-x64",
+  "pre_install": [
+    "if (-not (Test-Path (Join-Path `$persist_dir 'Data'))) {",
+    "    `$older = Get-ChildItem (Split-Path `$dir) -Directory | Where-Object { `$_.Name -notin @('current', `$version) -and (Test-Path (Join-Path `$_.FullName 'Data')) } | Sort-Object { `$_.Name -as [version] } -Descending | Select-Object -First 1",
+    "    if (`$older -and -not (Test-Path (Join-Path `$dir 'Data'))) { Copy-Item (Join-Path `$older.FullName 'Data') (Join-Path `$dir 'Data') -Recurse }",
+    "}"
+  ],
+  "persist": "Data",
+  "pre_uninstall": [
+    "Start-Process -FilePath (Join-Path `$dir 'Images.exe') -ArgumentList '--remove-sandboxes' -Wait -WindowStyle Hidden -ErrorAction SilentlyContinue"
+  ],
   "bin": "Images.exe",
   "shortcuts": [
     ["Images.exe", "Images"]
@@ -185,7 +113,8 @@ $scoopJson = @"
       "64bit": {
         "url": "https://github.com/SysAdminDoc/Images/releases/download/v`$version/Images-v`$version-win-x64.zip"
       }
-    }
+    },
+    "extract_dir": "Images-v`$version-win-x64"
   }
 }
 "@
@@ -201,11 +130,6 @@ Write-Host "=== Package Manifest Summary ==="
 Write-Host "Version:        $Version"
 Write-Host "Installer hash: $setupHash"
 Write-Host "Portable hash:  $zipHash"
-Write-Host ""
-Write-Host "WinGet submission:"
-Write-Host "  1. Install wingetcreate: winget install wingetcreate"
-Write-Host "  2. Validate:  winget validate $wingetDir"
-Write-Host "  3. Submit PR: wingetcreate submit $wingetDir"
 Write-Host ""
 Write-Host "Scoop submission:"
 Write-Host "  1. Test locally: scoop install $(Join-Path $scoopDir 'images.json')"

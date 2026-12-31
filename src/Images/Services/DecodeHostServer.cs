@@ -1,8 +1,11 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.Json;
 using ImageMagick;
+using Images.Localization;
 using Microsoft.Win32.SafeHandles;
 
 namespace Images.Services;
@@ -58,7 +61,15 @@ public static class DecodeHostServer
                 if (request.Background && BackgroundDecodePolicy.GetHeldType(request.Path) is { } held)
                     throw new BackgroundDecodeRefusedException(held);
 
-                if (request.Kind == DecodeHostRequestKind.SlideInfo)
+                if (request.Files is { } files)
+                {
+                    // The details and color panels use the viewer's language, including an
+                    // override selected after this child started.
+                    CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(request.Culture);
+                    Strings.Culture = CultureInfo.GetCultureInfo(request.Language);
+                    DecodeHostProtocol.WriteHeaders(writer, files);
+                }
+                else if (request.Kind == DecodeHostRequestKind.SlideInfo)
                 {
                     DecodeHostProtocol.WriteText(writer, SlideHostReader.Describe(request.Path));
                 }
@@ -71,7 +82,7 @@ public static class DecodeHostServer
                     WritePyramid(writer, request);
                     sentBigPicture = true;
                 }
-                else if (request.Kind == DecodeHostRequestKind.Source)
+                else if (request.Kind is DecodeHostRequestKind.Source or DecodeHostRequestKind.RawAsShot or DecodeHostRequestKind.RawAuto)
                 {
                     WriteSource(writer, request);
                     sentBigPicture = true;
@@ -89,7 +100,8 @@ public static class DecodeHostServer
                     DecodeHostProtocol.WritePixels(writer, width, height, pixels);
                 }
             }
-            catch (Exception ex)
+            // A partial batch can't be followed by an error frame. End the pipe instead.
+            catch (Exception ex) when (request.Files is null)
             {
                 DecodeHostProtocol.WriteError(writer, ex.GetType().Name, ex.Message);
             }
@@ -137,12 +149,17 @@ public static class DecodeHostServer
     }
 
     /// <summary>
-    /// V140-252: reads a whole picture the way a batch reads it and sends it as ImageMagick's own
+    /// Reads a whole picture for a batch, saved edits or RAW development and sends it as
     /// MIFF, which keeps its bit depth, colours and metadata. The viewer reads back only that format.
     /// </summary>
     private static void WriteSource(BinaryWriter writer, DecodeHostRequest request)
     {
-        using var image = BatchProcessorService.ReadSource(request.Path);
+        using var image = request.Kind switch
+        {
+            DecodeHostRequestKind.RawAsShot => MagickSafeReader.ReadRawForDevelop(request.Path, RawWhiteBalance.AsShot),
+            DecodeHostRequestKind.RawAuto => MagickSafeReader.ReadRawForDevelop(request.Path, RawWhiteBalance.Auto),
+            _ => BatchProcessorService.ReadSource(request.Path),
+        };
         DecodeHostProtocol.WriteSource(writer, image.Format, image.ToByteArray(MagickFormat.Miff));
     }
 
@@ -156,7 +173,7 @@ public static class DecodeHostServer
                 return Shrink(preview, request.MaxSize);
         }
 
-        using var frames = MagickSafeReader.ReadCollection(request.Path, ThumbnailCache.ThumbnailReadSettings(request.Path, request.Frame, request.MaxSize));
+        using var frames = MagickSafeReader.ReadCollection(request.Path, ThumbnailReadSettings(request.Path, request.Frame, request.MaxSize));
         if (frames.Count == 0)
             throw new InvalidOperationException("No frame was decoded.");
 
@@ -164,6 +181,49 @@ public static class DecodeHostServer
         ThumbnailCache.ToneMapSceneLinear(frame, request.Path, request.MaxSize, request.ToneMap);
         ImageLoader.ConvertCameraAdobeRgbToSrgb(frame);
         return Shrink(frame, request.MaxSize);
+    }
+
+    /// <summary>
+    /// How a thumbnail reads its frame, in the decode host. A JPEG is decoded at a reduced
+    /// scale (libjpeg's DCT scaling) no smaller than twice <paramref name="maxEdge"/>, which the final
+    /// resize then shrinks; other coders ignore the hint. It cut thumbnail CPU time by more than half
+    /// in the benchmark in docs/perf.md. A JPEG smaller than the hint on either side gets no hint:
+    /// ImageMagick's scale then works out to zero, and libjpeg decodes it at twice its size instead.
+    /// </summary>
+    internal static MagickReadSettings ThumbnailReadSettings(string path, int frame, int maxEdge)
+    {
+        var settings = new MagickReadSettings
+        {
+            FrameIndex = (uint)frame,
+            FrameCount = 1,
+            BackgroundColor = MagickColors.White
+        };
+        var hint = 2L * Math.Max(1, maxEdge);
+        if (IsJpegAtLeast(path, hint))
+            settings.SetDefine(MagickFormat.Jpeg, "size", $"{hint}x{hint}");
+        return settings;
+    }
+
+    private static bool IsJpegAtLeast(string path, long edge)
+    {
+        try
+        {
+            Span<byte> head = stackalloc byte[3];
+            using (var stream = MagickSafeReader.OpenSharedRead(path))
+            {
+                if (stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false) < head.Length ||
+                    head[0] != 0xFF || head[1] != 0xD8 || head[2] != 0xFF)
+                    return false;
+            }
+
+            using var header = MagickSafeReader.Ping(path);
+            return header.Width >= edge && header.Height >= edge;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or MagickException)
+        {
+            // The read that follows reports the problem; it just goes without the hint.
+            return false;
+        }
     }
 
     private static (int Width, int Height, byte[] Pixels) Shrink(MagickImage image, int maxSize)
@@ -264,7 +324,7 @@ public static class DecodeHostServer
 }
 
 /// <summary>
-/// V140-273: the file the request being served is about, as a handle the viewer opened and put into
+/// V140-273: the current file, including one item of a batch, as a handle the viewer opened and put into
 /// this child. A decode host in the offline AppContainer can't open the user's files by name, so every
 /// read of that path (<see cref="MagickSafeReader.OpenSharedRead"/>) gets a stream of its own over
 /// the handle instead. Nothing else of the user's can be opened.
@@ -278,11 +338,14 @@ internal static class HandedFile
 
     /// <summary>Hands <paramref name="request"/>'s file to the reads until disposed, which closes the handle.</summary>
     public static IDisposable? Use(DecodeHostRequest request)
+        => Use(request.Path, request.FileHandle);
+
+    internal static IDisposable? Use(string path, long fileHandle)
     {
-        if (request.FileHandle == 0)
+        if (fileHandle == 0)
             return null;
 
-        var handed = new Handed(request.Path, new SafeFileHandle((IntPtr)request.FileHandle, ownsHandle: true));
+        var handed = new Handed(path, new SafeFileHandle((IntPtr)fileHandle, ownsHandle: true));
         Volatile.Write(ref _current, handed);
         return new Scope(handed);
     }
@@ -330,6 +393,10 @@ internal enum DecodeHostRequestKind : byte
     View = 4,
     Pyramid = 5,
     Source = 6,
+    // Same request and reply as Source, with LibRaw's develop settings.
+    RawAsShot = 7,
+    RawAuto = 8,
+    Headers = 9,
 }
 
 /// <summary>A whole picture read in the child for a batch: its format and the picture as MIFF bytes.</summary>
@@ -350,6 +417,10 @@ internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame)
     /// opened and put there; 0 for none. The child reads the file through it (<see cref="HandedFile"/>).
     /// </summary>
     public long FileHandle { get; init; }
+
+    public BrowseFile[]? Files { get; init; }
+    public string Culture { get; init; } = "";
+    public string Language { get; init; } = "";
 
     /// <summary>
     /// OpenSlide opens a slide by its name and reads the files beside it (a MIRAX slide is a folder
@@ -409,8 +480,8 @@ internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame)
 /// it's colour managed, the tone map operator and view, the display's label and profile, and the
 /// file's bytes (length 0 for a read by path). A reply starts with a byte: 0 and then width,
 /// height and the BGRA bytes; 1 and then the error's type and message; 2 and a slide's description;
-/// 3 and a view read's frames with what it found out about the picture; or 7, the picture's format
-/// and a whole picture as MIFF for a batch (a source request).
+/// 3 and a view read's frames with what it found out about the picture; 7 and a whole picture as
+/// MIFF (a source request); or 8 and a bounded list of folder facts, in request order.
 /// </summary>
 internal static class DecodeHostProtocol
 {
@@ -422,12 +493,15 @@ internal static class DecodeHostProtocol
     private const byte PyramidTile = 5;
     private const byte PyramidEnd = 6;
     private const byte Source = 7;
+    private const byte Headers = 8;
+    public const int MaxBatch = 32;
 
     /// <summary>
     /// V140-272: this protocol's version. A decoder from another build may speak another one, and
     /// the parent refuses it rather than misread its replies. Version 2 (V140-273) added the file handle.
+    /// Version 3 adds EXIF to view headers and batches of paths, read modes and read-only handles.
     /// </summary>
-    public const byte Version = 2;
+    public const byte Version = 3;
 
     private static ReadOnlySpan<byte> HelloMark => "IMDH"u8;
 
@@ -462,7 +536,21 @@ internal static class DecodeHostProtocol
         writer.Write((byte)request.Kind);
         writer.Write(request.Background);
         writer.Write(request.FileHandle);
-        if (request.Kind is DecodeHostRequestKind.Decode or DecodeHostRequestKind.Pyramid)
+        if (request.Kind == DecodeHostRequestKind.Headers)
+        {
+            if (request.Files is not { Length: > 0 and <= MaxBatch } files)
+                throw new InvalidDataException("Invalid header batch size.");
+            writer.Write(CultureInfo.CurrentCulture.Name);
+            writer.Write((Strings.Culture ?? CultureInfo.CurrentUICulture).Name);
+            writer.Write(files.Length);
+            foreach (var file in files)
+            {
+                writer.Write(file.Path);
+                writer.Write((byte)file.Read);
+                writer.Write(file.FileHandle);
+            }
+        }
+        else if (request.Kind is DecodeHostRequestKind.Decode or DecodeHostRequestKind.Pyramid)
         {
             writer.Write((int)request.ToneMap.Operator);
             writer.Write((byte)request.ToneMap.View);
@@ -544,7 +632,25 @@ internal static class DecodeHostProtocol
         byte[]? profile = null;
         ToneMapChoice toneMapChoice = default;
         var overlap = 0;
-        if (kind is DecodeHostRequestKind.Decode or DecodeHostRequestKind.Pyramid)
+        BrowseFile[]? files = null;
+        string culture = "", language = "";
+        if (kind == DecodeHostRequestKind.Headers)
+        {
+            culture = reader.ReadString();
+            language = reader.ReadString();
+            var count = reader.ReadInt32();
+            if (count is < 1 or > MaxBatch)
+                throw new InvalidDataException("Invalid header batch size.");
+            files = new BrowseFile[count];
+            for (var i = 0; i < count; i++)
+            {
+                var file = new BrowseFile(reader.ReadString(), (BrowseRead)reader.ReadByte(), reader.ReadInt64());
+                if (!Enum.IsDefined(file.Read))
+                    throw new InvalidDataException("Unknown folder read.");
+                files[i] = file;
+            }
+        }
+        else if (kind is DecodeHostRequestKind.Decode or DecodeHostRequestKind.Pyramid)
         {
             var toneMapOperator = (ToneMapOperator)reader.ReadInt32();
             toneMapChoice = new ToneMapChoice(toneMapOperator, (ToneMapView)reader.ReadByte());
@@ -605,6 +711,9 @@ internal static class DecodeHostProtocol
             Kind = kind,
             Background = background,
             FileHandle = fileHandle,
+            Files = files,
+            Culture = culture,
+            Language = language,
             Region = region,
             Name = name,
             Profile = profile,
@@ -739,6 +848,60 @@ internal static class DecodeHostProtocol
         return bytes;
     }
 
+    // Bound each reply before allocating. The selected picture's details can include long
+    // descriptions and several text fields of up to 256 KB each.
+    private const int MaxFactBytes = 256 * 1024;
+    private static int FactLimit(BrowseRead read) => read == BrowseRead.Details ? 4 * 1024 * 1024 : MaxFactBytes;
+    private static readonly JsonSerializerOptions FactOptions = new()
+    {
+        IgnoreReadOnlyProperties = true,
+        RespectRequiredConstructorParameters = true,
+        RespectNullableAnnotations = true,
+    };
+
+    public static void WriteHeaders(BinaryWriter writer, BrowseFile[] files)
+    {
+        writer.Write(Headers);
+        writer.Write(files.Length);
+        foreach (var file in files)
+        {
+            // A zero handle means the parent couldn't open this file. Never open it by name.
+            using var handed = HandedFile.Use(file.Path, file.FileHandle);
+            var facts = handed is null ? BrowseFacts.Unreadable : ViewDecoder.ReadBrowseFile(file);
+            var packet = JsonSerializer.SerializeToUtf8Bytes(facts, FactOptions);
+            if (packet.Length > FactLimit(file.Read))
+                packet = JsonSerializer.SerializeToUtf8Bytes(BrowseFacts.Unreadable, FactOptions);
+            writer.Write(packet.Length);
+            writer.Write(packet);
+            writer.Flush();
+        }
+    }
+
+    private static T ReadFacts<T>(BinaryReader reader, int limit = MaxFactBytes) where T : class
+    {
+        var length = reader.ReadInt32();
+        if (length < 1 || length > limit)
+            throw new InvalidDataException("Invalid picture facts length.");
+        var bytes = reader.ReadBytes(length);
+        if (bytes.Length != length)
+            throw new EndOfStreamException("The decoder stopped while sending picture facts.");
+        try
+        {
+            return JsonSerializer.Deserialize<T>(bytes, FactOptions)
+                ?? throw new InvalidDataException("Missing picture facts.");
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException or ArgumentException)
+        {
+            throw new InvalidDataException("Invalid picture facts.", ex);
+        }
+    }
+
+    private static void CheckHeader(PictureHeader header)
+    {
+        if (header.Width < 0 || header.Height < 0 || !Enum.IsDefined(header.Orientation) || !Enum.IsDefined(header.Format))
+            throw new InvalidDataException("The decoder sent an invalid picture header.");
+    }
+
     public static void WriteView(BinaryWriter writer, ViewDecodeResult result)
     {
         writer.Write(View);
@@ -753,10 +916,11 @@ internal static class DecodeHostProtocol
         writer.Write(result.Header is not null);
         if (result.Header is { } header)
         {
-            writer.Write(header.Width);
-            writer.Write(header.Height);
-            writer.Write((int)header.Orientation);
-            writer.Write((int)header.Format);
+            var packet = JsonSerializer.SerializeToUtf8Bytes(header, FactOptions);
+            if (packet.Length > MaxFactBytes)
+                packet = JsonSerializer.SerializeToUtf8Bytes(header with { Exif = CatalogExifFacts.Empty }, FactOptions);
+            writer.Write(packet.Length);
+            writer.Write(packet);
         }
         writer.Write(result.Frames.Count);
         foreach (var frame in result.Frames)
@@ -796,9 +960,30 @@ internal static class DecodeHostProtocol
     /// Reads a reply and checks it against the request, so a child that misbehaves can't make the
     /// parent allocate more than the pixels it asked for.
     /// </summary>
-    public static DecodeHostReply ReadReply(BinaryReader reader, int maxSize)
+    public static DecodeHostReply ReadReply(BinaryReader reader, int maxSize, BrowseFile[]? files = null, Action<BrowseFacts>? onHeader = null)
     {
         var status = reader.ReadByte();
+        if (files is not null)
+        {
+            if (status != Headers || files.Length is < 1 or > MaxBatch || reader.ReadInt32() != files.Length || onHeader is null)
+                throw new InvalidDataException("The decoder sent the wrong header batch.");
+            foreach (var file in files)
+            {
+                var facts = ReadFacts<BrowseFacts>(reader, FactLimit(file.Read));
+                if (facts.Header is { } header)
+                    CheckHeader(header);
+                if (facts.Grid is { Length: not SketchSearchService.GridBytes } ||
+                    facts.Luminance is { Length: not PerceptualHashService.SampleCount } ||
+                    facts.People?.Any(person => person is null) == true || facts.Duplicate?.IsValid == false ||
+                    facts.Color?.Rows.Any(row => row is null) == true ||
+                    facts.Details?.Rows.Any(row => row is null) == true ||
+                    facts.Details?.GenerationRows.Any(row => row is null) == true ||
+                    facts.Embedded?.Any(pair => !Enum.IsDefined(pair.Key) || pair.Value is null) == true)
+                    throw new InvalidDataException("The decoder sent invalid folder facts.");
+                onHeader(facts);
+            }
+            return new DecodeHostReply(null, null, null);
+        }
         if (status == Error)
             return new DecodeHostReply(null, ReadShortString(reader), ReadShortString(reader));
         if (status == Text)
@@ -838,12 +1023,8 @@ internal static class DecodeHostProtocol
         PictureHeader? header = null;
         if (reader.ReadBoolean())
         {
-            int width = reader.ReadInt32(), height = reader.ReadInt32();
-            var orientation = (Orientation)reader.ReadInt32();
-            var format = (MagickFormat)reader.ReadInt32();
-            if (width < 0 || height < 0 || !Enum.IsDefined(orientation) || !Enum.IsDefined(format))
-                throw new InvalidDataException($"The decoder sent a {width} x {height} header in format {(int)format}, orientation {(int)orientation}.");
-            header = new PictureHeader(width, height, orientation, format);
+            header = ReadFacts<PictureHeader>(reader);
+            CheckHeader(header);
         }
         var count = reader.ReadInt32();
         if (count < 0 || count > MagickSecurityPolicy.ListLengthLimit || pageCount < 1 || pageIndex < 0 || pageIndex >= pageCount)

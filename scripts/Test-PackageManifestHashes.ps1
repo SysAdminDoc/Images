@@ -87,30 +87,20 @@ function Assert-CommittedScoopManifest {
     Assert-PackageHash `
         -Hash ([string]$manifest.architecture.'64bit'.hash) `
         -Context "Committed Scoop manifest hash"
-}
 
-function Assert-CommittedWingetManifests {
-    param([Parameter(Mandatory)][string]$ReleaseVersion)
-
-    $wingetRoot = Resolve-RepoPath "packaging\winget"
-    if (-not (Test-Path -LiteralPath $wingetRoot)) {
-        return
+    # The ZIP holds one folder, and Scoop keeps the Data folder between versions (V140-335, V140-373).
+    $expectedFolder = "Images-v${ReleaseVersion}-win-x64"
+    if ([string]$manifest.extract_dir -ne $expectedFolder) {
+        throw "Committed Scoop manifest extract_dir '$($manifest.extract_dir)' does not match '$expectedFolder'. Run scripts\New-PackageManifests.ps1."
     }
-
-    $manifestFiles = @(Get-ChildItem -LiteralPath $wingetRoot -Recurse -File -Filter "*.yaml")
-    if ($manifestFiles.Count -eq 0) {
-        return
+    if ([string]$manifest.persist -ne "Data") {
+        throw "Committed Scoop manifest does not persist the Data folder, so every update would start with empty settings. Run scripts\New-PackageManifests.ps1."
     }
-
-    foreach ($file in $manifestFiles) {
-        $text = Get-Content -Raw -LiteralPath $file.FullName
-        if ($text -match "PackageVersion:\s*(\S+)" -and $Matches[1] -ne $ReleaseVersion) {
-            throw "Committed WinGet manifest '$($file.FullName)' version '$($Matches[1])' does not match project version '$ReleaseVersion'."
-        }
-
-        foreach ($match in [regex]::Matches($text, "InstallerSha256:\s*(\S+)")) {
-            Assert-PackageHash -Hash $match.Groups[1].Value -Context "Committed WinGet manifest hash '$($file.FullName)'"
-        }
+    if (@($manifest.pre_install).Count -eq 0) {
+        throw "Committed Scoop manifest has no pre_install step to carry Data over from a version installed without persist. Run scripts\New-PackageManifests.ps1."
+    }
+    if (-not (@($manifest.pre_uninstall) -match '--remove-sandboxes')) {
+        throw "Committed Scoop manifest has no pre_uninstall step that removes the sandbox profiles. Run scripts\New-PackageManifests.ps1."
     }
 }
 
@@ -128,7 +118,6 @@ if (-not $SkipCommittedManifests) {
     }
 
     Assert-CommittedScoopManifest -ReleaseVersion $Version
-    Assert-CommittedWingetManifests -ReleaseVersion $Version
 }
 
 Write-Host "Package manifest hashes validated."

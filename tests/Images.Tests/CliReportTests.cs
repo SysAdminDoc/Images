@@ -12,6 +12,13 @@ public sealed class CliReportTests
     }
 
     [Fact]
+    public void TryResolveMode_RemoveSandboxes_ReturnsRemoveSandboxes_AndHelpNamesIt()
+    {
+        Assert.Equal(CliMode.RemoveSandboxes, CliReport.TryResolveMode(["--remove-sandboxes"]));
+        Assert.Contains("--remove-sandboxes", CliReport.BuildHelpText(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TryResolveMode_CodecReport_ReturnsCodecReport()
     {
         var mode = CliReport.TryResolveMode(["--codec-report"]);

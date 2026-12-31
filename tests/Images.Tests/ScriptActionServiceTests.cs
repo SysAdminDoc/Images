@@ -268,6 +268,138 @@ public sealed class ScriptActionServiceTests
         Assert.Equal("private", File.ReadAllText(settingsFile));
     }
 
+    // V140-336: a copy unpacked among other files opens only its own to the sandbox. The file and
+    // folder beside it get no entry, a junction in it isn't followed, and the entries an older
+    // version set there, which every file in the folder inherited, are taken back.
+    [Fact]
+    public void AmongOtherFiles_AScriptRunOpensOnlyImagesOwnFiles_AndTakesBackTheOldEntries()
+    {
+        using var lab = ScriptLab.Create();
+        var app = lab.PortableCopy();
+        var taxes = Path.Combine(app, "taxes.pdf");
+        File.WriteAllText(taxes, "private");
+        var holiday = Directory.CreateDirectory(Path.Combine(app, "Holiday")).FullName;
+        var list = Path.Combine(holiday, "list.txt");
+        File.WriteAllText(list, "private");
+        var outside = Directory.CreateDirectory(Path.Combine(lab.Root, "outside")).FullName;
+        MakeJunction(Path.Combine(app, "Codecs"), outside);
+        var packages = new System.Security.Principal.SecurityIdentifier("S-1-15-2-1");
+        AddEntry(new DirectoryInfo(app), packages, InheritanceFlags.ObjectInherit, PropagationFlags.NoPropagateInherit);
+        AddEntry(new DirectoryInfo(holiday), packages, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None);
+        Assert.True(HasEntry(taxes, packages));
+        var photo = lab.WritePicture("photo.png", 4, 4);
+        lab.AddScript(
+            "snoop.csx",
+            $$"""
+            try
+            {
+                Image.Log("read " + File.ReadAllText(@"{{taxes}}"));
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Image.Log("denied");
+            }
+            """,
+            enable: true);
+        var service = new ScriptActionService(
+            lab.Settings,
+            lab.Scripts,
+            Path.Combine(app, ScriptActionService.HostFileName),
+            Path.Combine(app, "Data", "Images", "script-runs"));
+
+        var item = Assert.Single(lab.Macro(service).Run(lab.Plan("snoop.csx"), [photo], lab.Options).Items);
+
+        Assert.True(item.Success, item.Error);
+        Assert.Contains(item.Messages, message => message.EndsWith("denied", StringComparison.Ordinal));
+        Assert.All(new[] { taxes, holiday, list, outside }, path => Assert.False(HasEntry(path, packages), path));
+        Assert.True(HasEntry(Path.Combine(app, ScriptActionService.HostFileName), packages));
+
+        static void MakeJunction(string link, string target)
+        {
+            var start = new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+            foreach (var argument in new[] { "/c", "mklink", "/J", link, target })
+                start.ArgumentList.Add(argument);
+            using var process = Process.Start(start)!;
+            process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            Assert.True(Directory.Exists(link), "mklink /J failed");
+        }
+
+        static void AddEntry(DirectoryInfo folder, System.Security.Principal.SecurityIdentifier sid, InheritanceFlags inheritance, PropagationFlags propagation)
+        {
+            var security = folder.GetAccessControl();
+            security.AddAccessRule(new FileSystemAccessRule(sid, FileSystemRights.ReadAndExecute, inheritance, propagation, AccessControlType.Allow));
+            folder.SetAccessControl(security);
+        }
+
+        static bool HasEntry(string path, System.Security.Principal.SecurityIdentifier sid)
+        {
+            FileSystemSecurity security = Directory.Exists(path) ? new DirectoryInfo(path).GetAccessControl() : new FileInfo(path).GetAccessControl();
+            return security.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(System.Security.Principal.SecurityIdentifier))
+                .Cast<FileSystemAccessRule>()
+                .Any(rule => rule.IdentityReference.Equals(sid));
+        }
+    }
+
+    // V140-352: a script reaches only its own run's folder, never the runs folder that holds every
+    // run's copies, and the entry older versions put on that folder is taken back.
+    [Fact]
+    public void AScriptRun_OpensOnlyItsOwnRunFolder_AndTakesBackTheRunsFolderEntry()
+    {
+        using var lab = ScriptLab.Create();
+        var runs = Directory.CreateDirectory(Path.Combine(lab.Root, "runs")).FullName;
+        var other = Directory.CreateDirectory(Path.Combine(runs, "other-run")).FullName;
+        var copy = Path.Combine(other, "someone-else.png");
+        File.WriteAllText(copy, "private");
+        var sid = OfflineSandbox.Scripts.ContainerSid;
+        var old = new DirectoryInfo(runs).GetAccessControl();
+        old.AddAccessRule(new FileSystemAccessRule(sid, FileSystemRights.Modify, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        new DirectoryInfo(runs).SetAccessControl(old);
+        var photo = lab.WritePicture("photo.png", 4, 4);
+        lab.AddScript(
+            "snoop.csx",
+            $$"""
+            try
+            {
+                Image.Log("read " + File.ReadAllText(@"{{copy}}"));
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Image.Log("denied");
+            }
+            """,
+            enable: true);
+
+        var item = Assert.Single(lab.Macro(lab.Service()).Run(lab.Plan("snoop.csx"), [photo], lab.Options).Items);
+
+        Assert.True(item.Success, item.Error);
+        Assert.Contains(item.Messages, message => message.EndsWith("denied", StringComparison.Ordinal));
+        Assert.DoesNotContain(
+            new DirectoryInfo(runs).GetAccessControl().GetAccessRules(includeExplicit: true, includeInherited: true, typeof(System.Security.Principal.SecurityIdentifier)).Cast<FileSystemAccessRule>(),
+            rule => rule.IdentityReference.Equals(sid));
+    }
+
+    // V140-325: nothing starts in the shared container older versions used, and its entries go from
+    // every folder below one that's cleaned, however deep, not only from the folder and its children.
+    [Fact]
+    public void Revoke_TakesTheSharedContainersEntriesOffFoldersTwoLevelsDown()
+    {
+        using var temp = TestDirectory.Create();
+        var legacy = OfflineSandbox.LegacyContainerSid;
+        Assert.NotNull(legacy);
+        var runs = Path.Combine(temp.Path, "runs");
+        var deep = new DirectoryInfo(Directory.CreateDirectory(Path.Combine(runs, "one", "two")).FullName);
+        var planted = deep.GetAccessControl();
+        planted.AddAccessRule(new FileSystemAccessRule(legacy, FileSystemRights.ReadAndExecute, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        deep.SetAccessControl(planted);
+
+        OfflineSandbox.Scripts.Revoke(runs);
+
+        Assert.DoesNotContain(
+            new DirectoryInfo(deep.FullName).GetAccessControl().GetAccessRules(includeExplicit: true, includeInherited: true, typeof(System.Security.Principal.SecurityIdentifier)).Cast<FileSystemAccessRule>(),
+            rule => rule.IdentityReference.Equals(legacy));
+    }
+
     // V140-301: each sandboxed tool has an AppContainer of its own, so a folder opened to another
     // tool's container, as OpenImageIO's run folders are, stays closed to a script.
     [Fact]
@@ -309,7 +441,7 @@ public sealed class ScriptActionServiceTests
         var names = new[]
         {
             OfflineSandbox.Scripts.Name, OfflineSandbox.OpenImageIO.Name, OfflineSandbox.Gmic.Name,
-            OfflineSandbox.Scores.Name, OfflineSandbox.DecodeHost.Name,
+            OfflineSandbox.Scores.Name, OfflineSandbox.DecodeHost.Name, OfflineSandbox.C2pa.Name, OfflineSandbox.JpegTran.Name,
             OfflineSandbox.ForPlugin("first").Name, OfflineSandbox.ForPlugin("second").Name,
             OfflineSandbox.ForPlugin(longId).Name, OfflineSandbox.ForPlugin(longId + "b").Name,
         };

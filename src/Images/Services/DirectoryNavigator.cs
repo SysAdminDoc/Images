@@ -917,7 +917,7 @@ public sealed class DirectoryNavigator : IDisposable
             DirectorySortMode.TakenNewest or DirectorySortMode.TakenOldest =>
                 known ? facts.TakenUtc?.Ticks ?? long.MinValue : EarlierFileDate(file).Ticks,
             DirectorySortMode.DateNewest or DirectorySortMode.DateOldest =>
-                (known ? facts.TakenUtc : null)?.Ticks ?? EarlierFileDate(file).Ticks,
+                (known ? facts.TakenUtc ?? facts.NameDateUtc : null)?.Ticks ?? EarlierFileDate(file).Ticks,
             DirectorySortMode.WidthLargest => known ? facts.Width : -1,
             DirectorySortMode.HeightLargest => known ? facts.Height : -1,
             _ => known ? facts.Pixels : -1
@@ -926,6 +926,9 @@ public sealed class DirectoryNavigator : IDisposable
 
     private static DateTime EarlierFileDate(string file)
     {
+        // V140-345: the date the photo-facts worker saw, so a re-sort every 1.5 s stats nothing.
+        if (PhotoSortFacts.TryGetFileDate(file, out var seen))
+            return seen;
         var stat = ReadFileStat(file);
         return stat.CreationUtc < stat.LastWriteUtc ? stat.CreationUtc : stat.LastWriteUtc;
     }
@@ -937,8 +940,12 @@ public sealed class DirectoryNavigator : IDisposable
 
     private readonly record struct FileStat(DateTime LastWriteUtc, DateTime CreationUtc, long Length);
 
+    /// <summary>For tests: told of every file the sorts stat.</summary>
+    internal static Action<string>? FileStatReadForTests { get; set; }
+
     private static FileStat ReadFileStat(string path)
     {
+        FileStatReadForTests?.Invoke(path);
         try
         {
             var info = new FileInfo(path);

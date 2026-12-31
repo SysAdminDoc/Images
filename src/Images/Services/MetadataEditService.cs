@@ -3,6 +3,7 @@ using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -127,6 +128,13 @@ public static class MetadataEditService
                     ReplaceFile(path, stripped.WriteTo, beforeWrite);
                 return jpegResult;
             }
+
+            // V140-249: a JPEG is never flattened. Re-encoding one the rewriter can't take apart
+            // would drop its gain map, second views and trailing data and cost quality.
+            var preview = PreviewStrip(path, categories);
+            if (preview.ReadFailed)
+                throw new InvalidOperationException(preview.ErrorMessage);
+            return preview.RemovedCount == 0 ? preview : throw new InPlaceEditRefusedException(Strings.MetadataStripJpegUnreadable);
         }
 
         using var frames = InPlaceImageFile.ReadFrames(path, layout);
@@ -154,7 +162,7 @@ public static class MetadataEditService
             beforeWrite?.Invoke();
             // V140-266: "Keep the original modified date" applies here as it does to edits.
             var keptDate = ModifiedDatePolicy.Capture(path);
-            File.Replace(tmp, path, null);
+            AtomicFileReplace.Replace(tmp, path);
             ModifiedDatePolicy.Stamp(path, keptDate);
         }
         catch

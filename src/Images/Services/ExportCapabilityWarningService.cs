@@ -52,12 +52,13 @@ public static class ExportCapabilityWarningService
         string? sourcePath,
         string extension,
         MagickFormat format,
-        bool? keepsMetadata = null)
+        bool? keepsMetadata = null,
+        ExportSourceFormatFacts? original = null)
     {
         ArgumentNullException.ThrowIfNull(image);
 
         var target = InspectTarget(extension, format);
-        var source = InspectSource(image, sourcePath);
+        var source = original is null ? InspectSource(image, sourcePath) : Combine(InspectImage(image), original);
         var warnings = new List<string>();
 
         if (source.HasAlpha && !target.SupportsAlpha)
@@ -141,13 +142,7 @@ public static class ExportCapabilityWarningService
             if (!File.Exists(normalizedPath))
                 return imageFacts;
 
-            var fileFacts = InspectSourceFile(normalizedPath);
-            return new ExportSourceFormatFacts(
-                imageFacts.HasAlpha || fileFacts.HasAlpha,
-                imageFacts.HasMetadata || fileFacts.HasMetadata,
-                imageFacts.HasColorProfile || fileFacts.HasColorProfile,
-                Math.Max(imageFacts.AnimationFrameCount, fileFacts.AnimationFrameCount),
-                Math.Max(imageFacts.PageCount, fileFacts.PageCount));
+            return Combine(imageFacts, InspectSourceFile(normalizedPath));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -156,10 +151,16 @@ public static class ExportCapabilityWarningService
         }
     }
 
-    private static ExportSourceFormatFacts InspectSourceFile(string path)
+    private static ExportSourceFormatFacts Combine(ExportSourceFormatFacts image, ExportSourceFormatFacts file)
+        => new(image.HasAlpha || file.HasAlpha, image.HasMetadata || file.HasMetadata,
+            image.HasColorProfile || file.HasColorProfile, Math.Max(image.AnimationFrameCount, file.AnimationFrameCount),
+            Math.Max(image.PageCount, file.PageCount));
+
+    // The batch already has the decoder's first frame. Keep its metadata before the edits run.
+    internal static ExportSourceFormatFacts InspectSourceFile(string path, MagickImage? decoded = null)
     {
-        var frameCount = CountFrames(path);
-        var firstFrame = InspectFirstFrame(path);
+        var frameCount = CountFrames(path, useHost: decoded is not null);
+        var firstFrame = decoded is null ? InspectFirstFrame(path) : InspectImage(decoded);
         var (animationFrames, pages) = ClassifySequence(path, frameCount);
 
         return firstFrame with
@@ -204,7 +205,7 @@ public static class ExportCapabilityWarningService
         return new ExportSourceFormatFacts(image.HasAlpha, hasMetadata, hasColorProfile, 1, 1);
     }
 
-    private static int CountFrames(string path)
+    private static int CountFrames(string path, bool useHost)
     {
         try
         {
@@ -220,13 +221,16 @@ public static class ExportCapabilityWarningService
                     return animation.Frames.Count;
             }
 
+            if (useHost)
+                return ViewDecoder.CountFrames(path);
+
             CodecRuntime.Configure();
 
             return MagickSafeReader.CountFrames(
                 path,
                 SupportedImageFormats.RequiresGhostscript(path) ? CreateCollectionReadSettings(path) : null);
         }
-        catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
+        catch (Exception ex) when (ex is MagickException or DecodeHostException or IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
         {
             // InvalidDataException is an IOException: a damaged APNG counts as one frame.
             Log.LogDebug(ex, "Could not count export source frames for {Path}", path);

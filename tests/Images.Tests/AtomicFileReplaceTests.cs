@@ -31,6 +31,25 @@ public sealed class AtomicFileReplaceTests
     }
 
     [Fact]
+    public void Replace_WhenTheReplaceStopsAfterMovingTheTargetAside_PutsTheOriginalBack()
+    {
+        using var temp = TestDirectory.Create();
+        var target = temp.WriteFile("photo.jpg", "old");
+        var source = temp.WriteFile("new.tmp", "new");
+
+        // ReplaceFileW error 1177: the original already sits under the backup name.
+        var error = Assert.Throws<IOException>(() => AtomicFileReplace.Replace(source, target, (_, replaced, backup) =>
+        {
+            File.Move(replaced, backup);
+            throw new IOException("Unable to move the replacement file.", unchecked((int)0x80070499));
+        }));
+
+        Assert.Equal(unchecked((int)0x80070499), error.HResult);
+        Assert.Equal("old", File.ReadAllText(target));
+        Assert.Empty(Directory.GetFiles(temp.Path, "*.bak"));
+    }
+
+    [Fact]
     public void Replace_FromAnotherDrive_KeepsTheTargetsDetailsToo()
     {
         using var near = TestDirectory.CreateOnDriveOf(AppContext.BaseDirectory);

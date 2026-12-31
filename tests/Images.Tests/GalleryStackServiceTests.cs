@@ -24,13 +24,31 @@ public sealed class GalleryStackServiceTests
             WriteJpeg(temp.Path, "undated-1.jpg", halfDark: false, taken: null),
             WriteJpeg(temp.Path, "undated-2.jpg", halfDark: false, taken: null),
         };
-        var service = new GalleryStackService(_ => [], GalleryStackService.ReadRecord);
+        var service = new GalleryStackService(_ => []);
 
         var stacks = service.Build([.. burst, different, .. undated], CancellationToken.None);
 
         var stack = Assert.Single(stacks);
         Assert.Equal(burst, stack.Assets.Select(asset => asset.SourcePath).Order(StringComparer.OrdinalIgnoreCase));
         Assert.Contains(stack.Cover.SourcePath, burst);
+    }
+
+    // V140-361: a chosen cover that is renamed, alone or with its RAW, keeps its place in the list.
+    [Fact]
+    public void ChosenCovers_FollowARename_AndKeepTheirPlace()
+    {
+        using var temp = TestDirectory.Create();
+        var settings = new SettingsService(Path.Combine(temp.Path, "settings.db"));
+        GalleryStackCovers.Choose(settings, [@"C:\photos\b.jpg"], @"C:\photos\b.jpg");
+        GalleryStackCovers.Choose(settings, [@"C:\photos\a.jpg"], @"C:\photos\a.jpg");
+
+        Assert.True(GalleryStackCovers.Rename(settings, [(@"C:\PHOTOS\b.jpg", @"C:\photos\harbor.jpg"), (@"C:\photos\b.cr3", @"C:\photos\harbor.cr3")]));
+        Assert.False(GalleryStackCovers.Rename(settings, [(@"C:\photos\c.jpg", @"C:\photos\d.jpg")]));
+
+        var kept = GalleryStackCovers.Read(settings);
+        Assert.Equal(0, kept[@"C:\photos\a.jpg"]);
+        Assert.Equal(1, kept[@"C:\photos\harbor.jpg"]);
+        Assert.False(kept.ContainsKey(@"C:\photos\b.jpg"));
     }
 
     // V140-314: the photos picked to stand for stacks are bounded. A new choice goes first, the oldest

@@ -20,6 +20,9 @@ namespace Images.Services;
 /// </summary>
 public static class MagickSafeReader
 {
+    // Follows the caller across folder workers, but never into a decode host or a parallel test.
+    internal static readonly AsyncLocal<Action<string>?> PathReadForTests = new();
+
     /// <summary>
     /// The most LibRaw may allocate for one RAW file's sensor data, in megabytes. ImageMagick's own
     /// setting is 8 GB, past the decode host's 3 GB job limit, so a file that asked for a huge buffer
@@ -60,6 +63,7 @@ public static class MagickSafeReader
 
     public static MagickImage Read(string path, MagickReadSettings? settings = null)
     {
+        PathReadForTests.Value?.Invoke(path);
         CodecRuntime.Configure();
         using var ceiling = new RawMemoryCeiling(settings);
         var image = new MagickImage();
@@ -153,6 +157,7 @@ public static class MagickSafeReader
 
     public static MagickImage Ping(string path, MagickReadSettings? settings)
     {
+        PathReadForTests.Value?.Invoke(path);
         CodecRuntime.Configure();
 
         // The native SVG delegate selected by extension is intentionally disabled. A full MSVG
@@ -193,6 +198,7 @@ public static class MagickSafeReader
 
     public static MagickImageCollection ReadCollection(string path, MagickReadSettings? settings = null)
     {
+        PathReadForTests.Value?.Invoke(path);
         CodecRuntime.Configure();
 
         if (IsSvg(path))
@@ -355,6 +361,7 @@ public static class MagickSafeReader
 
     public static int CountFrames(string path, MagickReadSettings? settings = null)
     {
+        PathReadForTests.Value?.Invoke(path);
         CodecRuntime.Configure();
         if (IsSvg(path)) return 1;
 

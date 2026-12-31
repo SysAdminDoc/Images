@@ -680,8 +680,12 @@ internal sealed class ScriptHostConnection : IDisposable
         {
             // A portable copy keeps its settings, library and catalog in a Data folder beside the
             // host, so that one stays closed. The run folder inside it is opened on its own below.
-            OfflineSandbox.AllowExcept(Path.GetDirectoryName(hostPath)!, AppStorage.PortableDataFolderName, FileSystemRights.ReadAndExecute);
-            OfflineSandbox.Scripts.Allow(Path.GetDirectoryName(Path.GetFullPath(workFolder))!, FileSystemRights.Modify);
+            OfflineSandbox.AllowProgramFolder(hostPath, AppStorage.PortableDataFolderName, FileSystemRights.ReadAndExecute);
+            // Only this run's folder (V140-352), so a script can't read or change another run's copies.
+            // Older versions opened the whole runs folder, so that entry is taken back first.
+            var runFolder = Path.GetFullPath(workFolder);
+            OfflineSandbox.Scripts.Revoke(Path.GetDirectoryName(runFolder)!);
+            OfflineSandbox.Scripts.Allow(runFolder, FileSystemRights.Modify);
             job = ChildProcessJob.Create(memoryLimitBytes, OfflineSandbox.Scripts);
             child = job.Start(start);
             var host = new ScriptHostConnection(child, job);

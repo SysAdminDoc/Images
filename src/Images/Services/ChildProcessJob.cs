@@ -22,6 +22,23 @@ internal sealed class ChildProcessJob : IDisposable
     private const uint LimitDieOnUnhandledException = 0x00000400;
     private const uint LimitKillOnJobClose = 0x00002000;
     private const int ExtendedLimitInformationClass = 9;
+    private const int BasicUiRestrictionsClass = 4;
+
+    // JOBOBJECT_BASIC_UI_RESTRICTIONS (V140-356): what a child may do outside its own windows.
+    internal const uint UiLimitHandles = 0x0001;
+    internal const uint UiLimitReadClipboard = 0x0002;
+    internal const uint UiLimitWriteClipboard = 0x0004;
+    internal const uint UiLimitSystemParameters = 0x0008;
+    internal const uint UiLimitGlobalAtoms = 0x0020;
+    internal const uint UiLimitDesktop = 0x0040;
+
+    /// <summary>
+    /// No other process's windows or other USER handles, no clipboard, no system-wide settings, no
+    /// global atoms and no switching or making desktops. Every job gets these unless its tool is
+    /// known to need one.
+    /// </summary>
+    internal const uint AllUiLimits = UiLimitHandles | UiLimitReadClipboard | UiLimitWriteClipboard |
+        UiLimitSystemParameters | UiLimitGlobalAtoms | UiLimitDesktop;
 
     private readonly SafeFileHandle _handle;
     private readonly OfflineSandbox? _sandbox;
@@ -37,7 +54,8 @@ internal sealed class ChildProcessJob : IDisposable
     /// The tool's AppContainer to start the child in: no network, and only the files whose access
     /// list lets that container in (see <see cref="OfflineSandbox.Allow"/>). Null starts it outside one.
     /// </param>
-    public static ChildProcessJob Create(long memoryLimitBytes, OfflineSandbox? sandbox = null)
+    /// <param name="uiLimits">The UI restrictions, <see cref="AllUiLimits"/> unless the tool needs one lifted.</param>
+    public static ChildProcessJob Create(long memoryLimitBytes, OfflineSandbox? sandbox = null, uint uiLimits = AllUiLimits)
     {
         var handle = CreateJobObject(IntPtr.Zero, null);
         if (handle.IsInvalid)
@@ -54,6 +72,14 @@ internal sealed class ChildProcessJob : IDisposable
         };
 
         if (!SetInformationJobObject(handle, ExtendedLimitInformationClass, ref limits, (uint)Marshal.SizeOf<ExtendedLimitInformation>()))
+        {
+            var error = Marshal.GetLastWin32Error();
+            handle.Dispose();
+            throw new Win32Exception(error);
+        }
+
+        var ui = new BasicUiRestrictions { UiRestrictionsClass = uiLimits };
+        if (uiLimits != 0 && !SetInformationJobObject(handle, BasicUiRestrictionsClass, ref ui, (uint)Marshal.SizeOf<BasicUiRestrictions>()))
         {
             var error = Marshal.GetLastWin32Error();
             handle.Dispose();
@@ -312,6 +338,32 @@ internal sealed class ChildProcessJob : IDisposable
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetInformationJobObject(SafeFileHandle job, int informationClass, ref ExtendedLimitInformation information, uint length);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetInformationJobObject(SafeFileHandle job, int informationClass, ref BasicUiRestrictions information, uint length);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool QueryInformationJobObject(SafeFileHandle job, int informationClass, ref BasicUiRestrictions information, uint length, IntPtr returnLength);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BasicUiRestrictions
+    {
+        public uint UiRestrictionsClass;
+    }
+
+    /// <summary>The UI restrictions Windows holds for the job, read back from it.</summary>
+    internal uint UiLimits
+    {
+        get
+        {
+            var ui = new BasicUiRestrictions();
+            if (!QueryInformationJobObject(_handle, BasicUiRestrictionsClass, ref ui, (uint)Marshal.SizeOf<BasicUiRestrictions>(), IntPtr.Zero))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            return ui.UiRestrictionsClass;
+        }
+    }
 
     private const uint CreateSuspended = 0x00000004;
     private const uint CreateUnicodeEnvironment = 0x00000400;

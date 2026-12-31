@@ -1,4 +1,5 @@
 using System.IO;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -94,17 +95,16 @@ public static class SupportedImageFormats
 
     public static string OpenDialogFilter => string.Join("|",
     [
-        "Supported files|" + ToFilter(Extensions.OrderBy(e => e, StringComparer.OrdinalIgnoreCase)),
-        "Common images|" + ToFilter(CommonExtensions),
-        "Archive books|" + ToFilter(ArchiveExtensions),
-        "Design and production|" + ToFilter(DesignExtensions),
-        "Camera RAW|" + ToFilter(RawExtensions),
-        "Vector and document previews|" + ToFilter(VectorExtensions.Concat(DocumentPreviewExtensions)),
-        "All files|*.*"
+        Strings.FormatsFilterSupportedFiles + "|" + ToFilter(Extensions.OrderBy(e => e, StringComparer.OrdinalIgnoreCase)),
+        Strings.CodecCommonImages + "|" + ToFilter(CommonExtensions),
+        Strings.CodecArchiveBooks + "|" + ToFilter(ArchiveExtensions),
+        Strings.CodecDesignAndProduction + "|" + ToFilter(DesignExtensions),
+        Strings.CodecCameraRAW + "|" + ToFilter(RawExtensions),
+        Strings.FormatsFilterVectorAndDocument + "|" + ToFilter(VectorExtensions.Concat(DocumentPreviewExtensions)),
+        Strings.FormatsFilterAllFiles + "|*.*"
     ]);
 
-    public static string DropUnsupportedMessage =>
-        "Drop a supported image, archive book, RAW, design, vector, or document preview file.";
+    public static string DropUnsupportedMessage => Strings.FormatsDropUnsupported;
 
     private static string ToFilter(IEnumerable<string> extensions)
         => string.Join(";", extensions.Select(e => "*" + e));
@@ -139,21 +139,21 @@ public static class SupportedImageFormats
     public static string FormatFamily(string path)
     {
         var ext = Path.GetExtension(path);
-        if (GhostscriptExtensions.Contains(ext)) return "document/vector";
+        if (GhostscriptExtensions.Contains(ext)) return Strings.FormatsFamilyDocument;
         if (ext.Equals(".psd", StringComparison.OrdinalIgnoreCase) ||
-            ext.Equals(".psb", StringComparison.OrdinalIgnoreCase)) return "Adobe raster";
+            ext.Equals(".psb", StringComparison.OrdinalIgnoreCase)) return Strings.FormatsFamilyAdobeRaster;
         if (ext.Equals(".svg", StringComparison.OrdinalIgnoreCase) ||
             ext.Equals(".svgz", StringComparison.OrdinalIgnoreCase) ||
             ext.Equals(".emf", StringComparison.OrdinalIgnoreCase) ||
-            ext.Equals(".wmf", StringComparison.OrdinalIgnoreCase)) return "vector";
-        if (ArchiveExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase)) return "archive book";
-        return "image";
+            ext.Equals(".wmf", StringComparison.OrdinalIgnoreCase)) return Strings.FormatsFamilyVector;
+        if (ArchiveExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase)) return Strings.FormatsFamilyArchiveBook;
+        return Strings.FormatsFamilyImage;
     }
 
     /// <summary>
-    /// Human-readable family label for an extension — used by the capability matrix and
-    /// CLI report (<c>--codec-report</c>). Returns <c>null</c> when the extension is not
-    /// recognized; callers should display a generic "unknown" message in that case.
+    /// Family label for an extension, the same names the codec table in About Images uses. Returns
+    /// <c>null</c> when the extension is not recognized; callers should display a generic
+    /// "unknown" message in that case.
     /// </summary>
     public static string? FamilyLabelForExtension(string extension)
     {
@@ -161,28 +161,26 @@ public static class SupportedImageFormats
         if (string.IsNullOrEmpty(ext)) return null;
 
         if (CommonExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
-            return "Common images";
+            return Strings.CodecCommonImages;
         if (DesignExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
-            return "Design and production";
+            return Strings.CodecDesignAndProduction;
         if (PortableAndScientificExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
-            return "Portable and scientific";
+            return Strings.CodecPortableAndScientific;
         if (VectorExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
-            return "Vector previews";
+            return Strings.CodecVectorPreviews;
         if (DocumentPreviewExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
-            return "Document previews";
+            return Strings.MainUiDocumentPreviews;
         if (ArchiveExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
-            return "Archive books";
+            return Strings.CodecArchiveBooks;
         if (RawExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
-            return "Camera RAW";
+            return Strings.CodecCameraRAW;
         return null;
     }
 
     /// <summary>
-    /// Returns a short, human-readable hint for files Images cannot open. Suggestions are
-    /// keyed off the extension and point at the closest workflow Images actually supports
-    /// (export to a supported format, install Ghostscript, ship a different decoder, etc.).
-    /// Returns <c>null</c> when there's no specific guidance — the caller falls back to a
-    /// generic "unsupported file type" message in that case.
+    /// Returns a short hint for a file type Images doesn't open, pointing at the program that does.
+    /// Returns <c>null</c> when there's no specific guidance; the caller falls back to a generic
+    /// "unsupported file type" message in that case.
     /// </summary>
     public static string? SuggestionForUnsupported(string extension)
     {
@@ -192,93 +190,65 @@ public static class SupportedImageFormats
         return ext switch
         {
             ".mp4" or ".mov" or ".m4v" or ".mkv" or ".webm" or ".avi" or ".wmv"
-                => "Images is a still-image viewer. Open video files in Films & TV, VLC, or mpv.",
+                => Strings.FormatsUnsupportedVideo,
 
             ".mp3" or ".wav" or ".flac" or ".ogg" or ".aac" or ".m4a" or ".opus"
-                => "Audio files aren't viewable. Open them in Groove, foobar2000, or VLC.",
+                => Strings.FormatsUnsupportedAudio,
 
             ".doc" or ".docx" or ".rtf" or ".odt" or ".pages"
-                => "Word-processor documents aren't images. Use Word, LibreOffice, or your default editor.",
+                => Strings.FormatsUnsupportedWordProcessor,
 
             ".xls" or ".xlsx" or ".ods" or ".numbers"
-                => "Spreadsheets aren't images. Open in Excel or LibreOffice Calc.",
+                => Strings.FormatsUnsupportedSpreadsheet,
 
             ".ppt" or ".pptx" or ".odp" or ".key"
-                => "Presentations aren't images. Open in PowerPoint, Keynote, or LibreOffice Impress.",
+                => Strings.FormatsUnsupportedPresentation,
 
             ".txt" or ".md" or ".log" or ".json" or ".xml" or ".html" or ".htm"
-                => "Text files aren't images. Open in Notepad, VS Code, or a browser.",
+                => Strings.FormatsUnsupportedText,
 
             ".indd" or ".idml" or ".cdr" or ".afphoto" or ".afdesign" or ".sketch"
-                => "Native design-suite documents aren't supported. Export the artboards to PSD, PDF, PNG, or TIFF and open the export.",
-
-            ".xcf"
-                => "GIMP's native XCF should usually open. If this file fails, save a flattened PNG/TIFF copy from GIMP and open that.",
-
-            ".heif" or ".heic" or ".hif"
-                => "HEIC/HEIF should open through Magick.NET. If this file fails, install the HEIF Image Extensions from the Microsoft Store or convert to PNG/JPG first.",
-
-            ".pdf" or ".ps" or ".ps2" or ".ps3" or ".eps" or ".epsf" or ".epsi" or ".ai"
-                => "Document previews require Ghostscript. Install Ghostscript or place an approved runtime in the app's Codecs\\Ghostscript folder.",
+                => Strings.FormatsUnsupportedDesignSuite,
 
             _ => null
         };
     }
 
     /// <summary>
-    /// Returns a user-facing decode hint for a <em>supported</em> extension that failed to load,
-    /// giving the user a concrete next step instead of a bare decode error.
-    /// Returns null when no format-specific advice applies (the generic fallback handles it).
+    /// Returns a decode hint for a <em>supported</em> extension that failed to load, giving the
+    /// user a concrete next step instead of a bare decode error. A missing Store extension and
+    /// JPEG XL on an older Windows get their own card before this, so these hints cover files
+    /// the decoder tried and couldn't read. Returns null when no format-specific advice applies
+    /// (the generic fallback handles it).
     /// </summary>
     public static string? SuggestionForDecodeFailure(string extension)
     {
         var ext = extension.TrimStart('.').ToLowerInvariant();
         return ext switch
         {
-            "heic" or "heif" or "hif"
-                => "HEIC/HEIF files need the HEIF Image Extensions (and often HEVC Video Extensions) from the Microsoft Store. " +
-                   "Use the \"Get\" button above to install, then reload.",
+            "heic" or "heif" or "hif" => Strings.FormatsDecodeHeif,
 
-            "avif"
-                => "AVIF files need the AV1 Video Extension from the Microsoft Store. " +
-                   "Use the \"Get\" button above to install, then reload.",
-
-            "jxl"
-                => "JPEG XL decoding requires Windows 11 24H2 or later. " +
-                   "Update Windows or convert the file to PNG/WebP first.",
+            "avif" => Strings.FormatsDecodeAvif,
 
             "cr2" or "cr3" or "nef" or "nrw" or "arw" or "rw2" or "orf" or "raf"
                 or "dng" or "raw" or "rwz" or "erf" or "3fr" or "mef" or "pef"
                 or "srw" or "x3f" or "srf" or "mrw"
-                => "Camera RAW files with unusual sensor profiles sometimes fail. " +
-                   "Try converting to DNG with Adobe DNG Converter, then reload.",
+                => Strings.FormatsDecodeRaw,
 
-            "psd" or "psb"
-                => "Photoshop files with 32-bit channels or newer adjustment-layer types may not decode. " +
-                   "Export as PNG or TIFF from Photoshop and open the export.",
+            "psd" or "psb" => Strings.FormatsDecodePsd,
 
-            "tif" or "tiff"
-                => "This TIFF uses a compression scheme or channel layout that couldn't be decoded. " +
-                   "Re-save as a standard (LZW or uncompressed) TIFF from another editor and reload.",
+            "tif" or "tiff" => Strings.FormatsDecodeTiff,
 
-            "svg" or "svgz"
-                => "SVG files with embedded scripts, advanced filters, or external references may fail to render. " +
-                   "Open in a browser to preview, or export as PNG.",
+            "svg" or "svgz" => Strings.FormatsDecodeSvg,
 
-            "xcf"
-                => "GIMP XCF files with newer blend modes may not decode. " +
-                   "Flatten and export as PNG or TIFF from GIMP, then open the export.",
+            "xcf" => Strings.FormatsDecodeXcf,
 
-            "exr"
-                => "This OpenEXR file uses a channel layout that couldn't be decoded. " +
-                   "Convert to PNG or TIFF using ImageMagick or another EXR-capable viewer.",
+            "exr" => Strings.FormatsDecodeExr,
 
             "pdf" or "ps" or "ps2" or "ps3" or "eps" or "epsf" or "epsi" or "ai"
-                => "Document previews require Ghostscript. " +
-                   "Install Ghostscript or place an approved runtime in the app's Codecs\\Ghostscript folder.",
+                => Strings.FormatsDecodeDocument,
 
-            "zip" or "cbz" or "rar" or "cbr" or "7z" or "cb7"
-                => "This archive did not expose supported image pages. Use an archive with image files at safe relative paths; encrypted or damaged archives may need to be extracted first.",
+            "zip" or "cbz" or "rar" or "cbr" or "7z" or "cb7" => Strings.FormatsDecodeArchive,
 
             _ => null
         };

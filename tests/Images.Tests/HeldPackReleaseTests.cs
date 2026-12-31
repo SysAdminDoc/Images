@@ -104,7 +104,7 @@ public sealed class HeldPackReleaseTests
         using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
         foreach (var name in entries.Prepend("Images.exe"))
         {
-            using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+            using var writer = new StreamWriter(zip.CreateEntry("Images-v1.0.0-win-x64/" + name).Open());
             writer.Write(name);
         }
 

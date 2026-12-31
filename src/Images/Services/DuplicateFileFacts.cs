@@ -44,6 +44,28 @@ public sealed record DuplicateFileFacts(
     public static DuplicateFileFacts Unknown { get; } = new(null, null, null, DuplicateMetadata.Unreadable);
 }
 
+// Preserve the three distinct XMP keyword lists without accepting arbitrary XML names from
+// a decoder. A missing list is different from a list present with no keywords.
+internal sealed record DuplicateHeader(long Pixels, DateTime? Captured, string? Profile, int? Rating,
+    string[]?[] Keywords, string[] Fields, bool Readable)
+{
+    public bool IsValid => Pixels >= 0 && Keywords.Length == DuplicateFileFactsReader.KeywordLists.Count &&
+        Keywords.All(list => list is null || Array.TrueForAll(list, word => word is not null)) &&
+        Array.TrueForAll(Fields, name => name is not null);
+
+    public DuplicateFileFacts ToFacts()
+    {
+        var lists = new Dictionary<XName, IReadOnlyList<string>>();
+        for (var i = 0; i < Keywords.Length; i++)
+        {
+            if (Keywords[i] is { } values)
+                lists[DuplicateFileFactsReader.KeywordLists[i]] = values;
+        }
+        return new DuplicateFileFacts(Pixels, Captured, Profile,
+            new DuplicateMetadata(Rating, lists, Fields.ToHashSet(StringComparer.Ordinal), Readable));
+    }
+}
+
 internal static class DuplicateFileFactsReader
 {
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(DuplicateFileFactsReader));
@@ -89,25 +111,18 @@ internal static class DuplicateFileFactsReader
 
     /// <summary>Reads the header only. A document or archive is never opened, the same as in the scan.</summary>
     public static DuplicateFileFacts Read(string path)
-    {
-        try
-        {
-            if (BackgroundDecodePolicy.GetHeldType(path) is not null)
-                return DuplicateFileFacts.Unknown;
+        => ViewDecoder.ReadBatch([new BrowseFile(path, BrowseRead.Duplicate)])[0].Duplicate?.ToFacts() ?? DuplicateFileFacts.Unknown;
 
-            using var image = MagickSafeReader.Ping(path);
-            var exif = image.GetExifProfile();
-            return new DuplicateFileFacts(
-                (long)image.Width * image.Height,
-                MetadataDate.TryFromExif(exif?.GetValue(ExifTag.DateTimeOriginal)?.Value, offsetTimeOriginal: null).Value?.DateTime,
-                image.GetColorProfile() is { } profile ? profile.Description ?? "ICC" : null,
-                ReadEmbedded(image, exif));
-        }
-        catch (Exception ex) when (IsUnreadable(ex))
-        {
-            Log.LogWarning(ex, "Could not read the metadata of {Path}", path);
-            return DuplicateFileFacts.Unknown;
-        }
+    internal static DuplicateHeader Extract(MagickImage image)
+    {
+        var exif = image.GetExifProfile();
+        var metadata = ReadEmbedded(image, exif);
+        return new DuplicateHeader(
+            (long)image.Width * image.Height,
+            MetadataDate.TryFromExif(exif?.GetValue(ExifTag.DateTimeOriginal)?.Value, offsetTimeOriginal: null).Value?.DateTime,
+            image.GetColorProfile() is { } profile ? profile.Description ?? "ICC" : null,
+            metadata.Rating, KeywordLists.Select(name => metadata.Keywords.GetValueOrDefault(name)?.ToArray()).ToArray(),
+            metadata.Fields.ToArray(), metadata.IsReadable);
     }
 
     public static DuplicateMetadata ReadSidecars(string path)

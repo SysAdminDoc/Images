@@ -33,4 +33,4 @@ There is no LTS line yet; one will be considered when Images reaches `1.0`.
 
 The official release surface is [GitHub Releases](https://github.com/SysAdminDoc/Images/releases). Both the portable ZIP and the Inno Setup installer are uploaded to the same release, built from the same publish folder. The ZIP adds `portable.txt`, which keeps its data in a `Data` folder beside `Images.exe`; otherwise the two hold the same files. Distributions outside that surface (mirrors, package-manager-of-the-week) are unsupported until they appear in this list.
 
-WinGet and Scoop publication are scoped in [Distribution trust plan](distribution-trust.md). Until accepted manifests exist, package-manager installs are not an official support surface.
+Scoop publication is scoped in [Distribution trust plan](distribution-trust.md). Images has no WinGet package. Until an accepted Scoop manifest exists, package-manager installs are not an official support surface.

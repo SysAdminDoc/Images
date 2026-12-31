@@ -35,7 +35,7 @@ Before publishing a release:
 powershell -NoProfile -File scripts\Test-ReleaseReadiness.ps1 -Version X.Y.Z -PortableDir publish -ReleaseAssetsDir artifacts\release\vX.Y.Z
 ```
 
-That single local gate runs version sync, restore, Release build, tests, the WPF smoke tests in the background lane (off-screen and never activated, with the count printed and zero treated as a failure), vulnerable-package scan, localization parity, diagnostics against the portable output, the export encoder check, checksum generation from release assets, and WinGet/Scoop manifest validation. Given `-PortableDir`, `-InstalledDir` or `-ReleaseAssetsDir`, it fails when any pinned export encoder or quality score is missing (step 2c); `-AllowMissingEncoders` turns that off for a private build and never belongs in a release run.
+That single local gate runs version sync, restore, Release build, tests, the WPF smoke tests in the background lane (off-screen and never activated, with the count printed and zero treated as a failure), vulnerable-package scan, localization parity, diagnostics against the portable output, the export encoder check, checksum generation from release assets, and Scoop manifest validation. Given `-PortableDir`, `-InstalledDir` or `-ReleaseAssetsDir`, it fails when any pinned export encoder or quality score is missing (step 2c); `-AllowMissingEncoders` turns that off for a private build and never belongs in a release run.
 
 ## Runtime And Artifact Checks
 
@@ -49,8 +49,9 @@ That single local gate runs version sync, restore, Release build, tests, the WPF
 5. Run `scripts\Test-ReleaseReadiness.ps1` against the portable output and release-assets directory; it calls `scripts\Test-ReleaseDiagnostics.ps1` and writes diagnostics under `artifacts\release-readiness\diagnostics`.
 6. Confirm the installer, portable zip, and checksum file names match the release tag.
 6a. Build the installer with Inno Setup 6.7.4 or newer. `installer\Images.iss` stops an older compiler, since 6.7.0 to 6.7.3 hand Setup's redirection guard to the app it launches at the end. The script was last compiled with 6.7.4; Inno Setup 7 hasn't been tried with it.
-6b. Build the ZIP from the publish folder as it is. It carries `portable.txt`, which makes the ZIP keep its data in a `Data` folder beside `Images.exe`, and the installer leaves that file out. If a `Data` folder appears in publish, delete it before zipping.
+6b. Build the ZIP from the publish folder as it is. It carries `portable.txt`, which makes the ZIP keep its data in a `Data` folder beside `Images.exe`, and the installer leaves that file out. If a `Data` folder appears in publish, delete it before zipping. Copy the publish folder to one named `Images-vX.Y.Z-win-x64` and zip that with `ZipFile.CreateFromDirectory(folder, zip, Optimal, includeBaseDirectory: true)`, so everything unpacks into one folder. The Scoop manifest's `extract_dir` names that folder, and `scripts\Test-PackageContents.ps1` fails a ZIP whose files sit at its top.
 7. Do not mutate assets attached to an already-published version; publish a patch release instead.
+8. Keep the GitHub release notes under about 55 KB and link to `CHANGELOG.md` for the rest. Copies up to v0.2.33 refuse an update answer over 64 KB, and the answer carries the whole release body, so longer notes leave every one of those copies unable to see the release for as long as they're installed. After publishing, check that `https://api.github.com/repos/SysAdminDoc/Images/releases/latest` is under 65,536 bytes, and run the update check against the live feed with nothing mocked.
 
 ## Startup Baseline
 

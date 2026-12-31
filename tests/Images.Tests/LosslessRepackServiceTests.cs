@@ -30,6 +30,29 @@ public sealed class LosslessRepackServiceTests
         Assert.Equal(originals[1], File.ReadAllBytes(second));
     }
 
+    // V140-346: with "Keep the original modified date" on, a repack keeps the file's date.
+    [Fact]
+    public void Repack_WithKeepModifiedDateOn_KeepsTheFilesDate()
+    {
+        using var temp = TestDirectory.Create();
+        var path = WritePng(Path.Combine(temp.Path, "scan.png"), seed: 3);
+        var old = new DateTime(2018, 7, 6, 5, 4, 3, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(path, old);
+        var service = Service(temp.Path, out _, runTool: RecompressPng);
+
+        ModifiedDatePolicy.TestOverride.Value = true;
+        try
+        {
+            Assert.Equal(1, service.Repack([path], new RepackOptions()).RepackedCount);
+        }
+        finally
+        {
+            ModifiedDatePolicy.TestOverride.Value = null;
+        }
+
+        Assert.Equal(old.Ticks / TimeSpan.TicksPerSecond, File.GetLastWriteTimeUtc(path).Ticks / TimeSpan.TicksPerSecond);
+    }
+
     [Fact]
     public void Repack_WhenTheCopyDecodesDifferently_KeepsTheOriginal()
     {

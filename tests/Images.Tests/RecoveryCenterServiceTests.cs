@@ -515,6 +515,31 @@ public sealed class RecoveryCenterServiceTests
         return (process, output);
     }
 
+    // V140-347: Undo puts the photo back but leaves a sidecar that was changed after the edit,
+    // here a rating added since, and says so.
+    [Fact]
+    public void Restore_OfAWriteback_KeepsASidecarChangedSinceTheEdit()
+    {
+        using var temp = TestDirectory.Create();
+        var photo = Path.Combine(temp.Path, "photo.jpg");
+        var sidecar = photo + ".xmp";
+        File.WriteAllBytes(photo, [1, 2, 3]);
+        File.WriteAllText(sidecar, "<x:xmpmeta>before</x:xmpmeta>");
+        var backup = WritebackGuardService.CreateBackup(photo, WritebackBackupMode.SameFolder)!;
+        File.WriteAllBytes(photo, [4, 5, 6, 7]);
+        File.WriteAllText(sidecar, "<x:xmpmeta>written</x:xmpmeta>");
+        var service = new RecoveryCenterService(() => Path.Combine(temp.Path, "app"));
+        var record = service.RecordWriteback(photo, "Rotate", "Turned it", backup);
+        File.WriteAllText(sidecar, "<x:xmpmeta>written, then rated 4 stars</x:xmpmeta>");
+
+        var result = service.Restore(record.Id);
+
+        Assert.Equal(RecoveryRestoreStatus.Restored, result.Status);
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(photo));
+        Assert.Equal("<x:xmpmeta>written, then rated 4 stars</x:xmpmeta>", File.ReadAllText(sidecar));
+        Assert.Contains("photo.jpg.xmp", result.Message, StringComparison.Ordinal);
+    }
+
     private static RecoveryCenterService CreateCountingService(string root, Action onRead)
         => new(
             () => root,

@@ -63,6 +63,7 @@ public static class C2paManifestService
     private const string RevokedCode = "signingCredential.ocsp.revoked";
     private const string TrustedCode = "signingCredential.trusted";
     private const string NoRemoteSettingsFileName = "c2patool-no-remote-settings.json";
+    internal const string RunFolderName = "runs";
     internal const string NoRemoteSettingsJson = """
         {
           "version": 1,
@@ -262,7 +263,7 @@ public static class C2paManifestService
             return C2paInspectionResult.NoManifest(Strings.C2paJxlCodestreamCannotHold) with { CannotHoldCredentials = true };
 
         var runtime = executableOverride is not null
-            ? new C2paToolRuntimeStatus(true, executableOverride, "test", null, null, "test")
+            ? new C2paToolRuntimeStatus(true, executableOverride, "test", "c2patool " + MinimumToolVersion.ToString(3), null, "test")
             : C2paToolRuntime.Inspect();
 
         if (!runtime.Available || runtime.ExecutablePath is null)
@@ -270,8 +271,9 @@ public static class C2paManifestService
 
         if (IsTooOld(runtime.Version))
         {
-            return C2paInspectionResult.RuntimeUnavailable(
-                $"c2patool {runtime.Version} is too old to run safely. Install c2patool {MinimumToolVersion} or newer.");
+            return C2paInspectionResult.RuntimeUnavailable(VersionOf(runtime.Version) is null
+                ? $"c2patool didn't say which version it is, so it isn't run on this file. Install c2patool {MinimumToolVersion} or newer."
+                : $"c2patool {runtime.Version} is too old to run safely. Install c2patool {MinimumToolVersion} or newer.");
         }
 
         try
@@ -283,12 +285,16 @@ public static class C2paManifestService
                     "C2PA inspection skipped because Images could not create the no-network c2patool settings file.");
             }
 
+            // c2patool runs in a container that can't open the user's folders (V140-334), so it
+            // reads copies of the picture and the settings file in a folder made for this read.
+            using var run = C2paToolRuntime.RunFolder.Create(Path.Combine(Path.GetDirectoryName(settingsPath)!, RunFolderName));
+            var copy = new C2paRunFiles(path, run.Bring(path), run.Bring(settingsPath));
             var trustDirectory = trustListDirectory ?? Path.Combine(AppContext.BaseDirectory, "Codecs", "C2paTrust");
-            var result = RunAndParse(path, runtime.ExecutablePath, settingsPath, trustDirectory, C2paTrustListKind.C2pa, processRunner);
+            var result = RunAndParse(copy, runtime.ExecutablePath, trustDirectory, C2paTrustListKind.C2pa, processRunner);
             if (result.TrustLevel == C2paTrustLevel.SignedUntrusted &&
                 TrustListArguments(trustDirectory, C2paTrustListKind.Interim) is not null)
             {
-                var interim = RunAndParse(path, runtime.ExecutablePath, settingsPath, trustDirectory, C2paTrustListKind.Interim, processRunner);
+                var interim = RunAndParse(copy, runtime.ExecutablePath, trustDirectory, C2paTrustListKind.Interim, processRunner);
                 if (interim.TrustLevel == C2paTrustLevel.TrustedInterim)
                     return interim;
             }
@@ -322,14 +328,17 @@ public static class C2paManifestService
         }
     }
 
+    // The picture as the user knows it, and the copies c2patool is handed.
+    private sealed record C2paRunFiles(string Path, string Picture, string Settings);
+
     private static C2paInspectionResult RunAndParse(
-        string path,
+        C2paRunFiles files,
         string executablePath,
-        string settingsPath,
         string trustDirectory,
         C2paTrustListKind requestedList,
         Func<ProcessStartInfo, (int ExitCode, string Stdout, string Stderr)>? processRunner)
     {
+        var path = files.Path;
         var trustArguments = TrustListArguments(trustDirectory, requestedList);
         var usedList = trustArguments is null ? C2paTrustListKind.None : requestedList;
         var psi = new ProcessStartInfo
@@ -342,9 +351,9 @@ public static class C2paManifestService
             StandardOutputEncoding = System.Text.Encoding.UTF8,
             StandardErrorEncoding = System.Text.Encoding.UTF8,
         };
-        psi.ArgumentList.Add(NormalizePath(path));
+        psi.ArgumentList.Add(NormalizePath(files.Picture));
         psi.ArgumentList.Add("--settings");
-        psi.ArgumentList.Add(settingsPath);
+        psi.ArgumentList.Add(files.Settings);
         if (trustArguments is not null)
         {
             // c2patool reads a path that starts with a drive letter as a URL, so the lists are
@@ -436,11 +445,10 @@ public static class C2paManifestService
 
         try
         {
-            using var header = MagickSafeReader.Ping(path);
-            var (width, height) = MagickSafeReader.GetUprightSize(header);
-            return result with { AssetSize = ((int)width, (int)height) };
+            var header = ViewDecoder.Ping(path, null, Path.GetExtension(path));
+            return result with { AssetSize = header.UprightSize };
         }
-        catch (Exception ex) when (ex is ImageMagick.MagickException or IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception ex) when (ex is DecodeHostException or ImageMagick.MagickException or IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException)
         {
             _log.LogDebug(ex, "Could not read the size of {Path} for its C2PA regions", path);
             return result;
@@ -466,13 +474,21 @@ public static class C2paManifestService
 
     /// <summary>
     /// True when <paramref name="versionText"/> names a c2patool older than
-    /// <see cref="MinimumToolVersion"/>. Text without a version number isn't judged.
+    /// <see cref="MinimumToolVersion"/>, or names no version at all (V140-353): a tool that can't
+    /// say which release it is might be one with the bugs the floor keeps out.
     /// </summary>
     internal static bool IsTooOld(string? versionText)
+        => VersionOf(versionText) is not { } version || version < MinimumToolVersion;
+
+    private static Version? VersionOf(string? versionText)
     {
         var match = Regex.Match(versionText ?? string.Empty, @"(\d+)\.(\d+)\.(\d+)");
         return match.Success &&
-               new Version(int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value), int.Parse(match.Groups[3].Value)) < MinimumToolVersion;
+               int.TryParse(match.Groups[1].Value, out var major) &&
+               int.TryParse(match.Groups[2].Value, out var minor) &&
+               int.TryParse(match.Groups[3].Value, out var build)
+            ? new Version(major, minor, build)
+            : null;
     }
 
     internal static C2paInspectionResult ParseManifestJson(string json, C2paTrustListKind trustList = C2paTrustListKind.None)

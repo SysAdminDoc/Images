@@ -16,6 +16,190 @@ namespace Images.Tests;
 public sealed class DecodeHostTests
 {
     [Fact]
+    public void FolderReads_BatchSortStacksAndFiltersWithoutReadingSourcesInTheViewer()
+    {
+        using var temp = TestDirectory.Create();
+        var folder = Directory.CreateDirectory(Path.Combine(temp.Path, "photos")).FullName;
+        var first = CatalogServiceTests.WriteImageWithExif(folder, "first.jpg");
+        var second = Path.Combine(folder, "second.jpg");
+        File.Copy(first, second);
+        using var pool = new DecodeHostPool(HostPath(), maxHosts: 1);
+        using var isolation = DecodeHostPool.RequireIsolationForTests();
+        using var chosen = ViewDecoder.UsePool(pool);
+        var requests = 0;
+        pool.RequestSent += _ => Interlocked.Increment(ref requests);
+        var token = TestContext.Current.CancellationToken;
+
+        WithNoLocalReads(folder, () =>
+        {
+            using var navigator = new DirectoryNavigator(null, folderOpened: _ => { });
+            Assert.True(navigator.Open(first));
+            Assert.Equal(2, PhotoSortFacts.Fill(navigator.Files, token));
+            Assert.True(navigator.SetSortMode(DirectorySortMode.TakenNewest));
+            Assert.Equal(1, requests);
+            Assert.True(PhotoSortFacts.TryGet(first, out var facts));
+            Assert.Equal((16, 12), (facts.Width, facts.Height));
+            Assert.Equal(new DateTime(2021, 7, 15, 14, 30, 0, DateTimeKind.Utc), facts.TakenUtc);
+
+            var stack = Assert.Single(new GalleryStackService(_ => []).Build(navigator.Files, token));
+            Assert.Equal(2, stack.Assets.Count);
+            Assert.Equal(2, requests);
+
+            var items = AssetSmartFilterService.BuildIndex(navigator.Files, cancellationToken: token);
+            Assert.Equal(3, requests);
+            Assert.Equal(2, items.Count);
+            Assert.All(items, item =>
+            {
+                Assert.True(item.MetadataRead && item.HasLocation && item.IsDuplicate);
+                Assert.Equal(facts.TakenUtc, item.CapturedUtc?.UtcDateTime);
+                Assert.Equal("TestCam", item.CameraMake);
+                Assert.Equal("Model-X", item.CameraModel);
+                Assert.Equal(200, item.Iso);
+                Assert.Equal("blue", item.Palette);
+            });
+
+            var catalog = new CatalogService(Path.Combine(temp.Path, "catalog.db"));
+            var scan = catalog.Rebuild([folder], token);
+            Assert.Equal(2, scan.Assets.Count);
+            Assert.Equal(2, catalog.GetColorGrids().Count);
+            Assert.Equal(5, requests);
+            Assert.All(scan.Assets, asset =>
+            {
+                Assert.Equal("blue", asset.Palette);
+                Assert.Equal(stack.Assets[0].PerceptualHash, asset.PerceptualHash);
+                Assert.Equal(facts.TakenUtc, asset.ExifFacts.CapturedUtc?.UtcDateTime);
+            });
+
+            Assert.True(DuplicateFileFactsReader.Read(first).Metadata.IsReadable);
+            Assert.NotEmpty(ImageMetadataService.Read(first).Rows);
+            Assert.NotEmpty(ImageColorAnalysisService.Read(first).Rows);
+            var samples = new double[PerceptualHashService.SampleCount];
+            Assert.Equal(stack.Assets[0].PerceptualHash, PerceptualHashService.TryComputeAverageHash(first, samples, token));
+            Assert.All(samples, sample => Assert.True(sample > 0));
+            var cache = new ThumbnailCache(Path.Combine(temp.Path, "cache"), pool);
+            Assert.NotNull(cache.GenerateAndCache(first, token));
+        });
+    }
+
+    [Fact]
+    public void HeaderBatch_MatchesTheOriginalExifAndUprightSizeAndIsolatesBadFiles()
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "turned.jpg");
+        using (var image = new MagickImage(MagickColors.Red, 60, 40) { Orientation = Orientation.RightTop })
+        {
+            var exif = new ExifProfile();
+            exif.SetValue(ExifTag.Orientation, (ushort)6);
+            exif.SetValue(ExifTag.DateTimeOriginal, "2024:03:04 12:30:00");
+            exif.SetValue(ExifTag.OffsetTimeOriginal, "-05:00");
+            exif.SetValue(ExifTag.LensModel, "Prime");
+            exif.SetValue(ExifTag.FNumber, new Rational(28, 10));
+            exif.SetValue(ExifTag.ExposureTime, new Rational(1, 125));
+            exif.SetValue(ExifTag.FocalLength, new Rational(50, 1));
+            image.SetProfile(exif);
+            image.Write(path, MagickFormat.Jpeg);
+        }
+        using var original = MagickSafeReader.Ping(path, new MagickReadSettings { FrameIndex = 0, FrameCount = 1 });
+        var expected = CatalogExifExtractor.Extract(original);
+        var (width, height) = MagickSafeReader.GetUprightSize(original);
+        Assert.Equal((40u, 60u), (width, height));
+        Assert.NotNull(expected.CapturedUtc);
+        var damaged = temp.WriteFile("damaged.jpg");
+        var held = temp.WriteFile("document.jpg", "%PDF-1.4");
+        var missing = Path.Combine(temp.Path, "gone.jpg");
+        using var pool = new DecodeHostPool(HostPath(), maxHosts: 1);
+        using var isolation = DecodeHostPool.RequireIsolationForTests();
+        using var chosen = ViewDecoder.UsePool(pool);
+        var requests = 0;
+        pool.RequestSent += _ => requests++;
+        var batch = ViewDecoder.ReadBatch([new(path), new(damaged), new(held), new(missing), new(path, BrowseRead.Palette)]);
+        Assert.Equal(1, requests);
+        Assert.Equal(expected, batch[0].Header?.Exif);
+        Assert.Null(batch[0].Palette);
+        Assert.Null(batch[1].Header);
+        Assert.Equal("PDF", batch[2].HeldType);
+        Assert.Null(batch[3].Header);
+        Assert.Equal("red", batch[4].Palette);
+        var header = ViewDecoder.Ping(path, null, ".jpg");
+        Assert.Equal(header, batch[4].Header);
+        Assert.Equal(((int)width, (int)height), header.UprightSize);
+
+        Assert.Equal(1, PhotoSortFacts.Fill([path]));
+        Assert.True(PhotoSortFacts.TryGet(path, out var facts));
+        Assert.Equal(header.UprightSize, (facts.Width, facts.Height));
+        Assert.Equal(MetadataDate.FromExif(original.GetExifProfile()).Value?.UtcDateTime, facts.TakenUtc);
+        var item = Assert.Single(AssetSmartFilterService.BuildIndex([path], readPalette: false));
+        Assert.Equal("unknown", item.Palette);
+        Assert.Equal("portrait", item.Orientation);
+        Assert.Equal(expected.CapturedUtc, item.CapturedUtc);
+    }
+
+    [Fact]
+    public void HeaderReplies_RejectUnexpectedCountsAndOversizedItems()
+    {
+        BrowseFile[] files = [new("unopened.jpg")];
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
+        DecodeHostProtocol.WriteHeaders(writer, files);
+        using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
+        stream.Position = 0;
+        Assert.Throws<InvalidDataException>(() =>
+            DecodeHostProtocol.ReadReply(reader, 0, [.. files, .. files], _ => { }));
+
+        // The first item's byte length follows the reply kind and count.
+        stream.Position = sizeof(byte) + sizeof(int);
+        writer.Write(int.MaxValue);
+        writer.Flush();
+        stream.Position = 0;
+        Assert.Throws<InvalidDataException>(() =>
+            DecodeHostProtocol.ReadReply(reader, 0, files, _ => { }));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FolderFacts_MissingOrRefusedHostLeavesFactsUnknown(bool refused)
+    {
+        using var temp = TestDirectory.Create();
+        var path = CatalogServiceTests.WriteImageWithExif(temp.Path, "photo.jpg");
+        using var pool = refused ? EndingHostPool() : null;
+        using var isolation = DecodeHostPool.RequireIsolationForTests();
+        using var chosen = ViewDecoder.UsePool(pool);
+        WithNoLocalReads(temp.Path, () =>
+        {
+            Assert.Equal(1, PhotoSortFacts.Fill([path]));
+            Assert.True(PhotoSortFacts.TryGet(path, out var facts));
+            Assert.Null(facts.TakenUtc);
+            Assert.Equal(0L, facts.Pixels);
+            Assert.Empty(new GalleryStackService(_ => []).Build([path], TestContext.Current.CancellationToken));
+            var item = Assert.Single(AssetSmartFilterService.BuildIndex([path]));
+            Assert.False(item.MetadataRead);
+            Assert.Equal("unknown", item.Palette);
+            Assert.False(DuplicateFileFactsReader.Read(path).Metadata.IsReadable);
+        });
+    }
+
+    private static void WithNoLocalReads(string folder, Action browse)
+    {
+        var local = new ConcurrentQueue<string>();
+        var previous = MagickSafeReader.PathReadForTests.Value;
+        MagickSafeReader.PathReadForTests.Value = path =>
+        {
+            if (string.Equals(folder, Path.GetDirectoryName(path), StringComparison.OrdinalIgnoreCase))
+                local.Enqueue(path);
+        };
+        try
+        {
+            browse();
+            Assert.Empty(local);
+        }
+        finally
+        {
+            MagickSafeReader.PathReadForTests.Value = previous;
+        }
+    }
+
+    [Fact]
     public void Decode_GivesThePixelsReadingInProcessWould()
     {
         using var temp = TestDirectory.Create();
@@ -42,6 +226,10 @@ public sealed class DecodeHostTests
             File.WriteAllBytes(Path.Combine(temp.Path, file), [0]);
 
         Assert.Null(DecodeHostPool.FindHost(temp.Path));
+        var report = new StringBuilder();
+        CliReport.AppendDecoderStatus(report, temp.Path);
+        foreach (var file in DecodeHostPool.RequiredFiles)
+            Assert.Contains($"{file}: {(files.Contains(file) ? "present" : "missing")}", report.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -346,16 +534,128 @@ public sealed class DecodeHostTests
     }
 
     [Fact]
-    public void AChildThatCannotStart_LeavesThePictureOpeningInTheViewer()
+    public void AChildThatCannotStart_RefusesThePictureWithoutReadingItHere()
     {
         using var temp = TestDirectory.Create();
-        var picture = WritePicture(temp.Path, "still.tga", 64, 48, MagickFormat.Tga);
+        var picture = WritePicture(temp.Path, "still.tga", 16, 12, MagickFormat.Tga);
         using var pool = new DecodeHostPool(Path.Combine(temp.Path, "nothing-here.exe"));
+        using var isolation = DecodeHostPool.RequireIsolationForTests();
         using var chosen = ViewDecoder.UsePool(pool);
+        var before = ViewDecoder.LocalDecodeCount;
+
+        var failure = Assert.Throws<DecodeHostUnavailableException>(() => ImageLoader.Load(picture));
+
+        Assert.Null(failure.MissingFile);
+        Assert.False(string.IsNullOrWhiteSpace(failure.Reason));
+        Assert.Equal(before, ViewDecoder.LocalDecodeCount);
+    }
+
+    [Fact]
+    public void MissingHost_RefusesPicturesAndTiles_AndLetsThumbnailsRetry()
+    {
+        using var temp = TestDirectory.Create();
+        var picture = WritePicture(temp.Path, "still.tga", 16, 12, MagickFormat.Tga);
+        var cache = new ThumbnailCache(Path.Combine(temp.Path, "thumbs"), hostPool: null);
+        using var chosen = ViewDecoder.UsePool(null);
+        using var pyramid = TileService.UsePyramidPool(null);
+        var before = ViewDecoder.LocalDecodeCount;
+        using (DecodeHostPool.RequireIsolationForTests())
+        {
+            var failure = Assert.Throws<DecodeHostUnavailableException>(() => ImageLoader.Load(picture));
+            Assert.NotNull(failure.MissingFile);
+            Assert.Contains(failure.MissingFile, DecodeHostPool.RequiredFiles);
+            Assert.Contains(failure.MissingFile, failure.Message, StringComparison.Ordinal);
+            Assert.Equal(before, ViewDecoder.LocalDecodeCount);
+            Assert.Throws<DecodeHostUnavailableException>(() => TileService.BuildPyramid(picture, Path.Combine(temp.Path, "tiles")));
+            Assert.Null(cache.GenerateAndCache(picture));
+
+            var batch = WatchFolderHost.CreateBatch(null);
+            var preset = new BatchProcessorPreset("To PNG", ".png", 85, 0, 0);
+            var result = batch.Run([picture], preset, Path.Combine(temp.Path, "out"), dryRun: false);
+            Assert.False(Assert.Single(result.Items).Success);
+        }
+
+        Assert.NotNull(cache.GenerateAndCache(picture));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WindowsOpensAStillPng_WhenTheHostIsMissingOrRefuses(bool childRefuses)
+    {
+        using var temp = TestDirectory.Create();
+        var picture = WriteLargePng(temp.Path, "still.png", 16, 12);
+        using var pool = childRefuses ? EndingHostPool() : null;
+        using var isolation = DecodeHostPool.RequireIsolationForTests();
+        using var chosen = ViewDecoder.UsePool(pool);
+        var before = ViewDecoder.LocalDecodeCount;
 
         var opened = ImageLoader.Load(picture);
 
-        Assert.Equal((64, 48), (opened.PixelWidth, opened.PixelHeight));
+        Assert.Equal("WIC", opened.DecoderUsed);
+        Assert.Equal((16, 12), (opened.PixelWidth, opened.PixelHeight));
+        Assert.Equal(before, ViewDecoder.LocalDecodeCount);
+    }
+
+    [Fact]
+    public void WindowsFallback_RequiresSafeDimensionsAndAnEligibleFormat()
+    {
+        using var temp = TestDirectory.Create();
+        using var isolation = DecodeHostPool.RequireIsolationForTests();
+        using var chosen = ViewDecoder.UsePool(null);
+        // Windows recognizes the PNG signature even when the extension asks for an HEIC depth probe.
+        var unknownDepth = WriteLargePng(temp.Path, "unknown.heic", 16, 12);
+        var tooWide = WriteLargePng(temp.Path, "wide.png", MagickSecurityPolicy.RenderDimensionLimitPixels + 1, 1);
+        var before = ViewDecoder.LocalDecodeCount;
+
+        Assert.Throws<DecodeHostUnavailableException>(() => ImageLoader.Load(unknownDepth));
+        Assert.Throws<DecodeHostUnavailableException>(() => ImageLoader.Load(tooWide));
+        Assert.Equal(before, ViewDecoder.LocalDecodeCount);
+    }
+
+    [Fact]
+    public void ADevelopStep_AlsoRequiresTheHostBeforeReadingSensorData()
+    {
+        using var temp = TestDirectory.Create();
+        var picture = WriteLargePng(temp.Path, "preview.dng", 16, 12);
+        using var chosen = ViewDecoder.UsePool(null);
+        using var isolation = DecodeHostPool.RequireIsolationForTests();
+
+        Assert.Throws<DecodeHostUnavailableException>(() => RawDevelopService.TryLoad(picture, RawDevelopPlan.Default));
+    }
+
+    [Fact]
+    public void OnlyAVolumeWithoutPersistentAcls_SkipsAnUnsupportedGrant()
+    {
+        using var temp = TestDirectory.Create();
+        var picture = WritePicture(temp.Path, "still.tga", 16, 12, MagickFormat.Tga);
+        // The test actually runs on NTFS. Give the container its ordinary access before simulating FAT.
+        using (var setup = new DecodeHostPool(HostPath()))
+            setup.Warm();
+
+        using var pool = new DecodeHostPool(HostPath());
+        using var isolation = DecodeHostPool.RequireIsolationForTests();
+        var pid = 0;
+        pool.RequestSent += id => pid = id;
+        var previous = OfflineSandbox.TestAccess.Value;
+        try
+        {
+            OfflineSandbox.TestAccess.Value = (true, () => throw new NotSupportedException("Cannot read access list."));
+            var failure = Assert.Throws<DecodeHostUnavailableException>(() => pool.Decode(picture, 32));
+            Assert.IsType<NotSupportedException>(failure.InnerException);
+            Assert.Equal(0, pid);
+            Assert.Contains(failure.Reason, DecodeHostPool.ProbeSandbox(pool.HostDirectory), StringComparison.Ordinal);
+
+            OfflineSandbox.TestAccess.Value = (false, () => throw new NotSupportedException("Cannot read access list."));
+            var decoded = pool.Decode(picture, 32);
+            Assert.Equal((16, 12), (decoded.Width, decoded.Height));
+            using var child = Process.GetProcessById(pid);
+            Assert.Equal(1, TokenValue(child, TokenIsAppContainer));
+        }
+        finally
+        {
+            OfflineSandbox.TestAccess.Value = previous;
+        }
     }
 
     // V140-139: the child cuts the tiles and the viewer writes them, and they match a build in the viewer.
@@ -513,6 +813,7 @@ public sealed class DecodeHostTests
         var wide = WritePicture(temp.Path, "wide.png", 600, 400);
         var cacheRoot = Path.Combine(temp.Path, "tiles");
 
+        using var isolation = DecodeHostPool.RequireIsolationForTests();
         foreach (var refusing in new[] { EndingHostPool(), StandInHostPool(Hello(99)) })
         {
             using (refusing)

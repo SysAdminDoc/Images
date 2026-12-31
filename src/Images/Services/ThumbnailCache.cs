@@ -85,7 +85,7 @@ public sealed class ThumbnailCache
     }
 
     public ThumbnailCache(string root, int thumbSize, long diskCapBytes)
-        : this(root, thumbSize, diskCapBytes, isAvailable: true)
+        : this(root, thumbSize, diskCapBytes, isAvailable: true, hostPool: DecodeHostPool.Default)
     {
     }
 
@@ -97,7 +97,7 @@ public sealed class ThumbnailCache
     {
     }
 
-    internal ThumbnailCache(string root, DecodeHostPool hostPool)
+    internal ThumbnailCache(string root, DecodeHostPool? hostPool)
         : this(root, DefaultThumbSize, DefaultDiskCapBytes, isAvailable: true, hostPool: hostPool)
     {
     }
@@ -115,14 +115,11 @@ public sealed class ThumbnailCache
         _thumbSize = thumbSize;
         _capBytes = diskCapBytes;
         _isAvailable = isAvailable;
-        // ImageMagick reads files it hasn't been asked to open, so it reads them in a child process
-        // that can be stopped. Without Images.DecodeHost.exe beside the app it reads them here.
-        _readFirstFrame = readFirstFrame ?? (hostPool is null
-            ? path => ReadFirstFrameForThumbnail(path, thumbSize)
-            : path => ReadFirstFrameInHost(hostPool, path, thumbSize));
-        _readFullFrame = readFirstFrame ?? (hostPool is null
-            ? path => ReadFirstFrameForThumbnail(path, MagickSecurityPolicy.RenderDimensionLimitPixels)
-            : path => ReadFirstFrameInHost(hostPool, path, MagickSecurityPolicy.RenderDimensionLimitPixels));
+        _readFirstFrame = readFirstFrame ?? (path => DecodeHostPool.RequireHost(hostPool) is { } host
+            ? ReadFirstFrameInHost(host, path, thumbSize)
+            : DecodeForTests(path, thumbSize));
+        // Edits use the original dimensions, which can exceed the thumbnail protocol's edge limit.
+        _readFullFrame = readFirstFrame ?? (path => ReadForEdits(hostPool, path));
         _decodeWithWindows = decodeWithWindows ?? ImageLoader.TryLoadWicPreview;
     }
 
@@ -222,7 +219,7 @@ public sealed class ThumbnailCache
 
     /// <summary>
     /// V140-141: the thumbnail of a picture with saved edits, drawn from the whole picture (read in
-    /// the decode host when there is one) with its enabled edits, as the viewer shows it. Null when it
+    /// the decode host) with its enabled edits, as the viewer shows it. Null when it
     /// has none, or when they aren't drawn here: an 8BF filter step runs a plug-in, so it only runs
     /// when someone opens the picture, and a camera raw's edits sit on its developed picture. Those
     /// tiles keep the file's own thumbnail until the picture is opened.
@@ -307,6 +304,7 @@ public sealed class ThumbnailCache
         encoder.Frames.Add(BitmapFrame.Create(scaled));
         using var png = new MemoryStream();
         encoder.Save(png);
+        // This PNG was just encoded from the rendered thumbnail.
         return MagickSafeReader.Read(png.ToArray(), ".png");
     }
 
@@ -360,20 +358,12 @@ public sealed class ThumbnailCache
         }
     }
 
-    private static MagickImage ReadFirstFrameForThumbnail(string sourcePath, int thumbSize)
+    private static MagickImage ReadForEdits(DecodeHostPool? pool, string path)
     {
-        // A RAW file's own preview is enough for a tile and skips decoding tens of megapixels.
-        if (RawEmbeddedPreview.TryRead(sourcePath, thumbSize) is { } preview)
-            return preview;
-
-        using var frames = MagickSafeReader.ReadCollection(sourcePath, ThumbnailReadSettings(sourcePath, 0, thumbSize));
-        if (frames.Count == 0)
-            throw new InvalidOperationException("No thumbnail frame was decoded.");
-
-        var image = (MagickImage)frames[0].Clone();
+        var image = BatchProcessorService.ReadWithHost(pool, path, background: true);
         try
         {
-            ToneMapSceneLinear(image, sourcePath, thumbSize, ImageLoader.HdrToneMap);
+            ToneMapSceneLinear(image, path, MagickSecurityPolicy.RenderDimensionLimitPixels, ImageLoader.HdrToneMap);
             ImageLoader.ConvertCameraAdobeRgbToSrgb(image);
             return image;
         }
@@ -401,49 +391,6 @@ public sealed class ThumbnailCache
     }
 
     /// <summary>
-    /// How a thumbnail reads its frame, here and in the decode host. A JPEG is decoded at a reduced
-    /// scale (libjpeg's DCT scaling) no smaller than twice <paramref name="maxEdge"/>, which the final
-    /// resize then shrinks; other coders ignore the hint. It cut thumbnail CPU time by more than half
-    /// in the benchmark in docs/perf.md. A JPEG smaller than the hint on either side gets no hint:
-    /// ImageMagick's scale then works out to zero, and libjpeg decodes it at twice its size instead.
-    /// </summary>
-    internal static MagickReadSettings ThumbnailReadSettings(string path, int frame, int maxEdge)
-    {
-        var settings = new MagickReadSettings
-        {
-            FrameIndex = (uint)frame,
-            FrameCount = 1,
-            BackgroundColor = MagickColors.White
-        };
-        var hint = 2L * Math.Max(1, maxEdge);
-        if (IsJpegAtLeast(path, hint))
-            settings.SetDefine(MagickFormat.Jpeg, "size", $"{hint}x{hint}");
-        return settings;
-    }
-
-    private static bool IsJpegAtLeast(string path, long edge)
-    {
-        try
-        {
-            Span<byte> head = stackalloc byte[3];
-            using (var stream = MagickSafeReader.OpenSharedRead(path))
-            {
-                if (stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false) < head.Length ||
-                    head[0] != 0xFF || head[1] != 0xD8 || head[2] != 0xFF)
-                    return false;
-            }
-
-            using var header = MagickSafeReader.Ping(path);
-            return header.Width >= edge && header.Height >= edge;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or MagickException)
-        {
-            // The read that follows reports the problem; it just goes without the hint.
-            return false;
-        }
-    }
-
-    /// <summary>
     /// Reads the first frame in the decode host, already shrunk to the thumbnail size. A child that
     /// crashes or runs out of time or memory throws, and the tile shows that it failed.
     /// </summary>
@@ -453,13 +400,25 @@ public sealed class ThumbnailCache
         DecodedPixels decoded;
         try
         {
-            decoded = WholeSlideService.TryReadThumbnail(hostPool, sourcePath, thumbSize) ?? hostPool.Decode(sourcePath, thumbSize, toneMap: ImageLoader.HdrToneMap);
+            decoded = WholeSlideService.TryReadThumbnail(hostPool, sourcePath, thumbSize) ?? hostPool.Decode(sourcePath, thumbSize, toneMap: ImageLoader.HdrToneMap, background: true);
         }
         catch (DecodeHostException) when (WholeSlideService.TryReadTiledTiffThumbnail(hostPool, sourcePath, thumbSize) is { } tiled)
         {
             decoded = tiled;
         }
 
+        return FromPixels(decoded);
+    }
+
+    // Only reachable through RequireHost's explicit test opt-in.
+    private static MagickImage DecodeForTests(string path, int size)
+    {
+        var (width, height, pixels) = DecodeHostServer.Decode(new DecodeHostRequest(path, size, 0) { ToneMap = ImageLoader.HdrToneMap });
+        return FromPixels(new DecodedPixels(width, height, pixels));
+    }
+
+    private static MagickImage FromPixels(DecodedPixels decoded)
+    {
         var image = new MagickImage();
         try
         {
@@ -482,6 +441,7 @@ public sealed class ThumbnailCache
     /// </summary>
     internal static BitmapSource LoadCachedThumbnail(string cachePath)
     {
+        // Only the WebP written by this cache is decoded here.
         using var image = MagickSafeReader.Read(cachePath);
         var width = (int)image.Width;
         var height = (int)image.Height;

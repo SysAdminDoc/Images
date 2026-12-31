@@ -121,6 +121,8 @@ public partial class App : Application
         if (AppStorage.PortableState == PortableDataState.FolderNotWritable)
             _log.LogWarning("portable.txt is beside Images.exe but {Folder} can't be written; using the usual data folder",
                 System.IO.Path.Combine(AppContext.BaseDirectory, "Data"));
+        else if (AppStorage.OlderCopyDataFolder is { } olderCopyData)
+            _log.LogWarning("This portable copy was unpacked inside an older one; that copy's data is still in {Folder}", olderCopyData);
 
         // V15-09 + V02-06 + V02-07: fatal-exception channels go through both the structured
         // logger (for day-to-day diagnostics via Serilog rolling file) AND CrashLog (for the

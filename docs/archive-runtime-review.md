@@ -8,7 +8,7 @@ Scope: decide whether Images should expand archive/book mode beyond ZIP/CBZ to R
 
 Approved and implemented for a managed in-process adapter:
 
-- ZIP/CBZ, RAR/CBR and 7z/CB7 all open through `SharpCompress` 0.50.12 from NuGet.
+- ZIP/CBZ, RAR/CBR and 7z/CB7 all open through `SharpCompress` 0.51.0 from NuGet.
 - The adapter is read-only. It lists candidate page entries, rejects unsafe paths, skips nested archives and document-preview entries, caps every buffered page at 256 MiB, and never extracts entry names or archive contents to disk.
 
 SharpCompress was accepted because the package is MIT licensed, NuGet-distributed, targets `net10.0`, has no additional dependencies for this target, and keeps Images away from native 7-Zip or UnRAR sidecars for this first expansion.
@@ -17,7 +17,7 @@ SharpCompress was accepted because the package is MIT licensed, NuGet-distribute
 
 Review result:
 
-- Version: `SharpCompress` 0.50.12 (refreshed 2026-12-24 from 0.50.0, which could loop forever on a ZIP whose header points back at itself).
+- Version: `SharpCompress` 0.51.0 (refreshed 2026-12-31 from 0.50.12 for GHSA-9wqh-c734-p5x8 and ten more advisories).
 - Source: NuGet package and upstream GitHub repository.
 - License: MIT.
 - Redistribution permission: allowed as a NuGet dependency in the app output.
@@ -39,6 +39,7 @@ Validation gates completed:
 - 2026-05-17 dependency refresh: 0.47.4 was flagged by GHSA-6c8g-7p36-r338 / CVE-2026-44788 for the `WriteToDirectory()` extraction helper. Images does not call that API, but the package was upgraded to 0.49.1 so the solution vulnerability gate is clean again.
 - 2026-07-16 dependency refresh: upgraded to 0.50.0 for the LZMA/RAR decode allocation reductions and Zip64 non-seekable-stream / entry-metadata-corruption fixes. The 0.50.0 breaking changes (Tar streams no longer auto-decompress; Detection API reshaped) do not affect Images, which reads only ZIP/CBZ/RAR/CBR/7z/CB7 through `ArchiveFactory.OpenArchive` and `IArchive.Entries` — no tar or detection-API usage. The generated CBZ/CBR/7z/CB7 regression suite passes unchanged.
 - 2026-12-24 dependency refresh: upgraded to 0.50.12, because 0.50.0 could loop forever on a ZIP whose header points back at itself. Images still reads archives only through `ArchiveFactory.OpenArchive` and `IArchive.Entries`, and the archive tests pass unchanged.
+- 2026-12-31 dependency refresh: upgraded to 0.51.0, which fixes GHSA-9wqh-c734-p5x8 and ten more advisories. `Entry.Crc` is now nullable, so the CRC check reads it directly and skips entries that carry no CRC. A ZIP cut short still reports the damaged-archive message, and the archive tests pass.
 
 ## Rejected Or Deferred Candidates
 

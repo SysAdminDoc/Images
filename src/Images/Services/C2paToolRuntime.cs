@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
 using Microsoft.Extensions.Logging;
 
@@ -83,13 +85,102 @@ public static class C2paToolRuntime
     }
 
     /// <summary>
-    /// Runs c2patool inside a job of its own: one process, <see cref="MemoryLimitBytes"/> of memory,
-    /// and ended if Images exits. The program must be given by its full path.
+    /// Runs c2patool offline in an AppContainer of its own (V140-334) and inside a job: one
+    /// process, <see cref="MemoryLimitBytes"/> of memory, and ended if Images exits. It reads its
+    /// own folder and the working directory it's given, and nothing else of the user's, so the
+    /// picture it reads is a copy in a <see cref="RunFolder"/>. The program must be given by its
+    /// full path. One that can't be started there comes back as <see cref="BoundedProcessStatus.StartFailed"/>.
     /// </summary>
     internal static BoundedProcessResult Run(ProcessStartInfo psi, int timeoutMilliseconds, int outputLimitBytes)
     {
-        using var job = ChildProcessJob.Create(MemoryLimitBytes);
-        return BoundedProcessRunner.Run(psi, timeoutMilliseconds, outputLimitBytes, outputLimitBytes, job: job);
+        try
+        {
+            using var job = ChildProcessJob.Create(MemoryLimitBytes, OfflineSandbox.C2pa);
+            var programFolder = Path.GetDirectoryName(psi.FileName)!;
+            OfflineSandbox.C2pa.Allow(programFolder, FileSystemRights.ReadAndExecute);
+            if (string.IsNullOrEmpty(psi.WorkingDirectory))
+                psi.WorkingDirectory = programFolder;
+            else
+                OfflineSandbox.C2pa.Allow(psi.WorkingDirectory, FileSystemRights.ReadAndExecute);
+            return BoundedProcessRunner.Run(psi, timeoutMilliseconds, outputLimitBytes, outputLimitBytes, job: job);
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            _log.LogWarning(ex, "c2patool could not start offline");
+            return new BoundedProcessResult(BoundedProcessStatus.StartFailed, null, string.Empty, ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// A folder for one read, which only c2patool's container and Images can open: a copy of the
+    /// picture and of the settings file go in, since the container can't read the user's folders.
+    /// c2patool also loads trust files that sit beside its settings file, and none are put here.
+    /// </summary>
+    internal sealed class RunFolder : IDisposable
+    {
+        private const string Prefix = "run-";
+        private static readonly TimeSpan Lifetime = TimeSpan.FromDays(1);
+
+        private RunFolder(string folder) => Folder = folder;
+
+        public string Folder { get; }
+
+        /// <summary>Makes the folder in <paramref name="root"/>, after removing any a crash left there.</summary>
+        public static RunFolder Create(string root)
+        {
+            Prune(root);
+            var run = new RunFolder(Path.Combine(root, Prefix + Guid.NewGuid().ToString("N")));
+            Directory.CreateDirectory(run.Folder);
+            try
+            {
+                OfflineSandbox.C2pa.Allow(run.Folder, FileSystemRights.Modify);
+                return run;
+            }
+            catch
+            {
+                run.Dispose();
+                throw;
+            }
+        }
+
+        /// <summary>Copies a file in under its own name, so what c2patool reports reads the same.</summary>
+        public string Bring(string sourcePath)
+        {
+            var copy = Path.Combine(Folder, Path.GetFileName(sourcePath));
+            File.Copy(sourcePath, copy);
+            File.SetAttributes(copy, FileAttributes.Normal);
+            return copy;
+        }
+
+        public void Dispose()
+        {
+            try
+            {
+                Directory.Delete(Folder, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _log.LogDebug(ex, "c2patool run folder {Folder} is left for the next prune", Folder);
+            }
+        }
+
+        private static void Prune(string root)
+        {
+            try
+            {
+                if (!Directory.Exists(root))
+                    return;
+                foreach (var folder in Directory.EnumerateDirectories(root, Prefix + "*"))
+                {
+                    if (DateTime.UtcNow - Directory.GetCreationTimeUtc(folder) > Lifetime)
+                        Directory.Delete(folder, recursive: true);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _log.LogDebug(ex, "An old c2patool run folder could not be removed");
+            }
+        }
     }
 
     internal static C2paToolRuntimeLocation? ResolveExecutable(

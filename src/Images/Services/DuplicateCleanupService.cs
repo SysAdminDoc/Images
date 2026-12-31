@@ -166,7 +166,6 @@ public sealed class DuplicateCleanupService
         var references = NormalizeReferenceRoots(referenceRoots);
         var paths = CollectCandidateFiles(scanRoots, ref failures, cancellationToken);
         var candidates = new List<DuplicateCleanupCandidate>(paths.Count);
-        Span<double> hashLuminance = stackalloc double[PerceptualHashService.SampleCount];
 
         foreach (var path in paths)
         {
@@ -188,14 +187,6 @@ public sealed class DuplicateCleanupService
                 }
 
                 var sha256 = ComputeSha256(path, cancellationToken);
-                // Documents and archives are compared by content only; a scan never renders them.
-                var isHeld = BackgroundDecodePolicy.GetHeldType(path) is not null;
-                var perceptualHash = isHeld
-                    ? null
-                    : PerceptualHashService.TryComputeAverageHash(path, hashLuminance, cancellationToken);
-                if (perceptualHash is null && !isHeld)
-                    failures++;
-
                 candidates.Add(new DuplicateCleanupCandidate(
                     System.IO.Path.GetFullPath(path),
                     info.Name,
@@ -203,7 +194,7 @@ public sealed class DuplicateCleanupService
                     info.Length,
                     FormatBytes(info.Length),
                     sha256,
-                    perceptualHash,
+                    null,
                     IsUnderReferenceRoot(info.FullName, references))
                 {
                     Identity = new RecoveryFileIdentity(info.Length, new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero))
@@ -216,6 +207,20 @@ public sealed class DuplicateCleanupService
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
             {
                 failures++;
+            }
+        }
+
+        // A held document or archive still participates in the exact match by content.
+        foreach (var batch in Enumerable.Range(0, candidates.Count).Chunk(DecodeHostProtocol.MaxBatch))
+        {
+            var hashes = ViewDecoder.ReadBatch(batch.Select(i => new BrowseFile(candidates[i].Path, BrowseRead.Hash)).ToArray(), cancellationToken);
+            for (var i = 0; i < batch.Length; i++)
+            {
+                var index = batch[i];
+                if (hashes[i].PerceptualHash is { } hash)
+                    candidates[index] = candidates[index] with { PerceptualHash = hash };
+                else if (hashes[i].HeldType is null)
+                    failures++;
             }
         }
 
@@ -681,6 +686,14 @@ public sealed class DuplicateCleanupService
     {
         var factsByContent = new Dictionary<string, DuplicateFileFacts>(StringComparer.OrdinalIgnoreCase);
         var byPath = new Dictionary<string, DuplicateCleanupCandidate>(StringComparer.OrdinalIgnoreCase);
+        var distinct = findings.SelectMany(finding => finding.Candidates)
+            .DistinctBy(candidate => candidate.Sha256, StringComparer.OrdinalIgnoreCase);
+        foreach (var batch in distinct.Chunk(DecodeHostProtocol.MaxBatch))
+        {
+            var facts = ViewDecoder.ReadBatch(batch.Select(c => new BrowseFile(c.Path, BrowseRead.Duplicate)).ToArray(), cancellationToken);
+            for (var i = 0; i < batch.Length; i++)
+                factsByContent[batch[i].Sha256] = facts[i].Duplicate?.ToFacts() ?? DuplicateFileFacts.Unknown;
+        }
 
         DuplicateCleanupCandidate Read(DuplicateCleanupCandidate candidate)
         {
@@ -688,11 +701,9 @@ public sealed class DuplicateCleanupService
                 return known;
 
             cancellationToken.ThrowIfCancellationRequested();
-            if (!factsByContent.TryGetValue(candidate.Sha256, out var facts))
-                factsByContent[candidate.Sha256] = facts = DuplicateFileFactsReader.Read(candidate.Path);
             return byPath[candidate.Path] = candidate with
             {
-                Facts = facts,
+                Facts = factsByContent[candidate.Sha256],
                 Sidecar = DuplicateFileFactsReader.ReadSidecars(candidate.Path)
             };
         }

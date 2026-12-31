@@ -1,7 +1,9 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Security;
+using System.Security.AccessControl;
 using ImageMagick;
 using Images.Localization;
 using Microsoft.Extensions.Logging;
@@ -92,8 +94,9 @@ internal static class JpegTranTransformService
             return JpegTranWriteResult.Failed("JPEG crop failed: source file has no directory.");
 
         Directory.CreateDirectory(directory);
-        var outputPath = Path.Combine(directory, OutputName());
-        var backupPath = Path.Combine(directory, BackupName(normalizedSourcePath));
+        var runId = NewRunId();
+        var outputPath = Path.Combine(directory, OutputName(runId));
+        var backupPath = Path.Combine(directory, BackupName(normalizedSourcePath, runId));
 
         try
         {
@@ -136,7 +139,7 @@ internal static class JpegTranTransformService
         finally
         {
             TryDeleteFile(outputPath);
-            TryDeleteFile(backupPath);
+            TryDeleteBackup(backupPath, normalizedSourcePath);
         }
     }
 
@@ -191,8 +194,9 @@ internal static class JpegTranTransformService
             return JpegTranWriteResult.Failed("JPEG rotation failed: source file has no directory.");
 
         Directory.CreateDirectory(directory);
-        var outputPath = Path.Combine(directory, OutputName());
-        var backupPath = Path.Combine(directory, BackupName(normalizedSourcePath));
+        var runId = NewRunId();
+        var outputPath = Path.Combine(directory, OutputName(runId));
+        var backupPath = Path.Combine(directory, BackupName(normalizedSourcePath, runId));
         var expectedSize = ExpectedRotatedSize(preservedSourceBounds.Width, preservedSourceBounds.Height, rotation);
 
         try
@@ -242,7 +246,7 @@ internal static class JpegTranTransformService
         finally
         {
             TryDeleteFile(outputPath);
-            TryDeleteFile(backupPath);
+            TryDeleteBackup(backupPath, normalizedSourcePath);
         }
     }
 
@@ -267,20 +271,29 @@ internal static class JpegTranTransformService
 
     // A version 7 GUID carries the time it was made. A backup is the photo itself under a new name,
     // so its file dates are the photo's and say nothing about when the rotate ran.
-    internal static string OutputName() => $"{LeftoverPrefix}{Guid.CreateVersion7():N}.jpg";
+    // One run's output and backup share the id, so the tidy can tell a replace that was cut short
+    // (its output is still there) from one that finished before the photo was removed.
+    internal static string NewRunId() => Guid.CreateVersion7().ToString("N");
+
+    internal static string OutputName() => OutputName(NewRunId());
+
+    internal static string OutputName(string runId) => $"{LeftoverPrefix}{runId}.jpg";
+
+    internal static string BackupName(string photoPath) => BackupName(photoPath, NewRunId());
 
     /// <summary>The photo's name rides along, so a backup left without its photo can be put back.</summary>
-    internal static string BackupName(string photoPath)
+    internal static string BackupName(string photoPath, string runId)
     {
-        var id = Guid.CreateVersion7().ToString("N");
-        var named = $"{BackupPrefix}{id}-{Path.GetFileName(photoPath)}";
-        return named.Length <= MaxFileNameLength ? named : $"{BackupPrefix}{id}{Path.GetExtension(photoPath)}";
+        var named = $"{BackupPrefix}{runId}-{Path.GetFileName(photoPath)}";
+        return named.Length <= MaxFileNameLength ? named : $"{BackupPrefix}{runId}{Path.GetExtension(photoPath)}";
     }
 
     /// <summary>
     /// Tidies what an interrupted rotate or crop left in <paramref name="folder"/>, and records each
-    /// change in the Recovery Center. A backup whose photo is gone goes back under the photo's name;
-    /// any other leftover is deleted. A backup that doesn't say which photo it holds may be the only
+    /// change in the Recovery Center. A backup whose photo is gone goes back under the photo's name
+    /// when its run's output is still there (the replace was cut short); without that output the
+    /// photo was removed after the edit, so the Recovery Center offers the backup instead. Any
+    /// other leftover is deleted. A backup that doesn't say which photo it holds may be the only
     /// copy, so it stays and the Recovery Center offers it, once, to put back under a name the user
     /// picks or to discard. Returns how many files were tidied.
     /// </summary>
@@ -296,6 +309,8 @@ internal static class JpegTranTransformService
             return 0;
         }
 
+        // Taken before anything is deleted below.
+        var names = leftovers.Select(Path.GetFileName).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var tidied = 0;
         foreach (var path in leftovers)
         {
@@ -320,6 +335,18 @@ internal static class JpegTranTransformService
                     var photo = Path.Combine(folder, photoName);
                     if (!File.Exists(photo))
                     {
+                        if (!names.Contains(OutputName(name.Substring(BackupPrefix.Length, 32))))
+                        {
+                            // The replace finished and the photo was removed after it, so putting
+                            // the old copy back on its own would undo that. The list offers it instead.
+                            recoveryCenter.RecordLeftoverBackup(
+                                path,
+                                photo,
+                                Strings.RecoveryCenterLeftoverBackupTitle,
+                                Strings.Format(nameof(Strings.RecoveryCenterLeftoverBackupPhotoGoneFormat), photoName, name));
+                            continue;
+                        }
+
                         File.Move(path, photo);
                         recoveryCenter.RecordRename(
                             path,
@@ -395,31 +422,45 @@ internal static class JpegTranTransformService
         foreach (var argument in arguments)
             psi.ArgumentList.Add(argument);
 
-        // In a job of its own: one process, a memory cap, and gone if Images exits.
-        using var job = ChildProcessJob.Create(JpegTranMemoryLimitBytes);
-        var result = BoundedProcessRunner.Run(
-            psi,
-            timeoutMilliseconds,
-            BoundedProcessRunner.OperationOutputLimitBytes,
-            BoundedProcessRunner.OperationOutputLimitBytes,
-            job: job);
-        return new JpegTranProcessResult(
-            result.ExitCode ?? -1,
-            result.StandardOutput,
-            result.StandardError,
-            TimedOut: result.TimedOut,
-            OutputLimitExceeded: result.OutputLimitExceeded);
+        // Offline in an AppContainer of its own (V140-355) and in a job: one process, a memory cap,
+        // and gone if Images exits. It reads its own folder and the work copy's (WorkCopy), nothing else.
+        try
+        {
+            using var job = ChildProcessJob.Create(JpegTranMemoryLimitBytes, OfflineSandbox.JpegTran);
+            var programFolder = Path.GetDirectoryName(executablePath)!;
+            OfflineSandbox.JpegTran.Allow(programFolder, FileSystemRights.ReadAndExecute);
+            psi.WorkingDirectory = programFolder;
+            var result = BoundedProcessRunner.Run(
+                psi,
+                timeoutMilliseconds,
+                BoundedProcessRunner.OperationOutputLimitBytes,
+                BoundedProcessRunner.OperationOutputLimitBytes,
+                job: job);
+            return new JpegTranProcessResult(
+                result.ExitCode ?? -1,
+                result.StandardOutput,
+                result.StandardError,
+                TimedOut: result.TimedOut,
+                OutputLimitExceeded: result.OutputLimitExceeded);
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            Log.LogWarning(ex, "jpegtran could not start offline");
+            return new JpegTranProcessResult(-1, string.Empty, ex.Message, TimedOut: false, OutputLimitExceeded: false);
+        }
     }
 
-    private static void ReplaceAtomically(string outputPath, string targetPath, string backupPath)
+    /// <param name="replaceFile">File.Replace, or a test's stand-in for it.</param>
+    internal static void ReplaceAtomically(string outputPath, string targetPath, string backupPath, Action<string, string, string>? replaceFile = null)
     {
+        replaceFile ??= static (source, target, backup) => File.Replace(source, target, backup, ignoreMetadataErrors: true);
         var replaced = false;
         var keptDate = ModifiedDatePolicy.Capture(targetPath);
         try
         {
             if (File.Exists(targetPath))
             {
-                File.Replace(outputPath, targetPath, backupPath, ignoreMetadataErrors: true);
+                replaceFile(outputPath, targetPath, backupPath);
                 replaced = true;
             }
             else
@@ -431,10 +472,21 @@ internal static class JpegTranTransformService
         }
         catch
         {
+            // Error 1177 throws after the original has moved to the backup name, so a replace
+            // that never finished can still leave the photo's name empty.
             if (replaced && File.Exists(backupPath))
                 TryRestoreBackup(backupPath, targetPath);
+            else
+                AtomicFileReplace.RestoreMissingTarget(backupPath, targetPath);
             throw;
         }
+    }
+
+    /// <summary>Deletes the backup only while the photo is at its name, so a failed restore keeps it.</summary>
+    private static void TryDeleteBackup(string backupPath, string targetPath)
+    {
+        if (File.Exists(targetPath))
+            TryDeleteFile(backupPath);
     }
 
     /// <summary>
@@ -529,11 +581,12 @@ internal static class JpegTranTransformService
     {
         try
         {
-            File.Copy(backupPath, targetPath, overwrite: true);
+            // A move within the folder is a rename, so it can't leave half a file at the target.
+            File.Move(backupPath, targetPath, overwrite: true);
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // If rollback fails, surface the original replace failure to the caller.
+            // If rollback fails, surface the original replace failure to the caller; the backup stays.
         }
     }
 
@@ -576,6 +629,8 @@ internal static class JpegTranTransformService
             try
             {
                 Directory.CreateDirectory(work._folder);
+                // The only place jpegtran's container may read or write.
+                OfflineSandbox.JpegTran.Allow(work._folder, FileSystemRights.Modify);
                 File.Copy(sourcePath, work.Input);
                 return work;
             }

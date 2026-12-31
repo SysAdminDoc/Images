@@ -84,7 +84,8 @@ public sealed record RecoveryActionRecord(
     string? RestoredPath = null,
     RecoveryFileIdentity? CurrentFile = null,
     RecoveryFileIdentity? OriginalFile = null,
-    string? BatchId = null)
+    string? BatchId = null,
+    RecoveryFileIdentity? SidecarFile = null)
 {
     public override string ToString() => $"{Title}, {Status}";
 
@@ -795,8 +796,17 @@ public sealed class RecoveryCenterService
             File.Copy(record.CurrentPath, temporaryPath);
             // A thumbnailer or metadata reader may still have the changed file open for a moment.
             ImageExportService.MoveIntoPlaceWithRetry(temporaryPath, targetPath);
+            // Back into the sidecar the photo owns, which may be its stem "photo.xmp" (V140-340),
+            // unless it was changed after the edit (a rating or keyword added since, V140-347).
+            string? sidecarKept = null;
             if (File.Exists(record.CurrentPath + ".xmp"))
-                File.Copy(record.CurrentPath + ".xmp", targetPath + ".xmp", overwrite: true);
+            {
+                var ownSidecar = SidecarCompanionFiles.SidecarPathFor(targetPath);
+                if (record.SidecarFile is { } written && RecoveryFileIdentity.TryRead(ownSidecar) is { } now && !written.Matches(now))
+                    sidecarKept = Strings.Format(nameof(Strings.RecoverySidecarChangedSinceFormat), Path.GetFileName(ownSidecar));
+                else
+                    File.Copy(record.CurrentPath + ".xmp", ownSidecar, overwrite: true);
+            }
 
             var restored = record with
             {
@@ -812,10 +822,11 @@ public sealed class RecoveryCenterService
                     Strings.Format(nameof(Strings.RecoveryPutBackTheCopyOfFormat), Path.GetFileName(targetPath), record.Title),
                     changedCopy);
 
+            var message = Strings.Format(nameof(Strings.RecoveryPutBackTheCopyOfFormat2), Path.GetFileName(targetPath));
             return new RecoveryRestoreResult(
                 RecoveryRestoreStatus.Restored,
                 restored,
-                Strings.Format(nameof(Strings.RecoveryPutBackTheCopyOfFormat2), Path.GetFileName(targetPath)),
+                sidecarKept is null ? message : $"{message} {sidecarKept}",
                 targetPath);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
@@ -860,7 +871,11 @@ public sealed class RecoveryCenterService
             status,
             CurrentFile: RecoveryFileIdentity.TryRead(currentPath),
             OriginalFile: kind == RecoveryOperationKind.Writeback ? RecoveryFileIdentity.TryRead(originalPath) : null,
-            BatchId: batchId);
+            BatchId: batchId,
+            // The photo's sidecar as the change left it, when a copy of it was kept (V140-347).
+            SidecarFile: kind == RecoveryOperationKind.Writeback && File.Exists(currentPath + ".xmp")
+                ? RecoveryFileIdentity.TryRead(SidecarCompanionFiles.SidecarPathFor(originalPath))
+                : null);
         if (!AppendRecord(record) && requirePersistence)
             throw new IOException(Strings.RecoveryCenterRecordNotWritten);
         return record;

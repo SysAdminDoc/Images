@@ -338,14 +338,14 @@ public static class CodecCapabilityService
             new(
                 Name: "SharpCompress",
                 Kind: "NuGet",
-                Source: "NuGet: https://www.nuget.org/packages/SharpCompress; advisory: https://github.com/advisories/GHSA-6c8g-7p36-r338",
+                Source: "NuGet: https://www.nuget.org/packages/SharpCompress; advisories: https://github.com/adamhathcock/sharpcompress/security/advisories",
                 Version: provenance.SharpCompressVersion,
                 Path: provenance.SharpCompressAssemblyPath,
                 Sha256: TrySha256(provenance.SharpCompressAssemblyPath),
-                AdvisoryStatus: IsVersionAtLeast(provenance.SharpCompressVersion, 0, 48, 1)
-                    ? Strings.CodecOK0481Clears
-                    : Strings.CodecNeedsUpgradeGHSA6c8g7p36,
-                Action: Strings.CodecKeepSharpCompressAt048),
+                AdvisoryStatus: IsVersionAtLeast(provenance.SharpCompressVersion, 0, 51, 0)
+                    ? Strings.CodecOKSharpCompressFloor
+                    : Strings.CodecNeedsUpgradeSharpCompress,
+                Action: Strings.CodecKeepSharpCompressAtFloor),
 
             new(
                 Name: "Ghostscript",

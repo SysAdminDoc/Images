@@ -25,6 +25,27 @@ public sealed class SidecarOwnerTests
         Assert.Equal(shared, SidecarCompanionFiles.SidecarPathFor(jpeg));
     }
 
+    // V140-339: a photo whose metadata lives in its own photo.xmp keeps it after an edit or a tag
+    // export, since a new photo.jpg.xmp would be read first from then on.
+    [Fact]
+    public void EditStackAndTagExport_ForALoneJpeg_GoIntoItsOwnStemSidecar()
+    {
+        using var temp = TestDirectory.Create();
+        var jpeg = GpsJpeg(temp.Path);
+        var stem = temp.WriteFile("photo.xmp",
+            "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">" +
+            "<rdf:Description rdf:about=\"\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\" xmp:Rating=\"4\" /></rdf:RDF></x:xmpmeta>");
+
+        Assert.True(new NonDestructiveEditService().AppendOperation(jpeg, "flip-horizontal").Success);
+        var exported = new TagGraphService(storePath: null).ExportSidecarTags(jpeg, ["harbor"], includeParents: false);
+
+        Assert.False(File.Exists(jpeg + ".xmp"));
+        Assert.Equal(stem, exported.SidecarPath);
+        Assert.Equal(4, XmpRating.Read(XDocument.Load(stem), minRating: -1));
+        Assert.Equal(new PhotoFlags(4, null, PhotoPick.None), new PhotoFlagService(() => null).Read(jpeg));
+        Assert.Single(new NonDestructiveEditService().LoadSnapshot(jpeg).Operations);
+    }
+
     [Fact]
     public void Flag_ForTheJpeg_GoesInItsOwnSidecar()
     {

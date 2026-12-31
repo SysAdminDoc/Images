@@ -207,6 +207,25 @@ public sealed class ArchiveBookServiceTests
     }
 
     [Fact]
+    public void LoadPage_WhenZipIsCutShort_ReportsTheDamagedArchive()
+    {
+        using var temp = TestDirectory.Create();
+        var archivePath = Path.Combine(temp.Path, "cut.cbz");
+        using (var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create))
+        {
+            var entry = archive.CreateEntry("page.png", CompressionLevel.NoCompression);
+            using var stream = entry.Open();
+            stream.Write(CreatePngBytes(0x20, 0x80, 0xE0));
+        }
+        var bytes = File.ReadAllBytes(archivePath);
+        File.WriteAllBytes(archivePath, bytes[..(bytes.Length / 2)]);
+
+        var error = Assert.Throws<InvalidOperationException>(() => ArchiveBookService.LoadPage(archivePath, 0));
+
+        Assert.Contains("Could not read archive", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task ListPageNames_WhenArchiveExceedsEntryBudget_FailsWithinTimeout()
     {
         using var temp = TestDirectory.Create();

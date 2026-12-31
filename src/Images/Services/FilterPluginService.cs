@@ -202,7 +202,9 @@ public static class FilterPluginService
     private static BoundedProcessResult RunHost(ProcessStartInfo start, int timeoutMilliseconds, CancellationToken cancellationToken)
     {
         CancellationTokenRegistration registration = default;
-        using var job = ChildProcessJob.Create(MemoryLimitBytes);
+        // The filter's own dialog opens over the Images window, a handle of another process, so
+        // that one restriction is lifted here; the clipboard and the rest stay closed (V140-356).
+        using var job = ChildProcessJob.Create(MemoryLimitBytes, uiLimits: ChildProcessJob.AllUiLimits & ~ChildProcessJob.UiLimitHandles);
         try
         {
             return BoundedProcessRunner.Run(

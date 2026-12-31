@@ -13,6 +13,11 @@ public enum PortableDataState
     KeptExistingData,
     /// <summary>The marker is there, but the folder beside Images.exe can't be written.</summary>
     FolderNotWritable,
+    /// <summary>
+    /// Data lives beside Images.exe, which was unpacked inside an older portable copy whose own
+    /// Data folder one level up still holds that copy's settings and library.
+    /// </summary>
+    ActiveBesideOlderCopy,
 }
 
 /// <summary>
@@ -30,10 +35,13 @@ public static class AppStorage
         AppContext.BaseDirectory,
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)));
 
-    internal readonly record struct PortableDataStatus(PortableDataState State, string? Root);
+    internal readonly record struct PortableDataStatus(PortableDataState State, string? Root, string? OlderCopyData = null);
 
     /// <summary>Whether this copy keeps its data beside the exe, and why not when it can't.</summary>
     public static PortableDataState PortableState => Portable.Value.State;
+
+    /// <summary>The Data folder of an older portable copy this one was unpacked inside, or null.</summary>
+    public static string? OlderCopyDataFolder => Portable.Value.OlderCopyData;
 
     public static string? TryGetAppDirectory(params string[] relativeSegments)
         => TryCreateUnder(GetCandidateRoot(), relativeSegments);
@@ -55,8 +63,17 @@ public static class AppStorage
             return new PortableDataStatus(PortableDataState.Off, null);
 
         var root = Path.Combine(exeDirectory, PortableDataFolderName);
-        if (!Directory.Exists(root) && !string.IsNullOrWhiteSpace(localAppData) && Directory.Exists(Path.Combine(localAppData, "Images")))
+        // An empty Data folder counts as none: Scoop's persist makes one before the first start (V140-335).
+        var hasData = HoldsAnything(root);
+        if (!hasData && !string.IsNullOrWhiteSpace(localAppData) && Directory.Exists(Path.Combine(localAppData, "Images")))
             return new PortableDataStatus(PortableDataState.KeptExistingData, null);
+
+        // V140-373: a copy unpacked inside an older flat copy starts empty, with the old data one level up.
+        string? olderCopyData = null;
+        if (!hasData && Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(exeDirectory)) is { Length: > 0 } parent &&
+            File.Exists(Path.Combine(parent, PortableMarkerName)) &&
+            HoldsAnything(Path.Combine(parent, PortableDataFolderName)))
+            olderCopyData = Path.Combine(parent, PortableDataFolderName);
 
         try
         {
@@ -64,11 +81,26 @@ public static class AppStorage
             var probe = Path.Combine(root, $".write-check-{Environment.ProcessId}");
             File.WriteAllBytes(probe, []);
             File.Delete(probe);
-            return new PortableDataStatus(PortableDataState.Active, root);
+            return olderCopyData is null
+                ? new PortableDataStatus(PortableDataState.Active, root)
+                : new PortableDataStatus(PortableDataState.ActiveBesideOlderCopy, root, olderCopyData);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or NotSupportedException)
         {
             return new PortableDataStatus(PortableDataState.FolderNotWritable, null);
+        }
+    }
+
+    private static bool HoldsAnything(string folder)
+    {
+        try
+        {
+            return Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            // A folder that can't be listed may still hold data; leave it alone.
+            return true;
         }
     }
 

@@ -429,13 +429,15 @@ internal static class JpegMetadataSegments
         var segments = original.ToList();
         var exif = segments.Find(segment => segment.Is(App1, Exif));
         var xmp = segments.Find(segment => segment.Is(App1, Xmp));
+        // V140-349: an editor may add a second standard packet behind the first; each one is stripped.
+        var moreXmp = segments.Where(segment => segment.Is(App1, Xmp) && !ReferenceEquals(segment, xmp)).ToList();
         var extendedParts = segments.Where(segment => segment.Is(App1, ExtendedXmp)).GroupBy(ExtendedXmpName).FirstOrDefault()?.ToList() ?? [];
         var extended = extendedParts.Count == 0 ? null : JoinExtendedXmp(extendedParts);
         if (extended is null)
             extendedParts = [];
         var photoshop = segments.Where(segment => segment.Is(App13, Photoshop)).ToList();
         var resources = photoshop.Count == 0 ? null : photoshop.SelectMany(part => part.Payload.Skip(Photoshop.Length)).ToArray();
-        var fields = new HashSet<Segment>([.. photoshop, .. extendedParts, .. new[] { exif, xmp }.OfType<Segment>()], ReferenceEqualityComparer.Instance);
+        var fields = new HashSet<Segment>([.. photoshop, .. extendedParts, .. moreXmp, .. new[] { exif, xmp }.OfType<Segment>()], ReferenceEqualityComparer.Instance);
         var others = segments.Where(segment => segment.Marker is >= App0 and <= App15 && !fields.Contains(segment) && !IsPictureStructure(segment)).ToList();
 
         var picture = new PictureMetadata
@@ -485,6 +487,24 @@ internal static class JpegMetadataSegments
             if (packet?.Length > MaxPayloadBytes - Xmp.Length)
                 throw new InvalidDataException("The XMP data is too long for a JPEG segment.");
             Put(segments, xmp, packet is null ? null : new Segment(App1, [.. Xmp, .. packet]), AfterExif(segments));
+        }
+
+        foreach (var extra in moreXmp)
+        {
+            var part = new PictureMetadata
+            {
+                IsSecondary = isSecondary,
+                GainMapLength = gainMapLength,
+                Xmp = extra.Payload[Xmp.Length..],
+                HasComment = picture.HasComment
+            };
+            var before = part.Xmp;
+            strip(part);
+            if (ReferenceEquals(part.Xmp, before))
+                continue;
+            if (part.Xmp?.Length > MaxPayloadBytes - Xmp.Length)
+                throw new InvalidDataException("The XMP data is too long for a JPEG segment.");
+            Replace(segments, [extra], part.Xmp is null ? [] : [new Segment(App1, [.. Xmp, .. part.Xmp])]);
         }
 
         var kept = picture.PhotoshopResources;

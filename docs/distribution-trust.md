@@ -20,7 +20,7 @@ The ZIP and the installer are produced locally from the same source checkout. `s
 ## Trust Goals
 
 - Keep GitHub Releases as the source of truth for bytes and checksums.
-- Add WinGet and Scoop only as install/update entry points that point back to official release artifacts.
+- Add Scoop only as an install and update entry point that points back to official release artifacts. Images has no WinGet package, and the project doesn't make WinGet manifests or submissions.
 - Keep checksum validation in every release and every package-manager manifest.
 - State plainly that official artifacts are intentionally unsigned and may trigger SmartScreen reputation warnings, and that Smart App Control blocks unsigned apps outright with no per-app exception (Microsoft's FAQ says "There is currently no way to bypass Smart App Control protection for individual apps"). The README's install section says what that block looks like and how to turn Smart App Control off and back on.
 - Use GitHub release provenance plus SHA-256 continuity as the public verification contract.
@@ -37,40 +37,6 @@ Before submitting any package-manager manifest:
   - Uninstall: use the registered Inno uninstaller with silent arguments.
 - The portable ZIP must launch `Images.exe` from its extracted directory without registry writes.
 - `Images.exe --system-info` must pass on the published build.
-
-## WinGet Scope
-
-Microsoft's Windows Package Manager flow uses manifests submitted to the public `microsoft/winget-pkgs` repository. Microsoft documents `wingetcreate new` as the guided manifest creation path and `winget validate <path-to-the-manifests>` plus sandbox testing before pull request submission.
-
-### Initial Package
-
-| Field | Planned value |
-| --- | --- |
-| PackageIdentifier | `SysAdminDoc.Images` |
-| PackageName | `Images` |
-| Publisher | `SysAdminDoc` |
-| InstallerType | `inno` |
-| Architecture | `x64` |
-| InstallerUrl | GitHub Release installer URL |
-| InstallerSha256 | SHA-256 from release checksum file |
-| License | `MIT` |
-| PackageUrl | GitHub repository URL |
-| PrivacyUrl | `docs/privacy-policy.md` canonical URL |
-
-### Submission Steps
-
-1. Publish and verify the GitHub Release.
-2. Install or update `wingetcreate`.
-3. Generate the manifest from the release installer URL.
-4. Validate locally with `winget validate`.
-5. Run the winget-pkgs sandbox test for the manifest folder.
-6. Submit a pull request to `microsoft/winget-pkgs`.
-7. Wait for automated validation and moderator review before announcing WinGet availability.
-
-### Update Steps
-
-- Use `wingetcreate update SysAdminDoc.Images -u <installer-url> -v <version>` after each stable release.
-- Do not update WinGet for failed, yanked, or draft releases.
 - If an installer is re-uploaded for the same version, treat that as a release incident: publish a new patch version instead of mutating package-manager hashes.
 
 ## Scoop Scope
@@ -100,6 +66,9 @@ Start with the portable ZIP in the Scoop `extras` bucket. It matches Scoop's str
       "hash": "<sha256-from-release-checksums>"
     }
   },
+  "extract_dir": "Images-vX.Y.Z-win-x64",
+  "pre_install": ["<copies Data from the newest older version folder the first time>"],
+  "persist": "Data",
   "bin": "Images.exe",
   "shortcuts": [
     [
@@ -115,10 +84,13 @@ Start with the portable ZIP in the Scoop `extras` bucket. It matches Scoop's str
       "64bit": {
         "url": "https://github.com/SysAdminDoc/Images/releases/download/v$version/Images-v$version-win-x64.zip"
       }
-    }
+    },
+    "extract_dir": "Images-v$version-win-x64"
   }
 }
 ```
+
+`persist` keeps the portable `Data` folder (settings, library, caches) in Scoop's persist folder, so an update doesn't start from nothing. The first update after this was added has no persisted copy yet, and `pre_install` copies `Data` from the newest older version folder Scoop still has. `scripts\New-PackageManifests.ps1` writes the full manifest.
 
 ### Submission Steps
 
@@ -135,7 +107,7 @@ Start with the portable ZIP in the Scoop `extras` bucket. It matches Scoop's str
 
 Images does not sign software on any platform. Do not acquire a certificate, create a signing account, add a signing workflow, or treat signing/SmartScreen reputation as a release or v1.0 gate.
 
-WinGet and Scoop manifests remain valid for unsigned GitHub-hosted artifacts because their install records pin the release URL and SHA-256. Microsoft Store publication is an optional account-gated channel with Store-managed packaging policy; it does not change the unsigned Inno/portable contract.
+The Scoop manifest stays valid for unsigned GitHub-hosted artifacts because its install record pins the release URL and SHA-256. Microsoft Store publication is an optional account-gated channel with Store-managed packaging policy; it does not change the unsigned Inno/portable contract.
 
 ## User Verification Copy
 
@@ -150,13 +122,10 @@ Release notes must say the build is intentionally unsigned and direct users to t
 
 ## Open Follow-Ups
 
-- ~~Create the first WinGet manifest after the next stable release is published.~~ Shipped — `scripts/New-PackageManifests.ps1` generates WinGet multi-file manifests from the local checksum file.
 - ~~Create the first Scoop manifest after the next stable release is published.~~ Shipped — same script generates a Scoop portable manifest with autoupdate metadata.
 - Add package-manager installation smoke tests to release validation after the first accepted manifests.
 
 ## Sources
 
-- Microsoft Learn: WinGet manifest creation - <https://learn.microsoft.com/en-us/windows/package-manager/package/manifest>
-- Microsoft Learn: WinGet repository submission - <https://learn.microsoft.com/en-us/windows/package-manager/package/repository>
 - Scoop Wiki: App manifests - <https://github.com/ScoopInstaller/Scoop/wiki/App-Manifests>
 - Scoop Wiki: App manifest autoupdate - <https://github.com/ScoopInstaller/Scoop/wiki/App-Manifest-Autoupdate>

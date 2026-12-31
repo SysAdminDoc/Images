@@ -23,6 +23,12 @@ public static class ArchiveBookService
     /// </summary>
     internal const long MaxLzmaDictionaryBytes = MaxArchivePageBytes + 1;
 
+    /// <summary>
+    /// The decoded 7z header for the largest book the budget takes: names stored as UTF-16 (up to
+    /// twice <see cref="ArchiveBudgetPolicy.MaxEntryNameBytes"/>) plus sizes, CRCs and times.
+    /// </summary>
+    private const long MaxSevenZipMetadataBytes = 32L * 1024 * 1024;
+
     static ArchiveBookService()
     {
         DictionarySizeLimits.Lzma = Math.Max(DictionarySizeLimits.Lzma, MaxLzmaDictionaryBytes);
@@ -348,7 +354,11 @@ public static class ArchiveBookService
                     LeaveStreamOpen = true,
                     LookForHeader = true,
                     ExtensionHint = Path.GetExtension(path),
-                    Password = password
+                    Password = password,
+                    // A 7z header is read whole before the first entry is listed, so hold it to what
+                    // the page budget accepts instead of SharpCompress's 250,000 entries and 256 MiB.
+                    MaxSevenZipEntries = ArchiveBudgetPolicy.MaxEntryCount + 1,
+                    MaxSevenZipDecodedMetadataBytes = MaxSevenZipMetadataBytes
                 };
                 _archive = ArchiveFactory.OpenArchive(_stream, options);
             }
@@ -396,7 +406,7 @@ public static class ArchiveBookService
             if (_archive.Type is not (ArchiveType.Zip or ArchiveType.Rar or ArchiveType.SevenZip))
                 return null;
 
-            return entry.Crc is >= 0 and <= uint.MaxValue ? entry.Crc : null;
+            return entry.Crc;
         }
 
         public void Dispose()

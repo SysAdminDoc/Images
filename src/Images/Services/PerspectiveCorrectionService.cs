@@ -124,6 +124,8 @@ public static class PerspectiveCorrectionService
         var normalized = Normalize(plan, (int)image.Width, (int)image.Height);
         if (IsIdentity(normalized, (int)image.Width, (int)image.Height))
             return;
+        // Each side may grow four times, so steps in a row would multiply the area without bound (V140-342).
+        NonDestructiveEditService.CheckStepTarget(image, normalized.OutputWidth, normalized.OutputHeight);
 
         image.VirtualPixelMethod = VirtualPixelMethod.Transparent;
         image.BackgroundColor = MagickColors.Transparent;

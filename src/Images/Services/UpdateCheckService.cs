@@ -17,7 +17,9 @@ public static class UpdateCheckService
 {
     private const string ReleasesApiUrl = "https://api.github.com/repos/SysAdminDoc/Images/releases/latest";
     private const string ReleasesHtmlUrl = "https://github.com/SysAdminDoc/Images/releases/latest";
-    private const int MaxReleaseResponseBytes = 64 * 1024;
+    // A ceiling against a runaway answer, not a size budget: the answer carries the whole release
+    // body, and v0.2.33's notes alone made it 85,637 bytes, past the 64 KB cap this replaced.
+    private const int MaxReleaseResponseBytes = 1024 * 1024;
     private const int MaxStateFileBytes = 16 * 1024;
 
     private static readonly HttpClient _http = CreateHttpClient();

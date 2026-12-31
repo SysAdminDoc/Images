@@ -82,6 +82,18 @@ public sealed class ReleasePackageNoticeTests
     }
 
     [Fact]
+    public async Task PackageCheck_FailsAZipWhoseFilesSitAtItsTop()
+    {
+        using var temp = TestDirectory.Create();
+        var flat = WritePackageZip(Path.Combine(temp.Path, "flat.zip"), RequiredFiles, topFolder: "");
+
+        var result = await RunScriptAsync("Test-PackageContents.ps1", "-PackagePath", flat);
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("must hold one folder named Images-v<version>-win-x64", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task PackageCheck_FailsAPackFolderTheNoticesDoNotName()
     {
         using var temp = TestDirectory.Create();
@@ -171,12 +183,12 @@ public sealed class ReleasePackageNoticeTests
         return package;
     }
 
-    private static string WritePackageZip(string path, IEnumerable<string> rootFiles)
+    private static string WritePackageZip(string path, IEnumerable<string> rootFiles, string topFolder = "Images-v1.0.0-win-x64/")
     {
         using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
         foreach (var name in rootFiles.Prepend("Images.exe"))
         {
-            using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+            using var writer = new StreamWriter(zip.CreateEntry(topFolder + name).Open());
             writer.Write(name);
         }
 

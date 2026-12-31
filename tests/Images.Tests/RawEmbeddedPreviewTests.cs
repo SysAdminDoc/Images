@@ -48,7 +48,7 @@ public sealed class RawEmbeddedPreviewTests
     }
 
     // Built from raw pixels, so no coder the security policy blocks is involved.
-    private static byte[] Jpeg(int width, int height)
+    internal static byte[] Jpeg(int width, int height)
     {
         var pixels = new byte[width * height * 3];
         for (var i = 0; i < pixels.Length; i++)
@@ -59,7 +59,7 @@ public sealed class RawEmbeddedPreviewTests
 
     // The shape of a CR3: THMB in the Canon box inside moov, PRVW in its own box after moov, and a
     // track whose first sample is a JPEG in mdat.
-    private static byte[] BuildCr3(byte[] thumb, byte[] preview, byte[] full)
+    internal static byte[] BuildCr3(byte[] thumb, byte[] preview, byte[] full)
     {
         byte[] canonUuid = [0x85, 0xC0, 0xB6, 0x87, 0x82, 0x0F, 0x11, 0xE0, 0x81, 0x11, 0xF4, 0xCE, 0x46, 0x2B, 0x6A, 0x48];
         byte[] previewUuid = [0xEA, 0xF4, 0x2B, 0x5E, 0x1C, 0x98, 0x4B, 0x88, 0xB9, 0xFB, 0xB7, 0xDC, 0x40, 0x6E, 0x4D, 0x16];

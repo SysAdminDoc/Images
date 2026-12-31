@@ -1,6 +1,5 @@
 using System.IO;
 using ImageMagick;
-using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
 
@@ -39,11 +38,13 @@ internal enum ViewDecodeMode : byte
 }
 
 /// <summary>
-/// What a ping found: the size the first frame is stored at, its EXIF orientation and the format
-/// ImageMagick read it as.
+/// The first frame's stored size, orientation, format and catalog EXIF. The upright dimensions
+/// follow from the orientation, so the decoder doesn't have to send a second pair of sizes.
 /// </summary>
 internal sealed record PictureHeader(int Width, int Height, Orientation Orientation, MagickFormat Format)
 {
+    public CatalogExifFacts Exif { get; init; } = CatalogExifFacts.Empty;
+
     public bool IsTurned => Orientation is not (Orientation.Undefined or Orientation.TopLeft);
 
     public long LongEdge => Math.Max(Width, Height);
@@ -53,6 +54,38 @@ internal sealed record PictureHeader(int Width, int Height, Orientation Orientat
         => Orientation is Orientation.LeftTop or Orientation.RightTop or Orientation.RightBottom or Orientation.LeftBottom
             ? (Height, Width)
             : (Width, Height);
+}
+
+// The expensive parts of a folder scan are opt-in. A date sort never decodes pixels.
+internal enum BrowseRead : byte
+{
+    Header, Palette, Stack, Catalog, People, Duplicate, Hash, Grid, Details, Color, Embedded, HashSamples
+}
+
+internal sealed record BrowseFile(string Path, BrowseRead Read = BrowseRead.Header, long FileHandle = 0);
+
+internal sealed record BrowseFacts(
+    PictureHeader? Header = null,
+    string? HeldType = null,
+    string? Palette = null,
+    ulong? PerceptualHash = null,
+    double[]? Luminance = null,
+    byte[]? Grid = null,
+    IReadOnlyList<PeopleRegion>? People = null,
+    DuplicateHeader? Duplicate = null,
+    PictureDetails? Details = null,
+    ImageColorAnalysis? Color = null,
+    Dictionary<MetadataField, string>? Embedded = null)
+{
+    public static readonly BrowseFacts Unreadable = new();
+
+    /// <summary>
+    /// Stands for a file the batch never reached because the decoder couldn't start. It reads as
+    /// <see cref="Unreadable"/>, but nothing should be stored as settled for it.
+    /// </summary>
+    public static readonly BrowseFacts NoReply = new();
+
+    public bool IsNoReply => ReferenceEquals(this, NoReply);
 }
 
 /// <summary>
@@ -125,10 +158,7 @@ internal sealed record ViewDecodeResult(IReadOnlyList<ViewFrame> Frames)
 }
 
 /// <summary>
-/// The viewer's ImageMagick and Ghostscript reads. <see cref="Run"/> sends each to the decode host,
-/// a low-integrity child that can be stopped, when Images.DecodeHost.exe sits beside the app, and
-/// reads inside the viewer otherwise (a plain build). The host runs <see cref="Decode"/>, so both
-/// ways produce the same pixels.
+/// The viewer sends ImageMagick and Ghostscript reads to the decode host, which runs <see cref="Decode"/>.
 /// </summary>
 internal static class ViewDecoder
 {
@@ -138,7 +168,10 @@ internal static class ViewDecoder
     internal const double MaxDocumentDpi = 4800;
 
     private static readonly AsyncLocal<PoolChoice?> ChosenPool = new();
-    private static int _unavailableLogged;
+
+    // Tests compare synchronous reads on this thread without counting work from a parallel test.
+    [ThreadStatic]
+    internal static int LocalDecodeCount;
 
     private sealed record PoolChoice(DecodeHostPool? Pool);
 
@@ -155,31 +188,155 @@ internal static class ViewDecoder
         => Run(new ViewDecodeRequest(ViewDecodeMode.Header, extension) { Path = path, Bytes = path is null ? bytes : null }, DecodeHostPool.HeaderDefault).Header
             ?? throw new InvalidOperationException("The decoder sent no header.");
 
+    // Results stay in request order, including files the viewer couldn't open or the child refused.
+    internal static BrowseFacts[] ReadBatch(BrowseFile[] files, CancellationToken cancellationToken = default)
+    {
+        if (files.Length > DecodeHostProtocol.MaxBatch)
+            throw new ArgumentOutOfRangeException(nameof(files));
+
+        var results = new BrowseFacts[files.Length];
+        Array.Fill(results, BrowseFacts.NoReply);
+        // Leave the fast header children free for opening pictures during a full folder scan.
+        var needsPixels = files.Any(file => file.Read is BrowseRead.Palette or BrowseRead.Stack or
+            BrowseRead.Catalog or BrowseRead.Hash or BrowseRead.HashSamples or BrowseRead.Grid or BrowseRead.Color);
+        var next = 0;
+        while (next < files.Length)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                var pool = SelectPool(needsPixels ? DecodeHostPool.Default : DecodeHostPool.HeaderDefault);
+                if (pool is null) // Only tests can opt into a local decoder.
+                {
+                    if (!CloudFileState.IsOnlineOnly(files[next].Path))
+                        results[next] = ReadBrowseFile(files[next]);
+                    next++;
+                    continue;
+                }
+
+                pool.ReadHeaders(next == 0 ? files : files[next..], facts => results[next++] = facts, cancellationToken);
+            }
+            catch (DecodeHostRefusedException)
+            {
+                break;
+            }
+            catch (DecodeHostException)
+            {
+                // A crash or timeout leaves the replies already received intact. Skip the file
+                // that stopped the child and hand the remaining files to a fresh one.
+                if (next < files.Length)
+                    results[next] = BrowseFacts.Unreadable;
+                next++;
+            }
+        }
+        return results;
+    }
+
+    internal static BrowseFacts ReadBrowseFile(BrowseFile file)
+    {
+        var path = file.Path;
+        try
+        {
+            // Details and color analysis describe the picture already opened by the user.
+            if (file.Read is not (BrowseRead.Details or BrowseRead.Color) && BackgroundDecodePolicy.GetHeldType(path) is { } held)
+                return new BrowseFacts(HeldType: held);
+
+            if (file.Read == BrowseRead.Color)
+                return new BrowseFacts(Color: ImageColorAnalysisService.Analyze(path));
+            if (file.Read == BrowseRead.Grid)
+                return new BrowseFacts(Grid: SketchSearchService.ComputeGrid(path));
+            if (file.Read == BrowseRead.Hash)
+                return new BrowseFacts(PerceptualHash: PerceptualHashService.ComputeHash(path));
+            if (file.Read == BrowseRead.HashSamples)
+            {
+                var samples = new double[PerceptualHashService.SampleCount];
+                var value = PerceptualHashService.ComputeHash(path, samples);
+                return new BrowseFacts(PerceptualHash: value, Luminance: value.HasValue ? samples : null);
+            }
+
+            var settings = new MagickReadSettings { FrameIndex = 0, FrameCount = 1 };
+            if (file.Read is BrowseRead.Palette or BrowseRead.Details)
+                settings.BackgroundColor = MagickColors.White;
+            using var image = MagickSafeReader.Ping(path, settings);
+            if (file.Read == BrowseRead.Details)
+                return new BrowseFacts(Details: ImageMetadataService.ExtractDetails(path, image));
+            if (file.Read == BrowseRead.Embedded)
+                return new BrowseFacts(Embedded: MetadataWriteService.ExtractEmbedded(image));
+            if (file.Read == BrowseRead.Duplicate)
+                return new BrowseFacts(Duplicate: DuplicateFileFactsReader.Extract(image));
+
+            var header = HeaderOf(image);
+            var palette = file.Read is BrowseRead.Palette or BrowseRead.Catalog
+                ? TryReadPalette(path, file.Read == BrowseRead.Catalog) : null;
+            var hash = file.Read == BrowseRead.Catalog || (file.Read == BrowseRead.Stack && header.Exif.CapturedUtc.HasValue)
+                ? PerceptualHashService.ComputeHash(path) : null;
+            return new BrowseFacts(header, Palette: palette, PerceptualHash: hash,
+                People: file.Read is BrowseRead.Catalog or BrowseRead.People ? PeopleRegions.FromProfile(image) : null);
+        }
+        catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or
+            System.Security.SecurityException or InvalidDataException or InvalidOperationException or ArgumentException or
+            NotSupportedException or OverflowException or System.Xml.XmlException)
+        {
+            return BrowseFacts.Unreadable;
+        }
+    }
+
+    private static string? TryReadPalette(string path, bool catalog)
+    {
+        try
+        {
+            var settings = new MagickReadSettings { Width = 64, Height = 64 };
+            if (!catalog)
+            {
+                settings.FrameIndex = 0;
+                settings.FrameCount = 1;
+                settings.BackgroundColor = MagickColors.White;
+            }
+            using var image = MagickSafeReader.Read(path, settings);
+            image.Resize(new MagickGeometry(1, 1) { IgnoreAspectRatio = true });
+            var color = image.Histogram().Select(pair => pair.Key).FirstOrDefault();
+            return color is null ? null : AssetSmartFilterService.ClassifyPalette(ToByte(color.R), ToByte(color.G), ToByte(color.B));
+        }
+        catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or
+            InvalidOperationException or ArgumentException or NotSupportedException or InvalidDataException)
+        {
+            // A good header still counts even when the pixels are damaged.
+            return null;
+        }
+
+        static byte ToByte(float value) => (byte)Math.Clamp((int)Math.Round(value / 257d), 0, 255);
+    }
+
+    // The catalog runs OCR automatically. Only a copy scaled to OCR's limit is needed here.
+    internal static MagickImage ReadForOcr(string path, int maxEdge, CancellationToken cancellationToken)
+    {
+        if (SelectPool(DecodeHostPool.Default) is not { } host)
+            return MagickSafeReader.Read(path); // Test opt-in only.
+
+        var pixels = host.Decode(path, maxEdge, cancellationToken: cancellationToken, background: true);
+        return new MagickImage(pixels.Bgra, new PixelReadSettings((uint)pixels.Width, (uint)pixels.Height, StorageType.Char, PixelMapping.BGRA));
+    }
+
     /// <summary>How many frames or pages the file holds, counted where <see cref="Ping"/> runs.</summary>
     public static int CountFrames(string path)
         => Run(new ViewDecodeRequest(ViewDecodeMode.FrameCount, System.IO.Path.GetExtension(path)) { Path = path }, DecodeHostPool.HeaderDefault).PageCount;
 
+    // A saved develop step opens the sensor data before the viewer's ordinary image load.
+    internal static MagickImage ReadRawForDevelop(string path, RawWhiteBalance whiteBalance)
+        => SelectPool(DecodeHostPool.SourceDefault) is { } host
+            ? host.ReadRawForDevelop(path, whiteBalance)
+            : MagickSafeReader.ReadRawForDevelop(path, whiteBalance);
+
+    private static DecodeHostPool? SelectPool(DecodeHostPool? defaultPool)
+        => DecodeHostPool.RequireHost(ChosenPool.Value is { } choice ? choice.Pool : defaultPool);
+
     private static ViewDecodeResult Run(ViewDecodeRequest request, DecodeHostPool? defaultPool)
     {
-        var pool = ChosenPool.Value is { } choice ? choice.Pool : defaultPool;
-        if (pool is null)
-            return Decode(request);
-
-        try
-        {
-            return pool.DecodeView(request);
-        }
-        catch (DecodeHostUnavailableException ex)
-        {
-            // The picture still opens; it's read here until the child can start again. A child that
-            // started and refused (DecodeHostRefusedException, V140-300) isn't caught: the open fails.
-            if (Interlocked.Exchange(ref _unavailableLogged, 1) == 0)
-                Log.For<DecodeHostPool>().LogWarning(ex, "The decode host could not start, so pictures are read inside the viewer.");
-            return Decode(request);
-        }
+        var pool = SelectPool(defaultPool);
+        return pool is null ? Decode(request) : pool.DecodeView(request);
     }
 
-    /// <summary>For tests: reads go to <paramref name="pool"/>, or stay in the process with null, until disposed.</summary>
+    /// <summary>Overrides the pool for the current test, including a missing host with null.</summary>
     internal static IDisposable UsePool(DecodeHostPool? pool)
     {
         var previous = ChosenPool.Value;
@@ -194,7 +351,9 @@ internal static class ViewDecoder
 
     /// <summary>The read itself, in whichever process runs it.</summary>
     public static ViewDecodeResult Decode(ViewDecodeRequest request)
-        => request.Mode switch
+    {
+        LocalDecodeCount++;
+        return request.Mode switch
         {
             ViewDecodeMode.Still or ViewDecodeMode.ToneMappedStill => DecodeStill(request),
             ViewDecodeMode.Page => DecodePage(request),
@@ -207,6 +366,7 @@ internal static class ViewDecoder
             ViewDecodeMode.FrameCount => ViewDecodeResult.None with { PageCount = Math.Max(1, MagickSafeReader.CountFrames(RequirePath(request))) },
             _ => throw new InvalidDataException($"Unknown view read {request.Mode}."),
         };
+    }
 
     private static ViewDecodeResult DecodeStill(ViewDecodeRequest request)
     {
@@ -428,11 +588,14 @@ internal static class ViewDecoder
         using var image = request.Bytes is { } bytes
             ? MagickSafeReader.Ping(new MemoryStream(bytes, writable: false), request.Extension)
             : MagickSafeReader.Ping(RequirePath(request));
-        return ViewDecodeResult.None with
-        {
-            Header = new PictureHeader(checked((int)image.Width), checked((int)image.Height), image.Orientation, image.Format),
-        };
+        return ViewDecodeResult.None with { Header = HeaderOf(image) };
     }
+
+    private static PictureHeader HeaderOf(MagickImage image)
+        => new(checked((int)image.Width), checked((int)image.Height), image.Orientation, image.Format)
+        {
+            Exif = CatalogExifExtractor.Extract(image),
+        };
 
     // ImageMagick reads past a PNG's cICP label, so a PQ or HLG one is read here.
     private static PngColorChunks? PngColorOf(ViewDecodeRequest request)

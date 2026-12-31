@@ -304,10 +304,14 @@ internal static class EditedMetadata
     }
 
     /// <summary>
-    /// Blanks every JPEG inside the data. Maker notes hold previews that no directory points to,
-    /// and some makers alter the first byte, so the search starts at the second.
+    /// Blanks every JPEG and PNG inside the data. Maker notes hold previews that no directory points
+    /// to, and some makers alter the first byte, so the JPEG search starts at the second. A C2PA
+    /// manifest's thumbnail can be a PNG (V140-357).
     /// </summary>
     internal static bool ErasePictures(Span<byte> data)
+        => EraseJpegs(data) | ErasePngs(data);
+
+    private static bool EraseJpegs(Span<byte> data)
     {
         ReadOnlySpan<byte> start = [0xD8, 0xFF];
         var deadEnds = new HashSet<int>();
@@ -325,6 +329,39 @@ internal static class EditedMetadata
 
             data[Math.Max(found - 1, 0)..position].Clear();
             erased = true;
+        }
+
+        return erased;
+    }
+
+    // From the signature through IEND, or to the end of the data when a chunk runs past it.
+    private static bool ErasePngs(Span<byte> data)
+    {
+        ReadOnlySpan<byte> signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+        var erased = false;
+        var position = 0;
+        while (data[position..].IndexOf(signature) is var next and >= 0)
+        {
+            var found = position + next;
+            var end = found + signature.Length;
+            while (end + 8 <= data.Length)
+            {
+                var chunkEnd = end + 12L + BinaryPrimitives.ReadUInt32BigEndian(data[end..]);
+                if (chunkEnd > data.Length)
+                {
+                    end = data.Length;
+                    break;
+                }
+
+                var isEnd = data.Slice(end + 4, 4).SequenceEqual("IEND"u8);
+                end = (int)chunkEnd;
+                if (isEnd)
+                    break;
+            }
+
+            data[found..end].Clear();
+            erased = true;
+            position = end;
         }
 
         return erased;

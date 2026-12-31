@@ -6,7 +6,8 @@ Checks what a release package carries: a publish folder, an install folder or th
 Fails the package when LICENSE, NOTICE or THIRD-PARTY-NOTICES.txt is missing from its root, when
 THIRD-PARTY-NOTICES.txt has no entry for a folder the package holds under Codecs, or when it holds
 a pack that is held out of releases (Images.csproj publishes none of them, so one in a package was
-copied in by hand). Exit code 0 when the package passes, 1 with every reason otherwise.
+copied in by hand). A ZIP must hold everything inside one Images-v<version>-win-x64 folder, the
+folder Scoop's extract_dir names. Exit code 0 when the package passes, 1 with every reason otherwise.
 #>
 param(
     [Parameter(Mandatory)][string]$PackagePath
@@ -43,11 +44,24 @@ function Get-PackageFiles {
 
     $archive = [System.IO.Compression.ZipFile]::OpenRead($PackagePath)
     try {
-        return @($archive.Entries | Where-Object { -not $_.FullName.EndsWith("/") } | ForEach-Object { $_.FullName.Replace('/', '\') })
+        $entries = @($archive.Entries | Where-Object { -not $_.FullName.EndsWith("/") } | ForEach-Object { $_.FullName.Replace('/', '\') })
     } finally {
         $archive.Dispose()
     }
+
+    # V140-373: everything sits in one folder, so "Extract Here" can't scatter it into Downloads.
+    $topLevel = @($entries | ForEach-Object { if ($_.Contains('\')) { $_.Split('\')[0] + '\' } else { $_ } } | Sort-Object -Unique)
+    if ($topLevel.Count -ne 1 -or $topLevel[0] -notmatch '^Images-v[^\\]+-win-x64\\$') {
+        $script:zipShapeFailure = "$PackagePath holds $($topLevel -join ', ') at its top level; it must hold one folder named Images-v<version>-win-x64. Build it with ZipFile.CreateFromDirectory(..., includeBaseDirectory: true)."
+        return $entries
+    }
+
+    $script:zipPrefix = $topLevel[0]
+    return @($entries | ForEach-Object { $_.Substring($script:zipPrefix.Length) })
 }
+
+$script:zipPrefix = ""
+$script:zipShapeFailure = $null
 
 function Read-PackageText {
     param([Parameter(Mandatory)][string]$RelativePath)
@@ -57,7 +71,7 @@ function Read-PackageText {
 
     $archive = [System.IO.Compression.ZipFile]::OpenRead($PackagePath)
     try {
-        $entry = $archive.Entries | Where-Object { $_.FullName.Replace('/', '\') -eq $RelativePath } | Select-Object -First 1
+        $entry = $archive.Entries | Where-Object { $_.FullName.Replace('/', '\') -eq ($script:zipPrefix + $RelativePath) } | Select-Object -First 1
         $reader = New-Object System.IO.StreamReader($entry.Open())
         try { return $reader.ReadToEnd() } finally { $reader.Dispose() }
     } finally {
@@ -67,6 +81,9 @@ function Read-PackageText {
 
 $files = Get-PackageFiles
 $failures = New-Object System.Collections.Generic.List[string]
+if ($script:zipShapeFailure) {
+    $failures.Add($script:zipShapeFailure)
+}
 
 foreach ($required in $requiredFiles) {
     if (-not ($files -contains $required)) {

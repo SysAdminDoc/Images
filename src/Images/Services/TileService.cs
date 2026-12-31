@@ -252,7 +252,7 @@ public static class TileService
                     return streamed;
                 }
 
-                var pool = ChosenPyramidPool.Value is { } choice ? choice.Pool : DecodeHostPool.PyramidDefault;
+                var pool = DecodeHostPool.RequireHost(ChosenPyramidPool.Value is { } choice ? choice.Pool : DecodeHostPool.PyramidDefault);
                 var (width, height, maxLevel, totalTiles, toneMapped) = pool is null
                     ? CutHere(sourcePath, cacheDir, tileSize, overlap, pageIndex, cancellationToken)
                     : CutInHost(pool, sourcePath, cacheDir, tileSize, overlap, pageIndex, cancellationToken);
@@ -380,28 +380,17 @@ public static class TileService
         DecodeHostPool pool, string sourcePath, string cacheDir, int tileSize, int overlap, int pageIndex, CancellationToken cancellationToken)
     {
         PyramidLayout? layout = null;
-        int tiles;
-        try
-        {
-            tiles = pool.CutPyramid(sourcePath, pageIndex, tileSize, overlap, ImageLoader.HdrToneMap,
-                shape => layout = shape,
-                (key, pixels) =>
-                {
-                    using var tile = new MagickImage(pixels.Bgra, new PixelReadSettings((uint)pixels.Width, (uint)pixels.Height, StorageType.Char, PixelMapping.BGRA));
-                    if (tile.IsOpaque)
-                        tile.Alpha(AlphaAction.Off);
-                    tile.Quality = 80;
-                    tile.Write(TileFilePath(cacheDir, key), MagickFormat.WebP);
-                },
-                cancellationToken);
-        }
-        // A child that started and refused (DecodeHostRefusedException, V140-300) isn't caught, so
-        // the picture is never cut here behind its back.
-        catch (DecodeHostUnavailableException ex)
-        {
-            _log.LogWarning(ex, "tile-pyramid: the decode host could not start, so {Path} is cut here", sourcePath);
-            return CutHere(sourcePath, cacheDir, tileSize, overlap, pageIndex, cancellationToken);
-        }
+        var tiles = pool.CutPyramid(sourcePath, pageIndex, tileSize, overlap, ImageLoader.HdrToneMap,
+            shape => layout = shape,
+            (key, pixels) =>
+            {
+                using var tile = new MagickImage(pixels.Bgra, new PixelReadSettings((uint)pixels.Width, (uint)pixels.Height, StorageType.Char, PixelMapping.BGRA));
+                if (tile.IsOpaque)
+                    tile.Alpha(AlphaAction.Off);
+                tile.Quality = 80;
+                tile.Write(TileFilePath(cacheDir, key), MagickFormat.WebP);
+            },
+            cancellationToken);
 
         var built = layout ?? throw new DecodeHostException("The decoder sent no tile layout.");
         return (built.Width, built.Height, built.MaxLevel, tiles, built.ToneMapped);

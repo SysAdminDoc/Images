@@ -157,8 +157,10 @@ public static class PeopleRegions
     /// <summary>The people in the picture's own XMP and in its sidecar.</summary>
     public static PeopleOnFile ReadFile(string path)
     {
-        using var header = MagickSafeReader.Ping(path);
-        var regions = new List<PeopleRegion>(FromProfile(header));
+        var facts = ViewDecoder.ReadBatch([new BrowseFile(path, BrowseRead.People)])[0];
+        if (facts.Header is not { } header)
+            return new PeopleOnFile([], Orientation.Undefined, 0, 0);
+        var regions = new List<PeopleRegion>(facts.People ?? []);
         // The lookup every sidecar write uses, so a JPEG never takes the faces in its RAW twin's photo.xmp.
         var sidecar = SidecarCompanionFiles.SidecarPathFor(path);
         if (File.Exists(sidecar))
@@ -173,8 +175,8 @@ public static class PeopleRegions
             }
         }
 
-        var (width, height) = MagickSafeReader.GetUprightSize(header);
-        return new PeopleOnFile(regions, header.Orientation, checked((int)width), checked((int)height));
+        var (width, height) = header.UprightSize;
+        return new PeopleOnFile(regions, header.Orientation, width, height);
     }
 
     /// <summary>The same box on the picture as people see it, after its orientation tag is applied.</summary>

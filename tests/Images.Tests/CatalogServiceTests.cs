@@ -72,6 +72,45 @@ public sealed class CatalogServiceTests
         Assert.NotNull(service.GetByPath(source));
     }
 
+    [Fact]
+    public void Rebuild_LeavesSketchGridsForTheNextScan_WhenTheDecoderCantStart()
+    {
+        using var temp = TestDirectory.Create();
+        WriteImageWithExif(temp.Path, "photo.jpg");
+        var service = new CatalogService(Path.Combine(temp.Path, "catalog.db"));
+        service.Rebuild([temp.Path]);
+        Assert.Equal((1L, true), GridState());
+        Run("UPDATE catalog_assets SET color_grid = NULL, color_grid_state = 0;");
+
+        using (var refusing = DecodeHostTests.EndingHostPool())
+        using (ViewDecoder.UsePool(refusing))
+            service.Rebuild([temp.Path]);
+        Assert.Equal((0L, false), GridState());
+
+        service.Rebuild([temp.Path]);
+        Assert.Equal((1L, true), GridState());
+
+        (long State, bool HasGrid) GridState()
+        {
+            using var conn = new SqliteConnection(service.ConnectionStringForTests);
+            conn.Open();
+            using var read = conn.CreateCommand();
+            read.CommandText = "SELECT color_grid_state, color_grid IS NOT NULL FROM catalog_assets;";
+            using var reader = read.ExecuteReader();
+            Assert.True(reader.Read());
+            return (reader.GetInt64(0), reader.GetInt64(1) == 1);
+        }
+
+        void Run(string sql)
+        {
+            using var conn = new SqliteConnection(service.ConnectionStringForTests);
+            conn.Open();
+            using var write = conn.CreateCommand();
+            write.CommandText = sql;
+            write.ExecuteNonQuery();
+        }
+    }
+
     private const string MinimalPdf = """
         %PDF-1.4
         1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj

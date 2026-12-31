@@ -20,6 +20,22 @@ public sealed class MetadataEditServiceTests
     }
 
     [Fact]
+    public void StripMetadata_WhenAJpegsPictureIndexPointsPastTheEnd_LeavesTheFileAsItWas()
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "broken-index.jpg");
+        var jpeg = JpegMetadataRewriteTests.Jpeg(
+            (0xE1, JpegMetadataSamples.Exif(littleEndian: true, 16, 16)),
+            (0xE2, JpegMetadataRewriteTests.MultiPictureIndex(1000, 0x7FFF_0000, 500)));
+        File.WriteAllBytes(path, jpeg);
+
+        var error = Assert.Throws<InPlaceEditRefusedException>(() => MetadataEditService.StripMetadata(path, MetadataStripCategory.Gps));
+
+        Assert.Equal(Images.Localization.Strings.MetadataStripJpegUnreadable, error.Message);
+        Assert.Equal(jpeg, File.ReadAllBytes(path));
+    }
+
+    [Fact]
     public void StripMetadata_DeviceInfo_RemovesDeviceTags()
     {
         using var image = CreateImageWithExif();
@@ -91,6 +107,54 @@ public sealed class MetadataEditServiceTests
         }
 
         Assert.Equal(old.Ticks / TimeSpan.TicksPerSecond, File.GetLastWriteTimeUtc(path).Ticks / TimeSpan.TicksPerSecond);
+    }
+
+    // V140-348: the write is finished before the date is set, so a date that can't be set doesn't
+    // turn it into a failure.
+    [Fact]
+    public void StripMetadata_WhenTheDateCantBeSetAfterwards_StillReportsTheStrip()
+    {
+        using var temp = TestDirectory.Create();
+        var path = WriteImageWithExif(temp.Path, "tagged.jpg");
+        var before = File.ReadAllBytes(path);
+
+        ModifiedDatePolicy.SetLastWriteForTests.Value = (_, _) => throw new IOException("The file is in use.");
+        try
+        {
+            Assert.True(MetadataEditService.StripMetadata(path, MetadataStripCategory.Gps).RemovedCount > 0);
+        }
+        finally
+        {
+            ModifiedDatePolicy.SetLastWriteForTests.Value = null;
+        }
+
+        Assert.NotEqual(before, File.ReadAllBytes(path));
+    }
+
+    // V140-349: a JPEG with a second XMP packet behind the first loses the location from both.
+    [Fact]
+    public void StripMetadata_Gps_RemovesTheLocationFromEveryXmpPacket()
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "two-packets.jpg");
+        byte[] header = [.. "http://ns.adobe.com/xap/1.0/\0"u8];
+        byte[] Packet(string city) => [.. header, .. JpegMetadataSamples.Xmp(
+            $"xmlns:exif=\"http://ns.adobe.com/exif/1.0/\" exif:GPSLatitude=\"27,20.5N\" xmlns:photoshop=\"http://ns.adobe.com/photoshop/1.0/\" photoshop:City=\"{city}\"")];
+        File.WriteAllBytes(path, JpegMetadataRewriteTests.Jpeg((0xE1, Packet("Sarasota")), (0xE1, Packet("Venice"))));
+
+        MetadataEditService.StripMetadata(path, MetadataStripCategory.Gps);
+
+        var text = System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(path));
+        Assert.DoesNotContain("GPSLatitude", text, StringComparison.Ordinal);
+        Assert.Equal(2, CountOf(text, "http://ns.adobe.com/xap/1.0/\0"));
+
+        static int CountOf(string text, string value)
+        {
+            var count = 0;
+            for (var at = text.IndexOf(value, StringComparison.Ordinal); at >= 0; at = text.IndexOf(value, at + 1, StringComparison.Ordinal))
+                count++;
+            return count;
+        }
     }
 
     [Fact]

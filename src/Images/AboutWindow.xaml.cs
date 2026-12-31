@@ -21,9 +21,10 @@ public partial class AboutWindow : Window
     }
 
     /// <summary>Where the data is, and what a portable.txt did about it.</summary>
-    internal static string DescribeDataFolder(PortableDataState state, string folder) => state switch
+    internal static string DescribeDataFolder(PortableDataState state, string folder, string? olderCopyData = null) => state switch
     {
         PortableDataState.Active => Strings.Format(nameof(Strings.AboutDataPortableFormat), folder),
+        PortableDataState.ActiveBesideOlderCopy => Strings.Format(nameof(Strings.AboutDataPortableOlderCopyFormat), folder, olderCopyData ?? ""),
         PortableDataState.KeptExistingData => Strings.Format(nameof(Strings.AboutDataPortableKeptFormat), folder),
         PortableDataState.FolderNotWritable => Strings.Format(nameof(Strings.AboutDataPortableNotWritableFormat), folder),
         _ => folder,
@@ -41,7 +42,7 @@ public partial class AboutWindow : Window
         BuildText.Text   = info.ProductVersion;
         RuntimeText.Text = info.RuntimeDescription;
         OsText.Text      = info.OsDescription;
-        DataFolderText.Text = DescribeDataFolder(AppStorage.PortableState, AppStorage.PreferredAppDirectory() ?? "");
+        DataFolderText.Text = DescribeDataFolder(AppStorage.PortableState, AppStorage.PreferredAppDirectory() ?? "", AppStorage.OlderCopyDataFolder);
 
         CodecText.Text = CodecCapabilityService.BuildOverviewText();
         DocumentCodecText.Text = CodecCapabilityService.BuildDocumentStatusText();

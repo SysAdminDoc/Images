@@ -297,16 +297,17 @@ public sealed class TagGraphService
             }
         }
 
+        // The photo's own "photo.xmp" when it has one, so its rating and keywords stay in view (V140-339).
+        var sidecarPath = SidecarCompanionFiles.SidecarPathFor(normalizedPath);
         if (expandedTags.Count == 0)
         {
             return new TagSidecarExportResult(
                 false,
-                normalizedPath + ".xmp",
+                sidecarPath,
                 0,
                 Strings.TagGraphAddTagBeforeExport);
         }
 
-        var sidecarPath = normalizedPath + ".xmp";
         try
         {
             var document = File.Exists(sidecarPath)

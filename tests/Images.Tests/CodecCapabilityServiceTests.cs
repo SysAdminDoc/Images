@@ -117,8 +117,9 @@ public sealed class CodecCapabilityServiceTests
         Assert.Contains(rows, row =>
             row.Name == "SharpCompress"
             && row.Kind == "NuGet"
-            && row.AdvisoryStatus.Contains("GHSA-6c8g-7p36-r338", StringComparison.Ordinal)
-            && row.Action.Contains("0.48.1+", StringComparison.Ordinal));
+            && row.AdvisoryStatus.StartsWith("OK: 0.51.0+", StringComparison.Ordinal)
+            && row.AdvisoryStatus.Contains("GHSA-9wqh-c734-p5x8", StringComparison.Ordinal)
+            && row.Action.Contains("0.51.0+", StringComparison.Ordinal));
 
         Assert.Contains(rows, row =>
             row.Name == "Windows.Media.Ocr"

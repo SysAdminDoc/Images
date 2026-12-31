@@ -427,7 +427,8 @@ public sealed class LosslessRepackService
         return chunks.Contains("sRGB") && !chunks.Contains("iCCP");
     }
 
-    // File.Replace keeps the original's creation time, attributes and permissions.
+    // File.Replace keeps the original's creation time, attributes and permissions, and "Keep the
+    // original modified date" keeps its date as every other in-place writer does (V140-346).
     private static void Replace(string newFile, string target)
     {
         var folder = Path.GetDirectoryName(target) ?? throw new IOException("The file has no folder.");
@@ -435,7 +436,9 @@ public sealed class LosslessRepackService
         File.Copy(newFile, staged);
         try
         {
-            File.Replace(staged, target, destinationBackupFileName: null, ignoreMetadataErrors: true);
+            var kept = ModifiedDatePolicy.Capture(target);
+            AtomicFileReplace.Replace(staged, target);
+            ModifiedDatePolicy.Stamp(target, kept);
         }
         finally
         {

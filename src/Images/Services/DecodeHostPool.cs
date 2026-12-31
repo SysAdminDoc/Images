@@ -19,15 +19,16 @@ public sealed class DecodeHostException(string message, Exception? inner = null,
     public bool ChildStopped => InnerException is not null;
 }
 
-/// <summary>The child could not be started at all: something about this PC, not the picture.</summary>
-public sealed class DecodeHostUnavailableException(string message, Exception inner) : IOException(message, inner);
+/// <summary>The picture needs a decoder that is missing or couldn't start safely.</summary>
+public sealed class DecodeHostUnavailableException(string message, Exception inner, string? missingFile = null)
+    : DecodeHostRefusedException(message, inner)
+{
+    public string? MissingFile { get; } = missingFile;
+    public string Reason => InnerException?.Message ?? Message;
+}
 
-/// <summary>
-/// V140-300: the child started but refused to work: it couldn't lower its integrity and ended, it
-/// came from another build, or it never said hello. Unlike <see cref="DecodeHostUnavailableException"/>,
-/// the picture is then not read inside the viewer instead, since that is what the child is there to prevent.
-/// </summary>
-public sealed class DecodeHostRefusedException(string message, Exception inner) : IOException(message, inner)
+/// <summary>A startup failure, including a child that couldn't lower its integrity or didn't say hello.</summary>
+public class DecodeHostRefusedException(string message, Exception inner) : IOException(message, inner)
 {
     /// <summary>The refusal behind <paramref name="exception"/>, or null when a refusal didn't cause it.</summary>
     public static DecodeHostRefusedException? FindIn(Exception? exception)
@@ -71,6 +72,35 @@ public sealed class DecodeHostPool : IDisposable
     // pay on every picture at the thumbnail pool's 30 seconds.
     private static readonly TimeSpan ViewIdleLifetime = TimeSpan.FromMinutes(10);
 
+    internal static IReadOnlyList<string> RequiredFiles { get; } =
+        [HostFileName, "Images.DecodeHost.dll", "Images.DecodeHost.runtimeconfig.json"];
+
+    internal static bool AllowInProcessDecodeForTests { get; set; }
+    private static readonly AsyncLocal<bool> RequireIsolation = new();
+
+    internal static IDisposable RequireIsolationForTests()
+    {
+        var previous = RequireIsolation.Value;
+        RequireIsolation.Value = true;
+        return new RestoreIsolation(previous);
+    }
+
+    private sealed class RestoreIsolation(bool previous) : IDisposable
+    {
+        public void Dispose() => RequireIsolation.Value = previous;
+    }
+
+    // Only a test without a child may select a local reader. Check at read time, even for shared caches.
+    internal static DecodeHostPool? RequireHost(DecodeHostPool? pool)
+    {
+        if (pool is not null || (!RequireIsolation.Value && AllowInProcessDecodeForTests))
+            return pool;
+
+        var file = MissingFile(AppContext.BaseDirectory) ?? HostFileName;
+        var message = $"The picture decoder is missing {file}. Reinstall or re-extract Images.";
+        throw new DecodeHostUnavailableException(message, new FileNotFoundException(message, file), file);
+    }
+
     private static readonly Lazy<string?> DefaultHostPath = new(() => FindHost(AppContext.BaseDirectory));
     private static readonly Lazy<DecodeHostPool?> DefaultPool = new(() => DefaultHostPath.Value is { } path ? new DecodeHostPool(path) : null);
 
@@ -86,7 +116,7 @@ public sealed class DecodeHostPool : IDisposable
     // A tile pyramid can take minutes, so it gets one child to itself and holds up no picture being opened.
     private static readonly Lazy<DecodeHostPool?> PyramidPool = new(() => DefaultHostPath.Value is { } path ? new DecodeHostPool(path, maxHosts: 1, deadline: ViewDeadline) : null);
 
-    // Watch folders read one whole picture at a time, as long as opening it may take.
+    // Limit full source reads to one picture at a time to bound their combined memory use.
     private static readonly Lazy<DecodeHostPool?> SourcePool = new(() => DefaultHostPath.Value is { } path ? new DecodeHostPool(path, maxHosts: 1, deadline: ViewDeadline) : null);
     private static int _workDirectorySwept;
     private static int _offlineWorkDirectorySwept;
@@ -131,7 +161,7 @@ public sealed class DecodeHostPool : IDisposable
     /// <summary>The child that cuts tile pyramids, or null in a plain build.</summary>
     internal static DecodeHostPool? PyramidDefault => PyramidPool.Value;
 
-    /// <summary>The child that reads watch-folder pictures (<see cref="ReadSource"/>), or null in a plain build.</summary>
+    /// <summary>The child that reads full-resolution sources with their original depth and metadata.</summary>
     internal static DecodeHostPool? SourceDefault => SourcePool.Value;
 
     /// <summary>
@@ -273,6 +303,10 @@ public sealed class DecodeHostPool : IDisposable
             ?? throw new DecodeHostException("The decoder sent no picture.");
     }
 
+    internal void ReadHeaders(BrowseFile[] files, Action<BrowseFacts> onHeader, CancellationToken cancellationToken)
+        => Send(new DecodeHostRequest("", 0, 0) { Kind = DecodeHostRequestKind.Headers, Files = files },
+            cancellationToken, onHeader);
+
     /// <summary>
     /// V140-252: reads a whole picture in the child the way <see cref="BatchProcessorService.ReadSource"/>
     /// reads it here, depth, colours and metadata included. A <paramref name="background"/> read of a
@@ -282,7 +316,19 @@ public sealed class DecodeHostPool : IDisposable
     internal MagickImage ReadSource(string path, bool background, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var source = Send(DecodeHostRequest.ForSource(Path.GetFullPath(path), background), cancellationToken).Source
+        return ReadSourceReply(DecodeHostRequest.ForSource(Path.GetFullPath(path), background), cancellationToken);
+    }
+
+    internal MagickImage ReadRawForDevelop(string path, RawWhiteBalance whiteBalance)
+    {
+        var request = DecodeHostRequest.ForSource(Path.GetFullPath(path), background: false);
+        var kind = whiteBalance == RawWhiteBalance.Auto ? DecodeHostRequestKind.RawAuto : DecodeHostRequestKind.RawAsShot;
+        return ReadSourceReply(request with { Kind = kind }, CancellationToken.None);
+    }
+
+    private MagickImage ReadSourceReply(DecodeHostRequest request, CancellationToken cancellationToken)
+    {
+        var source = Send(request, cancellationToken).Source
             ?? throw new DecodeHostException("The decoder sent no picture.");
 
         // Only ImageMagick's own format is read back, so a child that misbehaves reaches no other decoder.
@@ -341,7 +387,7 @@ public sealed class DecodeHostPool : IDisposable
         }
     }
 
-    private DecodeHostReply Send(DecodeHostRequest request, CancellationToken cancellationToken)
+    private DecodeHostReply Send(DecodeHostRequest request, CancellationToken cancellationToken, Action<BrowseFacts>? onHeader = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -352,7 +398,7 @@ public sealed class DecodeHostPool : IDisposable
             cancellationToken.ThrowIfCancellationRequested();
             var sandboxed = !request.OpensByName;
             host = TakeIdle(sandboxed) ?? StartHost(sandboxed);
-            return host.Send(request, _deadline, RequestSent);
+            return host.Send(request, _deadline, RequestSent, onHeader, cancellationToken);
         }
         finally
         {
@@ -378,23 +424,42 @@ public sealed class DecodeHostPool : IDisposable
             host.Dispose();
     }
 
-    // The app host starts nothing without its assembly and runtimeconfig. A copy without them failed
-    // every thumbnail, so it counts as missing and pictures decode inside the viewer.
+    private static string? MissingFile(string directory)
+        => RequiredFiles.FirstOrDefault(file => !File.Exists(Path.Combine(directory, file)));
+
     internal static string? FindHost(string directory)
     {
-        var path = Path.Combine(directory, HostFileName);
-        var stem = Path.GetFileNameWithoutExtension(HostFileName);
-        var missing = new[] { HostFileName, stem + ".dll", stem + ".runtimeconfig.json" }
-            .FirstOrDefault(file => !File.Exists(Path.Combine(directory, file)));
-        if (missing is null)
-            return path;
+        if (MissingFile(directory) is not { } missing)
+            return Path.Combine(directory, HostFileName);
 
-        Log.For<DecodeHostPool>().LogWarning("{File} is missing, so pictures and thumbnails decode inside the viewer.", missing);
+        Log.For<DecodeHostPool>().LogWarning("{File} is missing. The picture decoder is unavailable.", missing);
         return null;
     }
 
+    internal static string ProbeSandbox(string directory)
+    {
+        // Bound setup too, including Windows calls made before the hello timer starts.
+        try
+        {
+            return Task.Run(() =>
+            {
+                using var host = DecodeHostProcess.Start(Path.Combine(directory, HostFileName), [],
+                    DefaultMemoryLimitBytes, null, TimeSpan.FromSeconds(3), sandboxed: true, Log.For<DecodeHostPool>());
+                return "Started in the offline AppContainer.";
+            }).WaitAsync(TimeSpan.FromSeconds(4)).GetAwaiter().GetResult();
+        }
+        catch (DecodeHostRefusedException ex)
+        {
+            return ex.Message;
+        }
+        catch (TimeoutException)
+        {
+            return "Sandbox setup timed out after 4 seconds.";
+        }
+    }
+
     private DecodeHostProcess StartHost(bool sandboxed)
-        => DecodeHostProcess.Start(_hostPath, HostArguments, _memoryLimitBytes, WorkDirectory(sandboxed), HelloDeadline, sandboxed, _log);
+        => DecodeHostProcess.Start(_hostPath, HostArguments, _memoryLimitBytes, null, HelloDeadline, sandboxed, _log);
 
     private DecodeHostProcess? TakeIdle(bool sandboxed)
     {
@@ -552,36 +617,37 @@ internal sealed class DecodeHostProcess : IDisposable
         string hostPath,
         IReadOnlyList<string> arguments,
         long memoryLimitBytes,
-        string workDirectory,
+        string? workDirectory,
         TimeSpan helloDeadline,
         bool sandboxed,
         ILogger log)
     {
-        var start = new ProcessStartInfo(hostPath)
-        {
-            UseShellExecute = false,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-            // Its own empty folder, so a relative reference inside a file finds nothing.
-            WorkingDirectory = workDirectory,
-        };
-        start.Environment["TEMP"] = workDirectory;
-        start.Environment["TMP"] = workDirectory;
-        start.Environment["IMAGES_DATA_ROOT"] = workDirectory;
-        foreach (var argument in arguments)
-            start.ArgumentList.Add(argument);
-
         ChildProcessJob? job = null;
         JobProcess? child = null;
         try
         {
+            workDirectory ??= DecodeHostPool.WorkDirectory(sandboxed);
+            var start = new ProcessStartInfo(hostPath)
+            {
+                UseShellExecute = false,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+                // Its own empty folder, so a relative reference inside a file finds nothing.
+                WorkingDirectory = workDirectory,
+            };
+            start.Environment["TEMP"] = workDirectory;
+            start.Environment["TMP"] = workDirectory;
+            start.Environment["IMAGES_DATA_ROOT"] = workDirectory;
+            foreach (var argument in arguments)
+                start.ArgumentList.Add(argument);
+
             if (sandboxed)
             {
                 // The container reads its own folder, without the Data folder a portable copy keeps
                 // there, and changes its work folder. No folder of the user's is opened to it.
-                OfflineSandbox.AllowExcept(Path.GetDirectoryName(hostPath)!, AppStorage.PortableDataFolderName, FileSystemRights.ReadAndExecute);
+                OfflineSandbox.AllowProgramFolder(hostPath, AppStorage.PortableDataFolderName, FileSystemRights.ReadAndExecute);
                 OfflineSandbox.DecodeHost.Allow(workDirectory, FileSystemRights.Modify);
             }
 
@@ -594,7 +660,8 @@ internal sealed class DecodeHostProcess : IDisposable
             child?.Dispose();
             job?.Dispose();
             // Something about this PC, not the file, so the file isn't marked as undecodable.
-            throw new DecodeHostUnavailableException($"The decoder could not start: {ex.Message}", ex);
+            var reason = sandboxed ? "The decoder sandbox could not start" : "The decoder could not start";
+            throw new DecodeHostUnavailableException($"{reason}: {ex.Message}", ex);
         }
 
         try
@@ -701,7 +768,8 @@ internal sealed class DecodeHostProcess : IDisposable
         };
     }
 
-    public DecodeHostReply Send(DecodeHostRequest request, TimeSpan deadline, Action<int>? requestSent)
+    public DecodeHostReply Send(DecodeHostRequest request, TimeSpan deadline, Action<int>? requestSent,
+        Action<BrowseFacts>? onHeader = null, CancellationToken cancellationToken = default)
     {
         const int running = 0, answered = 1, late = 2;
         var state = running;
@@ -718,9 +786,17 @@ internal sealed class DecodeHostProcess : IDisposable
             try
             {
                 timer.Change(deadline, Timeout.InfiniteTimeSpan);
-                DecodeHostProtocol.WriteRequest(_writer, HandOver(request, file));
+                var wire = request.Files is { } files
+                    ? request with { Files = files.Select(HandOverFile).ToArray() }
+                    : HandOver(request, file);
+                DecodeHostProtocol.WriteRequest(_writer, wire);
                 requestSent?.Invoke(ProcessId);
-                reply = DecodeHostProtocol.ReadReply(_reader, request.MaxSize);
+                reply = DecodeHostProtocol.ReadReply(_reader, request.MaxSize, request.Files, onHeader is null ? null : facts =>
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    onHeader(facts);
+                    timer.Change(deadline, Timeout.InfiniteTimeSpan);
+                });
             }
             catch (Exception ex)
             {
@@ -741,7 +817,7 @@ internal sealed class DecodeHostProcess : IDisposable
         LastUsedUtc = DateTime.UtcNow;
         if (Interlocked.CompareExchange(ref state, answered, running) == late)
             _broken = true;
-        if (reply.Pixels is not null || reply.Text is not null || reply.View is not null || reply.Source is not null)
+        if (reply.ErrorKind is null)
             return reply;
 
         // A file that can't be opened right now may open later, so it isn't a decode failure.
@@ -791,6 +867,28 @@ internal sealed class DecodeHostProcess : IDisposable
         {
             throw new IOException(ex.Message, ex);
         }
+    }
+
+    // As with a single picture, duplicate only a read handle into the sandbox. One locked,
+    // missing or online-only file leaves a hole in the batch, never a path to open in the child.
+    private BrowseFile HandOverFile(BrowseFile file)
+    {
+        try
+        {
+            var path = Path.GetFullPath(file.Path);
+            if (!CloudFileState.IsOnlineOnly(path))
+            {
+                var request = new DecodeHostRequest(path, 0, 0);
+                using var handle = OpenForChild(request);
+                return file with { Path = path, FileHandle = HandOver(request, handle).FileHandle };
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or
+            NotSupportedException or System.Security.SecurityException)
+        {
+            // The child returns an unreadable result for this slot.
+        }
+        return file with { FileHandle = 0 };
     }
 
     // Reading the file and its size, nothing more: no writing, no access list, no attributes to change.

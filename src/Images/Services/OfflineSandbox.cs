@@ -58,6 +58,12 @@ internal sealed class OfflineSandbox
     /// <summary>The decode hosts that open pictures (<see cref="DecodeHostPool"/>).</summary>
     public static OfflineSandbox DecodeHost { get; } = new("Images.Sandbox.DecodeHost", "Images decoder", "Decodes pictures for Images, without network access.");
 
+    /// <summary>c2patool, which reads Content Credentials (<see cref="C2paToolRuntime"/>).</summary>
+    public static OfflineSandbox C2pa { get; } = new("Images.Sandbox.C2pa", "Images Content Credentials", "Reads Content Credentials for Images, without network access.");
+
+    /// <summary>jpegtran, which turns and crops JPEGs without re-encoding (<see cref="JpegTranTransformService"/>).</summary>
+    public static OfflineSandbox JpegTran { get; } = new("Images.Sandbox.JpegTran", "Images jpegtran", "Turns and crops JPEG photos for Images, without network access.");
+
     /// <summary>The container of one export plugin, by its manifest id: plugins don't share one either.</summary>
     public static OfflineSandbox ForPlugin(string id)
         => PluginSandboxes.GetOrAdd(
@@ -79,6 +85,29 @@ internal sealed class OfflineSandbox
     /// <summary>The container's SID. Throws <see cref="Win32Exception"/> when Windows can't create it.</summary>
     public SecurityIdentifier ContainerSid => _sid.Value;
 
+    internal static readonly AsyncLocal<(bool Persistent, Func<DirectorySecurity> Read)?> TestAccess = new();
+
+    // FAT and exFAT don't store access lists. Only skip a grant if the volume says so.
+    private static DirectorySecurity? ReadAccess(DirectoryInfo folder)
+    {
+        var test = TestAccess.Value;
+        if (!(test?.Persistent ?? HasPersistentAcls(folder.FullName)))
+            return null;
+
+        return test is { } access ? access.Read() : folder.GetAccessControl(AccessControlSections.Access);
+    }
+
+    private static bool HasPersistentAcls(string path)
+    {
+        const uint persistentAcls = 0x8;
+        var root = new StringBuilder(Math.Max(261, path.Length + 2));
+        if (!GetVolumePathNameW(path, root, (uint)root.Capacity) ||
+            !GetVolumeInformationW(root.ToString(), IntPtr.Zero, 0, IntPtr.Zero, IntPtr.Zero, out var flags, IntPtr.Zero, 0))
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+
+        return (flags & persistentAcls) != 0;
+    }
+
     /// <summary>
     /// Lets the container use <paramref name="directory"/> and everything in it with
     /// <paramref name="rights"/>, unless its access list already allows that. A folder whose access
@@ -90,7 +119,8 @@ internal sealed class OfflineSandbox
         var info = new DirectoryInfo(directory);
         lock (AclLock)
         {
-            var security = info.GetAccessControl(AccessControlSections.Access);
+            if (ReadAccess(info) is not { } security)
+                return;
             if (Allows(security, rights))
                 return;
 
@@ -111,48 +141,55 @@ internal sealed class OfflineSandbox
     }
 
     /// <summary>
-    /// Opens a program folder, <paramref name="directory"/>, with <paramref name="rights"/> to every
-    /// application package, this container among them, leaving one subfolder, <paramref name="keepOut"/>,
-    /// closed. The entries name all application packages, as Program Files does, rather than this
+    /// Opens the folder a sandboxed program runs from, <paramref name="programPath"/>'s, with
+    /// <paramref name="rights"/> to every application package, this container among them. Only
+    /// Images' own files in it are opened (V140-336): those its programs' .deps.json files name,
+    /// and the folders it ships, never <paramref name="keepOut"/> or a junction. A portable copy
+    /// unpacked among other files, as in Downloads, so opens none of them.
+    /// The entries name all application packages, as Program Files does, rather than this
     /// container: Windows refuses a low-integrity program that isn't in a container any file whose
     /// access list names one container, and the Explorer thumbnail decoder and the slide decoder run
-    /// from this folder that way (V140-273). The container's access check takes no notice of a deny
-    /// entry, so the subfolder stays closed only if nothing above it is opened with inheritance: the
-    /// folder itself and the files directly in it are opened, then each other subfolder on its own.
-    /// Entries an older Images set for its shared container are taken back, and with them what the
-    /// subfolder inherited. The folder is the same for every tool, so this takes no container.
+    /// from this folder that way (V140-273). The folder itself gets an entry that nothing inherits.
+    /// The entries older versions set (every file directly in the folder, every subfolder but
+    /// <paramref name="keepOut"/>, and the shared container's) are taken back where they no longer fit.
+    /// A folder open to every package by an entry Images didn't set (Program Files) is left as it is.
+    /// The folder is the same for every tool, so this takes no container.
     /// </summary>
-    public static void AllowExcept(string directory, string keepOut, FileSystemRights rights)
+    /// <exception cref="IOException">The program has no .deps.json, so its own files can't be told apart.</exception>
+    public static void AllowProgramFolder(string programPath, string keepOut, FileSystemRights rights)
     {
-        var info = new DirectoryInfo(directory);
+        var info = new DirectoryInfo(Path.GetDirectoryName(Path.GetFullPath(programPath))!);
+        var layout = ProgramLayout.Read(info.FullName, Path.GetFileNameWithoutExtension(programPath));
         lock (AclLock)
         {
-            var security = info.GetAccessControl(AccessControlSections.Access);
+            if (ReadAccess(info) is not { } security)
+                return;
             var named = LegacyRules(security);
-            var filesOnly = ExplicitRules(security, AllApplicationPackages).Any(rule =>
+            var packages = ExplicitRules(security, AllApplicationPackages);
+            var filesBelow = packages.Where(rule => IsExactly(rule, rights, InheritanceFlags.ObjectInherit, PropagationFlags.NoPropagateInherit)).ToList();
+            var folderOnly = packages.Any(rule =>
                 rule.AccessControlType == AccessControlType.Allow &&
                 (rule.FileSystemRights & rights) == rights &&
-                rule.InheritanceFlags == InheritanceFlags.ObjectInherit &&
-                rule.PropagationFlags == PropagationFlags.NoPropagateInherit);
+                rule.InheritanceFlags == InheritanceFlags.None);
 
-            // A folder already open through an entry Images didn't set (Program Files, System32) is
-            // left as it is, and so is everything in it: what inherits that entry is open already, and
-            // a subfolder that doesn't (System32 has several, whose access lists can't even be read)
-            // isn't Images' to open.
-            if (named.Count == 0 && !filesOnly && OpenToAllPackages(security, rights))
+            // Program Files and System32 are open through entries Images didn't set, and so is
+            // everything in them; a subfolder that isn't (System32 has several, whose access lists
+            // can't even be read) isn't Images' to open.
+            if (named.Count == 0 && filesBelow.Count == 0 && !folderOnly && OpenToAllPackages(security, rights))
                 return;
 
-            if (named.Count > 0 || !filesOnly)
+            if (named.Count > 0 || filesBelow.Count > 0 || !folderOnly)
             {
-                foreach (var rule in named)
+                // Taking back the entry every file inherited takes it off the files too.
+                foreach (var rule in named.Concat(filesBelow))
                     security.RemoveAccessRuleSpecific(rule);
-                if (!filesOnly)
+                if (!folderOnly)
                 {
                     security.AddAccessRule(new FileSystemAccessRule(
                         AllApplicationPackages,
                         rights,
-                        InheritanceFlags.ObjectInherit,
-                        PropagationFlags.NoPropagateInherit,
+                        InheritanceFlags.None,
+                        PropagationFlags.None,
                         AccessControlType.Allow));
                 }
 
@@ -166,11 +203,55 @@ internal sealed class OfflineSandbox
             }
         }
 
+        AllowProgramFiles(info, layout, rights);
         foreach (var folder in info.EnumerateDirectories())
         {
-            if (!folder.Name.Equals(keepOut, StringComparison.OrdinalIgnoreCase))
+            if (folder.Name.Equals(keepOut, StringComparison.OrdinalIgnoreCase) ||
+                (folder.Attributes & FileAttributes.ReparsePoint) != 0)
+                continue;
+            if (layout.Folders.Contains(folder.Name))
                 AllowPackages(folder, rights);
+            else
+                TakeBackOldFolderEntries(folder, rights);
         }
+
+        TakeBackLegacyEntriesBelow(info, keepOut);
+    }
+
+    // The folder's own files are checked again only after something was added to it or taken out of it.
+    private static readonly ConcurrentDictionary<string, DateTime> ProgramFilesOpened = new(StringComparer.OrdinalIgnoreCase);
+
+    private static void AllowProgramFiles(DirectoryInfo folder, ProgramLayout layout, FileSystemRights rights)
+    {
+        folder.Refresh();
+        var written = folder.LastWriteTimeUtc;
+        if (ProgramFilesOpened.TryGetValue(folder.FullName, out var done) && done == written)
+            return;
+
+        foreach (var name in layout.Files)
+        {
+            var file = new FileInfo(Path.Combine(folder.FullName, name));
+            if (!file.Exists || (file.Attributes & FileAttributes.ReparsePoint) != 0)
+                continue;
+
+            lock (AclLock)
+            {
+                var security = file.GetAccessControl(AccessControlSections.Access);
+                if (Grants(security, rights, AllApplicationPackages))
+                    continue;
+
+                security.AddAccessRule(new FileSystemAccessRule(AllApplicationPackages, rights, AccessControlType.Allow));
+                try
+                {
+                    file.SetAccessControl(security);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                }
+            }
+        }
+
+        ProgramFilesOpened[folder.FullName] = written;
     }
 
     // One subfolder of a program folder: every application package may use it with these rights, and
@@ -179,7 +260,8 @@ internal sealed class OfflineSandbox
     {
         lock (AclLock)
         {
-            var security = folder.GetAccessControl(AccessControlSections.Access);
+            if (ReadAccess(folder) is not { } security)
+                return;
             var changed = false;
             foreach (var rule in LegacyRules(security))
             {
@@ -213,26 +295,122 @@ internal sealed class OfflineSandbox
         }
     }
 
-    private static List<FileSystemAccessRule> ExplicitRules(DirectorySecurity security, SecurityIdentifier sid)
+    // A subfolder that isn't Images': the entry older versions set on it for every package, and the
+    // one for their shared container, are taken back when they match what Images set exactly. One
+    // that gives anything more was set by someone else and stays.
+    private static void TakeBackOldFolderEntries(DirectoryInfo folder, FileSystemRights rights)
+    {
+        lock (AclLock)
+        {
+            if (ReadAccess(folder) is not { } security)
+                return;
+            var old = ExplicitRules(security, AllApplicationPackages)
+                .Where(rule => IsExactly(rule, rights, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None))
+                .Concat(LegacyRules(security).Where(rule =>
+                    rule.AccessControlType == AccessControlType.Allow &&
+                    (rule.FileSystemRights & ~(rights | FileSystemRights.Synchronize)) == 0))
+                .ToList();
+            if (old.Count == 0)
+                return;
+
+            foreach (var rule in old)
+                security.RemoveAccessRuleSpecific(rule);
+            try
+            {
+                folder.SetAccessControl(security);
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
+    private static bool IsExactly(FileSystemAccessRule rule, FileSystemRights rights, InheritanceFlags inheritance, PropagationFlags propagation)
+        => rule.AccessControlType == AccessControlType.Allow &&
+           (rule.FileSystemRights & ~FileSystemRights.Synchronize) == rights &&
+           rule.InheritanceFlags == inheritance &&
+           rule.PropagationFlags == propagation;
+
+    private static List<FileSystemAccessRule> ExplicitRules(FileSystemSecurity security, SecurityIdentifier sid)
         => security.GetAccessRules(includeExplicit: true, includeInherited: false, typeof(SecurityIdentifier))
             .Cast<FileSystemAccessRule>()
             .Where(rule => rule.IdentityReference.Equals(sid))
             .ToList();
 
     // Entries set on the folder itself for the shared container older versions used.
-    private static List<FileSystemAccessRule> LegacyRules(DirectorySecurity security)
+    private static List<FileSystemAccessRule> LegacyRules(FileSystemSecurity security)
         => LegacySid.Value is { } legacy ? ExplicitRules(security, legacy) : [];
+
+    /// <summary>The shared container's SID, for tests that plant the entries older versions set.</summary>
+    internal static SecurityIdentifier? LegacyContainerSid => LegacySid.Value;
+
+    // Folders whose whole tree has had the shared container's entries taken off this session.
+    private static readonly ConcurrentDictionary<string, byte> LegacySwept = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Takes the entries older versions set for their shared container, which nothing starts in now,
+    /// off every folder below <paramref name="root"/> however deep (V140-325), once a session. A
+    /// junction isn't followed, and neither is <paramref name="keepOut"/> directly in the root.
+    /// </summary>
+    internal static void TakeBackLegacyEntriesBelow(DirectoryInfo root, string? keepOut = null)
+    {
+        if (LegacySid.Value is null || !LegacySwept.TryAdd(root.FullName, 0))
+            return;
+
+        var pending = new Stack<DirectoryInfo>();
+        Push(root, atRoot: true);
+        while (pending.TryPop(out var folder))
+        {
+            try
+            {
+                lock (AclLock)
+                {
+                    if (ReadAccess(folder) is { } security && LegacyRules(security) is { Count: > 0 } legacy)
+                    {
+                        foreach (var rule in legacy)
+                            security.RemoveAccessRuleSpecific(rule);
+                        folder.SetAccessControl(security);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or InvalidOperationException or NotSupportedException)
+            {
+                // A folder Images may not change keeps the entry; nothing starts in that container.
+            }
+
+            Push(folder, atRoot: false);
+        }
+
+        void Push(DirectoryInfo parent, bool atRoot)
+        {
+            try
+            {
+                foreach (var child in parent.EnumerateDirectories())
+                {
+                    if ((child.Attributes & FileAttributes.ReparsePoint) != 0 ||
+                        (atRoot && keepOut is not null && child.Name.Equals(keepOut, StringComparison.OrdinalIgnoreCase)))
+                        continue;
+                    pending.Push(child);
+                }
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+            {
+            }
+        }
+    }
 
     /// <summary>
     /// Takes back every entry set on <paramref name="directory"/> itself for the container, and for
-    /// the shared container older versions used.
+    /// the shared container older versions used, whose entries go from every folder below it too.
     /// </summary>
     public void Revoke(string directory)
     {
         var info = new DirectoryInfo(directory);
+        TakeBackLegacyEntriesBelow(info);
         lock (AclLock)
         {
-            var security = info.GetAccessControl(AccessControlSections.Access);
+            if (ReadAccess(info) is not { } security)
+                return;
             var legacy = LegacyRules(security);
             var named = security.GetAccessRules(includeExplicit: true, includeInherited: false, typeof(SecurityIdentifier))
                 .Cast<FileSystemAccessRule>()
@@ -260,7 +438,7 @@ internal sealed class OfflineSandbox
     private static bool OpenToAllPackages(DirectorySecurity security, FileSystemRights rights)
         => Grants(security, rights, AllApplicationPackages);
 
-    private static bool Grants(DirectorySecurity security, FileSystemRights rights, SecurityIdentifier sid)
+    private static bool Grants(FileSystemSecurity security, FileSystemRights rights, SecurityIdentifier sid)
         => security.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier))
             .Cast<FileSystemAccessRule>()
             .Any(rule => rule.AccessControlType == AccessControlType.Allow &&
@@ -278,18 +456,22 @@ internal sealed class OfflineSandbox
     {
         lock (AclLock)
         {
-            AllowWindowObject(GetProcessWindowStation(), WindowStationAccess);
+            AllowWindowObject(GetProcessWindowStation(), WindowStationAccess, OldWindowStationAccess);
             AllowWindowObject(GetThreadDesktop(GetCurrentThreadId()), DesktopAccess);
         }
     }
 
-    // Enumerate, read attributes, use global atoms, read the screen, read control.
-    private const int WindowStationAccess = 0x00020323;
+    // Enumerate, read attributes, use global atoms, read control; not read the screen (V140-356).
+    private const int WindowStationAccess = 0x00020123;
+
+    // What older versions gave the container on the window station, read-screen included.
+    private const int OldWindowStationAccess = 0x00020323;
 
     // Read and write objects, create windows and menus, enumerate, read control.
     private const int DesktopAccess = 0x000200C7;
 
-    private void AllowWindowObject(IntPtr handle, int access)
+    // An entry for the container that gives exactly takeBack is replaced by one that gives access.
+    private void AllowWindowObject(IntPtr handle, int access, int takeBack = 0)
     {
         if (handle == IntPtr.Zero)
             return;
@@ -308,7 +490,23 @@ internal sealed class OfflineSandbox
             LocalFree(descriptor);
         }
 
-        if (acl is null || acl.Cast<GenericAce>().OfType<CommonAce>().Any(ace =>
+        if (acl is null)
+            return;
+
+        var tookBack = false;
+        for (var i = acl.Count - 1; i >= 0; i--)
+        {
+            if (takeBack != 0 && acl[i] is CommonAce old &&
+                old.AceQualifier == AceQualifier.AccessAllowed &&
+                old.AccessMask == takeBack &&
+                old.SecurityIdentifier.Equals(ContainerSid))
+            {
+                acl.RemoveAce(i);
+                tookBack = true;
+            }
+        }
+
+        if (!tookBack && acl.Cast<GenericAce>().OfType<CommonAce>().Any(ace =>
                 ace.AceQualifier == AceQualifier.AccessAllowed &&
                 (ace.AceFlags & AceFlags.InheritOnly) == 0 &&
                 (ace.AccessMask & access) == access &&
@@ -364,6 +562,13 @@ internal sealed class OfflineSandbox
             FreeSid(sid);
         }
     }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    private static extern bool GetVolumePathNameW(string path, StringBuilder root, uint length);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    private static extern bool GetVolumeInformationW(string root, IntPtr volumeName, uint volumeNameSize,
+        IntPtr serialNumber, IntPtr maxComponentLength, out uint flags, IntPtr fileSystemName, uint fileSystemNameSize);
 
     [DllImport("userenv.dll", CharSet = CharSet.Unicode)]
     private static extern int CreateAppContainerProfile(

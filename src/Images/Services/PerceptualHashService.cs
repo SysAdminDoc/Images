@@ -17,11 +17,21 @@ public static class PerceptualHashService
         if (luminance.Length < SampleCount)
             throw new ArgumentException($"A {SampleCount}-value luminance buffer is required.", nameof(luminance));
 
+        var facts = ViewDecoder.ReadBatch([new BrowseFile(path, BrowseRead.HashSamples)], cancellationToken)[0];
+        if (facts.Luminance is not { } samples)
+            return null;
+        samples.AsSpan().CopyTo(luminance);
+        return facts.PerceptualHash;
+    }
+
+    // Folder scans only need the hash, so their sample buffer stays in the decoder.
+    internal static ulong? ComputeHash(string path)
+        => ComputeHash(path, stackalloc double[SampleCount]);
+
+    internal static ulong? ComputeHash(string path, Span<double> luminance)
+    {
         try
         {
-            CodecRuntime.Configure();
-            cancellationToken.ThrowIfCancellationRequested();
-
             using var image = MagickSafeReader.Read(
                 path,
                 new MagickReadSettings { Width = 64, Height = 64 });
@@ -31,13 +41,10 @@ public static class PerceptualHashService
             image.Resize(new MagickGeometry(HashSize, HashSize) { IgnoreAspectRatio = true });
             image.Format = MagickFormat.Bgra;
 
-            cancellationToken.ThrowIfCancellationRequested();
             var pixels = image.GetPixelsUnsafe().ToByteArray(PixelMapping.BGRA);
             if (pixels is null || pixels.Length < SampleCount * 4)
                 return null;
 
-            luminance = luminance[..SampleCount];
-            luminance.Clear();
             var sum = 0d;
             for (var i = 0; i < luminance.Length; i++)
             {
@@ -58,10 +65,6 @@ public static class PerceptualHashService
             }
 
             return hash;
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
         }
         catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidOperationException)
         {

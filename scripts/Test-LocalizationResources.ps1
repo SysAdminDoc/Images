@@ -358,6 +358,7 @@ $resourceTextServices = @(
     'RecycleBinDeleteService.cs'
     'RedEyeCorrectionService.cs'
     'RetouchBrushService.cs'
+    'SupportedImageFormats.cs'
     'TagGraphService.cs'
 )
 # Literals in those services that are not prose. Each entry says why it stays as it is.

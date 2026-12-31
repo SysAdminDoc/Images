@@ -349,6 +349,40 @@ public sealed class C2paManifestServiceTests
         Assert.Equal("c2pa.created (Digital camera capture), c2pa.edited (Composite with AI-generated parts)", actions.Summary);
     }
 
+    // V140-334: the container can't open the user's folders, so c2patool is handed copies of the
+    // picture and the settings file in a run folder that's gone once the read is done.
+    [Fact]
+    public void Read_HandsC2paToolCopiesInARunFolder_AndRemovesItAfter()
+    {
+        using var temp = TestDirectory.Create();
+        var path = temp.WriteFile("photo.jpg", "fake image bytes");
+        string? picture = null;
+        string? settings = null;
+        var copiedBytes = "";
+
+        C2paManifestService.Read(
+            path,
+            executableOverride: @"C:\Tools\c2patool.exe",
+            processRunner: psi =>
+            {
+                picture = psi.ArgumentList[0];
+                settings = psi.ArgumentList[2];
+                copiedBytes = File.ReadAllText(picture);
+                return (1, "", "Error: No claim found");
+            },
+            trustListDirectory: temp.Path);
+
+        Assert.NotNull(picture);
+        Assert.NotEqual(path, picture, StringComparer.OrdinalIgnoreCase);
+        Assert.Equal("photo.jpg", Path.GetFileName(picture));
+        Assert.Equal("fake image bytes", copiedBytes);
+        var run = Path.GetDirectoryName(picture)!;
+        Assert.Equal(run, Path.GetDirectoryName(settings), StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(C2paManifestService.RunFolderName, Path.GetFileName(Path.GetDirectoryName(run)));
+        Assert.False(Directory.Exists(run));
+        Assert.True(File.Exists(path));
+    }
+
     // V140-303: c2patool reads manifests only from the container form of JPEG XL. Both files are
     // cjxl's lossless 8 x 8 output, made without and with --container=1; c2patool 0.29.1 answers
     // the first with "JPEG XL naked codestream cannot contain C2PA manifests", the second with
@@ -474,8 +508,8 @@ public sealed class C2paManifestServiceTests
     [InlineData("c2patool 0.26.10", true)]
     [InlineData("c2patool 0.28.0", false)]
     [InlineData("c2patool 0.29.1", false)]
-    [InlineData("test", false)]
-    [InlineData(null, false)]
+    [InlineData("c2patool", true)]
+    [InlineData(null, true)]
     public void IsTooOld_ComparesAgainstTheFixedRelease(string? version, bool expected)
         => Assert.Equal(expected, C2paManifestService.IsTooOld(version));
 

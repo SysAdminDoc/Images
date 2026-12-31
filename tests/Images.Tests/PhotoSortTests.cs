@@ -87,7 +87,9 @@ public sealed class PhotoSortTests
         var shotA = Screenshot(temp.Path, "a2.png", created: new DateTime(2025, 2, 1), modified: new DateTime(2025, 2, 1));
         var shotM = Screenshot(temp.Path, "m1.png", created: new DateTime(2022, 2, 1), modified: new DateTime(2022, 2, 1));
         var shotZ = Screenshot(temp.Path, "z3.png", created: new DateTime(2019, 2, 1), modified: new DateTime(2019, 2, 1));
-        List<string> files = [late, shotZ, early, shotA, shotM];
+        // V140-360: a date in the name isn't a capture date, so this one goes with the screenshots.
+        var named = Screenshot(temp.Path, "Screenshot 2021-06-01 101500.png", created: new DateTime(2024, 2, 1), modified: new DateTime(2024, 2, 1));
+        List<string> files = [late, shotZ, named, early, shotA, shotM];
         PhotoSortFacts.Fill(files);
 
         List<string> Sorted(bool ascending)
@@ -99,8 +101,39 @@ public sealed class PhotoSortTests
             return list;
         }
 
-        Assert.Equal([shotA, shotM, shotZ, early, late], Sorted(ascending: true));
-        Assert.Equal([late, early, shotA, shotM, shotZ], Sorted(ascending: false));
+        Assert.Equal([shotA, shotM, named, shotZ, early, late], Sorted(ascending: true));
+        Assert.Equal([late, early, shotA, shotM, named, shotZ], Sorted(ascending: false));
+    }
+
+    // V140-345: once the facts worker has seen the folder, the Date sort stats nothing on its passes.
+    [Fact]
+    public void DateSort_AfterFill_StatsNoFile_AndKeepsExplorersOrder()
+    {
+        using var temp = TestDirectory.Create();
+        var files = Enumerable.Range(0, 40)
+            .Select(index => Screenshot(temp.Path, $"shot{index:D2}.png", created: new DateTime(2024, 1, 1).AddDays(index), modified: new DateTime(2025, 1, 1)))
+            .ToList();
+        PhotoSortFacts.Fill(files);
+
+        var stats = 0;
+        DirectoryNavigator.FileStatReadForTests = path =>
+        {
+            if (path.StartsWith(temp.Path, StringComparison.OrdinalIgnoreCase))
+                Interlocked.Increment(ref stats);
+        };
+        try
+        {
+            var sorted = files.ToList();
+            DirectoryNavigator.Sort(sorted, DirectorySortMode.DateNewest);
+
+            Assert.Equal(0, stats);
+            // Each is dated by its creation, the earlier of its two dates, newest first.
+            Assert.Equal(Enumerable.Reverse(files), sorted);
+        }
+        finally
+        {
+            DirectoryNavigator.FileStatReadForTests = null;
+        }
     }
 
     [Fact]

@@ -2,8 +2,9 @@
 //
 // Explorer loads this DLL in its thumbnail surrogate and hands it the file as a stream. Nothing is
 // decoded here: the bytes go to a temporary file, a read-only handle to it goes to
-// Images.DecodeHost.exe, which runs at low integrity in a job with a memory cap, and that sends back
-// the shrunken picture as BGRA pixels. A file the
+// Images.DecodeHost.exe, which runs in Images' offline AppContainer (no capabilities, so no network
+// and none of the user's files but the one handed to it) in a job with a memory cap, and that sends
+// back the shrunken picture as BGRA pixels. A file the
 // decoder can't read, one it takes too long on, or one it refuses to read unasked (a document or a
 // format Images holds back), gets Explorer's generic icon.
 //
@@ -12,11 +13,13 @@
 // only the keys that still point here.
 
 #include <windows.h>
+#include <aclapi.h>
 #include <objbase.h>
 #include <propsys.h>
 #include <shlobj.h>
 #include <shlwapi.h>
 #include <thumbcache.h>
+#include <userenv.h>
 #include <wincodec.h>
 
 #include <algorithm>
@@ -43,10 +46,24 @@ constexpr ULONGLONG kMaxFileBytes = 1ull << 30;
 constexpr ULONGLONG kReplyTimeoutMs = 20000;
 // What the decoder sends first, once it runs at low integrity, and the protocol it speaks.
 constexpr BYTE kHelloMark[] = { 'I', 'M', 'D', 'H' };
-constexpr BYTE kProtocolVersion = 2;
+constexpr BYTE kProtocolVersion = 3;
 constexpr SIZE_T kHostMemoryLimit = SIZE_T(3) << 30;
 constexpr UINT kMaxEdge = 2560;
 constexpr ULONGLONG kStaleTempAge = 60ull * 60 * 10000000;  // an hour, in FILETIME ticks
+
+// The AppContainer Images starts its own decoders in (OfflineSandbox.DecodeHost), and what this
+// provider lets it use: its own work folder, and the window station and desktop with the rights
+// Images gives it (no reading the screen).
+constexpr wchar_t kContainerName[] = L"Images.Sandbox.DecodeHost";
+constexpr wchar_t kContainerDisplayName[] = L"Images decoder";
+constexpr wchar_t kContainerDescription[] = L"Decodes pictures for Images, without network access.";
+constexpr DWORD kModify = 0x000301BF;
+constexpr DWORD kWindowStationAccess = 0x00020123;
+constexpr DWORD kDesktopAccess = 0x000200C7;
+// No clipboard, no other programs' windows, no system-wide settings, its own atoms and desktop.
+constexpr DWORD kUiLimits = JOB_OBJECT_UILIMIT_HANDLES | JOB_OBJECT_UILIMIT_READCLIPBOARD |
+    JOB_OBJECT_UILIMIT_WRITECLIPBOARD | JOB_OBJECT_UILIMIT_SYSTEMPARAMETERS |
+    JOB_OBJECT_UILIMIT_GLOBALATOMS | JOB_OBJECT_UILIMIT_DESKTOP;
 
 // The formats Images decodes that Windows often can't preview. Each is claimed only when nothing
 // on the PC already makes its thumbnails.
@@ -214,6 +231,126 @@ void SweepTempFolder()
 
 bool ReadExact(const Host& host, void* buffer, size_t length, ULONGLONG deadline);
 
+class ContainerSid {
+public:
+    ContainerSid() = default;
+    ContainerSid(const ContainerSid&) = delete;
+    ContainerSid& operator=(const ContainerSid&) = delete;
+    ~ContainerSid() { if (sid_) FreeSid(sid_); }
+
+    // The profile is made once, by whichever of Images or this provider starts a decoder first.
+    bool Open() noexcept
+    {
+        HRESULT result = CreateAppContainerProfile(kContainerName, kContainerDisplayName, kContainerDescription, nullptr, 0, &sid_);
+        if (result == HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS))
+            result = DeriveAppContainerSidFromAppContainerName(kContainerName, &sid_);
+        return SUCCEEDED(result) && sid_;
+    }
+    PSID Get() const noexcept { return sid_; }
+
+private:
+    PSID sid_ = nullptr;
+};
+
+struct LocalMemory {
+    HLOCAL memory = nullptr;
+    ~LocalMemory() { if (memory) LocalFree(memory); }
+};
+
+// How the container fares in an access list: let in with these rights (by its own entry or the
+// one for all app containers), and whether its own entry gives anything more.
+struct ContainerAccess {
+    bool granted = false;
+    bool more = false;
+};
+
+ContainerAccess AccessIn(PACL acl, PSID container, DWORD rights)
+{
+    ContainerAccess access;
+    if (!acl)
+    {
+        access.granted = true;  // no list lets everyone in
+        return access;
+    }
+    BYTE allPackages[SECURITY_MAX_SID_SIZE] = {};
+    DWORD size = sizeof(allPackages);
+    if (!CreateWellKnownSid(WinBuiltinAnyPackageSid, nullptr, allPackages, &size))
+        return access;
+    for (DWORD i = 0; i < acl->AceCount; ++i)
+    {
+        ACE_HEADER* header = nullptr;
+        if (!GetAce(acl, i, reinterpret_cast<void**>(&header)) || header->AceType != ACCESS_ALLOWED_ACE_TYPE ||
+            (header->AceFlags & INHERIT_ONLY_ACE))
+            continue;
+        auto ace = reinterpret_cast<ACCESS_ALLOWED_ACE*>(header);
+        PSID sid = &ace->SidStart;
+        bool own = EqualSid(sid, container) != FALSE;
+        if (!own && !EqualSid(sid, allPackages))
+            continue;
+        if ((ace->Mask & rights) == rights)
+            access.granted = true;
+        if (own && (ace->Mask & ~rights & ~SYNCHRONIZE))
+            access.more = true;
+    }
+    return access;
+}
+
+EXPLICIT_ACCESSW ContainerEntry(PSID container, DWORD rights, ACCESS_MODE mode, DWORD inheritance)
+{
+    EXPLICIT_ACCESSW entry{};
+    entry.grfAccessPermissions = rights;
+    entry.grfAccessMode = mode;
+    entry.grfInheritance = inheritance;
+    entry.Trustee.TrusteeForm = TRUSTEE_IS_SID;
+    entry.Trustee.TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP;
+    entry.Trustee.ptstrName = static_cast<LPWSTR>(container);
+    return entry;
+}
+
+// Lets the container into a folder and everything in it, unless it's already let in.
+bool AllowFolder(std::wstring folder, PSID container, DWORD rights)
+{
+    while (folder.size() > 3 && (folder.back() == L'\\' || folder.back() == L'/'))
+        folder.pop_back();
+    PACL acl = nullptr;
+    LocalMemory descriptor;
+    if (GetNamedSecurityInfoW(folder.c_str(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &acl, nullptr,
+            reinterpret_cast<PSECURITY_DESCRIPTOR*>(&descriptor.memory)) != ERROR_SUCCESS)
+        return false;
+    if (AccessIn(acl, container, rights).granted)
+        return true;
+
+    EXPLICIT_ACCESSW entry = ContainerEntry(container, rights, GRANT_ACCESS, SUB_CONTAINERS_AND_OBJECTS_INHERIT);
+    LocalMemory updated;
+    if (SetEntriesInAclW(1, &entry, acl, reinterpret_cast<PACL*>(&updated.memory)) != ERROR_SUCCESS)
+        return false;
+    return SetNamedSecurityInfoW(folder.data(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr,
+        static_cast<PACL>(updated.memory), nullptr) == ERROR_SUCCESS;
+}
+
+// The window station and desktop, which every program needs before its first instruction runs
+// (without them user32 fails to load). An entry of the container's that gives more, such as
+// reading the screen, is replaced by one with exactly these rights. Best effort, as in Images.
+void AllowWindowObject(HANDLE object, PSID container, DWORD rights)
+{
+    if (!object)
+        return;
+    PACL acl = nullptr;
+    LocalMemory descriptor;
+    if (GetSecurityInfo(object, SE_WINDOW_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &acl, nullptr,
+            reinterpret_cast<PSECURITY_DESCRIPTOR*>(&descriptor.memory)) != ERROR_SUCCESS)
+        return;
+    ContainerAccess access = AccessIn(acl, container, rights);
+    if (access.granted && !access.more)
+        return;
+
+    EXPLICIT_ACCESSW entry = ContainerEntry(container, rights, SET_ACCESS, NO_INHERITANCE);
+    LocalMemory updated;
+    if (SetEntriesInAclW(1, &entry, acl, reinterpret_cast<PACL*>(&updated.memory)) != ERROR_SUCCESS)
+        return;
+    SetSecurityInfo(object, SE_WINDOW_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, static_cast<PACL>(updated.memory), nullptr);
+}
+
 bool StartHost(Host& host)
 {
     std::wstring directory = ModuleDirectory();
@@ -222,9 +359,18 @@ bool StartHost(Host& host)
         return false;
 
     SweepTempFolder();
-    std::wstring workFolder = LowFolder(L"DecodeHost");
-    if (workFolder.empty())
+    // The container's own work folder, never the DecodeHost folder a low-integrity decoder outside
+    // the container uses: once the container is let in by name, Windows keeps others out.
+    ContainerSid container;
+    std::wstring workFolder = LowFolder(L"DecodeHostOffline");
+    if (workFolder.empty() || !container.Open() || !AllowFolder(workFolder, container.Get(), kModify))
         return false;
+    // The program folder isn't opened here. An install under Program Files is open to every app
+    // container already, and Images opens just its own files in a portable copy the first time it
+    // starts a decoder there (OfflineSandbox.AllowProgramFolder), keeping its Data folder out.
+    // Until then the child can't start, and Explorer shows the generic icon.
+    AllowWindowObject(GetProcessWindowStation(), container.Get(), kWindowStationAccess);
+    AllowWindowObject(GetThreadDesktop(GetCurrentThreadId()), container.Get(), kDesktopAccess);
     std::vector<wchar_t> environment = ChildEnvironment(workFolder);
 
     SECURITY_ATTRIBUTES inheritable{ sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE };
@@ -241,15 +387,19 @@ bool StartHost(Host& host)
     if (!nul.Valid())
         return false;
 
-    // Only the child's three standard handles are inherited, whatever else the surrogate has open.
+    // Only the child's three standard handles are inherited, whatever else the surrogate has open,
+    // and it starts in the container with no capabilities.
     HANDLE inherited[] = { childIn, childOut, nul.Get() };
+    SECURITY_CAPABILITIES capabilities{};
+    capabilities.AppContainerSid = container.Get();
     SIZE_T attributeSize = 0;
-    InitializeProcThreadAttributeList(nullptr, 1, 0, &attributeSize);
+    InitializeProcThreadAttributeList(nullptr, 2, 0, &attributeSize);
     std::vector<BYTE> attributeBuffer(attributeSize);
     auto attributes = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attributeBuffer.data());
-    if (!InitializeProcThreadAttributeList(attributes, 1, 0, &attributeSize))
+    if (!InitializeProcThreadAttributeList(attributes, 2, 0, &attributeSize))
         return false;
-    if (!UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherited, sizeof(inherited), nullptr, nullptr))
+    if (!UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherited, sizeof(inherited), nullptr, nullptr) ||
+        !UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES, &capabilities, sizeof(capabilities), nullptr, nullptr))
     {
         DeleteProcThreadAttributeList(attributes);
         return false;
@@ -286,7 +436,9 @@ bool StartHost(Host& host)
             JOB_OBJECT_LIMIT_ACTIVE_PROCESS;
         limits.BasicLimitInformation.ActiveProcessLimit = 1;
         limits.ProcessMemoryLimit = kHostMemoryLimit;
+        JOBOBJECT_BASIC_UI_RESTRICTIONS ui{ kUiLimits };
         contained = SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits)) &&
+            SetInformationJobObject(job, JobObjectBasicUIRestrictions, &ui, sizeof(ui)) &&
             AssignProcessToJobObject(job, process.hProcess);
     }
     if (!contained)
@@ -398,7 +550,7 @@ bool SkipString(const Host& host, ULONGLONG deadline)
 
 enum class SendResult { Sent, HostGone, Failed };
 
-// The decoder reads the file through a handle put into it, never by name (protocol 2): only reading,
+// The decoder reads the file through a handle put into it, never by name (since protocol 2): only reading,
 // the file and its size.
 constexpr DWORD kHandedFileAccess = FILE_READ_DATA | FILE_READ_ATTRIBUTES | SYNCHRONIZE;
 

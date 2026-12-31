@@ -36,7 +36,9 @@ public static class RenamePattern
         ["{name}", "{date}", "{time}", "{year}", "{month}", "{day}", "{camera}", "{make}", "{counter}", "{ext}"];
 
     /// <summary>Reads the name, dates and camera of <paramref name="path"/>. EXIF that can't be read leaves those empty.</summary>
-    public static RenameFacts ReadFacts(string path)
+    public static RenameFacts ReadFacts(string path) => ReadFacts(path, null);
+
+    internal static RenameFacts ReadFacts(string path, MagickImage? source)
     {
         var info = new FileInfo(path);
         var name = Path.GetFileNameWithoutExtension(path);
@@ -45,8 +47,8 @@ public static class RenamePattern
         string? model = null;
         try
         {
-            using var image = MagickSafeReader.Ping(path);
-            if (image.GetExifProfile() is { } exif)
+            using var header = source is null ? MagickSafeReader.Ping(path) : null;
+            if ((source ?? header)?.GetExifProfile() is { } exif)
             {
                 // The clock time as the camera wrote it, whatever offset it noted.
                 captured = MetadataDate.FromExif(exif).Value?.DateTime;

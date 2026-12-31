@@ -261,6 +261,22 @@ public sealed class EditedMetadataTests
         }
     }
 
+    // V140-357: a PNG preview inside kept metadata, such as a C2PA thumbnail, is blanked too, and
+    // the bytes around it stay.
+    [Fact]
+    public void ErasePictures_BlanksAPngPreview_AndLeavesTheRest()
+    {
+        using var preview = new MagickImage(MagickColors.OrangeRed, 8, 8);
+        var png = preview.ToByteArray(MagickFormat.Png);
+        byte[] data = [.. "jumb c2pa.thumbnail.claim.png "u8, .. png, .. " after"u8];
+
+        Assert.True(EditedMetadata.ErasePictures(data));
+
+        Assert.True(data.AsSpan().IndexOf("PNG\r\n"u8) < 0 && data.AsSpan().IndexOf("IDAT"u8) < 0);
+        Assert.True(data.AsSpan().StartsWith("jumb c2pa.thumbnail.claim.png "u8));
+        Assert.True(data.AsSpan().EndsWith(" after"u8));
+    }
+
     [Fact]
     public async Task CraftedMetadata_IsReadOnlyOnce()
     {

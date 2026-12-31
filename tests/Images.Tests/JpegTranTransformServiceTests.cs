@@ -17,6 +17,40 @@ public sealed class JpegTranTransformServiceTests
         Assert.DoesNotContain("inner-ran", result.StandardOutput, StringComparison.Ordinal);
     }
 
+    // V140-355: jpegtran runs offline in a container of its own, which can't open the user's files.
+    [Fact]
+    public void RunProcess_StartsJpegTranInItsOwnContainer_WhichCantReadTheUsersFiles()
+    {
+        using var temp = TestDirectory.Create();
+        var secret = temp.WriteFile("secret.txt", "user-secret-text");
+        var cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+
+        var result = JpegTranTransformService.RunProcess(cmd, ["/c", $"type {secret} & echo container-ran"], 10_000);
+
+        Assert.False(result.TimedOut);
+        Assert.Contains("container-ran", result.StandardOutput, StringComparison.Ordinal);
+        Assert.DoesNotContain("user-secret-text", result.StandardOutput, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ReplaceAtomically_WhenTheReplaceStopsAfterMovingThePhotoAside_KeepsThePhoto()
+    {
+        using var temp = TestDirectory.Create();
+        var photo = temp.WriteFile("photo.jpg", "original");
+        var output = temp.WriteFile("turned.jpg", "turned");
+        var backup = Path.Combine(temp.Path, "photo.backup.jpg");
+
+        // ReplaceFileW error 1177: the photo already sits under the backup name.
+        Assert.Throws<IOException>(() => JpegTranTransformService.ReplaceAtomically(output, photo, backup, (_, replaced, backupName) =>
+        {
+            File.Move(replaced, backupName);
+            throw new IOException("Unable to move the replacement file.", unchecked((int)0x80070499));
+        }));
+
+        Assert.Equal("original", File.ReadAllText(photo));
+        Assert.False(File.Exists(backup));
+    }
+
     [Fact]
     public void BuildCropArguments_CopiesAllMetadataAndUsesOutfile()
     {
@@ -655,9 +689,11 @@ public sealed class JpegTranTransformServiceTests
         var lost = Path.Combine(folder, "lost.jpg");
         var kept = WriteJpeg(folder, "kept.jpg", 16, 16, MagickColors.Red);
         var keptBytes = File.ReadAllBytes(kept);
-        var lostBackup = Path.Combine(folder, JpegTranTransformService.BackupName(lost));
+        // The cut-short run's output is still there beside its backup.
+        var cutShort = JpegTranTransformService.NewRunId();
+        var lostBackup = Path.Combine(folder, JpegTranTransformService.BackupName(lost, cutShort));
         var keptBackup = Path.Combine(folder, JpegTranTransformService.BackupName(kept));
-        var output = Path.Combine(folder, JpegTranTransformService.OutputName());
+        var output = Path.Combine(folder, JpegTranTransformService.OutputName(cutShort));
         WriteJpeg(lostBackup, 24, 16, MagickColors.Blue);
         WriteJpeg(keptBackup, 16, 16, MagickColors.Green);
         WriteJpeg(output, 16, 16, MagickColors.Green);
@@ -701,6 +737,28 @@ public sealed class JpegTranTransformServiceTests
         Assert.Equal(old, offer.CurrentPath);
         Assert.Equal(folder, Path.GetDirectoryName(offer.OriginalPath));
         Assert.EndsWith(".jpg", offer.OriginalPath, StringComparison.Ordinal);
+    }
+
+    // V140-351: the rotate finished, its backup was left behind, and the user deleted the photo
+    // after. Its run's output is gone, so the tidy offers the backup instead of undoing the delete.
+    [Fact]
+    public void CleanLeftovers_ListsABackupWhosePhotoWasDeletedAfterTheEdit_InsteadOfPuttingItBack()
+    {
+        using var temp = TestDirectory.Create();
+        var recovery = new RecoveryCenterService(getStorageRoot: () => Directory.CreateDirectory(Path.Combine(temp.Path, "recovery")).FullName);
+        var folder = Directory.CreateDirectory(Path.Combine(temp.Path, "photos")).FullName;
+        var deleted = Path.Combine(folder, "deleted.jpg");
+        var backup = Path.Combine(folder, JpegTranTransformService.BackupName(deleted));
+        WriteJpeg(backup, 16, 16, MagickColors.Blue);
+
+        Assert.Equal(0, JpegTranTransformService.CleanLeftovers(folder, recovery, DateTimeOffset.UtcNow + TimeSpan.FromHours(2)));
+
+        Assert.False(File.Exists(deleted));
+        Assert.True(File.Exists(backup));
+        var offer = Assert.Single(recovery.ListRecent());
+        Assert.Equal(RecoveryOperationKind.LeftoverBackup, offer.Kind);
+        Assert.Equal(backup, offer.CurrentPath);
+        Assert.Equal(deleted, offer.OriginalPath);
     }
 
     [Fact]

@@ -33,6 +33,7 @@ public static class CliReport
         if (string.Equals(token, "-h", StringComparison.OrdinalIgnoreCase)) return CliMode.Help;
         if (string.Equals(token, "/?", StringComparison.Ordinal)) return CliMode.Help;
         if (string.Equals(token, "--perf-report", StringComparison.OrdinalIgnoreCase)) return CliMode.PerfReport;
+        if (string.Equals(token, "--remove-sandboxes", StringComparison.OrdinalIgnoreCase)) return CliMode.RemoveSandboxes;
         return null;
     }
 
@@ -62,6 +63,8 @@ public static class CliReport
                 case CliMode.PerfReport:
                     Console.Out.Write(PerformanceBudgetService.BuildReport());
                     return 0;
+                case CliMode.RemoveSandboxes:
+                    return RemoveSandboxes();
                 default:
                     Console.Error.WriteLine("Unknown CLI mode.");
                     return 64;
@@ -77,6 +80,25 @@ public static class CliReport
             try { Console.Out.Flush(); } catch { }
             try { Console.Error.Flush(); } catch { }
         }
+    }
+
+    internal static void AppendDecoderStatus(StringBuilder report, string directory)
+    {
+        var complete = true;
+        foreach (var file in DecodeHostPool.RequiredFiles)
+        {
+            var present = File.Exists(Path.Combine(directory, file));
+            report.AppendLine($"- {file}: {(present ? "present" : "missing")}");
+            complete &= present;
+        }
+
+        // The command runs before the main window exists. About also builds reports on its UI thread.
+        var app = System.Windows.Application.Current;
+        var status = !complete ? "Missing files. Reinstall or re-extract Images."
+            : app is not null && app.Dispatcher.CheckAccess() && app.MainWindow is not null
+                ? "Run Images --system-info to check startup."
+                : DecodeHostPool.ProbeSandbox(directory);
+        report.AppendLine($"- Decoder sandbox:   {status}");
     }
 
     /// <summary>
@@ -119,6 +141,7 @@ public static class CliReport
         sb.AppendLine();
 
         sb.AppendLine("Decoder runtime");
+        AppendDecoderStatus(sb, AppContext.BaseDirectory);
         sb.AppendLine($"- Magick.NET:        {provenance.MagickVersion}");
         if (provenance.MagickAssemblyPath is not null)
             sb.AppendLine($"- Magick.NET path:   {provenance.MagickAssemblyPath}");
@@ -183,6 +206,16 @@ public static class CliReport
         return sb.ToString();
     }
 
+    // V140-323: what uninstalling and Scoop's pre_uninstall run.
+    private static int RemoveSandboxes()
+    {
+        var result = SandboxCleanupService.RemoveAll();
+        Console.Out.WriteLine($"Removed {result.Removed.Count} sandbox profiles and {result.EntriesTakenBack} folder access entries.");
+        foreach (var name in result.Failed)
+            Console.Error.WriteLine($"Could not remove the sandbox profile {name}.");
+        return result.Failed.Count == 0 ? 0 : 1;
+    }
+
     public static string BuildHelpText()
     {
         var sb = new StringBuilder();
@@ -214,6 +247,10 @@ public static class CliReport
         sb.AppendLine();
         sb.AppendLine("  Images.exe --perf-report");
         sb.AppendLine("    Print the performance-budget report (launch timings and thresholds).");
+        sb.AppendLine();
+        sb.AppendLine("  Images.exe --remove-sandboxes");
+        sb.AppendLine("    Delete the sandbox profiles Images made for this Windows user, and the folder");
+        sb.AppendLine("    access it gave them. Uninstalling runs this; run it before deleting a portable copy.");
         sb.AppendLine();
         sb.AppendLine("  Images.exe --catalog-search \"<terms>\"");
         sb.AppendLine("    Print indexed assets matching every filename, metadata, or tag term.");
@@ -375,4 +412,5 @@ public enum CliMode
     Version,
     Help,
     PerfReport,
+    RemoveSandboxes,
 }

@@ -181,9 +181,11 @@ public static class WritebackGuardService
             if (dir is not null) Directory.CreateDirectory(dir);
 
             File.Copy(sourcePath, backupPath, overwrite: false);
-            // The photo's own sidecar too: an edit moves the face regions saved in it.
-            if (File.Exists(sourcePath + ".xmp"))
-                File.Copy(sourcePath + ".xmp", backupPath + ".xmp", overwrite: true);
+            // The photo's own sidecar too, full name or its own stem one: an edit moves the face
+            // regions saved in it. The copy is always kept under the backup's full name.
+            var ownSidecar = SidecarCompanionFiles.SidecarPathFor(sourcePath);
+            if (File.Exists(ownSidecar))
+                File.Copy(ownSidecar, backupPath + ".xmp", overwrite: true);
             _log.LogInformation("writeback-guard: backed up {Source} to {Backup}", sourcePath, backupPath);
             return backupPath;
         }

@@ -11,6 +11,7 @@ if (args.Length != 2 || args[0] is not ("image" or "archive"))
 var mode = args[0];
 var path = Path.GetFullPath(args[1]);
 
+Images.Services.DecodeHostPool.AllowInProcessDecodeForTests = true;
 try
 {
     CodecRuntime.Configure();

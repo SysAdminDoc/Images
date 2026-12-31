@@ -25,6 +25,10 @@ public static class SketchSearchService
 
     /// <summary>The picture's 4x4 grid of average sRGB colors, row by row, or null when it can't be read.</summary>
     public static byte[]? TryComputeGrid(string path)
+        => ViewDecoder.ReadBatch([new BrowseFile(path, BrowseRead.Grid)])[0].Grid;
+
+    // The host sends the 4 by 4 grid, never the decoded source.
+    internal static byte[]? ComputeGrid(string path)
     {
         try
         {

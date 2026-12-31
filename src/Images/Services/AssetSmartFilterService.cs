@@ -2,7 +2,6 @@ using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
 using System.Xml.Linq;
-using ImageMagick;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -107,14 +106,20 @@ public static class AssetSmartFilterService
         var duplicatePaths = findDuplicates ? FindDuplicatePaths(snapshots, cancellationToken) : [];
         var timestamp = now ?? DateTimeOffset.Now;
 
-        return snapshots
-            .Select((snapshot, index) =>
+        var items = new List<AssetSmartFilterItem>(snapshots.Count);
+        var read = readPalette ? BrowseRead.Palette : BrowseRead.Header;
+        foreach (var batch in snapshots.Chunk(DecodeHostProtocol.MaxBatch))
+        {
+            var facts = ViewDecoder.ReadBatch(batch.Select(s => new BrowseFile(s.Path, read)).ToArray(), cancellationToken);
+            for (var i = 0; i < batch.Length; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                progress?.Report(index + 1);
-                return BuildItem(snapshot, duplicatePaths.Contains(snapshot.Path), timestamp, readPalette, contentKinds);
-            })
-            .ToList();
+                progress?.Report(items.Count + 1);
+                var snapshot = batch[i];
+                items.Add(BuildItem(snapshot, duplicatePaths.Contains(snapshot.Path), timestamp, facts[i], contentKinds));
+            }
+        }
+        return items;
     }
 
     public static AssetSmartFilterResult Filter(
@@ -165,10 +170,12 @@ public static class AssetSmartFilterService
         FileSnapshot snapshot,
         bool isDuplicate,
         DateTimeOffset now,
-        bool readPalette,
+        BrowseFacts facts,
         IReadOnlyDictionary<string, CatalogContentKindState>? contentKinds = null)
     {
-        var signals = TryReadImageSignals(snapshot.Path, readPalette);
+        var signals = facts.Header is { } header
+            ? new ImageSignals(header.UprightSize.Width, header.UprightSize.Height, facts.Palette, header.Exif)
+            : ImageSignals.Empty;
         var sidecar = ReadSidecarFacts(snapshot.Path);
         // The catalog's guess wins, a cleared one included; a file it hasn't seen can still be a screenshot.
         var contentKind = contentKinds is not null && contentKinds.TryGetValue(snapshot.Path, out var known)
@@ -209,74 +216,7 @@ public static class AssetSmartFilterService
         };
     }
 
-    private static ImageSignals TryReadImageSignals(string path, bool readPalette)
-    {
-        try
-        {
-            // Asked first: the held check reads the start of the file, and that downloads it.
-            if (CloudFileState.IsOnlineOnly(path) || BackgroundDecodePolicy.GetHeldType(path) is not null)
-                return ImageSignals.Empty;
-
-            CodecRuntime.Configure();
-            var readSettings = new MagickReadSettings
-            {
-                FrameIndex = 0,
-                FrameCount = 1,
-                BackgroundColor = MagickColors.White
-            };
-
-            using var ping = MagickSafeReader.Ping(path, readSettings);
-            var (width, height) = MagickSafeReader.GetUprightSize(ping);
-
-            return new ImageSignals(
-                (int)Math.Min(width, int.MaxValue),
-                (int)Math.Min(height, int.MaxValue),
-                readPalette ? TryReadPalette(path, readSettings) : null,
-                CatalogExifExtractor.Extract(ping));
-        }
-        catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidOperationException)
-        {
-            Log.LogDebug(ex, "Could not read smart-filter image signals for {Path}", path);
-            return ImageSignals.Empty;
-        }
-    }
-
-    private static string? TryReadPalette(string path, MagickReadSettings readSettings)
-    {
-        try
-        {
-            var paletteSettings = new MagickReadSettings
-            {
-                FrameIndex = readSettings.FrameIndex,
-                FrameCount = readSettings.FrameCount,
-                BackgroundColor = readSettings.BackgroundColor,
-                // Decode hint: the palette needs a dominant color, not a
-                // full-resolution decode of every image in the folder.
-                Width = 64,
-                Height = 64
-            };
-            using var image = MagickSafeReader.Read(path, paletteSettings);
-            image.Resize(new MagickGeometry(1, 1) { IgnoreAspectRatio = true });
-            var color = image.Histogram()
-                .OrderByDescending(pair => pair.Value)
-                .Select(pair => pair.Key)
-                .FirstOrDefault();
-
-            return color is null
-                ? null
-                : ClassifyPalette(ToByte(color.R), ToByte(color.G), ToByte(color.B));
-        }
-        catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidOperationException)
-        {
-            Log.LogDebug(ex, "Could not read smart-filter palette for {Path}", path);
-            return null;
-        }
-    }
-
-    private static byte ToByte(float value)
-        => (byte)Math.Clamp((int)Math.Round(value / 257d), 0, 255);
-
-    private static string ClassifyPalette(byte red, byte green, byte blue)
+    internal static string ClassifyPalette(byte red, byte green, byte blue)
     {
         var max = Math.Max(red, Math.Max(green, blue));
         var min = Math.Min(red, Math.Min(green, blue));

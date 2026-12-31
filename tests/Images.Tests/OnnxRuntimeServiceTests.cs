@@ -6,6 +6,17 @@ namespace Images.Tests;
 
 public sealed class OnnxRuntimeServiceTests
 {
+    // V140-364: Windows 10 1809 has no supported Windows ML, so the probe stops before the runtime.
+    [Fact]
+    public void Probe_OnWindows10Version1809_ReportsTheVersionNeeded_AndFindsNoPath()
+    {
+        var (paths, reason) = OnnxRuntimeService.ProbeForTests(new Version(10, 0, 17763));
+
+        Assert.Equal(0, paths);
+        Assert.Equal(Images.Localization.Strings.OnnxNeedsWindows1903, reason);
+        Assert.Null(OnnxRuntimeService.ProbeForTests(new Version(10, 0, 26100)).Reason);
+    }
+
     [Fact]
     public void Provider_ReturnsDefinedEnumValue()
     {

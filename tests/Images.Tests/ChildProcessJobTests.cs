@@ -25,6 +25,24 @@ public sealed class ChildProcessJobTests
         Assert.True(IsProcessInJob(child.Process));
     }
 
+    // V140-356: every job keeps its child off the clipboard, other processes' windows, system-wide
+    // settings, global atoms and other desktops; a tool that needs one lifted names it, and the child still runs.
+    [Fact]
+    public void Create_ClosesTheClipboardAndOtherProcessesWindowsToTheChild()
+    {
+        using var job = ChildProcessJob.Create(256L * 1024 * 1024);
+        using var lifted = ChildProcessJob.Create(256L * 1024 * 1024, uiLimits: ChildProcessJob.AllUiLimits & ~ChildProcessJob.UiLimitHandles);
+        using var child = job.Start(CmdStart("/c", "echo still-runs"));
+        var output = child.StandardOutput.ReadToEnd();
+        Assert.True(child.Process.WaitForExit(10_000));
+
+        Assert.Equal(ChildProcessJob.AllUiLimits, job.UiLimits);
+        Assert.Equal(0u, job.UiLimits & ~ChildProcessJob.AllUiLimits);
+        Assert.NotEqual(0u, job.UiLimits & ChildProcessJob.UiLimitReadClipboard);
+        Assert.Equal(ChildProcessJob.AllUiLimits & ~ChildProcessJob.UiLimitHandles, lifted.UiLimits);
+        Assert.Contains("still-runs", output, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ReadBoundedLines_DropsWhatIsPastTheCap_OnALineWithNoBreak()
     {

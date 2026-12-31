@@ -93,7 +93,7 @@ public static class RawDevelopService
     public static MagickImage? ReadDeveloped(string path, RawDevelopPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        var image = MagickSafeReader.ReadRawForDevelop(path, plan.WhiteBalance);
+        var image = ViewDecoder.ReadRawForDevelop(path, plan.WhiteBalance);
         try
         {
             if (!MagickSafeReader.IsCameraRaw(image))
@@ -182,7 +182,7 @@ public static class RawDevelopService
     /// </summary>
     private static WorkingCopy BuildWorkingCopy(string path, WorkingCopyKey key)
     {
-        using var image = MagickSafeReader.ReadRawForDevelop(path, key.WhiteBalance);
+        using var image = ViewDecoder.ReadRawForDevelop(path, key.WhiteBalance);
         if (!MagickSafeReader.IsCameraRaw(image))
             throw new InvalidOperationException($"'{Path.GetFileName(path)}' doesn't hold camera RAW data.");
 

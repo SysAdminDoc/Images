@@ -255,6 +255,8 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}
 
 [UninstallRun]
 Filename: "{sys}\regsvr32.exe"; Parameters: "/s /u /n /i:machine ""{app}\Images.ThumbnailProvider.dll"""; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterThumbnailProvider"
+; The sandbox profiles Windows keeps for each AppContainer Images ran a tool in, and their folder access.
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--remove-sandboxes"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveSandboxProfiles"
 
 [UninstallDelete]
 Type: files; Name: "{app}\Images-OCR-capability.log"

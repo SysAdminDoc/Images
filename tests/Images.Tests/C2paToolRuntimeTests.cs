@@ -101,6 +101,24 @@ public sealed class C2paToolRuntimeTests
         Assert.DoesNotContain("inner-ran", result.StandardOutput, StringComparison.Ordinal);
     }
 
+    // V140-334: c2patool runs offline in a container of its own, which can't open the user's files.
+    [Fact]
+    public void Run_StartsC2paToolInItsOwnContainer_WhichCantReadTheUsersFiles()
+    {
+        using var temp = TestDirectory.Create();
+        var secret = temp.WriteFile("secret.txt", "user-secret-text");
+
+        var result = C2paToolRuntime.Run(
+            RedirectedStart(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c", $"type {secret} & echo container-ran"),
+            10_000,
+            BoundedProcessRunner.VersionProbeOutputLimitBytes);
+
+        Assert.Equal(BoundedProcessStatus.Completed, result.Status);
+        Assert.Contains("container-ran", result.StandardOutput, StringComparison.Ordinal);
+        Assert.DoesNotContain("user-secret-text", result.StandardOutput, StringComparison.Ordinal);
+        Assert.Equal("Images.Sandbox.C2pa", OfflineSandbox.C2pa.Name);
+    }
+
     [Fact]
     public void Run_CapsC2paToolMemory()
     {

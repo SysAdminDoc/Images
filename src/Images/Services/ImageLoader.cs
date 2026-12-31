@@ -176,7 +176,39 @@ public static class ImageLoader
         if (WholeSlideService.IsDicomSlide(path) && LoadWholeSlide(path) is { } dicomSlide)
             return dicomSlide;
 
-        var preflight = TileService.Preflight(path);
+        ImagePreflightResult preflight;
+        try
+        {
+            preflight = TileService.Preflight(path);
+        }
+        catch (DecodeHostRefusedException)
+        {
+            // Check the same bytes Windows will decode. Don't start the failed child again for
+            // animation, color management or orientation, or let a failed WIC probe hide the refusal.
+            if (WicJpegSecurityPolicy.ShouldBypassWic(path) || MagickSafeReader.IsSvg(fi.Extension))
+                throw;
+
+            var source = ReadStableFileBytes(path);
+            if (ToneMapService.ShouldProbe(source, fi.Extension) ||
+                ApngReader.IsAnimated(source) || ReadWebPLayout(source) == WebPLayout.Animated ||
+                (fi.Extension.Equals(".avif", StringComparison.OrdinalIgnoreCase) && !IsAvifPicture(source)))
+                throw;
+
+            var prepared = PrepareForWindows(source, fi.Extension);
+            using var stream = new MemoryStream(prepared, writable: false);
+            if (TryReadWindowsHeader(stream) is not { } header)
+                throw;
+
+            ImageEventSource.Instance.RecordDecodeAttempt();
+            if (TryLoadWindowsStill(prepared, fi.Name, fi.Extension, header) is not { } still)
+            {
+                ImageEventSource.Instance.RecordDecodeFailure();
+                throw;
+            }
+
+            return WithMotionPhoto(WithMismatch(still, mismatch), path);
+        }
+
         switch (preflight.Status)
         {
             case ImagePreflightStatus.Small:
@@ -249,10 +281,7 @@ public static class ImageLoader
         string extension,
         WicJpegSecurityStatus? wicSecurityStatus = null)
     {
-        // Neither decoder reads a PNG's cICP label, so a Display P3 or BT.2020 one becomes the
-        // matching ICC profile, which both of them do.
-        if (extension.Equals(".png", StringComparison.OrdinalIgnoreCase))
-            bytes = PngColorChunks.WithIccProfileForCicp(bytes);
+        bytes = PrepareForWindows(bytes, extension);
 
         // Animation probe first — only for formats that actually support it. If the file is a
         // multi-frame GIF / animated WebP / APNG / AVIF, return the full sequence so the canvas can play it.
@@ -276,6 +305,12 @@ public static class ImageLoader
         var still = LoadStillRasterBytes(bytes, displayName, extension, wicSecurityStatus);
         return still with { Drawing = ScalableDrawing.From(bytes, extension, still.PixelWidth) };
     }
+
+    // Neither decoder reads a PNG's cICP label. Both read the equivalent ICC profile.
+    private static byte[] PrepareForWindows(byte[] bytes, string extension)
+        => extension.Equals(".png", StringComparison.OrdinalIgnoreCase)
+            ? PngColorChunks.WithIccProfileForCicp(bytes)
+            : bytes;
 
     internal static bool ShouldProbeForAnimation(ReadOnlySpan<byte> bytes, string extension)
         => AnimatedExtensions.Contains(extension) &&
@@ -350,41 +385,11 @@ public static class ImageLoader
 
         var evtSrc = ImageEventSource.Instance;
         evtSrc.RecordDecodeAttempt();
-        var sw = Stopwatch.StartNew();
         var bypassWicJpeg = WicJpegSecurityPolicy.ShouldBypassWic(extension, wicSecurityStatus);
-        if (!bypassWicJpeg)
-            evtSrc.DecodeStarted(displayName, "WIC");
+        if (!bypassWicJpeg && TryLoadWindowsStill(bytes, displayName, extension) is { } still)
+            return still;
 
-        // Primary: WIC via BitmapImage.
-        if (!bypassWicJpeg)
-        {
-            try
-            {
-                using var ms = new MemoryStream(bytes, writable: false);
-                if (DecodeWithWic(ms, extension, bytes: bytes) is { } bmp)
-                {
-                    sw.Stop();
-                    evtSrc.RecordWicDecode();
-                    evtSrc.RecordDecodeDuration(sw.Elapsed.TotalMilliseconds);
-                    evtSrc.DecodeCompleted(displayName, "WIC", (long)sw.Elapsed.TotalMilliseconds);
-                    return new LoadResult(bmp, bmp.PixelWidth, bmp.PixelHeight, "WIC");
-                }
-            }
-            // Narrow: only fall through for decode/format failures. Let OOM, stack overflow,
-            // and thread aborts bubble up — those aren't "try the other decoder" situations.
-            catch (Exception ex) when (
-                ex is NotSupportedException or
-                      System.Runtime.InteropServices.COMException or
-                      FileFormatException or
-                      InvalidOperationException or
-                      ArgumentException)
-            {
-                // Fall through to Magick.NET
-            }
-        }
-
-        // Fallback: Magick.NET decodes to BGRA bytes → WriteableBitmap.
-        sw.Restart();
+        var sw = Stopwatch.StartNew();
         evtSrc.DecodeStarted(
             displayName,
             bypassWicJpeg ? "Magick.NET (WIC JPEG security fallback)" : "Magick.NET");
@@ -415,6 +420,30 @@ public static class ImageLoader
             evtSrc.RecordDecodeFailure();
             evtSrc.DecodeFailed(displayName, ReasonOf(ex));
             throw new InvalidOperationException($"Could not decode '{displayName}': {ReasonOf(ex)}", ex);
+        }
+    }
+
+    private static LoadResult? TryLoadWindowsStill(byte[] bytes, string displayName, string extension, PictureHeader? header = null)
+    {
+        var events = ImageEventSource.Instance;
+        var sw = Stopwatch.StartNew();
+        events.DecodeStarted(displayName, "WIC");
+        try
+        {
+            using var stream = new MemoryStream(bytes, writable: false);
+            if (DecodeWithWic(stream, extension, bytes: bytes, windowsHeader: header) is not { } bmp)
+                return null;
+
+            sw.Stop();
+            events.RecordWicDecode();
+            events.RecordDecodeDuration(sw.Elapsed.TotalMilliseconds);
+            events.DecodeCompleted(displayName, "WIC", (long)sw.Elapsed.TotalMilliseconds);
+            return new LoadResult(bmp, bmp.PixelWidth, bmp.PixelHeight, "WIC");
+        }
+        catch (Exception ex) when (ex is NotSupportedException or COMException or FileFormatException or
+                                   InvalidOperationException or ArgumentException)
+        {
+            return null;
         }
     }
 
@@ -1196,13 +1225,14 @@ public static class ImageLoader
     /// for a turned picture that isn't a JPEG: some of those codecs turn it themselves and some
     /// don't. The whole stream is read, so it can be closed right after.
     /// </summary>
-    private static BitmapSource? DecodeWithWic(Stream stream, string extension, int decodeWidth = 0, int decodeHeight = 0, string? path = null, byte[]? bytes = null)
+    private static BitmapSource? DecodeWithWic(Stream stream, string extension, int decodeWidth = 0, int decodeHeight = 0, string? path = null, byte[]? bytes = null, PictureHeader? windowsHeader = null)
     {
         var turn = Matrix.Identity;
         var headerLongEdge = 0L;
         // Only EXIF can turn a WebP, and a still one without EXIF has none, so ImageMagick doesn't
         // have to read its header first.
-        if (PeekWebPLayout(stream) != WebPLayout.Still && ReadHeader(stream, extension, path, bytes) is { } header)
+        if (PeekWebPLayout(stream) != WebPLayout.Still &&
+            (windowsHeader ?? ReadHeader(stream, extension, path, bytes)) is { } header)
         {
             if (header.IsTurned && header.Format != MagickFormat.Jpeg)
                 return null;
@@ -1264,7 +1294,6 @@ public static class ImageLoader
         return square;
     }
 
-    /// <summary>Returns null when only WIC may be able to read the file. Leaves the stream at its start.</summary>
     /// <summary>Counts header reads by ImageMagick on this thread, so tests can see which decoder looked first.</summary>
     [ThreadStatic]
     internal static int MagickHeaderReads;
@@ -1291,6 +1320,12 @@ public static class ImageLoader
 
             return ViewDecoder.Ping(path, bytes, extension);
         }
+        catch (DecodeHostRefusedException)
+        {
+            if (TryReadWindowsHeader(stream) is { } header)
+                return header;
+            throw;
+        }
         catch (Exception ex) when (ex is MagickException or DecodeHostException or InvalidOperationException or InvalidDataException)
         {
             return null;
@@ -1299,6 +1334,54 @@ public static class ImageLoader
         {
             stream.Position = 0;
         }
+    }
+
+    private static PictureHeader? TryReadWindowsHeader(Stream stream)
+    {
+        try
+        {
+            stream.Position = 0;
+            var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
+            if (decoder.Frames.Count != 1)
+                return null;
+
+            var frame = decoder.Frames[0];
+            var width = frame.PixelWidth;
+            var height = frame.PixelHeight;
+            if (!MagickSecurityPolicy.IsRenderableDimensions(width, height) ||
+                TileService.Preflight(stream.Length, () => ((uint)width, (uint)height)).Status != ImagePreflightStatus.Small)
+                return null;
+
+            var jpeg = decoder is JpegBitmapDecoder;
+            var orientation = WindowsOrientation(frame, jpeg);
+            return new PictureHeader(width, height, orientation, jpeg ? MagickFormat.Jpeg : MagickFormat.Unknown);
+        }
+        catch (Exception ex) when (ex is IOException or NotSupportedException or COMException or
+                                   FileFormatException or InvalidOperationException or ArgumentException or OverflowException)
+        {
+            return null;
+        }
+        finally
+        {
+            stream.Position = 0;
+        }
+    }
+
+    private static Orientation WindowsOrientation(BitmapFrame frame, bool jpeg)
+    {
+        try
+        {
+            if (frame.Metadata is BitmapMetadata metadata &&
+                metadata.GetQuery(jpeg ? "/app1/ifd/{ushort=274}" : "/ifd/{ushort=274}") is ushort value &&
+                value is >= 1 and <= 8)
+                return (Orientation)value;
+        }
+        catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException or ArgumentException or COMException)
+        {
+            // Some Windows codecs expose dimensions but no EXIF query reader.
+        }
+
+        return Orientation.Undefined;
     }
 
     // How each EXIF orientation is brought upright, as listed in the EXIF specification.

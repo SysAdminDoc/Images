@@ -64,6 +64,43 @@ public sealed class PackageManifestScriptTests
         Assert.False(File.Exists(Path.Combine(outputDir, "scoop", "images.json")));
     }
 
+    [Fact]
+    public async Task NewPackageManifests_ScoopManifestKeepsData_AndTheCommittedCheckWantsThat()
+    {
+        using var temp = TestDirectory.Create();
+        var checksumFile = temp.WriteFile(
+            "checksums.txt",
+            """
+            0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF  Images-v9.9.9-win-x64.zip
+            FEDCBA9876543210FEDCBA9876543210FEDCBA9876543210FEDCBA9876543210  Images-v9.9.9-setup-win-x64.exe
+            """);
+        var root = Path.Combine(temp.Path, "repo");
+        var scoopDir = Directory.CreateDirectory(Path.Combine(root, "packaging", "scoop")).FullName;
+
+        var generated = await RunPowerShellAsync(
+            ScriptPath("New-PackageManifests.ps1"),
+            "-Version", "9.9.9", "-ChecksumFile", checksumFile, "-OutputDir", Path.Combine(temp.Path, "out"));
+        Assert.True(generated.ExitCode == 0, generated.Output);
+        var manifest = await File.ReadAllTextAsync(Path.Combine(temp.Path, "out", "scoop", "images.json"));
+        using (var json = System.Text.Json.JsonDocument.Parse(manifest))
+        {
+            Assert.Equal("Images-v9.9.9-win-x64", json.RootElement.GetProperty("extract_dir").GetString());
+            Assert.Equal("Data", json.RootElement.GetProperty("persist").GetString());
+            Assert.Contains("$persist_dir", json.RootElement.GetProperty("pre_install")[0].GetString(), StringComparison.Ordinal);
+            Assert.Contains("--remove-sandboxes", json.RootElement.GetProperty("pre_uninstall")[0].GetString(), StringComparison.Ordinal);
+            Assert.Equal("Images-v$version-win-x64", json.RootElement.GetProperty("autoupdate").GetProperty("extract_dir").GetString());
+        }
+
+        await File.WriteAllTextAsync(Path.Combine(scoopDir, "images.json"), manifest);
+        var passed = await RunPowerShellAsync(ScriptPath("Test-PackageManifestHashes.ps1"), "-RepositoryRoot", root, "-Version", "9.9.9");
+        await File.WriteAllTextAsync(Path.Combine(scoopDir, "images.json"), manifest.Replace("\"persist\": \"Data\",", "", StringComparison.Ordinal));
+        var failed = await RunPowerShellAsync(ScriptPath("Test-PackageManifestHashes.ps1"), "-RepositoryRoot", root, "-Version", "9.9.9");
+
+        Assert.True(passed.ExitCode == 0, passed.Output);
+        Assert.NotEqual(0, failed.ExitCode);
+        Assert.Contains("does not persist the Data folder", failed.Output, StringComparison.Ordinal);
+    }
+
     private static string ScriptPath(string fileName)
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

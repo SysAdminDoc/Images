@@ -90,7 +90,7 @@ public class OcrService
             if (!ocr.IsAvailable())
                 return null;
 
-            using var image = MagickSafeReader.Read(path);
+            using var image = ViewDecoder.ReadForOcr(path, MaxFileEdge, cancellationToken);
             image.AutoOrient();
             if (Math.Max(image.Width, image.Height) > MaxFileEdge)
                 image.Resize(new MagickGeometry(MaxFileEdge, MaxFileEdge));
@@ -101,7 +101,7 @@ public class OcrService
             var result = ocr.ExtractTextAsync(stream, timeout.Token).GetAwaiter().GetResult();
             return result?.Lines.Select(line => line.Text).ToList();
         }
-        catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidOperationException or OperationCanceledException or NotSupportedException or COMException)
+        catch (Exception ex) when (ex is DecodeHostException or MagickException or IOException or UnauthorizedAccessException or InvalidOperationException or OperationCanceledException or NotSupportedException or COMException)
         {
             return null;
         }

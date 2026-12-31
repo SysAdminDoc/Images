@@ -64,6 +64,9 @@ public sealed class NonDestructiveEditService
     /// <summary>The largest picture a resize step may make, unless the picture is already larger.</summary>
     public const long MaxResizePixels = 64_000_000;
 
+    /// <summary>The most turned-on steps one stack may replay.</summary>
+    public const int MaxEnabledSteps = 256;
+
     // Version 1 measured edits on the picture as stored, version 2 on the picture turned upright.
     private const int CurrentSchemaVersion = 2;
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(NonDestructiveEditService));
@@ -84,7 +87,7 @@ public sealed class NonDestructiveEditService
     public EditStackSnapshot LoadSnapshot(string imagePath)
     {
         var normalizedPath = NormalizeImagePath(imagePath, requireExistingImage: false);
-        var sidecarPath = PrimarySidecarPath(normalizedPath);
+        var sidecarPath = ReadSidecarPath(normalizedPath);
         var document = LoadDocumentOrDefault(normalizedPath);
         return ToSnapshot(document, sidecarPath, normalizedPath);
     }
@@ -199,13 +202,13 @@ public sealed class NonDestructiveEditService
             }
             else
             {
-                return new EditStackMutationResult(false, PrimarySidecarPath(normalizedPath), Strings.EditVirtualCopyNotFound);
+                return new EditStackMutationResult(false, ReadSidecarPath(normalizedPath), Strings.EditVirtualCopyNotFound);
             }
 
             var kept = Persist(normalizedPath, document);
             return new EditStackMutationResult(
                 true,
-                PrimarySidecarPath(normalizedPath),
+                ReadSidecarPath(normalizedPath),
                 Strings.Format(nameof(Strings.EditOperationAddedFormat), operation.Kind) + DescribeKeptSidecar(kept),
                 operation);
         }
@@ -231,14 +234,14 @@ public sealed class NonDestructiveEditService
         {
             var normalizedPath = NormalizeImagePath(imagePath, requireExistingImage: true);
             if (!RawDevelopService.CanDevelop(normalizedPath))
-                return new EditStackMutationResult(false, PrimarySidecarPath(normalizedPath), Strings.EditRawDevelopRawOnly);
+                return new EditStackMutationResult(false, ReadSidecarPath(normalizedPath), Strings.EditRawDevelopRawOnly);
 
             var document = LoadDocumentForEdit(normalizedPath);
             var operations = IsMasterCopy(virtualCopyId)
                 ? document.Operations
                 : FindVirtualCopy(document, virtualCopyId!)?.Operations;
             if (operations is null)
-                return new EditStackMutationResult(false, PrimarySidecarPath(normalizedPath), Strings.EditVirtualCopyNotFound);
+                return new EditStackMutationResult(false, ReadSidecarPath(normalizedPath), Strings.EditVirtualCopyNotFound);
 
             var normalizedPlan = ImageAdjustmentService.Normalize(plan);
             var removed = operations.RemoveAll(operation => RawDevelopService.IsDevelopKind(operation.Kind));
@@ -256,13 +259,13 @@ public sealed class NonDestructiveEditService
             }
             else if (removed == 0)
             {
-                return new EditStackMutationResult(true, PrimarySidecarPath(normalizedPath), Strings.EditRawDevelopedAsShot);
+                return new EditStackMutationResult(true, ReadSidecarPath(normalizedPath), Strings.EditRawDevelopedAsShot);
             }
 
             var kept = Persist(normalizedPath, document);
             return new EditStackMutationResult(
                 true,
-                PrimarySidecarPath(normalizedPath),
+                ReadSidecarPath(normalizedPath),
                 (develop is null ? Strings.EditRawDevelopRemoved : Strings.Format(nameof(Strings.EditRawDevelopSetFormat), develop.Label)) + DescribeKeptSidecar(kept),
                 develop);
         }
@@ -293,13 +296,13 @@ public sealed class NonDestructiveEditService
             var operation = operations?.FirstOrDefault(item =>
                 string.Equals(item.Id, operationId, StringComparison.OrdinalIgnoreCase));
             if (operation is null)
-                return new EditStackMutationResult(false, PrimarySidecarPath(normalizedPath), Strings.EditOperationNotFound);
+                return new EditStackMutationResult(false, ReadSidecarPath(normalizedPath), Strings.EditOperationNotFound);
 
             operation.Enabled = enabled;
             var kept = Persist(normalizedPath, document);
             return new EditStackMutationResult(
                 true,
-                PrimarySidecarPath(normalizedPath),
+                ReadSidecarPath(normalizedPath),
                 (enabled ? Strings.EditOperationEnabledMessage : Strings.EditOperationDisabledMessage) + DescribeKeptSidecar(kept),
                 FromDocument(operation));
         }
@@ -332,7 +335,7 @@ public sealed class NonDestructiveEditService
             var kept = Persist(normalizedPath, document);
             return new EditStackMutationResult(
                 true,
-                PrimarySidecarPath(normalizedPath),
+                ReadSidecarPath(normalizedPath),
                 Strings.Format(nameof(Strings.EditVirtualCopyCreatedFormat), copyName) + DescribeKeptSidecar(kept),
                 VirtualCopy: FromDocument(copy));
         }
@@ -351,13 +354,13 @@ public sealed class NonDestructiveEditService
             var document = LoadDocumentForEdit(normalizedPath);
             var removedCount = document.Operations.Count;
             if (removedCount == 0)
-                return new EditStackMutationResult(true, PrimarySidecarPath(normalizedPath), Strings.EditNoOperationsToClear);
+                return new EditStackMutationResult(true, ReadSidecarPath(normalizedPath), Strings.EditNoOperationsToClear);
 
             document.Operations.Clear();
             var kept = Persist(normalizedPath, document);
             return new EditStackMutationResult(
                 true,
-                PrimarySidecarPath(normalizedPath),
+                ReadSidecarPath(normalizedPath),
                 Strings.FormatPlural("EditClearedBakedOperationsFormat", removedCount) + DescribeKeptSidecar(kept));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or System.Xml.XmlException)
@@ -415,11 +418,15 @@ public sealed class NonDestructiveEditService
     /// <summary>Returns where the edit moved the picture's points, for saved face and object regions.</summary>
     internal static RegionMap ApplyOperations(MagickImage image, IEnumerable<EditOperation> operations)
     {
+        // V140-342: a sidecar that came with a photo replays on open and for its thumbnail, so no
+        // stack of steps may make the viewer allocate without bound.
+        var enabled = operations.Where(operation => operation.Enabled).ToList();
+        if (enabled.Count > MaxEnabledSteps)
+            throw new EditStackLimitException(Strings.Format(nameof(Strings.EditStackTooManyStepsFormat), enabled.Count, MaxEnabledSteps));
+
         var regions = RegionMap.Start((int)image.Width, (int)image.Height, StoredOrientation(image));
-        foreach (var operation in operations)
+        foreach (var operation in enabled)
         {
-            if (!operation.Enabled)
-                continue;
 
             switch (NormalizeKind(operation.Kind))
             {
@@ -633,8 +640,28 @@ public sealed class NonDestructiveEditService
         var degrees = ParseDouble(parameters, "degrees", 0);
         if (Math.Abs(degrees) < double.Epsilon)
             return 0;
+        // A turn that isn't a quarter grows the canvas to the turned picture's bounding box.
+        var radians = degrees * Math.PI / 180;
+        var (cos, sin) = (Math.Abs(Math.Cos(radians)), Math.Abs(Math.Sin(radians)));
+        CheckStepTarget(image, image.Width * cos + image.Height * sin, image.Width * sin + image.Height * cos);
         image.Rotate(degrees);
         return degrees;
+    }
+
+    /// <summary>
+    /// Refuses a step that would make the picture larger than <see cref="MaxResizePixels"/>, unless
+    /// it's no larger than the picture already is.
+    /// </summary>
+    internal static void CheckStepTarget(MagickImage image, double width, double height)
+    {
+        var pixels = width * height;
+        if (pixels > MaxResizePixels && pixels > (double)image.Width * image.Height)
+        {
+            throw new EditStackLimitException(Strings.Format(
+                nameof(Strings.EditStackStepTooLargeFormat),
+                Math.Round(width).ToString("N0", CultureInfo.CurrentCulture),
+                Math.Round(height).ToString("N0", CultureInfo.CurrentCulture)));
+        }
     }
 
     private static string WriteExportProvenance(string outputPath, ExportProvenanceDocument provenance)
@@ -757,14 +784,13 @@ public sealed class NonDestructiveEditService
             Orientation orientation;
             try
             {
-                using var header = MagickSafeReader.Ping(imagePath);
-                orientation = header.Orientation;
+                orientation = ViewDecoder.Ping(imagePath, null, Path.GetExtension(imagePath)).Orientation;
             }
-            catch (MagickException)
+            catch (Exception ex) when (ex is MagickException or DecodeHostException { ChildStopped: false })
             {
                 orientation = Orientation.Undefined;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DecodeHostException)
             {
                 // Stays at version 1, which Persist refuses to add to.
                 Log.LogDebug(ex, "Could not read the orientation of {Path}", imagePath);
@@ -833,7 +859,7 @@ public sealed class NonDestructiveEditService
         NormalizeDocument(editDocument, imagePath);
         editDocument.UpdatedUtc = DateTimeOffset.UtcNow;
 
-        var sidecarPath = PrimarySidecarPath(imagePath);
+        var sidecarPath = ReadSidecarPath(imagePath);
         var xmpDocument = CreateEmptySidecar();
         string? keptPath = null;
         if (File.Exists(sidecarPath))
@@ -1154,12 +1180,15 @@ public sealed class NonDestructiveEditService
     }
 
     /// <summary>
-    /// The sidecar the edits are read from. A "photo.xmp" counts only when it is this picture's,
-    /// so a JPEG shot along with photo.cr3 never shows the RAW's edits.
+    /// The sidecar the edits are read from and saved into. A "photo.xmp" counts only when it is
+    /// this picture's, so a JPEG shot along with photo.cr3 never shows the RAW's edits. Saving into
+    /// a photo's own "photo.xmp" keeps its rating and keywords in view (V140-339): a new
+    /// "photo.jpg.xmp" would be read first from then on.
     /// </summary>
     private static string ReadSidecarPath(string imagePath)
         => SidecarCompanionFiles.SidecarPathFor(imagePath);
 
+    // An export's provenance goes beside the file just written, under its full name.
     private static string PrimarySidecarPath(string imagePath)
         => imagePath + ".xmp";
 
@@ -1173,10 +1202,15 @@ public sealed class NonDestructiveEditService
             : fallback;
 
     private static double ParseDouble(IReadOnlyDictionary<string, string> parameters, string key, double fallback)
-        => parameters.TryGetValue(key, out var raw) &&
-           double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
+    {
+        if (!parameters.TryGetValue(key, out var raw) ||
+            !double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+            return fallback;
+        // NumberStyles.Float takes "NaN" and "Infinity", which no turn can use.
+        return double.IsFinite(parsed)
             ? parsed
-            : fallback;
+            : throw new EditStackLimitException(Strings.Format(nameof(Strings.EditStackNumberNotUsableFormat), key));
+    }
 
     private static bool ParseBool(IReadOnlyDictionary<string, string> parameters, string key, bool fallback)
         => parameters.TryGetValue(key, out var raw) && bool.TryParse(raw, out var parsed)

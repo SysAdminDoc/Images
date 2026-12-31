@@ -452,10 +452,10 @@ public static class WatchFolderHost
 
     /// <summary>
     /// V140-252: the batch a watch runs, which reads each picture in the decode host as a background
-    /// read. A build without the host reads here; held files never get this far either way.
+    /// read. Held files never get this far.
     /// </summary>
     internal static BatchProcessorService CreateBatch(DecodeHostPool? pool)
-        => new(readSource: pool is null ? null : path => pool.ReadSource(path, background: true));
+        => new(readSource: path => BatchProcessorService.ReadWithHost(pool, path, background: true));
 
     /// <summary>Stops the watch and lets it go, so another open Images window takes it over.</summary>
     public static void Stop()

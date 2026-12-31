@@ -134,10 +134,12 @@ public sealed class RegionMapTests
         Assert.Equal([0.7, 0.2, 0.1, 0.1], rectangle);
     }
 
+    // V140-340: face names can live in the photo's own family.xmp as well as family.jpg.xmp.
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Overwrite_MovesRegionsInTheFileAndItsSidecar_AndRestoringPutsThemBack(bool lossless)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void Overwrite_MovesRegionsInTheFileAndItsSidecar_AndRestoringPutsThemBack(bool lossless, bool stemSidecar)
     {
         var jpegTran = lossless ? JpegTranRuntime.Inspect() : JpegTranRuntimeStatus.Missing("not here");
         if (lossless && !jpegTran.Available)
@@ -153,7 +155,8 @@ public sealed class RegionMapTests
             image.Write(photo);
         }
 
-        File.WriteAllText(photo + ".xmp", Packet);
+        var sidecar = stemSidecar ? Path.Combine(temp.Path, "family.xmp") : photo + ".xmp";
+        File.WriteAllText(sidecar, Packet);
         var backup = WritebackGuardService.EnsureBackup(photo, WritebackBackupMode.SameFolder);
         var rotate = new EditOperation("r", "rotate", DateTimeOffset.UtcNow, Enabled: true,
             new Dictionary<string, string> { ["degrees"] = "90" });
@@ -166,12 +169,14 @@ public sealed class RegionMapTests
             Assert.Equal((0.75, 0.25), Center(Encoding.UTF8.GetString(edited.GetProfile("xmp")!.ToByteArray())));
         }
 
-        Assert.Equal((0.75, 0.25), Center(File.ReadAllText(photo + ".xmp")));
+        Assert.Equal((0.75, 0.25), Center(File.ReadAllText(sidecar)));
 
         var recovery = new RecoveryCenterService(() => Path.Combine(temp.Path, "recovery"));
         var record = recovery.RecordWriteback(photo, "Rotate", "Turned it", backup);
         Assert.Equal(RecoveryRestoreStatus.Restored, recovery.Restore(record.Id).Status);
-        Assert.Equal((0.25, 0.25), Center(File.ReadAllText(photo + ".xmp")));
+        Assert.Equal((0.25, 0.25), Center(File.ReadAllText(sidecar)));
+        // A stem sidecar stays the photo's only one.
+        Assert.Equal(!stemSidecar, File.Exists(photo + ".xmp"));
     }
 
     private static (double X, double Y) Center(string packet)

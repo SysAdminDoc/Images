@@ -50,6 +50,34 @@ public sealed class AppStorageTests
         Assert.Contains("can't be written", AboutWindow.DescribeDataFolder(refused.State, @"C:\Users\x\AppData\Local\Images"));
     }
 
+    // V140-335: Scoop's persist makes an empty Data folder before the first start, which mustn't
+    // hide data kept in the usual place. V140-373: a copy unpacked inside an older flat one says
+    // where that copy's data is.
+    [Fact]
+    public void PortableMarker_TreatsAnEmptyDataFolderAsNone_AndNamesAnOlderCopysData()
+    {
+        using var temp = TestDirectory.Create();
+        var localAppData = Directory.CreateDirectory(Path.Combine(temp.Path, "local")).FullName;
+        var scoop = Directory.CreateDirectory(Path.Combine(temp.Path, "scoop", "0.2.34")).FullName;
+        File.WriteAllText(Path.Combine(scoop, AppStorage.PortableMarkerName), "");
+        Directory.CreateDirectory(Path.Combine(scoop, "Data"));
+        Directory.CreateDirectory(Path.Combine(localAppData, "Images"));
+        Assert.Equal(PortableDataState.KeptExistingData, AppStorage.ResolvePortable(scoop, localAppData).State);
+
+        var older = Directory.CreateDirectory(Path.Combine(temp.Path, "Downloads")).FullName;
+        File.WriteAllText(Path.Combine(older, AppStorage.PortableMarkerName), "");
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(older, "Data")).FullName, "settings.db"), "");
+        var nested = Directory.CreateDirectory(Path.Combine(older, "Images-v0.2.34-win-x64")).FullName;
+        File.WriteAllText(Path.Combine(nested, AppStorage.PortableMarkerName), "");
+
+        var status = AppStorage.ResolvePortable(nested, Path.Combine(temp.Path, "empty-local"));
+
+        Assert.Equal(PortableDataState.ActiveBesideOlderCopy, status.State);
+        Assert.Equal(Path.Combine(nested, "Data"), status.Root);
+        Assert.Equal(Path.Combine(older, "Data"), status.OlderCopyData);
+        Assert.Contains(Path.Combine(older, "Data"), AboutWindow.DescribeDataFolder(status.State, status.Root!, status.OlderCopyData));
+    }
+
     [Fact]
     public void TryGetAppDirectoryForRoots_WhenAllRootsFail_ReturnsNull()
     {

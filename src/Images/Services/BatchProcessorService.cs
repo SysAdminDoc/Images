@@ -98,13 +98,12 @@ public sealed class BatchProcessorService
 
     /// <param name="scripts">Runs the C# script steps; made on first use when null.</param>
     /// <param name="readSource">
-    /// Reads each source picture for <see cref="Run"/> and <see cref="RunAsync"/>; null reads it here
-    /// with <see cref="ReadSource"/>. Watch folders read in the decode host instead (V140-252).
+    /// Reads each source for previews and runs. A watch supplies its background reader.
     /// </param>
     public BatchProcessorService(ScriptActionService? scripts = null, Func<string, MagickImage>? readSource = null)
     {
         _scripts = scripts;
-        _readSource = readSource ?? ReadSource;
+        _readSource = readSource ?? (path => ReadWithHost(DecodeHostPool.SourceDefault, path, background: false));
     }
 
     /// <summary>Runs the C# script steps. Made on first use, since most presets have none.</summary>
@@ -171,7 +170,7 @@ public sealed class BatchProcessorService
             {
                 throw;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or MagickException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or MagickException or DecodeHostException)
             {
                 failed++;
                 Log.LogDebug(ex, "Could not preview batch item {Path}", path);
@@ -197,7 +196,7 @@ public sealed class BatchProcessorService
         for (var index = 0; index < paths.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            results.Add(RunOne(paths[index], index + 1, preset, outputFolder, dryRun, cancellationToken, scripts: scripts, readSource: _readSource));
+            results.Add(RunOne(paths[index], index + 1, preset, outputFolder, dryRun, cancellationToken, scripts: scripts));
         }
 
         return new BatchRunResult(results);
@@ -240,7 +239,7 @@ public sealed class BatchProcessorService
                 await semaphore.WaitAsync(cancellationToken);
                 try
                 {
-                    var result = RunOne(path, index + 1, preset, outputFolder, dryRun, cancellationToken, reservedNames, scripts, _readSource);
+                    var result = RunOne(path, index + 1, preset, outputFolder, dryRun, cancellationToken, reservedNames, scripts);
                     results[index] = result;
                     var done = Interlocked.Increment(ref completed);
                     progress?.Report(new BatchProgressUpdate(
@@ -277,26 +276,25 @@ public sealed class BatchProcessorService
             ? Scripts.OpenBatch()
             : null;
 
-    private static BatchPreviewItem BuildPreviewItem(
+    private BatchPreviewItem BuildPreviewItem(
         string sourcePath,
         int sourceIndex,
         BatchProcessorPreset preset,
         string? outputFolder,
         CancellationToken cancellationToken,
-        ConcurrentDictionary<string, byte>? reservedNames = null,
-        string? precomputedOutputPath = null)
+        ConcurrentDictionary<string, byte>? reservedNames = null)
     {
         var info = new FileInfo(sourcePath);
         if (!info.Exists)
             throw new IOException(Strings.BatchSourceMissing);
 
-        using var image = MagickSafeReader.Read(info.FullName);
-        CodecMetadata.Restore(info.FullName, [image]);
+        using var image = _readSource(info.FullName);
+        var original = ExportCapabilityWarningService.InspectSourceFile(info.FullName, image);
         ToneMapForOutput(image, info.FullName, preset);
         var originalWidth = image.Width;
         var originalHeight = image.Height;
         var messages = new List<string>();
-        var outputName = BuildOutputFileName(info.FullName, sourceIndex, preset);
+        var outputName = BuildOutputFileName(info.FullName, sourceIndex, preset, image);
         // No scripts are handed over, so the picture is never swapped for another here.
         var previewed = image;
         ApplyPipelineOperations(ref previewed, info.FullName, preset, messages, cancellationToken, scripts: null);
@@ -328,14 +326,11 @@ public sealed class BatchProcessorService
             CodecMetadata.Write([encodedImage], encoded, encodedImage.Write);
         }
 
-        // Reuse the run/caller's already-reserved destination when given one; otherwise resolve
-        // against the shared reservation set so a preview never reports a name a sibling will take.
-        // Without this, two sources whose sanitized stems collide both preview the same OutputPath.
-        var outputPath = precomputedOutputPath ?? ResolveUniqueDestination(
+        var outputPath = ResolveUniqueDestination(
             ResolveOutputFolder(info.FullName, outputFolder),
             Path.ChangeExtension(outputName, extension),
             reservedNames);
-        var warnings = ExportCapabilityWarningService.BuildWarnings(image, info.FullName, extension, format);
+        var warnings = ExportCapabilityWarningService.BuildWarnings(image, info.FullName, extension, format, original: original);
         var status = BuildStatusText(preset, messages);
 
         return new BatchPreviewItem(
@@ -351,6 +346,11 @@ public sealed class BatchProcessorService
             warnings.Count == 0 ? Strings.BatchNoFormatWarnings : string.Join(" ", warnings),
             status);
     }
+
+    internal static MagickImage ReadWithHost(DecodeHostPool? pool, string path, bool background)
+        => DecodeHostPool.RequireHost(pool) is { } host
+            ? host.ReadSource(path, background)
+            : ReadSource(path);
 
     /// <summary>
     /// Reads a source picture for a run: its first frame, upright, with the metadata ImageMagick
@@ -371,7 +371,7 @@ public sealed class BatchProcessorService
         }
     }
 
-    private static MacroRunItemResult RunOne(
+    private MacroRunItemResult RunOne(
         string sourcePath,
         int sourceIndex,
         BatchProcessorPreset preset,
@@ -379,8 +379,7 @@ public sealed class BatchProcessorService
         bool dryRun,
         CancellationToken cancellationToken,
         ConcurrentDictionary<string, byte>? reservedNames = null,
-        ScriptBatch? scripts = null,
-        Func<string, MagickImage>? readSource = null)
+        ScriptBatch? scripts = null)
     {
         var messages = new List<string>();
         var currentPath = sourcePath;
@@ -390,28 +389,26 @@ public sealed class BatchProcessorService
             if (!File.Exists(sourcePath))
                 return new MacroRunItemResult(sourcePath, sourcePath, messages, Strings.BatchSourceMissing);
 
-            var outputName = BuildOutputFileName(sourcePath, sourceIndex, preset);
-            var request = ExportRequestFromPreset(preset);
-            var outputPath = ResolveUniqueDestination(
-                ResolveOutputFolder(sourcePath, outputFolder),
-                Path.ChangeExtension(outputName, request.Extension),
-                reservedNames);
-            currentPath = outputPath;
-
             if (dryRun)
             {
-                // Reuse the destination already reserved above so the preview reports the exact path
-                // the real run would write — recomputing here would double-reserve and drift by one.
-                var preview = BuildPreviewItem(sourcePath, sourceIndex, preset, outputFolder, cancellationToken, precomputedOutputPath: outputPath);
+                var preview = BuildPreviewItem(sourcePath, sourceIndex, preset, outputFolder, cancellationToken, reservedNames);
                 messages.Add(Strings.FormatPlural("BatchWouldRunOperationsFormat", preset.Operations?.Count ?? 0, preset.Operations?.Count ?? 0, Path.GetFileName(sourcePath)));
                 messages.Add(Strings.Format(nameof(Strings.BatchWouldWriteFormat), preview.OutputDimensions, preview.Format, preview.OutputPath));
-                return new MacroRunItemResult(sourcePath, outputPath, messages, null);
+                return new MacroRunItemResult(sourcePath, preview.OutputPath, messages, null);
             }
 
-            // Not a using: a script step may hand back a new picture in its place.
-            var image = (readSource ?? ReadSource)(sourcePath);
+            // A script step may hand back a new picture in its place.
+            var image = _readSource(sourcePath);
             try
             {
+                var outputName = BuildOutputFileName(sourcePath, sourceIndex, preset, image);
+                var request = ExportRequestFromPreset(preset);
+                var outputPath = ResolveUniqueDestination(
+                    ResolveOutputFolder(sourcePath, outputFolder),
+                    Path.ChangeExtension(outputName, request.Extension),
+                    reservedNames);
+                currentPath = outputPath;
+
                 ToneMapForOutput(image, sourcePath, preset);
                 var scriptName = ApplyPipelineOperations(ref image, sourcePath, preset, messages, cancellationToken, scripts);
                 if (scriptName is not null)
@@ -734,20 +731,18 @@ public sealed class BatchProcessorService
             MaxBytes: long.TryParse(GetParameter(export.Parameters, "max-bytes", "0"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var maxBytes) ? maxBytes : 0));
     }
 
-    private static string BuildOutputFileName(string sourcePath, int sourceIndex, BatchProcessorPreset preset)
+    private static string BuildOutputFileName(string sourcePath, int sourceIndex, BatchProcessorPreset preset, MagickImage image)
     {
         var stem = Path.GetFileNameWithoutExtension(sourcePath);
         foreach (var operation in preset.Operations ?? [])
         {
             if (NormalizeKind(operation.Kind) == BatchOperationKinds.RenamePattern)
-                stem = ApplyPattern(GetParameter(operation.Parameters, "pattern", "{name}"), sourcePath, sourceIndex, stem);
+                stem = RenamePattern.Apply(GetParameter(operation.Parameters, "pattern", "{name}"),
+                    RenamePattern.ReadFacts(sourcePath, image) with { Name = stem }, sourceIndex, new RenameCounter(Start: 0, Padding: 3));
         }
 
         return SanitizeFileNameStem(stem) + ExportRequestFromPreset(preset).Extension;
     }
-
-    private static string ApplyPattern(string pattern, string path, int index, string currentStem)
-        => RenamePattern.Apply(pattern, RenamePattern.ReadFacts(path) with { Name = currentStem }, index, new RenameCounter(Start: 0, Padding: 3));
 
     private static string SanitizeFileNameStem(string stem)
     {

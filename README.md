@@ -86,7 +86,7 @@ PDF, EPS, PS, and AI previews use the Ghostscript runtime included in official b
 
 A third box, unticked by default, downloads Windows OCR language data from Windows Update. Leave it off and setup makes no network request. For a silent install that includes it, run the setup with `/VERYSILENT /MERGETASKS="windowsocr"`. If Windows Update can't be reached, setup still finishes and Images works without OCR.
 
-Another unticked box, **Show Images thumbnails in Explorer**, gives Explorer thumbnails for PSD files, plus RAW, JPEG XL, AVIF and HEIC photos when Windows has no codec for them on that PC. Formats that Windows or another app already previews are left alone. Nothing is decoded inside Explorer, because each thumbnail comes from the same low-integrity decoder Images uses, and a file it can't read just keeps its generic icon. Untick the box on a later install, or uninstall, and every key it added goes away.
+Another unticked box, **Show Images thumbnails in Explorer**, gives Explorer thumbnails for PSD files, plus RAW, JPEG XL, AVIF and HEIC photos when Windows has no codec for them on that PC. Formats that Windows or another app already previews are left alone. Nothing is decoded inside Explorer. Each thumbnail comes from the same sandboxed decoder Images uses, which has no network access and can read only the file it's given, and a file it can't read just keeps its generic icon. Untick the box on a later install, or uninstall, and every key it added goes away.
 
 The last unticked box adds **Convert or resize with Images** to the right-click menu of photo files. Select up to 100 photos in Explorer, pick it, and they all land in one batch window, where copies keep their metadata unless you add a strip step.
 
@@ -94,9 +94,13 @@ Uninstalling keeps your data in `%LOCALAPPDATA%\Images`, since it can hold quara
 
 ### Portable
 
-[Download `Images-v0.2.33-win-x64.zip`](https://github.com/SysAdminDoc/Images/releases/latest/download/Images-v0.2.33-win-x64.zip), extract it anywhere, and run `Images.exe`. The portable build does not register file associations or write an installer record. To get the Explorer thumbnails anyway, run `regsvr32 Images.ThumbnailProvider.dll` in that folder (it registers for your account only, no administrator needed), and `regsvr32 /u Images.ThumbnailProvider.dll` to take them back.
+[Download `Images-v0.2.33-win-x64.zip`](https://github.com/SysAdminDoc/Images/releases/latest/download/Images-v0.2.33-win-x64.zip), extract it anywhere, and run `Images.exe`. The portable build does not register file associations or write an installer record. To get the Explorer thumbnails anyway, run `regsvr32 Images.ThumbnailProvider.dll` in that folder (it registers for your account only, no administrator needed), and `regsvr32 /u Images.ThumbnailProvider.dll` to take them back. Thumbnails start once you've opened a picture in that copy of Images, which lets its sandboxed decoder read the program's own files.
 
-The ZIP keeps its settings, library and caches in a `Data` folder beside `Images.exe`, so the whole folder can go on a USB drive. The `portable.txt` file next to the exe is what does that. Delete it and the data goes to `%LOCALAPPDATA%\Images`, the same place the installer uses. A copy that already kept its data there (an older ZIP, or the installed app) carries on there, and About shows which folder is in use. To start fresh beside the exe instead, make an empty `Data` folder next to it. Temporary files still go to Windows' temp folders.
+The ZIP keeps its settings, library and caches in a `Data` folder beside `Images.exe`, so the whole folder can go on a USB drive. The `portable.txt` file next to the exe is what does that. Delete it and the data goes to `%LOCALAPPDATA%\Images`, the same place the installer uses. A copy that already kept its data there (an older ZIP, or the installed app) carries on there, and About shows which folder is in use. To start fresh beside the exe instead, make a `Data` folder next to it and put any file in it. An empty `Data` folder doesn't count, since Scoop makes one before the first start. Temporary files still go to Windows' temp folders.
+
+The ZIP unpacks into one `Images-vX.Y.Z-win-x64` folder. To move to a newer ZIP, close Images and move the old folder's `Data` folder next to the new `Images.exe`. If you unpack a new copy inside an old one, About names the old copy's `Data` folder so you can move it across.
+
+Images runs its decoders and tools in Windows sandboxes (AppContainers), and Windows keeps a small profile for each one. Uninstalling removes them, and so does `scoop uninstall images`. Before deleting a portable copy for good, run `Images.exe --remove-sandboxes` once to remove them too.
 
 Official packages are self-contained. They include the .NET Desktop runtime, Magick.NET, Ghostscript, SharpCompress, the Roslyn C# scripting compiler for script actions, the approved `jpegtran` sidecar, and a table of town names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 
@@ -105,6 +109,7 @@ Images is not code signed, by design. Windows SmartScreen may ask you to confirm
 ### Requirements
 
 - Windows 11. On Windows 10, .NET 10 supports only the Enterprise and IoT editions, so Home and Pro (64-bit, version 1809 and newer) are best effort
+- Windows 10 version 1903 or newer for the optional local analysis models (semantic search, faces, objects and the rest). Windows ML doesn't support anything older, so on 1809 those features say so and stay off
 - About 550 MB of free space for the installed build and bundled codecs
 - No separate .NET or Ghostscript installation
 

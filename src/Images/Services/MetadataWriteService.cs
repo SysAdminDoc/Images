@@ -424,7 +424,7 @@ public sealed class MetadataWriteService
             // V140-266: with "Keep the original modified date" on, a culling session doesn't
             // reorder a folder sorted by date.
             var keptDate = ModifiedDatePolicy.Capture(path);
-            File.Replace(temporaryPath, path, null);
+            AtomicFileReplace.Replace(temporaryPath, path);
             ModifiedDatePolicy.Stamp(path, keptDate);
             return true;
         }
@@ -566,32 +566,18 @@ public sealed class MetadataWriteService
     {
         try
         {
-            if (!File.Exists(path) || SupportedImageFormats.RequiresGhostscript(path) || BackgroundDecodePolicy.GetHeldType(path) is not null)
+            if (!File.Exists(path) || SupportedImageFormats.RequiresGhostscript(path))
                 return [];
 
-            byte[]? exif = null;
-            byte[]? packet;
-            byte[]? block;
-            if (WritesEmbedded(path))
-            {
-                using var stream = MagickSafeReader.OpenSharedRead(path);
-                (exif, packet, block) = JpegMetadataSegments.ReadDescriptive(stream);
-            }
-            else
-            {
-                using var image = MagickSafeReader.Ping(path, new MagickReadSettings { FrameIndex = 0, FrameCount = 1 });
-                packet = image.GetProfile("xmp")?.ToByteArray();
-                block = image.GetProfile("iptc")?.ToByteArray();
-            }
+            if (!WritesEmbedded(path))
+                return ViewDecoder.ReadBatch([new BrowseFile(path, BrowseRead.Embedded)])[0].Embedded ?? [];
 
-            var values = block is null ? [] : IptcRecords.Read(block);
-            if (packet is not null)
-            {
-                using var stream = new MemoryStream(packet, 0, packet.AsSpan().TrimEnd((byte)0).Length);
-                foreach (var (field, value) in XmpFieldEditor.Read(BoundedXmlReader.Load(stream)))
-                    values[field] = value;
-            }
-
+            // JPEG uses the bounded segment reader and never opens an image decoder.
+            if (BackgroundDecodePolicy.GetHeldType(path) is not null)
+                return [];
+            using var stream = MagickSafeReader.OpenSharedRead(path);
+            var (exif, packet, block) = JpegMetadataSegments.ReadDescriptive(stream);
+            var values = ReadProfiles(packet, block);
             if (exif is not null)
                 ReadExif(exif, values);
             return values;
@@ -601,5 +587,20 @@ public sealed class MetadataWriteService
             Log.LogDebug(ex, "Could not read the metadata of {Path}", path);
             return [];
         }
+    }
+
+    internal static Dictionary<MetadataField, string> ExtractEmbedded(MagickImage image)
+        => ReadProfiles(image.GetProfile("xmp")?.ToByteArray(), image.GetProfile("iptc")?.ToByteArray());
+
+    private static Dictionary<MetadataField, string> ReadProfiles(byte[]? packet, byte[]? block)
+    {
+        var values = block is null ? [] : IptcRecords.Read(block);
+        if (packet is not null)
+        {
+            using var stream = new MemoryStream(packet, 0, packet.AsSpan().TrimEnd((byte)0).Length);
+            foreach (var (field, value) in XmpFieldEditor.Read(BoundedXmlReader.Load(stream)))
+                values[field] = value;
+        }
+        return values;
     }
 }

@@ -16,6 +16,7 @@ using Images.Benchmarks;
 //   webp-prepare <fixtureDir>
 //   webp    <fixtureDir> <webp.wasm> <Images.DecodeHost.exe> <runs>
 
+Images.Services.DecodeHostPool.AllowInProcessDecodeForTests = true;
 try
 {
     return args switch

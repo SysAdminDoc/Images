@@ -84,6 +84,10 @@ public sealed class LocalizationTests
             AssertPseudoOf("No retouch strokes", RetouchBrushService.CreateSummary([]));
             AssertPseudoOf("No correction marks", RedEyeCorrectionService.CreateSummary([]));
             AssertPseudoOf("No files.", new DuplicateCleanupFinding(DuplicateCleanupFindingKind.ExactDuplicate, [], 0, 0).Summary);
+            AssertPseudo(SupportedImageFormats.SuggestionForUnsupported(".mp4")!);
+            AssertPseudo(SupportedImageFormats.SuggestionForDecodeFailure("pdf")!);
+            AssertPseudoOf("Camera RAW", SupportedImageFormats.FamilyLabelForExtension(".cr2")!);
+            Assert.StartsWith("[!", SupportedImageFormats.OpenDialogFilter, StringComparison.Ordinal);
         }
         finally
         {

@@ -99,6 +99,36 @@ public sealed class NonDestructiveEditServiceTests
         Assert.Equal((40u, 30u), (image.Width, image.Height));
     }
 
+    // V140-342: each perspective step may grow each side four times, so two in a row pass 64 MP.
+    [Fact]
+    public void ApplyOperations_RefusesPerspectiveStepsThatTogetherPassTheLimit()
+    {
+        using var image = new MagickImage(MagickColors.Red, 600, 450);
+        var grow = new EditOperation("p", "perspective", DateTimeOffset.UtcNow, true,
+            new Dictionary<string, string> { ["outputWidth"] = "1000000", ["outputHeight"] = "1000000", ["topLeftX"] = "1" });
+
+        var refused = Assert.Throws<EditStackLimitException>(() => NonDestructiveEditService.ApplyOperations(image, [grow, grow]));
+
+        Assert.Contains("64-megapixel", refused.Message, StringComparison.Ordinal);
+        // The first step ran, to four times each side; the second was refused before the distort.
+        Assert.Equal((2400u, 1800u), (image.Width, image.Height));
+    }
+
+    [Fact]
+    public void ApplyOperations_RefusesANonFiniteAngle_AndMoreThan256Steps()
+    {
+        using var image = new MagickImage(MagickColors.Red, 40, 30);
+        var nan = new EditOperation("r", "rotate", DateTimeOffset.UtcNow, true, new Dictionary<string, string> { ["degrees"] = "NaN" });
+        var flip = new EditOperation("f", "flip-horizontal", DateTimeOffset.UtcNow, true, new Dictionary<string, string>());
+        var off = flip with { Enabled = false };
+
+        Assert.Throws<EditStackLimitException>(() => NonDestructiveEditService.ApplyOperations(image, [nan]));
+        Assert.Throws<EditStackLimitException>(() => NonDestructiveEditService.ApplyOperations(image, Enumerable.Repeat(flip, 257)));
+        // Turned-off steps don't count.
+        NonDestructiveEditService.ApplyOperations(image, [.. Enumerable.Repeat(flip, 256), .. Enumerable.Repeat(off, 50)]);
+        Assert.Equal((40u, 30u), (image.Width, image.Height));
+    }
+
     [Fact]
     public void ApplyOperations_AllowsAResizeWithinTheLimit()
     {
