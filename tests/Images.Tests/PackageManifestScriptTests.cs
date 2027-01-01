@@ -88,6 +88,8 @@ public sealed class PackageManifestScriptTests
             Assert.Equal("Data", json.RootElement.GetProperty("persist").GetString());
             Assert.Contains("$persist_dir", json.RootElement.GetProperty("pre_install")[0].GetString(), StringComparison.Ordinal);
             Assert.Contains("--remove-sandboxes", json.RootElement.GetProperty("pre_uninstall")[0].GetString(), StringComparison.Ordinal);
+            // Scoop runs the old manifest's pre_uninstall during an update too.
+            Assert.Contains("$subCommand -ne 'update'", json.RootElement.GetProperty("pre_uninstall")[0].GetString(), StringComparison.Ordinal);
             Assert.Equal("Images-v$version-win-x64", json.RootElement.GetProperty("autoupdate").GetProperty("extract_dir").GetString());
         }
 

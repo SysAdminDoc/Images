@@ -99,7 +99,7 @@ $scoopJson = @"
   ],
   "persist": "Data",
   "pre_uninstall": [
-    "Start-Process -FilePath (Join-Path `$dir 'Images.exe') -ArgumentList '--remove-sandboxes' -Wait -WindowStyle Hidden -ErrorAction SilentlyContinue"
+    "if (`$subCommand -ne 'update') { Start-Process -FilePath (Join-Path `$dir 'Images.exe') -ArgumentList '--remove-sandboxes' -Wait -WindowStyle Hidden -ErrorAction SilentlyContinue }"
   ],
   "bin": "Images.exe",
   "shortcuts": [
