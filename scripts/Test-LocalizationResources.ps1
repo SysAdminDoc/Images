@@ -426,10 +426,13 @@ foreach ($csFile in (Get-SourceFiles -Filter '*.cs')) {
 # --- Services that keep their user-facing text in resources ---
 # Messages, labels and exception text in these services come from Strings, so a string literal
 # that reads as English prose is a regression. Logging calls stay English for support and are
-# skipped. The other services still build English text and are not checked yet.
-# CliReport and the *Cli.cs command-line modes stay English on purpose: their output is read by
-# scripts and pasted into bug reports (--system-info also fills About's Copy and the support
-# bundle), the same reason logging stays English.
+# skipped. The services missing from the list keep English on purpose:
+# - CliReport, PerformanceBudgetService and the *Cli.cs command-line modes, whose output scripts
+#   read and users paste into bug reports (--system-info also fills About's Copy and the support
+#   bundle), the same reason logging stays English;
+# - CrashLog, Log and LaunchTiming, which write the support logs;
+# - ImageEventSource, whose ETW event names and messages must be constant attribute values.
+# SupportBundleService and the face, object and orientation detection services aren't moved yet.
 $resourceTextServices = @(
     'AestheticScoringService.cs'
     'AiGenerationMetadataReader.cs'
@@ -525,6 +528,7 @@ $resourceTextServices = @(
     'MetadataTemplateService.cs'
     'ModelManagerService.cs'
     'NativeRuntimeVersionService.cs'
+    'NaturalEarthShapes.cs'
     'NetworkEgressService.cs'
     'NonDestructiveEditService.cs'
     'ObjectKeywordDraftService.cs'

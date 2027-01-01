@@ -15455,4 +15455,22 @@ Details written to:
   <data name="LiveRegionNotificationsUnavailable" xml:space="preserve">
     <value>TextBlock.Text change notifications are unavailable.</value>
   </data>
+  <data name="ShapesNotShapeFile" xml:space="preserve">
+    <value>Not a shape file.</value>
+  </data>
+  <data name="ShapesShapeFileEndsInsideRecordHeader" xml:space="preserve">
+    <value>The shape file ends inside a record header.</value>
+  </data>
+  <data name="ShapesShapeFileRecordHasImpossibleLength" xml:space="preserve">
+    <value>A shape file record has an impossible length.</value>
+  </data>
+  <data name="ShapesShapeFileRecordIsTooShort" xml:space="preserve">
+    <value>A shape file record is too short.</value>
+  </data>
+  <data name="ShapesShapeFileRecordHoldsMorePoints" xml:space="preserve">
+    <value>A shape file record holds more points than it has room for.</value>
+  </data>
+  <data name="ShapesShapeFilePartStartsOutsideIts" xml:space="preserve">
+    <value>A shape file part starts outside its record.</value>
+  </data>
 </root>

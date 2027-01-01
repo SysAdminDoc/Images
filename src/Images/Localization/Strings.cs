@@ -3140,6 +3140,12 @@ public static class Strings
     public static string MainToneMapCurveStatusFormat => Get(nameof(MainToneMapCurveStatusFormat));
     public static string MainUnexpectedError => Get(nameof(MainUnexpectedError));
     public static string MainMovedImage => Get(nameof(MainMovedImage));
+    public static string ShapesNotShapeFile => Get(nameof(ShapesNotShapeFile));
+    public static string ShapesShapeFileEndsInsideRecordHeader => Get(nameof(ShapesShapeFileEndsInsideRecordHeader));
+    public static string ShapesShapeFileRecordHasImpossibleLength => Get(nameof(ShapesShapeFileRecordHasImpossibleLength));
+    public static string ShapesShapeFileRecordIsTooShort => Get(nameof(ShapesShapeFileRecordIsTooShort));
+    public static string ShapesShapeFileRecordHoldsMorePoints => Get(nameof(ShapesShapeFileRecordHoldsMorePoints));
+    public static string ShapesShapeFilePartStartsOutsideIts => Get(nameof(ShapesShapeFilePartStartsOutsideIts));
     public static string CodecAppVersionFormat => Get(nameof(CodecAppVersionFormat));
     public static string CodecPlacesName => Get(nameof(CodecPlacesName));
     public static string CodecPlacesSourceFormat => Get(nameof(CodecPlacesSourceFormat));

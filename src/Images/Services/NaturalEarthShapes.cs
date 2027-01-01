@@ -1,3 +1,4 @@
+using Images.Localization;
 using System.Buffers.Binary;
 using System.IO;
 using System.Windows;
@@ -188,7 +189,7 @@ internal static class ShapefileReader
         if (BinaryPrimitives.ReadInt32BigEndian(header) != FileCode ||
             BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(28)) != Version)
         {
-            throw new InvalidDataException("Not a shape file.");
+            throw new InvalidDataException(Strings.ShapesNotShapeFile);
         }
 
         var records = new List<List<(double X, double Y)[]>>();
@@ -199,12 +200,12 @@ internal static class ShapefileReader
             if (read == 0)
                 break;
             if (read < recordHeader.Length)
-                throw new InvalidDataException("The shape file ends inside a record header.");
+                throw new InvalidDataException(Strings.ShapesShapeFileEndsInsideRecordHeader);
 
             // The length counts 16-bit words.
             var length = (long)BinaryPrimitives.ReadInt32BigEndian(recordHeader.AsSpan(4)) * 2;
             if (length < 4 || length > int.MaxValue)
-                throw new InvalidDataException("A shape file record has an impossible length.");
+                throw new InvalidDataException(Strings.ShapesShapeFileRecordHasImpossibleLength);
 
             var content = new byte[length];
             stream.ReadExactly(content);
@@ -223,14 +224,14 @@ internal static class ShapefileReader
 
         // Type, a 32-byte box, the part count and the point count come first.
         if (content.Length < 44)
-            throw new InvalidDataException("A shape file record is too short.");
+            throw new InvalidDataException(Strings.ShapesShapeFileRecordIsTooShort);
 
         var partCount = BinaryPrimitives.ReadInt32LittleEndian(content.AsSpan(36));
         var pointCount = BinaryPrimitives.ReadInt32LittleEndian(content.AsSpan(40));
         if (partCount < 0 || pointCount < 0 || pointCount > MaxPointsPerRecord ||
             44L + partCount * 4L + pointCount * 16L > content.Length)
         {
-            throw new InvalidDataException("A shape file record holds more points than it has room for.");
+            throw new InvalidDataException(Strings.ShapesShapeFileRecordHoldsMorePoints);
         }
 
         var starts = new int[partCount + 1];
@@ -243,7 +244,7 @@ internal static class ShapefileReader
         for (var i = 0; i < partCount; i++)
         {
             if (starts[i] < 0 || starts[i] > starts[i + 1] || starts[i + 1] > pointCount)
-                throw new InvalidDataException("A shape file part starts outside its record.");
+                throw new InvalidDataException(Strings.ShapesShapeFilePartStartsOutsideIts);
 
             var part = new (double X, double Y)[starts[i + 1] - starts[i]];
             for (var p = 0; p < part.Length; p++)
