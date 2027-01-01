@@ -159,7 +159,7 @@ internal sealed class OfflineSandbox
     public static void AllowProgramFolder(string programPath, string keepOut, FileSystemRights rights)
     {
         var info = new DirectoryInfo(Path.GetDirectoryName(Path.GetFullPath(programPath))!);
-        var layout = ProgramLayout.Read(info.FullName, Path.GetFileNameWithoutExtension(programPath));
+        ProgramLayout layout;
         lock (AclLock)
         {
             if (ReadAccess(info) is not { } security)
@@ -177,6 +177,10 @@ internal sealed class OfflineSandbox
             // can't even be read) isn't Images' to open.
             if (named.Count == 0 && filesBelow.Count == 0 && !folderOnly && OpenToAllPackages(security, rights))
                 return;
+
+            // Read before anything changes, and only for a folder Images opens itself: System32's
+            // programs have no .deps.json, and it needs nothing from Images.
+            layout = ProgramLayout.Read(info.FullName, Path.GetFileNameWithoutExtension(programPath));
 
             if (named.Count > 0 || filesBelow.Count > 0 || !folderOnly)
             {

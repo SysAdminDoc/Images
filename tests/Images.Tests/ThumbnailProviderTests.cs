@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -156,13 +157,28 @@ public sealed class ThumbnailProviderTests
     public void ProvidersDecoderRunsInTheOfflineContainer_WithNoCapabilities()
     {
         var psd = Path.Combine(AppContext.BaseDirectory, "Fixtures", "codec-corpus", "20110626_213900.psd");
+        var hostFolder = Path.GetDirectoryName(DllPath)!;
+        // Other tests' pools start decoders from the same folder, a slide host outside the container
+        // among them. End this process's, so the one left after the thumbnail is the provider's own:
+        // it starts its child again when the old one is gone.
+        foreach (var id in OwnDecodeHosts(hostFolder))
+        {
+            try
+            {
+                using var stray = Process.GetProcessById(id);
+                stray.Kill();
+                stray.WaitForExit(5000);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception)
+            {
+            }
+        }
+
         Assert.Equal(0, GetThumbnail(psd, 64).Result);
 
-        var hostFolder = Path.GetDirectoryName(DllPath)!;
-        var hosts = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(DecodeHostPool.HostFileName))
-            .Select(process => (process.Id, Token: ContainerToken(process.Id)))
-            .Where(host => host.Token is { } token &&
-                string.Equals(Path.GetDirectoryName(token.ImagePath), hostFolder, StringComparison.OrdinalIgnoreCase))
+        var hosts = OwnDecodeHosts(hostFolder)
+            .Select(id => (Id: id, Token: ContainerToken(id)))
+            .Where(host => host.Token is not null)
             .ToList();
         Assert.NotEmpty(hosts);
         Assert.All(hosts, host =>
@@ -251,6 +267,26 @@ public sealed class ThumbnailProviderTests
         }
 
         return found;
+    }
+
+    // The decoders from folder that sit in a job this process holds, which only this process started.
+    private static List<int> OwnDecodeHosts(string folder)
+    {
+        const int basicProcessIdList = 3;
+        var found = new List<int>();
+        var ids = new byte[8 + 8 * 64];
+        for (var value = 4; value < 1 << 20; value += 4)
+        {
+            if (!QueryInformationJobObject((IntPtr)value, basicProcessIdList, ids, (uint)ids.Length, out _))
+                continue;
+            var count = Math.Min(BitConverter.ToInt32(ids, 4), 64);
+            found.AddRange(Enumerable.Range(0, count)
+                .Select(index => (int)BitConverter.ToInt64(ids, 8 + index * 8))
+                .Where(id => IsDecodeHost(id) && ContainerToken(id) is { } token &&
+                    string.Equals(Path.GetDirectoryName(token.ImagePath), folder, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        return found.Distinct().ToList();
     }
 
     private static bool IsDecodeHost(int processId)

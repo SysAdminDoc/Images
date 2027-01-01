@@ -1167,7 +1167,8 @@ public sealed class MainViewModelStateTests
             Assert.True(viewModel.HasLoadError);
             Assert.Equal("This image couldn't be displayed", viewModel.LoadErrorTitle);
             Assert.Contains("could not be decoded", viewModel.LoadErrorMessage);
-            Assert.Contains("encrypted or damaged archives may need to be extracted first", viewModel.LoadErrorHelpText);
+            Assert.Contains("It may be encrypted or damaged", viewModel.LoadErrorHelpText);
+            Assert.Contains("Extract it and open the pictures instead", viewModel.LoadErrorHelpText);
             Assert.Equal("Could not decode this file", viewModel.ToastMessage);
         });
     }
