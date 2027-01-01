@@ -400,12 +400,12 @@ public partial class MacroActionWindow : Window
             if (result.BackupNote is { } note)
                 _resultRows.Add(note);
 
-            if (result.Canceled)
-                SetStatus(Strings.Format(nameof(Strings.MacroCancelledAfterFormat), result.Items.Count, sources.Count), MacroActionStatus.Warning);
-            else
-                SetStatus(
-                    Strings.Format(nameof(Strings.MacroCompleteFormat), result.SuccessCount, result.FailedCount),
-                    result.FailedCount == 0 ? MacroActionStatus.Ready : MacroActionStatus.Warning);
+            var summary = result.Canceled
+                ? Strings.Format(nameof(Strings.MacroCancelledAfterFormat), result.Items.Count, sources.Count)
+                : Strings.Format(nameof(Strings.MacroCompleteFormat), result.SuccessCount, result.FailedCount);
+            var removedVideo = result.Items.Any(item => item.MotionVideoRemoved);
+            SetStatus(removedVideo ? summary + " " + Strings.MainMotionVideoRemoved : summary,
+                result.Canceled || result.FailedCount > 0 || removedVideo ? MacroActionStatus.Warning : MacroActionStatus.Ready);
         }
         catch (OperationCanceledException)
         {

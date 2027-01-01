@@ -17,7 +17,15 @@ public sealed record MetadataWriteFailure(string Path, string Message);
 /// <param name="RemovedFromPhoto">How many location fields left the photo itself.</param>
 /// <param name="SidecarFailure">Why the sidecar couldn't be changed, or null.</param>
 /// <param name="Undoable">True when one Undo can put back what changed.</param>
-public sealed record LocationStripResult(int RemovedFromPhoto, bool SidecarCleared, Exception? SidecarFailure, bool Undoable);
+public sealed record LocationStripResult(int RemovedFromPhoto, bool SidecarCleared, Exception? SidecarFailure, bool Undoable)
+{
+    internal MetadataStripResult? Photo { get; init; }
+    public bool MotionVideoRemoved => Photo?.MotionVideoRemoved == true;
+
+    internal string Describe(string message) => SidecarFailure is not null && MotionVideoRemoved
+        ? message + Environment.NewLine + Strings.MainMotionVideoRemoved
+        : Photo?.Describe(message, toast: true) ?? message;
+}
 
 /// <summary>A write to several files, recorded as one group so one Undo puts all of them back.</summary>
 public sealed record MetadataBatchResult(
@@ -237,16 +245,17 @@ public sealed class MetadataWriteService
     public LocationStripResult StripLocation(string path, string title, string batchId)
     {
         string? backupPath = null;
-        var removed = MetadataEditService.StripGpsMetadata(path, () => backupPath = _backup(path));
+        var result = MetadataEditService.StripMetadata(path, MetadataStripCategory.Gps, () => backupPath = _backup(path));
+        var removed = result.RemovedCount;
         if (removed > 0)
         {
             var name = Path.GetFileName(path);
             _recoveryCenter.RecordWriteback(
                 path,
                 title,
-                removed == 1
+                result.Describe(removed == 1
                     ? Strings.Format(nameof(Strings.MainGpsWritebackDetailOneFormat), name)
-                    : Strings.Format(nameof(Strings.MainGpsWritebackDetailManyFormat), removed, name),
+                    : Strings.Format(nameof(Strings.MainGpsWritebackDetailManyFormat), removed, name)),
                 backupPath,
                 batchId);
             // V140-245: the catalog's pin goes too, and comes back with Undo.
@@ -265,7 +274,10 @@ public sealed class MetadataWriteService
             sidecarFailure = ex;
         }
 
-        return new LocationStripResult(removed, cleared, sidecarFailure, _recoveryCenter.ListRestorableBatch(batchId).Count > 0);
+        return new LocationStripResult(removed, cleared, sidecarFailure, _recoveryCenter.ListRestorableBatch(batchId).Count > 0)
+        {
+            Photo = result
+        };
     }
 
     private static void ThrowIfReadOnly(string target)

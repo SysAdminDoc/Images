@@ -50,7 +50,9 @@ internal static class EditedMetadata
 
         if (image.GetProfile("xmp")?.ToByteArray() is { } xmp)
         {
-            var refreshed = RefreshXmp(xmp, image.Width, image.Height, turnedUpright: true, regions, orientation);
+            // The encoder writes one picture, so no gain map or motion video follows it (V140-338).
+            var refreshed = JpegContainerXmp.Update(
+                RefreshXmp(xmp, image.Width, image.Height, turnedUpright: true, regions, orientation), gainMapLength: null, videoLength: 0);
             if (refreshed is null)
                 image.RemoveProfile("xmp");
             else if (!ReferenceEquals(refreshed, xmp))
@@ -59,7 +61,8 @@ internal static class EditedMetadata
 
         if (JpegMetadataSegments.GetExtendedXmp(image) is { } extended)
         {
-            var refreshed = RefreshXmp(extended, image.Width, image.Height, turnedUpright: true, regions, orientation);
+            var refreshed = JpegContainerXmp.Update(
+                RefreshXmp(extended, image.Width, image.Height, turnedUpright: true, regions, orientation), gainMapLength: null, videoLength: 0);
             if (!ReferenceEquals(refreshed, extended))
                 JpegMetadataSegments.SetExtendedXmp(image, refreshed);
         }

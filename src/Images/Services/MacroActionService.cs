@@ -41,6 +41,7 @@ public sealed record MacroRunItemResult(
     string? Error)
 {
     public bool Success => Error is null;
+    public bool MotionVideoRemoved { get; init; }
 }
 
 public sealed record MacroRunResult(
@@ -235,6 +236,7 @@ public sealed class MacroActionService
     {
         var messages = new List<string>();
         var currentPath = sourcePath;
+        var motionVideoRemoved = false;
 
         // A copy this macro exported is new, so it needs no backup of its own.
         var isOwnExport = false;
@@ -251,10 +253,10 @@ public sealed class MacroActionService
                 switch (NormalizeKind(action.Kind))
                 {
                     case "strip-gps":
-                        messages.Add(StripGps(currentPath, options.DryRun, isOwnExport));
+                        messages.Add(StripGps(currentPath, options.DryRun, isOwnExport, ref motionVideoRemoved));
                         break;
                     case "strip-metadata":
-                        messages.Add(StripMetadata(currentPath, action.Parameters, options.DryRun, isOwnExport));
+                        messages.Add(StripMetadata(currentPath, action.Parameters, options.DryRun, isOwnExport, ref motionVideoRemoved));
                         break;
                     case "export-copy":
                         currentPath = ExportCopy(currentPath, action.Parameters, options, messages);
@@ -272,7 +274,7 @@ public sealed class MacroActionService
                 }
             }
 
-            return new MacroRunItemResult(sourcePath, currentPath, messages, null);
+            return new MacroRunItemResult(sourcePath, currentPath, messages, null) { MotionVideoRemoved = motionVideoRemoved };
         }
         catch (OperationCanceledException)
         {
@@ -281,11 +283,11 @@ public sealed class MacroActionService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or MagickException)
         {
             Log.LogWarning(ex, "Macro action failed for {Path}", sourcePath);
-            return new MacroRunItemResult(sourcePath, currentPath, messages, ex.Message);
+            return new MacroRunItemResult(sourcePath, currentPath, messages, ex.Message) { MotionVideoRemoved = motionVideoRemoved };
         }
     }
 
-    private string StripGps(string path, bool dryRun, bool isOwnExport)
+    private string StripGps(string path, bool dryRun, bool isOwnExport, ref bool motionVideoRemoved)
     {
         if (!ImageExportService.CanOverwrite(path))
             return Strings.Format(nameof(Strings.MacroGpsStripSkippedFormat), Path.GetFileName(path));
@@ -293,23 +295,25 @@ public sealed class MacroActionService
             return Strings.Format(nameof(Strings.MacroWouldStripGpsFormat), Path.GetFileName(path));
 
         string? backupPath = null;
-        var removed = MetadataEditService.StripGpsMetadata(path, BackupFirst(path, isOwnExport, copy => backupPath = copy));
+        var result = MetadataEditService.StripMetadata(path, MetadataStripCategory.Gps, BackupFirst(path, isOwnExport, copy => backupPath = copy));
+        motionVideoRemoved |= result.MotionVideoRemoved;
+        var removed = result.RemovedCount;
         if (removed > 0 && !isOwnExport)
             _recoveryCenter.RecordWriteback(
                 path,
                 Images.Localization.Strings.MainGpsWriteback,
-                Strings.FormatPlural("MacroRecoveryGpsRemovedFormat", removed, removed, Path.GetFileName(path)),
+                result.Describe(Strings.FormatPlural("MacroRecoveryGpsRemovedFormat", removed, removed, Path.GetFileName(path))),
                 backupPath);
         return removed == 0
             ? Strings.Format(nameof(Strings.MacroNoGpsFoundFormat), Path.GetFileName(path))
-            : Strings.FormatPlural("MacroGpsRemovedFormat", removed, removed, Path.GetFileName(path));
+            : result.Describe(Strings.FormatPlural("MacroGpsRemovedFormat", removed, removed, Path.GetFileName(path)));
     }
 
     /// <summary>What runs right before the file is rewritten: a backup, unless the macro made the file itself.</summary>
     private Action? BackupFirst(string path, bool isOwnExport, Action<string?> kept)
         => isOwnExport ? null : () => kept(WritebackGuardService.EnsureBackup(path, _settings));
 
-    private string StripMetadata(string path, IReadOnlyDictionary<string, string> parameters, bool dryRun, bool isOwnExport)
+    private string StripMetadata(string path, IReadOnlyDictionary<string, string> parameters, bool dryRun, bool isOwnExport, ref bool motionVideoRemoved)
     {
         if (!ImageExportService.CanOverwrite(path))
             return Strings.Format(nameof(Strings.MacroMetadataStripSkippedFormat), Path.GetFileName(path));
@@ -330,15 +334,16 @@ public sealed class MacroActionService
 
         string? backupPath = null;
         var result = MetadataEditService.StripMetadata(path, categories, BackupFirst(path, isOwnExport, copy => backupPath = copy));
+        motionVideoRemoved |= result.MotionVideoRemoved;
         if (result.RemovedCount > 0 && !isOwnExport)
             _recoveryCenter.RecordWriteback(
                 path,
                 string.Format(CultureInfo.InvariantCulture, Images.Localization.Strings.MainMetadataWriteback, label),
-                Strings.FormatPlural("MacroRecoveryFieldsRemovedFormat", result.RemovedCount, result.RemovedCount, label, Path.GetFileName(path)),
+                result.Describe(Strings.FormatPlural("MacroRecoveryFieldsRemovedFormat", result.RemovedCount, result.RemovedCount, label, Path.GetFileName(path))),
                 backupPath);
         return result.RemovedCount == 0
             ? Strings.Format(nameof(Strings.MacroNoMetadataFoundFormat), label, Path.GetFileName(path))
-            : Strings.FormatPlural("MacroFieldsRemovedFormat", result.RemovedCount, result.RemovedCount, label, Path.GetFileName(path));
+            : result.Describe(Strings.FormatPlural("MacroFieldsRemovedFormat", result.RemovedCount, result.RemovedCount, label, Path.GetFileName(path)));
     }
 
     private static MetadataStripCategory ParseCategories(string value)

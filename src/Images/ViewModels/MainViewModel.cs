@@ -7174,7 +7174,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             await YieldForOperationStatusAsync();
             var backupPath = await Task.Run(() => WritebackGuardService.EnsureBackup(path, _settings));
-            await Task.Run(() => ImageExportService.Overwrite(path, operations, _jpegTranRuntime, _jpegTranProcessRunner, allowLosslessJpegTrim, cancel));
+            var (_, droppedParts) = await Task.Run(() => ImageExportService.OverwriteWithResult(path, operations, _jpegTranRuntime, _jpegTranProcessRunner, allowLosslessJpegTrim, cancel));
             EndWriteback();
             var record = _recoveryCenter.RecordWriteback(
                 path,
@@ -7193,9 +7193,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             Rotation = 0;
             var fileUpdated = LoadCurrent(startCropMode: false);
             if (canTrim)
-                ToastLosslessJpegRoute(new LosslessJpegRouteEdit(path, operations, record, allowLosslessJpegTrim, IsCrop: false));
+                ToastLosslessJpegRoute(new LosslessJpegRouteEdit(path, operations, record, allowLosslessJpegTrim, IsCrop: false), droppedParts);
             else
-                Toast(fileUpdated ? Strings.MainToastRotationAppliedToFile : Strings.MainToastRotationSavedToFile);
+                Toast(WithDroppedParts(fileUpdated ? Strings.MainToastRotationAppliedToFile : Strings.MainToastRotationSavedToFile, droppedParts));
         }
         catch (InPlaceEditRefusedException ex)
         {
@@ -7247,8 +7247,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         bool Trimmed,
         bool IsCrop);
 
+    private static string WithDroppedParts(string message, string? droppedParts)
+        => droppedParts is null ? message : message + Environment.NewLine + droppedParts;
+
     /// <summary>Says which way the edit went, with Undo and a button to do it the other way.</summary>
-    private void ToastLosslessJpegRoute(LosslessJpegRouteEdit edit)
+    private void ToastLosslessJpegRoute(LosslessJpegRouteEdit edit, string? droppedParts)
     {
         var message = (edit.IsCrop, edit.Trimmed) switch
         {
@@ -7257,6 +7260,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             (false, true) => Strings.MainToastRotationTrimmed,
             _ => Strings.MainToastRotationReencoded
         };
+        message = WithDroppedParts(message, droppedParts);
 
         // Without a kept copy of the original, neither Undo nor the other way is possible.
         if (!edit.Record.IsRestorable)
@@ -7312,14 +7316,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             await YieldForOperationStatusAsync();
             var backupPath = await Task.Run(() => WritebackGuardService.EnsureBackup(edit.Path, _settings));
-            ImageExportService.Overwrite(edit.Path, edit.Operations, _jpegTranRuntime, _jpegTranProcessRunner, trim);
+            var (_, droppedParts) = ImageExportService.OverwriteWithResult(edit.Path, edit.Operations, _jpegTranRuntime, _jpegTranProcessRunner, trim);
             var record = _recoveryCenter.RecordWriteback(edit.Path, edit.Record.Title, edit.Record.Description, backupPath);
             _settings.SetBool(Keys.LosslessJpegTrimPreferred, trim);
             _preload.Reset();
             ShellChangeNotificationService.NotifyFileUpdated(edit.Path);
             if (string.Equals(CurrentPath, edit.Path, StringComparison.OrdinalIgnoreCase))
                 LoadCurrent(startCropMode: false);
-            ToastLosslessJpegRoute(edit with { Record = record, Trimmed = trim });
+            ToastLosslessJpegRoute(edit with { Record = record, Trimmed = trim }, droppedParts);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or InvalidOperationException or NotSupportedException or ImageMagick.MagickException)
         {
@@ -8192,7 +8196,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             await YieldForOperationStatusAsync();
             var backupPath = await Task.Run(() => WritebackGuardService.EnsureBackup(path, _settings));
-            await Task.Run(() => ImageExportService.Overwrite(path, operations, _jpegTranRuntime, _jpegTranProcessRunner, allowLosslessJpegTrim, cancel));
+            var (_, droppedParts) = await Task.Run(() => ImageExportService.OverwriteWithResult(path, operations, _jpegTranRuntime, _jpegTranProcessRunner, allowLosslessJpegTrim, cancel));
             EndWriteback();
             var record = _recoveryCenter.RecordWriteback(
                 path,
@@ -8213,9 +8217,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             ClearCropSelection();
 
             if (canTrim)
-                ToastLosslessJpegRoute(new LosslessJpegRouteEdit(path, operations, record, allowLosslessJpegTrim, IsCrop: true));
+                ToastLosslessJpegRoute(new LosslessJpegRouteEdit(path, operations, record, allowLosslessJpegTrim, IsCrop: true), droppedParts);
             else
-                Toast(fileUpdated ? Strings.MainToastCropAppliedToFile : Strings.MainToastCropSavedToFile);
+                Toast(WithDroppedParts(fileUpdated ? Strings.MainToastCropAppliedToFile : Strings.MainToastCropSavedToFile, droppedParts));
         }
         catch (InPlaceEditRefusedException ex)
         {
@@ -10223,6 +10227,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             var message = result.SidecarFailure is not null ? Strings.MainToastGpsSidecarFailed
                 : removed > 0 ? Strings.FormatPlural("MainToastGpsRemovedFormat", removed)
                 : Strings.MainToastGpsRemovedFromSidecar;
+            message = result.Describe(message);
             // V140-136: the copies kept before the writes put the coordinates back byte for byte.
             if (result.Undoable)
                 ToastWithUndo(message, () => _ = PutLocationBackAsync(path, batchId));
@@ -10294,13 +10299,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 _recoveryCenter.RecordWriteback(
                     path,
                     string.Format(System.Globalization.CultureInfo.InvariantCulture, Strings.MainMetadataWriteback, label),
-                    result.RemovedCount == 1
+                    result.Describe(result.RemovedCount == 1
                         ? Strings.Format(nameof(Strings.MainMetadataWritebackDetailOneFormat), label, Path.GetFileName(path))
-                        : Strings.Format(nameof(Strings.MainMetadataWritebackDetailManyFormat), result.RemovedCount, label, Path.GetFileName(path)),
+                        : Strings.Format(nameof(Strings.MainMetadataWritebackDetailManyFormat), result.RemovedCount, label, Path.GetFileName(path))),
                     backupPath);
                 _preload.Reset();
                 LoadCurrent();
-                Toast(Strings.FormatPlural("MainToastMetadataStripped", result.RemovedCount, label, result.RemovedCount));
+                Toast(result.Describe(Strings.FormatPlural("MainToastMetadataStripped", result.RemovedCount, label, result.RemovedCount), toast: true));
             }
         }
         catch (InPlaceEditRefusedException ex)

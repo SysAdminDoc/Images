@@ -444,6 +444,15 @@ public static class ImageExportService
         JpegTranProcessRunner? jpegTranProcessRunner,
         bool allowLosslessJpegTrim = false,
         CancellationToken cancellationToken = default)
+        => OverwriteWithResult(sourcePath, operations, jpegTranRuntime, jpegTranProcessRunner, allowLosslessJpegTrim, cancellationToken).Path;
+
+    internal static (string Path, string? DroppedParts) OverwriteWithResult(
+        string sourcePath,
+        IReadOnlyList<EditOperation> operations,
+        JpegTranRuntimeStatus? jpegTranRuntime,
+        JpegTranProcessRunner? jpegTranProcessRunner,
+        bool allowLosslessJpegTrim,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(sourcePath))
@@ -462,7 +471,7 @@ public static class ImageExportService
         if (layout != FrameLayout.Single)
         {
             OverwriteEveryFrame(normalizedSourcePath, layout, operations, cancellationToken);
-            return normalizedSourcePath;
+            return (normalizedSourcePath, null);
         }
 
         JpegTranWriteResult losslessJpegTransform;
@@ -485,12 +494,14 @@ public static class ImageExportService
             if (losslessJpegTransform.Applied)
             {
                 XmpRegions.MoveInSidecar(normalizedSourcePath, losslessJpegTransform.Regions, sourceOrientation: 1);
-                return normalizedSourcePath;
+                return (normalizedSourcePath, losslessJpegTransform.DroppedParts);
             }
 
             throw new InvalidOperationException(losslessJpegTransform.Message);
         }
 
+        // V140-338: the encoder writes one picture, so say what doesn't come along.
+        var (hadGainMap, hadVideo) = JpegMetadataSegments.ReadExtraParts(normalizedSourcePath);
         using var image = MagickSafeReader.Read(normalizedSourcePath);
         CodecMetadata.Restore(normalizedSourcePath, [image]);
         var regions = NonDestructiveEditService.ApplyOperations(image, operations);
@@ -503,7 +514,7 @@ public static class ImageExportService
         WriteAtomically(normalizedSourcePath, image);
         XmpRegions.MoveInSidecar(normalizedSourcePath, regions, sourceOrientation);
         ModifiedDatePolicy.Stamp(normalizedSourcePath, keptDate);
-        return normalizedSourcePath;
+        return (normalizedSourcePath, JpegTranWriteResult.DroppedNotice(hadGainMap, hadVideo));
     }
 
     /// <summary>

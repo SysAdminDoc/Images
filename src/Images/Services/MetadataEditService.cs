@@ -20,6 +20,16 @@ public enum MetadataStripCategory
 
 public sealed record MetadataStripResult(int RemovedCount, IReadOnlyList<string> RemovedTagNames)
 {
+    public bool MotionVideoRemoved { get; init; }
+    internal string Describe(string message, bool toast = false)
+    {
+        if (!MotionVideoRemoved)
+            return message;
+        if (RemovedTagNames is ["MotionPhoto:Video"])
+            return Strings.MainMotionVideoRemoved;
+        return message + (toast ? Environment.NewLine : " ") + Strings.MainMotionVideoRemoved;
+    }
+
     public bool ReadFailed { get; init; }
     public string? ErrorMessage { get; init; }
 }
@@ -201,15 +211,19 @@ public static class MetadataEditService
         var removed = new List<string>();
         try
         {
-            JpegMetadataSegments.StripMetadata(jpeg, destination, picture =>
-                removed.AddRange(StripPicture(picture, categories).Except(removed).ToList()));
+            var (removedVideo, cleanedVideo) = JpegMetadataSegments.StripMetadata(jpeg, destination, picture =>
+                removed.AddRange(StripPicture(picture, categories).Except(removed).ToList()), categories);
+            // The MP4 may be the only place that held the location.
+            if (cleanedVideo)
+                removed.Add("Video:Location");
+            if (removedVideo && removed.Count == 0 && categories.HasFlag(MetadataStripCategory.Gps))
+                removed.Add("MotionPhoto:Video");
+            return new MetadataStripResult(removed.Count, removed) { MotionVideoRemoved = removedVideo && removed.Count > 0 };
         }
         catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
         {
             return null;
         }
-
-        return new MetadataStripResult(removed.Count, removed);
     }
 
     /// <summary>What <see cref="StripCore(IMagickImage{float}, MetadataStripCategory)"/> does, for one picture of a JPEG.</summary>
@@ -293,9 +307,9 @@ public static class MetadataEditService
         {
             picture.Xmp = StripLocationXmp(description, removed);
         }
-        else if (picture.GainMapLength is { } gainMapLength && picture.Xmp is { } packet)
+        else if (picture.GainMapLength is not null && picture.Xmp is { } packet)
         {
-            picture.Xmp = KeepGainMapFields(packet, gainMapLength, out var removedOthers);
+            picture.Xmp = KeepGainMapFields(packet, out var removedOthers);
             if (removedOthers)
                 removed.Add("Profile:xmp");
         }
@@ -350,11 +364,10 @@ public static class MetadataEditService
     /// <summary>
     /// The main picture's XMP cut down to Adobe's hdrgm fields and the container directory listing
     /// the main picture and its gain map, which some readers check before they look for the gain
-    /// map. The gain map's entry gets its new length, and entries for data that isn't kept (a motion
-    /// photo's video) go. Returns the same array when there was nothing else to change, or null when
-    /// the packet holds none of those fields.
+    /// map. The shared directory rewrite sets the final lengths after this pass. Returns the same
+    /// array when there was nothing else to change, or null when the packet holds none of those fields.
     /// </summary>
-    private static byte[]? KeepGainMapFields(byte[] packet, long gainMapLength, out bool removedOthers)
+    private static byte[]? KeepGainMapFields(byte[] packet, out bool removedOthers)
     {
         XDocument doc;
         try
@@ -395,8 +408,6 @@ public static class MetadataEditService
             return null;
         }
 
-        var changed = false;
-        var length = gainMapLength.ToString(System.Globalization.CultureInfo.InvariantCulture);
         foreach (var item in rdf.Descendants(Container + "Item").ToList())
         {
             var semantic = (string?)item.Attribute(ContainerItem + "Semantic") ?? (string?)item.Element(ContainerItem + "Semantic");
@@ -405,19 +416,9 @@ public static class MetadataEditService
                 (item.Parent?.Name == Rdf + "li" ? item.Parent : item).Remove();
                 removedOthers = true;
             }
-            else if (semantic == "GainMap" && item.Attribute(ContainerItem + "Length") is { } attribute && attribute.Value != length)
-            {
-                attribute.Value = length;
-                changed = true;
-            }
-            else if (semantic == "GainMap" && item.Element(ContainerItem + "Length") is { } element && element.Value != length)
-            {
-                element.Value = length;
-                changed = true;
-            }
         }
 
-        if (!removedOthers && !changed)
+        if (!removedOthers)
             return packet;
 
         // Declarations of the namespaces that went.

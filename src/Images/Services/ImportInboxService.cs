@@ -58,6 +58,7 @@ public sealed record ImportInboxCommitResult(
 {
     public int ImportedCount => Imported.Count;
     public int FailedCount => Failed.Count;
+    public bool MotionVideoRemoved { get; init; }
 
     /// <summary>Set when the run's undo copies alone are larger than the size cap.</summary>
     public string? BackupNote { get; init; }
@@ -188,6 +189,7 @@ public sealed class ImportInboxService
 
         var imported = new List<ImportInboxCommitMove>();
         var failed = new List<ImportInboxFailure>();
+        var motionVideoRemoved = false;
         using var copies = WritebackGuardService.BeginBatch();
 
         foreach (var request in requests)
@@ -222,7 +224,7 @@ public sealed class ImportInboxService
                     var sidecarRollback = CaptureSidecarRollbackStates(sourcePath, ownSidecars);
                     try
                     {
-                        ApplyPostImportEdits(sourcePath, ownSidecars, request, isOnlyCopy: true);
+                        motionVideoRemoved |= ApplyPostImportEdits(sourcePath, ownSidecars, request, isOnlyCopy: true);
                     }
                     catch
                     {
@@ -252,7 +254,7 @@ public sealed class ImportInboxService
 
                     var newSidecars = sidecars.Select(plan => plan.DestinationPath).ToList();
                     destinationSidecarRollback = CaptureSidecarRollbackStates(destinationPath, newSidecars);
-                    ApplyPostImportEdits(destinationPath, newSidecars, request, isOnlyCopy: request.MoveOriginal);
+                    motionVideoRemoved |= ApplyPostImportEdits(destinationPath, newSidecars, request, isOnlyCopy: request.MoveOriginal);
                 }
                 catch (Exception ex)
                 {
@@ -281,7 +283,7 @@ public sealed class ImportInboxService
             }
         }
 
-        return new ImportInboxCommitResult(imported, failed) { BackupNote = copies.OverCapNote };
+        return new ImportInboxCommitResult(imported, failed) { BackupNote = copies.OverCapNote, MotionVideoRemoved = motionVideoRemoved };
     }
 
     private static List<SidecarCompanionFiles.SidecarMovePlan> FindSidecars(string sourcePath, string destinationPath)
@@ -324,7 +326,7 @@ public sealed class ImportInboxService
         }
     }
 
-    private void ApplyPostImportEdits(
+    private bool ApplyPostImportEdits(
         string destinationPath,
         IReadOnlyList<string> sidecarPaths,
         ImportInboxCommitRequest request,
@@ -346,18 +348,19 @@ public sealed class ImportInboxService
             try
             {
                 string? backupPath = null;
-                var removed = MetadataEditService.StripGpsMetadata(
-                    destinationPath,
+                var result = MetadataEditService.StripMetadata(
+                    destinationPath, MetadataStripCategory.Gps,
                     isOnlyCopy ? () => backupPath = WritebackGuardService.EnsureBackup(destinationPath, _settings) : null);
-                if (removed > 0 && isOnlyCopy)
+                if (result.RemovedCount > 0 && isOnlyCopy)
                     _recoveryCenter.RecordWriteback(
                         destinationPath,
                         Images.Localization.Strings.MainGpsWriteback,
-                        Images.Localization.Strings.Format(nameof(Images.Localization.Strings.ImportInboxLocationRemovedFormat), Path.GetFileName(destinationPath)),
+                        result.Describe(Images.Localization.Strings.Format(nameof(Images.Localization.Strings.ImportInboxLocationRemovedFormat), Path.GetFileName(destinationPath))),
                         backupPath);
 
                 foreach (var sidecarPath in sidecarPaths)
                     MetadataEditService.StripSidecarLocation(sidecarPath);
+                return result.MotionVideoRemoved;
             }
             catch (InPlaceEditRefusedException ex)
             {
@@ -371,6 +374,7 @@ public sealed class ImportInboxService
                 throw new InvalidOperationException("GPS metadata could not be checked and removed, so the import was not completed.", ex);
             }
         }
+        return false;
     }
 
     private static List<SidecarRollbackState> CaptureSidecarRollbackStates(string imagePath, IEnumerable<string> sidecarPaths)

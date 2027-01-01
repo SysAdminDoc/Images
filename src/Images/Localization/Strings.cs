@@ -2961,6 +2961,9 @@ public static class Strings
     public static string MainToastSentToRecycleBinFormat => Get(nameof(MainToastSentToRecycleBinFormat));
     public static string MainToastRotationAppliedToFile => Get(nameof(MainToastRotationAppliedToFile));
     public static string MainToastRotationSavedToFile => Get(nameof(MainToastRotationSavedToFile));
+    public static string MainJpegGainMapDropped => Get(nameof(MainJpegGainMapDropped));
+    public static string MainJpegVideoDropped => Get(nameof(MainJpegVideoDropped));
+    public static string MainJpegGainMapAndVideoDropped => Get(nameof(MainJpegGainMapAndVideoDropped));
     public static string MainToastCropAppliedToFile => Get(nameof(MainToastCropAppliedToFile));
     public static string MainToastCropSavedToFile => Get(nameof(MainToastCropSavedToFile));
     public static string MainToastCompareOpacityFormat => Get(nameof(MainToastCompareOpacityFormat));
@@ -2978,6 +2981,7 @@ public static class Strings
     public static string MainSavedCopyPageOnlyFormat => Get(nameof(MainSavedCopyPageOnlyFormat));
     public static string MainSavedCopyFirstFrameOnly => Get(nameof(MainSavedCopyFirstFrameOnly));
     public static string MainToastGpsRemovedFromSidecar => Get(nameof(MainToastGpsRemovedFromSidecar));
+    public static string MainMotionVideoRemoved => Get(nameof(MainMotionVideoRemoved));
     public static string MainToastGpsSidecarFailed => Get(nameof(MainToastGpsSidecarFailed));
     public static string MainToastGpsPutBack => Get(nameof(MainToastGpsPutBack));
     public static string MainToastGpsPutBackFailedFormat => Get(nameof(MainToastGpsPutBackFailedFormat));

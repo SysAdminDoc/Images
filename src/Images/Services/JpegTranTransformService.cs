@@ -29,9 +29,22 @@ internal sealed record JpegTranWriteResult(
 {
     /// <summary>Where the transform moved the picture's points, for the photo's sidecar regions.</summary>
     public RegionMap? Regions { get; init; }
+    public string? DroppedParts { get; init; }
 
     public static JpegTranWriteResult NotAttempted(string message) => new(false, false, message);
-    public static JpegTranWriteResult AppliedResult(string message) => new(true, true, message);
+    public static JpegTranWriteResult AppliedResult(string message, JpegMetadataSegments.Attachments parts)
+    {
+        var notice = DroppedNotice(parts.HadGainMap && parts.GainMap.IsEmpty, parts.HadVideo && parts.Video.IsEmpty);
+        return new(true, true, notice is null ? message : message + " " + notice) { DroppedParts = notice };
+    }
+
+    internal static string? DroppedNotice(bool gainMap, bool video) => (gainMap, video) switch
+    {
+        (true, true) => Strings.MainJpegGainMapAndVideoDropped,
+        (true, false) => Strings.MainJpegGainMapDropped,
+        (false, true) => Strings.MainJpegVideoDropped,
+        _ => null
+    };
     public static JpegTranWriteResult Failed(string message) => new(true, false, message);
 }
 
@@ -101,6 +114,7 @@ internal static class JpegTranTransformService
         try
         {
             using var work = WorkCopy.Of(normalizedSourcePath);
+            var parts = JpegMetadataSegments.SplitForTransform(work.Input);
             var arguments = BuildCropArguments(crop, work.Output, work.Input);
             var runner = processRunner ?? RunProcess;
             var result = runner(runtime.ExecutablePath, arguments, TransformTimeoutMilliseconds);
@@ -121,7 +135,9 @@ internal static class JpegTranTransformService
 
             var regions = RegionMap.Start(imageWidth, imageHeight);
             regions.Crop(crop.X, crop.Y, crop.Width, crop.Height);
-            if (!FinishJpegOutput(work.Output, crop.Width, crop.Height, turnedUpright: false, regions, out var validationError))
+            cancellationToken.ThrowIfCancellationRequested();
+            parts = TransformGainMap(parts, work, runtime.ExecutablePath, runner, imageWidth, imageHeight, crop, null);
+            if (!FinishJpegOutput(work.Output, crop.Width, crop.Height, turnedUpright: false, regions, out var validationError, parts))
                 return JpegTranWriteResult.Failed($"JPEG crop failed: {validationError}");
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -130,9 +146,9 @@ internal static class JpegTranTransformService
             return JpegTranWriteResult.AppliedResult(
                 plan.RequiresTrimConfirmation
                     ? "JPEG crop applied losslessly with jpegtran after confirmed MCU trim."
-                    : "JPEG crop applied losslessly with jpegtran.") with { Regions = regions };
+                    : "JPEG crop applied losslessly with jpegtran.", parts) with { Regions = regions };
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or InvalidOperationException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.Security.SecurityException or InvalidOperationException or NotSupportedException)
         {
             return JpegTranWriteResult.Failed($"JPEG crop failed: {ex.Message}");
         }
@@ -202,6 +218,7 @@ internal static class JpegTranTransformService
         try
         {
             using var work = WorkCopy.Of(normalizedSourcePath);
+            var parts = JpegMetadataSegments.SplitForTransform(work.Input);
             var arguments = BuildRotateArguments(
                 rotation,
                 work.Output,
@@ -228,7 +245,9 @@ internal static class JpegTranTransformService
             var regions = RegionMap.Start(imageWidth, imageHeight);
             regions.Crop(preservedSourceBounds.X, preservedSourceBounds.Y, preservedSourceBounds.Width, preservedSourceBounds.Height);
             regions.Rotate((int)rotation, expectedSize.Width, expectedSize.Height);
-            if (!FinishJpegOutput(work.Output, expectedSize.Width, expectedSize.Height, turnedUpright: true, regions, out var validationError))
+            cancellationToken.ThrowIfCancellationRequested();
+            parts = TransformGainMap(parts, work, runtime.ExecutablePath, runner, imageWidth, imageHeight, preservedSourceBounds, rotation);
+            if (!FinishJpegOutput(work.Output, expectedSize.Width, expectedSize.Height, turnedUpright: true, regions, out var validationError, parts))
                 return JpegTranWriteResult.Failed($"JPEG rotation failed: {validationError}");
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -237,9 +256,9 @@ internal static class JpegTranTransformService
             return JpegTranWriteResult.AppliedResult(
                 plan.RequiresTrimConfirmation
                     ? "JPEG rotation applied losslessly with jpegtran after confirmed MCU trim."
-                    : "JPEG rotation applied losslessly with jpegtran.") with { Regions = regions };
+                    : "JPEG rotation applied losslessly with jpegtran.", parts) with { Regions = regions };
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or InvalidOperationException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.Security.SecurityException or InvalidOperationException or NotSupportedException)
         {
             return JpegTranWriteResult.Failed($"JPEG rotation failed: {ex.Message}");
         }
@@ -247,6 +266,64 @@ internal static class JpegTranTransformService
         {
             TryDeleteFile(outputPath);
             TryDeleteBackup(backupPath, normalizedSourcePath);
+        }
+    }
+
+    // The map must cover exactly the same source area, including any confirmed edge trim.
+    // A rounded crop or an independent trim would apply gain to the wrong pixels.
+    private static JpegMetadataSegments.Attachments TransformGainMap(JpegMetadataSegments.Attachments parts,
+        WorkCopy work, string executable, JpegTranProcessRunner runner, int imageWidth, int imageHeight,
+        PixelSelection bounds, LosslessJpegRotation? rotation)
+    {
+        if (parts.GainMap.IsEmpty)
+            return parts;
+
+        var withoutMap = parts with { GainMap = default };
+        try
+        {
+            var input = work.Input + ".gain.jpg";
+            var output = work.Output + ".gain.jpg";
+            File.WriteAllBytes(input, parts.GainMap.Span);
+            using var header = MagickSafeReader.Ping(input);
+            var width = (int)header.Width;
+            var height = (int)header.Height;
+            var mcu = JpegMetadataSegments.ReadMcuSize(input);
+            int Scale(int value, int to, int from) => (long)value * to % from == 0 ? (int)((long)value * to / from) : -1;
+            var area = new PixelSelection(Scale(bounds.X, width, imageWidth), Scale(bounds.Y, height, imageHeight),
+                Scale(bounds.Width, width, imageWidth), Scale(bounds.Height, height, imageHeight));
+            if (area.X < 0 || area.Y < 0 || area.Width <= 0 || area.Height <= 0)
+                return withoutMap;
+
+            var regions = RegionMap.Start(width, height);
+            regions.Crop(area.X, area.Y, area.Width, area.Height);
+            var expected = (area.Width, area.Height);
+            IReadOnlyList<string> arguments;
+            if (rotation is { } turn)
+            {
+                var plan = LosslessJpegTransformPolicy.PlanRotation(width, height, turn, mcu);
+                if (plan.PreservedSourceBounds != area)
+                    return withoutMap;
+                expected = ExpectedRotatedSize(area.Width, area.Height, turn);
+                regions.Rotate((int)turn, expected.Width, expected.Height);
+                arguments = BuildRotateArguments(turn, output, input, plan.RequiresTrimConfirmation);
+            }
+            else
+            {
+                if (!LosslessJpegTransformPolicy.PlanCrop(area, width, height, mcu).IsExact)
+                    return withoutMap;
+                arguments = BuildCropArguments(area, output, input);
+            }
+
+            var result = runner(executable, arguments, TransformTimeoutMilliseconds);
+            if (result.TimedOut || result.OutputLimitExceeded || !WroteFile(result, output) ||
+                !FinishJpegOutput(output, expected.Width, expected.Height, rotation.HasValue, regions, out _, isGainMap: true))
+                return withoutMap;
+            return parts with { GainMap = File.ReadAllBytes(output) };
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException or MagickException)
+        {
+            Log.LogWarning(ex, "The JPEG gain map could not be transformed");
+            return withoutMap;
         }
     }
 
@@ -499,7 +576,9 @@ internal static class JpegTranTransformService
         int expectedHeight,
         bool turnedUpright,
         RegionMap regions,
-        out string error)
+        out string error,
+        JpegMetadataSegments.Attachments? attachments = null,
+        bool isGainMap = false)
     {
         error = "";
         var file = new FileInfo(outputPath);
@@ -533,7 +612,7 @@ internal static class JpegTranTransformService
 
         try
         {
-            JpegMetadataSegments.Refresh(outputPath, expectedWidth, expectedHeight, turnedUpright, regions);
+            JpegMetadataSegments.Refresh(outputPath, expectedWidth, expectedHeight, turnedUpright, regions, attachments, isGainMap);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException)
         {

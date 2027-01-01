@@ -494,9 +494,11 @@ public partial class ImportInboxWindow : Window
             var summary = result.FailedCount == 0
                 ? Strings.FormatPlural("ImportInboxImportedFormat", result.ImportedCount)
                 : Strings.FormatPlural("ImportInboxImportedPartialFormat", result.ImportedCount, result.ImportedCount, result.FailedCount);
+            if (result.MotionVideoRemoved)
+                summary += " " + Strings.MainMotionVideoRemoved;
             SetStatus(
                 result.BackupNote is { } note ? summary + " " + note : summary,
-                result.FailedCount == 0 ? ImportInboxStatus.Ready : ImportInboxStatus.Warning);
+                result.FailedCount == 0 && !result.MotionVideoRemoved ? ImportInboxStatus.Ready : ImportInboxStatus.Warning);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {

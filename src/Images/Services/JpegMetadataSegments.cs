@@ -120,14 +120,15 @@ internal static class JpegMetadataSegments
             .ToList();
 
     /// <summary>Updates the file in place, through a temporary file next to it.</summary>
-    internal static void Refresh(string path, int width, int height, bool turnedUpright, RegionMap? regions = null)
+    internal static void Refresh(string path, int width, int height, bool turnedUpright, RegionMap? regions = null,
+        Attachments? attachments = null, bool isGainMap = false)
     {
         var rewrittenPath = path + ".metadata";
         try
         {
             using (var source = File.OpenRead(path))
             using (var destination = new FileStream(rewrittenPath, FileMode.CreateNew, FileAccess.Write))
-                Refresh(source, destination, (uint)width, (uint)height, turnedUpright, regions);
+                Refresh(source, destination, (uint)width, (uint)height, turnedUpright, regions, attachments, isGainMap);
 
             AtomicFileReplace.Replace(rewrittenPath, path);
         }
@@ -169,18 +170,36 @@ internal static class JpegMetadataSegments
         return JpegMcuSize.Conservative420;
     }
 
-    internal static void Refresh(Stream source, Stream destination, uint width, uint height, bool turnedUpright, RegionMap? regions = null)
+    internal static void Refresh(Stream source, Stream destination, uint width, uint height, bool turnedUpright, RegionMap? regions = null,
+        Attachments? attachments = null, bool isGainMap = false)
     {
         var segments = ReadSegmentsBeforePicture(source);
-        segments.RemoveAll(segment => !IsKept(segment));
+        var keepIso = isGainMap || attachments is { GainMap.IsEmpty: false };
+        segments.RemoveAll(segment => !IsKept(segment) && !(keepIso && segment.Is(App2, IsoGainMap)));
         foreach (var segment in segments.Where(segment => segment.Marker is App0 or App3 or App12 or App13))
             EditedMetadata.ErasePictures(segment.Payload);
         RefreshExif(segments, width, height, turnedUpright);
         RefreshPhotoshop(segments);
-        RefreshXmp(segments, width, height, turnedUpright, regions);
+        RefreshXmp(segments, width, height, turnedUpright, regions, attachments);
+
+        if (attachments is { Index: { } index, GainMap.IsEmpty: false })
+        {
+            // The refreshed XMP can itself have changed size. Count SOI and SOS as well.
+            var at = AfterLastApp1(segments);
+            var tiff = 2 + segments.Take(at).Sum(segment => segment.Payload.Length + 4L) + 8;
+            var size = 4 + SizeBehind(segments, -1) + index.Length + 4 + source.Length - source.Position;
+            var updated = MultiPictureIndex.WriteEntries(index,
+                [(checked((uint)size), 0u), ((uint)attachments.GainMap.Length, checked((uint)(size - tiff)))]);
+            segments.Insert(at, new Segment(App2, updated));
+        }
 
         WriteSegments(destination, segments);
         source.CopyTo(destination);
+        if (attachments is not null)
+        {
+            destination.Write(attachments.GainMap.Span);
+            destination.Write(attachments.Video.Span);
+        }
     }
 
     /// <summary>
@@ -297,18 +316,79 @@ internal static class JpegMetadataSegments
         public bool KeepOtherSegments { get; set; } = true;
     }
 
+    internal sealed record Attachments(byte[]? Index, ReadOnlyMemory<byte> GainMap,
+        ReadOnlyMemory<byte> Video, bool HadGainMap, bool HadVideo);
+
+    /// <summary>Split the private work copy so jpegtran only sees the picture it's transforming.</summary>
+    internal static Attachments SplitForTransform(string path)
+    {
+        using var file = File.Open(path, FileMode.Open, FileAccess.ReadWrite);
+        var segments = ReadSegmentsBeforePicture(file);
+        var dataStart = (int)file.Position - 2;
+        // Ordinary photos, including ones with captions, need no copy of the compressed data.
+        file.Seek(-2, SeekOrigin.End);
+        if (file.ReadByte() == 0xFF && file.ReadByte() == EndOfImage &&
+            !segments.Any(segment => segment.Is(App2, "MPF\0"u8) || segment.Is(App2, IsoGainMap) ||
+                segment.Is(App1, ExtendedXmp) || segment.Is(App1, Xmp) && JpegContainerXmp.HasFields(segment.Payload)))
+            return new(null, default, default, false, false);
+
+        if (file.Length > Array.MaxLength)
+            throw new InvalidDataException("The JPEG is too large to separate its extra pictures safely.");
+        var jpeg = new byte[file.Length];
+        file.Position = 0;
+        file.ReadExactly(jpeg);
+        var main = new Picture(segments, dataStart, FindEndOfPicture(jpeg, dataStart + 2));
+        var parts = ReadAttachments(jpeg, main);
+        if (main.End < jpeg.Length)
+            file.SetLength(main.End);
+        return parts;
+    }
+
+    private static Attachments ReadAttachments(byte[] jpeg, Picture main)
+    {
+        var index = main.Segments.Find(segment => segment.Is(App2, "MPF\0"u8))?.Payload;
+        var packets = main.Segments.Where(segment => segment.Is(App1, Xmp)).Select(segment => segment.Payload[Xmp.Length..])
+            .Concat(main.Segments.Where(segment => segment.Is(App1, ExtendedXmp)).GroupBy(ExtendedXmpName)
+                .Select(JoinExtendedXmp).OfType<byte[]>()).ToList();
+        var directories = packets.Where(JpegContainerXmp.HasFields).Select(JpegContainerXmp.Read).ToList();
+        var hasGainMap = directories.Any(d => d.GainMap) || packets.Any(packet => DescribesGainMap(packet)) ||
+            main.Segments.Any(segment => segment.Is(App2, IsoGainMap));
+        var end = main.End;
+        ReadOnlyMemory<byte> gainMap = default;
+        if (GainMapInspectionService.FindSecondaryJpeg(jpeg) is { } second && second.Start >= main.End)
+        {
+            end = second.Start + second.Length;
+            var bytes = jpeg.AsMemory(second.Start, second.Length);
+            hasGainMap |= bytes.Span.IndexOf(IsoGainMap) >= 0 || DescribesGainMap(bytes.Span);
+            if (hasGainMap && index is not null && MultiPictureIndex.ReadEntries(index) is { Count: 2 })
+                gainMap = bytes;
+        }
+
+        var motion = directories.Where(d => d.Motion).ToList();
+        var tail = jpeg.AsSpan(end);
+        // A signature without a directory can explain a loss, but never locates a video to copy.
+        var hadVideo = tail.IndexOf("ftyp"u8) >= 4 || motion.Count > 0 && tail.IndexOfAnyExcept((byte)0) >= 0;
+        ReadOnlyMemory<byte> video = default;
+        if (motion is [var directory] && directory.VideoLength >= 12 && directory.VideoLength <= tail.Length &&
+            directory.Padding <= jpeg.Length - main.End - directory.VideoLength)
+        {
+            var candidate = tail[^directory.VideoLength..];
+            var size = BinaryPrimitives.ReadUInt32BigEndian(candidate);
+            if (candidate[4..8].SequenceEqual("ftyp"u8) && size >= 12 && size <= candidate.Length)
+                video = jpeg.AsMemory(jpeg.Length - candidate.Length);
+        }
+        return new(index, gainMap, video, hasGainMap, hadVideo);
+    }
+
     /// <summary>
-    /// Lets <paramref name="strip"/> change the metadata of the main picture and of every picture the
-    /// multi-picture index lists behind it (a gain map, a second view, a preview), and writes the file
-    /// with the picture data of each copied byte for byte and the index brought up to date. Data behind
-    /// the pictures that the index doesn't list, such as a motion photo's video, is left out, since it
-    /// can hold the same details. The pictures behind the main one go first, so that the main one can
-    /// learn how long its gain map became. Throws <see cref="InvalidDataException"/> for a file this
-    /// can't take apart.
+    /// Strip the indexed pictures first so the primary learns their final lengths. Only a video
+    /// checked for location may follow them on a GPS strip. Other unlisted data stays out.
     /// </summary>
-    internal static void StripMetadata(byte[] jpeg, Stream destination, Action<PictureMetadata> strip)
+    internal static (bool RemovedVideo, bool CleanedVideo) StripMetadata(byte[] jpeg, Stream destination,
+        Action<PictureMetadata> strip, MetadataStripCategory categories)
     {
         var main = ReadPicture(jpeg, 0, jpeg.Length, isSecondary: false);
+        var parts = ReadAttachments(jpeg, main);
         var original = main.Segments.FindIndex(segment => segment.Is(App2, "MPF\0"u8));
         var entries = original >= 0 ? MultiPictureIndex.ReadEntries(main.Segments[original].Payload) : null;
 
@@ -329,15 +409,24 @@ internal static class JpegMetadataSegments
             WriteSegments(bytes, Strip(picture.Segments, isSecondary: true, gainMapLength: null, strip));
             bytes.Write(jpeg, picture.DataStart + 2, picture.End - picture.DataStart - 2);
             others[start] = (start + size, bytes.ToArray());
-            if (gainMapLength is null && picture.Segments.Find(segment => segment.Is(App1, Xmp)) is { } description &&
-                DescribesGainMap(description.Payload))
+            if (gainMapLength is null && (picture.Segments.Any(segment => segment.Is(App2, IsoGainMap) ||
+                segment.Is(App1, Xmp) && DescribesGainMap(segment.Payload)) ||
+                parts.HadGainMap && entries?.Count == 2))
                 gainMapLength = bytes.Length;
         }
 
         if (others.Zip(others.Skip(1)).Any(pair => pair.First.Value.End > pair.Second.Key))
             throw new InvalidDataException("The file's list of extra pictures has them overlap.");
 
-        var segments = Strip(main.Segments, isSecondary: false, gainMapLength, strip);
+        // The cleaner only takes out places. The MP4's other boxes name the camera, the dates and the
+        // software, so any other strip leaves the video out.
+        var video = categories == MetadataStripCategory.Gps ? MotionPhotoVideo.StripLocation(parts.Video) : default;
+        var segments = Strip(main.Segments, isSecondary: false, gainMapLength, picture =>
+        {
+            strip(picture);
+            picture.Xmp = JpegContainerXmp.Update(picture.Xmp, gainMapLength, video.Length);
+            picture.ExtendedXmp = JpegContainerXmp.Update(picture.ExtendedXmp, gainMapLength, video.Length);
+        });
         var index = segments.FindIndex(segment => segment.Is(App2, "MPF\0"u8));
 
         if (entries is not null)
@@ -363,6 +452,34 @@ internal static class JpegMetadataSegments
         destination.Write(jpeg, main.DataStart + 2, main.End - main.DataStart - 2);
         foreach (var other in others.Values)
             destination.Write(other.Bytes);
+        destination.Write(video.Span);
+        return (parts.HadVideo && video.IsEmpty, !video.IsEmpty && video.Length != parts.Video.Length);
+    }
+
+    /// <summary>
+    /// Whether a JPEG holds an HDR gain map or a motion video beside its picture, which a re-encode
+    /// can't carry. False for anything else, or a file this can't take apart.
+    /// </summary>
+    internal static (bool GainMap, bool Video) ReadExtraParts(string path)
+    {
+        try
+        {
+            using var stream = MagickSafeReader.OpenSharedRead(path);
+            Span<byte> start = stackalloc byte[3];
+            if (stream.Length > Array.MaxLength || stream.ReadAtLeast(start, 3, throwOnEndOfStream: false) < 3 ||
+                !start.SequenceEqual((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]))
+                return default;
+
+            var jpeg = new byte[stream.Length];
+            stream.Position = 0;
+            stream.ReadExactly(jpeg);
+            var parts = ReadAttachments(jpeg, ReadPicture(jpeg, 0, jpeg.Length, isSecondary: false));
+            return (parts.HadGainMap, parts.HadVideo);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or IOException or UnauthorizedAccessException)
+        {
+            return default;
+        }
     }
 
     /// <summary>
@@ -420,9 +537,9 @@ internal static class JpegMetadataSegments
     }
 
     // An HDR photo's gain map is a picture of its own, and this XMP tells readers how to apply it.
-    internal static bool DescribesGainMap(byte[] xmp)
-        => xmp.AsSpan().IndexOf("http://ns.adobe.com/hdr-gain-map/"u8) >= 0 ||
-           xmp.AsSpan().IndexOf("http://ns.apple.com/HDRGainMap/"u8) >= 0;
+    internal static bool DescribesGainMap(ReadOnlySpan<byte> xmp)
+        => xmp.IndexOf("http://ns.adobe.com/hdr-gain-map/"u8) >= 0 ||
+           xmp.IndexOf("http://ns.apple.com/HDRGainMap/"u8) >= 0;
 
     private static List<Segment> Strip(List<Segment> original, bool isSecondary, long? gainMapLength, Action<PictureMetadata> strip)
     {
@@ -693,13 +810,19 @@ internal static class JpegMetadataSegments
             Replace(segments, parts, Split(App13, kept, _ => Photoshop.ToArray(), Photoshop.Length));
     }
 
-    private static void RefreshXmp(List<Segment> segments, uint width, uint height, bool turnedUpright, RegionMap? regions)
+    private static void RefreshXmp(List<Segment> segments, uint width, uint height, bool turnedUpright, RegionMap? regions, Attachments? attachments)
     {
+        byte[]? UpdateDirectory(byte[]? result)
+        {
+            return attachments is null ? result : JpegContainerXmp.Update(result,
+                attachments.GainMap.IsEmpty ? null : attachments.GainMap.Length, attachments.Video.Length);
+        }
+
         var newNames = new Dictionary<string, string>();
         foreach (var parts in segments.Where(segment => segment.Is(App1, ExtendedXmp)).GroupBy(ExtendedXmpName).ToList())
         {
             var packet = JoinExtendedXmp(parts);
-            var refreshed = packet is null ? null : EditedMetadata.RefreshXmp(packet, width, height, turnedUpright, regions);
+            var refreshed = packet is null ? null : UpdateDirectory(EditedMetadata.RefreshXmp(packet, width, height, turnedUpright, regions));
             if (refreshed is null)
             {
                 Replace(segments, parts, []);
@@ -725,6 +848,9 @@ internal static class JpegMetadataSegments
             var refreshed = EditedMetadata.RefreshXmp(packet, width, height, turnedUpright, regions);
             if (refreshed?.Length > MaxPayloadBytes - Xmp.Length)
                 refreshed = EditedMetadata.ContainsEncodedPicture(packet) ? null : packet;
+            refreshed = UpdateDirectory(refreshed);
+            if (refreshed?.Length > MaxPayloadBytes - Xmp.Length)
+                throw new InvalidDataException("The updated directory is too long for a JPEG segment.");
             Replace(segments, [segment], refreshed is null ? [] : [new Segment(App1, [.. Xmp, .. refreshed])]);
         }
     }

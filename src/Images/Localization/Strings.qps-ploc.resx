@@ -9252,6 +9252,15 @@ Details written to:
   <data name="MainToastRotationSavedToFile" xml:space="preserve">
     <value>[!!!!!! Rotation saved to file !!!!!!]</value>
   </data>
+  <data name="MainJpegGainMapDropped" xml:space="preserve">
+    <value>[!!!!!!!!!! Images couldn't keep the HDR gain map. !!!!!!!!!!]</value>
+  </data>
+  <data name="MainJpegVideoDropped" xml:space="preserve">
+    <value>[!!!!!!!!!! Images couldn't keep the motion video. !!!!!!!!!!]</value>
+  </data>
+  <data name="MainJpegGainMapAndVideoDropped" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Images couldn't keep the HDR gain map or the motion video. !!!!!!!!!!!!]</value>
+  </data>
   <data name="MainToastCropAppliedToFile" xml:space="preserve">
     <value>[!!!!! Crop applied to file !!!!!]</value>
   </data>
@@ -9308,6 +9317,9 @@ Details written to:
   </data>
   <data name="MainToastGpsRemovedFromSidecar" xml:space="preserve">
     <value>[!!!!!!!!!!! GPS location removed from the sidecar file !!!!!!!!!!!]</value>
+  </data>
+  <data name="MainMotionVideoRemoved" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Images removed the motion video too, because it can hold the details you removed. !!!!!!!!!!!!]</value>
   </data>
   <data name="MainToastGpsSidecarFailed" xml:space="preserve">
     <value>[!!!!!!!!!!!! GPS location removed from the photo, but its sidecar file could not be changed !!!!!!!!!!!!]</value>
