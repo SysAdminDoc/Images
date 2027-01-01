@@ -299,6 +299,33 @@ public sealed class SettingsViewModelTests
         Assert.Equal(Strings.SettingsLocalDataRestored, viewModel.SettingsStatusText);
     }
 
+    // V140-367: a reset that couldn't clear a store in use still says the stack covers went.
+    [Fact]
+    public void LocalStorageReset_ThatLeavesAStoreInUse_StillSaysTheStackCoversWent()
+    {
+        using var temp = TestDirectory.Create();
+        var settings = new SettingsService(Path.Combine(temp.Path, "settings.db"));
+        File.WriteAllText(Path.Combine(temp.Path, "catalog.db"), "catalog");
+        var held = Path.Combine(temp.Path, "semantic-index.db");
+        File.WriteAllText(held, "semantic");
+        var cover = Path.Combine(temp.Path, "b.jpg");
+        GalleryStackCovers.Choose(settings, [Path.Combine(temp.Path, "a.jpg"), cover], cover);
+        var viewModel = new SettingsViewModel(settings, new LocalDataStoreRegistry(() => temp.Path));
+
+        using (new FileStream(held, FileMode.Open, FileAccess.Read, FileShare.Read))
+            viewModel.ClearDerivedDataCommand.Execute(null);
+
+        Assert.Empty(GalleryStackCovers.Read(settings));
+        Assert.Equal(SettingsViewModel.SettingsStatusToneKind.Warning, viewModel.SettingsStatusTone);
+        var partial = Strings.Get("SettingsLocalDataQuarantinedPartialWithStackCoversFormat_One");
+        Assert.StartsWith(partial[..partial.IndexOf("{0}", StringComparison.Ordinal)] + "1 ", viewModel.SettingsStatusText, StringComparison.Ordinal);
+        Assert.Contains("gallery stack covers", viewModel.SettingsStatusText, StringComparison.Ordinal);
+
+        viewModel.StatusUndo.UndoCommand.Execute(null);
+
+        Assert.Equal([cover], GalleryStackCovers.Read(settings).Keys);
+    }
+
     [Fact]
     public void SettingsTransfer_PreviewsAppliesAndRefreshesPortableState()
     {

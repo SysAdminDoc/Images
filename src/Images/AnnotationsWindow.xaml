@@ -180,20 +180,6 @@
                                    AutomationProperties.LiveSetting="Assertive"
                                    a11y:LiveRegionBehavior.AnnounceChanges="True" />
                     </Border>
-
-                    <Border x:Name="UnfollowedEditsPanel"
-                            Visibility="Collapsed"
-                            Margin="0,8,0,0"
-                            Padding="10,8"
-                            CornerRadius="{StaticResource Radius.Sm.CR}"
-                            BorderThickness="1"
-                            Background="{DynamicResource WarningPanelBrush}"
-                            BorderBrush="{DynamicResource YellowBrush}">
-                        <TextBlock x:Name="UnfollowedEditsText"
-                                   Style="{StaticResource Text.Caption}"
-                                   TextWrapping="Wrap"
-                                   Text="{loc:Loc AnnotationUnfollowedEditsWarning}" />
-                    </Border>
                 </StackPanel>
             </ScrollViewer>
 

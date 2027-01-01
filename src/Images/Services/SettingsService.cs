@@ -345,6 +345,33 @@ public sealed class SettingsService
         }
     }
 
+    /// <summary>
+    /// V140-367: a copy of the whole store (settings, shortcuts, recent folders), for
+    /// <see cref="RestoreSnapshot"/>. Null when settings aren't stored. The caller disposes it.
+    /// </summary>
+    internal SqliteConnection? TakeSnapshot()
+    {
+        if (!_isAvailable)
+            return null;
+
+        var copy = new SqliteConnection("Data Source=:memory:");
+        copy.Open();
+        using var conn = Open();
+        conn.BackupDatabase(copy);
+        return copy;
+    }
+
+    /// <summary>Puts the whole store back the way <see cref="TakeSnapshot"/> found it.</summary>
+    internal void RestoreSnapshot(SqliteConnection snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        if (!_isAvailable)
+            return;
+
+        using var conn = Open();
+        snapshot.BackupDatabase(conn);
+    }
+
     internal void ApplyPortableSettings(
         IReadOnlyDictionary<string, string> settings,
         IReadOnlyList<HotkeyOverride> hotkeys,

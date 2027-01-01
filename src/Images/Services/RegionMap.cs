@@ -8,12 +8,14 @@ namespace Images.Services;
 
 /// <summary>
 /// V140-42: follows where the points of an upright picture go through crops, turns, flips and
-/// resizes, so face and object regions saved on the picture can move with it.
+/// resizes, so face and object regions saved on the picture can move with it. Since V140-367 also
+/// through a straighten and a perspective fix, which is why the map is projective.
 /// </summary>
 internal sealed class RegionMap
 {
-    // x' = a*x + b*y + c and y' = d*x + e*y + f, in pixels.
-    private double _a = 1, _b, _c, _d, _e = 1, _f;
+    // x' = (a*x + b*y + c) / w and y' = (d*x + e*y + f) / w with w = g*x + h*y + i, in pixels. Only a
+    // perspective fix makes g or h other than 0.
+    private double _a = 1, _b, _c, _d, _e = 1, _f, _g, _h, _i = 1;
 
     // The same for a point of the picture as stored, before its orientation tag turned it upright,
     // to the upright source (V140-318).
@@ -53,11 +55,25 @@ internal sealed class RegionMap
     public int Width { get; private set; }
     public int Height { get; private set; }
 
-    /// <summary>False after an edit, such as a perspective fix, that a rectangle can't follow.</summary>
+    /// <summary>False after a perspective fix whose corners don't make a picture a point can follow.</summary>
     public bool CanMap { get; private set; } = true;
 
-    /// <summary>How much a length on the upright source grows or shrinks on the edited picture.</summary>
-    public double Scale => Math.Sqrt(Math.Abs((_a * _e) - (_b * _d)));
+    /// <summary>
+    /// How much a length on the upright source grows or shrinks on the edited picture, at its center
+    /// (the same everywhere unless a perspective fix stretched one side more than the other).
+    /// </summary>
+    public double Scale
+    {
+        get
+        {
+            var (cx, cy) = (SourceWidth / 2d, SourceHeight / 2d);
+            var center = ToEdited(cx, cy);
+            var right = ToEdited(cx + 1, cy);
+            var down = ToEdited(cx, cy + 1);
+            var area = ((right.X - center.X) * (down.Y - center.Y)) - ((right.Y - center.Y) * (down.X - center.X));
+            return double.IsFinite(area) ? Math.Sqrt(Math.Abs(area)) : 1;
+        }
+    }
 
     public void Crop(int x, int y, int width, int height) => Then(1, 0, -x, 0, 1, -y, width, height);
 
@@ -82,17 +98,37 @@ internal sealed class RegionMap
              width, height);
     }
 
-    public void Lose() => CanMap = false;
+    /// <summary>
+    /// A perspective fix: <paramref name="points"/> holds four (from x, from y, to x, to y) the way
+    /// ImageMagick's perspective distort takes them, onto a picture of the given size.
+    /// </summary>
+    public void Perspective(IReadOnlyList<double> points, int width, int height)
+    {
+        if (points.Count != 16 || SolveHomography(points) is not { } m)
+        {
+            CanMap = false;
+            return;
+        }
+
+        Then(m, width, height);
+    }
 
     /// <summary>Where a point of the upright source, in pixels, lands on the edited picture.</summary>
-    public (double X, double Y) ToEdited(double x, double y) => ((_a * x) + (_b * y) + _c, (_d * x) + (_e * y) + _f);
+    public (double X, double Y) ToEdited(double x, double y)
+    {
+        var w = (_g * x) + (_h * y) + _i;
+        return (((_a * x) + (_b * y) + _c) / w, ((_d * x) + (_e * y) + _f) / w);
+    }
 
     /// <summary>The point of the upright source, in pixels, that lands on this point of the edited picture.</summary>
     public (double X, double Y) ToSource(double x, double y)
     {
-        var determinant = (_a * _e) - (_b * _d);
-        var (dx, dy) = (x - _c, y - _f);
-        return (((_e * dx) - (_b * dy)) / determinant, ((_a * dy) - (_d * dx)) / determinant);
+        // The inverse is the adjugate over the determinant, which the division by w cancels.
+        var (ia, ib, ic) = ((_e * _i) - (_f * _h), (_c * _h) - (_b * _i), (_b * _f) - (_c * _e));
+        var (id, ie, iff) = ((_f * _g) - (_d * _i), (_a * _i) - (_c * _g), (_c * _d) - (_a * _f));
+        var (ig, ih, ii) = ((_d * _h) - (_e * _g), (_b * _g) - (_a * _h), (_a * _e) - (_b * _d));
+        var w = (ig * x) + (ih * y) + ii;
+        return (((ia * x) + (ib * y) + ic) / w, ((id * x) + (ie * y) + iff) / w);
     }
 
     /// <summary>Where a point of the picture as stored, in pixels, lands on the edited picture.</summary>
@@ -109,16 +145,72 @@ internal sealed class RegionMap
     }
 
     private void Then(double a, double b, double c, double d, double e, double f, int width, int height)
+        => Then([a, b, c, d, e, f, 0, 0, 1], width, height);
+
+    // Follows the map so far with the 3x3 matrix t, given row by row.
+    private void Then(double[] t, int width, int height)
     {
-        var (a0, b0, c0, d0, e0, f0) = (_a, _b, _c, _d, _e, _f);
-        _a = (a * a0) + (b * d0);
-        _b = (a * b0) + (b * e0);
-        _c = (a * c0) + (b * f0) + c;
-        _d = (d * a0) + (e * d0);
-        _e = (d * b0) + (e * e0);
-        _f = (d * c0) + (e * f0) + f;
+        double[] m = [_a, _b, _c, _d, _e, _f, _g, _h, _i];
+        var r = new double[9];
+        for (var row = 0; row < 3; row++)
+        {
+            for (var column = 0; column < 3; column++)
+                r[(row * 3) + column] = (t[row * 3] * m[column]) + (t[(row * 3) + 1] * m[3 + column]) + (t[(row * 3) + 2] * m[6 + column]);
+        }
+
+        (_a, _b, _c, _d, _e, _f, _g, _h, _i) = (r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8]);
         Width = Math.Max(1, width);
         Height = Math.Max(1, height);
+    }
+
+    // The projective matrix taking each "from" point to its "to" point, with i = 1: eight equations in
+    // eight unknowns, solved by elimination. Null when the corners don't pin one down.
+    private static double[]? SolveHomography(IReadOnlyList<double> points)
+    {
+        var rows = new double[8, 9];
+        for (var k = 0; k < 4; k++)
+        {
+            var (x, y, u, v) = (points[k * 4], points[(k * 4) + 1], points[(k * 4) + 2], points[(k * 4) + 3]);
+            double[] first = [x, y, 1, 0, 0, 0, -u * x, -u * y, u];
+            double[] second = [0, 0, 0, x, y, 1, -v * x, -v * y, v];
+            for (var column = 0; column < 9; column++)
+            {
+                rows[k * 2, column] = first[column];
+                rows[(k * 2) + 1, column] = second[column];
+            }
+        }
+
+        for (var pivot = 0; pivot < 8; pivot++)
+        {
+            var best = pivot;
+            for (var row = pivot + 1; row < 8; row++)
+            {
+                if (Math.Abs(rows[row, pivot]) > Math.Abs(rows[best, pivot]))
+                    best = row;
+            }
+
+            if (Math.Abs(rows[best, pivot]) < 1e-12)
+                return null;
+
+            for (var column = 0; column < 9; column++)
+                (rows[pivot, column], rows[best, column]) = (rows[best, column], rows[pivot, column]);
+
+            for (var row = 0; row < 8; row++)
+            {
+                if (row == pivot)
+                    continue;
+
+                var factor = rows[row, pivot] / rows[pivot, pivot];
+                for (var column = pivot; column < 9; column++)
+                    rows[row, column] -= factor * rows[pivot, column];
+            }
+        }
+
+        var h = new double[9];
+        for (var k = 0; k < 8; k++)
+            h[k] = rows[k, 8] / rows[k, k];
+        h[8] = 1;
+        return h.All(double.IsFinite) ? h : null;
     }
 
     /// <summary>
@@ -141,11 +233,7 @@ internal sealed class RegionMap
 
         return (x0 / Width, y0 / Height, (x1 - x0) / Width, (y1 - y0) / Height);
 
-        (double X, double Y) Apply(double fx, double fy)
-        {
-            var (x, y) = (fx * SourceWidth, fy * SourceHeight);
-            return ((_a * x) + (_b * y) + _c, (_d * x) + (_e * y) + _f);
-        }
+        (double X, double Y) Apply(double fx, double fy) => ToEdited(fx * SourceWidth, fy * SourceHeight);
     }
 }
 

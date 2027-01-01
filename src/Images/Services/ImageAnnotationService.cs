@@ -239,8 +239,8 @@ public static class ImageAnnotationService
     /// <summary>
     /// V140-312: with <paramref name="sourceGrid"/> the blocks are the source picture's, counted from
     /// its corner and carried through the edits before the annotation, so a box after a crop by an
-    /// offset that isn't a whole block still covers whole source blocks. After an edit the grid can't
-    /// follow (a perspective fix or a straighten) the blocks are counted from this picture's corner.
+    /// offset that isn't a whole block still covers whole source blocks, a straighten or a perspective
+    /// fix included (V140-367). If the grid can't be followed, the blocks are counted from this picture's corner.
     /// V140-318: the corner is the one of the picture as stored, so on a photo turned upright by its
     /// orientation tag the blocks still line up with the file's.
     /// </summary>
@@ -304,18 +304,20 @@ public static class ImageAnnotationService
     /// blocks are counted from the corner of the picture as stored, before its orientation tag.
     /// </summary>
     internal static RegionMap RedactGridFor(string path, int uprightWidth, int uprightHeight)
+        => RegionMap.Start(uprightWidth, uprightHeight, StoredOrientationOf(path));
+
+    /// <summary>The orientation tag of the file as stored, or 0 when it has none or can't be read.</summary>
+    internal static int StoredOrientationOf(string path)
     {
-        var orientation = 0;
         try
         {
             using var header = MagickSafeReader.Ping(path);
-            orientation = (int)header.Orientation;
+            return (int)header.Orientation;
         }
         catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidOperationException)
         {
+            return 0;
         }
-
-        return RegionMap.Start(uprightWidth, uprightHeight, orientation);
     }
 
     /// <summary>

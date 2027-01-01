@@ -50,6 +50,32 @@ public sealed class RegionMapTests
         </x:xmpmeta>
         """;
 
+    // V140-367: a perspective fix takes each corner it was given to its place, and back.
+    [Fact]
+    public void Perspective_TakesEachControlPointWhereTheFixPutsIt_AndBack()
+    {
+        var map = RegionMap.Start(80, 60);
+        map.Crop(0, 0, 80, 60);
+        double[] points = [10, 8, 0, 0, 70, 2, 99, 0, 78, 58, 99, 74, 4, 52, 0, 74];
+        map.Perspective(points, 100, 75);
+
+        Assert.True(map.CanMap);
+        Assert.Equal((100, 75), (map.Width, map.Height));
+        for (var k = 0; k < 4; k++)
+        {
+            var (x, y) = map.ToEdited(points[k * 4], points[(k * 4) + 1]);
+            Assert.Equal(points[(k * 4) + 2], x, 6);
+            Assert.Equal(points[(k * 4) + 3], y, 6);
+            var (sourceX, sourceY) = map.ToSource(x, y);
+            Assert.Equal(points[k * 4], sourceX, 6);
+            Assert.Equal(points[(k * 4) + 1], sourceY, 6);
+        }
+
+        var flat = RegionMap.Start(80, 60);
+        flat.Perspective([0, 0, 0, 0, 10, 10, 50, 0, 20, 20, 50, 50, 30, 30, 0, 50], 50, 50);
+        Assert.False(flat.CanMap);
+    }
+
     [Theory]
     [InlineData("rotate90", 0.75, 0.25, 0.1, 0.1, 200, 400)]
     [InlineData("rotate180", 0.75, 0.75, 0.1, 0.1, 400, 200)]

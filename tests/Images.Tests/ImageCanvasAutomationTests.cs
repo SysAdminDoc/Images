@@ -17,7 +17,7 @@ namespace Images.Tests;
 
 /// <summary>What a screen reader hears for the picture itself.</summary>
 [Collection("LocalizationCulture")]
-public sealed class ImageCanvasAutomationTests
+public sealed class ImageCanvasAutomationTests : IClassFixture<SettingsRestoreFixture>
 {
     private const string IptcNamespace = "xmlns:Iptc4xmpCore=\"http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/\"";
     private const string DublinCoreNamespace = "xmlns:dc=\"http://purl.org/dc/elements/1.1/\"";

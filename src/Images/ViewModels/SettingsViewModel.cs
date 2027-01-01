@@ -1642,7 +1642,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
                     LocalDataStoreRegistry.FormatBytes(result.ClearedBytes),
                     result.BatchDirectory)
                 : Strings.FormatPlural(
-                    "SettingsLocalDataQuarantinedPartialFormat",
+                    covers is null ? "SettingsLocalDataQuarantinedPartialFormat" : "SettingsLocalDataQuarantinedPartialWithStackCoversFormat",
                     result.ClearedStores,
                     result.ClearedStores,
                     result.FailedStoreIds.Count,

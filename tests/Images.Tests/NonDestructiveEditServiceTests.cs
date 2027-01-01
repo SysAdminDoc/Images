@@ -245,6 +245,71 @@ public sealed class NonDestructiveEditServiceTests
                 Assert.True(black == (x >= 8 && x < 24 && y >= 16 && y < 32), $"({x},{y}) is {color}");
             }
         }
+
+        // V140-367: the edit preview, made from the upright decoded picture, covers the same blocks.
+        var upright = System.Windows.Media.Imaging.BitmapSource.Create(
+            40, 48, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null,
+            Enumerable.Repeat((byte)0xC0, 40 * 48 * 4).ToArray(), 40 * 4);
+        var preview = new System.Windows.Media.Imaging.FormatConvertedBitmap(
+            ImageExportService.RenderPreview(upright, [annotation], path), System.Windows.Media.PixelFormats.Bgra32, null, 0);
+        Assert.Equal((40, 48), (preview.PixelWidth, preview.PixelHeight));
+        var shown = new byte[40 * 48 * 4];
+        preview.CopyPixels(shown, 40 * 4, 0);
+        for (var y = 0; y < 48; y++)
+        {
+            for (var x = 0; x < 40; x++)
+            {
+                var offset = (y * 40 + x) * 4;
+                var black = shown[offset] == 0 && shown[offset + 1] == 0 && shown[offset + 2] == 0;
+                Assert.True(black == (x >= 8 && x < 24 && y >= 16 && y < 32), $"preview ({x},{y})");
+            }
+        }
+    }
+
+    // V140-367: a Redact box placed on a red square of the unedited photo still covers that square
+    // in the saved copy after a perspective fix or a straighten moved it.
+    [Theory]
+    [InlineData("perspective")]
+    [InlineData("straighten")]
+    public void Save_RedactAfterAPerspectiveFixOrStraighten_CoversTheContentItWasPlacedOn(string kind)
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "keystone.png");
+        using (var source = new MagickImage(MagickColors.Gray, 80, 60))
+        {
+            new ImageMagick.Drawing.Drawables().FillColor(MagickColors.Red).Rectangle(40, 30, 45, 35).Draw(source);
+            source.Write(path, MagickFormat.Png);
+        }
+
+        var step = kind == "perspective"
+            ? new EditOperation("p", "perspective", DateTimeOffset.UtcNow, true, PerspectiveCorrectionService.CreateFromCorners(
+                new PerspectivePoint(10, 8), new PerspectivePoint(70, 2), new PerspectivePoint(78, 58), new PerspectivePoint(4, 52), 80, 60).ToEditParameters())
+            : new EditOperation("s", "straighten", DateTimeOffset.UtcNow, true, new Dictionary<string, string> { ["degrees"] = "8" });
+        var box = new ImageAnnotationItem(ImageAnnotationKind.Redact, 38, 28, 10, 10, 0, 0, "", 1, "#F38BA8", 4, 28, []);
+        var annotation = new EditOperation("a", "annotation", DateTimeOffset.UtcNow, true,
+            new ImageAnnotationPlan([box]) { RedactBlockSize = ImageAnnotationService.RedactBlockSizeFor(path) }.ToEditParameters());
+
+        var saved = ImageExportService.Save(path, Path.Combine(temp.Path, "saved.png"), [step, annotation]);
+
+        using var image = new MagickImage(saved);
+        using var pixels = image.GetPixels();
+        var (red, black) = (0, 0);
+        for (var y = 0; y < (int)image.Height; y++)
+        {
+            for (var x = 0; x < (int)image.Width; x++)
+            {
+                var color = pixels.GetPixel(x, y).ToColor()!;
+                var (r, g, b) = (Level(color.R), Level(color.G), Level(color.B));
+                red += r > 0.8 && g < 0.3 && b < 0.3 ? 1 : 0;
+                // The corners a perspective fix or straighten leaves empty are transparent, not black.
+                black += r == 0 && g == 0 && b == 0 && Level(color.A) > 0.99 ? 1 : 0;
+            }
+        }
+
+        Assert.Equal(0, red);
+        Assert.InRange(black, 36, 40 * 40);
+
+        static double Level(double channel) => channel / Quantum.Max;
     }
 
     // V140-309: a sidecar asking for more retouch strokes, red-eye marks, annotations or pen points than

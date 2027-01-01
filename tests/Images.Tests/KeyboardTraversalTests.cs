@@ -15,7 +15,7 @@ namespace Images.Tests;
 
 /// <summary>Where the keyboard goes in the main window, and whether you can see it there.</summary>
 [Collection("LocalizationCulture")]
-public sealed class KeyboardTraversalTests
+public sealed class KeyboardTraversalTests : IClassFixture<SettingsRestoreFixture>
 {
     private static readonly string[] Groups = ["WorkflowRail", "ImageContextBar", "Viewport", "BottomToolbarGrid", "RightSidePanel"];
 

@@ -15,7 +15,7 @@ using Images.ViewModels;
 namespace Images.Tests;
 
 [Collection("LocalizationCulture")]
-public sealed class MainWindowInputTests
+public sealed class MainWindowInputTests : IClassFixture<SettingsRestoreFixture>
 {
     [Fact]
     public void IsTextEntryElement_DetectsEditableControls()

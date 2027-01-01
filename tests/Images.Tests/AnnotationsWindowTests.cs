@@ -156,42 +156,6 @@ public sealed class AnnotationsWindowTests
         });
     }
 
-    // V140-319: annotations follow a resize already in the photo's edits, but not a perspective fix,
-    // so only for a photo with one does the window say it draws on the photo before that step.
-    [Fact]
-    public void UnfollowedEditsNotice_ShowsOnlyWhenThePhotosEditsHoldAPerspectiveFix()
-    {
-        WindowThread.Run(() =>
-        {
-            using var temp = TestDirectory.Create();
-            var resized = Path.Combine(temp.Path, "resized.png");
-            var corrected = Path.Combine(temp.Path, "corrected.png");
-            foreach (var path in new[] { resized, corrected })
-            {
-                using var image = ExportEncoderServiceTests.SolidImage(40, 30);
-                image.Write(path, ImageMagick.MagickFormat.Png);
-            }
-
-            var edits = new NonDestructiveEditService();
-            Assert.True(edits.AppendOperation(resized, "resize", new Dictionary<string, string> { ["width"] = "20", ["height"] = "15" }).Success);
-            Assert.True(edits.AppendOperation(corrected, "perspective", new Dictionary<string, string>()).Success);
-
-            var plain = new AnnotationsWindow(resized, _ => { });
-            var warned = new AnnotationsWindow(corrected, _ => { });
-            try
-            {
-                Assert.Equal(Visibility.Collapsed, Assert.IsType<Border>(plain.FindName("UnfollowedEditsPanel")).Visibility);
-                Assert.Equal(Visibility.Visible, Assert.IsType<Border>(warned.FindName("UnfollowedEditsPanel")).Visibility);
-                Assert.Equal(Strings.AnnotationUnfollowedEditsWarning, Assert.IsType<TextBlock>(warned.FindName("UnfollowedEditsText")).Text);
-            }
-            finally
-            {
-                plain.Close();
-                warned.Close();
-            }
-        });
-    }
-
     [Fact]
     public void ShouldHandleWindowKey_IgnoresTextEntryFocus()
     {

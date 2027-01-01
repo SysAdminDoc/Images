@@ -60,11 +60,6 @@ public partial class AnnotationsWindow : Window
             WindowChrome.ApplyDarkCaption(hwnd);
         };
 
-        // V140-319: annotations follow a crop, turn, flip or resize already in the photo's edits, but
-        // not a perspective fix or a straighten, so the window says so.
-        if (NonDestructiveEditService.HasStepAnnotationsCannotFollow(imagePath))
-            UnfollowedEditsPanel.Visibility = Visibility.Visible;
-
         LoadPreview();
         UpdateStyleText();
         UpdateToolStatus();

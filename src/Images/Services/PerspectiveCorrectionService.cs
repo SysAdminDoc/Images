@@ -118,12 +118,16 @@ public static class PerspectiveCorrectionService
                normalized.OutputHeight == identity.OutputHeight;
     }
 
-    public static void Apply(MagickImage image, PerspectiveCorrectionPlan plan)
+    /// <summary>
+    /// Straightens the picture. Returns the control points it moved, four of (from x, from y, to x,
+    /// to y), so annotations and regions can follow (V140-367), or null when the plan changes nothing.
+    /// </summary>
+    public static double[]? Apply(MagickImage image, PerspectiveCorrectionPlan plan)
     {
         ArgumentNullException.ThrowIfNull(image);
         var normalized = Normalize(plan, (int)image.Width, (int)image.Height);
         if (IsIdentity(normalized, (int)image.Width, (int)image.Height))
-            return;
+            return null;
         // Each side may grow four times, so steps in a row would multiply the area without bound (V140-342).
         NonDestructiveEditService.CheckStepTarget(image, normalized.OutputWidth, normalized.OutputHeight);
 
@@ -136,14 +140,15 @@ public static class PerspectiveCorrectionService
             Viewport = new MagickGeometry(0, 0, (uint)normalized.OutputWidth, (uint)normalized.OutputHeight)
         };
 
-        image.Distort(
-            settings,
-            [
-                normalized.TopLeft.X, normalized.TopLeft.Y, 0, 0,
-                normalized.TopRight.X, normalized.TopRight.Y, normalized.OutputWidth - 1, 0,
-                normalized.BottomRight.X, normalized.BottomRight.Y, normalized.OutputWidth - 1, normalized.OutputHeight - 1,
-                normalized.BottomLeft.X, normalized.BottomLeft.Y, 0, normalized.OutputHeight - 1
-            ]);
+        double[] points =
+        [
+            normalized.TopLeft.X, normalized.TopLeft.Y, 0, 0,
+            normalized.TopRight.X, normalized.TopRight.Y, normalized.OutputWidth - 1, 0,
+            normalized.BottomRight.X, normalized.BottomRight.Y, normalized.OutputWidth - 1, normalized.OutputHeight - 1,
+            normalized.BottomLeft.X, normalized.BottomLeft.Y, 0, normalized.OutputHeight - 1
+        ];
+        image.Distort(settings, points);
+        return points;
     }
 
     public static PerspectiveCorrectionPlan CreateFromCorners(

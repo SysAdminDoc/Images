@@ -6426,7 +6426,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 {
                     try
                     {
-                        image = ImageExportService.RenderPreview(bitmap, editOperations);
+                        image = ImageExportService.RenderPreview(bitmap, editOperations, path);
                         animation = null;
                         decoderUsed = $"{decoderUsed} + {editOperations.Count} edit preview";
                     }
@@ -7519,7 +7519,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             var result = RawDevelopService.TryLoad(normalizedPath, editOperations) ?? ImageLoader.Load(normalizedPath);
             var display = ApplyArchiveDisplayFilters(result.Image, isArchiveBookPage, ArchiveOldScanFilterEnabled);
             if (editOperations.Count > 0 && display is BitmapSource bitmap)
-                display = ImageExportService.RenderPreview(bitmap, editOperations);
+                display = ImageExportService.RenderPreview(bitmap, editOperations, normalizedPath);
 
             image = display;
             return true;

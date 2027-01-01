@@ -5,7 +5,7 @@ using System.Windows.Threading;
 namespace Images.Tests;
 
 [Collection("WpfSmoke")]
-public sealed class WindowThreadTests
+public sealed class WindowThreadTests : IClassFixture<SettingsRestoreFixture>
 {
     [Fact]
     public void AFailedOrStuckWindowTest_DoesNotStopTheNextOne()

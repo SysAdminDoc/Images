@@ -129,34 +129,6 @@ public sealed class NonDestructiveEditService
         }
     }
 
-    /// <summary>
-    /// V140-319: true when the picture's enabled edits hold a step that annotations added after it
-    /// can't follow (a perspective fix, or a straighten that turns the picture), so they are drawn
-    /// where they were placed on the picture before that step.
-    /// </summary>
-    public static bool HasStepAnnotationsCannotFollow(string imagePath)
-    {
-        try
-        {
-            var normalizedPath = NormalizeImagePath(imagePath, requireExistingImage: false);
-            if (!File.Exists(ReadSidecarPath(normalizedPath)))
-                return false;
-
-            return ToSnapshot(LoadDocumentOrDefault(normalizedPath), "", normalizedPath).Operations.Any(operation =>
-                operation.Enabled && NormalizeKind(operation.Kind) switch
-                {
-                    "perspective" => true,
-                    "straighten" => StraightenGeometry.Snap(ParseDouble(operation.Parameters, "degrees", 0)) != 0,
-                    _ => false
-                });
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or NotSupportedException or JsonException or System.Xml.XmlException)
-        {
-            Log.LogDebug(ex, "Could not read the edits of {Path} for the Annotations window", imagePath);
-            return false;
-        }
-    }
-
     public bool HasEnabledOperations(string imagePath, string? virtualCopyId = null)
     {
         var snapshot = LoadSnapshot(imagePath);
@@ -416,7 +388,11 @@ public sealed class NonDestructiveEditService
     }
 
     /// <summary>Returns where the edit moved the picture's points, for saved face and object regions.</summary>
-    internal static RegionMap ApplyOperations(MagickImage image, IEnumerable<EditOperation> operations)
+    /// <param name="storedOrientation">
+    /// The source file's orientation tag, for a picture that came without its EXIF profile, such as a
+    /// preview made from the decoded bitmap (V140-367). Null reads it from <paramref name="image"/>.
+    /// </param>
+    internal static RegionMap ApplyOperations(MagickImage image, IEnumerable<EditOperation> operations, int? storedOrientation = null)
     {
         // V140-342: a sidecar that came with a photo replays on open and for its thumbnail, so no
         // stack of steps may make the viewer allocate without bound.
@@ -424,7 +400,7 @@ public sealed class NonDestructiveEditService
         if (enabled.Count > MaxEnabledSteps)
             throw new EditStackLimitException(Strings.Format(nameof(Strings.EditStackTooManyStepsFormat), enabled.Count, MaxEnabledSteps));
 
-        var regions = RegionMap.Start((int)image.Width, (int)image.Height, StoredOrientation(image));
+        var regions = RegionMap.Start((int)image.Width, (int)image.Height, storedOrientation ?? StoredOrientation(image));
         foreach (var operation in enabled)
         {
 
@@ -451,19 +427,20 @@ public sealed class NonDestructiveEditService
                     ImageAutoEnhanceService.Apply(image, ImageAutoEnhanceService.FromParameters(operation.Parameters));
                     break;
                 case "annotation":
-                    // The edits so far moved the picture the annotations were placed on (V140-319) and
-                    // the source's compression grid that Redact boxes follow. After a step the map can't
-                    // follow they stay where they were placed, which the Annotations window says.
+                    // The edits so far moved the picture the annotations were placed on (V140-319), a
+                    // straighten and a perspective fix included (V140-367), and the source's compression
+                    // grid that Redact boxes follow. Only a perspective fix whose corners pin down no
+                    // picture leaves them where they were placed.
                     var annotations = ImageAnnotationService.FromParameters(operation.Parameters);
                     if (regions.CanMap)
                         annotations = ImageAnnotationService.MapToEdited(annotations, regions);
                     ImageAnnotationService.Apply(image, annotations, regions);
                     break;
                 case "perspective":
-                    PerspectiveCorrectionService.Apply(
-                        image,
-                        PerspectiveCorrectionService.FromParameters(operation.Parameters, (int)image.Width, (int)image.Height));
-                    regions.Lose();
+                    if (PerspectiveCorrectionService.Apply(
+                            image,
+                            PerspectiveCorrectionService.FromParameters(operation.Parameters, (int)image.Width, (int)image.Height)) is { } moved)
+                        regions.Perspective(moved, (int)image.Width, (int)image.Height);
                     break;
                 case "local-exposure":
                     LocalExposureBrushService.Apply(image, LocalExposureBrushService.FromParameters(operation.Parameters));
@@ -479,8 +456,12 @@ public sealed class NonDestructiveEditService
                         regions.Rotate(degrees, (int)image.Width, (int)image.Height);
                     break;
                 case "straighten":
-                    if (ApplyStraighten(image, operation.Parameters))
-                        regions.Lose();
+                    var (canvasWidth, canvasHeight) = ((int)image.Width, (int)image.Height);
+                    if (ApplyStraighten(image, operation.Parameters, out var straightened))
+                    {
+                        regions.Rotate(straightened, canvasWidth, canvasHeight);
+                        regions.Crop((canvasWidth - (int)image.Width) / 2, (canvasHeight - (int)image.Height) / 2, (int)image.Width, (int)image.Height);
+                    }
                     break;
                 case "flip-horizontal":
                     image.Flop();
@@ -620,9 +601,9 @@ public sealed class NonDestructiveEditService
     // Turns the picture and keeps the largest rectangle of its shape inside it, centered. The turn
     // is a distort about the exact center on the same canvas: Rotate grows the canvas by its own
     // rounding, which put the kept rectangle a pixel or two off and let a blank corner in.
-    private static bool ApplyStraighten(MagickImage image, IReadOnlyDictionary<string, string> parameters)
+    private static bool ApplyStraighten(MagickImage image, IReadOnlyDictionary<string, string> parameters, out double degrees)
     {
-        var degrees = StraightenGeometry.Snap(ParseDouble(parameters, "degrees", 0));
+        degrees = StraightenGeometry.Snap(ParseDouble(parameters, "degrees", 0));
         if (degrees == 0)
             return false;
 

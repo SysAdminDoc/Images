@@ -309,13 +309,23 @@ public static class ImageExportService
     /// The edits on a decoded picture. A RAW develop step works on the RAW data instead, so it is
     /// left to <see cref="RawDevelopService"/> and <paramref name="source"/> should already show it.
     /// </summary>
-    public static BitmapSource RenderPreview(BitmapSource source, IReadOnlyList<EditOperation> operations)
+    /// <remarks>
+    /// With <paramref name="sourcePath"/>, Redact boxes count blocks from the corner of the file as
+    /// stored, the way the saved copy does, on a photo turned upright by its orientation tag (V140-367).
+    /// </remarks>
+    public static BitmapSource RenderPreview(BitmapSource source, IReadOnlyList<EditOperation> operations, string? sourcePath = null)
     {
         if (!operations.Any(operation => operation.Enabled && !RawDevelopService.IsDevelopKind(operation.Kind)))
             return source;
 
         using var image = ToMagickImage(source);
-        NonDestructiveEditService.ApplyOperations(image, operations);
+        // A comic page isn't the archive's picture, and a RAW is turned while LibRaw develops it.
+        var orientation = sourcePath is null ||
+            SupportedImageFormats.IsArchive(sourcePath) ||
+            SupportedImageFormats.IsRawExtension(Path.GetExtension(sourcePath))
+                ? (int?)null
+                : ImageAnnotationService.StoredOrientationOf(sourcePath);
+        NonDestructiveEditService.ApplyOperations(image, operations, orientation);
         return ToBitmapSource(image);
     }
 

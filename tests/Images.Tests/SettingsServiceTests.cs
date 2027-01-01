@@ -22,6 +22,34 @@ public sealed class SettingsServiceTests
         Assert.Equal([expected], recent);
     }
 
+    // V140-367: the window tests put the shared store back with this pair, recent folders included.
+    [Fact]
+    public void RestoreSnapshot_PutsBackEverySettingShortcutAndRecentFolder()
+    {
+        using var temp = TestDirectory.Create();
+        var service = new SettingsService(System.IO.Path.Combine(temp.Path, "settings.db"));
+        var before = Directory.CreateDirectory(System.IO.Path.Combine(temp.Path, "Before")).FullName;
+        var after = Directory.CreateDirectory(System.IO.Path.Combine(temp.Path, "After")).FullName;
+        service.SetInt("GalleryTileSize", 160);
+        service.TouchRecentFolder(before);
+
+        using (var snapshot = service.TakeSnapshot())
+        {
+            Assert.NotNull(snapshot);
+            service.SetInt("GalleryTileSize", 320);
+            service.SetBool("ReduceMotion", true);
+            service.SetHotkey("next", "J", "");
+            service.TouchRecentFolder(after);
+
+            service.RestoreSnapshot(snapshot);
+        }
+
+        Assert.Equal(160, service.GetInt("GalleryTileSize", 0));
+        Assert.Null(service.GetString("ReduceMotion"));
+        Assert.Null(service.GetHotkey("next"));
+        Assert.Equal([System.IO.Path.TrimEndingDirectorySeparator(before)], service.GetRecentFolders());
+    }
+
     [Fact]
     public void TouchRecentFolderSkipsMissingFolders()
     {
