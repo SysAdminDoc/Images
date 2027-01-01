@@ -187,7 +187,7 @@ public sealed partial class PluginService
     /// </summary>
     public PluginInfo SetEnabled(string id, bool enabled)
     {
-        var folder = FolderFor(id) ?? throw new DirectoryNotFoundException($"There is no plugin named {id}.");
+        var folder = FolderFor(id) ?? throw new DirectoryNotFoundException(Strings.Format(nameof(Strings.PluginNotFoundByNameFormat), id));
         using var files = PluginFiles.Read(folder, keepLocked: false);
         lock (PinLock)
         {

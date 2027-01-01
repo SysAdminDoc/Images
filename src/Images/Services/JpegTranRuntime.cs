@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -14,7 +15,7 @@ public static class JpegTranRuntime
     public const string EnvironmentVariable = "IMAGES_JPEGTRAN_EXE";
 
     private const int VersionTimeoutMilliseconds = 1500;
-    private const string AppLocalSource = "app-local Codecs\\JpegTran";
+    private static string AppLocalSource => Strings.JpegTranAppLocalSource;
 
     public static JpegTranRuntimeStatus Inspect()
         => Inspect(AppContext.BaseDirectory, Environment.GetEnvironmentVariable(EnvironmentVariable));
@@ -30,11 +31,11 @@ public static class JpegTranRuntime
             if (!string.IsNullOrWhiteSpace(environmentExecutablePath))
             {
                 return JpegTranRuntimeStatus.Missing(
-                    $"{EnvironmentVariable} points to a missing jpegtran.exe: {NormalizePath(environmentExecutablePath)}");
+                    Strings.Format(nameof(Strings.JpegTranOverrideMissingFormat), EnvironmentVariable, NormalizePath(environmentExecutablePath)));
             }
 
             return JpegTranRuntimeStatus.Missing(
-                $"jpegtran not found; place an approved libjpeg-turbo jpegtran.exe under Codecs\\JpegTran or set {EnvironmentVariable}");
+                Strings.Format(nameof(Strings.JpegTranNotInstalledFormat), EnvironmentVariable));
         }
 
         if (location.RequiresJpeg62Dll)
@@ -43,7 +44,7 @@ public static class JpegTranRuntime
             if (!File.Exists(jpeg62Path))
             {
                 return JpegTranRuntimeStatus.Missing(
-                    $"jpegtran dependency missing: place jpeg62.dll next to {NormalizePath(location.ExecutablePath)}");
+                    Strings.Format(nameof(Strings.JpegTranDependencyMissingFormat), NormalizePath(location.ExecutablePath)));
             }
         }
 
@@ -55,7 +56,7 @@ public static class JpegTranRuntime
             Source: location.Source,
             Version: version,
             Sha256: sha256,
-            StatusText: $"jpegtran available via {location.Source}");
+            StatusText: Strings.Format(nameof(Strings.JpegTranAvailableFormat), location.Source));
     }
 
     internal static JpegTranRuntimeLocation? ResolveExecutable(string baseDirectory, string? environmentExecutablePath)
@@ -164,7 +165,7 @@ public sealed record JpegTranRuntimeStatus(
     public static JpegTranRuntimeStatus Missing(string statusText) => new(
         Available: false,
         ExecutablePath: null,
-        Source: "Not found",
+        Source: Strings.ExternalToolSourceNotFound,
         Version: null,
         Sha256: null,
         StatusText: statusText);

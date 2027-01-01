@@ -93,7 +93,7 @@ public static class EmailShareService
         Func<string, Stream>? openAttachment = null)
     {
         if (string.IsNullOrWhiteSpace(imagePath))
-            throw new ArgumentException("An image path is required.", nameof(imagePath));
+            throw new ArgumentException(Strings.AdjustImagePathRequired, nameof(imagePath));
 
         var sourcePath = Path.GetFullPath(imagePath);
         if (!File.Exists(sourcePath))

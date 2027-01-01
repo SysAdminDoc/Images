@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -50,7 +51,7 @@ public sealed record ExportEncoderStatus(
     {
         get
         {
-            var fallback = $"{Pin.Format} export uses Magick.NET";
+            var fallback = Strings.Format(nameof(Strings.ExportEncoderMagickFallbackFormat), Pin.Format);
             return HashState switch
             {
                 ExportEncoderHashState.Matches => $"available for {Pin.Format} export",
@@ -167,7 +168,7 @@ public static class ExportEncoderRuntime
             "cwebp" => ExportEncoderKind.Cwebp,
             "avifenc" => ExportEncoderKind.Avifenc,
             "cjxl" => ExportEncoderKind.Cjxl,
-            _ => throw new InvalidDataException($"encoders.json pins an unknown encoder '{name}'."),
+            _ => throw new InvalidDataException(Strings.Format(nameof(Strings.ExportEncoderUnknownPinFormat), name)),
         };
 
     private static IReadOnlyList<ExportEncoderPin> LoadEmbeddedPins() => ParsePins(ReadEmbeddedPinsJson());
@@ -175,7 +176,7 @@ public static class ExportEncoderRuntime
     private static string ReadEmbeddedPinsJson()
     {
         using var stream = typeof(ExportEncoderRuntime).Assembly.GetManifestResourceStream(PinsResourceName)
-            ?? throw new InvalidOperationException($"Embedded resource {PinsResourceName} is missing.");
+            ?? throw new InvalidOperationException(Strings.Format(nameof(Strings.ExportEncoderMissingResourceFormat), PinsResourceName));
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }

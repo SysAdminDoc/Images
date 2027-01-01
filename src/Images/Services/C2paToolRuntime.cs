@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -37,12 +38,11 @@ public static class C2paToolRuntime
             if (!string.IsNullOrWhiteSpace(environmentExecutablePath))
             {
                 return C2paToolRuntimeStatus.Missing(
-                    $"{EnvironmentVariable} points to a missing c2patool: {NormalizePath(environmentExecutablePath)}");
+                    Strings.Format(nameof(Strings.C2paToolOverrideMissingFormat), EnvironmentVariable, NormalizePath(environmentExecutablePath)));
             }
 
             return C2paToolRuntimeStatus.Missing(
-                $"c2patool not found; install from https://github.com/contentauth/c2patool, " +
-                $"place under Codecs\\C2paTool, or set {EnvironmentVariable}");
+                Strings.Format(nameof(Strings.C2paToolNotInstalledFormat), EnvironmentVariable));
         }
 
         var stamp = FileStamp(location.ExecutablePath);
@@ -63,7 +63,7 @@ public static class C2paToolRuntime
             Source: location.Source,
             Version: version,
             Sha256: sha256,
-            StatusText: $"c2patool available via {location.Source}");
+            StatusText: Strings.Format(nameof(Strings.C2paToolAvailableFormat), location.Source));
         // A probe that failed, perhaps only because the PC was busy, is tried again next time.
         if (stamp is { } stamped && version is not null)
             Checked[location.ExecutablePath] = (stamped.Length, stamped.LastWriteUtc, status);
@@ -293,7 +293,7 @@ public sealed record C2paToolRuntimeStatus(
     public static C2paToolRuntimeStatus Missing(string statusText) => new(
         Available: false,
         ExecutablePath: null,
-        Source: "Not found",
+        Source: Strings.ExternalToolSourceNotFound,
         Version: null,
         Sha256: null,
         StatusText: statusText);

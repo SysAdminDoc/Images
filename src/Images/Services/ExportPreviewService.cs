@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows.Media.Imaging;
 using ImageMagick;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -12,13 +13,14 @@ public sealed record ExportPreviewPreset(
     int MaxWidth = 0,
     int MaxHeight = 0)
 {
-    public static IReadOnlyList<ExportPreviewPreset> Defaults { get; } =
+    // Built on each read so the preset names follow a language picked in Settings.
+    public static IReadOnlyList<ExportPreviewPreset> Defaults =>
     [
-        new("JPEG web copy", ".jpg", 88, 2400, 2400),
-        new("PNG archive copy", ".png", 92, 0, 0),
-        new("WebP balanced", ".webp", 82, 2400, 2400),
-        new("AVIF compact", ".avif", 72, 2400, 2400),
-        new("JPEG XL archive", ".jxl", 90, 0, 0)
+        new(Strings.BatchPresetJpegWebCopy, ".jpg", 88, 2400, 2400),
+        new(Strings.BatchPresetPngArchiveCopy, ".png", 92, 0, 0),
+        new(Strings.BatchPresetWebpBalanced, ".webp", 82, 2400, 2400),
+        new(Strings.ExportPreviewAvifCompact, ".avif", 72, 2400, 2400),
+        new(Strings.ExportPreviewJpegXlArchive, ".jxl", 90, 0, 0)
     ];
 
     public override string ToString() => Name;
@@ -55,8 +57,8 @@ public sealed record ExportPreviewSummary(
     /// <summary>True when the export was read from the original file rather than the screen picture.</summary>
     public bool FromOriginal { get; init; }
 
-    public string DimensionsText => Width == 0 || Height == 0 ? "Unknown" : $"{Width} x {Height}";
-    public string WarningText => Warnings.Count == 0 ? "No format warnings." : string.Join(" ", Warnings);
+    public string DimensionsText => Width == 0 || Height == 0 ? Strings.BatchDimensionsUnknown : Strings.Format(nameof(Strings.ImageDimensionsFormat), Width, Height);
+    public string WarningText => Warnings.Count == 0 ? Strings.ExportPreviewNoWarnings : string.Join(" ", Warnings);
 }
 
 public sealed record ExportPreviewResult(
@@ -159,11 +161,11 @@ public sealed class ExportPreviewService
     public ExportPreviewSummary EstimateFile(string sourcePath, ExportPreviewRequest request)
     {
         if (string.IsNullOrWhiteSpace(sourcePath))
-            throw new ArgumentException("A source path is required.", nameof(sourcePath));
+            throw new ArgumentException(Strings.ExportPreviewSourcePathRequired, nameof(sourcePath));
 
         var normalizedPath = Path.GetFullPath(sourcePath);
         if (!File.Exists(normalizedPath))
-            throw new IOException("Source image does not exist.");
+            throw new IOException(Strings.ExportSourceMissing);
 
         request = NormalizeRequest(request);
         using var image = MagickSafeReader.Read(normalizedPath);
@@ -365,7 +367,7 @@ public sealed class ExportPreviewService
     private static string FormatDelta(long bytes)
     {
         if (bytes == 0)
-            return "same size";
+            return Strings.BatchSameSize;
 
         var sign = bytes > 0 ? "+" : "-";
         return sign + ImageExportService.FormatBytes(Math.Abs(bytes));

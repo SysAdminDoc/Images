@@ -813,7 +813,7 @@ internal sealed class ScriptHostConnection : IDisposable
         string errors;
         lock (_errors)
             errors = _errors.ToString().Trim();
-        return exitCode is { } code ? $"exit code 0x{code:X8}. {errors}".TrimEnd() : errors;
+        return exitCode is { } code ? Strings.Format(nameof(Strings.ScriptHostExitCodeFormat), code, errors).TrimEnd() : errors;
     }
 
     private void RememberError(string? line)

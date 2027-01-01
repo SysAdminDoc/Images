@@ -353,7 +353,7 @@ public static class MetadataEditService
     {
         var exif = new ExifProfile();
         exif.SetValue(ExifTag.Orientation, (ushort)orientation);
-        return exif.ToByteArray() ?? throw new InvalidDataException("The orientation couldn't be written.");
+        return exif.ToByteArray() ?? throw new InvalidDataException(Strings.MetadataEditOrientationWriteFailed);
     }
 
     private static readonly XNamespace Rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
@@ -460,7 +460,7 @@ public static class MetadataEditService
                 return PreviewDocument(path, categories);
 
             if (SupportedImageFormats.IsRawExtension(Path.GetExtension(path)) && CodecMetadata.ReadRawExif(path) is null)
-                throw new NotSupportedException("Images can't check this camera RAW type for metadata.");
+                throw new NotSupportedException(Strings.MetadataEditRawCheckUnsupported);
 
             if (ReadJpeg(path) is { } jpeg && StripJpeg(jpeg, categories, Stream.Null) is { } jpegResult)
                 return jpegResult;
@@ -498,7 +498,7 @@ public static class MetadataEditService
     private static MetadataStripResult PreviewDocument(string path, MetadataStripCategory categories)
     {
         if (SupportedImageFormats.IsArchive(path))
-            throw new NotSupportedException("Pictures inside an archive aren't checked for metadata.");
+            throw new NotSupportedException(Strings.MetadataEditArchiveNotChecked);
 
         return categories.HasFlag(MetadataStripCategory.Gps) && ContainsText(path, "GPSLatitude"u8)
             ? new MetadataStripResult(1, ["Xmp:GPSLatitude"])
@@ -859,11 +859,11 @@ public static class MetadataEditService
     /// </summary>
     public static string CategoryLabel(MetadataStripCategory category) => category switch
     {
-        MetadataStripCategory.Gps => "GPS location",
-        MetadataStripCategory.DeviceInfo => "Device info (make, model, serial)",
-        MetadataStripCategory.Timestamps => "Timestamps",
-        MetadataStripCategory.Software => "Software and comments",
-        MetadataStripCategory.All => "All metadata",
+        MetadataStripCategory.Gps => Strings.MetadataEditGpsLocation,
+        MetadataStripCategory.DeviceInfo => Strings.Get("MainUiDeviceInfoMakeModelSerial"),
+        MetadataStripCategory.Timestamps => Strings.Get("MainUiTimestamps"),
+        MetadataStripCategory.Software => Strings.Get("MainUiSoftwareAndComments"),
+        MetadataStripCategory.All => Strings.Get("MainUiAllMetadata"),
         _ => category.ToString()
     };
 }

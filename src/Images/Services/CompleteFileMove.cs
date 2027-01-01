@@ -1,4 +1,5 @@
 using System.IO;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -28,7 +29,7 @@ internal static class CompleteFileMove
             TryRestore(source, attributes);
             File.SetAttributes(destination, FileAttributes.Normal);
             File.Delete(destination);
-            throw new IOException($"{Path.GetFileName(source)} could not be removed from its folder. {ex.Message}", ex);
+            throw new IOException(Strings.Format(nameof(Strings.CompleteFileMoveRemoveFailedFormat), Path.GetFileName(source), ex.Message), ex);
         }
     }
 

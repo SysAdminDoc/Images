@@ -1,5 +1,6 @@
 using System.Globalization;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -7,7 +8,7 @@ public sealed record ImageAutoEnhancePlan(string Profile, int Version)
 {
     public static ImageAutoEnhancePlan Balanced { get; } = new("balanced", 1);
 
-    public string Label => "Auto Enhance";
+    public string Label => Strings.EditOpLabelAutoEnhance;
 
     public IReadOnlyDictionary<string, string> ToEditParameters()
         => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)

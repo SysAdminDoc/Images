@@ -1,11 +1,12 @@
 using System.IO;
 using System.Runtime.InteropServices;
+using Images.Localization;
 
 namespace Images.Services;
 
 /// <summary>Windows would have deleted the file for good instead of recycling it. Nothing was deleted.</summary>
 internal sealed class NoRecycleBinException(string path)
-    : IOException($"There is no Recycle Bin for {path}.");
+    : IOException(Strings.Format(nameof(Strings.RecycleBinUnavailableFormat), path));
 
 /// <summary>
 /// Sends one file to the Recycle Bin and refuses anything that would be a permanent delete. Network
@@ -62,11 +63,11 @@ internal static class ShellRecycleBin
                 throw new NoRecycleBinException(string.Join(", ", fullPaths));
             var error = sink.DeleteResult < 0 ? sink.DeleteResult : result;
             if (error is COPYENGINE_E_USER_CANCELLED)
-                throw new OperationCanceledException("The file was not moved to the Recycle Bin.");
+                throw new OperationCanceledException(Strings.RecycleBinMoveCanceled);
             if (error < 0)
                 throw new IOException(Marshal.GetExceptionForHR(error)?.Message, error);
             if (operation.GetAnyOperationsAborted() || fullPaths.Any(File.Exists))
-                throw new OperationCanceledException("The file was not moved to the Recycle Bin.");
+                throw new OperationCanceledException(Strings.RecycleBinMoveCanceled);
 
             return fullPaths.Select(path => sink.RecycledPaths.GetValueOrDefault(path)
                 ?? (fullPaths.Length == 1 ? sink.LastRecycledPath : null)).ToArray();

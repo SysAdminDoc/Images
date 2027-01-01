@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO;
 using System.Text;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -136,7 +137,7 @@ internal static class ExifDirectoryEditor
         }
 
         if (!TryOpen(exif, out var original, out var little))
-            throw new InvalidDataException("The EXIF data has no TIFF header.");
+            throw new InvalidDataException(Strings.ExifMissingTiffHeader);
 
         var tiff = new List<byte>(original.ToArray());
         var mainOffset = ReadUInt32(original, 4, little);
@@ -262,12 +263,12 @@ internal static class ExifDirectoryEditor
     private static (List<Entry> Entries, uint Next) ReadDirectory(ReadOnlySpan<byte> tiff, bool little, uint offset)
     {
         if (offset < 8 || offset + 2L > tiff.Length)
-            throw new InvalidDataException("An EXIF directory is outside the data.");
+            throw new InvalidDataException(Strings.ExifDirectoryOutsideData);
 
         var count = ReadUInt16(tiff, (int)offset, little);
         var end = offset + 2L + count * 12L;
         if (end + 4 > tiff.Length)
-            throw new InvalidDataException("An EXIF directory runs past the data.");
+            throw new InvalidDataException(Strings.ExifDirectoryOverrun);
 
         var entries = new List<Entry>(count);
         for (var i = 0; i < count; i++)
@@ -295,7 +296,7 @@ internal static class ExifDirectoryEditor
         {
             var at = ReadUInt32(entry.Field, 0, little);
             if (at + size > tiff.Length)
-                throw new InvalidDataException("An EXIF value is outside the data.");
+                throw new InvalidDataException(Strings.ExifValueOutsideData);
             data = tiff.Slice((int)at, (int)size);
         }
 

@@ -1,6 +1,7 @@
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -51,7 +52,7 @@ public static class StackCompositor
     public static BitmapSource Render(IReadOnlyList<(StackPlane Plane, Color Color)> layers, double darkest, double brightest)
     {
         if (layers.Count == 0)
-            throw new ArgumentException("At least one channel is needed.", nameof(layers));
+            throw new ArgumentException(Strings.StackChannelRequired, nameof(layers));
 
         var width = layers[0].Plane.Width;
         var height = layers[0].Plane.Height;

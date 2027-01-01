@@ -96,7 +96,7 @@ public static class ImageColorAnalysisService
 
         using var frames = MagickSafeReader.ReadCollection(path, settings);
         if (frames.Count == 0)
-            throw new InvalidOperationException("No color-analysis frame was decoded.");
+            throw new InvalidOperationException(Strings.ColorAnalysisNoFrame);
 
         return (MagickImage)frames[0].Clone();
     }
@@ -113,13 +113,13 @@ public static class ImageColorAnalysisService
         var width = checked((int)sample.Width);
         var height = checked((int)sample.Height);
         if (width <= 0 || height <= 0)
-            throw new InvalidOperationException("Decoded image dimensions are not supported for color analysis.");
+            throw new InvalidOperationException(Strings.ColorAnalysisUnsupportedDimensions);
 
         var pixels = sample.GetPixelsUnsafe().ToByteArray(PixelMapping.RGBA)
-                     ?? throw new InvalidOperationException("Magick.NET returned null color-analysis pixels.");
+                     ?? throw new InvalidOperationException(Strings.ColorAnalysisMissingPixels);
         var count = checked(width * height);
         if (pixels.Length < count * 4)
-            throw new InvalidOperationException("Magick.NET returned an unexpected color-analysis pixel buffer.");
+            throw new InvalidOperationException(Strings.ColorAnalysisUnexpectedPixelBuffer);
 
         var red = new ChannelAccumulator();
         var green = new ChannelAccumulator();

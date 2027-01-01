@@ -1,7 +1,7 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -9,7 +9,7 @@ public readonly record struct PixelCoordinate(int X, int Y);
 
 public readonly record struct PixelSelection(int X, int Y, int Width, int Height)
 {
-    public string DisplayText => $"{Width} x {Height} px at {X}, {Y}";
+    public string DisplayText => Strings.Format(nameof(Strings.PixelInspectorSelectionFormat), Width, Height, X, Y);
 }
 
 public sealed record PixelSample(
@@ -23,8 +23,8 @@ public sealed record PixelSample(
     string Hsv,
     string Alpha)
 {
-    public string CoordinateText => $"x {Coordinate.X}, y {Coordinate.Y}";
-    public string Summary => $"{CoordinateText} - {Hex} - {Rgb} - {Hsv}";
+    public string CoordinateText => Strings.Format(nameof(Strings.PixelInspectorCoordinatesFormat), Coordinate.X, Coordinate.Y);
+    public string Summary => Strings.Format(nameof(Strings.PixelInspectorSummaryFormat), CoordinateText, Hex, Rgb, Hsv);
 }
 
 public static class PixelInspectorService
@@ -86,7 +86,7 @@ public static class PixelInspectorService
         if (coordinate.X < 0 || coordinate.Y < 0 ||
             coordinate.X >= source.PixelWidth || coordinate.Y >= source.PixelHeight)
         {
-            throw new ArgumentOutOfRangeException(nameof(coordinate), "Pixel coordinate is outside the image.");
+            throw new ArgumentOutOfRangeException(nameof(coordinate), Strings.PixelInspectorOutsideImage);
         }
 
         var formatted = source.Format == PixelFormats.Bgra32
@@ -101,9 +101,9 @@ public static class PixelInspectorService
         var r = pixels[2];
         var a = pixels[3];
         var hex = $"#{r:X2}{g:X2}{b:X2}";
-        var rgb = $"RGB {r}, {g}, {b}";
+        var rgb = Strings.Format(nameof(Strings.PixelInspectorRgbFormat), r, g, b);
         var hsv = FormatHsv(r, g, b);
-        var alpha = $"A {a}";
+        var alpha = Strings.Format(nameof(Strings.PixelInspectorAlphaFormat), a);
 
         return new PixelSample(coordinate, r, g, b, a, hex, rgb, hsv, alpha);
     }
@@ -153,6 +153,6 @@ public static class PixelInspectorService
             hue += 360;
 
         var saturation = max == 0 ? 0 : delta / max;
-        return string.Create(CultureInfo.InvariantCulture, $"HSV {hue:0}, {saturation * 100:0}%, {max * 100:0}%");
+        return Strings.Format(nameof(Strings.PixelInspectorHsvFormat), hue, saturation * 100, max * 100);
     }
 }

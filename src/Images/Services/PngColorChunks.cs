@@ -37,8 +37,8 @@ public sealed record PngCicp(byte Primaries, byte Transfer, byte Matrix, bool Fu
     {
         1 => "BT.709",
         4 => "BT.470 M",
-        5 => "BT.601 (625 lines)",
-        6 => "BT.601 (525 lines)",
+        5 => Strings.Format(nameof(Strings.PngBt601LinesFormat), "625"),
+        6 => Strings.Format(nameof(Strings.PngBt601LinesFormat), "525"),
         9 => "BT.2020",
         10 => "CIE XYZ",
         11 => "DCI-P3",
@@ -50,8 +50,8 @@ public sealed record PngCicp(byte Primaries, byte Transfer, byte Matrix, bool Fu
     public string TransferName => Transfer switch
     {
         1 => "BT.709",
-        4 => "gamma 2.2",
-        5 => "gamma 2.8",
+        4 => Strings.Format(nameof(Strings.PngGammaFormat), "2.2"),
+        5 => Strings.Format(nameof(Strings.PngGammaFormat), "2.8"),
         6 => "BT.601",
         8 => Strings.Get("ColorAnalysisCicpLinear"),
         13 => "sRGB",

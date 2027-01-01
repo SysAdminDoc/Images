@@ -360,7 +360,7 @@ public static class HuginRuntime
     {
         var text = string.IsNullOrWhiteSpace(result.StandardError) ? result.StandardOutput : result.StandardError;
         return text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault()
-               ?? $"exit code {result.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? result.Status.ToString()}";
+               ?? Strings.Format(nameof(Strings.ExternalToolExitCodeFormat), result.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? result.Status.ToString());
     }
 
     private static void PruneRunFolders(string runs)

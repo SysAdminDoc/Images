@@ -431,7 +431,7 @@ public sealed class LosslessRepackService
     // original modified date" keeps its date as every other in-place writer does (V140-346).
     private static void Replace(string newFile, string target)
     {
-        var folder = Path.GetDirectoryName(target) ?? throw new IOException("The file has no folder.");
+        var folder = Path.GetDirectoryName(target) ?? throw new IOException(Strings.FileNoFolder);
         var staged = Path.Combine(folder, $".images-repack-{Guid.NewGuid():N}{Path.GetExtension(target)}.tmp");
         File.Copy(newFile, staged);
         try

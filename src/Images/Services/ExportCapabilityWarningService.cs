@@ -62,31 +62,31 @@ public static class ExportCapabilityWarningService
         var warnings = new List<string>();
 
         if (source.HasAlpha && !target.SupportsAlpha)
-            warnings.Add("Transparency/alpha will be flattened to white for this target format.");
+            warnings.Add(Strings.ExportWarningFlattenAlpha);
 
         if (source.HasAnimation)
-            warnings.Add($"Animation has {source.AnimationFrameCount} frames; this export writes the displayed frame only and will not preserve animation.");
+            warnings.Add(Strings.Format(nameof(Strings.ExportWarningAnimationFormat), source.AnimationFrameCount));
 
         if (source.HasPages)
-            warnings.Add($"Source has {source.PageCount} pages/layers; this export writes the selected page or first layer only.");
+            warnings.Add(Strings.Format(nameof(Strings.ExportWarningPagesFormat), source.PageCount));
 
         if (source.HasMetadata && keepsMetadata != false)
         {
             if (!target.SupportsMetadata)
-                warnings.Add("EXIF/IPTC/XMP metadata will likely be dropped because this target format has limited metadata support.");
+                warnings.Add(Strings.ExportWarningMetadataDropped);
             else if (keepsMetadata is null)
-                warnings.Add("EXIF/IPTC/XMP metadata may not be preserved by this export path.");
+                warnings.Add(Strings.ExportWarningMetadataMayBeLost);
         }
 
         if (source.HasColorProfile)
         {
             warnings.Add(target.SupportsColorProfile
-                ? "Embedded ICC color profile should be verified; Images does not yet provide color-managed export proofing."
-                : "Embedded ICC color profile will likely be dropped because this target format has limited color-profile support.");
+                ? Strings.ExportWarningVerifyProfile
+                : Strings.ExportWarningProfileDropped);
         }
 
         if (target.IsLossy)
-            warnings.Add("Quality changes are lossy; keep the original when comparing compression settings.");
+            warnings.Add(Strings.ExportWarningLossyQuality);
 
         // No export path writes the second picture an Ultra HDR, Apple or ISO 21496 photo carries.
         if (SourceHasGainMap(sourcePath))

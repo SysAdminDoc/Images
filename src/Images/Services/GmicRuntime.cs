@@ -32,7 +32,7 @@ public sealed record GmicFilter(string Id, string Title, string Category, string
     internal string FormatArguments(IReadOnlyList<double> values, double scale = 1)
     {
         if (values.Count != Parameters.Count)
-            throw new ArgumentException("One value per parameter is required.", nameof(values));
+            throw new ArgumentException(Strings.GmicParameterCountMismatch, nameof(values));
 
         var formatted = new object[values.Count];
         for (var index = 0; index < values.Count; index++)
@@ -268,7 +268,7 @@ public static partial class GmicRuntime
     /// </summary>
     internal static string Stage(string gmicPath)
     {
-        var root = StageRoot ?? throw new InvalidOperationException("The app data folder isn't available.");
+        var root = StageRoot ?? throw new InvalidOperationException(Strings.GmicAppDataUnavailable);
         var hash = Sha256(gmicPath);
         var target = Path.Combine(root, hash[..16]);
         var exe = Path.Combine(target, Path.GetFileName(gmicPath));
@@ -374,7 +374,7 @@ public static partial class GmicRuntime
         var line = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .LastOrDefault(candidate => candidate.Contains("Error", StringComparison.OrdinalIgnoreCase))
             ?? text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault();
-        return line ?? $"exit code {result.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? result.Status.ToString()}";
+        return line ?? Strings.Format(nameof(Strings.ExternalToolExitCodeFormat), result.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? result.Status.ToString());
     }
 
     private static string Sha256(string path)

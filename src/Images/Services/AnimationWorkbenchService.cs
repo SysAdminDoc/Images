@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows.Media.Imaging;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -33,12 +34,14 @@ public static class AnimationWorkbenchService
     }
 
     public static string FormatFramePosition(int index, int frameCount)
-        => frameCount <= 0 ? "No frames" : $"Frame {Math.Clamp(index, 0, frameCount - 1) + 1} of {frameCount}";
+        => frameCount <= 0
+            ? Strings.AnimationNoFrames
+            : Strings.Format(nameof(Strings.AnimationFramePositionFormat), Math.Clamp(index, 0, frameCount - 1) + 1, frameCount);
 
     public static string FormatDelay(TimeSpan delay)
         => delay.TotalSeconds >= 1
-            ? $"{delay.TotalSeconds:0.##} s"
-            : $"{Math.Max(1, (int)Math.Round(delay.TotalMilliseconds))} ms";
+            ? Strings.Format(nameof(Strings.AnimationDelaySecondsFormat), delay.TotalSeconds)
+            : Strings.Format(nameof(Strings.AnimationDelayMillisecondsFormat), Math.Max(1, (int)Math.Round(delay.TotalMilliseconds)));
 
     public static string FormatTimestamp(IReadOnlyList<TimeSpan> delays, int index)
     {
@@ -56,7 +59,7 @@ public static class AnimationWorkbenchService
     public static string FormatSpeed(double speed)
     {
         var clamped = ClampPlaybackSpeed(speed);
-        return $"{clamped:0.##}x";
+        return Strings.Format(nameof(Strings.AnimationSpeedFormat), clamped);
     }
 
     public static string CreateDefaultFrameExportFileName(string? sourcePath, int frameIndex)
@@ -74,7 +77,7 @@ public static class AnimationWorkbenchService
     {
         ArgumentNullException.ThrowIfNull(frame);
         if (string.IsNullOrWhiteSpace(path))
-            throw new ArgumentException("Export path is required.", nameof(path));
+            throw new ArgumentException(Strings.AnimationExportPathRequired, nameof(path));
 
         var directory = Path.GetDirectoryName(path);
         if (!string.IsNullOrWhiteSpace(directory))

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.IO;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -64,7 +65,7 @@ internal static class WebPMetadata
         }
 
         if (output.Length - 8 > uint.MaxValue)
-            throw new InvalidOperationException("The WebP file would be larger than the format allows once its metadata is added.");
+            throw new InvalidOperationException(Strings.WebPMetadataTooLarge);
 
         var bytes = output.ToArray();
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), (uint)(bytes.Length - 8));
@@ -74,11 +75,11 @@ internal static class WebPMetadata
     private static List<Chunk> ReadChunks(byte[] webp)
     {
         if (webp.Length < HeaderLength || !webp.AsSpan(0, 4).SequenceEqual("RIFF"u8) || !webp.AsSpan(8, 4).SequenceEqual("WEBP"u8))
-            throw new InvalidOperationException("The encoder's output is not a WebP file, so its metadata could not be added.");
+            throw new InvalidOperationException(Strings.WebPMetadataInvalidOutput);
 
         var end = 8 + (long)BinaryPrimitives.ReadUInt32LittleEndian(webp.AsSpan(4));
         if (end > webp.Length)
-            throw new InvalidOperationException("The WebP file is cut short, so its metadata could not be added.");
+            throw new InvalidOperationException(Strings.WebPMetadataTruncated);
 
         var chunks = new List<Chunk>();
         long position = HeaderLength;
@@ -88,14 +89,14 @@ internal static class WebPMetadata
             var name = System.Text.Encoding.ASCII.GetString(webp, at, 4);
             var length = (long)BinaryPrimitives.ReadUInt32LittleEndian(webp.AsSpan(at + 4));
             if (position + 8 + length > end)
-                throw new InvalidOperationException("The WebP file is cut short, so its metadata could not be added.");
+                throw new InvalidOperationException(Strings.WebPMetadataTruncated);
 
             chunks.Add(new Chunk(name, at + 8, (int)length));
             position += 8 + length + (length & 1);
         }
 
         if (chunks.Count == 0 || chunks.FindLastIndex(chunk => chunk.Name is "VP8 " or "VP8L" or "ANMF") < 0)
-            throw new InvalidOperationException("The WebP file holds no picture, so its metadata could not be added.");
+            throw new InvalidOperationException(Strings.WebPMetadataNoPicture);
         return chunks;
     }
 
@@ -124,11 +125,11 @@ internal static class WebPMetadata
                     header[0] |= AlphaFlag;
                 break;
             default:
-                throw new InvalidOperationException("The WebP file starts with a block Images doesn't know, so its metadata could not be added.");
+                throw new InvalidOperationException(Strings.WebPMetadataUnknownBlock);
         }
 
         if (width < 1 || height < 1)
-            throw new InvalidOperationException("The WebP file gives no picture size, so its metadata could not be added.");
+            throw new InvalidOperationException(Strings.WebPMetadataNoDimensions);
 
         WriteUInt24(header.AsSpan(4), width - 1);
         WriteUInt24(header.AsSpan(7), height - 1);

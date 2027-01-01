@@ -3,6 +3,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -227,7 +228,7 @@ internal static class JpegMetadataSegments
             if (!ReferenceEquals(edited, current?.Payload))
             {
                 if (edited?.Length > MaxPayloadBytes)
-                    throw new InvalidDataException("The EXIF data is too long for a JPEG segment.");
+                    throw new InvalidDataException(Strings.JpegMetadataExifTooLong);
                 // EXIF goes first, behind JFIF.
                 Put(segments, current, edited is null ? null : new Segment(App1, edited), segments.FindLastIndex(segment => segment.Marker == App0) + 1);
             }
@@ -241,7 +242,7 @@ internal static class JpegMetadataSegments
             if (!ReferenceEquals(edited, packet))
             {
                 if (edited?.Length > MaxPayloadBytes - Xmp.Length)
-                    throw new InvalidDataException("The XMP data is too long for a JPEG segment.");
+                    throw new InvalidDataException(Strings.JpegMetadataXmpTooLong);
                 Put(segments, current, edited is null ? null : new Segment(App1, [.. Xmp, .. edited]), AfterExif(segments));
             }
         }
@@ -333,7 +334,7 @@ internal static class JpegMetadataSegments
             return new(null, default, default, false, false);
 
         if (file.Length > Array.MaxLength)
-            throw new InvalidDataException("The JPEG is too large to separate its extra pictures safely.");
+            throw new InvalidDataException(Strings.JpegMetadataTooLargeToSeparate);
         var jpeg = new byte[file.Length];
         file.Position = 0;
         file.ReadExactly(jpeg);
@@ -400,7 +401,7 @@ internal static class JpegMetadataSegments
         {
             var start = tiff + offset;
             if (start < main.End || start + size > jpeg.Length)
-                throw new InvalidDataException("The file's list of extra pictures points outside it.");
+                throw new InvalidDataException(Strings.JpegMetadataPictureOutsideFile);
             if (others.ContainsKey(start))
                 continue;
 
@@ -416,7 +417,7 @@ internal static class JpegMetadataSegments
         }
 
         if (others.Zip(others.Skip(1)).Any(pair => pair.First.Value.End > pair.Second.Key))
-            throw new InvalidDataException("The file's list of extra pictures has them overlap.");
+            throw new InvalidDataException(Strings.JpegMetadataPicturesOverlap);
 
         // The cleaner only takes out places. The MP4's other boxes name the camera, the dates and the
         // software, so any other strip leaves the video out.
@@ -575,7 +576,7 @@ internal static class JpegMetadataSegments
         if (!ReferenceEquals(picture.Exif, exif?.Payload))
         {
             if (picture.Exif?.Length > MaxPayloadBytes)
-                throw new InvalidDataException("The EXIF data is too long for a JPEG segment.");
+                throw new InvalidDataException(Strings.JpegMetadataExifTooLong);
             Put(segments, exif, picture.Exif is null ? null : new Segment(App1, picture.Exif), segments.FindLastIndex(segment => segment.Marker == App0) + 1);
         }
 
@@ -602,7 +603,7 @@ internal static class JpegMetadataSegments
         if (!ReferenceEquals(packet, originalXmp))
         {
             if (packet?.Length > MaxPayloadBytes - Xmp.Length)
-                throw new InvalidDataException("The XMP data is too long for a JPEG segment.");
+                throw new InvalidDataException(Strings.JpegMetadataXmpTooLong);
             Put(segments, xmp, packet is null ? null : new Segment(App1, [.. Xmp, .. packet]), AfterExif(segments));
         }
 
@@ -620,7 +621,7 @@ internal static class JpegMetadataSegments
             if (ReferenceEquals(part.Xmp, before))
                 continue;
             if (part.Xmp?.Length > MaxPayloadBytes - Xmp.Length)
-                throw new InvalidDataException("The XMP data is too long for a JPEG segment.");
+                throw new InvalidDataException(Strings.JpegMetadataXmpTooLong);
             Replace(segments, [extra], part.Xmp is null ? [] : [new Segment(App1, [.. Xmp, .. part.Xmp])]);
         }
 
@@ -732,13 +733,13 @@ internal static class JpegMetadataSegments
         Span<byte> two = stackalloc byte[2];
         source.ReadExactly(two);
         if (two[0] != 0xFF || two[1] != 0xD8)
-            throw new InvalidDataException("The file doesn't start like a JPEG.");
+            throw new InvalidDataException(Strings.JpegMetadataInvalidHeader);
 
         while (true)
         {
             source.ReadExactly(two);
             if (two[0] != 0xFF)
-                throw new InvalidDataException("The JPEG has a damaged segment.");
+                throw new InvalidDataException(Strings.JpegMetadataDamagedSegment);
             while (two[1] == 0xFF)
                 source.ReadExactly(two[1..]);
 
@@ -749,7 +750,7 @@ internal static class JpegMetadataSegments
             source.ReadExactly(two);
             var length = BinaryPrimitives.ReadUInt16BigEndian(two);
             if (length < 2)
-                throw new InvalidDataException("The JPEG has a damaged segment.");
+                throw new InvalidDataException(Strings.JpegMetadataDamagedSegment);
 
             var payload = new byte[length - 2];
             source.ReadExactly(payload);
@@ -850,7 +851,7 @@ internal static class JpegMetadataSegments
                 refreshed = EditedMetadata.ContainsEncodedPicture(packet) ? null : packet;
             refreshed = UpdateDirectory(refreshed);
             if (refreshed?.Length > MaxPayloadBytes - Xmp.Length)
-                throw new InvalidDataException("The updated directory is too long for a JPEG segment.");
+                throw new InvalidDataException(Strings.JpegMetadataDirectoryTooLong);
             Replace(segments, [segment], refreshed is null ? [] : [new Segment(App1, [.. Xmp, .. refreshed])]);
         }
     }
@@ -951,7 +952,7 @@ internal static class JpegMetadataSegments
 
                     var moved = offset + shift;
                     if (moved is < 0 or > uint.MaxValue)
-                        throw new InvalidDataException("The file's list of extra pictures points past what a JPEG can hold.");
+                        throw new InvalidDataException(Strings.JpegMetadataPictureOffsetTooLarge);
                     Write32(tiff, (int)at, (uint)moved, little);
                 }
             }
@@ -976,7 +977,7 @@ internal static class JpegMetadataSegments
         internal static byte[] WriteEntries(byte[] payload, IReadOnlyList<(uint Size, uint Offset)> entries)
         {
             var copy = payload.ToArray();
-            var (start, _, little) = FindEntries(copy) ?? throw new InvalidDataException("The file's list of extra pictures can't be read.");
+            var (start, _, little) = FindEntries(copy) ?? throw new InvalidDataException(Strings.JpegMetadataPictureListUnreadable);
             var tiff = copy.AsSpan(4);
             for (var i = 0; i < entries.Count; i++)
             {

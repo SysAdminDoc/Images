@@ -13970,4 +13970,454 @@ Details written to:
   <data name="CatalogUnreadableHeader" xml:space="preserve">
     <value>The picture header could not be read.</value>
   </data>
+  <data name="MetadataEditOrientationWriteFailed" xml:space="preserve">
+    <value>The orientation couldn't be written.</value>
+  </data>
+  <data name="MetadataEditRawCheckUnsupported" xml:space="preserve">
+    <value>Images can't check this camera RAW type for metadata.</value>
+  </data>
+  <data name="MetadataEditArchiveNotChecked" xml:space="preserve">
+    <value>Pictures inside an archive aren't checked for metadata.</value>
+  </data>
+  <data name="MetadataEditGpsLocation" xml:space="preserve">
+    <value>GPS location</value>
+  </data>
+  <data name="JpegMetadataExifTooLong" xml:space="preserve">
+    <value>The EXIF data is too long for a JPEG segment.</value>
+  </data>
+  <data name="JpegMetadataXmpTooLong" xml:space="preserve">
+    <value>The XMP data is too long for a JPEG segment.</value>
+  </data>
+  <data name="JpegMetadataTooLargeToSeparate" xml:space="preserve">
+    <value>The JPEG is too large to separate its extra pictures safely.</value>
+  </data>
+  <data name="JpegMetadataPictureOutsideFile" xml:space="preserve">
+    <value>The file's list of extra pictures points outside it.</value>
+  </data>
+  <data name="JpegMetadataPicturesOverlap" xml:space="preserve">
+    <value>The file's list of extra pictures has them overlap.</value>
+  </data>
+  <data name="JpegMetadataInvalidHeader" xml:space="preserve">
+    <value>The file doesn't start like a JPEG.</value>
+  </data>
+  <data name="JpegMetadataDamagedSegment" xml:space="preserve">
+    <value>The JPEG has a damaged segment.</value>
+  </data>
+  <data name="JpegMetadataDirectoryTooLong" xml:space="preserve">
+    <value>The updated directory is too long for a JPEG segment.</value>
+  </data>
+  <data name="JpegMetadataPictureOffsetTooLarge" xml:space="preserve">
+    <value>The file's list of extra pictures points past what a JPEG can hold.</value>
+  </data>
+  <data name="JpegMetadataPictureListUnreadable" xml:space="preserve">
+    <value>The file's list of extra pictures can't be read.</value>
+  </data>
+  <data name="ExportEncoderAbsolutePathsRequired" xml:space="preserve">
+    <value>Encoder input and output paths must be absolute.</value>
+  </data>
+  <data name="ExportEncoderNotPinnedFormat" xml:space="preserve">
+    <value>{0} is not staged as the pinned release.</value>
+  </data>
+  <data name="ExportEncoderChangedOnDiskFormat" xml:space="preserve">
+    <value>{0} changed on disk and no longer matches the pinned {1}.</value>
+  </data>
+  <data name="ExportEncoderStartFailedDetailsFormat" xml:space="preserve">
+    <value>{0} could not start: {1}</value>
+  </data>
+  <data name="ExportEncoderTimedOutFormat_One" xml:space="preserve">
+    <value>{0} took longer than {1} second and was stopped.</value>
+  </data>
+  <data name="ExportEncoderTimedOutFormat_Other" xml:space="preserve">
+    <value>{0} took longer than {1} seconds and was stopped.</value>
+  </data>
+  <data name="ExportEncoderOutputLimitFormat" xml:space="preserve">
+    <value>{0} printed more than the 4 MiB output limit and was stopped.</value>
+  </data>
+  <data name="ExportEncoderStartFailedFormat" xml:space="preserve">
+    <value>{0} could not start.</value>
+  </data>
+  <data name="ExportEncoderDependencyMissingFormat" xml:space="preserve">
+    <value>{0} could not start because the {1} is not installed.</value>
+  </data>
+  <data name="ExportEncoderLibraryMissingFormat" xml:space="preserve">
+    <value>{0} could not start because a library it needs is missing (exit code 0xC0000135).</value>
+  </data>
+  <data name="ExportEncoderExitCodeDetailsFormat" xml:space="preserve">
+    <value>{0} exited with code {1}: {2}</value>
+  </data>
+  <data name="ExportEncoderInvalidOutputFormat" xml:space="preserve">
+    <value>{0} did not write a {1} file.</value>
+  </data>
+  <data name="ContactSheetNoImagesSelected" xml:space="preserve">
+    <value>No images selected.</value>
+  </data>
+  <data name="ContactSheetDimensionsExceededFormat" xml:space="preserve">
+    <value>Sheet dimensions ({0}x{1}) exceed the {2}px limit. Reduce image count or increase columns.</value>
+  </data>
+  <data name="ContactSheetGridSummaryFormat_One" xml:space="preserve">
+    <value>{0} image in {1}x{2} grid ({3}x{4} px).</value>
+  </data>
+  <data name="ContactSheetGridSummaryFormat_Other" xml:space="preserve">
+    <value>{0} images in {1}x{2} grid ({3}x{4} px).</value>
+  </data>
+  <data name="ContactSheetPrintSizeDoesNotFit" xml:space="preserve">
+    <value>The print size doesn't fit on this paper.</value>
+  </data>
+  <data name="ContactSheetCellsTooSmall" xml:space="preserve">
+    <value>The cells would be too small to print.</value>
+  </data>
+  <data name="ContactSheetPageCountFormat_One" xml:space="preserve">
+    <value>{0} page</value>
+  </data>
+  <data name="ContactSheetPageCountFormat_Other" xml:space="preserve">
+    <value>{0} pages</value>
+  </data>
+  <data name="ContactSheetPageSummaryFormat_One" xml:space="preserve">
+    <value>{0} image on {1}, {2}x{3} per page.</value>
+  </data>
+  <data name="ContactSheetPageSummaryFormat_Other" xml:space="preserve">
+    <value>{0} images on {1}, {2}x{3} per page.</value>
+  </data>
+  <data name="ContactSheetNoCells" xml:space="preserve">
+    <value>No cells to render.</value>
+  </data>
+  <data name="ContactSheetHeldTypeFormat" xml:space="preserve">
+    <value>{0} files wait until someone opens them.</value>
+  </data>
+  <data name="ContactSheetSavedGridFormat_One" xml:space="preserve">
+    <value>Contact sheet saved: {0} image, {1}x{2} px.</value>
+  </data>
+  <data name="ContactSheetSavedGridFormat_Other" xml:space="preserve">
+    <value>Contact sheet saved: {0} images, {1}x{2} px.</value>
+  </data>
+  <data name="ContactSheetRenderFailedFormat" xml:space="preserve">
+    <value>Render failed: {0}</value>
+  </data>
+  <data name="ImageCompactDimensionsFormat" xml:space="preserve">
+    <value>{0}x{1}</value>
+  </data>
+  <data name="WebGalleryPhotoCountFormat_One" xml:space="preserve">
+    <value>{0} photo</value>
+  </data>
+  <data name="WebGalleryPhotoCountFormat_Other" xml:space="preserve">
+    <value>{0} photos</value>
+  </data>
+  <data name="ExportPreviewAvifCompact" xml:space="preserve">
+    <value>AVIF compact</value>
+  </data>
+  <data name="ExportPreviewJpegXlArchive" xml:space="preserve">
+    <value>JPEG XL archive</value>
+  </data>
+  <data name="ImageDimensionsFormat" xml:space="preserve">
+    <value>{0} x {1}</value>
+  </data>
+  <data name="ExportPreviewSourcePathRequired" xml:space="preserve">
+    <value>A source path is required.</value>
+  </data>
+  <data name="ExportWarningFlattenAlpha" xml:space="preserve">
+    <value>Transparency/alpha will be flattened to white for this target format.</value>
+  </data>
+  <data name="ExportWarningAnimationFormat" xml:space="preserve">
+    <value>Animation has {0} frames; this export writes the displayed frame only and will not preserve animation.</value>
+  </data>
+  <data name="ExportWarningPagesFormat" xml:space="preserve">
+    <value>Source has {0} pages/layers; this export writes the selected page or first layer only.</value>
+  </data>
+  <data name="ExportWarningMetadataDropped" xml:space="preserve">
+    <value>EXIF/IPTC/XMP metadata will likely be dropped because this target format has limited metadata support.</value>
+  </data>
+  <data name="ExportWarningMetadataMayBeLost" xml:space="preserve">
+    <value>EXIF/IPTC/XMP metadata may not be preserved by this export path.</value>
+  </data>
+  <data name="ExportWarningVerifyProfile" xml:space="preserve">
+    <value>Embedded ICC color profile should be verified; Images does not yet provide color-managed export proofing.</value>
+  </data>
+  <data name="ExportWarningProfileDropped" xml:space="preserve">
+    <value>Embedded ICC color profile will likely be dropped because this target format has limited color-profile support.</value>
+  </data>
+  <data name="ExportWarningLossyQuality" xml:space="preserve">
+    <value>Quality changes are lossy; keep the original when comparing compression settings.</value>
+  </data>
+  <data name="WebPMetadataTooLarge" xml:space="preserve">
+    <value>The WebP file would be larger than the format allows once its metadata is added.</value>
+  </data>
+  <data name="WebPMetadataInvalidOutput" xml:space="preserve">
+    <value>The encoder's output is not a WebP file, so its metadata could not be added.</value>
+  </data>
+  <data name="WebPMetadataTruncated" xml:space="preserve">
+    <value>The WebP file is cut short, so its metadata could not be added.</value>
+  </data>
+  <data name="WebPMetadataNoPicture" xml:space="preserve">
+    <value>The WebP file holds no picture, so its metadata could not be added.</value>
+  </data>
+  <data name="WebPMetadataUnknownBlock" xml:space="preserve">
+    <value>The WebP file starts with a block Images doesn't know, so its metadata could not be added.</value>
+  </data>
+  <data name="WebPMetadataNoDimensions" xml:space="preserve">
+    <value>The WebP file gives no picture size, so its metadata could not be added.</value>
+  </data>
+  <data name="ExportEncoderMagickFallbackFormat" xml:space="preserve">
+    <value>{0} export uses Magick.NET</value>
+  </data>
+  <data name="ExportEncoderUnknownPinFormat" xml:space="preserve">
+    <value>encoders.json pins an unknown encoder '{0}'.</value>
+  </data>
+  <data name="ExportEncoderMissingResourceFormat" xml:space="preserve">
+    <value>Embedded resource {0} is missing.</value>
+  </data>
+  <data name="SlideshowExportHeldTypeFormat" xml:space="preserve">
+    <value>{0} files aren't packed into a slideshow.</value>
+  </data>
+  <data name="PrintNoPages" xml:space="preserve">
+    <value>The layout has no pages.</value>
+  </data>
+  <data name="PrintBitmapDecodeFailed" xml:space="preserve">
+    <value>The photo did not decode to a bitmap.</value>
+  </data>
+  <data name="ContactSheetSavedPdfFormat_One" xml:space="preserve">
+    <value>Contact sheet saved: {0} image on {1}.</value>
+  </data>
+  <data name="ContactSheetSavedPdfFormat_Other" xml:space="preserve">
+    <value>Contact sheet saved: {0} images on {1}.</value>
+  </data>
+  <data name="ContactSheetScaledPhotoUnreadable" xml:space="preserve">
+    <value>Skia could not read the scaled photo.</value>
+  </data>
+  <data name="JpegTranAppLocalSource" xml:space="preserve">
+    <value>app-local Codecs\JpegTran</value>
+  </data>
+  <data name="JpegTranOverrideMissingFormat" xml:space="preserve">
+    <value>{0} points to a missing jpegtran.exe: {1}</value>
+  </data>
+  <data name="JpegTranNotInstalledFormat" xml:space="preserve">
+    <value>jpegtran not found; place an approved libjpeg-turbo jpegtran.exe under Codecs\JpegTran or set {0}</value>
+  </data>
+  <data name="JpegTranDependencyMissingFormat" xml:space="preserve">
+    <value>jpegtran dependency missing: place jpeg62.dll next to {0}</value>
+  </data>
+  <data name="JpegTranAvailableFormat" xml:space="preserve">
+    <value>jpegtran available via {0}</value>
+  </data>
+  <data name="ExternalToolSourceNotFound" xml:space="preserve">
+    <value>Not found</value>
+  </data>
+  <data name="CropFreeHelp" xml:space="preserve">
+    <value>Drag any width and height.</value>
+  </data>
+  <data name="CropCustomLabel" xml:space="preserve">
+    <value>Custom</value>
+  </data>
+  <data name="CropCustomHelp" xml:space="preserve">
+    <value>Use the custom width and height fields.</value>
+  </data>
+  <data name="CropSquareHelp" xml:space="preserve">
+    <value>Square crop.</value>
+  </data>
+  <data name="CropPhotoPrintHelp" xml:space="preserve">
+    <value>Classic photo print crop.</value>
+  </data>
+  <data name="CropStandardCameraHelp" xml:space="preserve">
+    <value>Standard camera crop.</value>
+  </data>
+  <data name="CropWideScreenHelp" xml:space="preserve">
+    <value>Wide screen crop.</value>
+  </data>
+  <data name="C2paToolOverrideMissingFormat" xml:space="preserve">
+    <value>{0} points to a missing c2patool: {1}</value>
+  </data>
+  <data name="C2paToolNotInstalledFormat" xml:space="preserve">
+    <value>c2patool not found; install from https://github.com/contentauth/c2patool, place under Codecs\C2paTool, or set {0}</value>
+  </data>
+  <data name="C2paToolAvailableFormat" xml:space="preserve">
+    <value>c2patool available via {0}</value>
+  </data>
+  <data name="AnimationNoFrames" xml:space="preserve">
+    <value>No frames</value>
+  </data>
+  <data name="AnimationFramePositionFormat" xml:space="preserve">
+    <value>Frame {0} of {1}</value>
+  </data>
+  <data name="AnimationDelaySecondsFormat" xml:space="preserve">
+    <value>{0:0.##} s</value>
+  </data>
+  <data name="AnimationDelayMillisecondsFormat" xml:space="preserve">
+    <value>{0} ms</value>
+  </data>
+  <data name="AnimationSpeedFormat" xml:space="preserve">
+    <value>{0:0.##}x</value>
+  </data>
+  <data name="AnimationExportPathRequired" xml:space="preserve">
+    <value>Export path is required.</value>
+  </data>
+  <data name="TiffWriterUnknownOutput" xml:space="preserve">
+    <value>The TIFF writer returned an unknown format.</value>
+  </data>
+  <data name="TiffMissingPage" xml:space="preserve">
+    <value>The TIFF writer left out a page.</value>
+  </data>
+  <data name="TiffMetadataTooLarge" xml:space="preserve">
+    <value>The metadata in this file is too large to read safely.</value>
+  </data>
+  <data name="TiffFileTooLarge" xml:space="preserve">
+    <value>The file would grow past 4 GB, which this TIFF type can't hold.</value>
+  </data>
+  <data name="SoftProofFileMissingFormat" xml:space="preserve">
+    <value>'{0}' doesn't exist.</value>
+  </data>
+  <data name="SoftProofInvalidProfileFormat" xml:space="preserve">
+    <value>'{0}' isn't an ICC profile.</value>
+  </data>
+  <data name="SoftProofInvalidOutputProfileFormat" xml:space="preserve">
+    <value>'{0}' isn't an output profile a picture can be converted to.</value>
+  </data>
+  <data name="SoftProofProfileFormat" xml:space="preserve">
+    <value>{0} profile</value>
+  </data>
+  <data name="SoftProofNoPixels" xml:space="preserve">
+    <value>The proof has no pixels.</value>
+  </data>
+  <data name="ExifMissingTiffHeader" xml:space="preserve">
+    <value>The EXIF data has no TIFF header.</value>
+  </data>
+  <data name="ExifDirectoryOutsideData" xml:space="preserve">
+    <value>An EXIF directory is outside the data.</value>
+  </data>
+  <data name="ExifDirectoryOverrun" xml:space="preserve">
+    <value>An EXIF directory runs past the data.</value>
+  </data>
+  <data name="ExifValueOutsideData" xml:space="preserve">
+    <value>An EXIF value is outside the data.</value>
+  </data>
+  <data name="PixelInspectorSelectionFormat" xml:space="preserve">
+    <value>{0} x {1} px at {2}, {3}</value>
+  </data>
+  <data name="PixelInspectorCoordinatesFormat" xml:space="preserve">
+    <value>x {0}, y {1}</value>
+  </data>
+  <data name="PixelInspectorSummaryFormat" xml:space="preserve">
+    <value>{0} - {1} - {2} - {3}</value>
+  </data>
+  <data name="PixelInspectorOutsideImage" xml:space="preserve">
+    <value>Pixel coordinate is outside the image.</value>
+  </data>
+  <data name="PixelInspectorRgbFormat" xml:space="preserve">
+    <value>RGB {0}, {1}, {2}</value>
+  </data>
+  <data name="PixelInspectorAlphaFormat" xml:space="preserve">
+    <value>A {0}</value>
+  </data>
+  <data name="PixelInspectorHsvFormat" xml:space="preserve">
+    <value>HSV {0:0}, {1:0}%, {2:0}%</value>
+  </data>
+  <data name="ColorAnalysisNoFrame" xml:space="preserve">
+    <value>No color-analysis frame was decoded.</value>
+  </data>
+  <data name="ColorAnalysisUnsupportedDimensions" xml:space="preserve">
+    <value>Decoded image dimensions are not supported for color analysis.</value>
+  </data>
+  <data name="ColorAnalysisMissingPixels" xml:space="preserve">
+    <value>Magick.NET returned null color-analysis pixels.</value>
+  </data>
+  <data name="ColorAnalysisUnexpectedPixelBuffer" xml:space="preserve">
+    <value>Magick.NET returned an unexpected color-analysis pixel buffer.</value>
+  </data>
+  <data name="FileNoFolder" xml:space="preserve">
+    <value>The file has no folder.</value>
+  </data>
+  <data name="LosslessJpegInvalidCrop" xml:space="preserve">
+    <value>Select a valid JPEG crop area before using lossless writeback.</value>
+  </data>
+  <data name="LosslessJpegCropTooSmallFormat" xml:space="preserve">
+    <value>The selected area is smaller than one {0} JPEG MCU block after alignment. Use normal export or choose a larger crop.</value>
+  </data>
+  <data name="LosslessJpegCropAlignedFormat" xml:space="preserve">
+    <value>This crop is already aligned to the JPEG MCU grid ({0}).</value>
+  </data>
+  <data name="LosslessJpegCropTrimFormat" xml:space="preserve">
+    <value>JPEG MCU alignment will trim {0} before lossless writeback.</value>
+  </data>
+  <data name="LosslessJpegInvalidRotationImage" xml:space="preserve">
+    <value>Open a valid JPEG image before using lossless rotation.</value>
+  </data>
+  <data name="LosslessJpegRotationTooSmallFormat" xml:space="preserve">
+    <value>The image is smaller than one {0} JPEG MCU block after alignment. Use normal export instead.</value>
+  </data>
+  <data name="LosslessJpegRotationAlignedFormat" xml:space="preserve">
+    <value>This image is already aligned to the JPEG MCU grid ({0}) for lossless rotation.</value>
+  </data>
+  <data name="LosslessJpegRotationTrimFormat" xml:space="preserve">
+    <value>JPEG MCU alignment will trim {0} before rotating {1}.</value>
+  </data>
+  <data name="LosslessJpegTrimLeftFormat" xml:space="preserve">
+    <value>{0} px from the left</value>
+  </data>
+  <data name="LosslessJpegTrimTopFormat" xml:space="preserve">
+    <value>{0} px from the top</value>
+  </data>
+  <data name="LosslessJpegTrimRightFormat" xml:space="preserve">
+    <value>{0} px from the right</value>
+  </data>
+  <data name="LosslessJpegTrimBottomFormat" xml:space="preserve">
+    <value>{0} px from the bottom</value>
+  </data>
+  <data name="LosslessJpegNoTrim" xml:space="preserve">
+    <value>0 px</value>
+  </data>
+  <data name="LosslessJpegRotationDegreesFormat_One" xml:space="preserve">
+    <value>{0} degree</value>
+  </data>
+  <data name="LosslessJpegRotationDegreesFormat_Other" xml:space="preserve">
+    <value>{0} degrees</value>
+  </data>
+  <data name="MetadataTemplateStoreLabel" xml:space="preserve">
+    <value>Metadata template store</value>
+  </data>
+  <data name="PngBt601LinesFormat" xml:space="preserve">
+    <value>BT.601 ({0} lines)</value>
+  </data>
+  <data name="PngGammaFormat" xml:space="preserve">
+    <value>gamma {0}</value>
+  </data>
+  <data name="IccInvalidPrimaries" xml:space="preserve">
+    <value>The primaries describe no RGB space.</value>
+  </data>
+  <data name="CompleteFileMoveRemoveFailedFormat" xml:space="preserve">
+    <value>{0} could not be removed from its folder. {1}</value>
+  </data>
+  <data name="StackChannelRequired" xml:space="preserve">
+    <value>At least one channel is needed.</value>
+  </data>
+  <data name="ReferenceBoardNegativeItemCount" xml:space="preserve">
+    <value>Item count cannot be negative.</value>
+  </data>
+  <data name="ReferenceBoardInvalidColumnCount" xml:space="preserve">
+    <value>Column count must be positive.</value>
+  </data>
+  <data name="ReferenceBoardNegativePadding" xml:space="preserve">
+    <value>Padding cannot be negative.</value>
+  </data>
+  <data name="RecycleBinUnavailableFormat" xml:space="preserve">
+    <value>There is no Recycle Bin for {0}.</value>
+  </data>
+  <data name="RecycleBinMoveCanceled" xml:space="preserve">
+    <value>The file was not moved to the Recycle Bin.</value>
+  </data>
+  <data name="GmicParameterCountMismatch" xml:space="preserve">
+    <value>One value per parameter is required.</value>
+  </data>
+  <data name="GmicAppDataUnavailable" xml:space="preserve">
+    <value>The app data folder isn't available.</value>
+  </data>
+  <data name="ExternalToolExitCodeFormat" xml:space="preserve">
+    <value>exit code {0}</value>
+  </data>
+  <data name="FilterPluginTimedOut" xml:space="preserve">
+    <value>timed out</value>
+  </data>
+  <data name="PluginNotFoundByNameFormat" xml:space="preserve">
+    <value>There is no plugin named {0}.</value>
+  </data>
+  <data name="ScriptHostExitCodeFormat" xml:space="preserve">
+    <value>exit code 0x{0:X8}. {1}</value>
+  </data>
 </root>

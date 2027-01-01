@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using ImageMagick;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -95,8 +96,8 @@ public static class FilterPluginService
         {
             { Status: BoundedProcessStatus.Completed, ExitCode: 0 } when File.Exists(outputPng) => new FilterRunResult(FilterRunStatus.Applied),
             { Status: BoundedProcessStatus.Completed, ExitCode: 2 } => new FilterRunResult(FilterRunStatus.Canceled),
-            { Status: BoundedProcessStatus.TimedOut } => new FilterRunResult(FilterRunStatus.Failed, "timed out"),
-            _ => new FilterRunResult(FilterRunStatus.Failed, FirstLine(result.StandardError) ?? $"exit code {result.ExitCode}")
+            { Status: BoundedProcessStatus.TimedOut } => new FilterRunResult(FilterRunStatus.Failed, Strings.FilterPluginTimedOut),
+            _ => new FilterRunResult(FilterRunStatus.Failed, FirstLine(result.StandardError) ?? Strings.Format(nameof(Strings.ExternalToolExitCodeFormat), result.ExitCode))
         };
     }
 

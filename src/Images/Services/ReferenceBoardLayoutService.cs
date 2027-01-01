@@ -1,4 +1,5 @@
 using System.Windows;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -19,9 +20,9 @@ public static class ReferenceBoardLayoutService
         int columns = 10)
     {
         if (itemCount < 0)
-            throw new ArgumentOutOfRangeException(nameof(itemCount), "Item count cannot be negative.");
+            throw new ArgumentOutOfRangeException(nameof(itemCount), Strings.ReferenceBoardNegativeItemCount);
         if (columns <= 0)
-            throw new ArgumentOutOfRangeException(nameof(columns), "Column count must be positive.");
+            throw new ArgumentOutOfRangeException(nameof(columns), Strings.ReferenceBoardInvalidColumnCount);
 
         var column = itemCount % columns;
         var row = itemCount / columns;
@@ -55,7 +56,7 @@ public static class ReferenceBoardLayoutService
         if (items is null)
             throw new ArgumentNullException(nameof(items));
         if (padding < 0)
-            throw new ArgumentOutOfRangeException(nameof(padding), "Padding cannot be negative.");
+            throw new ArgumentOutOfRangeException(nameof(padding), Strings.ReferenceBoardNegativePadding);
 
         var validItems = items
             .Where(item => item.Width > 0 && item.Height > 0)

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -64,7 +65,7 @@ internal static class ExportEncoderService
     {
         // cjxl takes its files before the options, so a path must never look like one.
         if (!Path.IsPathFullyQualified(inputPath) || !Path.IsPathFullyQualified(outputPath))
-            throw new ArgumentException("Encoder input and output paths must be absolute.");
+            throw new ArgumentException(Strings.ExportEncoderAbsolutePathsRequired);
 
         settings = settings.Normalize();
         var q = Text(Math.Clamp(quality, 1, 100));
@@ -100,7 +101,7 @@ internal static class ExportEncoderService
         int timeoutMilliseconds = EncodeTimeoutMilliseconds)
     {
         if (!encoder.Available || encoder.ExecutablePath is null)
-            throw new InvalidOperationException($"{encoder.Pin.Name} is not staged as the pinned release.");
+            throw new InvalidOperationException(Strings.Format(nameof(Strings.ExportEncoderNotPinnedFormat), encoder.Pin.Name));
 
         var name = encoder.Pin.Name;
         var work = Path.Combine(Path.GetTempPath(), "Images", "encode-" + Guid.NewGuid().ToString("N"));
@@ -116,7 +117,7 @@ internal static class ExportEncoderService
             // check and the end of the run.
             using var executable = new FileStream(encoder.ExecutablePath, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (!string.Equals(ExportEncoderRuntime.GetSha256(executable), encoder.Pin.ExecutableSha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException($"{name} changed on disk and no longer matches the pinned {encoder.Pin.Version}.");
+                throw new InvalidOperationException(Strings.Format(nameof(Strings.ExportEncoderChangedOnDiskFormat), name, encoder.Pin.Version));
 
             var arguments = BuildArguments(encoder.Pin.Kind, settings, quality, input, output);
             BoundedProcessResult result;
@@ -126,33 +127,33 @@ internal static class ExportEncoderService
             }
             catch (System.ComponentModel.Win32Exception ex)
             {
-                throw new InvalidOperationException($"{name} could not start: {ex.Message}", ex);
+                throw new InvalidOperationException(Strings.Format(nameof(Strings.ExportEncoderStartFailedDetailsFormat), name, ex.Message), ex);
             }
 
             if (result.TimedOut)
-                throw new InvalidOperationException($"{name} took longer than {timeoutMilliseconds / 1000} seconds and was stopped.");
+                throw new InvalidOperationException(Strings.FormatPlural("ExportEncoderTimedOutFormat", timeoutMilliseconds / 1000, name, timeoutMilliseconds / 1000));
             if (result.OutputLimitExceeded)
-                throw new InvalidOperationException($"{name} printed more than the 4 MiB output limit and was stopped.");
+                throw new InvalidOperationException(Strings.Format(nameof(Strings.ExportEncoderOutputLimitFormat), name));
             if (result.Status == BoundedProcessStatus.StartFailed)
-                throw new InvalidOperationException($"{name} could not start.");
+                throw new InvalidOperationException(Strings.Format(nameof(Strings.ExportEncoderStartFailedFormat), name));
             // Windows ends a process whose DLLs it cannot find before the encoder prints anything.
             if (result.ExitCode == StatusDllNotFound)
             {
                 throw new InvalidOperationException(encoder.Pin.Needs is { Length: > 0 } needs
-                    ? $"{name} could not start because the {needs} is not installed."
-                    : $"{name} could not start because a library it needs is missing (exit code 0xC0000135).");
+                    ? Strings.Format(nameof(Strings.ExportEncoderDependencyMissingFormat), name, needs)
+                    : Strings.Format(nameof(Strings.ExportEncoderLibraryMissingFormat), name));
             }
             if (result.ExitCode != 0)
             {
                 var detail = FirstLine(result.StandardError, result.StandardOutput);
                 throw new InvalidOperationException(detail is null
-                    ? $"{name} exited with code {result.ExitCode}."
-                    : $"{name} exited with code {result.ExitCode}: {detail}");
+                    ? Strings.Format(nameof(Strings.RepackToolFailedFormat), name, result.ExitCode)
+                    : Strings.Format(nameof(Strings.ExportEncoderExitCodeDetailsFormat), name, result.ExitCode, detail));
             }
 
             var bytes = File.Exists(output) ? File.ReadAllBytes(output) : [];
             if (!HasSignature(encoder.Pin.Kind, bytes))
-                throw new InvalidOperationException($"{name} did not write a {encoder.Pin.Format} file.");
+                throw new InvalidOperationException(Strings.Format(nameof(Strings.ExportEncoderInvalidOutputFormat), name, encoder.Pin.Format));
 
             // cwebp reads its input through WIC and never sees EXIF or XMP, so they are put back here.
             // A caller that strips metadata has already taken them off the image.

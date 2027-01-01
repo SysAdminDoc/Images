@@ -4,6 +4,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using ImageMagick;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -289,7 +290,7 @@ public static class WebGalleryService
             .Append("<meta name=\"generator\" content=\"Images\">\n")
             .Append("<title>").Append(H(title)).Append("</title>\n<style>\n").Append(Css).Append("</style>\n</head>\n<body>\n")
             .Append("<header><h1>").Append(H(title)).Append("</h1><p>")
-            .Append(items.Count.ToString(CultureInfo.InvariantCulture)).Append(items.Count == 1 ? " photo" : " photos")
+            .Append(H(Strings.FormatPlural("WebGalleryPhotoCountFormat", items.Count, items.Count.ToString(CultureInfo.InvariantCulture))))
             .Append("</p></header>\n<main class=\"grid\">\n");
         for (var i = 0; i < items.Count; i++)
         {

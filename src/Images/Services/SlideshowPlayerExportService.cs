@@ -122,7 +122,7 @@ public static class SlideshowPlayerExportService
         try
         {
             if (BackgroundDecodePolicy.GetHeldType(path) is { } heldType)
-                throw new NotSupportedException($"{heldType} files aren't packed into a slideshow.");
+                throw new NotSupportedException(Strings.Format(nameof(Strings.SlideshowExportHeldTypeFormat), heldType));
 
             using var image = MagickSafeReader.Read(path);
             ToneMapService.ApplyIfNeeded(image, Path.GetExtension(path), ImageLoader.HdrToneMapOperator);

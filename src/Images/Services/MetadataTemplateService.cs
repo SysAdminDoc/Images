@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -117,7 +118,7 @@ public sealed class MetadataTemplateService
 
         try
         {
-            var json = BoundedTextFileReader.ReadUtf8(_storagePath, BoundedTextFileReader.MaxServiceStateBytes, "Metadata template store");
+            var json = BoundedTextFileReader.ReadUtf8(_storagePath, BoundedTextFileReader.MaxServiceStateBytes, Strings.MetadataTemplateStoreLabel);
             _templates = (JsonSerializer.Deserialize<Store>(json, JsonOptions)?.Templates ?? [])
                 .Select(Normalize)
                 .OfType<MetadataTemplate>()

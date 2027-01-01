@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -48,7 +49,7 @@ internal static class IccMatrixProfile
     internal static byte[] CreateWithSrgbCurve(string description, IReadOnlyList<float> chromaticities)
     {
         var m = SceneChromaticities.ToD50Xyz(chromaticities)
-            ?? throw new ArgumentException("The primaries describe no RGB space.", nameof(chromaticities));
+            ?? throw new ArgumentException(Strings.IccInvalidPrimaries, nameof(chromaticities));
 
         // The three tone curves share one block, as most matrix profiles do.
         byte[][] blocks =

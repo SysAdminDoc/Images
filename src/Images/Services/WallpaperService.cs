@@ -308,11 +308,11 @@ public static class WallpaperService
     public static string DisplayName(WallpaperLayout layout)
         => layout switch
         {
-            WallpaperLayout.Fill => "Fill",
-            WallpaperLayout.Fit => "Fit",
-            WallpaperLayout.Span => "Span",
-            WallpaperLayout.Tile => "Tile",
-            _ => "Fill"
+            WallpaperLayout.Fill => Strings.MainUiFill,
+            WallpaperLayout.Fit => Strings.MainUiFit,
+            WallpaperLayout.Span => Strings.Get("MainUiSpan"),
+            WallpaperLayout.Tile => Strings.Get("MainUiTile"),
+            _ => Strings.MainUiFill
         };
 
     public static bool TryParseLayout(string? value, out WallpaperLayout layout)

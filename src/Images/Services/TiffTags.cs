@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.IO;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -143,12 +144,12 @@ internal static class TiffTags
     /// </summary>
     public static void Write(Stream tiff, IReadOnlyList<byte[]?> blocks)
     {
-        var file = TiffFile.Open(tiff) ?? throw new InvalidDataException("The TIFF writer returned an unknown format.");
+        var file = TiffFile.Open(tiff) ?? throw new InvalidDataException(Strings.TiffWriterUnknownOutput);
         var pointer = file.FirstPointer;
         foreach (var block in blocks)
         {
             if (file.ReadDirectory(pointer) is not { } page)
-                throw new InvalidDataException("The TIFF writer left out a page.");
+                throw new InvalidDataException(Strings.TiffMissingPage);
 
             if (block is null)
             {
@@ -381,7 +382,7 @@ internal static class TiffTags
                 {
                     remaining -= field.Length;
                     if (remaining < 0)
-                        throw new InvalidOperationException("The metadata in this file is too large to read safely.");
+                        throw new InvalidOperationException(Strings.TiffMetadataTooLarge);
                     entries.Add(new Entry(field.Tag, field.Type, ReadBytes(field.ValuePosition, (int)field.Length)));
                 }
             }
@@ -477,7 +478,7 @@ internal static class TiffTags
         public void WriteOffset(long position, long offset)
         {
             if (!_isBig && offset > uint.MaxValue)
-                throw new InvalidOperationException("The file would grow past 4 GB, which this TIFF type can't hold.");
+                throw new InvalidOperationException(Strings.TiffFileTooLarge);
             WriteNumber(position, (ulong)offset, OffsetLength);
         }
 

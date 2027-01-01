@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -57,20 +58,20 @@ public static class SoftProofService
             var file = new FileInfo(path);
             if (!file.Exists)
             {
-                reason = $"'{path}' doesn't exist.";
+                reason = Strings.Format(nameof(Strings.SoftProofFileMissingFormat), path);
                 return null;
             }
 
             if (file.Length is < 132 or > MaxProfileBytes)
             {
-                reason = $"'{file.Name}' isn't an ICC profile.";
+                reason = Strings.Format(nameof(Strings.SoftProofInvalidProfileFormat), file.Name);
                 return null;
             }
 
             var bytes = File.ReadAllBytes(path);
             if (DescribeProfile(bytes) is not { } description)
             {
-                reason = $"'{file.Name}' isn't an output profile a picture can be converted to.";
+                reason = Strings.Format(nameof(Strings.SoftProofInvalidOutputProfileFormat), file.Name);
                 return null;
             }
 
@@ -100,7 +101,7 @@ public static class SoftProofService
         try
         {
             var profile = new ColorProfile(bytes);
-            return string.IsNullOrWhiteSpace(profile.Description) ? space.Trim() + " profile" : profile.Description.Trim();
+            return string.IsNullOrWhiteSpace(profile.Description) ? Strings.Format(nameof(Strings.SoftProofProfileFormat), space.Trim()) : profile.Description.Trim();
         }
         catch (Exception ex) when (ex is MagickException or ArgumentException)
         {
@@ -166,7 +167,7 @@ public static class SoftProofService
         image.TransformColorSpace(output, display);
         image.Depth = 8;
         using var pixels = image.GetPixels();
-        var rgb = pixels.ToByteArray(PixelMapping.BGR) ?? throw new InvalidOperationException("The proof has no pixels.");
+        var rgb = pixels.ToByteArray(PixelMapping.BGR) ?? throw new InvalidOperationException(Strings.SoftProofNoPixels);
         var result = new byte[bgra.Length];
         for (int from = 0, to = 0; to < result.Length; from += 3, to += 4)
         {

@@ -5,6 +5,7 @@ using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Printing;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -116,7 +117,7 @@ public static class PrintService
     /// </summary>
     internal static IReadOnlyList<PrintCellContent> DecodePage(ContactSheetPagePlan plan, ContactSheetOptions options, int pageIndex, bool fill, CancellationToken cancellationToken)
     {
-        var layout = plan.Layout ?? throw new InvalidOperationException("The layout has no pages.");
+        var layout = plan.Layout ?? throw new InvalidOperationException(Strings.PrintNoPages);
         var cells = plan.CellsOnPage(pageIndex);
         var contents = new PrintCellContent[cells.Count];
         Parallel.For(
@@ -137,11 +138,11 @@ public static class PrintService
         try
         {
             if (BackgroundDecodePolicy.GetHeldType(cell.SourcePath) is { } heldType)
-                throw new NotSupportedException($"{heldType} files wait until someone opens them.");
+                throw new NotSupportedException(Strings.Format(nameof(Strings.ContactSheetHeldTypeFormat), heldType));
 
             var edge = (int)Math.Min(12000, Math.Ceiling(Math.Max(layout.CellWidth, layout.PictureHeight) / 72 * PrintDpi * (fill ? 2 : 1)));
             bitmap = ImageLoader.LoadPreviewImage(cell.SourcePath, edge) as BitmapSource
-                ?? throw new InvalidDataException("The photo did not decode to a bitmap.");
+                ?? throw new InvalidDataException(Strings.PrintBitmapDecodeFailed);
 
             // A print size is a real paper size, so a portrait photo turns to fill a landscape print.
             if (layout.IsPrintSize &&
@@ -173,7 +174,7 @@ public static class PrintService
                     if (options.ShowDimensions)
                     {
                         var (width, height) = MagickSafeReader.GetUprightSize(probe);
-                        caption.Add($"{width} x {height}");
+                        caption.Add(Strings.Format(nameof(Strings.ImageDimensionsFormat), width, height));
                     }
 
                     if (options.ShowDateTaken && MetadataDate.FromExif(probe.GetExifProfile()).Value is { } taken)
@@ -204,7 +205,7 @@ public static class PrintService
         bool fill,
         DateTime today)
     {
-        var layout = plan.Layout ?? throw new InvalidOperationException("The layout has no pages.");
+        var layout = plan.Layout ?? throw new InvalidOperationException(Strings.PrintNoPages);
         var pageOptions = options.Page ?? new ContactSheetPageOptions();
         var page = new System.Windows.Controls.Canvas
         {
@@ -366,7 +367,7 @@ internal sealed class PhotoLayoutPaginator(
     bool fill,
     DateTime today) : DocumentPaginator
 {
-    private readonly ContactSheetPageLayout _layout = plan.Layout ?? throw new ArgumentException("The layout has no pages.", nameof(plan));
+    private readonly ContactSheetPageLayout _layout = plan.Layout ?? throw new ArgumentException(Strings.PrintNoPages, nameof(plan));
 
     public override DocumentPage GetPage(int pageNumber)
     {

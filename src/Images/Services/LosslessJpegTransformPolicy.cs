@@ -1,3 +1,5 @@
+using Images.Localization;
+
 namespace Images.Services;
 
 public enum LosslessJpegRotation
@@ -13,7 +15,7 @@ public readonly record struct JpegMcuSize(int Width, int Height)
 
     public bool IsValid => Width > 0 && Height > 0;
 
-    public override string ToString() => $"{Width}x{Height}";
+    public override string ToString() => Strings.Format(nameof(Strings.ImageCompactDimensionsFormat), Width, Height);
 }
 
 public sealed record LosslessJpegCropPlan(
@@ -66,7 +68,7 @@ public static class LosslessJpegTransformPolicy
                 TrimTop: 0,
                 TrimRight: 0,
                 TrimBottom: 0,
-                UserMessage: "Select a valid JPEG crop area before using lossless writeback.");
+                UserMessage: Strings.LosslessJpegInvalidCrop);
         }
 
         var requestedRight = requested.X + requested.Width;
@@ -92,13 +94,13 @@ public static class LosslessJpegTransformPolicy
                 trimTop,
                 Math.Max(0, trimRight),
                 Math.Max(0, trimBottom),
-                $"The selected area is smaller than one {mcu} JPEG MCU block after alignment. Use normal export or choose a larger crop.");
+                Strings.Format(nameof(Strings.LosslessJpegCropTooSmallFormat), mcu));
         }
 
         var aligned = new PixelSelection(left, top, right - left, bottom - top);
         var userMessage = trimLeft == 0 && trimTop == 0 && trimRight == 0 && trimBottom == 0
-            ? $"This crop is already aligned to the JPEG MCU grid ({mcu})."
-            : $"JPEG MCU alignment will trim {FormatTrim(trimLeft, trimTop, trimRight, trimBottom)} before lossless writeback.";
+            ? Strings.Format(nameof(Strings.LosslessJpegCropAlignedFormat), mcu)
+            : Strings.Format(nameof(Strings.LosslessJpegCropTrimFormat), FormatTrim(trimLeft, trimTop, trimRight, trimBottom));
 
         return new LosslessJpegCropPlan(
             requested,
@@ -128,7 +130,7 @@ public static class LosslessJpegTransformPolicy
                 PreservedSourceBounds: null,
                 TrimRight: 0,
                 TrimBottom: 0,
-                UserMessage: "Open a valid JPEG image before using lossless rotation.");
+                UserMessage: Strings.LosslessJpegInvalidRotationImage);
         }
 
         // Only the edges that end up on the left or on top need whole blocks.
@@ -147,13 +149,13 @@ public static class LosslessJpegTransformPolicy
                 PreservedSourceBounds: null,
                 trimRight,
                 trimBottom,
-                $"The image is smaller than one {mcu} JPEG MCU block after alignment. Use normal export instead.");
+                Strings.Format(nameof(Strings.LosslessJpegRotationTooSmallFormat), mcu));
         }
 
         var preserved = new PixelSelection(0, 0, preservedWidth, preservedHeight);
         var userMessage = trimRight == 0 && trimBottom == 0
-            ? $"This image is already aligned to the JPEG MCU grid ({mcu}) for lossless rotation."
-            : $"JPEG MCU alignment will trim {FormatTrim(0, 0, trimRight, trimBottom)} before rotating {RotationLabel(rotation)}.";
+            ? Strings.Format(nameof(Strings.LosslessJpegRotationAlignedFormat), mcu)
+            : Strings.Format(nameof(Strings.LosslessJpegRotationTrimFormat), FormatTrim(0, 0, trimRight, trimBottom), RotationLabel(rotation));
 
         return new LosslessJpegRotationPlan(
             imageWidth,
@@ -200,18 +202,18 @@ public static class LosslessJpegTransformPolicy
     private static string FormatTrim(int left, int top, int right, int bottom)
     {
         var parts = new List<string>(4);
-        if (left > 0) parts.Add($"{left} px from the left");
-        if (top > 0) parts.Add($"{top} px from the top");
-        if (right > 0) parts.Add($"{right} px from the right");
-        if (bottom > 0) parts.Add($"{bottom} px from the bottom");
-        return parts.Count == 0 ? "0 px" : string.Join(", ", parts);
+        if (left > 0) parts.Add(Strings.Format(nameof(Strings.LosslessJpegTrimLeftFormat), left));
+        if (top > 0) parts.Add(Strings.Format(nameof(Strings.LosslessJpegTrimTopFormat), top));
+        if (right > 0) parts.Add(Strings.Format(nameof(Strings.LosslessJpegTrimRightFormat), right));
+        if (bottom > 0) parts.Add(Strings.Format(nameof(Strings.LosslessJpegTrimBottomFormat), bottom));
+        return parts.Count == 0 ? Strings.LosslessJpegNoTrim : string.Join(", ", parts);
     }
 
     private static string RotationLabel(LosslessJpegRotation rotation) => rotation switch
     {
-        LosslessJpegRotation.Rotate90 => "90 degrees",
-        LosslessJpegRotation.Rotate180 => "180 degrees",
-        LosslessJpegRotation.Rotate270 => "270 degrees",
-        _ => $"{(int)rotation} degrees",
+        LosslessJpegRotation.Rotate90 => Strings.FormatPlural("LosslessJpegRotationDegreesFormat", 90),
+        LosslessJpegRotation.Rotate180 => Strings.FormatPlural("LosslessJpegRotationDegreesFormat", 180),
+        LosslessJpegRotation.Rotate270 => Strings.FormatPlural("LosslessJpegRotationDegreesFormat", 270),
+        _ => Strings.FormatPlural("LosslessJpegRotationDegreesFormat", (int)rotation),
     };
 }

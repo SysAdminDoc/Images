@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using ImageMagick;
 using ImageMagick.Drawing;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -151,7 +152,7 @@ public sealed class ContactSheetService
     {
         options ??= new ContactSheetOptions();
         if (imagePaths.Count == 0)
-            return new ContactSheetPlan([], 0, 0, 0, 0, "No images selected.");
+            return new ContactSheetPlan([], 0, 0, 0, 0, Strings.ContactSheetNoImagesSelected);
 
         var cols = Math.Max(1, options.Columns);
         var rows = (int)Math.Ceiling((double)imagePaths.Count / cols);
@@ -163,7 +164,7 @@ public sealed class ContactSheetService
         const int maxDimension = 32768;
         if (sheetW > maxDimension || sheetH > maxDimension)
             return new ContactSheetPlan([], 0, 0, 0, 0,
-                $"Sheet dimensions ({sheetW}x{sheetH}) exceed the {maxDimension}px limit. Reduce image count or increase columns.");
+                Strings.Format(nameof(Strings.ContactSheetDimensionsExceededFormat), sheetW, sheetH, maxDimension));
 
         var cells = new List<ContactSheetCell>();
         for (var i = 0; i < imagePaths.Count; i++)
@@ -175,7 +176,9 @@ public sealed class ContactSheetService
         }
 
         return new ContactSheetPlan(cells, cols, rows, sheetW, sheetH,
-            $"{cells.Count} images in {cols}x{rows} grid ({sheetW}x{sheetH} px).");
+            Strings.FormatPlural(
+                "ContactSheetGridSummaryFormat", cells.Count,
+                cells.Count, cols, rows, sheetW, sheetH));
     }
 
     /// <summary>Smallest picture box, in points, worth printing: half an inch.</summary>
@@ -192,7 +195,7 @@ public sealed class ContactSheetService
     {
         var page = options.Page ?? new ContactSheetPageOptions();
         if (imagePaths.Count == 0)
-            return new ContactSheetPagePlan([], null, 0, "No images selected.");
+            return new ContactSheetPagePlan([], null, 0, Strings.ContactSheetNoImagesSelected);
 
         var columns = Math.Max(1, options.Columns);
         var rows = Math.Max(1, page.Rows);
@@ -205,9 +208,9 @@ public sealed class ContactSheetService
             ? PrintSizeLayout(page, width, height, margin, header, footer, captionLines)
             : GridLayout(width, height, margin, header, footer, columns, rows, captionLines);
         if (layout is null)
-            return new ContactSheetPagePlan([], null, 0, "The print size doesn't fit on this paper.");
+            return new ContactSheetPagePlan([], null, 0, Strings.ContactSheetPrintSizeDoesNotFit);
         if (layout.CellWidth < MinPicturePoints || layout.PictureHeight < MinPicturePoints)
-            return new ContactSheetPagePlan([], null, 0, "The cells would be too small to print.");
+            return new ContactSheetPagePlan([], null, 0, Strings.ContactSheetCellsTooSmall);
 
         var cells = new ContactSheetCell[imagePaths.Count];
         for (var i = 0; i < cells.Length; i++)
@@ -218,7 +221,10 @@ public sealed class ContactSheetService
 
         var pages = (cells.Length + layout.PerPage - 1) / layout.PerPage;
         return new ContactSheetPagePlan(cells, layout, pages,
-            $"{cells.Length} images on {pages} pages, {layout.Columns}x{layout.Rows} per page.");
+            Strings.FormatPlural(
+                "ContactSheetPageSummaryFormat", cells.Length,
+                cells.Length, Strings.FormatPlural("ContactSheetPageCountFormat", pages),
+                layout.Columns, layout.Rows));
     }
 
     private static ContactSheetPageLayout GridLayout(float width, float height, float margin, float header, float footer, int columns, int rows, int captionLines)
@@ -282,7 +288,7 @@ public sealed class ContactSheetService
         options ??= new ContactSheetOptions();
 
         if (plan.IsEmpty)
-            return new ContactSheetResult(false, null, 0, "No cells to render.");
+            return new ContactSheetResult(false, null, 0, Strings.ContactSheetNoCells);
 
         try
         {
@@ -310,7 +316,7 @@ public sealed class ContactSheetService
                 {
                     // A whole folder lands here, so a PDF or another held type keeps its empty box.
                     if (BackgroundDecodePolicy.GetHeldType(cell.SourcePath) is { } heldType)
-                        throw new NotSupportedException($"{heldType} files wait until someone opens them.");
+                        throw new NotSupportedException(Strings.Format(nameof(Strings.ContactSheetHeldTypeFormat), heldType));
 
                     using var thumb = MagickSafeReader.Read(cell.SourcePath);
                     thumb.Resize(new MagickGeometry((uint)options.ThumbnailWidth, (uint)options.ThumbnailHeight)
@@ -354,7 +360,9 @@ public sealed class ContactSheetService
             ImageExportService.WriteAtomically(outputPath, stream => sheet.Write(stream, format));
 
             return new ContactSheetResult(true, outputPath, plan.Cells.Count,
-                $"Contact sheet saved: {plan.Cells.Count} images, {plan.SheetWidthPx}x{plan.SheetHeightPx} px.",
+                Strings.FormatPlural(
+                    "ContactSheetSavedGridFormat", plan.Cells.Count,
+                    plan.Cells.Count, plan.SheetWidthPx, plan.SheetHeightPx),
                 missing);
         }
         catch (OperationCanceledException)
@@ -364,7 +372,7 @@ public sealed class ContactSheetService
         catch (Exception ex)
         {
             _log.LogWarning(ex, "Contact sheet render failed");
-            return new ContactSheetResult(false, null, 0, $"Render failed: {ex.Message}");
+            return new ContactSheetResult(false, null, 0, Strings.Format(nameof(Strings.ContactSheetRenderFailedFormat), ex.Message));
         }
     }
 
@@ -383,7 +391,7 @@ public sealed class ContactSheetService
                     if (options.ShowDimensions)
                     {
                         var (width, height) = MagickSafeReader.GetUprightSize(probe);
-                        parts.Add($"{width}x{height}");
+                        parts.Add(Strings.Format(nameof(Strings.ImageCompactDimensionsFormat), width, height));
                     }
 
                     if (options.ShowDateTaken && MetadataDate.FromExif(probe.GetExifProfile()).Value is { } taken)

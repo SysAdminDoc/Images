@@ -1,4 +1,5 @@
 using System.Globalization;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -27,27 +28,28 @@ public static class CropSelectionService
     public const string FreeAspectPresetId = "free";
     public const string CustomAspectPresetId = "custom";
 
-    public static readonly CropAspectPreset FreeAspectPreset = new(
+    // Built on each read so the labels follow a language picked in Settings; the records compare by value.
+    public static CropAspectPreset FreeAspectPreset => new(
         FreeAspectPresetId,
-        "Free",
-        "Drag any width and height.",
+        Strings.Get("MainUiFree"),
+        Strings.CropFreeHelp,
         0,
         0);
 
-    public static readonly CropAspectPreset CustomAspectPreset = new(
+    public static CropAspectPreset CustomAspectPreset => new(
         CustomAspectPresetId,
-        "Custom",
-        "Use the custom width and height fields.",
+        Strings.CropCustomLabel,
+        Strings.CropCustomHelp,
         0,
         0);
 
-    public static readonly IReadOnlyList<CropAspectPreset> AspectPresets =
+    public static IReadOnlyList<CropAspectPreset> AspectPresets =>
     [
         FreeAspectPreset,
-        new("square", "1:1", "Square crop.", 1, 1),
-        new("3x2", "3:2", "Classic photo print crop.", 3, 2),
-        new("4x3", "4:3", "Standard camera crop.", 4, 3),
-        new("16x9", "16:9", "Wide screen crop.", 16, 9),
+        new("square", "1:1", Strings.CropSquareHelp, 1, 1),
+        new("3x2", "3:2", Strings.CropPhotoPrintHelp, 3, 2),
+        new("4x3", "4:3", Strings.CropStandardCameraHelp, 4, 3),
+        new("16x9", "16:9", Strings.CropWideScreenHelp, 16, 9),
         CustomAspectPreset
     ];
 

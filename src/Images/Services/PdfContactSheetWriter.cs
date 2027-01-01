@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using ImageMagick;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
 
@@ -31,7 +32,7 @@ internal static class PdfContactSheetWriter
         DateTime? today = null)
     {
         if (plan.IsEmpty || plan.Layout is not { } layout)
-            return new ContactSheetResult(false, null, 0, "No cells to render.");
+            return new ContactSheetResult(false, null, 0, Strings.ContactSheetNoCells);
 
         var page = options.Page ?? new ContactSheetPageOptions();
         var folder = FolderName(plan.Cells[0].SourcePath);
@@ -97,7 +98,9 @@ internal static class PdfContactSheetWriter
             });
 
             return new ContactSheetResult(true, outputPath, plan.Cells.Count,
-                $"Contact sheet saved: {plan.Cells.Count} images on {plan.PageCount} pages.",
+                Strings.FormatPlural(
+                    "ContactSheetSavedPdfFormat", plan.Cells.Count,
+                    plan.Cells.Count, Strings.FormatPlural("ContactSheetPageCountFormat", plan.PageCount)),
                 missing);
         }
         catch (OperationCanceledException)
@@ -107,7 +110,7 @@ internal static class PdfContactSheetWriter
         catch (Exception ex)
         {
             _log.LogWarning(ex, "PDF contact sheet failed");
-            return new ContactSheetResult(false, null, 0, $"Render failed: {ex.Message}");
+            return new ContactSheetResult(false, null, 0, Strings.Format(nameof(Strings.ContactSheetRenderFailedFormat), ex.Message));
         }
     }
 
@@ -132,11 +135,11 @@ internal static class PdfContactSheetWriter
         {
             // A whole folder lands here, so a PDF or another held type keeps its empty box.
             if (BackgroundDecodePolicy.GetHeldType(cell.SourcePath) is { } heldType)
-                throw new NotSupportedException($"{heldType} files wait until someone opens them.");
+                throw new NotSupportedException(Strings.Format(nameof(Strings.ContactSheetHeldTypeFormat), heldType));
 
             using var photo = MagickSafeReader.Read(cell.SourcePath);
             if (options.ShowDimensions)
-                lines.Add($"{photo.Width} x {photo.Height}");
+                lines.Add(Strings.Format(nameof(Strings.ImageDimensionsFormat), photo.Width, photo.Height));
             if (options.ShowDateTaken && MetadataDate.FromExif(photo.GetExifProfile()).Value is { } taken)
                 lines.Add(taken.ToString("g", CultureInfo.CurrentCulture));
 
@@ -144,7 +147,7 @@ internal static class PdfContactSheetWriter
             var width = (float)(photo.Width * scale);
             var height = (float)(photo.Height * scale);
             using var image = SKImage.FromEncodedData(ToPrintJpeg(photo, width, height))
-                ?? throw new InvalidDataException("Skia could not read the scaled photo.");
+                ?? throw new InvalidDataException(Strings.ContactSheetScaledPhotoUnreadable);
             // Sat on the caption, so a wide photo has no gap above its name and names line up in a row.
             canvas.DrawImage(image, SKRect.Create(x + (layout.CellWidth - width) / 2, y + layout.PictureHeight - height, width, height));
         }

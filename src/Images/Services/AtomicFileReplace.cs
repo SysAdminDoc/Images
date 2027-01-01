@@ -1,4 +1,5 @@
 using System.IO;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -25,7 +26,7 @@ internal static class AtomicFileReplace
             return;
         }
 
-        var folder = Path.GetDirectoryName(Path.GetFullPath(targetPath)) ?? throw new IOException("The file has no folder.");
+        var folder = Path.GetDirectoryName(Path.GetFullPath(targetPath)) ?? throw new IOException(Strings.FileNoFolder);
         if (SameDrive(sourcePath, targetPath))
         {
             try
