@@ -1,6 +1,7 @@
 using System.IO;
 using System.Reflection;
 using ImageMagick;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
@@ -72,7 +73,7 @@ public static class SceneClassificationService
         {
             return imagePaths.Select(path => Failure(
                 SceneClassificationStatus.ModelUnavailable,
-                "The approved Places365 scene model is not imported. Open Model Manager and import the pinned model file first.",
+                Strings.SceneClassificationImportModel,
                 path)).ToArray();
         }
 
@@ -86,7 +87,7 @@ public static class SceneClassificationService
             _log.LogWarning(ex, "The Places365 scene model could not be loaded.");
             return imagePaths.Select(path => Failure(
                 SceneClassificationStatus.ModelLoadFailed,
-                "The scene model could not be loaded. Check diagnostics for technical details.",
+                Strings.SceneClassificationLoadFailed,
                 path)).ToArray();
         }
 
@@ -105,7 +106,7 @@ public static class SceneClassificationService
                     _log.LogWarning(ex, "Scene classification failed for {Path}", imagePath);
                     results.Add(Failure(
                         SceneClassificationStatus.Failed,
-                        "This image could not be classified. Check diagnostics for technical details.",
+                        Strings.SceneClassificationFailed,
                         imagePath));
                 }
             }
@@ -145,7 +146,7 @@ public static class SceneClassificationService
         IReadOnlyList<SceneLabel> labels)
     {
         if (logits.Count != labels.Count || labels.Count != 365 || logits.Any(value => !float.IsFinite(value)))
-            throw new InvalidDataException("Places365 output does not match the reviewed 365-class contract.");
+            throw new InvalidDataException(Strings.SceneClassificationInvalidOutput);
 
         var maximum = logits.Max();
         var exponentials = logits.Select(value => Math.Exp(value - maximum)).ToArray();
@@ -221,7 +222,7 @@ public static class SceneClassificationService
         var categories = categoryLines.Where(line => !string.IsNullOrWhiteSpace(line)).ToArray();
         var environments = indoorOutdoorLines.Where(line => !string.IsNullOrWhiteSpace(line)).ToArray();
         if (categories.Length != 365 || environments.Length != 365)
-            throw new InvalidDataException("Places365 labels must contain exactly 365 rows.");
+            throw new InvalidDataException(Strings.SceneClassificationLabelCount);
 
         var labels = new SceneLabel[365];
         for (var index = 0; index < labels.Length; index++)
@@ -233,7 +234,7 @@ public static class SceneClassificationService
                 environmentParts[0] != categoryParts[0] ||
                 !int.TryParse(environmentParts[1], out var environmentValue) || environmentValue is < 1 or > 2)
             {
-                throw new InvalidDataException($"Places365 label row {index} is malformed or misaligned.");
+                throw new InvalidDataException(Strings.Format(nameof(Strings.SceneClassificationInvalidLabelRowFormat), index));
             }
             var label = categoryParts[0].Length > 3 &&
                         categoryParts[0][0] == '/' && categoryParts[0][2] == '/'
@@ -255,7 +256,7 @@ public static class SceneClassificationService
 
     private static Stream OpenResource(Assembly assembly, string name) =>
         assembly.GetManifestResourceStream(name) ??
-        throw new InvalidDataException($"Embedded Places365 resource is missing: {name}");
+        throw new InvalidDataException(Strings.Format(nameof(Strings.SceneClassificationMissingResourceFormat), name));
 
     private static IEnumerable<string> ReadLines(Stream stream)
     {

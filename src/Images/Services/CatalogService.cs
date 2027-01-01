@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Xml.Linq;
 using ImageMagick;
+using Images.Localization;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 
@@ -38,7 +39,9 @@ public sealed record CatalogAssetRecord(
 
     /// <summary>"screenshot", "receipt", "document" or null (V40-41).</summary>
     public string? ContentKind { get; init; }
-    public string DimensionsText => Width > 0 && Height > 0 ? $"{Width} x {Height}" : "Unknown";
+    public string DimensionsText => Width > 0 && Height > 0
+        ? Strings.Format(nameof(Strings.CatalogDimensionsFormat), Width, Height)
+        : Strings.CatalogDimensionsUnknown;
 
     /// <summary>Geo/time/camera EXIF facts, never null in practice (defaults to Empty).</summary>
     public CatalogExifFacts ExifFacts => Exif ?? CatalogExifFacts.Empty;
@@ -1886,7 +1889,7 @@ public sealed class CatalogService
         var current = ReadSchemaVersion();
 
         if (current > CurrentSchemaVersion)
-            throw new UnreadableCatalogException($"catalog.db schema v{current} is newer than this app supports (v{CurrentSchemaVersion}).");
+            throw new UnreadableCatalogException(Strings.Format(nameof(Strings.CatalogSchemaTooNewFormat), current, CurrentSchemaVersion));
 
         string? newestBackup = null;
         for (var version = current; version < CurrentSchemaVersion; version++)
@@ -2039,7 +2042,7 @@ public sealed class CatalogService
             return;
         }
 
-        throw new InvalidOperationException($"No catalog migration exists for v{fromVersion} to v{toVersion}.");
+        throw new InvalidOperationException(Strings.Format(nameof(Strings.CatalogNoMigrationFormat), fromVersion, toVersion));
     }
 
     private static void Migrate_1_to_2(SqliteConnection conn, SqliteTransaction tx)
@@ -2293,7 +2296,7 @@ public sealed class CatalogService
         cmd.Parameters.AddWithValue("$id", SchemaCanaryId);
         var canaryVersion = Convert.ToInt32(cmd.ExecuteScalar() ?? -1, CultureInfo.InvariantCulture);
         if (canaryVersion != schemaVersion)
-            throw new InvalidOperationException($"catalog.db schema canary expected v{schemaVersion} but found v{canaryVersion}.");
+            throw new InvalidOperationException(Strings.Format(nameof(Strings.CatalogSchemaMismatchFormat), schemaVersion, canaryVersion));
     }
 
     private static void ValidateIntegrity(SqliteConnection conn)
@@ -2302,7 +2305,7 @@ public sealed class CatalogService
         cmd.CommandText = "PRAGMA integrity_check;";
         var result = Convert.ToString(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
         if (!string.Equals(result, "ok", StringComparison.OrdinalIgnoreCase))
-            throw new UnreadableCatalogException($"catalog.db integrity check failed: {result}");
+            throw new UnreadableCatalogException(Strings.Format(nameof(Strings.CatalogIntegrityFailedFormat), result));
     }
 
     private static void CheckpointWal(SqliteConnection conn)
@@ -2550,13 +2553,13 @@ public sealed class CatalogService
     {
         var info = new FileInfo(path);
         if (!info.Exists || info.Length <= 0)
-            throw new IOException("Catalog source file does not exist or is empty.");
+            throw new IOException(Strings.CatalogMissingOrEmpty);
 
         // Documents are listed by name and sidecar without rendering them. A failed header
         // instead leaves this row for the next scan, as a damaged picture would.
         var header = facts.Header;
         if (header is null && facts.HeldType is null)
-            throw new InvalidDataException("The picture header could not be read.");
+            throw new InvalidDataException(Strings.CatalogUnreadableHeader);
 
         var fingerprint = _computeSha256(info.FullName, cancellationToken);
         var (width, height) = header?.UprightSize ?? (0, 0);

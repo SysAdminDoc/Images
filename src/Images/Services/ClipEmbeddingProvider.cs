@@ -1,4 +1,5 @@
 using System.IO;
+using Images.Localization;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 using Microsoft.Extensions.Logging;
@@ -75,7 +76,7 @@ public sealed class ClipEmbeddingProvider : ISemanticEmbeddingProvider, IDisposa
                 textModel.InstalledPath!,
                 visionModel.InstalledPath!);
 
-            var statusText = $"CLIP ViT-B/32 ready ({runtime.DetailLabel})";
+            var statusText = Strings.Format(nameof(Strings.ClipReadyFormat), runtime.DetailLabel);
 
             return new ClipEmbeddingProvider(textSession, visionSession, tokenizer, preprocessor, statusText);
         }

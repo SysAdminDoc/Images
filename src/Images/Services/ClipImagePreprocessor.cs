@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -38,7 +39,7 @@ public sealed class ClipImagePreprocessor
     {
         // Indexing walks whole folders, so documents are left out like in every other scan.
         if (BackgroundDecodePolicy.GetHeldType(imagePath) is { } type)
-            throw new NotSupportedException($"{type} files aren't indexed by their picture.");
+            throw new NotSupportedException(Strings.Format(nameof(Strings.ClipImageTypeNotIndexedFormat), type));
 
         using var image = MagickSafeReader.Read(
             imagePath,

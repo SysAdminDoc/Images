@@ -3,6 +3,7 @@ using System.Buffers;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -87,10 +88,10 @@ public static class UpdateCheckService
                     rejectedMs);
                 NetworkEgressService.Record(
                     ReleasesApiUrl,
-                    "Update check (GitHub Releases API)",
+                    Strings.UpdateCheckNetworkPurpose,
                     contentLength.Value,
                     rejectedMs);
-                return CompletedCheck(false, null, null, "update response too large") with { ResponseBytes = contentLength };
+                return CompletedCheck(false, null, null, Strings.UpdateCheckResponseTooLarge) with { ResponseBytes = contentLength };
             }
 
             if (!resp.IsSuccessStatusCode)
@@ -104,23 +105,25 @@ public static class UpdateCheckService
                     failedMs);
                 NetworkEgressService.Record(
                     ReleasesApiUrl,
-                    "Update check (GitHub Releases API)",
+                    Strings.UpdateCheckNetworkPurpose,
                     failedBytes,
                     failedMs);
-                return CompletedCheck(false, null, null, $"HTTP {(int)resp.StatusCode}") with { ResponseBytes = contentLength };
+                return CompletedCheck(false, null, null,
+                    Strings.Format(nameof(Strings.UpdateCheckHttpStatusFormat), (int)resp.StatusCode)) with { ResponseBytes = contentLength };
             }
 
             var (release, bytesRead) = await ReadReleaseJsonAsync(resp.Content, ct).ConfigureAwait(false);
             var ms = (int)(utcNow() - startedAt).TotalMilliseconds;
             _log.LogInformation("update-check: {Status} {Bytes} bytes in {Ms} ms", (int)resp.StatusCode, bytesRead, ms);
-            NetworkEgressService.Record(ReleasesApiUrl, "Update check (GitHub Releases API)", bytesRead, ms);
+            NetworkEgressService.Record(ReleasesApiUrl, Strings.UpdateCheckNetworkPurpose, bytesRead, ms);
             if (release?.TagName is null)
-                return CompletedCheck(false, null, null, "no tag in response") with { ResponseBytes = bytesRead };
+                return CompletedCheck(false, null, null, Strings.UpdateCheckMissingTag) with { ResponseBytes = bytesRead };
 
             var latest = ParseVersionTag(release.TagName);
             var current = ParseVersionTag("v" + AppInfo.Current.DisplayVersion);
             if (latest is null || current is null)
-                return CompletedCheck(false, release.TagName, release.HtmlUrl, "version parse failed") with { ResponseBytes = bytesRead };
+                return CompletedCheck(false, release.TagName, release.HtmlUrl, Strings.UpdateCheckVersionParseFailed)
+                    with { ResponseBytes = bytesRead };
 
             var newer = CompareVersion(latest.Value, current.Value) > 0;
             return CompletedCheck(newer, release.TagName, NormalizeTrustedReleaseUrl(release.HtmlUrl), null) with { ResponseBytes = bytesRead };
@@ -136,7 +139,7 @@ public static class UpdateCheckService
         catch (Exception ex)
         {
             _log.LogError(ex, "update-check unexpected failure");
-            return TransientFailure($"unexpected: {ex.Message}");
+            return TransientFailure(Strings.Format(nameof(Strings.UpdateCheckUnexpectedFormat), ex.Message));
         }
     }
 
@@ -165,7 +168,7 @@ public static class UpdateCheckService
     private static async Task<(GitHubRelease? Release, long BytesRead)> ReadReleaseJsonAsync(HttpContent content, CancellationToken ct)
     {
         if (content.Headers.ContentLength is > MaxReleaseResponseBytes)
-            throw new InvalidOperationException("update response too large");
+            throw new InvalidOperationException(Strings.UpdateCheckResponseTooLarge);
 
         await using var input = await content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         using var bounded = new MemoryStream(capacity: Math.Min(MaxReleaseResponseBytes, 4096));
@@ -177,7 +180,7 @@ public static class UpdateCheckService
                 var read = await input.ReadAsync(buffer.AsMemory(0, buffer.Length), ct).ConfigureAwait(false);
                 if (read == 0) break;
                 if (bounded.Length + read > MaxReleaseResponseBytes)
-                    throw new InvalidOperationException("update response too large");
+                    throw new InvalidOperationException(Strings.UpdateCheckResponseTooLarge);
                 bounded.Write(buffer, 0, read);
             }
         }
@@ -268,7 +271,7 @@ public static class UpdateCheckService
                 return null;
             }
 
-            var json = BoundedTextFileReader.ReadUtf8(path, MaxStateFileBytes, "Update-check state");
+            var json = BoundedTextFileReader.ReadUtf8(path, MaxStateFileBytes, Strings.UpdateCheckStateLabel);
             return JsonSerializer.Deserialize(json, UpdateStateJsonContext.Default.UpdateState);
         }
         catch (Exception ex)
@@ -307,7 +310,7 @@ public static class UpdateCheckService
     private static void WriteStateAtomically(string path, string json)
     {
         var directory = Path.GetDirectoryName(path)
-            ?? throw new IOException("Update-check state path has no directory.");
+            ?? throw new IOException(Strings.UpdateCheckStateNoDirectory);
         Directory.CreateDirectory(directory);
         var tempPath = Path.Combine(directory, $".update-check-{Guid.NewGuid():N}.json.tmp");
         try

@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -13,7 +14,7 @@ public static class ObjectKeywordDraftService
     {
         ArgumentNullException.ThrowIfNull(result);
         if (!result.Success)
-            throw new ArgumentException("A successful object detection result is required.", nameof(result));
+            throw new ArgumentException(Strings.ObjectKeywordDraftDetectionRequired, nameof(result));
         var tags = result.SuggestedKeywords.Select(tag => new XElement(Rdf + "li", tag));
         return new XDocument(
             new XElement(

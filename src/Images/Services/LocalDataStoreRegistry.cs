@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Security;
 using System.Text;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -66,44 +67,45 @@ public sealed class LocalDataStoreRegistry
 {
     public const string TagGraphId = "tag-graph";
 
-    public static IReadOnlyList<LocalDataStoreDefinition> Definitions { get; } =
+    // Built on each read so the names and purposes follow a language picked in Settings.
+    public static IReadOnlyList<LocalDataStoreDefinition> Definitions =>
     [
-        File("settings", "Settings and history", "settings.db", LocalDataSensitivity.PreferencesAndHistory, false, LocalDataClearAction.Preserve, "Preferences, window state, recent paths, shortcuts, and archive progress."),
-        File("catalog", "Catalog", "catalog.db", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Rebuildable folder catalog, extracted image metadata and text read from photos."),
-        File("semantic-index", "Semantic index", "semantic-index.db", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Rebuildable local CLIP embeddings and source-path index."),
-        File(TagGraphId, "Tag graph", "tag-graph.json", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, "User-authored tag aliases and parent tags."),
-        File("smart-collections", "Smart collections", "smart-collections.json", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, "User-authored saved collection rules."),
-        File("keyword-sets", "Keyword sets", "keyword-sets.json", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, "User-authored reusable keyword sets."),
-        File("metadata-templates", "Metadata templates", "metadata-templates.json", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, "User-authored creator, copyright and contact templates."),
-        File("update-check", "Update-check state", "update-check.json", LocalDataSensitivity.ServiceMetadata, true, LocalDataClearAction.ClearOnPrivacyReset, "Last update check time and latest known release tag."),
-        File("network-activity", "Network activity", "network-egress.jsonl", LocalDataSensitivity.Diagnostics, true, LocalDataClearAction.ClearOnPrivacyReset, "Local audit log of update-check requests."),
-        File("watch-folders-ledger", "Watch folder ledger", "watch-folders-ledger.txt", LocalDataSensitivity.ServiceMetadata, true, LocalDataClearAction.ClearOnPrivacyReset, "Files the watch folders already handled, so a restart doesn't redo them."),
-        File("crash-log", "Crash log", "crash.log", LocalDataSensitivity.Diagnostics, true, LocalDataClearAction.ClearOnPrivacyReset, "Plain-text fatal exception details."),
-        Directory("thumbnails", "Thumbnail cache", "thumbs", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Rebuildable image thumbnails."),
-        Directory("tiles", "Tile cache", "tiles", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Rebuildable pyramids for very large images."),
-        Directory("oiio", "OpenImageIO conversions", "oiio", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "TIFF copies oiiotool made of DPX, Cineon and multi-part EXR files, pruned after 7 days."),
-        Directory("bioformats", "Microscopy conversions", "bioformats", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "OME-TIFF copies Bio-Formats made of microscopy files, pruned after 7 days."),
-        Directory("models", "Local models", "models", LocalDataSensitivity.LocalModel, false, LocalDataClearAction.UserManaged, "Models explicitly imported by the user and their manifest."),
-        Directory("plugins", "Plugins", "plugins", LocalDataSensitivity.UserContent, false, LocalDataClearAction.UserManaged, "Plugin folders the user copied in; each stays off until turned on in Settings."),
-        Directory("plugin-runs", "Plugin run copies", "plugin-runs", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Temporary picture copies handed to export actions while they run."),
-        Directory("filter-results", "Filter results", "filter-results", LocalDataSensitivity.DerivedImageData, false, LocalDataClearAction.Preserve, "Pictures 8BF and G'MIC filters made, which edit histories point at; removing one drops that step from its picture."),
-        Directory("gmic", "G'MIC program copy", "gmic", LocalDataSensitivity.ServiceMetadata, true, LocalDataClearAction.ClearOnPrivacyReset, "A copy of the gmic.exe you picked and the DLLs beside it, made again on the next run."),
-        Directory("hugin-runs", "Hugin run copies", "hugin-runs", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Temporary photo copies and in-between files while Hugin stitches or merges them."),
-        Directory("gmic-runs", "G'MIC run copies", "gmic-runs", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Temporary picture copies handed to G'MIC while a filter runs."),
-        Directory("scripts", "Scripts", "scripts", LocalDataSensitivity.UserContent, false, LocalDataClearAction.UserManaged, "C# scripts the user wrote or copied in; each stays off until turned on in Settings."),
-        Directory("script-runs", "Script run copies", "script-runs", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Temporary picture copies and pixels handed to scripts while they run."),
-        Directory("diagnostics", "Support bundles", "diagnostics", LocalDataSensitivity.Diagnostics, false, LocalDataClearAction.ClearOnPrivacyReset, "User-requested support bundle ZIP files."),
-        Directory("logs", "Logs and crash dumps", "Logs", LocalDataSensitivity.Diagnostics, true, LocalDataClearAction.ClearOnPrivacyReset, "Rolling structured logs and local crash dumps."),
-        Directory("recovery", "Recovery records", "recovery", LocalDataSensitivity.PreferencesAndHistory, false, LocalDataClearAction.ClearOnPrivacyReset, "Recovery Center operation history."),
-        Directory("wallpaper", "Wallpaper copy", "wallpaper", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, "Stable copy selected for the Windows wallpaper."),
-        Directory("email-drafts", "Email drafts", "email-drafts", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, "User-requested unsent MIME drafts with attachments."),
-        Directory("writeback-backups", "Writeback backups", "writeback-backups", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, "Safety copies created before metadata writeback."),
-        Directory("quarantine", "Quarantine", "quarantine", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, "Original files moved by duplicate cleanup or health repair."),
-        Directory("clipboard", "Clipboard imports", "clipboard", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Temporary images materialized from the clipboard."),
-        Directory("animation-frames", "Animation frame previews", "animation-frames", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Temporary exported animation frames."),
-        Directory("motion-video", "Motion-photo video", "motion-video", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Temporary extracted embedded videos."),
-        Directory("share", "Share copies", "share", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, "Copies with the location taken out, handed to the Windows share sheet and pruned after 7 days."),
-        Directory("c2patool", "C2PA runtime settings", "c2patool", LocalDataSensitivity.ServiceMetadata, true, LocalDataClearAction.ClearOnPrivacyReset, "Generated no-network settings for the optional C2PA tool."),
+        File("settings", Strings.LocalDataSettingsName, "settings.db", LocalDataSensitivity.PreferencesAndHistory, false, LocalDataClearAction.Preserve, Strings.LocalDataSettingsPurpose),
+        File("catalog", Strings.LocalDataCatalogName, "catalog.db", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataCatalogPurpose),
+        File("semantic-index", Strings.LocalDataSemanticIndexName, "semantic-index.db", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataSemanticIndexPurpose),
+        File(TagGraphId, Strings.LocalDataTagGraphName, "tag-graph.json", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, Strings.LocalDataTagGraphPurpose),
+        File("smart-collections", Strings.LocalDataSmartCollectionsName, "smart-collections.json", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, Strings.LocalDataSmartCollectionsPurpose),
+        File("keyword-sets", Strings.LocalDataKeywordSetsName, "keyword-sets.json", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, Strings.LocalDataKeywordSetsPurpose),
+        File("metadata-templates", Strings.LocalDataMetadataTemplatesName, "metadata-templates.json", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, Strings.LocalDataMetadataTemplatesPurpose),
+        File("update-check", Strings.LocalDataUpdateCheckName, "update-check.json", LocalDataSensitivity.ServiceMetadata, true, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataUpdateCheckPurpose),
+        File("network-activity", Strings.LocalDataNetworkActivityName, "network-egress.jsonl", LocalDataSensitivity.Diagnostics, true, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataNetworkActivityPurpose),
+        File("watch-folders-ledger", Strings.LocalDataWatchLedgerName, "watch-folders-ledger.txt", LocalDataSensitivity.ServiceMetadata, true, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataWatchLedgerPurpose),
+        File("crash-log", Strings.LocalDataCrashLogName, "crash.log", LocalDataSensitivity.Diagnostics, true, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataCrashLogPurpose),
+        Directory("thumbnails", Strings.LocalDataThumbnailsName, "thumbs", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataThumbnailsPurpose),
+        Directory("tiles", Strings.LocalDataTilesName, "tiles", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataTilesPurpose),
+        Directory("oiio", Strings.LocalDataOiioName, "oiio", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataOiioPurpose),
+        Directory("bioformats", Strings.LocalDataBioFormatsName, "bioformats", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataBioFormatsPurpose),
+        Directory("models", Strings.LocalDataModelsName, "models", LocalDataSensitivity.LocalModel, false, LocalDataClearAction.UserManaged, Strings.LocalDataModelsPurpose),
+        Directory("plugins", Strings.LocalDataPluginsName, "plugins", LocalDataSensitivity.UserContent, false, LocalDataClearAction.UserManaged, Strings.LocalDataPluginsPurpose),
+        Directory("plugin-runs", Strings.LocalDataPluginRunsName, "plugin-runs", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataPluginRunsPurpose),
+        Directory("filter-results", Strings.LocalDataFilterResultsName, "filter-results", LocalDataSensitivity.DerivedImageData, false, LocalDataClearAction.Preserve, Strings.LocalDataFilterResultsPurpose),
+        Directory("gmic", Strings.LocalDataGmicName, "gmic", LocalDataSensitivity.ServiceMetadata, true, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataGmicPurpose),
+        Directory("hugin-runs", Strings.LocalDataHuginRunsName, "hugin-runs", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataHuginRunsPurpose),
+        Directory("gmic-runs", Strings.LocalDataGmicRunsName, "gmic-runs", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataGmicRunsPurpose),
+        Directory("scripts", Strings.LocalDataScriptsName, "scripts", LocalDataSensitivity.UserContent, false, LocalDataClearAction.UserManaged, Strings.LocalDataScriptsPurpose),
+        Directory("script-runs", Strings.LocalDataScriptRunsName, "script-runs", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataScriptRunsPurpose),
+        Directory("diagnostics", Strings.LocalDataDiagnosticsName, "diagnostics", LocalDataSensitivity.Diagnostics, false, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataDiagnosticsPurpose),
+        Directory("logs", Strings.LocalDataLogsName, "Logs", LocalDataSensitivity.Diagnostics, true, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataLogsPurpose),
+        Directory("recovery", Strings.LocalDataRecoveryName, "recovery", LocalDataSensitivity.PreferencesAndHistory, false, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataRecoveryPurpose),
+        Directory("wallpaper", Strings.LocalDataWallpaperName, "wallpaper", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, Strings.LocalDataWallpaperPurpose),
+        Directory("email-drafts", Strings.LocalDataEmailDraftsName, "email-drafts", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, Strings.LocalDataEmailDraftsPurpose),
+        Directory("writeback-backups", Strings.LocalDataWritebackBackupsName, "writeback-backups", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, Strings.LocalDataWritebackBackupsPurpose),
+        Directory("quarantine", Strings.LocalDataQuarantineName, "quarantine", LocalDataSensitivity.UserContent, false, LocalDataClearAction.Preserve, Strings.LocalDataQuarantinePurpose),
+        Directory("clipboard", Strings.LocalDataClipboardName, "clipboard", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataClipboardPurpose),
+        Directory("animation-frames", Strings.LocalDataAnimationFramesName, "animation-frames", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataAnimationFramesPurpose),
+        Directory("motion-video", Strings.LocalDataMotionVideoName, "motion-video", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataMotionVideoPurpose),
+        Directory("share", Strings.LocalDataShareName, "share", LocalDataSensitivity.DerivedImageData, true, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataSharePurpose),
+        Directory("c2patool", Strings.LocalDataC2paName, "c2patool", LocalDataSensitivity.ServiceMetadata, true, LocalDataClearAction.ClearOnPrivacyReset, Strings.LocalDataC2paPurpose),
     ];
 
     /// <summary>How long a privacy reset's folder stays in the quarantine before the next start deletes it.</summary>
@@ -140,7 +142,7 @@ public sealed class LocalDataStoreRegistry
                 .Append(" · ")
                 .Append(definition.Sensitivity)
                 .Append(" · ")
-                .Append(definition.Rebuildable ? "rebuildable" : "preserved");
+                .Append(definition.Rebuildable ? Strings.LocalDataRebuildable : Strings.LocalDataPreserved);
             if (includePaths && snapshot.FullPath is not null)
                 sb.Append(" · ").Append(snapshot.FullPath);
             sb.AppendLine();
@@ -451,10 +453,10 @@ public sealed class LocalDataStoreRegistry
 
     public static string FormatBytes(long bytes) => bytes switch
     {
-        < 1024 => $"{bytes} B",
-        < 1024 * 1024 => $"{bytes / 1024.0:F1} KB",
-        < 1024 * 1024 * 1024 => $"{bytes / (1024.0 * 1024.0):F1} MB",
-        _ => $"{bytes / (1024.0 * 1024.0 * 1024.0):F2} GB"
+        < 1024 => Strings.Format(nameof(Strings.LocalDataBytesFormat), bytes),
+        < 1024 * 1024 => Strings.Format(nameof(Strings.LocalDataKilobytesFormat), bytes / 1024.0),
+        < 1024 * 1024 * 1024 => Strings.Format(nameof(Strings.LocalDataMegabytesFormat), bytes / (1024.0 * 1024.0)),
+        _ => Strings.Format(nameof(Strings.LocalDataGigabytesFormat), bytes / (1024.0 * 1024.0 * 1024.0))
     };
 
     private static LocalDataStoreSnapshot Snapshot(string? root, LocalDataStoreDefinition definition)

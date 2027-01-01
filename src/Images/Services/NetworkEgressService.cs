@@ -56,8 +56,8 @@ public static class NetworkEgressService
         string direction = "outbound")
     {
         var entry = new NetworkEgressEntry(
-            Url: url ?? "(unknown)",
-            Purpose: purpose ?? "(unknown)",
+            Url: url ?? Strings.NetworkUnknown,
+            Purpose: purpose ?? Strings.NetworkUnknown,
             Bytes: Math.Max(0, bytes),
             DurationMs: Math.Max(0, durationMs),
             Timestamp: DateTimeOffset.UtcNow,

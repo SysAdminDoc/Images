@@ -13202,4 +13202,772 @@ Details written to:
   <data name="DecodeHostDecoderStoppedWhileSendingText" xml:space="preserve">
     <value>The decoder stopped while sending text.</value>
   </data>
+  <data name="SemanticSearchClipUnavailable" xml:space="preserve">
+    <value>CLIP models not available; using deterministic metadata embeddings.</value>
+  </data>
+  <data name="SemanticSearchClipNotReady" xml:space="preserve">
+    <value>CLIP model files not ready or ONNX session creation failed.</value>
+  </data>
+  <data name="SemanticSearchClipCreationFailedFormat" xml:space="preserve">
+    <value>CLIP provider creation failed: {0}</value>
+  </data>
+  <data name="SemanticSearchMetadataStatus" xml:space="preserve">
+    <value>Deterministic local metadata embeddings; no model download or inference runtime is used.</value>
+  </data>
+  <data name="FaceRecognitionImportModel" xml:space="preserve">
+    <value>The approved OpenCV SFace model is not imported. Open Model Manager and import the pinned model file first.</value>
+  </data>
+  <data name="FaceRecognitionLoadFailed" xml:space="preserve">
+    <value>The face-recognition model could not be loaded. Check diagnostics for technical details.</value>
+  </data>
+  <data name="FaceRecognitionAnalyzeFailed" xml:space="preserve">
+    <value>Face recognition could not analyze this image. Check diagnostics for technical details.</value>
+  </data>
+  <data name="FaceRecognitionFaceTooSmallFormat" xml:space="preserve">
+    <value>Face is smaller than {0:0} pixels on its shortest side.</value>
+  </data>
+  <data name="FaceRecognitionLandmarksRequired" xml:space="preserve">
+    <value>Five finite, non-degenerate landmarks are required for recognition.</value>
+  </data>
+  <data name="FaceRecognitionInvalidOutput" xml:space="preserve">
+    <value>SFace output does not match the reviewed 128-value embedding contract.</value>
+  </data>
+  <data name="FaceRecognitionEmbeddingFailed" xml:space="preserve">
+    <value>The local recognition model could not embed this face.</value>
+  </data>
+  <data name="FaceRecognitionInvalidVectors" xml:space="preserve">
+    <value>Embedding vectors must be non-empty and have equal dimensions.</value>
+  </data>
+  <data name="FaceRecognitionFiveLandmarksRequired" xml:space="preserve">
+    <value>Exactly five finite landmarks are required.</value>
+  </data>
+  <data name="FaceRecognitionDegenerateLandmarks" xml:space="preserve">
+    <value>Landmarks are degenerate.</value>
+  </data>
+  <data name="FaceRecognitionAlignmentNotInvertible" xml:space="preserve">
+    <value>Landmark alignment is not invertible.</value>
+  </data>
+  <data name="OnnxNoInferencePath" xml:space="preserve">
+    <value>No ONNX Runtime inference path is available.</value>
+  </data>
+  <data name="OnnxModelLoadFailed" xml:space="preserve">
+    <value>No available inference path could load the ONNX model.</value>
+  </data>
+  <data name="OnnxModelPairLoadFailed" xml:space="preserve">
+    <value>No available inference path could load both ONNX models.</value>
+  </data>
+  <data name="OnnxInputCountFormat" xml:space="preserve">
+    <value>Expected two inputs, found {0}.</value>
+  </data>
+  <data name="OnnxAddMatched" xml:space="preserve">
+    <value>60 add outputs matched.</value>
+  </data>
+  <data name="OnnxAddMismatch" xml:space="preserve">
+    <value>Add output did not match the pinned fixture.</value>
+  </data>
+  <data name="OnnxDeviceUnavailable" xml:space="preserve">
+    <value>Windows ML device is unavailable.</value>
+  </data>
+  <data name="SceneClassificationImportModel" xml:space="preserve">
+    <value>The approved Places365 scene model is not imported. Open Model Manager and import the pinned model file first.</value>
+  </data>
+  <data name="SceneClassificationLoadFailed" xml:space="preserve">
+    <value>The scene model could not be loaded. Check diagnostics for technical details.</value>
+  </data>
+  <data name="SceneClassificationFailed" xml:space="preserve">
+    <value>This image could not be classified. Check diagnostics for technical details.</value>
+  </data>
+  <data name="SceneClassificationInvalidOutput" xml:space="preserve">
+    <value>Places365 output does not match the reviewed 365-class contract.</value>
+  </data>
+  <data name="SceneClassificationLabelCount" xml:space="preserve">
+    <value>Places365 labels must contain exactly 365 rows.</value>
+  </data>
+  <data name="SceneClassificationInvalidLabelRowFormat" xml:space="preserve">
+    <value>Places365 label row {0} is malformed or misaligned.</value>
+  </data>
+  <data name="SceneClassificationMissingResourceFormat" xml:space="preserve">
+    <value>Embedded Places365 resource is missing: {0}</value>
+  </data>
+  <data name="AestheticScoringImportModel" xml:space="preserve">
+    <value>The approved NIMA aesthetic model is not imported. Open Model Manager and import the pinned model file first.</value>
+  </data>
+  <data name="AestheticScoringLoadFailed" xml:space="preserve">
+    <value>The aesthetic model could not be loaded. Check diagnostics for technical details.</value>
+  </data>
+  <data name="AestheticScoringFailed" xml:space="preserve">
+    <value>This image could not be scored. Check diagnostics for technical details.</value>
+  </data>
+  <data name="AestheticScoringInvalidOutput" xml:space="preserve">
+    <value>NIMA output does not match the reviewed ten-bin probability contract.</value>
+  </data>
+  <data name="AestheticScoringEmptyProbabilities" xml:space="preserve">
+    <value>NIMA output probabilities are empty.</value>
+  </data>
+  <data name="SafetyClassificationImportModel" xml:space="preserve">
+    <value>The approved safety classifier is not imported. Open Model Manager and import the pinned model file first.</value>
+  </data>
+  <data name="SafetyClassificationLoadFailed" xml:space="preserve">
+    <value>The safety classifier could not be loaded. Check diagnostics for technical details.</value>
+  </data>
+  <data name="SafetyClassificationFailed" xml:space="preserve">
+    <value>This image could not be classified. Check diagnostics for technical details.</value>
+  </data>
+  <data name="SafetyClassificationInvalidOutput" xml:space="preserve">
+    <value>Safety output does not match the reviewed two-class contract.</value>
+  </data>
+  <data name="SigLipReadyFormat" xml:space="preserve">
+    <value>SigLIP 2 base ready ({0})</value>
+  </data>
+  <data name="SigLipOutputLengthFormat_One" xml:space="preserve">
+    <value>SigLIP {0} output has {1} value, expected {2}.</value>
+  </data>
+  <data name="SigLipOutputLengthFormat_Other" xml:space="preserve">
+    <value>SigLIP {0} output has {1} values, expected {2}.</value>
+  </data>
+  <data name="ClipReadyFormat" xml:space="preserve">
+    <value>CLIP ViT-B/32 ready ({0})</value>
+  </data>
+  <data name="ClipTokenizerEmptyVocabulary" xml:space="preserve">
+    <value>Tokenizer vocabulary is empty.</value>
+  </data>
+  <data name="ClipImageTypeNotIndexedFormat" xml:space="preserve">
+    <value>{0} files aren't indexed by their picture.</value>
+  </data>
+  <data name="ModelClipTextDisplayName" xml:space="preserve">
+    <value>Qdrant CLIP ViT-B/32 Text ONNX</value>
+  </data>
+  <data name="ModelClipTokenizerDisplayName" xml:space="preserve">
+    <value>Qdrant CLIP ViT-B/32 Tokenizer</value>
+  </data>
+  <data name="ModelClipVisionDisplayName" xml:space="preserve">
+    <value>Qdrant CLIP ViT-B/32 Vision ONNX</value>
+  </data>
+  <data name="ModelClipPreprocessorDisplayName" xml:space="preserve">
+    <value>Qdrant CLIP ViT-B/32 Vision Preprocessor</value>
+  </data>
+  <data name="ModelSigLipTextDisplayName" xml:space="preserve">
+    <value>SigLIP 2 Base Text ONNX (int8)</value>
+  </data>
+  <data name="ModelSigLipTokenizerDisplayName" xml:space="preserve">
+    <value>SigLIP 2 Base Tokenizer</value>
+  </data>
+  <data name="ModelSigLipVisionDisplayName" xml:space="preserve">
+    <value>SigLIP 2 Base Vision ONNX (fp16)</value>
+  </data>
+  <data name="ModelFaceDetectionDisplayName" xml:space="preserve">
+    <value>OpenCV YuNet Face Detection</value>
+  </data>
+  <data name="ModelFaceRecognitionDisplayName" xml:space="preserve">
+    <value>OpenCV SFace Recognition</value>
+  </data>
+  <data name="ModelObjectDetectionDisplayName" xml:space="preserve">
+    <value>OpenCV YOLOX-S Object Detection</value>
+  </data>
+  <data name="ModelOrientationDisplayName" xml:space="preserve">
+    <value>Fachuan ConvNeXtV2 Orientation Classifier</value>
+  </data>
+  <data name="ModelAestheticDisplayName" xml:space="preserve">
+    <value>idealo NIMA MobileNet Aesthetic</value>
+  </data>
+  <data name="ModelSceneDisplayName" xml:space="preserve">
+    <value>CSAIL Places365 ResNet-18</value>
+  </data>
+  <data name="ModelSafetyDisplayName" xml:space="preserve">
+    <value>Marqo NSFW Image Detection 384</value>
+  </data>
+  <data name="ModelManifestLabel" xml:space="preserve">
+    <value>Model manifest</value>
+  </data>
+  <data name="SmartCollectionFolderCountFormat_One" xml:space="preserve">
+    <value>{0} folder</value>
+  </data>
+  <data name="SmartCollectionFolderCountFormat_Other" xml:space="preserve">
+    <value>{0} folders</value>
+  </data>
+  <data name="SmartCollectionRatingRangeFormat" xml:space="preserve">
+    <value>rating {0}-{1}</value>
+  </data>
+  <data name="SmartCollectionTagCountFormat_One" xml:space="preserve">
+    <value>{0} tag</value>
+  </data>
+  <data name="SmartCollectionTagCountFormat_Other" xml:space="preserve">
+    <value>{0} tags</value>
+  </data>
+  <data name="SmartCollectionDuplicates" xml:space="preserve">
+    <value>duplicates</value>
+  </data>
+  <data name="SmartCollectionMinimumIsoFormat" xml:space="preserve">
+    <value>ISO {0}+</value>
+  </data>
+  <data name="SmartCollectionIsoRangeFormat" xml:space="preserve">
+    <value>ISO {0}-{1}</value>
+  </data>
+  <data name="SmartCollectionMapArea" xml:space="preserve">
+    <value>map area</value>
+  </data>
+  <data name="SmartCollectionMinimumFacesFormat_One" xml:space="preserve">
+    <value>{0}+ face</value>
+  </data>
+  <data name="SmartCollectionMinimumFacesFormat_Other" xml:space="preserve">
+    <value>{0}+ faces</value>
+  </data>
+  <data name="SmartCollectionFaceRangeFormat" xml:space="preserve">
+    <value>{0}-{1} faces</value>
+  </data>
+  <data name="SmartCollectionNoKeywords" xml:space="preserve">
+    <value>no keywords</value>
+  </data>
+  <data name="SmartCollectionNoLocation" xml:space="preserve">
+    <value>no location</value>
+  </data>
+  <data name="SmartCollectionNoCaptureDate" xml:space="preserve">
+    <value>no capture date</value>
+  </data>
+  <data name="SmartCollectionOnThisDaySummary" xml:space="preserve">
+    <value>on this day</value>
+  </data>
+  <data name="SmartCollectionAllImages" xml:space="preserve">
+    <value>All images</value>
+  </data>
+  <data name="SmartCollectionStoreLabel" xml:space="preserve">
+    <value>Smart-collection store</value>
+  </data>
+  <data name="CommandShortcutUnknownCommandFormat" xml:space="preserve">
+    <value>Unknown command: {0}</value>
+  </data>
+  <data name="CommandShortcutInvalidFormat" xml:space="preserve">
+    <value>Invalid shortcut for {0}.</value>
+  </data>
+  <data name="CommandShortcutDuplicateFormat" xml:space="preserve">
+    <value>Duplicate shortcut entry: {0}</value>
+  </data>
+  <data name="CommandShortcutConflictFormat" xml:space="preserve">
+    <value>Shortcut conflict between {0} and {1}.</value>
+  </data>
+  <data name="CommandShortcutReservedConflictFormat" xml:space="preserve">
+    <value>Shortcut for {0} conflicts with reserved command {1}.</value>
+  </data>
+  <data name="CommandShortcutDismissOverlays" xml:space="preserve">
+    <value>Dismiss overlays</value>
+  </data>
+  <data name="CommandShortcutReserved" xml:space="preserve">
+    <value>Reserved</value>
+  </data>
+  <data name="CommandShortcutApplyEdit" xml:space="preserve">
+    <value>Apply active edit</value>
+  </data>
+  <data name="CommandShortcutToggleFullscreen" xml:space="preserve">
+    <value>Toggle fullscreen</value>
+  </data>
+  <data name="CommandShortcutToggleHelp" xml:space="preserve">
+    <value>Toggle shortcut help</value>
+  </data>
+  <data name="CommandShortcutExitOverlay" xml:space="preserve">
+    <value>Exit overlay mode</value>
+  </data>
+  <data name="CommandShortcutCycleZoom" xml:space="preserve">
+    <value>Cycle zoom mode</value>
+  </data>
+  <data name="CommandShortcutPreviousBackspace" xml:space="preserve">
+    <value>Previous image with Backspace</value>
+  </data>
+  <data name="CommandShortcutNextSpace" xml:space="preserve">
+    <value>Next image with Space</value>
+  </data>
+  <data name="CommandShortcutZoomIn" xml:space="preserve">
+    <value>Zoom in</value>
+  </data>
+  <data name="CommandShortcutZoomOut" xml:space="preserve">
+    <value>Zoom out</value>
+  </data>
+  <data name="CommandShortcutFitViewport" xml:space="preserve">
+    <value>Fit to viewport</value>
+  </data>
+  <data name="CommandShortcutOneToOne" xml:space="preserve">
+    <value>One-to-one zoom</value>
+  </data>
+  <data name="SettingsTransferInvalidValueFormat" xml:space="preserve">
+    <value>Portable setting '{0}' has an invalid value.</value>
+  </data>
+  <data name="SettingsTransferHotkeysNotPortable" xml:space="preserve">
+    <value>Stored hotkeys are not portable.</value>
+  </data>
+  <data name="SettingsTransferExportTooLarge" xml:space="preserve">
+    <value>Settings transfer exceeds the export size limit.</value>
+  </data>
+  <data name="SettingsTransferLabel" xml:space="preserve">
+    <value>Settings transfer</value>
+  </data>
+  <data name="SettingsTransferRootNotObject" xml:space="preserve">
+    <value>Settings transfer root must be a JSON object.</value>
+  </data>
+  <data name="SettingsTransferEmpty" xml:space="preserve">
+    <value>Settings transfer is empty.</value>
+  </data>
+  <data name="SettingsTransferMalformedJson" xml:space="preserve">
+    <value>Settings transfer JSON is malformed.</value>
+  </data>
+  <data name="SettingsTransferWrongFile" xml:space="preserve">
+    <value>This file is not an Images settings transfer.</value>
+  </data>
+  <data name="SettingsTransferUnsupportedVersionFormat" xml:space="preserve">
+    <value>Settings transfer version {0} is not supported.</value>
+  </data>
+  <data name="SettingsTransferMissingCollections" xml:space="preserve">
+    <value>Settings transfer must contain settings and hotkeys collections.</value>
+  </data>
+  <data name="SettingsTransferTooManyEntries" xml:space="preserve">
+    <value>Settings transfer contains too many entries.</value>
+  </data>
+  <data name="SettingsTransferOversizedSetting" xml:space="preserve">
+    <value>Settings transfer contains an oversized key or value.</value>
+  </data>
+  <data name="SettingsTransferOversizedHotkey" xml:space="preserve">
+    <value>Settings transfer contains an oversized hotkey entry.</value>
+  </data>
+  <data name="SettingsTransferRepeatedHotkeyFormat" xml:space="preserve">
+    <value>Settings transfer repeats hotkey '{0}'.</value>
+  </data>
+  <data name="SettingsTransferInvalidHotkeys" xml:space="preserve">
+    <value>Settings transfer contains invalid hotkeys.</value>
+  </data>
+  <data name="SettingsTransferInvalidPreview" xml:space="preserve">
+    <value>Settings import preview is invalid.</value>
+  </data>
+  <data name="SettingsTransferRepeatedPropertyFormat" xml:space="preserve">
+    <value>Settings transfer repeats JSON property '{0}'.</value>
+  </data>
+  <data name="SettingsTransferInvalidDestination" xml:space="preserve">
+    <value>Settings export destination is invalid.</value>
+  </data>
+  <data name="SettingsStorageUnavailable" xml:space="preserve">
+    <value>Persistent settings storage is unavailable.</value>
+  </data>
+  <data name="FileHealthScanBadExtensionTitle" xml:space="preserve">
+    <value>Extension does not match content</value>
+  </data>
+  <data name="FileHealthScanBrokenImageTitle" xml:space="preserve">
+    <value>Supported image failed to decode</value>
+  </data>
+  <data name="FileHealthScanZeroByteTitle" xml:space="preserve">
+    <value>Zero-byte file</value>
+  </data>
+  <data name="FileHealthScanTemporaryFileTitle" xml:space="preserve">
+    <value>Suspicious temporary file</value>
+  </data>
+  <data name="FileHealthScanIssueTitle" xml:space="preserve">
+    <value>File health issue</value>
+  </data>
+  <data name="FileHealthScanBadExtensionSummaryFormat" xml:space="preserve">
+    <value>{0} looks like {1}; suggested extension {2}</value>
+  </data>
+  <data name="FileHealthScanBrokenImageSummaryFormat" xml:space="preserve">
+    <value>{0} is listed as supported but could not be decoded</value>
+  </data>
+  <data name="FileHealthScanZeroByteSummaryFormat" xml:space="preserve">
+    <value>{0} is empty</value>
+  </data>
+  <data name="FileHealthScanTemporaryFileSummaryFormat" xml:space="preserve">
+    <value>{0} looks like a temporary or partial file</value>
+  </data>
+  <data name="FileHealthScanNoSuggestedExtension" xml:space="preserve">
+    <value>This finding does not have a suggested extension.</value>
+  </data>
+  <data name="FileHealthScanFileMissing" xml:space="preserve">
+    <value>File no longer exists.</value>
+  </data>
+  <data name="FileHealthScanQuarantineUnavailable" xml:space="preserve">
+    <value>Quarantine storage is not available.</value>
+  </data>
+  <data name="FileHealthScanZeroByteDetail" xml:space="preserve">
+    <value>The file is empty. It cannot decode as an image and is usually safe to quarantine after review.</value>
+  </data>
+  <data name="FileHealthScanBadExtensionDetailFormat" xml:space="preserve">
+    <value>Detected {0} content from the file header, but the extension is {1}.</value>
+  </data>
+  <data name="FileHealthScanTemporaryFileDetail" xml:space="preserve">
+    <value>The filename or extension looks like a temporary, partial, or interrupted-download artifact.</value>
+  </data>
+  <data name="FileHealthScanDestinationUnavailable" xml:space="preserve">
+    <value>Destination directory is not available.</value>
+  </data>
+  <data name="UpdateCheckNetworkPurpose" xml:space="preserve">
+    <value>Update check (GitHub Releases API)</value>
+  </data>
+  <data name="UpdateCheckResponseTooLarge" xml:space="preserve">
+    <value>update response too large</value>
+  </data>
+  <data name="UpdateCheckHttpStatusFormat" xml:space="preserve">
+    <value>HTTP {0}</value>
+  </data>
+  <data name="UpdateCheckMissingTag" xml:space="preserve">
+    <value>no tag in response</value>
+  </data>
+  <data name="UpdateCheckVersionParseFailed" xml:space="preserve">
+    <value>version parse failed</value>
+  </data>
+  <data name="UpdateCheckUnexpectedFormat" xml:space="preserve">
+    <value>unexpected: {0}</value>
+  </data>
+  <data name="UpdateCheckStateLabel" xml:space="preserve">
+    <value>Update-check state</value>
+  </data>
+  <data name="UpdateCheckStateNoDirectory" xml:space="preserve">
+    <value>Update-check state path has no directory.</value>
+  </data>
+  <data name="ListenRejectedPurpose" xml:space="preserve">
+    <value>listen-mode: rejected unauthenticated connection</value>
+  </data>
+  <data name="ListenReceivedPathPurpose" xml:space="preserve">
+    <value>listen-mode: received path</value>
+  </data>
+  <data name="FaceMwgDetectionRequired" xml:space="preserve">
+    <value>A successful face detection result is required.</value>
+  </data>
+  <data name="FaceMwgUnassignedFaceFormat" xml:space="preserve">
+    <value>Unassigned face {0}</value>
+  </data>
+  <data name="FaceCullingPossibleBlur" xml:space="preserve">
+    <value>Possible local face blur</value>
+  </data>
+  <data name="FaceCullingPossibleClosedEyes" xml:space="preserve">
+    <value>Possible closed eyes</value>
+  </data>
+  <data name="PhotoCullingOverlayRequired" xml:space="preserve">
+    <value>At least one overlay mode is required.</value>
+  </data>
+  <data name="PhotoCullingBufferTooSmall" xml:space="preserve">
+    <value>The BGRA buffer is smaller than the declared image.</value>
+  </data>
+  <data name="PerceptualHashLuminanceBufferFormat" xml:space="preserve">
+    <value>A {0}-value luminance buffer is required.</value>
+  </data>
+  <data name="PerceptualHashInvalidByteCount" xml:space="preserve">
+    <value>A perceptual hash must contain exactly 8 bytes.</value>
+  </data>
+  <data name="PerceptualScoreSizeMismatch" xml:space="preserve">
+    <value>The picture is not the size the score pair was made for.</value>
+  </data>
+  <data name="OcrUnreadableStream" xml:space="preserve">
+    <value>OCR input stream is not readable.</value>
+  </data>
+  <data name="ObjectKeywordDraftDetectionRequired" xml:space="preserve">
+    <value>A successful object detection result is required.</value>
+  </data>
+  <data name="SketchSearchSquareCountFormat" xml:space="preserve">
+    <value>A sketch has {0} squares.</value>
+  </data>
+  <data name="AssetSmartFilterDuplicate" xml:space="preserve">
+    <value>duplicate</value>
+  </data>
+  <data name="AssetSmartFilterUnique" xml:space="preserve">
+    <value>unique</value>
+  </data>
+  <data name="AssetSmartFilterFormatLabel" xml:space="preserve">
+    <value>format</value>
+  </data>
+  <data name="AssetSmartFilterFolder" xml:space="preserve">
+    <value>folder</value>
+  </data>
+  <data name="AssetSmartFilterOrientation" xml:space="preserve">
+    <value>orientation</value>
+  </data>
+  <data name="AssetSmartFilterDimensions" xml:space="preserve">
+    <value>dimensions</value>
+  </data>
+  <data name="AssetSmartFilterDate" xml:space="preserve">
+    <value>date</value>
+  </data>
+  <data name="AssetSmartFilterDateNone" xml:space="preserve">
+    <value>date:none</value>
+  </data>
+  <data name="AssetSmartFilterPalette" xml:space="preserve">
+    <value>palette</value>
+  </data>
+  <data name="AssetSmartFilterTag" xml:space="preserve">
+    <value>tag</value>
+  </data>
+  <data name="AssetSmartFilterTagNone" xml:space="preserve">
+    <value>tag:none</value>
+  </data>
+  <data name="AssetSmartFilterLocationAny" xml:space="preserve">
+    <value>location:any</value>
+  </data>
+  <data name="AssetSmartFilterLocationNone" xml:space="preserve">
+    <value>location:none</value>
+  </data>
+  <data name="AssetSmartFilterRating" xml:space="preserve">
+    <value>rating</value>
+  </data>
+  <data name="AssetSmartFilterDuplicates" xml:space="preserve">
+    <value>duplicates</value>
+  </data>
+  <data name="ImageSelectionOutsideImage" xml:space="preserve">
+    <value>Selection is outside the image.</value>
+  </data>
+  <data name="NetworkUnknown" xml:space="preserve">
+    <value>(unknown)</value>
+  </data>
+  <data name="ClipboardPathRequired" xml:space="preserve">
+    <value>A path is required.</value>
+  </data>
+  <data name="LocalDataSettingsName" xml:space="preserve">
+    <value>Settings and history</value>
+  </data>
+  <data name="LocalDataSettingsPurpose" xml:space="preserve">
+    <value>Preferences, window state, recent paths, shortcuts, and archive progress.</value>
+  </data>
+  <data name="LocalDataCatalogName" xml:space="preserve">
+    <value>Catalog</value>
+  </data>
+  <data name="LocalDataCatalogPurpose" xml:space="preserve">
+    <value>Rebuildable folder catalog, extracted image metadata and text read from photos.</value>
+  </data>
+  <data name="LocalDataSemanticIndexName" xml:space="preserve">
+    <value>Semantic index</value>
+  </data>
+  <data name="LocalDataSemanticIndexPurpose" xml:space="preserve">
+    <value>Rebuildable local CLIP embeddings and source-path index.</value>
+  </data>
+  <data name="LocalDataTagGraphName" xml:space="preserve">
+    <value>Tag graph</value>
+  </data>
+  <data name="LocalDataTagGraphPurpose" xml:space="preserve">
+    <value>User-authored tag aliases and parent tags.</value>
+  </data>
+  <data name="LocalDataSmartCollectionsName" xml:space="preserve">
+    <value>Smart collections</value>
+  </data>
+  <data name="LocalDataSmartCollectionsPurpose" xml:space="preserve">
+    <value>User-authored saved collection rules.</value>
+  </data>
+  <data name="LocalDataKeywordSetsName" xml:space="preserve">
+    <value>Keyword sets</value>
+  </data>
+  <data name="LocalDataKeywordSetsPurpose" xml:space="preserve">
+    <value>User-authored reusable keyword sets.</value>
+  </data>
+  <data name="LocalDataMetadataTemplatesName" xml:space="preserve">
+    <value>Metadata templates</value>
+  </data>
+  <data name="LocalDataMetadataTemplatesPurpose" xml:space="preserve">
+    <value>User-authored creator, copyright and contact templates.</value>
+  </data>
+  <data name="LocalDataUpdateCheckName" xml:space="preserve">
+    <value>Update-check state</value>
+  </data>
+  <data name="LocalDataUpdateCheckPurpose" xml:space="preserve">
+    <value>Last update check time and latest known release tag.</value>
+  </data>
+  <data name="LocalDataNetworkActivityName" xml:space="preserve">
+    <value>Network activity</value>
+  </data>
+  <data name="LocalDataNetworkActivityPurpose" xml:space="preserve">
+    <value>Local audit log of update-check requests.</value>
+  </data>
+  <data name="LocalDataWatchLedgerName" xml:space="preserve">
+    <value>Watch folder ledger</value>
+  </data>
+  <data name="LocalDataWatchLedgerPurpose" xml:space="preserve">
+    <value>Files the watch folders already handled, so a restart doesn't redo them.</value>
+  </data>
+  <data name="LocalDataCrashLogName" xml:space="preserve">
+    <value>Crash log</value>
+  </data>
+  <data name="LocalDataCrashLogPurpose" xml:space="preserve">
+    <value>Plain-text fatal exception details.</value>
+  </data>
+  <data name="LocalDataThumbnailsName" xml:space="preserve">
+    <value>Thumbnail cache</value>
+  </data>
+  <data name="LocalDataThumbnailsPurpose" xml:space="preserve">
+    <value>Rebuildable image thumbnails.</value>
+  </data>
+  <data name="LocalDataTilesName" xml:space="preserve">
+    <value>Tile cache</value>
+  </data>
+  <data name="LocalDataTilesPurpose" xml:space="preserve">
+    <value>Rebuildable pyramids for very large images.</value>
+  </data>
+  <data name="LocalDataOiioName" xml:space="preserve">
+    <value>OpenImageIO conversions</value>
+  </data>
+  <data name="LocalDataOiioPurpose" xml:space="preserve">
+    <value>TIFF copies oiiotool made of DPX, Cineon and multi-part EXR files, pruned after 7 days.</value>
+  </data>
+  <data name="LocalDataBioFormatsName" xml:space="preserve">
+    <value>Microscopy conversions</value>
+  </data>
+  <data name="LocalDataBioFormatsPurpose" xml:space="preserve">
+    <value>OME-TIFF copies Bio-Formats made of microscopy files, pruned after 7 days.</value>
+  </data>
+  <data name="LocalDataModelsName" xml:space="preserve">
+    <value>Local models</value>
+  </data>
+  <data name="LocalDataModelsPurpose" xml:space="preserve">
+    <value>Models explicitly imported by the user and their manifest.</value>
+  </data>
+  <data name="LocalDataPluginsName" xml:space="preserve">
+    <value>Plugins</value>
+  </data>
+  <data name="LocalDataPluginsPurpose" xml:space="preserve">
+    <value>Plugin folders the user copied in; each stays off until turned on in Settings.</value>
+  </data>
+  <data name="LocalDataPluginRunsName" xml:space="preserve">
+    <value>Plugin run copies</value>
+  </data>
+  <data name="LocalDataPluginRunsPurpose" xml:space="preserve">
+    <value>Temporary picture copies handed to export actions while they run.</value>
+  </data>
+  <data name="LocalDataFilterResultsName" xml:space="preserve">
+    <value>Filter results</value>
+  </data>
+  <data name="LocalDataFilterResultsPurpose" xml:space="preserve">
+    <value>Pictures 8BF and G'MIC filters made, which edit histories point at; removing one drops that step from its picture.</value>
+  </data>
+  <data name="LocalDataGmicName" xml:space="preserve">
+    <value>G'MIC program copy</value>
+  </data>
+  <data name="LocalDataGmicPurpose" xml:space="preserve">
+    <value>A copy of the gmic.exe you picked and the DLLs beside it, made again on the next run.</value>
+  </data>
+  <data name="LocalDataHuginRunsName" xml:space="preserve">
+    <value>Hugin run copies</value>
+  </data>
+  <data name="LocalDataHuginRunsPurpose" xml:space="preserve">
+    <value>Temporary photo copies and in-between files while Hugin stitches or merges them.</value>
+  </data>
+  <data name="LocalDataGmicRunsName" xml:space="preserve">
+    <value>G'MIC run copies</value>
+  </data>
+  <data name="LocalDataGmicRunsPurpose" xml:space="preserve">
+    <value>Temporary picture copies handed to G'MIC while a filter runs.</value>
+  </data>
+  <data name="LocalDataScriptsName" xml:space="preserve">
+    <value>Scripts</value>
+  </data>
+  <data name="LocalDataScriptsPurpose" xml:space="preserve">
+    <value>C# scripts the user wrote or copied in; each stays off until turned on in Settings.</value>
+  </data>
+  <data name="LocalDataScriptRunsName" xml:space="preserve">
+    <value>Script run copies</value>
+  </data>
+  <data name="LocalDataScriptRunsPurpose" xml:space="preserve">
+    <value>Temporary picture copies and pixels handed to scripts while they run.</value>
+  </data>
+  <data name="LocalDataDiagnosticsName" xml:space="preserve">
+    <value>Support bundles</value>
+  </data>
+  <data name="LocalDataDiagnosticsPurpose" xml:space="preserve">
+    <value>User-requested support bundle ZIP files.</value>
+  </data>
+  <data name="LocalDataLogsName" xml:space="preserve">
+    <value>Logs and crash dumps</value>
+  </data>
+  <data name="LocalDataLogsPurpose" xml:space="preserve">
+    <value>Rolling structured logs and local crash dumps.</value>
+  </data>
+  <data name="LocalDataRecoveryName" xml:space="preserve">
+    <value>Recovery records</value>
+  </data>
+  <data name="LocalDataRecoveryPurpose" xml:space="preserve">
+    <value>Recovery Center operation history.</value>
+  </data>
+  <data name="LocalDataWallpaperName" xml:space="preserve">
+    <value>Wallpaper copy</value>
+  </data>
+  <data name="LocalDataWallpaperPurpose" xml:space="preserve">
+    <value>Stable copy selected for the Windows wallpaper.</value>
+  </data>
+  <data name="LocalDataEmailDraftsName" xml:space="preserve">
+    <value>Email drafts</value>
+  </data>
+  <data name="LocalDataEmailDraftsPurpose" xml:space="preserve">
+    <value>User-requested unsent MIME drafts with attachments.</value>
+  </data>
+  <data name="LocalDataWritebackBackupsName" xml:space="preserve">
+    <value>Writeback backups</value>
+  </data>
+  <data name="LocalDataWritebackBackupsPurpose" xml:space="preserve">
+    <value>Safety copies created before metadata writeback.</value>
+  </data>
+  <data name="LocalDataQuarantineName" xml:space="preserve">
+    <value>Quarantine</value>
+  </data>
+  <data name="LocalDataQuarantinePurpose" xml:space="preserve">
+    <value>Original files moved by duplicate cleanup or health repair.</value>
+  </data>
+  <data name="LocalDataClipboardName" xml:space="preserve">
+    <value>Clipboard imports</value>
+  </data>
+  <data name="LocalDataClipboardPurpose" xml:space="preserve">
+    <value>Temporary images materialized from the clipboard.</value>
+  </data>
+  <data name="LocalDataAnimationFramesName" xml:space="preserve">
+    <value>Animation frame previews</value>
+  </data>
+  <data name="LocalDataAnimationFramesPurpose" xml:space="preserve">
+    <value>Temporary exported animation frames.</value>
+  </data>
+  <data name="LocalDataMotionVideoName" xml:space="preserve">
+    <value>Motion-photo video</value>
+  </data>
+  <data name="LocalDataMotionVideoPurpose" xml:space="preserve">
+    <value>Temporary extracted embedded videos.</value>
+  </data>
+  <data name="LocalDataShareName" xml:space="preserve">
+    <value>Share copies</value>
+  </data>
+  <data name="LocalDataSharePurpose" xml:space="preserve">
+    <value>Copies with the location taken out, handed to the Windows share sheet and pruned after 7 days.</value>
+  </data>
+  <data name="LocalDataC2paName" xml:space="preserve">
+    <value>C2PA runtime settings</value>
+  </data>
+  <data name="LocalDataC2paPurpose" xml:space="preserve">
+    <value>Generated no-network settings for the optional C2PA tool.</value>
+  </data>
+  <data name="LocalDataRebuildable" xml:space="preserve">
+    <value>rebuildable</value>
+  </data>
+  <data name="LocalDataPreserved" xml:space="preserve">
+    <value>preserved</value>
+  </data>
+  <data name="LocalDataBytesFormat" xml:space="preserve">
+    <value>{0} B</value>
+  </data>
+  <data name="LocalDataKilobytesFormat" xml:space="preserve">
+    <value>{0:F1} KB</value>
+  </data>
+  <data name="LocalDataMegabytesFormat" xml:space="preserve">
+    <value>{0:F1} MB</value>
+  </data>
+  <data name="LocalDataGigabytesFormat" xml:space="preserve">
+    <value>{0:F2} GB</value>
+  </data>
+  <data name="CatalogDimensionsFormat" xml:space="preserve">
+    <value>{0} x {1}</value>
+  </data>
+  <data name="CatalogDimensionsUnknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="CatalogSchemaTooNewFormat" xml:space="preserve">
+    <value>catalog.db schema v{0} is newer than this app supports (v{1}).</value>
+  </data>
+  <data name="CatalogNoMigrationFormat" xml:space="preserve">
+    <value>No catalog migration exists for v{0} to v{1}.</value>
+  </data>
+  <data name="CatalogSchemaMismatchFormat" xml:space="preserve">
+    <value>catalog.db schema canary expected v{0} but found v{1}.</value>
+  </data>
+  <data name="CatalogIntegrityFailedFormat" xml:space="preserve">
+    <value>catalog.db integrity check failed: {0}</value>
+  </data>
+  <data name="CatalogMissingOrEmpty" xml:space="preserve">
+    <value>Catalog source file does not exist or is empty.</value>
+  </data>
+  <data name="CatalogUnreadableHeader" xml:space="preserve">
+    <value>The picture header could not be read.</value>
+  </data>
 </root>

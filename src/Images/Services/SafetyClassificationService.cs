@@ -1,5 +1,6 @@
 using System.IO;
 using ImageMagick;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
@@ -58,7 +59,7 @@ public static class SafetyClassificationService
         {
             return imagePaths.Select(path => Failure(
                 SafetyClassificationStatus.ModelUnavailable,
-                "The approved safety classifier is not imported. Open Model Manager and import the pinned model file first.",
+                Strings.SafetyClassificationImportModel,
                 path)).ToArray();
         }
 
@@ -72,7 +73,7 @@ public static class SafetyClassificationService
             _log.LogWarning(ex, "The safety classifier could not be loaded.");
             return imagePaths.Select(path => Failure(
                 SafetyClassificationStatus.ModelLoadFailed,
-                "The safety classifier could not be loaded. Check diagnostics for technical details.",
+                Strings.SafetyClassificationLoadFailed,
                 path)).ToArray();
         }
 
@@ -91,7 +92,7 @@ public static class SafetyClassificationService
                     _log.LogWarning(ex, "Safety classification failed for {Path}", imagePath);
                     results.Add(Failure(
                         SafetyClassificationStatus.Failed,
-                        "This image could not be classified. Check diagnostics for technical details.",
+                        Strings.SafetyClassificationFailed,
                         imagePath));
                 }
             }
@@ -130,7 +131,7 @@ public static class SafetyClassificationService
         IReadOnlyList<float> logits)
     {
         if (logits.Count != Labels.Length || logits.Any(value => !float.IsFinite(value)))
-            throw new InvalidDataException("Safety output does not match the reviewed two-class contract.");
+            throw new InvalidDataException(Strings.SafetyClassificationInvalidOutput);
 
         var maximum = logits.Max();
         var exponentials = logits.Select(value => Math.Exp(value - maximum)).ToArray();

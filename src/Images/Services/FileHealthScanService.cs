@@ -2,6 +2,7 @@ using System.IO;
 using System.Security;
 using System.Text;
 using System.Windows.Media.Imaging;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -27,19 +28,20 @@ public sealed record FileHealthFinding(
     public bool CanRename => !string.IsNullOrWhiteSpace(SuggestedExtension);
     public string Title => Kind switch
     {
-        FileHealthFindingKind.BadExtension => "Extension does not match content",
-        FileHealthFindingKind.BrokenImage => "Supported image failed to decode",
-        FileHealthFindingKind.ZeroByte => "Zero-byte file",
-        FileHealthFindingKind.TemporaryFile => "Suspicious temporary file",
-        _ => "File health issue"
+        FileHealthFindingKind.BadExtension => Strings.FileHealthScanBadExtensionTitle,
+        FileHealthFindingKind.BrokenImage => Strings.FileHealthScanBrokenImageTitle,
+        FileHealthFindingKind.ZeroByte => Strings.FileHealthScanZeroByteTitle,
+        FileHealthFindingKind.TemporaryFile => Strings.FileHealthScanTemporaryFileTitle,
+        _ => Strings.FileHealthScanIssueTitle
     };
 
     public string Summary => Kind switch
     {
-        FileHealthFindingKind.BadExtension => $"{FileName} looks like {DetectedFormat}; suggested extension {SuggestedExtension}",
-        FileHealthFindingKind.BrokenImage => $"{FileName} is listed as supported but could not be decoded",
-        FileHealthFindingKind.ZeroByte => $"{FileName} is empty",
-        FileHealthFindingKind.TemporaryFile => $"{FileName} looks like a temporary or partial file",
+        FileHealthFindingKind.BadExtension => Strings.Format(
+            nameof(Strings.FileHealthScanBadExtensionSummaryFormat), FileName, DetectedFormat, SuggestedExtension),
+        FileHealthFindingKind.BrokenImage => Strings.Format(nameof(Strings.FileHealthScanBrokenImageSummaryFormat), FileName),
+        FileHealthFindingKind.ZeroByte => Strings.Format(nameof(Strings.FileHealthScanZeroByteSummaryFormat), FileName),
+        FileHealthFindingKind.TemporaryFile => Strings.Format(nameof(Strings.FileHealthScanTemporaryFileSummaryFormat), FileName),
         _ => FileName
     };
 
@@ -159,12 +161,12 @@ public sealed class FileHealthScanService
         ArgumentNullException.ThrowIfNull(finding);
 
         if (string.IsNullOrWhiteSpace(finding.SuggestedExtension))
-            return FileHealthActionResult.Unavailable("This finding does not have a suggested extension.");
+            return FileHealthActionResult.Unavailable(Strings.FileHealthScanNoSuggestedExtension);
 
         try
         {
             if (!File.Exists(finding.Path))
-                return FileHealthActionResult.Failed(finding.Path, "File no longer exists.");
+                return FileHealthActionResult.Failed(finding.Path, Strings.FileHealthScanFileMissing);
 
             var target = ResolveUniquePath(
                 finding.Path,
@@ -187,12 +189,12 @@ public sealed class FileHealthScanService
 
         var root = _getQuarantineRoot();
         if (string.IsNullOrWhiteSpace(root))
-            return FileHealthActionResult.Unavailable("Quarantine storage is not available.");
+            return FileHealthActionResult.Unavailable(Strings.FileHealthScanQuarantineUnavailable);
 
         try
         {
             if (!File.Exists(finding.Path))
-                return FileHealthActionResult.Failed(finding.Path, "File no longer exists.");
+                return FileHealthActionResult.Failed(finding.Path, Strings.FileHealthScanFileMissing);
 
             var batch = System.IO.Path.Combine(
                 root,
@@ -224,7 +226,7 @@ public sealed class FileHealthScanService
                 info,
                 null,
                 null,
-                "The file is empty. It cannot decode as an image and is usually safe to quarantine after review.");
+                Strings.FileHealthScanZeroByteDetail);
         }
 
         var signature = FormatSignatureDetector.Detect(info.FullName);
@@ -235,7 +237,7 @@ public sealed class FileHealthScanService
                 info,
                 signature.FormatName,
                 signature.SuggestedExtension,
-                $"Detected {signature.FormatName} content from the file header, but the extension is {info.Extension}.");
+                Strings.Format(nameof(Strings.FileHealthScanBadExtensionDetailFormat), signature.FormatName, info.Extension));
         }
 
         if (SupportedImageFormats.IsSupported(info.FullName))
@@ -268,7 +270,7 @@ public sealed class FileHealthScanService
                 info,
                 signature?.FormatName,
                 signature?.SuggestedExtension,
-                "The filename or extension looks like a temporary, partial, or interrupted-download artifact.");
+                Strings.FileHealthScanTemporaryFileDetail);
         }
 
         return null;
@@ -365,7 +367,7 @@ public sealed class FileHealthScanService
     private static string ResolveUniquePath(string sourcePath, string directory, string stem, string extension)
     {
         if (string.IsNullOrWhiteSpace(directory))
-            throw new IOException("Destination directory is not available.");
+            throw new IOException(Strings.FileHealthScanDestinationUnavailable);
 
         Directory.CreateDirectory(directory);
 

@@ -53,29 +53,35 @@ public sealed record SmartCollectionCriteria(
     public string ToSummary()
     {
         var parts = new List<string>();
-        if (FolderRoots is { Count: > 0 }) parts.Add($"{FolderRoots.Count} folder(s)");
+        if (FolderRoots is { Count: > 0 })
+            parts.Add(Strings.FormatPlural("SmartCollectionFolderCountFormat", FolderRoots.Count, FolderRoots.Count));
         if (MinRating is not null || MaxRating is not null)
-            parts.Add($"rating {MinRating ?? 0}-{MaxRating ?? 5}");
-        if (RequiredTags is { Count: > 0 }) parts.Add($"{RequiredTags.Count} tag(s)");
+            parts.Add(Strings.Format(nameof(Strings.SmartCollectionRatingRangeFormat), MinRating ?? 0, MaxRating ?? 5));
+        if (RequiredTags is { Count: > 0 })
+            parts.Add(Strings.FormatPlural("SmartCollectionTagCountFormat", RequiredTags.Count, RequiredTags.Count));
         if (RequiredFormats is { Count: > 0 }) parts.Add(string.Join("/", RequiredFormats));
         if (Orientation is not null) parts.Add(Orientation);
         if (DimensionBucket is not null) parts.Add(DimensionBucket);
         if (DateBucket is not null) parts.Add(DateBucket);
-        if (DuplicatesOnly == true) parts.Add("duplicates");
+        if (DuplicatesOnly == true) parts.Add(Strings.SmartCollectionDuplicates);
         if (!string.IsNullOrWhiteSpace(Camera)) parts.Add(Camera);
         if (!string.IsNullOrWhiteSpace(Lens)) parts.Add(Lens);
         if (MinIso is not null || MaxIso is not null)
-            parts.Add(MaxIso is null ? $"ISO {MinIso}+" : $"ISO {MinIso ?? 0}-{MaxIso}");
-        if (MapArea is not null) parts.Add("map area");
+            parts.Add(MaxIso is null
+                ? Strings.Format(nameof(Strings.SmartCollectionMinimumIsoFormat), MinIso)
+                : Strings.Format(nameof(Strings.SmartCollectionIsoRangeFormat), MinIso ?? 0, MaxIso));
+        if (MapArea is not null) parts.Add(Strings.SmartCollectionMapArea);
         if (!string.IsNullOrWhiteSpace(ColorLabel)) parts.Add(ColorLabel);
         if (MinFaces is not null || MaxFaces is not null)
-            parts.Add(MaxFaces is null ? $"{MinFaces}+ faces" : $"{MinFaces ?? 0}-{MaxFaces} faces");
+            parts.Add(MaxFaces is null
+                ? Strings.FormatPlural("SmartCollectionMinimumFacesFormat", MinFaces.GetValueOrDefault(), MinFaces)
+                : Strings.Format(nameof(Strings.SmartCollectionFaceRangeFormat), MinFaces ?? 0, MaxFaces));
         if (!string.IsNullOrWhiteSpace(ContentKind)) parts.Add(ContentKinds.Label(ContentKind));
-        if (NoTags == true) parts.Add("no keywords");
-        if (NoLocation == true) parts.Add("no location");
-        if (NoCaptureDate == true) parts.Add("no capture date");
-        if (OnThisDay == true) parts.Add("on this day");
-        return parts.Count == 0 ? "All images" : string.Join(", ", parts);
+        if (NoTags == true) parts.Add(Strings.SmartCollectionNoKeywords);
+        if (NoLocation == true) parts.Add(Strings.SmartCollectionNoLocation);
+        if (NoCaptureDate == true) parts.Add(Strings.SmartCollectionNoCaptureDate);
+        if (OnThisDay == true) parts.Add(Strings.SmartCollectionOnThisDaySummary);
+        return parts.Count == 0 ? Strings.SmartCollectionAllImages : string.Join(", ", parts);
     }
 
     public bool Matches(AssetSmartFilterItem item)
@@ -356,7 +362,7 @@ public sealed class SmartCollectionService
             var json = BoundedTextFileReader.ReadUtf8(
                 _storagePath,
                 BoundedTextFileReader.MaxServiceStateBytes,
-                "Smart-collection store");
+                Strings.SmartCollectionStoreLabel);
             var store = JsonSerializer.Deserialize<SmartCollectionStore>(json, JsonOptions);
             _collections = store?.Collections?
                 .Where(collection => collection is { Name: not null, Criteria: not null })

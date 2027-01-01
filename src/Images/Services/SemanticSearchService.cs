@@ -138,7 +138,7 @@ public sealed class SemanticSearchService : IDisposable
         _provider = clipProvider.Provider ?? new DeterministicSemanticEmbeddingProvider();
         _ownsProvider = provider is null;
         ClipFallbackReason = _provider is DeterministicSemanticEmbeddingProvider
-            ? (clipProvider.FallbackReason ?? "CLIP models not available; using deterministic metadata embeddings.")
+            ? (clipProvider.FallbackReason ?? Strings.SemanticSearchClipUnavailable)
             : null;
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
 
@@ -1042,7 +1042,7 @@ public sealed class SemanticSearchService : IDisposable
             var provider = ClipEmbeddingProvider.TryCreate();
             if (provider is null)
             {
-                var fallbackReason = "CLIP model files not ready or ONNX session creation failed.";
+                var fallbackReason = Strings.SemanticSearchClipNotReady;
                 Log.LogWarning("Semantic search falling back to deterministic embeddings: {Reason}", fallbackReason);
                 return (null, fallbackReason);
             }
@@ -1051,7 +1051,7 @@ public sealed class SemanticSearchService : IDisposable
         }
         catch (Exception ex)
         {
-            var fallbackReason = $"CLIP provider creation failed: {ex.Message}";
+            var fallbackReason = Strings.Format(nameof(Strings.SemanticSearchClipCreationFailedFormat), ex.Message);
             Log.LogWarning(ex, "Semantic search falling back to deterministic embeddings: {Reason}", fallbackReason);
             return (null, fallbackReason);
         }
@@ -1094,7 +1094,7 @@ public sealed class DeterministicSemanticEmbeddingProvider : ISemanticEmbeddingP
     public string ProviderId => "deterministic-local-metadata";
     public string ModelId => "deterministic-local-v1";
     public int Dimensions => VectorDimensions;
-    public string StatusText => "Deterministic local metadata embeddings; no model download or inference runtime is used.";
+    public string StatusText => Strings.SemanticSearchMetadataStatus;
 
     public IReadOnlyList<float> EmbedImage(SemanticAssetEmbeddingInput input)
     {

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Security.AccessControl;
 using ImageMagick;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -44,7 +45,7 @@ public sealed class PerceptualScorePair : IDisposable
     private void Write(IMagickImage<float> image, string path)
     {
         if (image.Width != Width || image.Height != Height)
-            throw new ArgumentException("The picture is not the size the score pair was made for.");
+            throw new ArgumentException(Strings.PerceptualScoreSizeMismatch);
 
         using var copy = image.Clone();
         if (_crop is not null)

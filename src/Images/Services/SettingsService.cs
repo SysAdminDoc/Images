@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using Images.Localization;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 
@@ -380,7 +381,7 @@ public sealed class SettingsService
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(hotkeys);
         if (!_isAvailable)
-            throw new InvalidOperationException("Persistent settings storage is unavailable.");
+            throw new InvalidOperationException(Strings.SettingsStorageUnavailable);
 
         using var conn = Open();
         using var transaction = conn.BeginTransaction();
@@ -431,7 +432,7 @@ public sealed class SettingsService
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(hotkeys);
         if (!_isAvailable)
-            throw new InvalidOperationException("Persistent settings storage is unavailable.");
+            throw new InvalidOperationException(Strings.SettingsStorageUnavailable);
 
         using var conn = Open();
         using var transaction = conn.BeginTransaction();

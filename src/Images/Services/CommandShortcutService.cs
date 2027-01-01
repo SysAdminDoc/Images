@@ -122,19 +122,19 @@ public sealed class CommandShortcutService
         {
             if (!definitionsById.ContainsKey(hotkey.Action))
             {
-                error = $"Unknown command: {hotkey.Action}";
+                error = Strings.Format(nameof(Strings.CommandShortcutUnknownCommandFormat), hotkey.Action);
                 return false;
             }
 
             if (!ShortcutGesture.TryCreate(hotkey.Key, hotkey.Modifiers, out var gesture))
             {
-                error = $"Invalid shortcut for {hotkey.Action}.";
+                error = Strings.Format(nameof(Strings.CommandShortcutInvalidFormat), hotkey.Action);
                 return false;
             }
 
             if (!imported.TryAdd(hotkey.Action, gesture))
             {
-                error = $"Duplicate shortcut entry: {hotkey.Action}";
+                error = Strings.Format(nameof(Strings.CommandShortcutDuplicateFormat), hotkey.Action);
                 return false;
             }
         }
@@ -150,7 +150,7 @@ public sealed class CommandShortcutService
 
             if (actionByGesture.TryGetValue(gesture, out var conflict))
             {
-                error = $"Shortcut conflict between {definition.Id} and {conflict}.";
+                error = Strings.Format(nameof(Strings.CommandShortcutConflictFormat), definition.Id, conflict);
                 return false;
             }
 
@@ -162,7 +162,7 @@ public sealed class CommandShortcutService
             if (ShortcutGesture.TryParse(reserved.DefaultShortcut, out var reservedGesture) &&
                 actionByGesture.TryGetValue(reservedGesture, out var conflict))
             {
-                error = $"Shortcut for {conflict} conflicts with reserved command {reserved.Id}.";
+                error = Strings.Format(nameof(Strings.CommandShortcutReservedConflictFormat), conflict, reserved.Id);
                 return false;
             }
         }
@@ -252,18 +252,18 @@ public sealed class CommandShortcutService
     private static IReadOnlyList<CommandShortcutDefinition> CreateReservedDefinitions()
         =>
         [
-            new("reserved.escape", "Dismiss overlays", "Reserved", "Esc"),
-            new("reserved.enter", "Apply active edit", "Reserved", "Enter"),
-            new("reserved.fullscreen", "Toggle fullscreen", "Reserved", "F11"),
-            new("reserved.cheatsheet", "Toggle shortcut help", "Reserved", "/"),
-            new("reserved.overlay-exit", "Exit overlay mode", "Reserved", "Ctrl+Alt+O"),
-            new("reserved.zoom-mode", "Cycle zoom mode", "Reserved", "Ctrl+F"),
-            new("reserved.back", "Previous image with Backspace", "Reserved", "Back"),
-            new("reserved.space", "Next image with Space", "Reserved", "Space"),
-            new("reserved.zoom-in", "Zoom in", "Reserved", "Plus"),
-            new("reserved.zoom-out", "Zoom out", "Reserved", "Minus"),
-            new("reserved.fit", "Fit to viewport", "Reserved", "D0"),
-            new("reserved.one-to-one", "One-to-one zoom", "Reserved", "D1"),
+            new("reserved.escape", Strings.CommandShortcutDismissOverlays, Strings.CommandShortcutReserved, "Esc"),
+            new("reserved.enter", Strings.CommandShortcutApplyEdit, Strings.CommandShortcutReserved, "Enter"),
+            new("reserved.fullscreen", Strings.CommandShortcutToggleFullscreen, Strings.CommandShortcutReserved, "F11"),
+            new("reserved.cheatsheet", Strings.CommandShortcutToggleHelp, Strings.CommandShortcutReserved, "/"),
+            new("reserved.overlay-exit", Strings.CommandShortcutExitOverlay, Strings.CommandShortcutReserved, "Ctrl+Alt+O"),
+            new("reserved.zoom-mode", Strings.CommandShortcutCycleZoom, Strings.CommandShortcutReserved, "Ctrl+F"),
+            new("reserved.back", Strings.CommandShortcutPreviousBackspace, Strings.CommandShortcutReserved, "Back"),
+            new("reserved.space", Strings.CommandShortcutNextSpace, Strings.CommandShortcutReserved, "Space"),
+            new("reserved.zoom-in", Strings.CommandShortcutZoomIn, Strings.CommandShortcutReserved, "Plus"),
+            new("reserved.zoom-out", Strings.CommandShortcutZoomOut, Strings.CommandShortcutReserved, "Minus"),
+            new("reserved.fit", Strings.CommandShortcutFitViewport, Strings.CommandShortcutReserved, "D0"),
+            new("reserved.one-to-one", Strings.CommandShortcutOneToOne, Strings.CommandShortcutReserved, "D1"),
         ];
 }
 

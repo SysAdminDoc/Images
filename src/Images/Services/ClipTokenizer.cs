@@ -2,6 +2,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -76,7 +77,7 @@ public sealed class ClipTokenizer
         }
 
         if (vocab.Count == 0)
-            throw new InvalidOperationException("Tokenizer vocabulary is empty.");
+            throw new InvalidOperationException(Strings.ClipTokenizerEmptyVocabulary);
 
         if (!vocab.ContainsKey("<|startoftext|>"))
             vocab["<|startoftext|>"] = StartOfTextId;

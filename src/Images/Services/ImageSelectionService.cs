@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -40,7 +41,7 @@ public static class ImageSelectionService
         ArgumentNullException.ThrowIfNull(source);
 
         var normalized = Normalize(selection, source.PixelWidth, source.PixelHeight)
-            ?? throw new ArgumentOutOfRangeException(nameof(selection), "Selection is outside the image.");
+            ?? throw new ArgumentOutOfRangeException(nameof(selection), Strings.ImageSelectionOutsideImage);
 
         var formatted = source.Format == PixelFormats.Bgra32
             ? source

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
 using System.Xml.Linq;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -24,7 +25,7 @@ public sealed record AssetSmartFilterItem(
     IReadOnlyList<string> Tags,
     string Palette)
 {
-    public string DuplicateStatus => IsDuplicate ? "duplicate" : "unique";
+    public string DuplicateStatus => IsDuplicate ? Strings.AssetSmartFilterDuplicate : Strings.AssetSmartFilterUnique;
 
     public string? CameraMake { get; init; }
 
@@ -546,23 +547,23 @@ public static class AssetSmartFilterService
             get
             {
                 var filters = new List<string>();
-                AddFilter(filters, "format", _formats);
-                AddFilter(filters, "folder", _folders);
-                AddFilter(filters, "orientation", _orientations);
-                AddFilter(filters, "dimensions", _dimensions);
-                AddFilter(filters, "date", _dates);
+                AddFilter(filters, Strings.AssetSmartFilterFormatLabel, _formats);
+                AddFilter(filters, Strings.AssetSmartFilterFolder, _folders);
+                AddFilter(filters, Strings.AssetSmartFilterOrientation, _orientations);
+                AddFilter(filters, Strings.AssetSmartFilterDimensions, _dimensions);
+                AddFilter(filters, Strings.AssetSmartFilterDate, _dates);
                 if (_noCaptureDate)
-                    filters.Add("date:none");
-                AddFilter(filters, "palette", _palettes);
-                AddFilter(filters, "tag", _tags);
+                    filters.Add(Strings.AssetSmartFilterDateNone);
+                AddFilter(filters, Strings.AssetSmartFilterPalette, _palettes);
+                AddFilter(filters, Strings.AssetSmartFilterTag, _tags);
                 if (_noTags)
-                    filters.Add("tag:none");
+                    filters.Add(Strings.AssetSmartFilterTagNone);
                 if (_location is not null)
-                    filters.Add(_location.Value ? "location:any" : "location:none");
+                    filters.Add(_location.Value ? Strings.AssetSmartFilterLocationAny : Strings.AssetSmartFilterLocationNone);
                 if (_ratings.Count > 0)
-                    filters.Add("rating");
+                    filters.Add(Strings.AssetSmartFilterRating);
                 if (_duplicate is not null)
-                    filters.Add(_duplicate.Value ? "duplicates" : "unique");
+                    filters.Add(_duplicate.Value ? Strings.AssetSmartFilterDuplicates : Strings.AssetSmartFilterUnique);
                 return filters;
             }
         }

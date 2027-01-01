@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -82,7 +83,7 @@ public sealed class SettingsTransferService
             if (value is null)
                 continue;
             if (!IsBoundedText(definition.Key, 128) || !IsBoundedText(value, 256) || !definition.Value(value))
-                throw new InvalidDataException($"Portable setting '{definition.Key}' has an invalid value.");
+                throw new InvalidDataException(Strings.Format(nameof(Strings.SettingsTransferInvalidValueFormat), definition.Key));
             settings.Add(definition.Key, value);
         }
 
@@ -95,7 +96,7 @@ public sealed class SettingsTransferService
             .OrderBy(item => item.Action, StringComparer.Ordinal)
             .ToList();
         if (!_shortcuts.TryValidateOverrides(portableHotkeys, out var hotkeyError))
-            throw new InvalidDataException(hotkeyError ?? "Stored hotkeys are not portable.");
+            throw new InvalidDataException(hotkeyError ?? Strings.SettingsTransferHotkeysNotPortable);
 
         var hotkeys = portableHotkeys
             .Select(item => new SettingsTransferHotkey(item.Action, item.Key, item.Modifiers))
@@ -104,7 +105,7 @@ public sealed class SettingsTransferService
         var document = new SettingsTransferDocument(FormatId, CurrentFormatVersion, settings, hotkeys);
         var json = JsonSerializer.Serialize(document, SettingsTransferJsonContext.Default.SettingsTransferDocument);
         if (Encoding.UTF8.GetByteCount(json) > MaxTransferBytes)
-            throw new InvalidDataException("Settings transfer exceeds the export size limit.");
+            throw new InvalidDataException(Strings.SettingsTransferExportTooLarge);
 
         WriteAtomically(path, json);
         return new SettingsTransferExportResult(settings.Count, hotkeys.Count);
@@ -113,7 +114,7 @@ public sealed class SettingsTransferService
     public SettingsTransferPreview PreviewImport(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var json = BoundedTextFileReader.ReadUtf8(path, MaxTransferBytes, "Settings transfer");
+        var json = BoundedTextFileReader.ReadUtf8(path, MaxTransferBytes, Strings.SettingsTransferLabel);
 
         using (var parsed = JsonDocument.Parse(json, new JsonDocumentOptions
                {
@@ -123,7 +124,7 @@ public sealed class SettingsTransferService
                }))
         {
             if (parsed.RootElement.ValueKind != JsonValueKind.Object)
-                throw new InvalidDataException("Settings transfer root must be a JSON object.");
+                throw new InvalidDataException(Strings.SettingsTransferRootNotObject);
             EnsureNoDuplicateProperties(parsed.RootElement);
         }
 
@@ -131,28 +132,28 @@ public sealed class SettingsTransferService
         try
         {
             document = JsonSerializer.Deserialize(json, SettingsTransferJsonContext.Default.SettingsTransferDocument)
-                       ?? throw new InvalidDataException("Settings transfer is empty.");
+                       ?? throw new InvalidDataException(Strings.SettingsTransferEmpty);
         }
         catch (JsonException ex)
         {
-            throw new InvalidDataException("Settings transfer JSON is malformed.", ex);
+            throw new InvalidDataException(Strings.SettingsTransferMalformedJson, ex);
         }
 
         if (!string.Equals(document.Format, FormatId, StringComparison.Ordinal))
-            throw new InvalidDataException("This file is not an Images settings transfer.");
+            throw new InvalidDataException(Strings.SettingsTransferWrongFile);
         if (document.Version != CurrentFormatVersion)
-            throw new InvalidDataException($"Settings transfer version {document.Version} is not supported.");
+            throw new InvalidDataException(Strings.Format(nameof(Strings.SettingsTransferUnsupportedVersionFormat), document.Version));
         if (document.Settings is null || document.Hotkeys is null)
-            throw new InvalidDataException("Settings transfer must contain settings and hotkeys collections.");
+            throw new InvalidDataException(Strings.SettingsTransferMissingCollections);
         if (document.Settings.Count > MaxSettings || document.Hotkeys.Count > MaxHotkeys)
-            throw new InvalidDataException("Settings transfer contains too many entries.");
+            throw new InvalidDataException(Strings.SettingsTransferTooManyEntries);
 
         var portable = new Dictionary<string, string>(StringComparer.Ordinal);
         var ignoredSettings = 0;
         foreach (var item in document.Settings)
         {
             if (!IsBoundedText(item.Key, 128) || !IsBoundedText(item.Value, 256))
-                throw new InvalidDataException("Settings transfer contains an oversized key or value.");
+                throw new InvalidDataException(Strings.SettingsTransferOversizedSetting);
 
             if (!PortableSettings.TryGetValue(item.Key, out var validator))
             {
@@ -161,7 +162,7 @@ public sealed class SettingsTransferService
             }
 
             if (!validator(item.Value))
-                throw new InvalidDataException($"Portable setting '{item.Key}' has an invalid value.");
+                throw new InvalidDataException(Strings.Format(nameof(Strings.SettingsTransferInvalidValueFormat), item.Key));
             portable.Add(item.Key, item.Value);
         }
 
@@ -177,11 +178,11 @@ public sealed class SettingsTransferService
                 !IsBoundedText(item.Key, 64) ||
                 item.Modifiers is null || item.Modifiers.Length > 64)
             {
-                throw new InvalidDataException("Settings transfer contains an oversized hotkey entry.");
+                throw new InvalidDataException(Strings.SettingsTransferOversizedHotkey);
             }
 
             if (!seenActions.Add(item.Action))
-                throw new InvalidDataException($"Settings transfer repeats hotkey '{item.Action}'.");
+                throw new InvalidDataException(Strings.Format(nameof(Strings.SettingsTransferRepeatedHotkeyFormat), item.Action));
             if (!knownActions.Contains(item.Action))
             {
                 ignoredHotkeys++;
@@ -192,7 +193,7 @@ public sealed class SettingsTransferService
         }
 
         if (!_shortcuts.TryValidateOverrides(hotkeys, out var hotkeyError))
-            throw new InvalidDataException(hotkeyError ?? "Settings transfer contains invalid hotkeys.");
+            throw new InvalidDataException(hotkeyError ?? Strings.SettingsTransferInvalidHotkeys);
 
         return new SettingsTransferPreview(
             CurrentFormatVersion,
@@ -225,15 +226,15 @@ public sealed class SettingsTransferService
     {
         ArgumentNullException.ThrowIfNull(preview);
         if (preview.Version != CurrentFormatVersion || preview.Settings.Count > MaxSettings || preview.Hotkeys.Count > MaxHotkeys)
-            throw new InvalidDataException("Settings import preview is invalid.");
+            throw new InvalidDataException(Strings.SettingsTransferInvalidPreview);
 
         foreach (var item in preview.Settings)
         {
             if (!PortableSettings.TryGetValue(item.Key, out var validator) || !validator(item.Value))
-                throw new InvalidDataException($"Portable setting '{item.Key}' has an invalid value.");
+                throw new InvalidDataException(Strings.Format(nameof(Strings.SettingsTransferInvalidValueFormat), item.Key));
         }
         if (!_shortcuts.TryValidateOverrides(preview.Hotkeys, out var hotkeyError))
-            throw new InvalidDataException(hotkeyError ?? "Settings transfer contains invalid hotkeys.");
+            throw new InvalidDataException(hotkeyError ?? Strings.SettingsTransferInvalidHotkeys);
 
         _settings.ApplyPortableSettings(preview.Settings, preview.Hotkeys);
     }
@@ -266,7 +267,7 @@ public sealed class SettingsTransferService
             foreach (var property in element.EnumerateObject())
             {
                 if (!names.Add(property.Name))
-                    throw new InvalidDataException($"Settings transfer repeats JSON property '{property.Name}'.");
+                    throw new InvalidDataException(Strings.Format(nameof(Strings.SettingsTransferRepeatedPropertyFormat), property.Name));
                 EnsureNoDuplicateProperties(property.Value);
             }
         }
@@ -282,7 +283,7 @@ public sealed class SettingsTransferService
         var fullPath = Path.GetFullPath(path);
         var directory = Path.GetDirectoryName(fullPath);
         if (string.IsNullOrWhiteSpace(directory))
-            throw new InvalidDataException("Settings export destination is invalid.");
+            throw new InvalidDataException(Strings.SettingsTransferInvalidDestination);
         Directory.CreateDirectory(directory);
 
         var tempPath = Path.Combine(directory, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");

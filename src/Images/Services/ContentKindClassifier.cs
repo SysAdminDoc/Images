@@ -108,7 +108,7 @@ public static partial class ContentKindClassifier
     public static OcrTextStats? ReadTextStats(string path)
         => OcrService.ReadFileLines(path) is { } lines ? Count(lines.ToList()) : null;
 
-    [GeneratedRegex(@"^(screenshot|screen shot|screen_shot|scrnshot|capture d.\s?[ée]cran|bildschirmfoto)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(screenshot|screen shot|screen_shot|scrnshot|capture d.\s?[\u00e9e]cran|bildschirmfoto)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ScreenshotName();
 
     [GeneratedRegex(@"\d+[.,]\d{2}\s*$", RegexOptions.CultureInvariant)]

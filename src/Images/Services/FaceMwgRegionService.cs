@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Xml.Linq;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -17,7 +18,7 @@ public static class FaceMwgRegionService
     {
         ArgumentNullException.ThrowIfNull(result);
         if (!result.Success)
-            throw new ArgumentException("A successful face detection result is required.", nameof(result));
+            throw new ArgumentException(Strings.FaceMwgDetectionRequired, nameof(result));
 
         var orientation = File.Exists(result.SourcePath) ? ReadOrientation(result.SourcePath) : Orientation.Undefined;
         var (storedWidth, storedHeight) = IsSideways(orientation)
@@ -27,7 +28,7 @@ public static class FaceMwgRegionService
             new XElement(
                 Rdf + "li",
                 new XAttribute(Rdf + "parseType", "Resource"),
-                new XElement(MwgRs + "Name", $"Unassigned face {index + 1}"),
+                new XElement(MwgRs + "Name", Strings.Format(nameof(Strings.FaceMwgUnassignedFaceFormat), index + 1)),
                 new XElement(MwgRs + "Type", "Face"),
                 BuildArea(face, result.ImageWidth, result.ImageHeight, orientation),
                 new XElement(

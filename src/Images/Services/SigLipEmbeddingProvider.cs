@@ -1,4 +1,5 @@
 using System.IO;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
@@ -78,7 +79,8 @@ public sealed class SigLipEmbeddingProvider : ISemanticEmbeddingProvider, IDispo
             var (textSession, visionSession, runtime) = OnnxRuntimeService.CreateSessionPair(
                 textModel.InstalledPath!,
                 visionModel.InstalledPath!);
-            return new SigLipEmbeddingProvider(textSession, visionSession, tokenizer, $"SigLIP 2 base ready ({runtime.DetailLabel})");
+            return new SigLipEmbeddingProvider(textSession, visionSession, tokenizer,
+                Strings.Format(nameof(Strings.SigLipReadyFormat), runtime.DetailLabel));
         }
         catch (Exception ex)
         {
@@ -158,7 +160,8 @@ public sealed class SigLipEmbeddingProvider : ISemanticEmbeddingProvider, IDispo
             var output = results.FirstOrDefault(r => r.Name == "pooler_output") ?? results.Last();
             var tensor = output.AsTensor<float>();
             if (tensor.Length < EmbeddingDimensions)
-                throw new InvalidOperationException($"SigLIP {what} output has {tensor.Length} values, expected {EmbeddingDimensions}.");
+                throw new InvalidOperationException(Strings.FormatPlural(
+                    "SigLipOutputLengthFormat", tensor.Length, what, tensor.Length, EmbeddingDimensions));
 
             var embedding = new float[EmbeddingDimensions];
             for (var i = 0; i < EmbeddingDimensions; i++)

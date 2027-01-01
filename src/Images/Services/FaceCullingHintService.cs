@@ -1,5 +1,6 @@
 using System.IO;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -66,9 +67,9 @@ public static class FaceCullingHintService
                                  rightRatio is < ClosedEyeTextureRatioThreshold;
         var hints = new List<string>(2);
         if (possibleBlur)
-            hints.Add("Possible local face blur");
+            hints.Add(Strings.FaceCullingPossibleBlur);
         if (possibleClosedEyes)
-            hints.Add("Possible closed eyes");
+            hints.Add(Strings.FaceCullingPossibleClosedEyes);
 
         return new FaceCullingHint(
             sharpness,

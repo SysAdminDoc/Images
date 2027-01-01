@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Media.Imaging;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -31,7 +32,7 @@ public static class ClipboardService
         if (image is null)
             throw new ArgumentNullException(nameof(image));
         if (string.IsNullOrWhiteSpace(path))
-            throw new ArgumentException("A path is required.", nameof(path));
+            throw new ArgumentException(Strings.ClipboardPathRequired, nameof(path));
 
         var data = new DataObject();
         data.SetImage(image);

@@ -2,6 +2,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using ImageMagick;
+using Images.Localization;
 using Windows.Graphics.Imaging;
 using Windows.Media.Ocr;
 using Windows.Storage.Streams;
@@ -25,7 +26,7 @@ public class OcrService
         try
         {
             if (imageStream is null || !imageStream.CanRead)
-                throw new InvalidOperationException("OCR input stream is not readable.");
+                throw new InvalidOperationException(Strings.OcrUnreadableStream);
 
             // Convert Stream to IRandomAccessStream (WinRT requirement).
             // Keep the write adapter alive until after WinRT has decoded the stream;

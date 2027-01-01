@@ -1,5 +1,6 @@
 using System.IO;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -59,7 +60,7 @@ public static class SketchSearchService
     {
         ArgumentNullException.ThrowIfNull(sketch);
         if (sketch.Count != CellCount)
-            throw new ArgumentException($"A sketch has {CellCount} squares.", nameof(sketch));
+            throw new ArgumentException(Strings.Format(nameof(Strings.SketchSearchSquareCountFormat), CellCount), nameof(sketch));
 
         var painted = new List<(int Index, Lab Color)>();
         for (var i = 0; i < CellCount; i++)

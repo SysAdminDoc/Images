@@ -168,7 +168,7 @@ public sealed class ModelManagerService
     [
         new(
             Id: "qdrant-clip-vit-b32-text",
-            DisplayName: "Qdrant CLIP ViT-B/32 Text ONNX",
+            DisplayName: Strings.ModelClipTextDisplayName,
             Purpose: Strings.ModelClipTextPurpose,
             StorageGroup: "semantic",
             SourceUrl: "https://huggingface.co/Qdrant/clip-ViT-B-32-text",
@@ -181,7 +181,7 @@ public sealed class ModelManagerService
             Notes: Strings.ModelClipTextNotes),
         new(
             Id: "qdrant-clip-vit-b32-tokenizer",
-            DisplayName: "Qdrant CLIP ViT-B/32 Tokenizer",
+            DisplayName: Strings.ModelClipTokenizerDisplayName,
             Purpose: Strings.ModelClipTokenizerPurpose,
             StorageGroup: "semantic",
             SourceUrl: "https://huggingface.co/Qdrant/clip-ViT-B-32-text",
@@ -194,7 +194,7 @@ public sealed class ModelManagerService
             Notes: Strings.ModelClipTokenizerNotes),
         new(
             Id: "qdrant-clip-vit-b32-vision",
-            DisplayName: "Qdrant CLIP ViT-B/32 Vision ONNX",
+            DisplayName: Strings.ModelClipVisionDisplayName,
             Purpose: Strings.ModelClipVisionPurpose,
             StorageGroup: "semantic",
             SourceUrl: "https://huggingface.co/Qdrant/clip-ViT-B-32-vision",
@@ -207,7 +207,7 @@ public sealed class ModelManagerService
             Notes: Strings.ModelClipVisionNotes),
         new(
             Id: "qdrant-clip-vit-b32-preprocessor",
-            DisplayName: "Qdrant CLIP ViT-B/32 Vision Preprocessor",
+            DisplayName: Strings.ModelClipPreprocessorDisplayName,
             Purpose: Strings.ModelClipPreprocessorPurpose,
             StorageGroup: "semantic",
             SourceUrl: "https://huggingface.co/Qdrant/clip-ViT-B-32-vision",
@@ -220,7 +220,7 @@ public sealed class ModelManagerService
             Notes: Strings.ModelClipPreprocessorNotes),
         new(
             Id: SigLipEmbeddingProvider.TextModelId,
-            DisplayName: "SigLIP 2 Base Text ONNX (int8)",
+            DisplayName: Strings.ModelSigLipTextDisplayName,
             Purpose: Strings.ModelSigLipTextPurpose,
             StorageGroup: "semantic",
             SourceUrl: "https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX",
@@ -233,7 +233,7 @@ public sealed class ModelManagerService
             Notes: Strings.ModelSigLipNotes),
         new(
             Id: SigLipEmbeddingProvider.TokenizerId,
-            DisplayName: "SigLIP 2 Base Tokenizer",
+            DisplayName: Strings.ModelSigLipTokenizerDisplayName,
             Purpose: Strings.ModelSigLipTokenizerPurpose,
             StorageGroup: "semantic",
             SourceUrl: "https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX",
@@ -246,7 +246,7 @@ public sealed class ModelManagerService
             Notes: Strings.ModelSigLipNotes),
         new(
             Id: SigLipEmbeddingProvider.VisionModelId,
-            DisplayName: "SigLIP 2 Base Vision ONNX (fp16)",
+            DisplayName: Strings.ModelSigLipVisionDisplayName,
             Purpose: Strings.ModelSigLipVisionPurpose,
             StorageGroup: "semantic",
             SourceUrl: "https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX",
@@ -259,7 +259,7 @@ public sealed class ModelManagerService
             Notes: Strings.ModelSigLipNotes),
         new(
             Id: "opencv-face-detection-yunet-2023mar",
-            DisplayName: "OpenCV YuNet Face Detection",
+            DisplayName: Strings.ModelFaceDetectionDisplayName,
             Purpose: Strings.ModelFaceDetectionPurpose,
             StorageGroup: "faces",
             SourceUrl: "https://huggingface.co/opencv/face_detection_yunet",
@@ -272,7 +272,7 @@ public sealed class ModelManagerService
             Notes: Strings.ModelFaceDetectionNotes),
         new(
             Id: "opencv-face-recognition-sface-2021dec",
-            DisplayName: "OpenCV SFace Recognition",
+            DisplayName: Strings.ModelFaceRecognitionDisplayName,
             Purpose: Strings.ModelFaceRecognitionPurpose,
             StorageGroup: "faces",
             SourceUrl: "https://huggingface.co/opencv/face_recognition_sface",
@@ -285,7 +285,7 @@ public sealed class ModelManagerService
             Notes: Strings.ModelFaceRecognitionNotes),
         new(
             Id: "opencv-object-detection-yolox-2022nov",
-            DisplayName: "OpenCV YOLOX-S Object Detection",
+            DisplayName: Strings.ModelObjectDetectionDisplayName,
             Purpose: Strings.ModelObjectDetectionPurpose,
             StorageGroup: "objects",
             SourceUrl: "https://huggingface.co/opencv/object_detection_yolox",
@@ -298,7 +298,7 @@ public sealed class ModelManagerService
             Notes: Strings.ModelObjectDetectionNotes),
         new(
             Id: "fachuan-orientation-convnextv2-2026jun",
-            DisplayName: "Fachuan ConvNeXtV2 Orientation Classifier",
+            DisplayName: Strings.ModelOrientationDisplayName,
             Purpose: Strings.ModelOrientationPurpose,
             StorageGroup: "orientation",
             SourceUrl: "https://huggingface.co/Fachuan/orientation-classifier",
@@ -311,7 +311,7 @@ public sealed class ModelManagerService
             Notes: Strings.ModelOrientationNotes),
         new(
             Id: "idealo-nima-mobilenet-aesthetic",
-            DisplayName: "idealo NIMA MobileNet Aesthetic",
+            DisplayName: Strings.ModelAestheticDisplayName,
             Purpose: Strings.ModelAestheticPurpose,
             StorageGroup: "aesthetic",
             SourceUrl: "https://github.com/idealo/image-quality-assessment",
@@ -324,7 +324,7 @@ public sealed class ModelManagerService
             Notes: Strings.ModelAestheticNotes),
         new(
             Id: "csail-places365-resnet18",
-            DisplayName: "CSAIL Places365 ResNet-18",
+            DisplayName: Strings.ModelSceneDisplayName,
             Purpose: Strings.ModelScenePurpose,
             StorageGroup: "scenes",
             SourceUrl: "https://github.com/CSAILVision/places365",
@@ -337,7 +337,7 @@ public sealed class ModelManagerService
             Notes: Strings.ModelSceneNotes),
         new(
             Id: SafetyClassificationService.ModelId,
-            DisplayName: "Marqo NSFW Image Detection 384",
+            DisplayName: Strings.ModelSafetyDisplayName,
             Purpose: Strings.ModelSafetyPurpose,
             StorageGroup: "safety",
             SourceUrl: "https://huggingface.co/Marqo/nsfw-image-detection-384",
@@ -935,7 +935,7 @@ public sealed class ModelManagerService
         var json = BoundedTextFileReader.ReadUtf8(
             path,
             BoundedTextFileReader.MaxServiceMetadataBytes,
-            "Model manifest");
+            Strings.ModelManifestLabel);
         return JsonSerializer.Deserialize<LocalModelManifest>(json, JsonOptions);
     }
 

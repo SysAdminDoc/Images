@@ -1,5 +1,6 @@
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -71,7 +72,7 @@ public static class PhotoCullingOverlayService
     {
         ArgumentNullException.ThrowIfNull(source);
         if (mode == PhotoCullingOverlayMode.None)
-            throw new ArgumentOutOfRangeException(nameof(mode), "At least one overlay mode is required.");
+            throw new ArgumentOutOfRangeException(nameof(mode), Strings.PhotoCullingOverlayRequired);
 
         cancellationToken.ThrowIfCancellationRequested();
         var working = DownsampleForAnalysis(source);
@@ -112,7 +113,7 @@ public static class PhotoCullingOverlayService
         if (width <= 0 || height <= 0)
             throw new ArgumentOutOfRangeException(nameof(width));
         if (stride < checked(width * 4) || source.Length < checked(stride * height))
-            throw new ArgumentException("The BGRA buffer is smaller than the declared image.", nameof(source));
+            throw new ArgumentException(Strings.PhotoCullingBufferTooSmall, nameof(source));
         if (mode == PhotoCullingOverlayMode.None)
             throw new ArgumentOutOfRangeException(nameof(mode));
 

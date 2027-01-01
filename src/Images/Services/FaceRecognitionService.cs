@@ -1,5 +1,6 @@
 using System.IO;
 using ImageMagick;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
@@ -96,7 +97,7 @@ public static class FaceRecognitionService
                 {
                     results.Add(new FaceRecognitionResult(
                         false,
-                        "The approved OpenCV SFace model is not imported. Open Model Manager and import the pinned model file first.",
+                        Strings.FaceRecognitionImportModel,
                         detection.SourcePath, detection.Runtime, []));
                     continue;
                 }
@@ -104,7 +105,7 @@ public static class FaceRecognitionService
                 {
                     results.Add(new FaceRecognitionResult(
                         false,
-                        "The face-recognition model could not be loaded. Check diagnostics for technical details.",
+                        Strings.FaceRecognitionLoadFailed,
                         detection.SourcePath, detection.Runtime, []));
                     continue;
                 }
@@ -121,7 +122,7 @@ public static class FaceRecognitionService
                     _log.LogWarning(ex, "Face recognition failed for {Path}", detection.SourcePath);
                     results.Add(new FaceRecognitionResult(
                         false,
-                        "Face recognition could not analyze this image. Check diagnostics for technical details.",
+                        Strings.FaceRecognitionAnalyzeFailed,
                         detection.SourcePath, detection.Runtime, []));
                 }
             }
@@ -181,7 +182,7 @@ public static class FaceRecognitionService
                     index,
                     face,
                     FaceEmbeddingQuality.FaceTooSmall,
-                    $"Face is smaller than {MinimumFacePixels:0} pixels on its shortest side.",
+                    Strings.Format(nameof(Strings.FaceRecognitionFaceTooSmallFormat), MinimumFacePixels),
                     null));
                 continue;
             }
@@ -193,7 +194,7 @@ public static class FaceRecognitionService
                     index,
                     face,
                     FaceEmbeddingQuality.InvalidLandmarks,
-                    "Five finite, non-degenerate landmarks are required for recognition.",
+                    Strings.FaceRecognitionLandmarksRequired,
                     null));
                 continue;
             }
@@ -208,7 +209,7 @@ public static class FaceRecognitionService
                 ]);
                 var raw = results.Single().AsTensor<float>().ToArray();
                 if (raw.Length != EmbeddingDimensions || !TryNormalize(raw))
-                    throw new InvalidDataException("SFace output does not match the reviewed 128-value embedding contract.");
+                    throw new InvalidDataException(Strings.FaceRecognitionInvalidOutput);
 
                 faces.Add(new FaceEmbedding(
                     detection.SourcePath,
@@ -226,7 +227,7 @@ public static class FaceRecognitionService
                     index,
                     face,
                     FaceEmbeddingQuality.InferenceFailed,
-                    "The local recognition model could not embed this face.",
+                    Strings.FaceRecognitionEmbeddingFailed,
                     null));
             }
         }
@@ -244,7 +245,7 @@ public static class FaceRecognitionService
         ArgumentNullException.ThrowIfNull(left);
         ArgumentNullException.ThrowIfNull(right);
         if (left.Count == 0 || left.Count != right.Count)
-            throw new ArgumentException("Embedding vectors must be non-empty and have equal dimensions.");
+            throw new ArgumentException(Strings.FaceRecognitionInvalidVectors);
 
         double dot = 0;
         double leftNorm = 0;
@@ -268,7 +269,7 @@ public static class FaceRecognitionService
             source.Any(point => !double.IsFinite(point.X) || !double.IsFinite(point.Y)) ||
             destination.Any(point => !double.IsFinite(point.X) || !double.IsFinite(point.Y)))
         {
-            throw new ArgumentException("Exactly five finite landmarks are required.");
+            throw new ArgumentException(Strings.FaceRecognitionFiveLandmarksRequired);
         }
 
         var sourceMeanX = source.Average(point => point.X);
@@ -289,7 +290,7 @@ public static class FaceRecognitionService
             bNumerator += sourceX * destinationY - sourceY * destinationX;
         }
         if (denominator <= double.Epsilon)
-            throw new ArgumentException("Landmarks are degenerate.");
+            throw new ArgumentException(Strings.FaceRecognitionDegenerateLandmarks);
 
         var a = aNumerator / denominator;
         var b = bNumerator / denominator;
@@ -297,7 +298,7 @@ public static class FaceRecognitionService
         var translateY = destinationMeanY - b * sourceMeanX - a * sourceMeanY;
         var transform = new SimilarityTransform(a, b, translateX, translateY);
         if (!double.IsFinite(transform.Determinant) || transform.Determinant <= double.Epsilon)
-            throw new ArgumentException("Landmark alignment is not invertible.");
+            throw new ArgumentException(Strings.FaceRecognitionAlignmentNotInvertible);
         return transform;
     }
 

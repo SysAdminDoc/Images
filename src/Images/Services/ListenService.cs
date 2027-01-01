@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -163,7 +164,7 @@ public sealed class ListenService : IDisposable
                         _log.LogWarning("listen-mode: rejected unauthenticated client");
                         NetworkEgressService.RecordInbound(
                             $"tcp://127.0.0.1:{Port}",
-                            "listen-mode: rejected unauthenticated connection",
+                            Strings.ListenRejectedPurpose,
                             Encoding.UTF8.GetByteCount(line));
                         return;
                     }
@@ -173,7 +174,7 @@ public sealed class ListenService : IDisposable
 
                     NetworkEgressService.RecordInbound(
                         $"tcp://127.0.0.1:{Port}",
-                        "listen-mode: received path",
+                        Strings.ListenReceivedPathPurpose,
                         Encoding.UTF8.GetByteCount(line));
 
                     _log.LogInformation("listen-mode: opening {Path}", path);

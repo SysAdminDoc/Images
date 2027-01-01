@@ -1,5 +1,6 @@
 using System.IO;
 using ImageMagick;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
@@ -55,7 +56,7 @@ public static class AestheticScoringService
         {
             return imagePaths.Select(path => Failure(
                 AestheticScoreStatus.ModelUnavailable,
-                "The approved NIMA aesthetic model is not imported. Open Model Manager and import the pinned model file first.",
+                Strings.AestheticScoringImportModel,
                 path)).ToArray();
         }
 
@@ -69,7 +70,7 @@ public static class AestheticScoringService
             _log.LogWarning(ex, "The NIMA aesthetic model could not be loaded.");
             return imagePaths.Select(path => Failure(
                 AestheticScoreStatus.ModelLoadFailed,
-                "The aesthetic model could not be loaded. Check diagnostics for technical details.",
+                Strings.AestheticScoringLoadFailed,
                 path)).ToArray();
         }
 
@@ -88,7 +89,7 @@ public static class AestheticScoringService
                     _log.LogWarning(ex, "Aesthetic scoring failed for {Path}", imagePath);
                     results.Add(Failure(
                         AestheticScoreStatus.Failed,
-                        "This image could not be scored. Check diagnostics for technical details.",
+                        Strings.AestheticScoringFailed,
                         imagePath));
                 }
             }
@@ -129,12 +130,12 @@ public static class AestheticScoringService
         if (rawDistribution.Count != 10 ||
             rawDistribution.Any(value => !float.IsFinite(value) || value < 0))
         {
-            throw new InvalidDataException("NIMA output does not match the reviewed ten-bin probability contract.");
+            throw new InvalidDataException(Strings.AestheticScoringInvalidOutput);
         }
 
         var sum = rawDistribution.Sum(value => (double)value);
         if (!double.IsFinite(sum) || sum <= 0)
-            throw new InvalidDataException("NIMA output probabilities are empty.");
+            throw new InvalidDataException(Strings.AestheticScoringEmptyProbabilities);
         var distribution = rawDistribution.Select(value => value / sum).ToArray();
         var mean = distribution.Select((probability, index) => probability * (index + 1)).Sum();
         var variance = distribution.Select((probability, index) =>

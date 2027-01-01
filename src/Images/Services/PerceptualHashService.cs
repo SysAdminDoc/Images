@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -15,7 +16,7 @@ public static class PerceptualHashService
         CancellationToken cancellationToken = default)
     {
         if (luminance.Length < SampleCount)
-            throw new ArgumentException($"A {SampleCount}-value luminance buffer is required.", nameof(luminance));
+            throw new ArgumentException(Strings.Format(nameof(Strings.PerceptualHashLuminanceBufferFormat), SampleCount), nameof(luminance));
 
         var facts = ViewDecoder.ReadBatch([new BrowseFile(path, BrowseRead.HashSamples)], cancellationToken)[0];
         if (facts.Luminance is not { } samples)
@@ -82,7 +83,7 @@ public static class PerceptualHashService
     public static ulong FromBytes(ReadOnlySpan<byte> bytes)
     {
         if (bytes.Length != sizeof(ulong))
-            throw new ArgumentException("A perceptual hash must contain exactly 8 bytes.", nameof(bytes));
+            throw new ArgumentException(Strings.PerceptualHashInvalidByteCount, nameof(bytes));
         return BinaryPrimitives.ReadUInt64BigEndian(bytes);
     }
 }

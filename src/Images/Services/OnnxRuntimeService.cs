@@ -62,7 +62,8 @@ public static class OnnxRuntimeService
 
     private static OnnxRuntimeInfo PreferredRuntime =>
         _probe.Value.Candidates.FirstOrDefault()?.Info ??
-        new OnnxRuntimeInfo(OnnxProvider.Unavailable, "Unavailable", _probe.Value.UnavailableReason ?? "Unavailable", null, null, false);
+        new OnnxRuntimeInfo(OnnxProvider.Unavailable, Strings.ModelRuntimeUnavailable,
+            _probe.Value.UnavailableReason ?? Strings.ModelRuntimeUnavailable, null, null, false);
 
     /// <summary>Why no picture-understanding model can run here, when the reason is known.</summary>
     public static string? UnavailableReason => _probe.Value.UnavailableReason;
@@ -91,7 +92,7 @@ public static class OnnxRuntimeService
     {
         var candidate = _probe.Value.Candidates.FirstOrDefault();
         if (candidate is null)
-            throw new InvalidOperationException("No ONNX Runtime inference path is available.");
+            throw new InvalidOperationException(Strings.OnnxNoInferencePath);
 
         return CreateSessionOptions(candidate);
     }
@@ -120,7 +121,7 @@ public static class OnnxRuntimeService
             }
         }
 
-        throw new InvalidOperationException("No available inference path could load the ONNX model.", lastError);
+        throw new InvalidOperationException(Strings.OnnxModelLoadFailed, lastError);
     }
 
     internal static (InferenceSession First, InferenceSession Second, OnnxRuntimeInfo Runtime) CreateSessionPair(
@@ -149,7 +150,7 @@ public static class OnnxRuntimeService
             }
         }
 
-        throw new InvalidOperationException("No available inference path could load both ONNX models.", lastError);
+        throw new InvalidOperationException(Strings.OnnxModelPairLoadFailed, lastError);
     }
 
     internal static IReadOnlyList<OnnxPathValidation> ValidatePinnedAddModelPaths(string modelPath)
@@ -163,7 +164,7 @@ public static class OnnxRuntimeService
                 using var session = new InferenceSession(modelPath, options);
                 var inputNames = session.InputMetadata.Keys.ToArray();
                 if (inputNames.Length != 2)
-                    throw new InvalidDataException($"Expected two inputs, found {inputNames.Length}.");
+                    throw new InvalidDataException(Strings.Format(nameof(Strings.OnnxInputCountFormat), inputNames.Length));
 
                 var shape = new[] { 3, 4, 5 };
                 var left = new DenseTensor<float>(Enumerable.Repeat(1f, 60).ToArray(), shape);
@@ -179,7 +180,7 @@ public static class OnnxRuntimeService
                 validations.Add(new OnnxPathValidation(
                     candidate.Info,
                     valid,
-                    valid ? "60 add outputs matched." : "Add output did not match the pinned fixture."));
+                    valid ? Strings.OnnxAddMatched : Strings.OnnxAddMismatch));
             }
             catch (Exception ex)
             {
@@ -207,7 +208,7 @@ public static class OnnxRuntimeService
                     options.ExecutionMode = ExecutionMode.ORT_SEQUENTIAL;
                     options.AppendExecutionProvider(
                         OrtEnv.Instance(),
-                        [candidate.Device ?? throw new InvalidOperationException("Windows ML device is unavailable.")],
+                        [candidate.Device ?? throw new InvalidOperationException(Strings.OnnxDeviceUnavailable)],
                         new Dictionary<string, string>());
                     break;
                 case CandidateKind.DirectMl:
