@@ -323,6 +323,25 @@ if (-not [string]::IsNullOrWhiteSpace($PackageDir)) {
         }
     }
 
+    # A self-contained publish copies the .NET and Windows Desktop runtimes' own native files from
+    # their runtime packs, at the versions its runtimeconfig names.
+    $runtimeFiles = @{}
+    $runtimeConfigs = @(Get-ChildItem -LiteralPath $packageRoot -File -Filter "*.runtimeconfig.json")
+    foreach ($runtimeConfig in $runtimeConfigs) {
+        $frameworks = @((Get-Content -LiteralPath $runtimeConfig.FullName -Raw | ConvertFrom-Json).runtimeOptions.includedFrameworks | Where-Object { $_ })
+        foreach ($framework in $frameworks) {
+            $packId = "$($framework.name).Runtime.win-x64"
+            $packFolder = Join-Path $NuGetPackageRoot (Join-Path $packId.ToLowerInvariant() ([string]$framework.version))
+            if (-not (Test-Path -LiteralPath $packFolder)) { continue }
+            foreach ($file in @(Get-ChildItem -LiteralPath $packFolder -Recurse -File | Where-Object { $nativeNames.ContainsKey($_.Name) })) {
+                $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+                if (-not $runtimeFiles.ContainsKey($hash)) {
+                    $runtimeFiles[$hash] = [pscustomobject]@{ Id = $packId; Version = [string]$framework.version }
+                }
+            }
+        }
+    }
+
     $encoderPinsByHash = @{}
     if (Test-Path -LiteralPath $encoderPinsPath) {
         foreach ($pin in @($encoderPins.encoders) + @($encoderPins.metrics | Where-Object { $_ })) {
@@ -340,6 +359,9 @@ if (-not [string]::IsNullOrWhiteSpace($PackageDir)) {
                 $entry.description = "SQLite $($package.Version)"
                 $entry.cpe = "cpe:2.3:a:sqlite:sqlite:$($package.Version):*:*:*:*:*:*:*"
             }
+        } elseif ($runtimeFiles.ContainsKey($native.Sha256)) {
+            $pack = $runtimeFiles[$native.Sha256]
+            $entry = @{ version = $pack.Version; purl = "pkg:nuget/$($pack.Id)@$($pack.Version)"; source = "NuGet runtime pack $($pack.Id) $($pack.Version)" }
         } elseif ($parts.Count -eq 1 -and $native.Name -like "Images*") {
             $entry = @{ version = $version; purl = "pkg:github/SysAdminDoc/Images@v$version"; source = "Images $version, built from this source" }
         } elseif ($parts.Count -gt 2 -and $parts[0] -eq "Codecs") {
