@@ -218,6 +218,42 @@ public sealed class DecodeHostTests
         }
     }
 
+    // A child that swaps its work folder for a junction can't point the sweep at someone else's files.
+    [Fact]
+    public void DeleteLeftovers_LeavesAJunctionsTarget_AtAnyLevelItChecks()
+    {
+        using var temp = TestDirectory.Create();
+        var elsewhere = Directory.CreateDirectory(Path.Combine(temp.Path, "Documents")).FullName;
+        var sentinel = Path.Combine(elsewhere, "letter.txt");
+        File.WriteAllText(sentinel, "keep me");
+        File.SetLastWriteTimeUtc(sentinel, DateTime.UtcNow.AddDays(-3));
+        var link = Path.Combine(temp.Path, "DecodeHostOffline");
+        CreateJunction(link, elsewhere);
+        var parentLink = Path.Combine(temp.Path, "Images");
+        CreateJunction(parentLink, temp.Path);
+
+        DecodeHostPool.DeleteLeftovers(link);
+        DecodeHostPool.DeleteLeftovers(Path.Combine(parentLink, "Documents"), foldersChecked: 2);
+
+        Assert.Equal("keep me", File.ReadAllText(sentinel));
+        Directory.Delete(link);
+        Directory.Delete(parentLink);
+    }
+
+    private static void CreateJunction(string link, string target)
+    {
+        using var mklink = Process.Start(new ProcessStartInfo("cmd.exe")
+        {
+            ArgumentList = { "/c", "mklink", "/J", link, target },
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        })!;
+        mklink.WaitForExit(30_000);
+        Assert.True((File.GetAttributes(link) & FileAttributes.ReparsePoint) != 0, "The junction was not created.");
+    }
+
     [Fact]
     public void AnEndedChildsLeftovers_InTheContainersTempFolder_AreSweptOnceOld()
     {

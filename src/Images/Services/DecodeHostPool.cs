@@ -536,11 +536,13 @@ public sealed class DecodeHostPool : IDisposable
         Directory.CreateDirectory(path);
         if (Interlocked.Exchange(ref sandboxed ? ref _offlineWorkDirectorySwept : ref _workDirectorySwept, 1) == 0)
         {
-            DeleteLeftovers(path);
+            // The folder and LocalLow\Images above it, which any low-integrity program can change.
+            DeleteLeftovers(path, foldersChecked: 2);
             // In the container, Windows sends the child's TEMP to the container's own folder, so
             // ImageMagick's configuration files from every ended child pile up there instead.
+            // Temp, AC and the container's folder, the ones the container can write to.
             if (sandboxed && ContainerTempFolder() is { } containerTemp)
-                DeleteLeftovers(containerTemp);
+                DeleteLeftovers(containerTemp, foldersChecked: 3);
         }
         return path;
     }
@@ -557,13 +559,24 @@ public sealed class DecodeHostPool : IDisposable
         }
     }
 
-    // A child that was ended can't delete its ImageMagick configuration and temporary files.
-    internal static void DeleteLeftovers(string path)
+    // A child that was ended can't delete its ImageMagick configuration and temporary files. A child
+    // can swap <paramref name="path"/> or a folder above it for a junction to somewhere else, whose old
+    // files this would then delete, so a junction in the last <paramref name="foldersChecked"/> folders
+    // of the path stops the sweep.
+    internal static void DeleteLeftovers(string path, int foldersChecked = 1)
     {
         var cutoff = DateTime.UtcNow - TimeSpan.FromDays(1);
         try
         {
-            foreach (var entry in new DirectoryInfo(path).EnumerateFileSystemInfos())
+            var folder = new DirectoryInfo(path);
+            var checking = folder;
+            for (var level = 0; level < foldersChecked && checking is not null; level++, checking = checking.Parent)
+            {
+                if (!checking.Exists || (checking.Attributes & FileAttributes.ReparsePoint) != 0)
+                    return;
+            }
+
+            foreach (var entry in folder.EnumerateFileSystemInfos())
             {
                 try
                 {
