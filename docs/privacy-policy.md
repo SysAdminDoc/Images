@@ -62,7 +62,7 @@ All paths below are under `%LOCALAPPDATA%\Images\` (with a fallback to `%TEMP%\I
 | `smart-collections.json` | Preserved user content | User-authored saved collection rules |
 | `keyword-sets.json` | Preserved user content | User-authored reusable keyword sets |
 | `metadata-templates.json` | Preserved user content | Creator, copyright, credit and contact templates you saved in the details panel; the privacy reset leaves them |
-| `update-check.json` | Rebuildable service metadata | Last-check timestamp and latest known release; cleared by privacy reset |
+| `update-check.json` | Rebuildable service metadata | Last-check timestamp, latest known release, and the last check's error and answer size (shown in `--system-info` and the support bundle); cleared by privacy reset |
 | `watch-folders-ledger.txt` | Rebuildable service metadata | Paths, sizes and times of files the watch folders already handled, so a restart doesn't redo them; cleared by privacy reset |
 | `network-egress.jsonl` | Local diagnostics | Audit records for update-check requests and `--listen` connections; cleared by privacy reset |
 | `crash.log` | Local diagnostics | Plain-text fatal exception details; cleared by privacy reset |
