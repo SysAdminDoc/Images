@@ -1,14 +1,25 @@
 {
-  "version": "0.2.33",
+  "version": "0.2.34",
   "description": "Local-first Windows image viewer with broad codec support and inline rename.",
   "homepage": "https://github.com/SysAdminDoc/Images",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/SysAdminDoc/Images/releases/download/v0.2.33/Images-v0.2.33-win-x64.zip",
-      "hash": "3D465A10694279EC067414919F64D99500D8078A0039C043CA2D316DF031BE02"
+      "url": "https://github.com/SysAdminDoc/Images/releases/download/v0.2.34/Images-v0.2.34-win-x64.zip",
+      "hash": "8814C8D0C2291A63D8841ACAEA42B7ED1CBAC18F91E0DA219A8163D12B45D936"
     }
   },
+  "extract_dir": "Images-v0.2.34-win-x64",
+  "pre_install": [
+    "if (-not (Test-Path (Join-Path $persist_dir 'Data'))) {",
+    "    $older = Get-ChildItem (Split-Path $dir) -Directory | Where-Object { $_.Name -notin @('current', $version) -and (Test-Path (Join-Path $_.FullName 'Data')) } | Sort-Object { $_.Name -as [version] } -Descending | Select-Object -First 1",
+    "    if ($older -and -not (Test-Path (Join-Path $dir 'Data'))) { Copy-Item (Join-Path $older.FullName 'Data') (Join-Path $dir 'Data') -Recurse }",
+    "}"
+  ],
+  "persist": "Data",
+  "pre_uninstall": [
+    "if ($subCommand -ne 'update') { Start-Process -FilePath (Join-Path $dir 'Images.exe') -ArgumentList '--remove-sandboxes' -Wait -WindowStyle Hidden -ErrorAction SilentlyContinue }"
+  ],
   "bin": "Images.exe",
   "shortcuts": [
     ["Images.exe", "Images"]
@@ -21,6 +32,7 @@
       "64bit": {
         "url": "https://github.com/SysAdminDoc/Images/releases/download/v$version/Images-v$version-win-x64.zip"
       }
-    }
+    },
+    "extract_dir": "Images-v$version-win-x64"
   }
 }
