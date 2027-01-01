@@ -21,12 +21,16 @@ public sealed class LeftoverTidyServiceTests
         var backup = Aged(Path.Combine(folder, $".images-replace-{Guid.NewGuid():N}.jpg.bak"), hours: 2);
         var young = Aged(Path.Combine(folder, $".images-replace-{Guid.NewGuid():N}.jpg.tmp"), hours: 0);
         var gallery = Aged(Path.Combine(folder, ".images-gallery.json"), hours: 2);
+        // Named like a writer's file without its id, so someone else's.
+        var others = new[] { ".images-notes.tmp", "project.images-tmp", ".images-replace-old.bak" }
+            .Select(name => Aged(Path.Combine(folder, name), hours: 2)).ToArray();
 
         var tidied = LeftoverTidyService.CleanFolder(folder, recovery, DateTimeOffset.UtcNow);
 
         Assert.Equal(3, tidied);
         Assert.False(File.Exists(repack) || File.Exists(metadata) || File.Exists(sidecar));
         Assert.True(File.Exists(backup) && File.Exists(young) && File.Exists(gallery) && File.Exists(photo));
+        Assert.All(others, other => Assert.True(File.Exists(other)));
         var records = recovery.ListRecent();
         Assert.Equal(3, records.Count(record => record.Title == Strings.LeftoverTidyTitle));
         var offer = Assert.Single(records, record => record.Kind == RecoveryOperationKind.LeftoverBackup);

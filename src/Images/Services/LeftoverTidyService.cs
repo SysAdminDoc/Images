@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Security;
+using System.Text.RegularExpressions;
 using Images.Localization;
 using Microsoft.Extensions.Logging;
 
@@ -18,7 +19,16 @@ internal static class LeftoverTidyService
     private static readonly ILogger _log = Log.Get(nameof(LeftoverTidyService));
 
     private const string TempPrefix = ".images-";
-    private const string ReplaceBackupPrefix = ".images-replace-";
+
+    // Every writer names its file for a new id, so a file that only starts or ends the same way
+    // (".images-notes.tmp", "project.images-tmp") isn't Images' and stays.
+    private static readonly Regex OwnTemporary = new(
+        @"^\.images-(?:[a-z]+-)?[0-9a-f]{32}.*\.tmp$|\.[0-9a-f]{32}\.images-tmp$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly Regex OwnBackup = new(
+        @"^\.images-replace-[0-9a-f]{32}.*\.bak$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     // A rotate, crop, repack or export uses its folder for seconds. A G'MIC or 8BF filter keeps one
     // for as long as its dialog is open, so those wait a day. The rest of %TEMP%\Images holds caches
@@ -58,10 +68,8 @@ internal static class LeftoverTidyService
         foreach (var path in leftovers)
         {
             var name = Path.GetFileName(path);
-            var backup = name.StartsWith(ReplaceBackupPrefix, StringComparison.OrdinalIgnoreCase) &&
-                name.EndsWith(".bak", StringComparison.OrdinalIgnoreCase);
-            var temporary = name.EndsWith(".images-tmp", StringComparison.OrdinalIgnoreCase) ||
-                name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) &&
+            var backup = OwnBackup.IsMatch(name);
+            var temporary = OwnTemporary.IsMatch(name) &&
                 !name.StartsWith(JpegTranTransformService.LeftoverPrefix, StringComparison.OrdinalIgnoreCase);
             try
             {
