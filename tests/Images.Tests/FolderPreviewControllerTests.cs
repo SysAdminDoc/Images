@@ -221,9 +221,11 @@ public sealed class FolderPreviewControllerTests
     }
 
     // V140-363: another program rewrites the sidecars of a 10,000-photo folder. The pass looks each one
-    // up instead of walking every tile, and the tiles showing marks still read them again.
+    // up instead of walking every tile, and the tiles showing marks still read them again. The walk it
+    // replaced compares 100 million paths, seconds of CPU; the lookup takes tens of milliseconds, more
+    // on a slow core, and the thread clock ticks every 15.6 ms.
     [Fact]
-    public void MarksSourceChanged_TenThousandSidecarsOverTenThousandTiles_TakesUnderFiftyMsOfUiCpu()
+    public void MarksSourceChanged_TenThousandSidecarsOverTenThousandTiles_TakesUnderAQuarterSecondOfUiCpu()
     {
         RunOnSta(() =>
         {
@@ -255,7 +257,7 @@ public sealed class FolderPreviewControllerTests
             var spent = ThreadCpu() - before;
             PumpUntil(() => marks.Values.All(count => count == 2));
 
-            Assert.True(spent < TimeSpan.FromMilliseconds(50), $"Took {spent.TotalMilliseconds:0} ms of UI-thread CPU.");
+            Assert.True(spent < TimeSpan.FromMilliseconds(250), $"Took {spent.TotalMilliseconds:0} ms of UI-thread CPU.");
             Assert.Equal([photos[0], photos[^1]], marks.Keys.Order(StringComparer.OrdinalIgnoreCase));
         });
     }
