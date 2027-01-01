@@ -1263,15 +1263,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _uiDispatcher.BeginInvoke(RefreshBackgroundActivity);
     }
 
-    public string FirstRunPrivacyText => _settings.GetBool(Keys.UpdateCheckEnabled, false)
-        ? Strings.MainFirstRunPrivacyOn
-        : Strings.MainFirstRunPrivacyOff;
-
-    public string FirstRunFormatStatusText => CodecCapabilityService.BuildOverviewText();
-    public string FirstRunOcrStatusText => OcrCapabilityService.BuildOverviewText();
-    public string FirstRunDocumentStatusText => CodecCapabilityService.BuildDocumentStatusText();
-    public string FirstRunRecoveryText => Strings.MainFirstRunRecovery;
-
     // First-run gesture hint. Flipped true exactly once — the first time an image successfully
     // lands in the viewport. The view animates the hint in, then fades it out after 2.4 s.
     private bool _hasShownGestureHint;
@@ -10220,7 +10211,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _ = Task.Run(() => WatchFolderHost.Apply(_settings));
 
         Raise(nameof(LoupeMagnification));
-        Raise(nameof(FirstRunPrivacyText));
     }
 
     // P-01: Strip GPS location data from the current file using Magick.NET.

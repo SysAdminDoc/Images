@@ -115,7 +115,6 @@ public sealed class MainWindowInputTests : IClassFixture<SettingsRestoreFixture>
                 Assert.Equal("Fit", fitButton.Content);
                 Assert.Equal(48, fitButton.Width);
 
-                Assert.Equal(Visibility.Collapsed, Assert.IsType<Grid>(window.FindName("EmptyCapabilityGrid")).Visibility);
                 Assert.Equal(Visibility.Collapsed, Assert.IsType<Grid>(window.FindName("CurrentFileInfoRow")).Visibility);
                 Assert.Equal(Visibility.Collapsed, Assert.IsType<Expander>(window.FindName("InspectorToolsExpander")).Visibility);
                 Assert.False(Assert.IsType<Expander>(window.FindName("FileDetailsExpander")).IsExpanded);

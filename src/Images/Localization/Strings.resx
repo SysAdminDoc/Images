@@ -8554,15 +8554,6 @@ Details written to:
   <data name="MainArchiveSpreadHintLtr" xml:space="preserve">
     <value>Pairs pages side by side for reading, keeping explicit covers as single pages.</value>
   </data>
-  <data name="MainFirstRunPrivacyOn" xml:space="preserve">
-    <value>Automatic update checks are enabled. Image files stay local; release checks only contact GitHub.</value>
-  </data>
-  <data name="MainFirstRunPrivacyOff" xml:space="preserve">
-    <value>No telemetry and no image uploads. Automatic update checks are off until you enable them.</value>
-  </data>
-  <data name="MainFirstRunRecovery" xml:space="preserve">
-    <value>Settings manages privacy and viewer defaults. Diagnostics shows codec, OCR, log, and storage status.</value>
-  </data>
   <data name="MainOverlayOn" xml:space="preserve">
     <value>Overlay on</value>
   </data>
@@ -10942,11 +10933,7 @@ Details written to:
   <data name="MainUiOverlayAB" xml:space="preserve"><value>Overlay A/B</value></data>
   <data name="MainUiOpenAnImageToBegin" xml:space="preserve"><value>Open an image to begin</value></data>
   <data name="MainUiDropAnImageHereChooseOneFromDiskOr" xml:space="preserve"><value>Drop an image here, choose one from disk, or paste from the clipboard.</value></data>
-  <data name="MainUiLocalByDefault" xml:space="preserve"><value>Local by default</value></data>
-  <data name="MainUiBroadFormatSupport" xml:space="preserve"><value>Broad format support</value></data>
-  <data name="MainUiTextExtractionReadiness" xml:space="preserve"><value>Text extraction readiness</value></data>
   <data name="MainUiDocumentPreviews" xml:space="preserve"><value>Document previews</value></data>
-  <data name="MainUiRecoveryLinks" xml:space="preserve"><value>Recovery links</value></data>
   <data name="MainUiOpenImage" xml:space="preserve"><value>Open image…</value></data>
   <data name="MainUiPaste" xml:space="preserve"><value>Paste</value></data>
   <data name="MainUiOpenDiagnosticsAndAppInformation" xml:space="preserve"><value>Open diagnostics and app information</value></data>

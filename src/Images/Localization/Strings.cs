@@ -2721,9 +2721,6 @@ public static class Strings
     public static string MainArchiveSpreads => Get(nameof(MainArchiveSpreads));
     public static string MainArchiveSpreadHintRtl => Get(nameof(MainArchiveSpreadHintRtl));
     public static string MainArchiveSpreadHintLtr => Get(nameof(MainArchiveSpreadHintLtr));
-    public static string MainFirstRunPrivacyOn => Get(nameof(MainFirstRunPrivacyOn));
-    public static string MainFirstRunPrivacyOff => Get(nameof(MainFirstRunPrivacyOff));
-    public static string MainFirstRunRecovery => Get(nameof(MainFirstRunRecovery));
     public static string MainOverlayOn => Get(nameof(MainOverlayOn));
     public static string MainOverlayOff => Get(nameof(MainOverlayOff));
     public static string MainOverlayTurnOff => Get(nameof(MainOverlayTurnOff));
