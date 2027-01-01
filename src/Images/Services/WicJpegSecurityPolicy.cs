@@ -8,12 +8,21 @@ namespace Images.Services;
 internal sealed record WicJpegSecurityStatus(
     Version? FileVersion,
     bool IsPatched,
-    string? Error = null);
+    string? Error = null)
+{
+    /// <summary>
+    /// V140-372: Windows is below the update that carries its branch's newest Windows Imaging
+    /// Component fix, so no picture is decoded through WIC in the viewer.
+    /// </summary>
+    public bool MissingWicFix { get; init; }
+}
 
 /// <summary>
 /// Guards WIC JPEG decode against CVE-2025-50165. Microsoft serviced the supported Windows
 /// client branches in the August 2025 cumulative updates; unknown branches fail closed to the
-/// existing Magick.NET fallback rather than guessing that an older codec is safe.
+/// existing Magick.NET fallback rather than guessing that an older codec is safe. A PC below its
+/// branch's newest WIC fix (CVE-2026-126515, December 2026) decodes every format but JPEG XR in
+/// the sandboxed decoder instead (V140-372).
 /// </summary>
 internal static class WicJpegSecurityPolicy
 {
@@ -36,6 +45,12 @@ internal static class WicJpegSecurityPolicy
         ".jpg", ".jpeg", ".jpe", ".jfif", ".jif"
     };
 
+    // JPEG XR: ImageMagick reads it only through a delegate Images doesn't ship, so WIC stays its decoder.
+    private static readonly HashSet<string> WicOnlyExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".hdp", ".jxr", ".wdp"
+    };
+
     private static readonly Lazy<WicJpegSecurityStatus> CurrentStatus = new(Inspect);
 
     internal static WicJpegSecurityStatus Current => CurrentStatus.Value;
@@ -45,11 +60,14 @@ internal static class WicJpegSecurityPolicy
         var extension = pathOrExtension.StartsWith(".", StringComparison.Ordinal)
             ? pathOrExtension
             : Path.GetExtension(pathOrExtension);
-        return JpegExtensions.Contains(extension) && !(status ?? Current).IsPatched;
+        status ??= Current;
+        return (JpegExtensions.Contains(extension) && !status.IsPatched) ||
+               (status.MissingWicFix && !WicOnlyExtensions.Contains(extension));
     }
 
-    internal static WicJpegSecurityStatus Evaluate(Version? fileVersion, string? error = null)
-        => new(fileVersion, IsPatched(fileVersion), error);
+    /// <param name="osBuild">The OS build with its update revision (26100.10185), checked against the newest WIC fix.</param>
+    internal static WicJpegSecurityStatus Evaluate(Version? fileVersion, string? error = null, string? osBuild = null)
+        => new(fileVersion, IsPatched(fileVersion), error) { MissingWicFix = WindowsCodecInventory.LacksNewestFix(osBuild) };
 
     internal static bool IsPatched(Version? fileVersion)
     {
@@ -85,11 +103,11 @@ internal static class WicJpegSecurityPolicy
                 info.FileMinorPart,
                 info.FileBuildPart,
                 info.FilePrivatePart);
-            return Evaluate(version);
+            return Evaluate(version, osBuild: WindowsCodecInventory.OsBuild());
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException or IOException or UnauthorizedAccessException or ArgumentException)
         {
-            return Evaluate(null, ex.Message);
+            return Evaluate(null, ex.Message, WindowsCodecInventory.OsBuild());
         }
     }
 }
@@ -218,6 +236,18 @@ internal static class WindowsCodecInventory
     /// </summary>
     internal static string? MissingWindowsFixes(string? osBuild)
     {
+        if (NewestFixMissing(osBuild) is not { } fix)
+            return null;
+
+        var month = new DateTime(fix.Year, fix.Month, 1).ToString("MMMM yyyy", Images.Localization.Strings.Culture ?? System.Globalization.CultureInfo.CurrentUICulture);
+        return Images.Localization.Strings.Format(nameof(Images.Localization.Strings.CodecWindowsMissingFixesFormat), month);
+    }
+
+    /// <summary>Whether <paramref name="osBuild"/> is below its branch's newest codec fix; false for a branch that isn't listed.</summary>
+    internal static bool LacksNewestFix(string? osBuild) => NewestFixMissing(osBuild) is not null;
+
+    private static (int Revision, int Year, int Month)? NewestFixMissing(string? osBuild)
+    {
         var parts = (osBuild ?? "").Split('.');
         if (parts.Length != 2 ||
             !int.TryParse(parts[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var build) ||
@@ -228,8 +258,7 @@ internal static class WindowsCodecInventory
             return null;
         }
 
-        var month = new DateTime(fix.Year, fix.Month, 1).ToString("MMMM yyyy", Images.Localization.Strings.Culture ?? System.Globalization.CultureInfo.CurrentUICulture);
-        return Images.Localization.Strings.Format(nameof(Images.Localization.Strings.CodecWindowsMissingFixesFormat), month);
+        return fix;
     }
 
     internal static string AdvisoryStatus(IReadOnlyList<WindowsCodecPackage> packages, string? osBuild = null)

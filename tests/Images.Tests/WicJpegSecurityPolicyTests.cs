@@ -31,4 +31,18 @@ public sealed class WicJpegSecurityPolicyTests
         Assert.True(WicJpegSecurityPolicy.ShouldBypassWic(".jfif", unknown));
         Assert.False(WicJpegSecurityPolicy.ShouldBypassWic("photo.png", unknown));
     }
+
+    [Fact]
+    public void ShouldBypassWic_BelowTheNewestWicFix_LeavesOnlyJpegXrToWic()
+    {
+        var behind = WicJpegSecurityPolicy.Evaluate(new Version(10, 0, 26100, 10000), osBuild: "26100.10000");
+        var unlisted = WicJpegSecurityPolicy.Evaluate(new Version(10, 0, 26100, 10000), osBuild: "99999.1");
+
+        Assert.True(behind.MissingWicFix);
+        Assert.True(WicJpegSecurityPolicy.ShouldBypassWic("photo.png", behind));
+        Assert.True(WicJpegSecurityPolicy.ShouldBypassWic(".tiff", behind));
+        Assert.False(WicJpegSecurityPolicy.ShouldBypassWic("photo.jxr", behind));
+        Assert.False(unlisted.MissingWicFix);
+        Assert.False(WicJpegSecurityPolicy.ShouldBypassWic("photo.png", unlisted));
+    }
 }

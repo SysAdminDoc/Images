@@ -211,6 +211,24 @@ public sealed class ImageLoaderTests
         Assert.Equal("WIC", result.DecoderUsed);
     }
 
+    // V140-372: below the branch's December 2026 WIC fix, a PNG goes to the sandboxed decoder too.
+    [Theory]
+    [InlineData("26100.10000", true)]
+    [InlineData("26100.10185", false)]
+    public void LoadRasterBytes_Png_SkipsWic_OnlyWhenWindowsLacksItsNewestWicFix(string osBuild, bool fallback)
+    {
+        using var image = new MagickImage(MagickColors.Coral, 8, 6) { Format = MagickFormat.Png };
+        var status = WicJpegSecurityPolicy.Evaluate(new Version(10, 0, 26100, 10000), osBuild: osBuild);
+
+        var result = ImageLoader.LoadRasterBytes(image.ToByteArray(), "fixture.png", ".png", status);
+
+        Assert.Equal(fallback, result.WicJpegSecurityFallback);
+        if (fallback)
+            Assert.Contains("Magick.NET", result.DecoderUsed, StringComparison.Ordinal);
+        else
+            Assert.Equal("WIC", result.DecoderUsed);
+    }
+
     [Fact]
     public void Load_SixteenBitTiff_ReportsTonemappedDecode()
     {

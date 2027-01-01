@@ -9619,7 +9619,7 @@ Details written to:
     <value>[!!!!!!!!!! JPEG XL needs Windows 11 24H2 or later !!!!!!!!!!]</value>
   </data>
   <data name="MainToastWicJpegUpdateRecommended" xml:space="preserve">
-    <value>[!!!!!!!!!!!! Windows update recommended; JPEG opened with the safer fallback !!!!!!!!!!!!]</value>
+    <value>[!!!!!!!!!!!! Windows is missing a picture codec fix, so Images opened this in its safer decoder. Install the latest Windows updates. !!!!!!!!!!!!]</value>
   </data>
   <data name="MainToastFilenameInvalid" xml:space="preserve">
     <value>[!!!!!!!!!!! Filename needs at least one valid character !!!!!!!!!!!]</value>

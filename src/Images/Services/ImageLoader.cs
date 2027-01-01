@@ -393,7 +393,7 @@ public static class ImageLoader
         var sw = Stopwatch.StartNew();
         evtSrc.DecodeStarted(
             displayName,
-            bypassWicJpeg ? "Magick.NET (WIC JPEG security fallback)" : "Magick.NET");
+            bypassWicJpeg ? "Magick.NET (WIC security fallback)" : "Magick.NET");
         try
         {
             var decoded = ViewDecoder.Run(ViewRequest(ViewDecodeMode.Still, extension) with { Bytes = bytes });
@@ -405,7 +405,7 @@ public static class ImageLoader
             evtSrc.RecordDecodeDuration(sw.Elapsed.TotalMilliseconds);
             var decoder = WithToneMapStatus("Magick.NET", toneMapped, extension);
             if (bypassWicJpeg)
-                decoder += " · WIC JPEG disabled; Windows update recommended";
+                decoder += " · WIC disabled; Windows update recommended";
             evtSrc.DecodeCompleted(displayName, decoder, (long)sw.Elapsed.TotalMilliseconds);
             return new LoadResult(
                 wb,
@@ -903,7 +903,7 @@ public static class ImageLoader
             evtSrc.DecodeStarted(
                 displayName,
                 bypassWicJpeg
-                    ? "Magick.NET (memory-mapped WIC JPEG security fallback)"
+                    ? "Magick.NET (memory-mapped WIC security fallback)"
                     : "Magick.NET (memory-mapped)");
             try
             {
@@ -917,7 +917,7 @@ public static class ImageLoader
                 evtSrc.RecordDecodeDuration(sw.Elapsed.TotalMilliseconds);
                 var decoder = WithToneMapStatus("Magick.NET (memory-mapped)", toneMapped, Path.GetExtension(path));
                 if (bypassWicJpeg)
-                    decoder += " · WIC JPEG disabled; Windows update recommended";
+                    decoder += " · WIC disabled; Windows update recommended";
                 evtSrc.DecodeCompleted(displayName, decoder, (long)sw.Elapsed.TotalMilliseconds);
                 return new LoadResult(
                     wb,
