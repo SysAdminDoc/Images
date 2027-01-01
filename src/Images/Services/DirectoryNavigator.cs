@@ -1146,20 +1146,46 @@ public sealed class DirectoryNavigator : IDisposable
             RaiseFileChanged(renamed.OldFullPath);
     }
 
+    // V140-363: a program rewriting a whole folder's sidecars sends thousands of events. They wait in
+    // one set and reach the UI thread as one Background item, so they don't queue ahead of input.
+    private readonly object _fileChangeLock = new();
+    private HashSet<string>? _pendingFileChanges;
+
     private void RaiseFileChanged(string path)
     {
+        lock (_fileChangeLock)
+        {
+            if (_pendingFileChanges is not null)
+            {
+                _pendingFileChanges.Add(path);
+                return;
+            }
+
+            _pendingFileChanges = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { path };
+        }
+
         try
         {
-            _dispatcher.BeginInvoke(new Action(() =>
-            {
-                if (!_disposed)
-                    FileChanged?.Invoke(this, path);
-            }));
+            _dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(DeliverFileChanges));
         }
         catch (InvalidOperationException)
         {
             // Dispatcher is shutting down; ignore late file-system notifications.
         }
+    }
+
+    private void DeliverFileChanges()
+    {
+        HashSet<string>? changed;
+        lock (_fileChangeLock)
+        {
+            changed = _pendingFileChanges;
+            _pendingFileChanges = null;
+        }
+
+        if (_disposed || changed is null) return;
+        foreach (var path in changed)
+            FileChanged?.Invoke(this, path);
     }
 
     private static bool IsSidecarName(string? name)

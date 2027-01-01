@@ -192,7 +192,7 @@ public sealed class FolderPreviewController : IDisposable
         _marksRereadTimer.Start();
     }
 
-    private void RereadChangedMarks()
+    internal void RereadChangedMarks()
     {
         _marksRereadTimer?.Stop();
         var changed = _changedMarkSources.ToArray();
@@ -202,6 +202,7 @@ public sealed class FolderPreviewController : IDisposable
         // Null when the tile's marks surely moved: its photo or its "photo.jpg.xmp" changed. Otherwise
         // the "photo.xmp" that the read checks is the tile's own before reading.
         var tiles = new Dictionary<FolderPreviewItem, string?>();
+        Dictionary<string, List<FolderPreviewItem>>? byStem = null;
         foreach (var path in changed)
         {
             if (!path.EndsWith(".xmp", StringComparison.OrdinalIgnoreCase))
@@ -214,10 +215,10 @@ public sealed class FolderPreviewController : IDisposable
             if (FindItem(path[..^4]) is { } named)
                 tiles[named] = null;
 
-            var stemPrefix = path[..^3];
-            foreach (var item in Items)
+            byStem ??= ItemsByStemPrefix();
+            if (byStem.TryGetValue(path[..^3], out var sharing))
             {
-                if (IsStemOf(item.Path, stemPrefix))
+                foreach (var item in sharing)
                     tiles.TryAdd(item, path);
             }
         }
@@ -229,13 +230,30 @@ public sealed class FolderPreviewController : IDisposable
         }
     }
 
-    // "C:\a\photo.cr3" has the stem prefix "C:\a\photo.": the rest is one extension.
-    private static bool IsStemOf(string path, string stemPrefix)
+    // V140-363: built once per pass, so a folder of changed sidecars costs one lookup each, not a walk
+    // of every tile each.
+    private Dictionary<string, List<FolderPreviewItem>> ItemsByStemPrefix()
     {
-        if (path.Length <= stemPrefix.Length || !path.StartsWith(stemPrefix, StringComparison.OrdinalIgnoreCase))
-            return false;
+        var byStem = new Dictionary<string, List<FolderPreviewItem>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in Items)
+        {
+            if (StemPrefixOf(item.Path) is not { } stem) continue;
+            if (!byStem.TryGetValue(stem, out var sharing))
+                byStem[stem] = sharing = [];
+            sharing.Add(item);
+        }
 
-        return path.AsSpan(stemPrefix.Length).IndexOfAny('.', '\\', '/') < 0;
+        return byStem;
+    }
+
+    // "C:\a\photo.cr3" has the stem prefix "C:\a\photo.": the rest is one extension.
+    private static string? StemPrefixOf(string path)
+    {
+        var dot = path.LastIndexOf('.');
+        if (dot < 0 || dot == path.Length - 1 || path.AsSpan(dot + 1).IndexOfAny('\\', '/') >= 0)
+            return null;
+
+        return path[..(dot + 1)];
     }
 
     /// <summary>Asks for the marks of every tile that has been on screen, as when they are turned back on.</summary>

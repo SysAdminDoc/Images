@@ -220,6 +220,57 @@ public sealed class FolderPreviewControllerTests
         });
     }
 
+    // V140-363: another program rewrites the sidecars of a 10,000-photo folder. The pass looks each one
+    // up instead of walking every tile, and the tiles showing marks still read them again.
+    [Fact]
+    public void MarksSourceChanged_TenThousandSidecarsOverTenThousandTiles_TakesUnderFiftyMsOfUiCpu()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var marks = new System.Collections.Concurrent.ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var thumbnail = CreateThumbnail();
+            using var controller = new FolderPreviewController(
+                Dispatcher.CurrentDispatcher,
+                isDisposed: () => false,
+                loadThumbnail: (_, _) => thumbnail,
+                readMarks: path =>
+                {
+                    marks.AddOrUpdate(path, 1, (_, count) => count + 1);
+                    return new PhotoFlags(3, null, PhotoPick.None);
+                })
+            {
+                MarksRereadDelay = TimeSpan.FromHours(1)
+            };
+            var photos = Enumerable.Range(0, 10_000).Select(i => Path.Combine(temp.Path, $"IMG_{i:D5}.CR3")).ToArray();
+            controller.Refresh(photos, currentIndex: 0);
+            controller.EnsureMarks(controller.Items[0]);
+            controller.EnsureMarks(controller.Items[^1]);
+            PumpUntil(() => marks.Count == 2);
+
+            var before = ThreadCpu();
+            foreach (var photo in photos)
+                controller.MarksSourceChanged(Path.ChangeExtension(photo, ".xmp"));
+            controller.RereadChangedMarks();
+            var spent = ThreadCpu() - before;
+            PumpUntil(() => marks.Values.All(count => count == 2));
+
+            Assert.True(spent < TimeSpan.FromMilliseconds(50), $"Took {spent.TotalMilliseconds:0} ms of UI-thread CPU.");
+            Assert.Equal([photos[0], photos[^1]], marks.Keys.Order(StringComparer.OrdinalIgnoreCase));
+        });
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentThread();
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern bool GetThreadTimes(IntPtr thread, out long created, out long exited, out long kernel, out long user);
+
+    private static TimeSpan ThreadCpu()
+        => GetThreadTimes(GetCurrentThread(), out _, out _, out var kernel, out var user)
+            ? TimeSpan.FromTicks(kernel + user)
+            : throw new System.ComponentModel.Win32Exception();
+
     [Fact]
     public void Refresh_WhenPreviousLoadFinishesLate_IgnoresSupersededThumbnail()
     {
