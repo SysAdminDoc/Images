@@ -341,13 +341,14 @@ public sealed class LocalDataStoreRegistry
                 return false;
 
             var moved = 0;
+            var stores = 0;
             foreach (var line in lines.Skip(1))
             {
                 if (line.Length == 0 || line.StartsWith("Created: ", StringComparison.Ordinal))
                     continue;
 
                 var fields = line.Split('\t', 3);
-                if (fields.Length != 3 || !IsStorePath(root, fields[1]))
+                if (fields.Length != 3 || !IsStorePath(root, fields[1], out var exact))
                     return false;
                 if (fields[0] == "FAILED")
                     continue;
@@ -358,9 +359,12 @@ public sealed class LocalDataStoreRegistry
                 if (!string.Equals(Path.GetFullPath(fields[2]), expected, StringComparison.OrdinalIgnoreCase))
                     return false;
                 moved++;
+                if (exact)
+                    stores++;
             }
 
-            return moved > 0;
+            // A photo named like a store's companion file ("catalog.db.jpg") is never enough alone.
+            return moved > 0 && stores > 0;
         }
         catch (Exception ex) when (IsStorageFailure(ex))
         {
@@ -368,18 +372,22 @@ public sealed class LocalDataStoreRegistry
         }
     }
 
-    // One of the stores in Definitions (the quarantine aside), or a file Images keeps beside a file store.
-    private static bool IsStorePath(string root, string path)
+    // One of the stores a privacy reset moves, or a file Images keeps beside one of those file stores.
+    private static bool IsStorePath(string root, string path, out bool exact)
     {
         var full = Path.GetFullPath(path);
+        exact = false;
         foreach (var definition in Definitions)
         {
-            if (definition.Id == QuarantineDefinition.Id)
+            if (definition.ClearAction != LocalDataClearAction.ClearOnPrivacyReset)
                 continue;
 
             var store = Path.GetFullPath(Path.Combine(root, definition.RelativePath));
             if (full.Equals(store, StringComparison.OrdinalIgnoreCase))
+            {
+                exact = true;
                 return true;
+            }
             if (!definition.IsDirectory &&
                 string.Equals(Path.GetDirectoryName(full), Path.GetDirectoryName(store), StringComparison.OrdinalIgnoreCase) &&
                 IsStoreFileName(Path.GetFileName(store), Path.GetFileName(full)))

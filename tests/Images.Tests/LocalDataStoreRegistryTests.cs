@@ -243,6 +243,25 @@ public sealed class LocalDataStoreRegistryTests
         Assert.Equal("duplicate two", File.ReadAllText(Path.Combine(batch, "beach copy.jpg")));
     }
 
+    // A picture in the app-data folder named like a store or its companion file is still a picture.
+    [Theory]
+    [InlineData("settings.db.jpg")]
+    [InlineData("catalog.db.jpg")]
+    public void PruneExpiredPrivacyResets_KeepsADuplicateCleanupOfAPictureNamedLikeAStore(string name)
+    {
+        using var temp = TestDirectory.Create();
+        var appData = Directory.CreateDirectory(Path.Combine(temp.Path, "appdata")).FullName;
+        var picture = Path.Combine(appData, name);
+        File.WriteAllText(picture, "the only copy");
+        var cleanup = new DuplicateCleanupService(() => Path.Combine(appData, "quarantine")).Quarantine([picture]);
+        var batch = cleanup.BatchDirectory!;
+        Directory.SetCreationTimeUtc(batch, new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        var registry = new LocalDataStoreRegistry(() => appData, () => new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero));
+
+        Assert.Equal(0, registry.PruneExpiredPrivacyResets());
+        Assert.Equal("the only copy", File.ReadAllText(Path.Combine(batch, name)));
+    }
+
     // A reset folder as the release before the marker left it: the reset's own moves and manifest, no marker.
     private static string UnmarkedReset(TestDirectory temp, LocalDataStoreRegistry registry, string catalogText)
     {
