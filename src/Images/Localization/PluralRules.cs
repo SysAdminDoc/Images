@@ -51,7 +51,9 @@ internal static class PluralRules
     public static string Category(CultureInfo culture, long count)
     {
         var english = count == 1 ? "One" : "Other";
-        if (culture.Name.Length == 0 || Load() is not { } icu)
+        // The pseudo-locales (qps-ploc and friends) carry the English words, and ICU answers for them
+        // with its root rule, which calls every count "other".
+        if (culture.Name.Length == 0 || culture.Name.StartsWith("qps-", StringComparison.OrdinalIgnoreCase) || Load() is not { } icu)
             return english;
 
         var rules = RulesByCulture.GetOrAdd(culture.Name, name => WithCom(icu, () =>
