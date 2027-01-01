@@ -799,7 +799,7 @@ public sealed class ZoomPanImage : ContentControl
         // V140-358: the zoom carries over relative to fit, so a small picture's capped fit opens the
         // next photo at its own fit rather than at a quarter of it.
         _lastFitScale = FitScaleFor(Rotation);
-        _scale.ScaleX = _scale.ScaleY = Math.Clamp(view.Scale * _lastFitScale, 0.1, 20);
+        _scale.ScaleX = _scale.ScaleY = Math.Clamp(view.Scale * _lastFitScale, MinimumScale, 20);
 
         if (!TryGetRenderedPixelSize(out var pixelWidth, out var pixelHeight) ||
             previousPixels != (pixelWidth, pixelHeight))
@@ -867,6 +867,10 @@ public sealed class ZoomPanImage : ContentControl
     // The zoom that fits the picture turned by rotation. Zoom 1 is the fit of the picture as it
     // lies, so it is 1 unless a quarter turn swaps the sides. With DontEnlargeSmallPictures on it
     // never passes 100%, where each of the picture's pixels takes one screen pixel.
+    // V140-358: zooming out stops at a tenth of the window, or at the fit when that's smaller: with
+    // "Don't enlarge small pictures" on, a small photo in a big window fits at less than a tenth.
+    private double MinimumScale => Math.Min(0.1, FitScaleFor(Rotation));
+
     private double FitScaleFor(double rotation)
     {
         if (!TryGetDisplaySize(out var pixelWidth, out var pixelHeight) ||
@@ -997,7 +1001,7 @@ public sealed class ZoomPanImage : ContentControl
         if (includeRotation && double.IsFinite(state.Rotation) && Math.Abs(Rotation - state.Rotation) > 0.0001)
             SetCurrentValue(RotationProperty, state.Rotation);
 
-        var scale = double.IsFinite(state.Scale) ? Math.Clamp(state.Scale, 0.1, 20) : 1;
+        var scale = double.IsFinite(state.Scale) ? Math.Clamp(state.Scale, MinimumScale, 20) : 1;
         var translateX = double.IsFinite(state.TranslateX) ? state.TranslateX : 0;
         var translateY = double.IsFinite(state.TranslateY) ? state.TranslateY : 0;
 
@@ -1153,7 +1157,7 @@ public sealed class ZoomPanImage : ContentControl
         }
 
         var factor = Math.Pow(1.15, notches);
-        var newScale = Math.Clamp(_scale.ScaleX * factor, 0.1, 20);
+        var newScale = Math.Clamp(_scale.ScaleX * factor, MinimumScale, 20);
         ZoomAroundViewportPoint(e.GetPosition(this), newScale);
         QueueTileRefresh();
         RaiseViewChanged();
@@ -1435,7 +1439,7 @@ public sealed class ZoomPanImage : ContentControl
         if (w <= 0 || h <= 0) return;
 
         var factor = Math.Min(w / selection.Width, h / selection.Height);
-        var newScale = Math.Clamp(_scale.ScaleX * factor, 0.1, 20);
+        var newScale = Math.Clamp(_scale.ScaleX * factor, MinimumScale, 20);
         var center = new Point(selection.X + selection.Width / 2, selection.Y + selection.Height / 2);
 
         ZoomAroundViewportPoint(center, newScale);
@@ -1466,7 +1470,7 @@ public sealed class ZoomPanImage : ContentControl
         var pinchScale = Math.Max(e.DeltaManipulation.Scale.X, e.DeltaManipulation.Scale.Y);
         if (Math.Abs(pinchScale - 1.0) > 0.001)
         {
-            var newScale = Math.Clamp(_scale.ScaleX * pinchScale, 0.1, 20);
+            var newScale = Math.Clamp(_scale.ScaleX * pinchScale, MinimumScale, 20);
             ZoomAroundViewportPoint(e.ManipulationOrigin, newScale);
         }
 
@@ -1586,7 +1590,7 @@ public sealed class ZoomPanImage : ContentControl
 
     public void ZoomBy(double factor)
     {
-        var n = Math.Clamp(_scale.ScaleX * factor, 0.1, 20);
+        var n = Math.Clamp(_scale.ScaleX * factor, MinimumScale, 20);
         _scale.ScaleX = _scale.ScaleY = n;
         QueueTileRefresh();
         RaiseViewChanged();
