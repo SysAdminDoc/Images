@@ -1,3 +1,6 @@
+using System.IO;
+using System.Windows.Media.Imaging;
+using ImageMagick;
 using Images.Services;
 
 namespace Images.Tests;
@@ -98,6 +101,38 @@ public sealed class PhotoCullingOverlayServiceTests
             PhotoCullingOverlayService.AnalyzeBgra32(new byte[4], 1, 1, 4, PhotoCullingOverlayMode.None));
         Assert.Throws<ArgumentException>(() =>
             PhotoCullingOverlayService.AnalyzeBgra32(new byte[3], 1, 1, 4, PhotoCullingOverlayMode.FocusPeaking));
+    }
+
+    // V140-370: a faceless photo out of focus is flagged and its sharp original isn't, nor is a
+    // shallow depth of field, a sharp subject in front of a blurred background.
+    [Theory]
+    [InlineData("forest")]
+    [InlineData("bridge")]
+    [InlineData("mountain")]
+    public void IsPossiblyOutOfFocus_FlagsOnlyTheBlurredCopy_NotAShallowDepthOfField(string photo)
+    {
+        using var sharp = new MagickImage(Path.Combine(AppContext.BaseDirectory, "Fixtures", "semantic-labelled", photo + ".jpg"));
+        using var blurred = (MagickImage)sharp.Clone();
+        blurred.GaussianBlur(0, 3);
+        using var portrait = (MagickImage)sharp.Clone();
+        portrait.GaussianBlur(0, 6);
+        using (var subject = (MagickImage)sharp.Clone())
+        {
+            subject.Crop(new MagickGeometry((int)sharp.Width / 4, (int)sharp.Height / 4, sharp.Width / 2, sharp.Height / 2));
+            subject.ResetPage();
+            portrait.Composite(subject, (int)sharp.Width / 4, (int)sharp.Height / 4, CompositeOperator.Over);
+        }
+
+        Assert.False(PhotoCullingOverlayService.IsPossiblyOutOfFocus(Bitmap(sharp)));
+        Assert.True(PhotoCullingOverlayService.IsPossiblyOutOfFocus(Bitmap(blurred)));
+        Assert.False(PhotoCullingOverlayService.IsPossiblyOutOfFocus(Bitmap(portrait)));
+    }
+
+    private static BitmapSource Bitmap(MagickImage image)
+    {
+        var frame = BitmapFrame.Create(new MemoryStream(image.ToByteArray(MagickFormat.Png)), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        frame.Freeze();
+        return frame;
     }
 
     private static byte[] SolidBgra(int width, int height, byte gray)

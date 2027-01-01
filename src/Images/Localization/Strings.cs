@@ -2937,6 +2937,7 @@ public static class Strings
     public static string MainToastExposureClippingOn => Get(nameof(MainToastExposureClippingOn));
     public static string MainToastExposureClippingOff => Get(nameof(MainToastExposureClippingOff));
     public static string MainFocusPeakingStatus => Get(nameof(MainFocusPeakingStatus));
+    public static string MainPossiblyOutOfFocus => Get(nameof(MainPossiblyOutOfFocus));
     public static string MainExposureClippingStatus => Get(nameof(MainExposureClippingStatus));
     public static string MainPhotoCullingBothStatus => Get(nameof(MainPhotoCullingBothStatus));
     public static string MainToastFilmstripShown => Get(nameof(MainToastFilmstripShown));

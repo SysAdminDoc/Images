@@ -3606,13 +3606,30 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         !IsCompareMode && PhotoCullingOverlay is not null &&
         (IsFocusPeakingEnabled || IsExposureClippingEnabled);
 
-    public string PhotoCullingOverlayStatusText => (IsFocusPeakingEnabled, IsExposureClippingEnabled) switch
+    public string PhotoCullingOverlayStatusText
     {
-        (true, true) => Strings.MainPhotoCullingBothStatus,
-        (true, false) => Strings.MainFocusPeakingStatus,
-        (false, true) => Strings.MainExposureClippingStatus,
-        _ => string.Empty,
-    };
+        get
+        {
+            var status = (IsFocusPeakingEnabled, IsExposureClippingEnabled) switch
+            {
+                (true, true) => Strings.MainPhotoCullingBothStatus,
+                (true, false) => Strings.MainFocusPeakingStatus,
+                (false, true) => Strings.MainExposureClippingStatus,
+                _ => string.Empty,
+            };
+            return IsFocusPeakingEnabled && _photoPossiblyOutOfFocus ? $"{status} · {Strings.MainPossiblyOutOfFocus}" : status;
+        }
+    }
+
+    // V140-370: focus peaking also says when even the sharpest part of the photo is soft.
+    private bool _photoPossiblyOutOfFocus;
+
+    private void SetPhotoPossiblyOutOfFocus(bool soft)
+    {
+        if (_photoPossiblyOutOfFocus == soft) return;
+        _photoPossiblyOutOfFocus = soft;
+        Raise(nameof(PhotoCullingOverlayStatusText));
+    }
 
     private void ToggleFocusPeaking()
     {
@@ -3649,6 +3666,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             CurrentImage is not BitmapSource bitmap || IsTilePyramidActive || IsCompareMode || IsAnimated)
         {
             PhotoCullingOverlay = null;
+            SetPhotoPossiblyOutOfFocus(false);
             return;
         }
 
@@ -3663,11 +3681,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _photoCullingOverlayCts = cancellation;
         try
         {
-            var overlay = await Task.Run(
-                () => PhotoCullingOverlayService.CreateOverlay(source, mode, cancellation.Token),
+            var (overlay, soft) = await Task.Run(
+                () => (PhotoCullingOverlayService.CreateOverlay(source, mode, cancellation.Token),
+                    mode.HasFlag(PhotoCullingOverlayMode.FocusPeaking) &&
+                    PhotoCullingOverlayService.IsPossiblyOutOfFocus(source, cancellation.Token)),
                 cancellation.Token);
             if (!_isDisposed && ReferenceEquals(_photoCullingOverlayCts, cancellation) && !cancellation.IsCancellationRequested)
+            {
                 PhotoCullingOverlay = overlay;
+                SetPhotoPossiblyOutOfFocus(soft);
+            }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -3676,7 +3699,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             if (ReferenceEquals(_photoCullingOverlayCts, cancellation))
+            {
                 PhotoCullingOverlay = null;
+                SetPhotoPossiblyOutOfFocus(false);
+            }
             _log.LogWarning(ex, "Photo-culling overlay generation failed");
         }
         finally

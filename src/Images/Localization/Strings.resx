@@ -12186,6 +12186,9 @@ Details written to:
   <data name="MainFocusPeakingStatus" xml:space="preserve">
     <value>Focus peaking (green edges)</value>
   </data>
+  <data name="MainPossiblyOutOfFocus" xml:space="preserve">
+    <value>Possibly out of focus</value>
+  </data>
   <data name="MainExposureClippingStatus" xml:space="preserve">
     <value>Exposure clipping (red highlights, blue shadows)</value>
   </data>
