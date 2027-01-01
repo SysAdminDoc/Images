@@ -98,6 +98,32 @@ public sealed class LocalizationTests
         }
     }
 
+    // A language picked in Settings applies at once, so labels read before the switch mustn't stay in the old one.
+    [Fact]
+    public void PresetAndStoreLabels_FollowALanguagePickedAfterTheyWereFirstRead()
+    {
+        var previousCulture = Strings.Culture;
+        try
+        {
+            Strings.Culture = CultureInfo.GetCultureInfo("en-US");
+            Assert.DoesNotContain("[!", ResizePlanService.Lanczos3Filter.Label, StringComparison.Ordinal);
+            Assert.DoesNotContain("[!", LocalDataStoreRegistry.Definitions[0].DisplayName, StringComparison.Ordinal);
+
+            Strings.Culture = CultureInfo.GetCultureInfo("qps-ploc");
+
+            AssertPseudo(ResizePlanService.Lanczos3Filter.Label);
+            AssertPseudo(ResizePlanService.FilterPresets[1].Description);
+            AssertPseudo(ResizePlanService.ModeOptions[0].Label);
+            AssertPseudo(BatchProcessorPreset.Defaults[0].Name);
+            AssertPseudo(MacroActionPlan.Default.Name);
+            AssertPseudo(LocalDataStoreRegistry.Definitions[0].DisplayName);
+        }
+        finally
+        {
+            Strings.Culture = previousCulture;
+        }
+    }
+
     [Fact]
     public void Services_BuildTheirMessagesFromResources()
     {

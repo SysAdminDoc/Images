@@ -71,19 +71,21 @@ public static class ResizePlanService
 {
     public const int MaxDimension = 30000;
 
-    public static readonly ResizeFilterPreset Lanczos3Filter = new(
+    // These lists are built on each read so their labels follow a language picked in Settings;
+    // the records compare by value, so a dialog's selection still matches.
+    public static ResizeFilterPreset Lanczos3Filter => new(
         "lanczos3",
         Strings.ResizeFilterLanczos3Label,
         Strings.ResizeFilterLanczos3Description);
 
-    public static readonly IReadOnlyList<ResizeFilterPreset> FilterPresets =
+    public static IReadOnlyList<ResizeFilterPreset> FilterPresets =>
     [
         Lanczos3Filter,
         new("mitchell", Strings.ResizeFilterMitchellLabel, Strings.ResizeFilterMitchellDescription),
         new("bicubic", Strings.ResizeFilterBicubicLabel, Strings.ResizeFilterBicubicDescription)
     ];
 
-    public static readonly IReadOnlyList<ResizeDimensionModeOption> ModeOptions =
+    public static IReadOnlyList<ResizeDimensionModeOption> ModeOptions =>
     [
         new(ResizeDimensionMode.Percent, Strings.ResizePercent, Strings.ResizeModePercentDescription),
         new(ResizeDimensionMode.Pixels, Strings.ResizePixelSize, Strings.ResizeModePixelsDescription),

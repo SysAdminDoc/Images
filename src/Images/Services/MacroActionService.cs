@@ -13,7 +13,8 @@ public sealed record MacroActionPlan(
     string Name,
     IReadOnlyList<MacroActionStep> Actions)
 {
-    public static MacroActionPlan Default { get; } = new(
+    // Built on each read so the name follows a language picked in Settings.
+    public static MacroActionPlan Default => new(
         Strings.MacroDefaultName,
         [
             new MacroActionStep(

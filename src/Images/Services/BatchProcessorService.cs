@@ -35,7 +35,8 @@ public sealed record BatchProcessorPreset(
     int MaxHeight,
     IReadOnlyList<BatchOperationStep>? Operations = null)
 {
-    public static IReadOnlyList<BatchProcessorPreset> Defaults { get; } =
+    // Built on each read so the preset names follow a language picked in Settings.
+    public static IReadOnlyList<BatchProcessorPreset> Defaults =>
     [
         new(Strings.BatchPresetJpegWebCopy, ".jpg", 88, 2400, 2400),
         new(Strings.BatchPresetPngArchiveCopy, ".png", 92, 0, 0),
