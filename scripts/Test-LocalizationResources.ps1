@@ -427,6 +427,9 @@ foreach ($csFile in (Get-SourceFiles -Filter '*.cs')) {
 # Messages, labels and exception text in these services come from Strings, so a string literal
 # that reads as English prose is a regression. Logging calls stay English for support and are
 # skipped. The other services still build English text and are not checked yet.
+# CliReport and the *Cli.cs command-line modes stay English on purpose: their output is read by
+# scripts and pasted into bug reports (--system-info also fills About's Copy and the support
+# bundle), the same reason logging stays English.
 $resourceTextServices = @(
     'ArchiveBookService.cs'
     'ArchiveBudgetPolicy.cs'
@@ -435,6 +438,7 @@ $resourceTextServices = @(
     'BatchProcessorService.cs'
     'C2paManifestService.cs'
     'ClipboardImportService.cs'
+    'DecodeHostServer.cs'
     'DirectoryNavigator.cs'
     'DuplicateCleanupService.cs'
     'FaceReviewService.cs'
@@ -486,6 +490,7 @@ $serviceLiteralAllowList = @{
     'SqliteConnectionPolicy.cs|"SELECT sqlite_version();"' = 'SQL'
     'SqliteConnectionPolicy.cs|"PRAGMA trusted_schema;"' = 'SQL'
     'WatchFolderService.cs|"Watch folder owner"' = 'thread name for debuggers'
+    'DecodeHostServer.cs|$"Could not lower the decoder''s integrity level: {error}"' = 'the decoder writes this to its stderr, which only the log reads'
 }
 $serviceTokenPattern = '//[^\r\n]*|/\*[\s\S]*?\*/|(?:\$@|@\$)"(?:[^"]|"")*"|@"(?:[^"]|"")*"|\$?"(?:[^"\\\r\n]|\\.)*"|''(?:[^''\\\r\n]|\\.)+'''
 $serviceProseMatches = New-Object System.Collections.Generic.List[string]

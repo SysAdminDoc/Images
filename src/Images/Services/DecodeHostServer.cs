@@ -99,9 +99,9 @@ public static class DecodeHostServer
                     var (width, height, pixels) = request.Kind switch
                     {
                         DecodeHostRequestKind.SlideRegion => SlideHostReader.ReadRegion(
-                            request.Path, request.Region ?? throw new InvalidDataException("A slide request came without a region."), request.Profile),
+                            request.Path, request.Region ?? throw new InvalidDataException(Strings.DecodeHostSlideRequestCameWithoutRegion), request.Profile),
                         DecodeHostRequestKind.SlideAssociated => SlideHostReader.ReadAssociated(
-                            request.Path, request.Name ?? throw new InvalidDataException("An associated image request came without a name."), request.MaxSize, request.Profile),
+                            request.Path, request.Name ?? throw new InvalidDataException(Strings.DecodeHostAssociatedImageRequestCameWithoutName), request.MaxSize, request.Profile),
                         _ => Decode(request),
                     };
                     DecodeHostProtocol.WritePixels(writer, width, height, pixels);
@@ -137,7 +137,7 @@ public static class DecodeHostServer
     private static bool WriteArchive(BinaryWriter writer, DecodeHostRequest request)
     {
         if (request.FileHandle == 0)
-            throw new InvalidDataException("An archive request needs a file handle.");
+            throw new InvalidDataException(Strings.DecodeHostArchiveRequestNeedsFileHandle);
 
         if (request.Kind == DecodeHostRequestKind.ArchiveNames)
         {
@@ -153,7 +153,7 @@ public static class DecodeHostServer
 
     private static bool WriteView(BinaryWriter writer, DecodeHostRequest request)
     {
-        var result = ViewDecoder.Decode(request.View ?? throw new InvalidDataException("A view request came without its details."));
+        var result = ViewDecoder.Decode(request.View ?? throw new InvalidDataException(Strings.DecodeHostViewRequestCameWithoutItsDetails));
         DecodeHostProtocol.WriteView(writer, result);
         return result.Frames.Sum(frame => (long)frame.Bgra.Length) >= BigPictureBytes;
     }
@@ -207,7 +207,7 @@ public static class DecodeHostServer
 
         using var frames = MagickSafeReader.ReadCollection(request.Path, ThumbnailReadSettings(request.Path, request.Frame, request.MaxSize));
         if (frames.Count == 0)
-            throw new InvalidOperationException("No frame was decoded.");
+            throw new InvalidOperationException(Strings.DecodeHostNoFrameWasDecoded);
 
         var frame = (MagickImage)frames[0];
         ThumbnailCache.ToneMapSceneLinear(frame, request.Path, request.MaxSize, request.ToneMap);
@@ -274,12 +274,12 @@ public static class DecodeHostServer
 
         using var pixels = image.GetPixels();
         var bgra = pixels.ToByteArray(PixelMapping.BGRA)
-            ?? throw new InvalidDataException("The decoded frame has no pixels.");
+            ?? throw new InvalidDataException(Strings.DecodeHostDecodedFrameHasNoPixels);
         return ((int)image.Width, (int)image.Height, bgra);
     }
 
     private static string? LowerIntegrity()
-        => TryLowerIntegrity(out var error) ? null : error ?? "unknown error";
+        => TryLowerIntegrity(out var error) ? null : error ?? Strings.DecodeHostUnknownError;
 
     private static bool TryLowerIntegrity(out string? error)
     {
@@ -563,9 +563,9 @@ internal static class DecodeHostProtocol
     {
         var mark = reader.ReadBytes(HelloMark.Length);
         if (mark.Length < HelloMark.Length)
-            throw new EndOfStreamException("The decoder ended before it said hello.");
+            throw new EndOfStreamException(Strings.DecodeHostDecoderEndedBeforeItSaidHello);
         if (!HelloMark.SequenceEqual(mark))
-            throw new InvalidDataException("The decoder's first bytes aren't its hello.");
+            throw new InvalidDataException(Strings.DecodeHostDecodersFirstBytesArentItsHello);
         return reader.ReadByte();
     }
 
@@ -591,7 +591,7 @@ internal static class DecodeHostProtocol
         if (request.Kind == DecodeHostRequestKind.Headers)
         {
             if (request.Files is not { Length: > 0 and <= MaxBatch } files)
-                throw new InvalidDataException("Invalid header batch size.");
+                throw new InvalidDataException(Strings.DecodeHostInvalidHeaderBatchSize);
             writer.Write(files.Length);
             foreach (var file in files)
             {
@@ -615,7 +615,7 @@ internal static class DecodeHostProtocol
         }
         else if (request.Kind == DecodeHostRequestKind.SlideRegion)
         {
-            var region = request.Region ?? throw new ArgumentException("A slide request needs a region.", nameof(request));
+            var region = request.Region ?? throw new ArgumentException(Strings.DecodeHostSlideRequestNeedsRegion, nameof(request));
             writer.Write(region.X);
             writer.Write(region.Y);
             writer.Write(region.Width);
@@ -626,12 +626,12 @@ internal static class DecodeHostProtocol
         }
         else if (request.Kind == DecodeHostRequestKind.SlideAssociated)
         {
-            writer.Write(request.Name ?? throw new ArgumentException("An associated image request needs a name.", nameof(request)));
+            writer.Write(request.Name ?? throw new ArgumentException(Strings.DecodeHostAssociatedImageRequestNeedsName, nameof(request)));
             WriteProfile(writer, request.Profile);
         }
         else if (request.Kind == DecodeHostRequestKind.View)
         {
-            var view = request.View ?? throw new ArgumentException("A view request needs its details.", nameof(request));
+            var view = request.View ?? throw new ArgumentException(Strings.DecodeHostViewRequestNeedsItsDetails, nameof(request));
             writer.Write((byte)view.Mode);
             writer.Write(view.Extension);
             writer.Write(view.ColorManaged);
@@ -641,7 +641,7 @@ internal static class DecodeHostProtocol
             writer.Write(view.DocumentDpi);
             WriteProfile(writer, view.MonitorProfile);
             if (view.Bytes is { Length: > MaxViewBytes })
-                throw new ArgumentException("The file is too big to send to the decoder.", nameof(request));
+                throw new ArgumentException(Strings.DecodeHostFileIsTooBigToSend, nameof(request));
             writer.Write(view.Bytes?.Length ?? 0);
             if (view.Bytes is not null)
                 WriteLarge(writer, view.Bytes);
@@ -661,7 +661,7 @@ internal static class DecodeHostProtocol
     {
         var length = reader.ReadInt32();
         if (length is < 0 or > MaxProfileBytes)
-            throw new InvalidDataException($"A colour profile of {length} bytes is out of range.");
+            throw new InvalidDataException(Strings.Format(nameof(Strings.DecodeHostColourProfileOfBytesIsOutFormat), length));
         return length == 0 ? null : reader.ReadBytes(length);
     }
 
@@ -700,13 +700,13 @@ internal static class DecodeHostProtocol
         {
             var count = reader.ReadInt32();
             if (count is < 1 or > MaxBatch)
-                throw new InvalidDataException("Invalid header batch size.");
+                throw new InvalidDataException(Strings.DecodeHostInvalidHeaderBatchSize);
             files = new BrowseFile[count];
             for (var i = 0; i < count; i++)
             {
                 var file = new BrowseFile(reader.ReadString(), (BrowseRead)reader.ReadByte(), reader.ReadInt64());
                 if (!Enum.IsDefined(file.Read))
-                    throw new InvalidDataException("Unknown folder read.");
+                    throw new InvalidDataException(Strings.DecodeHostUnknownFolderRead);
                 files[i] = file;
             }
         }
@@ -722,7 +722,7 @@ internal static class DecodeHostProtocol
             {
                 overlap = reader.ReadInt32();
                 if (overlap is < 0 or > 64 || maxSize is < 16 or > DecodeHostPool.MaxEdge)
-                    throw new InvalidDataException($"A pyramid of {maxSize}-pixel tiles overlapping by {overlap} is out of range.");
+                    throw new InvalidDataException(Strings.Format(nameof(Strings.DecodeHostPyramidOfPixelTilesOverlappingByFormat), maxSize, overlap));
             }
         }
         else if (kind == DecodeHostRequestKind.SlideRegion)
@@ -747,14 +747,14 @@ internal static class DecodeHostProtocol
             var label = reader.ReadString();
             var documentDpi = reader.ReadDouble();
             if (!double.IsFinite(documentDpi) || documentDpi is < 1 or > ViewDecoder.MaxDocumentDpi)
-                throw new InvalidDataException($"A page at {documentDpi} DPI is out of range.");
+                throw new InvalidDataException(Strings.Format(nameof(Strings.DecodeHostPageAtDpiIsOutOfFormat), documentDpi));
             var monitorProfile = ReadProfile(reader);
             var length = reader.ReadInt32();
             if (length is < 0 or > MaxViewBytes)
-                throw new InvalidDataException($"A {length}-byte file is out of range.");
+                throw new InvalidDataException(Strings.Format(nameof(Strings.DecodeHostByteFileIsOutOfRangeFormat), length));
             var bytes = length == 0 ? null : ReadLarge(reader, length);
             if (bytes is not null && bytes.Length != length)
-                throw new EndOfStreamException("The viewer stopped while sending the file.");
+                throw new EndOfStreamException(Strings.DecodeHostViewerStoppedWhileSendingFile);
             view = new ViewDecodeRequest(mode, extension)
             {
                 Path = path.Length == 0 ? null : path,
@@ -842,7 +842,7 @@ internal static class DecodeHostProtocol
                 if (layout.Width < 1 || layout.Height < 1 ||
                     layout.Width > MagickSecurityPolicy.DimensionLimitPixels || layout.Height > MagickSecurityPolicy.DimensionLimitPixels ||
                     layout.MaxLevel != TileService.MaxLevelFor(layout.Width, layout.Height))
-                    throw new InvalidDataException($"The decoder sent a {layout.Width} x {layout.Height} pyramid with {layout.MaxLevel} levels.");
+                    throw new InvalidDataException(Strings.Format(nameof(Strings.DecodeHostDecoderSentPyramidWithLevelsFormat), layout.Width, layout.Height, layout.MaxLevel));
                 shape = new TilePyramidInfo("", "", layout.Width, layout.Height, tileSize, overlap, layout.MaxLevel, 0);
                 onLayout(layout);
             }
@@ -857,23 +857,23 @@ internal static class DecodeHostProtocol
                              key.Column >= 0 && key.Column < columns && key.Row >= 0 && key.Row < rows;
                 var bounds = inGrid ? TileService.GetTileBounds(shape, key) : default;
                 if (!inGrid || width != bounds.Width || height != bounds.Height || length != (long)width * height * 4 || !seen.Add(key))
-                    throw new InvalidDataException($"The decoder sent tile {key.Level}/{key.Column}_{key.Row} as {width} x {height} in {length} bytes.");
+                    throw new InvalidDataException(Strings.Format(nameof(Strings.DecodeHostDecoderSentTileAsInBytesFormat), key.Level, key.Column, key.Row, width, height, length));
 
                 var pixels = ReadLarge(reader, length);
                 if (pixels.Length != length)
-                    throw new EndOfStreamException("The decoder stopped while sending a tile.");
+                    throw new EndOfStreamException(Strings.DecodeHostDecoderStoppedWhileSendingTile);
                 onTile(key, new DecodedPixels(width, height, pixels));
             }
             else if (status == PyramidEnd && shape is not null)
             {
                 var tiles = reader.ReadInt32();
                 if (tiles != seen.Count)
-                    throw new InvalidDataException($"The decoder sent {seen.Count} tiles and counted {tiles}.");
+                    throw new InvalidDataException(Strings.Format(nameof(Strings.DecodeHostDecoderSentTilesAndCountedFormat), seen.Count, tiles));
                 return new PyramidReply(tiles);
             }
             else
             {
-                throw new InvalidDataException($"The decoder sent reply {status} in a tile pyramid.");
+                throw new InvalidDataException(Strings.Format(nameof(Strings.DecodeHostDecoderSentReplyInTilePyramidFormat), status));
             }
         }
     }
@@ -946,25 +946,25 @@ internal static class DecodeHostProtocol
     {
         var length = reader.ReadInt32();
         if (length < 1 || length > limit)
-            throw new InvalidDataException("Invalid picture facts length.");
+            throw new InvalidDataException(Strings.DecodeHostInvalidPictureFactsLength);
         var bytes = reader.ReadBytes(length);
         if (bytes.Length != length)
-            throw new EndOfStreamException("The decoder stopped while sending picture facts.");
+            throw new EndOfStreamException(Strings.DecodeHostDecoderStoppedWhileSendingPictureFacts);
         try
         {
             return JsonSerializer.Deserialize<T>(bytes, FactOptions)
-                ?? throw new InvalidDataException("Missing picture facts.");
+                ?? throw new InvalidDataException(Strings.DecodeHostMissingPictureFacts);
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException or ArgumentException)
         {
-            throw new InvalidDataException("Invalid picture facts.", ex);
+            throw new InvalidDataException(Strings.DecodeHostInvalidPictureFacts, ex);
         }
     }
 
     private static void CheckHeader(PictureHeader header)
     {
         if (header.Width < 0 || header.Height < 0 || !Enum.IsDefined(header.Orientation) || !Enum.IsDefined(header.Format))
-            throw new InvalidDataException("The decoder sent an invalid picture header.");
+            throw new InvalidDataException(Strings.DecodeHostDecoderSentInvalidPictureHeader);
     }
 
     public static void WriteView(BinaryWriter writer, ViewDecodeResult result)
@@ -1001,7 +1001,7 @@ internal static class DecodeHostProtocol
     public static void WriteSource(BinaryWriter writer, MagickFormat format, byte[] miff)
     {
         if (miff.Length > MaxViewBytes)
-            throw new InvalidOperationException("The picture is too big to send to the viewer.");
+            throw new InvalidOperationException(Strings.DecodeHostPictureIsTooBigToSend);
         writer.Write(Source);
         writer.Write((int)format);
         writer.Write(miff.Length);
@@ -1062,7 +1062,7 @@ internal static class DecodeHostProtocol
         if (files is not null)
         {
             if (status != Headers || files.Length is < 1 or > MaxBatch || reader.ReadInt32() != files.Length || onHeader is null)
-                throw new InvalidDataException("The decoder sent the wrong header batch.");
+                throw new InvalidDataException(Strings.DecodeHostDecoderSentWrongHeaderBatch);
             foreach (var file in files)
             {
                 var facts = ReadFacts<BrowseFacts>(reader, FactLimit(file.Read));
@@ -1075,7 +1075,7 @@ internal static class DecodeHostProtocol
                     facts.Details?.Rows.Any(row => row is null) == true ||
                     facts.Details?.GenerationRows.Any(row => row is null) == true ||
                     facts.Embedded?.Any(pair => !Enum.IsDefined(pair.Key) || pair.Value is null) == true)
-                    throw new InvalidDataException("The decoder sent invalid folder facts.");
+                    throw new InvalidDataException(Strings.DecodeHostDecoderSentInvalidFolderFacts);
                 onHeader(facts);
             }
             return new DecodeHostReply(null, null, null);
@@ -1091,17 +1091,17 @@ internal static class DecodeHostProtocol
         if (status == Source)
             return new DecodeHostReply(null, null, null) { Source = ReadSource(reader) };
         if (status != Pixels)
-            throw new InvalidDataException($"The decoder sent an unknown reply ({status}).");
+            throw new InvalidDataException(Strings.Format(nameof(Strings.DecodeHostDecoderSentUnknownReplyFormat), status));
 
         var width = reader.ReadInt32();
         var height = reader.ReadInt32();
         var length = reader.ReadInt32();
         if (width < 1 || height < 1 || width > maxSize || height > maxSize || length != width * height * 4)
-            throw new InvalidDataException($"The decoder sent {width} x {height} pixels in {length} bytes.");
+            throw new InvalidDataException(Strings.Format(nameof(Strings.DecodeHostDecoderSentPixelsInBytesFormat), width, height, length));
 
         var pixels = ReadLarge(reader, length);
         if (pixels.Length != length)
-            throw new EndOfStreamException("The decoder stopped while sending pixels.");
+            throw new EndOfStreamException(Strings.DecodeHostDecoderStoppedWhileSendingPixels);
 
         return new DecodeHostReply(new DecodedPixels(width, height, pixels), null, null);
     }
@@ -1112,7 +1112,7 @@ internal static class DecodeHostProtocol
         {
             var budget = (ArchiveBudgetKind)reader.ReadInt32();
             if (!Enum.IsDefined(budget))
-                throw new InvalidDataException("Unknown archive budget.");
+                throw new InvalidDataException(Strings.DecodeHostUnknownArchiveBudget);
             return new DecodeHostReply(null, nameof(ArchiveBudgetExceededException), ReadShortString(reader)) { ArchiveBudget = budget };
         }
 
@@ -1120,10 +1120,10 @@ internal static class DecodeHostProtocol
         if (kind == DecodeHostRequestKind.ArchiveNames)
         {
             if (status != ArchiveNames)
-                throw new InvalidDataException("Expected an archive listing.");
+                throw new InvalidDataException(Strings.DecodeHostExpectedArchiveListing);
             var count = reader.ReadInt32();
             if (count is < 0 or > ArchiveBudgetPolicy.MaxEntryCount)
-                throw new InvalidDataException("Invalid archive name count.");
+                throw new InvalidDataException(Strings.DecodeHostInvalidArchiveNameCount);
             var names = new string[count];
             for (var i = 0; i < count; i++)
                 names[i] = ReadBoundedString(reader, ref remaining);
@@ -1131,13 +1131,13 @@ internal static class DecodeHostProtocol
         }
 
         if (status != ArchivePages)
-            throw new InvalidDataException("Expected archive pages.");
+            throw new InvalidDataException(Strings.DecodeHostExpectedArchivePages);
         var total = reader.ReadInt32();
         var start = reader.ReadInt32();
         var span = reader.ReadInt32();
         if (total is < 1 or > ArchiveBudgetPolicy.MaxEntryCount || span is < 1 or > 2 ||
             start < 0 || start > total - span || (kind == DecodeHostRequestKind.ArchivePage && span != 1))
-            throw new InvalidDataException("Invalid archive page range.");
+            throw new InvalidDataException(Strings.DecodeHostInvalidArchivePageRange);
 
         var pages = new ArchiveBookService.ArchivePage[span];
         for (var i = 0; i < span; i++)
@@ -1146,10 +1146,10 @@ internal static class DecodeHostProtocol
             var cover = reader.ReadBoolean();
             var length = reader.ReadInt32();
             if (length is < 1 or > ArchiveBookService.MaxArchivePageBytes)
-                throw new InvalidDataException("Invalid archive page size.");
+                throw new InvalidDataException(Strings.DecodeHostInvalidArchivePageSize);
             var bytes = ReadLarge(reader, length);
             if (bytes.Length != length)
-                throw new EndOfStreamException("The decoder stopped while sending an archive page.");
+                throw new EndOfStreamException(Strings.DecodeHostDecoderStoppedWhileSendingArchivePage);
             pages[i] = new ArchiveBookService.ArchivePage(name, bytes, start + i, total, cover);
         }
         return new DecodeHostReply(null, null, null) { ArchivePages = new ArchiveBookService.ArchiveSpread(pages, start, total) };
@@ -1175,9 +1175,9 @@ internal static class DecodeHostProtocol
         }
         var count = reader.ReadInt32();
         if (count < 0 || count > MagickSecurityPolicy.ListLengthLimit || pageCount < 1 || pageIndex < 0 || pageIndex >= pageCount)
-            throw new InvalidDataException($"The decoder sent {count} frames for page {pageIndex} of {pageCount}.");
+            throw new InvalidDataException(Strings.Format(nameof(Strings.DecodeHostDecoderSentFramesForPageOfFormat), count, pageIndex, pageCount));
         if (!(dpiX is >= 0 and <= 100_000) || !(dpiY is >= 0 and <= 100_000))
-            throw new InvalidDataException($"The decoder sent a resolution of {dpiX} x {dpiY}.");
+            throw new InvalidDataException(Strings.Format(nameof(Strings.DecodeHostDecoderSentResolutionOfFormat), dpiX, dpiY));
 
         var frames = new List<ViewFrame>(count);
         var total = 0L;
@@ -1191,11 +1191,11 @@ internal static class DecodeHostProtocol
             if (width < 1 || height < 1 || width > MagickSecurityPolicy.RenderDimensionLimitPixels ||
                 height > MagickSecurityPolicy.RenderDimensionLimitPixels || length != (long)width * height * 4 ||
                 delay < 0 || total > (long)MagickSecurityPolicy.MemoryLimitBytes)
-                throw new InvalidDataException($"The decoder sent a {width} x {height} frame in {length} bytes.");
+                throw new InvalidDataException(Strings.Format(nameof(Strings.DecodeHostDecoderSentFrameInBytesFormat), width, height, length));
 
             var pixels = ReadLarge(reader, length);
             if (pixels.Length != length)
-                throw new EndOfStreamException("The decoder stopped while sending pixels.");
+                throw new EndOfStreamException(Strings.DecodeHostDecoderStoppedWhileSendingPixels);
             frames.Add(new ViewFrame(width, height, pixels, delay));
         }
 
@@ -1218,11 +1218,11 @@ internal static class DecodeHostProtocol
         var format = (MagickFormat)reader.ReadInt32();
         var length = reader.ReadInt32();
         if (!Enum.IsDefined(format) || length is < 1 or > MaxViewBytes)
-            throw new InvalidDataException($"The decoder sent a {length}-byte picture in format {(int)format}.");
+            throw new InvalidDataException(Strings.Format(nameof(Strings.DecodeHostDecoderSentBytePictureInFormatFormat), length, (int)format));
 
         var miff = ReadLarge(reader, length);
         if (miff.Length != length)
-            throw new EndOfStreamException("The decoder stopped while sending the picture.");
+            throw new EndOfStreamException(Strings.DecodeHostDecoderStoppedWhileSendingPicture);
         return new SourceReply(format, miff);
     }
 
@@ -1236,12 +1236,12 @@ internal static class DecodeHostProtocol
     {
         var length = reader.Read7BitEncodedInt();
         if (length < 0 || length > remaining)
-            throw new InvalidDataException($"The decoder sent a {length}-byte message.");
+            throw new InvalidDataException(Strings.Format(nameof(Strings.DecodeHostDecoderSentByteMessageFormat), length));
 
         remaining -= length;
         var bytes = reader.ReadBytes(length);
         if (bytes.Length != length)
-            throw new EndOfStreamException("The decoder stopped while sending text.");
+            throw new EndOfStreamException(Strings.DecodeHostDecoderStoppedWhileSendingText);
         return Encoding.UTF8.GetString(bytes);
     }
 }

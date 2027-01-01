@@ -13549,4 +13549,154 @@ Details written to:
   <data name="ImageLoaderGhostscriptRequiredFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!! {0} preview requires Ghostscript. This build can use a bundled copy in the app's Codecs\Ghostscript folder, IMAGES_GHOSTSCRIPT_DIR, or an installed Ghostscript runtime. !!!!!!!!!!!!]</value>
   </data>
+  <data name="DecodeHostSlideRequestCameWithoutRegion" xml:space="preserve">
+    <value>[!!!!!!!!!! A slide request came without a region. !!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostAssociatedImageRequestCameWithoutName" xml:space="preserve">
+    <value>[!!!!!!!!!!!! An associated image request came without a name. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostArchiveRequestNeedsFileHandle" xml:space="preserve">
+    <value>[!!!!!!!!!! An archive request needs a file handle. !!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostViewRequestCameWithoutItsDetails" xml:space="preserve">
+    <value>[!!!!!!!!!! A view request came without its details. !!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostNoFrameWasDecoded" xml:space="preserve">
+    <value>[!!!!!! No frame was decoded. !!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecodedFrameHasNoPixels" xml:space="preserve">
+    <value>[!!!!!!!! The decoded frame has no pixels. !!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostUnknownError" xml:space="preserve">
+    <value>[!!!! unknown error !!!!]</value>
+  </data>
+  <data name="DecodeHostDecoderEndedBeforeItSaidHello" xml:space="preserve">
+    <value>[!!!!!!!!!! The decoder ended before it said hello. !!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecodersFirstBytesArentItsHello" xml:space="preserve">
+    <value>[!!!!!!!!!!! The decoder's first bytes aren't its hello. !!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostInvalidHeaderBatchSize" xml:space="preserve">
+    <value>[!!!!!!! Invalid header batch size. !!!!!!!]</value>
+  </data>
+  <data name="DecodeHostSlideRequestNeedsRegion" xml:space="preserve">
+    <value>[!!!!!!!! A slide request needs a region. !!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostAssociatedImageRequestNeedsName" xml:space="preserve">
+    <value>[!!!!!!!!!!! An associated image request needs a name. !!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostViewRequestNeedsItsDetails" xml:space="preserve">
+    <value>[!!!!!!!!! A view request needs its details. !!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostFileIsTooBigToSend" xml:space="preserve">
+    <value>[!!!!!!!!!!! The file is too big to send to the decoder. !!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostColourProfileOfBytesIsOutFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! A colour profile of {0} bytes is out of range. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostUnknownFolderRead" xml:space="preserve">
+    <value>[!!!!! Unknown folder read. !!!!!]</value>
+  </data>
+  <data name="DecodeHostPyramidOfPixelTilesOverlappingByFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! A pyramid of {0}-pixel tiles overlapping by {1} is out of range. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostPageAtDpiIsOutOfFormat" xml:space="preserve">
+    <value>[!!!!!!!!! A page at {0} DPI is out of range. !!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostByteFileIsOutOfRangeFormat" xml:space="preserve">
+    <value>[!!!!!!!! A {0}-byte file is out of range. !!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostViewerStoppedWhileSendingFile" xml:space="preserve">
+    <value>[!!!!!!!!!!! The viewer stopped while sending the file. !!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecoderSentPyramidWithLevelsFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The decoder sent a {0} x {1} pyramid with {2} levels. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecoderSentTileAsInBytesFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The decoder sent tile {0}/{1}_{2} as {3} x {4} in {5} bytes. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecoderStoppedWhileSendingTile" xml:space="preserve">
+    <value>[!!!!!!!!!!! The decoder stopped while sending a tile. !!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecoderSentTilesAndCountedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!! The decoder sent {0} tiles and counted {1}. !!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecoderSentReplyInTilePyramidFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The decoder sent reply {0} in a tile pyramid. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostInvalidPictureFactsLength" xml:space="preserve">
+    <value>[!!!!!!!! Invalid picture facts length. !!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecoderStoppedWhileSendingPictureFacts" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The decoder stopped while sending picture facts. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostMissingPictureFacts" xml:space="preserve">
+    <value>[!!!!!! Missing picture facts. !!!!!!]</value>
+  </data>
+  <data name="DecodeHostInvalidPictureFacts" xml:space="preserve">
+    <value>[!!!!!! Invalid picture facts. !!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecoderSentInvalidPictureHeader" xml:space="preserve">
+    <value>[!!!!!!!!!!! The decoder sent an invalid picture header. !!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostPictureIsTooBigToSend" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The picture is too big to send to the viewer. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecoderSentWrongHeaderBatch" xml:space="preserve">
+    <value>[!!!!!!!!!! The decoder sent the wrong header batch. !!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecoderSentInvalidFolderFacts" xml:space="preserve">
+    <value>[!!!!!!!!!! The decoder sent invalid folder facts. !!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecoderSentUnknownReplyFormat" xml:space="preserve">
+    <value>[!!!!!!!!!! The decoder sent an unknown reply ({0}). !!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecoderSentPixelsInBytesFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The decoder sent {0} x {1} pixels in {2} bytes. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecoderStoppedWhileSendingPixels" xml:space="preserve">
+    <value>[!!!!!!!!!!! The decoder stopped while sending pixels. !!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostUnknownArchiveBudget" xml:space="preserve">
+    <value>[!!!!!! Unknown archive budget. !!!!!!]</value>
+  </data>
+  <data name="DecodeHostExpectedArchiveListing" xml:space="preserve">
+    <value>[!!!!!!! Expected an archive listing. !!!!!!!]</value>
+  </data>
+  <data name="DecodeHostInvalidArchiveNameCount" xml:space="preserve">
+    <value>[!!!!!!! Invalid archive name count. !!!!!!!]</value>
+  </data>
+  <data name="DecodeHostExpectedArchivePages" xml:space="preserve">
+    <value>[!!!!!! Expected archive pages. !!!!!!]</value>
+  </data>
+  <data name="DecodeHostInvalidArchivePageRange" xml:space="preserve">
+    <value>[!!!!!!! Invalid archive page range. !!!!!!!]</value>
+  </data>
+  <data name="DecodeHostInvalidArchivePageSize" xml:space="preserve">
+    <value>[!!!!!!! Invalid archive page size. !!!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecoderStoppedWhileSendingArchivePage" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The decoder stopped while sending an archive page. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecoderSentFramesForPageOfFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The decoder sent {0} frames for page {1} of {2}. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecoderSentResolutionOfFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!! The decoder sent a resolution of {0} x {1}. !!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecoderSentFrameInBytesFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The decoder sent a {0} x {1} frame in {2} bytes. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecoderSentBytePictureInFormatFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The decoder sent a {0}-byte picture in format {1}. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecoderStoppedWhileSendingPicture" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The decoder stopped while sending the picture. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecoderSentByteMessageFormat" xml:space="preserve">
+    <value>[!!!!!!!!! The decoder sent a {0}-byte message. !!!!!!!!!]</value>
+  </data>
+  <data name="DecodeHostDecoderStoppedWhileSendingText" xml:space="preserve">
+    <value>[!!!!!!!!!! The decoder stopped while sending text. !!!!!!!!!!]</value>
+  </data>
 </root>
