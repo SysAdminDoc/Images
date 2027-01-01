@@ -5,8 +5,6 @@ using System.IO;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Text.Json;
-using System.Text.Json.Serialization.Metadata;
 using ImageMagick;
 using Images.Services;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -197,27 +195,26 @@ public sealed class DecodeHostTests
     }
 
     [Fact]
-    public void PictureHeaders_CrossThePipeAsTheyDidBeforeTheirSerializerWasGenerated()
+    public void AViewHeader_KeepsEveryExifFactAcrossThePipe()
     {
-        // The options a header crossed the pipe with before V140-244, with metadata built by reflection.
-        var reflected = new JsonSerializerOptions
-        {
-            IgnoreReadOnlyProperties = true,
-            RespectRequiredConstructorParameters = true,
-            RespectNullableAnnotations = true,
-            TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
-        };
         var full = new PictureHeader(6000, 4000, Orientation.RightTop, MagickFormat.Jpeg)
         {
-            Exif = new CatalogExifFacts(27.0998, -82.4543, new DateTimeOffset(2024, 3, 4, 17, 30, 0, TimeSpan.Zero),
-                "Canon", "EOS R6", "RF 24-105mm", 400, 50, 2.8, 1 / 125d),
+            Exif = new CatalogExifFacts(27.0998, -82.4543, new DateTimeOffset(2024, 3, 4, 12, 30, 0, TimeSpan.FromHours(-5)),
+                "Canon", "EOS R6 Mark II", "RF 24-105mm F4 L", 400, 50, 2.8, 1 / 125d),
         };
         PictureHeader[] headers = [full, new(16, 12, Orientation.Undefined, MagickFormat.Png)];
         foreach (var header in headers)
         {
-            var json = JsonSerializer.Serialize(header, DecodeHostProtocol.HeaderOptions);
-            Assert.Equal(JsonSerializer.Serialize(header, reflected), json);
-            Assert.Equal(header, JsonSerializer.Deserialize<PictureHeader>(json, DecodeHostProtocol.HeaderOptions));
+            using var stream = new MemoryStream();
+            using (var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true))
+                DecodeHostProtocol.WriteView(writer, ViewDecodeResult.None with { Header = header });
+            stream.Position = 0;
+            using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
+            var sent = DecodeHostProtocol.ReadReply(reader, 0).View?.Header;
+            Assert.Equal(header, sent);
+            // DateTimeOffset equality ignores the offset the camera wrote.
+            Assert.Equal(header.Exif.CapturedUtc?.Offset, sent?.Exif.CapturedUtc?.Offset);
+            Assert.Equal(stream.Length, stream.Position);
         }
     }
 

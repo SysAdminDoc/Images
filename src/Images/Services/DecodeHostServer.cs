@@ -4,7 +4,6 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using ImageMagick;
 using Images.Localization;
 using Microsoft.Win32.SafeHandles;
@@ -918,7 +917,6 @@ internal static class DecodeHostProtocol
     // descriptions and several text fields of up to 256 KB each.
     private const int MaxFactBytes = 256 * 1024;
     private static int FactLimit(BrowseRead read) => read == BrowseRead.Details ? 4 * 1024 * 1024 : MaxFactBytes;
-
     private static readonly JsonSerializerOptions FactOptions = new()
     {
         IgnoreReadOnlyProperties = true,
@@ -926,10 +924,88 @@ internal static class DecodeHostProtocol
         RespectNullableAnnotations = true,
     };
 
-    // V140-244: the first picture's header crosses with generated metadata. Built by reflection,
-    // it cost about 90 ms before the first picture of every launch, once in the decoder and once
-    // here. Folder facts stay on FactOptions: generated, a null byte[] among them was sent as "".
-    internal static JsonSerializerOptions HeaderOptions => PictureHeaderJsonContext.Default.Options;
+    // V140-244: a view read's header and its EXIF cross in binary. Any JSON there runs cold in a
+    // fresh child on every launch: about 30 ms in the decoder and as much here, even generated,
+    // all before the first picture shows.
+    private static void WriteHeader(BinaryWriter writer, PictureHeader header)
+    {
+        writer.Write(header.Width);
+        writer.Write(header.Height);
+        writer.Write((int)header.Orientation);
+        writer.Write((int)header.Format);
+
+        var exif = header.Exif;
+        var text = Encoding.UTF8.GetByteCount(exif.CameraMake ?? "") + Encoding.UTF8.GetByteCount(exif.CameraModel ?? "") +
+            Encoding.UTF8.GetByteCount(exif.LensModel ?? "");
+        if (text > MaxFactBytes)
+            exif = CatalogExifFacts.Empty;
+        WriteOptional(writer, exif.Latitude);
+        WriteOptional(writer, exif.Longitude);
+        writer.Write(exif.CapturedUtc.HasValue);
+        if (exif.CapturedUtc is { } captured)
+        {
+            writer.Write(captured.Ticks);
+            writer.Write((short)captured.Offset.TotalMinutes);
+        }
+        WriteOptional(writer, exif.CameraMake);
+        WriteOptional(writer, exif.CameraModel);
+        WriteOptional(writer, exif.LensModel);
+        writer.Write(exif.Iso.HasValue);
+        if (exif.Iso is { } iso)
+            writer.Write(iso);
+        WriteOptional(writer, exif.FocalLengthMm);
+        WriteOptional(writer, exif.FNumber);
+        WriteOptional(writer, exif.ExposureSeconds);
+    }
+
+    private static void WriteOptional(BinaryWriter writer, double? value)
+    {
+        writer.Write(value.HasValue);
+        if (value is { } number)
+            writer.Write(number);
+    }
+
+    private static void WriteOptional(BinaryWriter writer, string? value)
+    {
+        writer.Write(value is not null);
+        if (value is not null)
+            writer.Write(value);
+    }
+
+    private static PictureHeader ReadHeader(BinaryReader reader)
+    {
+        var header = new PictureHeader(reader.ReadInt32(), reader.ReadInt32(), (Orientation)reader.ReadInt32(), (MagickFormat)reader.ReadInt32());
+        CheckHeader(header);
+
+        var remaining = MaxFactBytes;
+        var latitude = ReadOptionalDouble(reader);
+        var longitude = ReadOptionalDouble(reader);
+        DateTimeOffset? captured = null;
+        if (reader.ReadBoolean())
+        {
+            var ticks = reader.ReadInt64();
+            var offset = TimeSpan.FromMinutes(reader.ReadInt16());
+            try
+            {
+                captured = new DateTimeOffset(ticks, offset);
+            }
+            catch (ArgumentException ex)
+            {
+                throw new InvalidDataException(Strings.DecodeHostDecoderSentInvalidPictureHeader, ex);
+            }
+        }
+        var make = reader.ReadBoolean() ? ReadBoundedString(reader, ref remaining) : null;
+        var model = reader.ReadBoolean() ? ReadBoundedString(reader, ref remaining) : null;
+        var lens = reader.ReadBoolean() ? ReadBoundedString(reader, ref remaining) : null;
+        int? iso = reader.ReadBoolean() ? reader.ReadInt32() : null;
+        return header with
+        {
+            Exif = new CatalogExifFacts(latitude, longitude, captured, make, model, lens, iso,
+                ReadOptionalDouble(reader), ReadOptionalDouble(reader), ReadOptionalDouble(reader)),
+        };
+    }
+
+    private static double? ReadOptionalDouble(BinaryReader reader) => reader.ReadBoolean() ? reader.ReadDouble() : null;
 
     public static void WriteHeaders(BinaryWriter writer, BrowseFile[] files)
     {
@@ -949,7 +1025,7 @@ internal static class DecodeHostProtocol
         }
     }
 
-    private static T ReadFacts<T>(BinaryReader reader, JsonSerializerOptions options, int limit = MaxFactBytes) where T : class
+    private static T ReadFacts<T>(BinaryReader reader, int limit = MaxFactBytes) where T : class
     {
         var length = reader.ReadInt32();
         if (length < 1 || length > limit)
@@ -959,7 +1035,7 @@ internal static class DecodeHostProtocol
             throw new EndOfStreamException(Strings.DecodeHostDecoderStoppedWhileSendingPictureFacts);
         try
         {
-            return JsonSerializer.Deserialize<T>(bytes, options)
+            return JsonSerializer.Deserialize<T>(bytes, FactOptions)
                 ?? throw new InvalidDataException(Strings.DecodeHostMissingPictureFacts);
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException or ArgumentException)
@@ -987,13 +1063,7 @@ internal static class DecodeHostProtocol
         writer.Write(result.DpiY);
         writer.Write(result.Header is not null);
         if (result.Header is { } header)
-        {
-            var packet = JsonSerializer.SerializeToUtf8Bytes(header, HeaderOptions);
-            if (packet.Length > MaxFactBytes)
-                packet = JsonSerializer.SerializeToUtf8Bytes(header with { Exif = CatalogExifFacts.Empty }, HeaderOptions);
-            writer.Write(packet.Length);
-            writer.Write(packet);
-        }
+            WriteHeader(writer, header);
         writer.Write(result.Frames.Count);
         foreach (var frame in result.Frames)
         {
@@ -1072,7 +1142,7 @@ internal static class DecodeHostProtocol
                 throw new InvalidDataException(Strings.DecodeHostDecoderSentWrongHeaderBatch);
             foreach (var file in files)
             {
-                var facts = ReadFacts<BrowseFacts>(reader, FactOptions, FactLimit(file.Read));
+                var facts = ReadFacts<BrowseFacts>(reader, FactLimit(file.Read));
                 if (facts.Header is { } header)
                     CheckHeader(header);
                 if (facts.Grid is { Length: not SketchSearchService.GridBytes } ||
@@ -1174,12 +1244,7 @@ internal static class DecodeHostProtocol
         var unplayed = reader.ReadInt32();
         var dpiX = reader.ReadDouble();
         var dpiY = reader.ReadDouble();
-        PictureHeader? header = null;
-        if (reader.ReadBoolean())
-        {
-            header = ReadFacts<PictureHeader>(reader, HeaderOptions);
-            CheckHeader(header);
-        }
+        var header = reader.ReadBoolean() ? ReadHeader(reader) : null;
         var count = reader.ReadInt32();
         if (count < 0 || count > MagickSecurityPolicy.ListLengthLimit || pageCount < 1 || pageIndex < 0 || pageIndex >= pageCount)
             throw new InvalidDataException(Strings.Format(nameof(Strings.DecodeHostDecoderSentFramesForPageOfFormat), count, pageIndex, pageCount));
@@ -1270,11 +1335,3 @@ internal sealed record DecodeHostReply(DecodedPixels? Pixels, string? ErrorKind,
 
 /// <summary>Straight (not premultiplied) 8-bit BGRA, top row first.</summary>
 public sealed record DecodedPixels(int Width, int Height, byte[] Bgra);
-
-/// <summary>A view read's picture header as the decode host sends it, with the options it always had.</summary>
-[JsonSourceGenerationOptions(
-    IgnoreReadOnlyProperties = true,
-    RespectRequiredConstructorParameters = true,
-    RespectNullableAnnotations = true)]
-[JsonSerializable(typeof(PictureHeader))]
-internal partial class PictureHeaderJsonContext : JsonSerializerContext;
