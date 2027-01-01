@@ -540,6 +540,32 @@ public sealed class RecoveryCenterServiceTests
         Assert.Contains("photo.jpg.xmp", result.Message, StringComparison.Ordinal);
     }
 
+    // A record that doesn't know the sidecar as the edit left it (v0.2.33 kept only "photo.jpg.xmp")
+    // never writes over a stem sidecar that may hold ratings added since.
+    [Fact]
+    public void Restore_OfAWritebackWithoutTheSidecarsIdentity_KeepsAStemSidecar()
+    {
+        using var temp = TestDirectory.Create();
+        var photo = Path.Combine(temp.Path, "photo.jpg");
+        var stem = Path.Combine(temp.Path, "photo.xmp");
+        File.WriteAllBytes(photo, [1, 2, 3]);
+        File.WriteAllText(photo + ".xmp", "<x:xmpmeta>before</x:xmpmeta>");
+        var backup = WritebackGuardService.CreateBackup(photo, WritebackBackupMode.SameFolder)!;
+        File.WriteAllBytes(photo, [4, 5, 6, 7]);
+        File.Delete(photo + ".xmp");
+        var service = new RecoveryCenterService(() => Path.Combine(temp.Path, "app"));
+        var record = service.RecordWriteback(photo, "Rotate", "Turned it", backup);
+        Assert.Null(record.SidecarFile);
+        File.WriteAllText(stem, "<x:xmpmeta>rated 4 stars since</x:xmpmeta>");
+
+        var result = service.Restore(record.Id);
+
+        Assert.Equal(RecoveryRestoreStatus.Restored, result.Status);
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(photo));
+        Assert.Equal("<x:xmpmeta>rated 4 stars since</x:xmpmeta>", File.ReadAllText(stem));
+        Assert.Contains("photo.xmp", result.Message, StringComparison.Ordinal);
+    }
+
     private static RecoveryCenterService CreateCountingService(string root, Action onRead)
         => new(
             () => root,

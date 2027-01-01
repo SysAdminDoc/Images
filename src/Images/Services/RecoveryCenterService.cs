@@ -804,6 +804,10 @@ public sealed class RecoveryCenterService
                 var ownSidecar = SidecarCompanionFiles.SidecarPathFor(targetPath);
                 if (record.SidecarFile is { } written && RecoveryFileIdentity.TryRead(ownSidecar) is { } now && !written.Matches(now))
                     sidecarKept = Strings.Format(nameof(Strings.RecoverySidecarChangedSinceFormat), Path.GetFileName(ownSidecar));
+                // A record without the sidecar's identity (v0.2.33's) kept "photo.jpg.xmp", so a stem
+                // sidecar found in its place can't be told from one changed since, and stays.
+                else if (record.SidecarFile is null && !ownSidecar.Equals(targetPath + ".xmp", StringComparison.OrdinalIgnoreCase))
+                    sidecarKept = Strings.Format(nameof(Strings.RecoverySidecarNotCheckedFormat), Path.GetFileName(ownSidecar));
                 else
                     File.Copy(record.CurrentPath + ".xmp", ownSidecar, overwrite: true);
             }

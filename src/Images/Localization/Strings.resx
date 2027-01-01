@@ -4851,6 +4851,9 @@ Details written to:
   <data name="RecoverySidecarChangedSinceFormat" xml:space="preserve">
     <value>{0} changed after the edit, so it was left as it is.</value>
   </data>
+  <data name="RecoverySidecarNotCheckedFormat" xml:space="preserve">
+    <value>{0} may have changed after the edit, so it was left as it is.</value>
+  </data>
   <data name="RecoveryPutBackTheCopyOfFormat2" xml:space="preserve">
     <value>Put back the copy of {0} kept before the change.</value>
   </data>

@@ -1560,6 +1560,7 @@ public static class Strings
     public static string RecoveryPutBackTheCopyOfFormat => Get(nameof(RecoveryPutBackTheCopyOfFormat));
     public static string RecoveryPutBackTheCopyOfFormat2 => Get(nameof(RecoveryPutBackTheCopyOfFormat2));
     public static string RecoverySidecarChangedSinceFormat => Get(nameof(RecoverySidecarChangedSinceFormat));
+    public static string RecoverySidecarNotCheckedFormat => Get(nameof(RecoverySidecarNotCheckedFormat));
     public static string ImportInboxLocationRemovedFormat => Get(nameof(ImportInboxLocationRemovedFormat));
     public static string AdjustmentsToneCurve => Get(nameof(AdjustmentsToneCurve));
     public static string AdjustmentsCurveDarks => Get(nameof(AdjustmentsCurveDarks));
