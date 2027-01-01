@@ -185,25 +185,37 @@ public static class ImageAnnotationService
     }
 
     /// <summary>
-    /// V140-319: annotations are placed on the unedited picture (the Annotations window shows the file
-    /// as it is), so the edits before them in the stack (crop, turn, flip, resize) move them onto the
-    /// edited picture. Points follow the map, a box becomes the box around its moved corners, and
-    /// stroke widths and type sizes grow or shrink with the picture. Text and numbers stay level.
+    /// V140-319: annotations are stored on the unedited picture, so the edits before them in the stack
+    /// (crop, turn, flip, resize, straighten, perspective) move them onto the edited picture. Points
+    /// follow the map, a box becomes the box around its moved corners, and stroke widths and type sizes
+    /// grow or shrink with the picture. Text and numbers stay level.
     /// </summary>
     internal static ImageAnnotationPlan MapToEdited(ImageAnnotationPlan plan, RegionMap map)
     {
         var scale = map.Scale;
-        return plan with { Items = plan.Items.Select(item => MapToEdited(item, map, scale)).ToList() };
+        return plan with { Items = plan.Items.Select(item => Move(item, map.ToEdited, scale)).ToList() };
     }
 
-    private static ImageAnnotationItem MapToEdited(ImageAnnotationItem item, RegionMap map, double scale)
+    /// <summary>
+    /// V140-376: the way back. The Annotations window draws on the edited picture, and the items it
+    /// keeps go on the unedited one, so <see cref="MapToEdited"/> puts them where they were drawn. A box
+    /// through a crop, turn or flip comes back the same size; through a straighten or a perspective fix
+    /// it can only grow, which still covers what a Redact box was drawn over.
+    /// </summary>
+    internal static IReadOnlyList<ImageAnnotationItem> MapToSource(IEnumerable<ImageAnnotationItem> items, RegionMap map)
+    {
+        var scale = map.Scale is > 0 and var s ? 1 / s : 1;
+        return items.Select(item => Move(item, map.ToSource, scale)).ToList();
+    }
+
+    private static ImageAnnotationItem Move(ImageAnnotationItem item, Func<double, double, (double X, double Y)> move, double scale)
     {
         var (x1, y1, x2, y2) = Rect(item);
-        var box = Bounds(x1, y1, x2, y2, map.ToEdited);
+        var box = Bounds(x1, y1, x2, y2, move);
         var isBox = item.Kind is ImageAnnotationKind.Rectangle or ImageAnnotationKind.Ellipse or
             ImageAnnotationKind.Blur or ImageAnnotationKind.Pixelate or ImageAnnotationKind.Redact;
-        var (x, y) = isBox ? (box.Left, box.Top) : map.ToEdited(item.X, item.Y);
-        var (endX, endY) = map.ToEdited(item.EndX, item.EndY);
+        var (x, y) = isBox ? (box.Left, box.Top) : move(item.X, item.Y);
+        var (endX, endY) = move(item.EndX, item.EndY);
         return item with
         {
             X = x,
@@ -214,7 +226,7 @@ public static class ImageAnnotationService
             EndY = endY,
             StrokeWidth = item.StrokeWidth * scale,
             FontSize = item.FontSize * scale,
-            Points = item.Points.Select(point => map.ToEdited(point.X, point.Y)).Select(point => new ImageAnnotationPoint(point.X, point.Y)).ToList()
+            Points = item.Points.Select(point => move(point.X, point.Y)).Select(point => new ImageAnnotationPoint(point.X, point.Y)).ToList()
         };
     }
 

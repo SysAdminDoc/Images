@@ -312,6 +312,60 @@ public sealed class NonDestructiveEditServiceTests
         static double Level(double channel) => channel / Quantum.Max;
     }
 
+    // V140-376: the Annotations window shows the cropped picture, so a Redact box drawn over the red
+    // square there is stored on the unedited photo and still covers that square in the saved copy.
+    [Fact]
+    public void AnnotationsDrawnOnACroppedPreview_LandOnTheSameContentInTheSave()
+    {
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "wide.png");
+        using (var source = new MagickImage(MagickColors.Gray, 80, 60))
+        {
+            new ImageMagick.Drawing.Drawables().FillColor(MagickColors.Red).Rectangle(60, 30, 65, 35).Draw(source);
+            source.Write(path, MagickFormat.Png);
+        }
+
+        var crop = new EditOperation("c", "crop", DateTimeOffset.UtcNow, true, new Dictionary<string, string>
+        {
+            ["x"] = "40", ["y"] = "0", ["width"] = "40", ["height"] = "60"
+        });
+        var bitmap = System.Windows.Media.Imaging.BitmapSource.Create(
+            80, 60, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null,
+            Enumerable.Repeat((byte)0x80, 80 * 60 * 4).ToArray(), 80 * 4);
+        var preview = ImageExportService.RenderPreview(bitmap, [crop], path, out var map);
+
+        Assert.Equal((40, 60), (preview.PixelWidth, preview.PixelHeight));
+        Assert.NotNull(map);
+        Assert.True(map.CanMap);
+        // Drawn at x 18 on the right half, which is x 58 on the whole photo.
+        var drawn = new ImageAnnotationItem(ImageAnnotationKind.Redact, 18, 28, 10, 10, 0, 0, "", 1, "#F38BA8", 4, 28, []);
+        var stored = Assert.Single(ImageAnnotationService.MapToSource([drawn], map));
+        Assert.Equal((58d, 28d, 10d, 10d), (Math.Round(stored.X, 3), Math.Round(stored.Y, 3), Math.Round(stored.Width, 3), Math.Round(stored.Height, 3)));
+
+        var annotation = new EditOperation("a", "annotation", DateTimeOffset.UtcNow, true,
+            new ImageAnnotationPlan([stored]) { RedactBlockSize = ImageAnnotationService.RedactBlockSizeFor(path) }.ToEditParameters());
+        var saved = ImageExportService.Save(path, Path.Combine(temp.Path, "saved.png"), [crop, annotation]);
+
+        using var image = new MagickImage(saved);
+        Assert.Equal((40u, 60u), (image.Width, image.Height));
+        using var pixels = image.GetPixels();
+        var (red, black) = (0, 0);
+        for (var y = 0; y < (int)image.Height; y++)
+        {
+            for (var x = 0; x < (int)image.Width; x++)
+            {
+                var color = pixels.GetPixel(x, y).ToColor()!;
+                var (r, g, b) = (color.R / (double)Quantum.Max, color.G / (double)Quantum.Max, color.B / (double)Quantum.Max);
+                red += r > 0.8 && g < 0.3 && b < 0.3 ? 1 : 0;
+                black += r == 0 && g == 0 && b == 0 ? 1 : 0;
+            }
+        }
+
+        Assert.Equal(0, red);
+        // Redact snaps to whole blocks, so the cover can grow past the box but never fills the picture.
+        Assert.InRange(black, 36, 24 * 24);
+    }
+
     // V140-309: a sidecar asking for more retouch strokes, red-eye marks, annotations or pen points than
     // the cap is refused whole, as brush strokes are, so the viewer shows the picture unedited.
     [Theory]

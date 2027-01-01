@@ -34,6 +34,11 @@ public partial class AnnotationsWindow : Window
     private readonly bool _lossyWebP;
     // V140-318: the picture shown is turned upright, so blocks are counted from the stored file's corner.
     private RegionMap? _redactGrid;
+    // V140-376: the edits before the new annotation step. The window shows the picture they make and
+    // draws items on it; _editMap takes those items back onto the unedited photo, where they're stored.
+    // Null when the window shows the file as it is.
+    private readonly IReadOnlyList<EditOperation> _editsBefore;
+    private RegionMap? _editMap;
 
     // V140-226: a placed item can be selected, dragged and restyled. Undo steps back through every
     // change (add, move, restyle, delete, reset), one snapshot of the list each.
@@ -45,10 +50,11 @@ public partial class AnnotationsWindow : Window
     private int _restyleRememberedFor = -1;
     private bool _syncingControls;
 
-    public AnnotationsWindow(string imagePath, Action<ImageAnnotationPlan> apply)
+    public AnnotationsWindow(string imagePath, Action<ImageAnnotationPlan> apply, IReadOnlyList<EditOperation>? editsBefore = null)
     {
         _imagePath = imagePath;
         _apply = apply;
+        _editsBefore = editsBefore ?? [];
         _redactBlock = ImageAnnotationService.RedactBlockSizeFor(imagePath);
         _lossyWebP = ImageAnnotationService.IsLossyWebP(imagePath);
 
@@ -78,10 +84,12 @@ public partial class AnnotationsWindow : Window
         {
             var bitmap = ImageLoader.LoadPreviewImage(_imagePath, int.MaxValue) as BitmapSource
                 ?? throw new InvalidOperationException("The annotation preview did not produce a bitmap.");
+            bitmap = ShowEdits(bitmap);
 
             _imageWidth = bitmap.PixelWidth;
             _imageHeight = bitmap.PixelHeight;
-            _redactGrid = ImageAnnotationService.RedactGridFor(_imagePath, _imageWidth, _imageHeight);
+            // The saved copy grows Redact boxes to the source's blocks as the edits carried them.
+            _redactGrid = _editMap ?? ImageAnnotationService.RedactGridFor(_imagePath, _imageWidth, _imageHeight);
             _hasLoadError = false;
             PreviewImage.Source = bitmap;
             ResizePreviewImage();
@@ -96,6 +104,29 @@ public partial class AnnotationsWindow : Window
                   ImageMagick.MagickException)
         {
             ShowLoadErrorStatus();
+        }
+    }
+
+    // V140-376: the picture as the edits before this step leave it, when there are any and their
+    // points can be followed back; otherwise the file as it is, where items are kept as drawn.
+    private BitmapSource ShowEdits(BitmapSource source)
+    {
+        _editMap = null;
+        if (_editsBefore.Count == 0)
+            return source;
+
+        try
+        {
+            var edited = ImageExportService.RenderPreview(source, _editsBefore, _imagePath, out var map);
+            if (map is not { CanMap: true })
+                return source;
+
+            _editMap = map;
+            return edited;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ImageMagick.MagickException or ArgumentException)
+        {
+            return source;
         }
     }
 
@@ -482,7 +513,8 @@ public partial class AnnotationsWindow : Window
         if (_hasLoadError)
             return;
 
-        var plan = ImageAnnotationService.Normalize(new ImageAnnotationPlan(_items.ToList()) { RedactBlockSize = _redactBlock });
+        var items = _editMap is null ? _items.ToList() : ImageAnnotationService.MapToSource(_items, _editMap).ToList();
+        var plan = ImageAnnotationService.Normalize(new ImageAnnotationPlan(items) { RedactBlockSize = _redactBlock });
         if (plan.IsEmpty)
         {
             StatusText.Text = Strings.AnnotationApplyMissingItem;

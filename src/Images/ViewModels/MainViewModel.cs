@@ -8563,7 +8563,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     _log.LogWarning("Annotation edit-stack update failed: {Message}", result.Message);
                     Toast(Strings.MainToastAnnotationsFailed);
                 }
-            })
+            },
+            // V140-376: the new step goes last, so the window draws on what every edit so far makes.
+            GetEnabledDisplayEditOperations(imagePath, isArchiveBookPage: false))
         {
             Owner = TryGetApplicationMainWindow()
         };

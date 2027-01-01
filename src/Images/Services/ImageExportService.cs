@@ -314,7 +314,16 @@ public static class ImageExportService
     /// stored, the way the saved copy does, on a photo turned upright by its orientation tag (V140-367).
     /// </remarks>
     public static BitmapSource RenderPreview(BitmapSource source, IReadOnlyList<EditOperation> operations, string? sourcePath = null)
+        => RenderPreview(source, operations, sourcePath, out _);
+
+    /// <summary>
+    /// <see cref="RenderPreview(BitmapSource, IReadOnlyList{EditOperation}, string?)"/>, with where the
+    /// edits moved the picture's points (V140-376), or null when no edit changed the picture.
+    /// </summary>
+    internal static BitmapSource RenderPreview(
+        BitmapSource source, IReadOnlyList<EditOperation> operations, string? sourcePath, out RegionMap? regions)
     {
+        regions = null;
         if (!operations.Any(operation => operation.Enabled && !RawDevelopService.IsDevelopKind(operation.Kind)))
             return source;
 
@@ -325,7 +334,7 @@ public static class ImageExportService
             SupportedImageFormats.IsRawExtension(Path.GetExtension(sourcePath))
                 ? (int?)null
                 : ImageAnnotationService.StoredOrientationOf(sourcePath);
-        NonDestructiveEditService.ApplyOperations(image, operations, orientation);
+        regions = NonDestructiveEditService.ApplyOperations(image, operations, orientation);
         return ToBitmapSource(image);
     }
 

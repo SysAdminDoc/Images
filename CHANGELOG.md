@@ -60,6 +60,7 @@ All notable changes to **Images** are documented here.
 - The gallery keyboard test no longer fails when run after the tile-size test, which now puts the tile size back. (V140-321)
 - Annotations now stay on the same part of the photo when the edits before them resize, crop or turn it. (V140-319)
 - Annotations and Redact boxes also stay on the content they were placed on through a perspective fix or a straighten, so the Annotations window no longer needs to warn about those. The edit preview now lines Redact boxes up with a turned JPEG's blocks the way the saved copy does, and a privacy reset that leaves a store in use still says it removed the gallery stack covers. (V140-367)
+- The Annotations window now shows the picture with your crop, turn, straighten and other edits applied, so you draw on what the saved copy will look like. Annotations are still kept on the unedited photo and move with the edits. (V140-376)
 - Redact on a photo that the camera saved turned on its side now lines up with the saved file's compression blocks, so no sliver of the hidden area survives at its edges. (V140-318)
 - Place search now finds names that contain letters such as ø, ł or ß when you type plain letters, so "tromso" finds Tromsø and "lodz" finds Łódź. (V140-320)
 - Clearing local data in Settings now shows the gallery's default stack covers straight away, and Undo brings back the covers you picked. The confirmation message now says that the chosen covers were cleared too. (V140-317)
