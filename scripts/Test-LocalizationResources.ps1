@@ -125,6 +125,58 @@ function Get-ResxKeys {
         Sort-Object -Unique
 }
 
+# V140-326: the plural forms a language's whole numbers use, from Windows' ICU, as resource
+# suffixes (One, Few, Many...). Null when ICU isn't there or doesn't know the language.
+function Get-PluralForms {
+    param([Parameter(Mandatory)][string]$Culture)
+
+    if (-not ('ImagesGate.Icu' -as [type])) {
+        try {
+            Add-Type -Namespace ImagesGate -Name Icu -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("icu.dll", CallingConvention = System.Runtime.InteropServices.CallingConvention.Cdecl, CharSet = System.Runtime.InteropServices.CharSet.Ansi)]
+public static extern System.IntPtr uplrules_open(string locale, ref int status);
+[System.Runtime.InteropServices.DllImport("icu.dll", CallingConvention = System.Runtime.InteropServices.CallingConvention.Cdecl, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+public static extern int uplrules_select(System.IntPtr rules, double number, [System.Runtime.InteropServices.Out] char[] keyword, int capacity, ref int status);
+[System.Runtime.InteropServices.DllImport("icu.dll", CallingConvention = System.Runtime.InteropServices.CallingConvention.Cdecl)]
+public static extern void uplrules_close(System.IntPtr rules);
+'@
+        }
+        catch {
+            return $null
+        }
+    }
+
+    $status = 0
+    try {
+        $rules = [ImagesGate.Icu]::uplrules_open($Culture.Replace('-', '_'), [ref]$status)
+    }
+    catch {
+        return $null
+    }
+    # -127 is ICU falling back to its root rules, which only know "other".
+    if ($status -gt 0 -or $status -eq -127 -or $rules -eq [IntPtr]::Zero) {
+        return $null
+    }
+
+    $forms = [System.Collections.Generic.HashSet[string]]::new()
+    $buffer = [char[]]::new(32)
+    try {
+        for ($number = 0; $number -le 1000; $number++) {
+            $status = 0
+            $length = [ImagesGate.Icu]::uplrules_select($rules, [double]$number, $buffer, $buffer.Length, [ref]$status)
+            if ($status -le 0 -and $length -gt 0) {
+                $keyword = -join $buffer[0..($length - 1)]
+                [void]$forms.Add($keyword.Substring(0, 1).ToUpperInvariant() + $keyword.Substring(1))
+            }
+        }
+    }
+    finally {
+        [ImagesGate.Icu]::uplrules_close($rules)
+    }
+
+    return $forms
+}
+
 function Get-StringsCsProperties {
     param([Parameter(Mandatory)][string]$Path)
 
@@ -165,10 +217,38 @@ $localeFiles = @(Get-ChildItem -LiteralPath $ResourcesRoot -Filter 'Strings.*.re
 
 $failed = $false
 
+# The plural families: a base name with _One and _Other forms. A translation may add the forms its
+# language needs (_Zero, _Two, _Few, _Many) and must have every one of them (V140-326).
+$pluralFamilies = @($baseKeys | Where-Object { $_ -like '*_Other' } | ForEach-Object { $_.Substring(0, $_.Length - 6) } |
+    Where-Object { "$($_)_One" -in $baseKeys })
+
 foreach ($localeFile in $localeFiles) {
     $localeKeys = @(Get-ResxKeys -Path $localeFile.FullName)
     $missing = @($baseKeys | Where-Object { $_ -notin $localeKeys })
-    $extra = @($localeKeys | Where-Object { $_ -notin $baseKeys })
+    $extra = @($localeKeys | Where-Object {
+            $_ -notin $baseKeys -and
+            -not ($_ -match '^(.+)_(Zero|Two|Few|Many)$' -and $Matches[1] -in $pluralFamilies)
+        })
+
+    $culture = $localeFile.Name.Substring('Strings.'.Length, $localeFile.Name.Length - 'Strings.'.Length - '.resx'.Length)
+    if (-not $culture.StartsWith('qps-', [StringComparison]::OrdinalIgnoreCase) -and $pluralFamilies.Count -gt 0) {
+        $forms = Get-PluralForms -Culture $culture
+        if ($null -eq $forms) {
+            Write-Host "Note: Windows' ICU couldn't say which plural forms $culture uses, so $($localeFile.Name) wasn't checked for them."
+        }
+        else {
+            $needed = @($forms | Where-Object { $_ -in 'Zero', 'Two', 'Few', 'Many' } | Sort-Object)
+            $missingForms = @(foreach ($family in $pluralFamilies) {
+                    foreach ($form in $needed) {
+                        if ("$($family)_$form" -notin $localeKeys) { "$($family)_$form" }
+                    }
+                })
+            if ($missingForms.Count -gt 0) {
+                Write-Error "$($localeFile.Name) is missing plural forms $culture needs ($($needed -join ', ')): $($missingForms -join ', ')" -ErrorAction Continue
+                $failed = $true
+            }
+        }
+    }
 
     if ($missing.Count -gt 0) {
         Write-Error "$($localeFile.Name) is missing keys: $($missing -join ', ')"

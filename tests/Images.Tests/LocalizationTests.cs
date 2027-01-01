@@ -67,6 +67,38 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public void PluralKey_PicksThePolishForm_FromWindowsIcu_AndFallsBackToOther()
+    {
+        var polish = CultureInfo.GetCultureInfo("pl-PL");
+        var english = CultureInfo.GetCultureInfo("en");
+        var previous = PluralRules.Libraries;
+        try
+        {
+            foreach (var libraries in new string[][] { previous, ["missing-icu.dll", "icuin.dll"] })
+            {
+                PluralRules.Libraries = libraries;
+                Assert.Equal("FilesFormat_One", Strings.PluralKey("FilesFormat", 1, polish, _ => true));
+                Assert.Equal("FilesFormat_Few", Strings.PluralKey("FilesFormat", 2, polish, _ => true));
+                Assert.Equal("FilesFormat_Few", Strings.PluralKey("FilesFormat", 24, polish, _ => true));
+                Assert.Equal("FilesFormat_Many", Strings.PluralKey("FilesFormat", 5, polish, _ => true));
+                Assert.Equal("FilesFormat_Many", Strings.PluralKey("FilesFormat", 12, polish, _ => true));
+                Assert.Equal("FilesFormat_Other", Strings.PluralKey("FilesFormat", 5, polish, _ => false));
+                Assert.Equal("FilesFormat_One", Strings.PluralKey("FilesFormat", 1, english, _ => true));
+                Assert.Equal("FilesFormat_Other", Strings.PluralKey("FilesFormat", 2, english, _ => true));
+                Assert.Equal("FilesFormat_Other", Strings.PluralKey("FilesFormat", 0, english, _ => true));
+            }
+
+            PluralRules.Libraries = ["missing-icu.dll", "missing-icuin.dll"];
+            Assert.Equal("FilesFormat_One", Strings.PluralKey("FilesFormat", 1, polish, _ => true));
+            Assert.Equal("FilesFormat_Other", Strings.PluralKey("FilesFormat", 5, polish, _ => true));
+        }
+        finally
+        {
+            PluralRules.Libraries = previous;
+        }
+    }
+
+    [Fact]
     public void Services_BuildTheirMessagesFromResources()
     {
         var previousCulture = Strings.Culture;

@@ -127,6 +127,32 @@ public sealed class LocalizationGateTests
         Assert.DoesNotContain("Plain English here", output, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Gate_FlagsATranslationMissingAPluralFormItsLanguageNeeds()
+    {
+        using var temp = TestDirectory.Create();
+        var resources = Directory.CreateDirectory(Path.Combine(temp.Path, "Localization")).FullName;
+        var source = Directory.CreateDirectory(Path.Combine(temp.Path, "src")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(resources, "Strings.resx"), Resx(("Ok", "OK"), ("FilesFormat_One", "{0} file"), ("FilesFormat_Other", "{0} files")));
+        await File.WriteAllTextAsync(Path.Combine(resources, "Strings.pl.resx"), Resx(
+            ("Ok", "OK"), ("FilesFormat_One", "{0} plik"), ("FilesFormat_Few", "{0} pliki"), ("FilesFormat_Other", "{0} pliku")));
+        await File.WriteAllTextAsync(Path.Combine(resources, "Strings.de.resx"), Resx(
+            ("Ok", "OK"), ("FilesFormat_One", "{0} Datei"), ("FilesFormat_Other", "{0} Dateien")));
+
+        var result = await RunGateAsync("-ResourcesRoot", resources, "-SourceRoot", source, "-SkipPseudoLocale");
+        var output = Regex.Replace(result.Output, @"\s+", " ");
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("Strings.pl.resx is missing plural forms pl needs (Few, Many): FilesFormat_Many", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("unknown keys", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Strings.de.resx", output, StringComparison.Ordinal);
+    }
+
+    private static string Resx(params (string Name, string Value)[] entries)
+        => "<?xml version=\"1.0\" encoding=\"utf-8\"?><root>" +
+           string.Concat(entries.Select(entry => $"<data name=\"{entry.Name}\" xml:space=\"preserve\"><value>{entry.Value}</value></data>")) +
+           "</root>";
+
     private static async Task<ProcessResult> RunGateAsync(params string[] arguments)
     {
         var start = new ProcessStartInfo

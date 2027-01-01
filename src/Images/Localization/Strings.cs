@@ -3589,17 +3589,47 @@ public static class Strings
 
     /// <summary>
     /// Formats the plural form of <paramref name="key"/> that fits <paramref name="count"/>: the resource
-    /// <c>{key}_One</c> or <c>{key}_Other</c>, so a translation writes whole words for each form instead of
-    /// receiving an English "s". With no <paramref name="args"/> the count is the only argument ({0}).
+    /// <c>{key}_One</c>, <c>{key}_Few</c>, <c>{key}_Many</c> and so on that the language's own rule picks
+    /// (V140-326), or <c>{key}_Other</c> when the resources don't have that form. A translation writes
+    /// whole words for each form instead of receiving an English "s". With no <paramref name="args"/>
+    /// the count is the only argument ({0}).
     /// </summary>
     public static string FormatPlural(string key, long count, params object?[] args)
-        => Format($"{key}_{PluralCategory(count)}", args.Length == 0 ? [count] : args);
+        => Format(
+            PluralKey(key, count, TextCulture(Culture ?? CultureInfo.CurrentUICulture),
+                name => ResourceManager.GetString(name, LookupCulture(Culture)) is not null),
+            args.Length == 0 ? [count] : args);
 
     /// <summary>
-    /// The CLDR plural category of a whole number. .NET exposes no plural rules for a culture, so every
-    /// culture gets the English rule: "One" for exactly 1, "Other" for everything else.
+    /// The CLDR plural category of a whole number in the language the text is shown in ("One", "Few",
+    /// "Many"...), from Windows' ICU. English text, and any language ICU can't answer for, gets the
+    /// English rule: "One" for exactly 1, "Other" for everything else.
     /// </summary>
-    public static string PluralCategory(long count) => count == 1 ? "One" : "Other";
+    public static string PluralCategory(long count)
+        => PluralRules.Category(TextCulture(Culture ?? CultureInfo.CurrentUICulture), count);
+
+    /// <summary>The resource <see cref="FormatPlural"/> reads for <paramref name="culture"/>.</summary>
+    internal static string PluralKey(string key, long count, CultureInfo culture, Func<string, bool> exists)
+    {
+        var category = PluralRules.Category(culture, count);
+        return category is "One" or "Other" || exists($"{key}_{category}") ? $"{key}_{category}" : $"{key}_Other";
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, CultureInfo> TextCultures = new(StringComparer.OrdinalIgnoreCase);
+
+    // The language the words come in: the culture's own translation or a parent's, else the English
+    // ones, which a Japanese or Polish PC shows until Images is translated and which count in English.
+    private static CultureInfo TextCulture(CultureInfo culture)
+        => TextCultures.GetOrAdd(culture.Name, _ =>
+        {
+            for (var candidate = LookupCulture(culture) ?? culture; candidate.Name.Length > 0; candidate = candidate.Parent)
+            {
+                if (ResourceManager.GetResourceSet(candidate, createIfNotExists: true, tryParents: false) is not null)
+                    return candidate;
+            }
+
+            return CultureInfo.GetCultureInfo("en");
+        });
 
     /// <summary>
     /// The English text behind a string this class produced, so code that reads a message's wording
