@@ -4121,7 +4121,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 : $" · {GalleryFilterSummaryText}";
 
             if (HasGalleryFilter)
-                return Strings.FormatPlural("MainGalleryStatusFilteredFormat", total, GalleryItems.Count, total, FolderSortLabel, smartSummary);
+                return Strings.FormatPlural("MainGalleryStatusFilteredFormat", total, _galleryFilteredPaths.Length, total, FolderSortLabel, smartSummary);
 
             return Strings.FormatPlural("MainGalleryStatusFormat", total, total, FolderSortLabel);
         }
@@ -4400,6 +4400,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         SyncFolderPreviewSecondaryStatus();
     }
 
+    // V140-362: the photos the filter let through, before closed stacks fold into one tile each. The
+    // status counts these and the contact sheet, print layout and slideshow export take them.
+    private string[] _galleryFilteredPaths = [];
+
     private void RefreshGalleryItems()
     {
         var previousSelectedPath = SelectedGalleryItem?.Path;
@@ -4428,6 +4432,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             SetGallerySmartFilterSummary(result.Summary);
         }
 
+        _galleryFilteredPaths = visible.Select(item => item.Path).ToArray();
         ApplyGalleryItems(ApplyGalleryStacks(visible));
 
         var selected =
@@ -10010,7 +10015,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     // The gallery may show only some of the open photos. What people see is what goes on a sheet or in a player.
     private string[] PhotosShown()
     {
-        var shown = IsGalleryOpen && HasGalleryFilter ? GalleryItems.Select(item => item.Path) : _nav.Files;
+        var shown = IsGalleryOpen && HasGalleryFilter ? _galleryFilteredPaths : _nav.Files;
         return shown.Where(path => !SupportedImageFormats.IsArchive(path)).ToArray();
     }
 

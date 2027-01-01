@@ -3848,6 +3848,45 @@ public sealed class MainViewModelStateTests
         });
     }
 
+    // V140-362: with a burst folded into one tile, a filter that matches every photo hands the contact
+    // sheet the same photos as no filter, and the status counts photos, not tiles.
+    [Fact]
+    public void ContactSheetCommand_WithStacksFolded_TakesEveryPhotoTheFilterMatches()
+    {
+        RunOnSta(() =>
+        {
+            using var temp = TestDirectory.Create();
+            var a = WritePng(temp.Path, "trip-a.png");
+            var b = WritePng(temp.Path, "trip-b.png");
+            var c = WritePng(temp.Path, "trip-c.png");
+            var d = WritePng(temp.Path, "trip-d.png");
+            IReadOnlyList<string>? sent = null;
+            using var viewModel = CreateViewModelWithFastPreview(temp, showContactSheet: photos => sent = photos);
+            viewModel.GalleryStackBuilder = (_, _) =>
+            {
+                var burst = new[] { a, b, c }.Select(StackRecord).ToArray();
+                return [new NearDuplicateStack("burst", burst[0], burst, 0, TimeSpan.Zero, null)];
+            };
+            viewModel.OpenFile(d);
+            viewModel.ToggleGalleryCommand.Execute(null);
+            PumpUntil(() => viewModel.GalleryItems.Count == 2, timeoutSeconds: 10);
+            viewModel.OpenContactSheetCommand.Execute(null);
+            var unfiltered = sent;
+
+            viewModel.GalleryFilterText = "trip";
+            PumpUntil(() => !viewModel.IsGallerySmartFilterIndexing && viewModel.GalleryItems.Count == 2, timeoutSeconds: 10);
+            viewModel.OpenContactSheetCommand.Execute(null);
+
+            Assert.Equal([a, b, c, d], unfiltered);
+            Assert.Equal(unfiltered, sent);
+            Assert.StartsWith("4 of 4 items", viewModel.GalleryStatusText, StringComparison.Ordinal);
+        });
+
+        static CatalogAssetRecord StackRecord(string path) => new(
+            path, path, 1, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 1, 1, "PNG", "PNG", null, [], null, null,
+            DateTimeOffset.UnixEpoch);
+    }
+
     [Fact]
     public void SmartCollectionsCommand_PassesTheFolderAndOpensMatchesInTheGallery()
     {
