@@ -535,12 +535,30 @@ public sealed class DecodeHostPool : IDisposable
         var path = Path.Combine(localLow, "Images", sandboxed ? "DecodeHostOffline" : "DecodeHost");
         Directory.CreateDirectory(path);
         if (Interlocked.Exchange(ref sandboxed ? ref _offlineWorkDirectorySwept : ref _workDirectorySwept, 1) == 0)
+        {
             DeleteLeftovers(path);
+            // In the container, Windows sends the child's TEMP to the container's own folder, so
+            // ImageMagick's configuration files from every ended child pile up there instead.
+            if (sandboxed && ContainerTempFolder() is { } containerTemp)
+                DeleteLeftovers(containerTemp);
+        }
         return path;
     }
 
+    private static string? ContainerTempFolder()
+    {
+        try
+        {
+            return OfflineSandbox.DecodeHost.TempFolder() is { } folder && Directory.Exists(folder) ? folder : null;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return null;
+        }
+    }
+
     // A child that was ended can't delete its ImageMagick configuration and temporary files.
-    private static void DeleteLeftovers(string path)
+    internal static void DeleteLeftovers(string path)
     {
         var cutoff = DateTime.UtcNow - TimeSpan.FromDays(1);
         try

@@ -88,6 +88,25 @@ internal sealed class OfflineSandbox
     /// <summary>The container's SID. Throws <see cref="Win32Exception"/> when Windows can't create it.</summary>
     public SecurityIdentifier ContainerSid => _sid.Value;
 
+    /// <summary>
+    /// The temp folder of a process in this container. Windows points its TEMP and TMP there, over
+    /// whatever the parent set, so a child's temporary files land here. Null when Windows has no
+    /// folder for the container.
+    /// </summary>
+    public string? TempFolder()
+    {
+        if (GetAppContainerFolderPath(ContainerSid.Value, out var path) != 0 || path == IntPtr.Zero)
+            return null;
+        try
+        {
+            return Marshal.PtrToStringUni(path) is { Length: > 0 } folder ? Path.Combine(folder, "Temp") : null;
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(path);
+        }
+    }
+
     internal static readonly AsyncLocal<(bool Persistent, Func<DirectorySecurity> Read)?> TestAccess = new();
 
     // FAT and exFAT don't store access lists. Only skip a grant if the volume says so.
@@ -638,6 +657,9 @@ internal sealed class OfflineSandbox
 
     [DllImport("userenv.dll", CharSet = CharSet.Unicode)]
     private static extern int DeriveAppContainerSidFromAppContainerName(string appContainerName, out IntPtr appContainerSid);
+
+    [DllImport("userenv.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetAppContainerFolderPath(string appContainerSid, out IntPtr path);
 
     [DllImport("advapi32.dll")]
     private static extern IntPtr FreeSid(IntPtr sid);

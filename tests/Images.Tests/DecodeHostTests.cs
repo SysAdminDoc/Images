@@ -221,6 +221,34 @@ public sealed class DecodeHostTests
         }
     }
 
+    [Fact]
+    public void AnEndedChildsLeftovers_InTheContainersTempFolder_AreSweptOnceOld()
+    {
+        // Windows points a contained child's TEMP here, whatever the viewer set, so ImageMagick's
+        // configuration from every child the job ended at exit lands in this folder.
+        var temp = OfflineSandbox.DecodeHost.TempFolder();
+        Assert.NotNull(temp);
+        Assert.EndsWith(Path.Combine("AC", "Temp"), temp, StringComparison.OrdinalIgnoreCase);
+        Directory.CreateDirectory(temp);
+
+        var old = Directory.CreateDirectory(Path.Combine(temp, "images-test-old-" + Guid.NewGuid().ToString("N")));
+        File.WriteAllText(Path.Combine(old.FullName, "configure.xml"), "<configuremap />");
+        old.LastWriteTimeUtc = DateTime.UtcNow.AddDays(-2);
+        var fresh = Directory.CreateDirectory(Path.Combine(temp, "images-test-fresh-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            DecodeHostPool.DeleteLeftovers(temp);
+            Assert.False(Directory.Exists(old.FullName));
+            Assert.True(Directory.Exists(fresh.FullName));
+        }
+        finally
+        {
+            if (Directory.Exists(old.FullName))
+                old.Delete(recursive: true);
+            fresh.Delete(recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
