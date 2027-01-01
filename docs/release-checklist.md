@@ -66,6 +66,17 @@ Baseline taken 2026-12-27 on the development PC (NVMe SSD, 15.5 GB RAM) with the
 
 Target: 500 ms from process start to the first image, warm and cold. A user named that bar for opening an image. ReadyToRun leaves the warm start about 230 ms short and the cold start about 600 ms short. In the warm ReadyToRun runs, App startup began at about 125 ms and `main-window-created` came at about 495 ms, so building the main window is the largest share. `--uia-background` skips the Explorer sort lookup and the catalog scan, so a normal launch does a little more work. Measure the same way before a release that changes startup, and update this table.
 
+Measured again on 2026-12-31 with the same method on a PC with an Intel Core Ultra 9 285 and 32 GB RAM, with the publish folder on a SATA SSD and other work running. The table above came from different conditions, so compare these figures only with each other. Older commits were published the same way from a worktree after `dotnet restore Images.sln`.
+
+| Build | Window painted, warm / cold | First image, warm / cold |
+| --- | --- | --- |
+| Before the December drain (9cbd478) | 651 / 868 ms | 738 / 973 ms |
+| 134e25f | 641 / 870 ms | 820 / 1125 ms |
+| Header sent in binary (3de05bf) | 699 / 966 ms | 809 / 1170 ms |
+| Decoder started before the window is built (9574198) | 699 / 907 ms | 745 / 966 ms |
+
+The time from the window painting to the first image went from about 85 ms to about 175 ms with 48d41c9, which had the decode host send a picture's header and EXIF facts back as JSON. System.Text.Json's first use cost each new child about 30 ms and the viewer about as much again, even with a source-generated serializer. The header now goes back in binary. The decoder also starts while the main window is built, so the first picture finds a child waiting. Paint to first image is now about 50 ms warm and 60 ms cold. What keeps the first image over the 500 ms target is building and painting the window, about 700 ms here. In 3 of 114 launches of the last build the first image came 0.5 to 2.3 s after the paint with no extra child started, all within 15 minutes on a busy PC. A build with extra timing marks didn't repeat it in 42 launches, so watch for it when measuring.
+
 ## Installer Check On A Real PC
 
 The tests read the installer script; they don't run it. Before publishing, install on a PC or virtual machine that can be thrown away:
