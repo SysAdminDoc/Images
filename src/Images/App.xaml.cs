@@ -267,6 +267,9 @@ public partial class App : Application
             return;
         }
 
+        // V140-244: while the main window is built, so a decoder is waiting when the first picture
+        // opens. Started after Show, the open came first and waited for a process of its own.
+        _ = Task.Run(DecodeHostPool.WarmViewHost);
         var window = new MainWindow();
         var uiaBackground = IsUiaBackgroundLaunch(e.Args);
         if (uiaBackground)
@@ -332,7 +335,6 @@ public partial class App : Application
                 path => window.Dispatcher.InvokeAsync(() => window.AcceptHandedOffPath(path)).Task,
                 open: path => window.Dispatcher.InvokeAsync(() => window.OpenHandedOffPath(path)).Task);
 
-        _ = Task.Run(DecodeHostPool.WarmViewHost);
         _ = Task.Run(EmailShareService.PruneOldDrafts);
         _ = Task.Run(() => LeftoverTidyService.CleanWorkFolders(LeftoverTidyService.TempRoot, DateTimeOffset.UtcNow));
         _ = Task.Run(() => new LocalDataStoreRegistry().PruneExpiredPrivacyResets());
