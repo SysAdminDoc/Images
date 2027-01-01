@@ -30,14 +30,35 @@ internal static class RawEmbeddedPreview
 
         try
         {
-            var settings = new MagickReadSettings();
-            settings.SetDefine(MagickFormat.Dng, "read-thumbnail", "true");
-            using var raw = MagickSafeReader.Ping(path, settings);
-            var jpeg = TryReadCr3Jpeg(path, minEdge) ?? raw.GetProfile("dng:thumbnail")?.ToByteArray();
-            return jpeg is { Length: > 0 } ? FromJpeg(jpeg, raw.Orientation, minEdge, orSmaller) : null;
+            // A CR3's JPEGs are read from its own boxes, so a file LibRaw can't open (from a camera
+            // newer than it) still shows the camera's preview. LibRaw then only gives the turn.
+            var cr3 = TryReadCr3Jpeg(path, minEdge);
+            using var raw = cr3 is null ? PingRaw(path) : TryPingRaw(path);
+            var jpeg = cr3 ?? raw?.GetProfile("dng:thumbnail")?.ToByteArray();
+            return jpeg is { Length: > 0 } ? FromJpeg(jpeg, raw?.Orientation ?? Orientation.Undefined, minEdge, orSmaller) : null;
         }
         catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or InvalidOperationException)
         {
+            return null;
+        }
+    }
+
+    private static MagickImage PingRaw(string path)
+    {
+        var settings = new MagickReadSettings();
+        settings.SetDefine(MagickFormat.Dng, "read-thumbnail", "true");
+        return MagickSafeReader.Ping(path, settings);
+    }
+
+    private static MagickImage? TryPingRaw(string path)
+    {
+        try
+        {
+            return PingRaw(path);
+        }
+        catch (MagickException)
+        {
+            // The preview is shown the way the camera stored it.
             return null;
         }
     }
@@ -46,10 +67,12 @@ internal static class RawEmbeddedPreview
     {
         // A preview smaller than the tile isn't used. Checked from the header first, because the
         // size hint below makes libjpeg scale a small picture up as readily as a large one down.
+        long width, height;
         using (var stream = new MemoryStream(jpeg, writable: false))
         using (var header = MagickSafeReader.Ping(stream, ".jpg"))
         {
-            var longEdge = (int)Math.Max(header.Width, header.Height);
+            (width, height) = (header.Width, header.Height);
+            var longEdge = (int)Math.Max(width, height);
             if (longEdge < minEdge)
             {
                 if (!orSmaller)
@@ -59,9 +82,17 @@ internal static class RawEmbeddedPreview
         }
 
         // Most cameras store a full-size preview; libjpeg can decode it at a fraction of its size
-        // that still covers the tile, which is most of the time saved.
+        // that still covers the tile, which is most of the time saved. The hint is the preview's own
+        // shape with the long edge at minEdge: libjpeg meets both sides, so a square one would enlarge
+        // the short side of a preview that is already small enough.
         var settings = new MagickReadSettings();
-        settings.SetDefine(MagickFormat.Jpeg, "size", $"{minEdge}x{minEdge}");
+        var longSide = Math.Max(width, height);
+        if (longSide > minEdge)
+        {
+            var hintWidth = (width * minEdge + longSide - 1) / longSide;
+            var hintHeight = (height * minEdge + longSide - 1) / longSide;
+            settings.SetDefine(MagickFormat.Jpeg, "size", $"{hintWidth}x{hintHeight}");
+        }
         var preview = MagickSafeReader.Read(jpeg, ".jpg", settings);
         try
         {

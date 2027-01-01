@@ -16,8 +16,10 @@ public sealed class RawEmbeddedPreviewTests
         // first track, which LibRaw reports as 0x0.
         var raw = RawSamples.PathOrSkip("canon24");
 
+        // The 6000x4000 JPEG read at 6/8, the smallest libjpeg scale that still reaches the viewer's
+        // 3840; the 1620-pixel PRVW can't.
         using (var viewer = RawEmbeddedPreview.TryRead(raw, ViewDecoder.RawPreviewViewerEdge, orSmaller: true))
-            Assert.Equal(6000u, Math.Max(viewer!.Width, viewer.Height));
+            Assert.Equal(4500u, Math.Max(viewer!.Width, viewer.Height));
 
         using var stream = File.OpenRead(raw);
         Assert.Equal((6000u, 4000u), HeaderSize(RawEmbeddedPreview.ReadCr3Jpeg(stream, ViewDecoder.RawPreviewViewerEdge)));
@@ -38,6 +40,21 @@ public sealed class RawEmbeddedPreviewTests
         Assert.Equal((64u, 48u), HeaderSize(RawEmbeddedPreview.ReadCr3Jpeg(stream, 50)));
         Assert.Equal((16u, 12u), HeaderSize(RawEmbeddedPreview.ReadCr3Jpeg(stream, 10)));
         Assert.Null(RawEmbeddedPreview.ReadCr3Jpeg(new MemoryStream(Box("ftyp", [.. "crx "u8])), 256));
+    }
+
+    [Fact]
+    public void ACr3LibRawCantOpen_StillGivesTheCamerasPreview()
+    {
+        // LibRaw turns this file down ("not RAW file"), as it does a CR3 from a camera newer than it.
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "new-camera.cr3");
+        File.WriteAllBytes(path, BuildCr3(Jpeg(16, 12), Jpeg(64, 48), Jpeg(200, 150)));
+        Assert.ThrowsAny<MagickException>(() => MagickSafeReader.Ping(path));
+
+        using var viewer = RawEmbeddedPreview.TryRead(path, ViewDecoder.RawPreviewViewerEdge, orSmaller: true);
+
+        Assert.NotNull(viewer);
+        Assert.Equal((200u, 150u), (viewer.Width, viewer.Height));
     }
 
     private static (uint Width, uint Height) HeaderSize(byte[]? jpeg)
