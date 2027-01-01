@@ -221,13 +221,31 @@ public static class CodecRuntime
         return NativeRuntimeVersionService.TryParseGhostscriptVersion(Path.GetFileName(parent), out version);
     }
 
+    private const string GhostscriptOverrideVariable = "IMAGES_GHOSTSCRIPT_DIR";
+
+    /// <summary>
+    /// V140-324: the folder <c>IMAGES_GHOSTSCRIPT_DIR</c> names, when the copy there is the one in
+    /// use, so the decoder's container can be let in. A copy in Images' own folder or in Program
+    /// Files is already readable to it, so this is null for those.
+    /// </summary>
+    internal static string? GhostscriptFolderToOpen(CodecRuntimeStatus status, string? overrideFolder)
+        => status.GhostscriptAvailable &&
+           status.GhostscriptSource == GhostscriptOverrideVariable &&
+           !string.IsNullOrWhiteSpace(overrideFolder) &&
+           Directory.Exists(overrideFolder)
+            ? Path.GetFullPath(overrideFolder)
+            : null;
+
+    internal static string? GhostscriptFolderToOpen()
+        => GhostscriptFolderToOpen(Status, Environment.GetEnvironmentVariable(GhostscriptOverrideVariable));
+
     private static IEnumerable<(string Path, string Source)> GhostscriptCandidates()
     {
         var baseDir = AppContext.BaseDirectory;
 
-        var env = Environment.GetEnvironmentVariable("IMAGES_GHOSTSCRIPT_DIR");
+        var env = Environment.GetEnvironmentVariable(GhostscriptOverrideVariable);
         if (!string.IsNullOrWhiteSpace(env))
-            yield return (env, "IMAGES_GHOSTSCRIPT_DIR");
+            yield return (env, GhostscriptOverrideVariable);
 
         yield return (Path.Combine(baseDir, "codecs", "ghostscript"), "bundled Ghostscript");
         yield return (Path.Combine(baseDir, "Codecs", "Ghostscript"), "bundled Ghostscript");

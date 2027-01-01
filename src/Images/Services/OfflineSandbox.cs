@@ -120,9 +120,9 @@ internal sealed class OfflineSandbox
         lock (AclLock)
         {
             if (ReadAccess(info) is not { } security)
-                return;
+                return true;
             if (Allows(security, rights))
-                return;
+                return true;
 
             security.AddAccessRule(new FileSystemAccessRule(
                 ContainerSid,
@@ -133,9 +133,11 @@ internal sealed class OfflineSandbox
             try
             {
                 info.SetAccessControl(security);
+                return true;
             }
             catch (UnauthorizedAccessException)
             {
+                return false;
             }
         }
     }

@@ -133,6 +133,27 @@ public sealed class CodecRuntimeTests
         Assert.Contains(overrideDir, reason, StringComparison.Ordinal);
     }
 
+    // V140-324: only a Ghostscript IMAGES_GHOSTSCRIPT_DIR picked is opened to the decoder's
+    // container; the bundled copy and Program Files are readable to it already.
+    [Fact]
+    public void GhostscriptFolderToOpen_IsTheOverrideFolder_OnlyWhenTheOverrideIsInUse()
+    {
+        using var temp = TestDirectory.Create();
+        static CodecRuntimeStatus Using(string source, string? directory)
+            => new(directory is not null, directory, source, "", "");
+
+        Assert.Equal(Path.GetFullPath(temp.Path),
+            CodecRuntime.GhostscriptFolderToOpen(Using("IMAGES_GHOSTSCRIPT_DIR", Path.Combine(temp.Path, "bin")), temp.Path));
+        Assert.Null(CodecRuntime.GhostscriptFolderToOpen(Using("bundled Ghostscript", Path.Combine(temp.Path, "bin")), temp.Path));
+        Assert.Null(CodecRuntime.GhostscriptFolderToOpen(Using("Not found", null), temp.Path));
+        Assert.Null(CodecRuntime.GhostscriptFolderToOpen(Using("IMAGES_GHOSTSCRIPT_DIR", temp.Path), Path.Combine(temp.Path, "gone")));
+
+        Assert.True(OfflineSandbox.DecodeHost.Allow(temp.Path, System.Security.AccessControl.FileSystemRights.ReadAndExecute));
+        Assert.True(OfflineSandbox.DecodeHost.Allows(
+            new DirectoryInfo(temp.Path).GetAccessControl(System.Security.AccessControl.AccessControlSections.Access),
+            System.Security.AccessControl.FileSystemRights.ReadAndExecute));
+    }
+
     [Fact]
     public void SelectGhostscript_RefusesACopyWhoseVersionCannotBeRead()
     {

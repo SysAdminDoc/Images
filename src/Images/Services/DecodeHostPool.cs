@@ -655,6 +655,14 @@ internal sealed class DecodeHostProcess : IDisposable
                 // there, and changes its work folder. No folder of the user's is opened to it.
                 OfflineSandbox.AllowProgramFolder(hostPath, AppStorage.PortableDataFolderName, FileSystemRights.ReadAndExecute);
                 OfflineSandbox.DecodeHost.Allow(workDirectory, FileSystemRights.Modify);
+                // The one folder of the user's it may read: a Ghostscript they pointed Images at (V140-324).
+                if (CodecRuntime.GhostscriptFolderToOpen() is { } ghostscript &&
+                    !OfflineSandbox.DecodeHost.Allow(ghostscript, FileSystemRights.ReadAndExecute))
+                {
+                    log.LogWarning(
+                        "decode-host: Windows wouldn't let the decoder read IMAGES_GHOSTSCRIPT_DIR {Folder}, so document previews use another Ghostscript or none",
+                        ghostscript);
+                }
             }
 
             job = ChildProcessJob.Create(memoryLimitBytes, sandboxed ? OfflineSandbox.DecodeHost : null);
