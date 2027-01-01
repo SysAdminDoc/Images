@@ -13069,4 +13069,481 @@ Details written to:
   <data name="C2paEmbeddedMetadata" xml:space="preserve">
     <value>[!!!!! Embedded metadata !!!!!]</value>
   </data>
+  <data name="AdjustImagePathRequired" xml:space="preserve">
+    <value>[!!!!!!! An image path is required. !!!!!!!]</value>
+  </data>
+  <data name="AdjustPlanBlackFormat" xml:space="preserve">
+    <value>[!!!! black {0:0.#}% !!!!]</value>
+  </data>
+  <data name="AdjustPlanCurveFormat" xml:space="preserve">
+    <value>[!!!!!! curve {0:+0.#;-0.#;0} !!!!!!]</value>
+  </data>
+  <data name="AdjustPlanGammaFormat" xml:space="preserve">
+    <value>[!!!! gamma {0:0.##} !!!!]</value>
+  </data>
+  <data name="AdjustPlanHueFormat" xml:space="preserve">
+    <value>[!!!!!! hue {0:+0.#;-0.#;0} deg !!!!!!]</value>
+  </data>
+  <data name="AdjustPlanLabel" xml:space="preserve">
+    <value>[!! Adjust !!]</value>
+  </data>
+  <data name="AdjustPlanLabelFormat" xml:space="preserve">
+    <value>[!!!!!! Adjust levels/HSL ({0}) !!!!!!]</value>
+  </data>
+  <data name="AdjustPlanLightnessFormat" xml:space="preserve">
+    <value>[!!!! light {0:0.#}% !!!!]</value>
+  </data>
+  <data name="AdjustPlanNoChanges" xml:space="preserve">
+    <value>[!!! no changes !!!]</value>
+  </data>
+  <data name="AdjustPlanSaturationFormat" xml:space="preserve">
+    <value>[!!! sat {0:0.#}% !!!]</value>
+  </data>
+  <data name="AdjustPlanWhiteFormat" xml:space="preserve">
+    <value>[!!!! white {0:0.#}% !!!!]</value>
+  </data>
+  <data name="ArchiveBudgetCompressionRatioExceeded" xml:space="preserve">
+    <value>[!!!!!!!!!!!! An archive image page exceeds the 1000:1 compression-ratio safety budget. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ArchiveBudgetDeclaredSizeExceeded" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Archive image pages exceed the 4 GiB declared-size safety budget. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ArchiveBudgetEntryCountExceeded" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Archive entry count exceeds the 10,000-entry safety budget. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ArchiveBudgetEntryNamesExceeded" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Archive entry-name metadata exceeds the 4 MiB safety budget. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ArchiveDecoderSentNoPages" xml:space="preserve">
+    <value>[!!!!!!!!! The decoder sent no archive pages. !!!!!!!!!]</value>
+  </data>
+  <data name="ArchiveReadProgressFirstPage" xml:space="preserve">
+    <value>[!! Page 1 !!]</value>
+  </data>
+  <data name="ArchiveReadProgressFormat" xml:space="preserve">
+    <value>[!!!! Page {0} / {1} !!!!]</value>
+  </data>
+  <data name="BackgroundJobStateCanceled" xml:space="preserve">
+    <value>[!! Canceled !!]</value>
+  </data>
+  <data name="BackgroundJobStateDone" xml:space="preserve">
+    <value>[!! Done !!]</value>
+  </data>
+  <data name="BackgroundJobStateDoneCountFormat" xml:space="preserve">
+    <value>[!!! Done ({0}) !!!]</value>
+  </data>
+  <data name="BackgroundJobStateFailed" xml:space="preserve">
+    <value>[!! Failed !!]</value>
+  </data>
+  <data name="BackgroundJobStateRunning" xml:space="preserve">
+    <value>[!! Running !!]</value>
+  </data>
+  <data name="BackgroundJobStateUnknown" xml:space="preserve">
+    <value>[!! Unknown !!]</value>
+  </data>
+  <data name="BackgroundJobsSummaryIdleFormat" xml:space="preserve">
+    <value>[!!!!!!!!!! {0} completed, {1} faulted this session !!!!!!!!!!]</value>
+  </data>
+  <data name="BackgroundJobsSummaryRunningFormat" xml:space="preserve">
+    <value>[!!!!!!!!!! {0} running, {1} completed, {2} faulted !!!!!!!!!!]</value>
+  </data>
+  <data name="C2paExportHandedToWriterFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Source Content Credentials will be handed to {0} for an approved C2PA export write. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="C2paExportInspectionFailedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Source Content Credentials could not be inspected: {0} !!!!!!!!!!!!]</value>
+  </data>
+  <data name="C2paExportNoSourceCredentials" xml:space="preserve">
+    <value>[!!!!!!!!!!!! No source Content Credentials were found; export will not create a new C2PA manifest. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="C2paExportNoSourceFile" xml:space="preserve">
+    <value>[!!!!!!!!!!!! This export is based on a decoded bitmap without a source file, so Images cannot inspect or write source Content Credentials. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="C2paExportNotWrittenSummary" xml:space="preserve">
+    <value>[!!!! C2PA not written !!!!]</value>
+  </data>
+  <data name="C2paExportOmittedSummary" xml:space="preserve">
+    <value>[!!! C2PA omitted !!!]</value>
+  </data>
+  <data name="C2paExportPreservedSummary" xml:space="preserve">
+    <value>[!!!! C2PA preserved !!!!]</value>
+  </data>
+  <data name="C2paExportSourceMissing" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The source file was not available for C2PA inspection; export will not write Content Credentials. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="C2paExportSourcePathInvalid" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The source path could not be normalized for C2PA inspection; export will not write Content Credentials. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="C2paExportSourceUnsupportedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Source {0} is not a C2PA-supported source format; export will not write Content Credentials. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="C2paExportTargetUnsupportedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Target {0} is not a C2PA-supported export format; Images will not write Content Credentials. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="C2paExportUnknownInspectionError" xml:space="preserve">
+    <value>[!!!!!!!! unknown C2PA inspection error !!!!!!!!]</value>
+  </data>
+  <data name="C2paExportNoExtension" xml:space="preserve">
+    <value>[!! format !!]</value>
+  </data>
+  <data name="C2paExportWillNotCopyStaleFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} Export will not copy stale source credentials. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="C2paExportWillNotCreateFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} Export will not create a new C2PA manifest. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="C2paExportWillNotWriteFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} Export will not write Content Credentials. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="C2paExportWillWriteSummary" xml:space="preserve">
+    <value>[!!!!! C2PA will be written !!!!!]</value>
+  </data>
+  <data name="C2paExportWriterNotApprovedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} Export will not write Content Credentials until the writer is approved. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="C2paReadExitCodeFormat" xml:space="preserve">
+    <value>[!!!!!!!!! c2patool exited with code {0}: {1} !!!!!!!!!]</value>
+  </data>
+  <data name="C2paReadFailedFormat" xml:space="preserve">
+    <value>[!!!!!!!!! Failed to inspect C2PA manifest: {0} !!!!!!!!!]</value>
+  </data>
+  <data name="C2paReadFileNotFound" xml:space="preserve">
+    <value>[!!!! File not found. !!!!]</value>
+  </data>
+  <data name="C2paReadFormatUnsupported" xml:space="preserve">
+    <value>[!!!!!!!!!!!! File format does not support C2PA content credentials. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="C2paReadNoCredentials" xml:space="preserve">
+    <value>[!!!!!!!!!!!! No C2PA content credentials found in this file. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="C2paReadNoReadableClaims" xml:space="preserve">
+    <value>[!!!!!!!!!!!! C2PA manifest structure present but contained no readable claims. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="C2paReadOutputLimit" xml:space="preserve">
+    <value>[!!!!!!!!!!!! c2patool output exceeded the 4 MiB safety limit. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="C2paReadParseFailedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!! Failed to parse C2PA manifest JSON: {0} !!!!!!!!!!]</value>
+  </data>
+  <data name="C2paReadSettingsUnavailable" xml:space="preserve">
+    <value>[!!!!!!!!!!!! C2PA inspection skipped because Images could not create the no-network c2patool settings file. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="C2paReadStartFailed" xml:space="preserve">
+    <value>[!!!!!!!!! Failed to start c2patool process. !!!!!!!!!]</value>
+  </data>
+  <data name="C2paReadTimedOut" xml:space="preserve">
+    <value>[!!!!!!!!!! c2patool timed out reading this file. !!!!!!!!!!]</value>
+  </data>
+  <data name="C2paReadToolTooOldFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! c2patool {0} is too old to run safely. Install c2patool {1} or newer. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="C2paReadToolVersionUnknownFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! c2patool didn't say which version it is, so it isn't run on this file. Install c2patool {0} or newer. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="C2paWriterNotConfiguredSource" xml:space="preserve">
+    <value>[!!!! Not configured !!!!]</value>
+  </data>
+  <data name="C2paWriterNotConfiguredStatus" xml:space="preserve">
+    <value>[!!!!!!!!!!!! No approved C2PA export writer is configured. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ClipboardDirectoryRequired" xml:space="preserve">
+    <value>[!!!!!!!! Clipboard directory is required. !!!!!!!!]</value>
+  </data>
+  <data name="ClipboardImageUnreadable" xml:space="preserve">
+    <value>[!!!!!!!!! Could not read the clipboard image !!!!!!!!!]</value>
+  </data>
+  <data name="ClipboardNoImage" xml:space="preserve">
+    <value>[!!!!!!!!! Clipboard does not contain an image !!!!!!!!!]</value>
+  </data>
+  <data name="ClipboardNoSupportedFile" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Clipboard file list does not contain a supported image !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ClipboardPasteFailedFormat" xml:space="preserve">
+    <value>[!!!!! Paste failed: {0} !!!!!]</value>
+  </data>
+  <data name="ClipboardPasted" xml:space="preserve">
+    <value>[!!!!!! Pasted from clipboard !!!!!!]</value>
+  </data>
+  <data name="ClipboardTempFolderFailed" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Paste failed: could not create a temporary folder !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ExportDestinationNoDirectory" xml:space="preserve">
+    <value>[!!!!!!!!! Export destination has no directory. !!!!!!!!!]</value>
+  </data>
+  <data name="ExportDestinationRequired" xml:space="preserve">
+    <value>[!!!!!!!! A destination path is required. !!!!!!!!]</value>
+  </data>
+  <data name="ExportFilterAllFiles" xml:space="preserve">
+    <value>[!!!! All files|*.* !!!!]</value>
+  </data>
+  <data name="ExportFilterPortableBitmap" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Portable bitmap|*.ppm;*.pgm;*.pbm;*.pnm;*.pam;*.pfm !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ExportFilterProductionScientific" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Production and scientific|*.dcx;*.pcx;*.pcd;*.pcds;*.pgx;*.six;*.sixel;*.vicar;*.viff;*.vips !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ExportLosslessCropInvalid" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Crop operation parameters are not valid for lossless JPEG writeback. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ExportLosslessNeedsJpeg" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Lossless JPEG writeback needs a file that really is a JPEG. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ExportLosslessNeedsOneOperation" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Lossless JPEG writeback requires exactly one enabled operation. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ExportLosslessRotateInvalid" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Rotate operation parameters are not valid for lossless JPEG writeback. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ExportLosslessSkipsOrientation" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Lossless JPEG writeback is skipped for files with EXIF orientation metadata. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ExportLosslessUnsupportedOperation" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Lossless JPEG writeback currently supports crop and right-angle rotate operations only. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ExportNoPixelData" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The displayed image has no pixel data to export. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ExportOverwriteFlatRasterOnly" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Source overwrite supports only flat raster image files such as JPEG, PNG, WebP, TIFF, GIF, BMP, HEIC/AVIF/JXL, and similar bitmap formats. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ExportSourceMissing" xml:space="preserve">
+    <value>[!!!!!!! Source image does not exist. !!!!!!!]</value>
+  </data>
+  <data name="ExportSourcePathRequired" xml:space="preserve">
+    <value>[!!!!!!!! A source image path is required. !!!!!!!!]</value>
+  </data>
+  <data name="GoogleTakeoutDetailsLabel" xml:space="preserve">
+    <value>[!!!!!! Google Takeout details !!!!!!]</value>
+  </data>
+  <data name="ImportInboxAlreadyInDestination" xml:space="preserve">
+    <value>[!!!!!! Already in destination !!!!!!]</value>
+  </data>
+  <data name="ImportInboxAlreadyInDestinationDuplicateFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Already in destination; duplicate {0}/{1} in inbox !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ImportInboxDuplicateFormat" xml:space="preserve">
+    <value>[!!!!!!! Duplicate {0}/{1} in inbox !!!!!!!]</value>
+  </data>
+  <data name="ImportInboxFirstOfDuplicatesFormat" xml:space="preserve">
+    <value>[!!!!!!!!! First copy of {0} inbox duplicates !!!!!!!!!]</value>
+  </data>
+  <data name="ImportInboxGpsCheckFailed" xml:space="preserve">
+    <value>[!!!!!!!!!!!! GPS metadata could not be checked and removed, so the import was not completed. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ImportInboxLocationNotRewritable" xml:space="preserve">
+    <value>[!!!!!!!!!!!! This file carries location metadata that Images cannot rewrite, so the import was not completed. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ImportInboxReadyToImport" xml:space="preserve">
+    <value>[!!!! Ready to import !!!!]</value>
+  </data>
+  <data name="ImportInboxRecoveredElsewhereFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} The original file could not be returned to its source location and was recovered to "{1}". !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ImportInboxSidecarTooLargeFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Existing sidecar is {0}, which exceeds the {1} rollback snapshot limit. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ImportInboxSourceMissing" xml:space="preserve">
+    <value>[!!!!!!!! Source file no longer exists. !!!!!!!!]</value>
+  </data>
+  <data name="JpegTranCropApplied" xml:space="preserve">
+    <value>[!!!!!!!!!!! JPEG crop applied losslessly with jpegtran. !!!!!!!!!!!]</value>
+  </data>
+  <data name="JpegTranCropAppliedAfterTrim" xml:space="preserve">
+    <value>[!!!!!!!!!!!! JPEG crop applied losslessly with jpegtran after confirmed MCU trim. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="JpegTranCropFailedFormat" xml:space="preserve">
+    <value>[!!!!!! JPEG crop failed: {0} !!!!!!]</value>
+  </data>
+  <data name="JpegTranCropJpegOnly" xml:space="preserve">
+    <value>[!!!!!!!!!! jpegtran crop writeback is JPEG-only. !!!!!!!!!!]</value>
+  </data>
+  <data name="JpegTranEmptyOutputFile" xml:space="preserve">
+    <value>[!!!!!!!!!! jpegtran created an empty output file. !!!!!!!!!!]</value>
+  </data>
+  <data name="JpegTranExitCodeDetailsFormat" xml:space="preserve">
+    <value>[!!!!!!!!! jpegtran exited with code {0}: {1} !!!!!!!!!]</value>
+  </data>
+  <data name="JpegTranExitCodeFormat" xml:space="preserve">
+    <value>[!!!!!!!! jpegtran exited with code {0}. !!!!!!!!]</value>
+  </data>
+  <data name="JpegTranMetadataNotUpdatedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!! the metadata could not be updated: {0} !!!!!!!!!!]</value>
+  </data>
+  <data name="JpegTranNoDirectory" xml:space="preserve">
+    <value>[!!!!!!!! source file has no directory. !!!!!!!!]</value>
+  </data>
+  <data name="JpegTranNoOutputFile" xml:space="preserve">
+    <value>[!!!!!!!!!! jpegtran did not create an output file. !!!!!!!!!!]</value>
+  </data>
+  <data name="JpegTranOutputLimit" xml:space="preserve">
+    <value>[!!!!!!!!!!!! jpegtran output exceeded the 4 MiB safety limit. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="JpegTranOutputNotDecodedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!! jpegtran output could not be decoded: {0} !!!!!!!!!!!]</value>
+  </data>
+  <data name="JpegTranOutputNotJpeg" xml:space="preserve">
+    <value>[!!!!!!!!! jpegtran output is not a JPEG file. !!!!!!!!!]</value>
+  </data>
+  <data name="JpegTranOutputSizeMismatchFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! jpegtran output size was {0}x{1}, expected {2}x{3}. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="JpegTranRotationApplied" xml:space="preserve">
+    <value>[!!!!!!!!!!!! JPEG rotation applied losslessly with jpegtran. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="JpegTranRotationAppliedAfterTrim" xml:space="preserve">
+    <value>[!!!!!!!!!!!! JPEG rotation applied losslessly with jpegtran after confirmed MCU trim. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="JpegTranRotationFailedFormat" xml:space="preserve">
+    <value>[!!!!!!! JPEG rotation failed: {0} !!!!!!!]</value>
+  </data>
+  <data name="JpegTranRotationJpegOnly" xml:space="preserve">
+    <value>[!!!!!!!!!!! jpegtran rotation writeback is JPEG-only. !!!!!!!!!!!]</value>
+  </data>
+  <data name="JpegTranTimedOut" xml:space="preserve">
+    <value>[!!!!! jpegtran timed out. !!!!!]</value>
+  </data>
+  <data name="KeywordSetApplyFailedFormat" xml:space="preserve">
+    <value>[!!! Failed: {0} !!!]</value>
+  </data>
+  <data name="KeywordSetNotFound" xml:space="preserve">
+    <value>[!!!!!! Keyword set not found. !!!!!!]</value>
+  </data>
+  <data name="KeywordSetStoreLabel" xml:space="preserve">
+    <value>[!!!!! Keyword-set store !!!!!]</value>
+  </data>
+  <data name="NavigatorRenamedExtensionUnsupported" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The renamed file extension is not supported by Images. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="NavigatorRenamedFileMissing" xml:space="preserve">
+    <value>[!!!!!!!!! The renamed file no longer exists. !!!!!!!!!]</value>
+  </data>
+  <data name="NavigatorRenamedSourceNotListed" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The renamed source is no longer in the navigator list. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="PicasaSettingsFileLabel" xml:space="preserve">
+    <value>[!!!!! Picasa settings file !!!!!]</value>
+  </data>
+  <data name="RawDevelopPlanAsShot" xml:space="preserve">
+    <value>[!! as shot !!]</value>
+  </data>
+  <data name="RawDevelopPlanAutoWhiteBalance" xml:space="preserve">
+    <value>[!!!!! auto white balance !!!!!]</value>
+  </data>
+  <data name="RawDevelopPlanCurveDarksFormat" xml:space="preserve">
+    <value>[!!!!!! curve darks {0:+0;-0;0} !!!!!!]</value>
+  </data>
+  <data name="RawDevelopPlanCurveLightsFormat" xml:space="preserve">
+    <value>[!!!!!! curve lights {0:+0;-0;0} !!!!!!]</value>
+  </data>
+  <data name="RawDevelopPlanCurveMidtonesFormat" xml:space="preserve">
+    <value>[!!!!!!! curve midtones {0:+0;-0;0} !!!!!!!]</value>
+  </data>
+  <data name="RawDevelopPlanExposureFormat" xml:space="preserve">
+    <value>[!!!!!!!! exposure {0:+0.0#;-0.0#;0} EV !!!!!!!!]</value>
+  </data>
+  <data name="RawDevelopPlanHighlightsFormat" xml:space="preserve">
+    <value>[!!!!!! highlights {0:+0;-0;0} !!!!!!]</value>
+  </data>
+  <data name="RawDevelopPlanLabelFormat" xml:space="preserve">
+    <value>[!!!!! RAW develop ({0}) !!!!!]</value>
+  </data>
+  <data name="RawDevelopPlanShadowsFormat" xml:space="preserve">
+    <value>[!!!!! shadows {0:+0;-0;0} !!!!!]</value>
+  </data>
+  <data name="RawDevelopPlanTemperatureFormat" xml:space="preserve">
+    <value>[!!!!!! temperature {0:+0;-0;0} !!!!!!]</value>
+  </data>
+  <data name="RawDevelopPlanTintFormat" xml:space="preserve">
+    <value>[!!!! tint {0:+0;-0;0} !!!!]</value>
+  </data>
+  <data name="RenameExtensionRequired" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Extension must contain at least one supported format suffix. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RenameExtensionUnsupportedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!! Extension '{0}' is not supported by Images. !!!!!!!!!!!]</value>
+  </data>
+  <data name="RenameFileNameNeedsValidCharacter" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Filename must contain at least one valid character. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RenameNoAvailableTarget" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Rename could not resolve an available target after 100 attempts. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RenameRecoveryDetailFormat" xml:space="preserve">
+    <value>[!!!!! {0} from {1} to {2}. !!!!!]</value>
+  </data>
+  <data name="RenameReservedDeviceNameFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! "{0}" is a name Windows keeps for a device, so a file can't use it. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RenameTargetFolderRequired" xml:space="preserve">
+    <value>[!!!!!!! Target folder is required. !!!!!!!]</value>
+  </data>
+  <data name="RenameTargetMissingAfterMoveFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Windows reported the rename as done, but {0} doesn't exist, so nothing was recorded. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="RenameUndoTargetMissing" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Undo did not produce the expected target file. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ShellIntegrationFileNotFoundFormat" xml:space="preserve">
+    <value>[!!!!! File not found: {0} !!!!!]</value>
+  </data>
+  <data name="ShellIntegrationFilePathRequired" xml:space="preserve">
+    <value>[!!!!!! A file path is required. !!!!!!]</value>
+  </data>
+  <data name="ShellIntegrationFolderNotFoundFormat" xml:space="preserve">
+    <value>[!!!!!! Folder not found: {0} !!!!!!]</value>
+  </data>
+  <data name="ShellIntegrationFolderPathRequired" xml:space="preserve">
+    <value>[!!!!!!! A folder path is required. !!!!!!!]</value>
+  </data>
+  <data name="ShellIntegrationPathNotFound" xml:space="preserve">
+    <value>[!!!! Path not found. !!!!]</value>
+  </data>
+  <data name="ShellIntegrationPathRequired" xml:space="preserve">
+    <value>[!!!!! A path is required. !!!!!]</value>
+  </data>
+  <data name="ShellIntegrationTargetRequired" xml:space="preserve">
+    <value>[!!!!!!! A shell target is required. !!!!!!!]</value>
+  </data>
+  <data name="SqliteTrustedSchemaNotHardened" xml:space="preserve">
+    <value>[!!!!!!!!!!!! SQLite trusted-schema hardening could not be enabled. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="StoreExtensionAv1Name" xml:space="preserve">
+    <value>[!!!!! AV1 Video Extension !!!!!]</value>
+  </data>
+  <data name="StoreExtensionHeifName" xml:space="preserve">
+    <value>[!!!!!! HEIF Image Extensions !!!!!!]</value>
+  </data>
+  <data name="StoreExtensionHevcName" xml:space="preserve">
+    <value>[!!!!!! HEVC Video Extensions !!!!!!]</value>
+  </data>
+  <data name="WatchFolderFolderMissingFormat" xml:space="preserve">
+    <value>[!!!!!!!! The folder '{0}' doesn't exist. !!!!!!!!]</value>
+  </data>
+  <data name="WatchFolderNoOutputFolder" xml:space="preserve">
+    <value>[!!!!!! No output folder is set. !!!!!!]</value>
+  </data>
+  <data name="WatchFolderOutputInsideWatched" xml:space="preserve">
+    <value>[!!!!!!!!!!!! The output folder can't be the watched folder or inside it. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="WatchFolderPresetMissingFormat" xml:space="preserve">
+    <value>[!!!!!!!! The preset '{0}' doesn't exist. !!!!!!!!]</value>
+  </data>
+  <data name="WatchFolderPresetUnreadableFormat" xml:space="preserve">
+    <value>[!!!!!!!!! The preset '{0}' can't be read: {1} !!!!!!!!!]</value>
+  </data>
+  <data name="WritebackBackupFailedCanceled" xml:space="preserve">
+    <value>[!!!!!!!!!!!! A backup could not be created before overwriting the file. The write was canceled to protect your original. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="ArchiveDecoderSentNoListing" xml:space="preserve">
+    <value>[!!!!!!!!! The decoder sent no archive listing. !!!!!!!!!]</value>
+  </data>
+  <data name="C2paEgressPurpose" xml:space="preserve">
+    <value>[!!!!!!!!!!!! C2PA inspection via c2patool (remote manifest fetch disabled) !!!!!!!!!!!!]</value>
+  </data>
+  <data name="KeywordSetAppliedFormat_One" xml:space="preserve">
+    <value>[!!!!!!!! Applied {0} keyword from "{1}". !!!!!!!!]</value>
+  </data>
+  <data name="KeywordSetAppliedFormat_Other" xml:space="preserve">
+    <value>[!!!!!!!! Applied {0} keywords from "{1}". !!!!!!!!]</value>
+  </data>
 </root>

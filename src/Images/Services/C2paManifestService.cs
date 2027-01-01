@@ -118,16 +118,16 @@ public static class C2paManifestService
         {
             return C2paExportHandoff.Omitted(
                 C2paExportReason.TargetFormatUnsupported,
-                "C2PA omitted",
-                $"Target {FormatExtension(targetExt)} is not a C2PA-supported export format; Images will not write Content Credentials.");
+                Strings.C2paExportOmittedSummary,
+                Strings.Format(nameof(Strings.C2paExportTargetUnsupportedFormat), FormatExtension(targetExt)));
         }
 
         if (string.IsNullOrWhiteSpace(sourcePath))
         {
             return C2paExportHandoff.Omitted(
                 C2paExportReason.SourcePathUnavailable,
-                "C2PA not written",
-                "This export is based on a decoded bitmap without a source file, so Images cannot inspect or write source Content Credentials.");
+                Strings.C2paExportNotWrittenSummary,
+                Strings.C2paExportNoSourceFile);
         }
 
         string normalizedSourcePath;
@@ -140,16 +140,16 @@ public static class C2paManifestService
             _log.LogWarning(ex, "Could not normalize C2PA export source path {Path}", sourcePath);
             return C2paExportHandoff.Omitted(
                 C2paExportReason.SourcePathUnavailable,
-                "C2PA not written",
-                "The source path could not be normalized for C2PA inspection; export will not write Content Credentials.");
+                Strings.C2paExportNotWrittenSummary,
+                Strings.C2paExportSourcePathInvalid);
         }
 
         if (!File.Exists(normalizedSourcePath))
         {
             return C2paExportHandoff.Omitted(
                 C2paExportReason.SourceFileMissing,
-                "C2PA not written",
-                "The source file was not available for C2PA inspection; export will not write Content Credentials.");
+                Strings.C2paExportNotWrittenSummary,
+                Strings.C2paExportSourceMissing);
         }
 
         var sourceExt = NormalizeExtension(Path.GetExtension(normalizedSourcePath));
@@ -157,8 +157,8 @@ public static class C2paManifestService
         {
             return C2paExportHandoff.Omitted(
                 C2paExportReason.SourceFormatUnsupported,
-                "C2PA not written",
-                $"Source {FormatExtension(sourceExt)} is not a C2PA-supported source format; export will not write Content Credentials.");
+                Strings.C2paExportNotWrittenSummary,
+                Strings.Format(nameof(Strings.C2paExportSourceUnsupportedFormat), FormatExtension(sourceExt)));
         }
 
         var runtime = (inspectRuntime ?? C2paToolRuntime.Inspect)();
@@ -166,8 +166,8 @@ public static class C2paManifestService
         {
             return C2paExportHandoff.Omitted(
                 C2paExportReason.InspectionRuntimeUnavailable,
-                "C2PA not written",
-                $"{runtime.StatusText} Export will not write Content Credentials.",
+                Strings.C2paExportNotWrittenSummary,
+                Strings.Format(nameof(Strings.C2paExportWillNotWriteFormat), runtime.StatusText),
                 sourceInspection: null,
                 inspectionRuntime: runtime);
         }
@@ -180,10 +180,10 @@ public static class C2paManifestService
         {
             return C2paExportHandoff.Omitted(
                 C2paExportReason.SourceHasNoManifest,
-                "C2PA not written",
+                Strings.C2paExportNotWrittenSummary,
                 sourceInspection.CannotHoldCredentials
-                    ? $"{sourceInspection.ErrorMessage} Export will not create a new C2PA manifest."
-                    : "No source Content Credentials were found; export will not create a new C2PA manifest.",
+                    ? Strings.Format(nameof(Strings.C2paExportWillNotCreateFormat), sourceInspection.ErrorMessage)
+                    : Strings.C2paExportNoSourceCredentials,
                 sourceInspection,
                 runtime);
         }
@@ -192,8 +192,8 @@ public static class C2paManifestService
         {
             return C2paExportHandoff.Omitted(
                 C2paExportReason.InspectionRuntimeUnavailable,
-                "C2PA not written",
-                $"{sourceInspection.ErrorMessage ?? runtime.StatusText} Export will not write Content Credentials.",
+                Strings.C2paExportNotWrittenSummary,
+                Strings.Format(nameof(Strings.C2paExportWillNotWriteFormat), sourceInspection.ErrorMessage ?? runtime.StatusText),
                 sourceInspection,
                 runtime);
         }
@@ -202,8 +202,8 @@ public static class C2paManifestService
         {
             return C2paExportHandoff.Omitted(
                 C2paExportReason.InspectionFailed,
-                "C2PA not written",
-                $"Source Content Credentials could not be inspected: {sourceInspection.ErrorMessage ?? "unknown C2PA inspection error"}",
+                Strings.C2paExportNotWrittenSummary,
+                Strings.Format(nameof(Strings.C2paExportInspectionFailedFormat), sourceInspection.ErrorMessage ?? Strings.C2paExportUnknownInspectionError),
                 sourceInspection,
                 runtime);
         }
@@ -211,13 +211,13 @@ public static class C2paManifestService
         var writer = (inspectWriter ?? C2paExportWriterRuntimeStatus.NotConfigured)();
         if (!writer.Available)
         {
-            var reason = writer.Source.Equals("Not configured", StringComparison.OrdinalIgnoreCase)
+            var reason = writer.Source.Equals(Strings.C2paWriterNotConfiguredSource, StringComparison.OrdinalIgnoreCase)
                 ? C2paExportReason.WriterNotConfigured
                 : C2paExportReason.WriterRuntimeUnavailable;
             return C2paExportHandoff.Omitted(
                 reason,
-                "C2PA omitted",
-                $"{writer.StatusText} Export will not copy stale source credentials.",
+                Strings.C2paExportOmittedSummary,
+                Strings.Format(nameof(Strings.C2paExportWillNotCopyStaleFormat), writer.StatusText),
                 sourceInspection,
                 runtime,
                 writer);
@@ -227,8 +227,8 @@ public static class C2paManifestService
         {
             return C2paExportHandoff.Omitted(
                 C2paExportReason.WriterNotApproved,
-                "C2PA omitted",
-                $"{writer.StatusText} Export will not write Content Credentials until the writer is approved.",
+                Strings.C2paExportOmittedSummary,
+                Strings.Format(nameof(Strings.C2paExportWriterNotApprovedFormat), writer.StatusText),
                 sourceInspection,
                 runtime,
                 writer);
@@ -237,8 +237,8 @@ public static class C2paManifestService
         return new C2paExportHandoff(
             C2paExportAction.WriteWithRuntime,
             C2paExportReason.ReadyToWrite,
-            "C2PA will be written",
-            $"Source Content Credentials will be handed to {writer.Source} for an approved C2PA export write.",
+            Strings.C2paExportWillWriteSummary,
+            Strings.Format(nameof(Strings.C2paExportHandedToWriterFormat), writer.Source),
             sourceInspection,
             runtime,
             writer);
@@ -251,11 +251,11 @@ public static class C2paManifestService
         string? trustListDirectory = null)
     {
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
-            return C2paInspectionResult.NoManifest("File not found.");
+            return C2paInspectionResult.NoManifest(Strings.C2paReadFileNotFound);
 
         var ext = Path.GetExtension(path);
         if (!SupportedExtensionSet.Contains(ext))
-            return C2paInspectionResult.NoManifest("File format does not support C2PA content credentials.");
+            return C2paInspectionResult.NoManifest(Strings.C2paReadFormatUnsupported);
 
         // c2patool reads a manifest only from the container form of JPEG XL. A bare codestream has
         // nowhere to keep one, which "none found" would hide.
@@ -272,8 +272,8 @@ public static class C2paManifestService
         if (IsTooOld(runtime.Version))
         {
             return C2paInspectionResult.RuntimeUnavailable(VersionOf(runtime.Version) is null
-                ? $"c2patool didn't say which version it is, so it isn't run on this file. Install c2patool {MinimumToolVersion} or newer."
-                : $"c2patool {runtime.Version} is too old to run safely. Install c2patool {MinimumToolVersion} or newer.");
+                ? Strings.Format(nameof(Strings.C2paReadToolVersionUnknownFormat), MinimumToolVersion)
+                : Strings.Format(nameof(Strings.C2paReadToolTooOldFormat), runtime.Version, MinimumToolVersion));
         }
 
         try
@@ -282,7 +282,7 @@ public static class C2paManifestService
             if (settingsPath is null)
             {
                 return C2paInspectionResult.Error(
-                    "C2PA inspection skipped because Images could not create the no-network c2patool settings file.");
+                    Strings.C2paReadSettingsUnavailable);
             }
 
             // c2patool runs in a container that can't open the user's folders (V140-334), so it
@@ -304,7 +304,7 @@ public static class C2paManifestService
         catch (Exception ex)
         {
             _log.LogWarning(ex, "Failed to inspect C2PA manifest for {Path}", path);
-            return C2paInspectionResult.Error($"Failed to inspect C2PA manifest: {ex.Message}");
+            return C2paInspectionResult.Error(Strings.Format(nameof(Strings.C2paReadFailedFormat), ex.Message));
         }
     }
 
@@ -385,19 +385,19 @@ public static class C2paManifestService
                 if (result.Status == BoundedProcessStatus.StartFailed)
                 {
                     _log.LogWarning("Failed to start c2patool process for {Path}", path);
-                    return C2paInspectionResult.Error("Failed to start c2patool process.");
+                    return C2paInspectionResult.Error(Strings.C2paReadStartFailed);
                 }
 
                 if (result.TimedOut)
                 {
                     _log.LogWarning("c2patool timed out reading {Path}", path);
-                    return C2paInspectionResult.Error("c2patool timed out reading this file.");
+                    return C2paInspectionResult.Error(Strings.C2paReadTimedOut);
                 }
 
                 if (result.OutputLimitExceeded)
                 {
                     _log.LogWarning("c2patool exceeded its output limit reading {Path}", path);
-                    return C2paInspectionResult.Error("c2patool output exceeded the 4 MiB safety limit.");
+                    return C2paInspectionResult.Error(Strings.C2paReadOutputLimit);
                 }
 
                 exitCode = result.ExitCode ?? -1;
@@ -408,7 +408,7 @@ public static class C2paManifestService
             stopwatch.Stop();
             NetworkEgressService.Record(
                 "process://c2patool/inspect",
-                "C2PA inspection via c2patool (remote manifest fetch disabled)",
+                Strings.C2paEgressPurpose,
                 Encoding.UTF8.GetByteCount(stdout) + Encoding.UTF8.GetByteCount(stderr),
                 stopwatch.ElapsedMilliseconds);
         }
@@ -419,7 +419,7 @@ public static class C2paManifestService
                 stderr.Contains("no manifest", StringComparison.OrdinalIgnoreCase) ||
                 stdout.Contains("no claim found", StringComparison.OrdinalIgnoreCase))
             {
-                return C2paInspectionResult.NoManifest("No C2PA content credentials found in this file.");
+                return C2paInspectionResult.NoManifest(Strings.C2paReadNoCredentials);
             }
 
             _log.LogWarning(
@@ -428,11 +428,11 @@ public static class C2paManifestService
                 path,
                 TrimToFirstLine(stderr));
             return C2paInspectionResult.Error(
-                $"c2patool exited with code {exitCode}: {TrimToFirstLine(stderr)}");
+                Strings.Format(nameof(Strings.C2paReadExitCodeFormat), exitCode, TrimToFirstLine(stderr)));
         }
 
         if (string.IsNullOrWhiteSpace(stdout))
-            return C2paInspectionResult.NoManifest("No C2PA content credentials found in this file.");
+            return C2paInspectionResult.NoManifest(Strings.C2paReadNoCredentials);
 
         return WithAssetSize(ParseManifestJson(stdout, usedList), path);
     }
@@ -521,7 +521,7 @@ public static class C2paManifestService
             }
 
             if (manifests.Count == 0)
-                return C2paInspectionResult.NoManifest("C2PA manifest structure present but contained no readable claims.");
+                return C2paInspectionResult.NoManifest(Strings.C2paReadNoReadableClaims);
 
             var activeClaim = manifests.FirstOrDefault(m => m.Label == activeManifestLabel) ?? manifests[^1];
 
@@ -541,7 +541,7 @@ public static class C2paManifestService
         catch (JsonException ex)
         {
             _log.LogWarning(ex, "Failed to parse C2PA manifest JSON");
-            return C2paInspectionResult.Error($"Failed to parse C2PA manifest JSON: {ex.Message}");
+            return C2paInspectionResult.Error(Strings.Format(nameof(Strings.C2paReadParseFailedFormat), ex.Message));
         }
     }
 
@@ -902,7 +902,7 @@ public static class C2paManifestService
     }
 
     private static string FormatExtension(string extension)
-        => string.IsNullOrWhiteSpace(extension) ? "format" : extension;
+        => string.IsNullOrWhiteSpace(extension) ? Strings.C2paExportNoExtension : extension;
 }
 
 public enum C2paStatus
@@ -1041,7 +1041,7 @@ public sealed record C2paExportHandoff(
         => new(
             C2paExportAction.Preserve,
             C2paExportReason.PreservedSource,
-            "C2PA preserved",
+            Strings.C2paExportPreservedSummary,
             detail,
             sourceInspection,
             null,
@@ -1057,8 +1057,8 @@ public sealed record C2paExportWriterRuntimeStatus(
     public static C2paExportWriterRuntimeStatus NotConfigured() => new(
         Available: false,
         Approved: false,
-        Source: "Not configured",
-        StatusText: "No approved C2PA export writer is configured.");
+        Source: Strings.C2paWriterNotConfiguredSource,
+        StatusText: Strings.C2paWriterNotConfiguredStatus);
 
     public static C2paExportWriterRuntimeStatus ApprovedRuntime(string source, string statusText) => new(
         Available: true,

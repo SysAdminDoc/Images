@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows.Media.Imaging;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -46,18 +47,18 @@ public static class StoreExtensionService
 
     // Microsoft Store product IDs for codec extensions that enable WIC decode of modern formats.
     // These are stable across Windows 10/11 versions.
-    private static readonly StoreExtensionInfo HeifExtension = new(
-        "HEIF Image Extensions",
+    private static StoreExtensionInfo HeifExtension => new(
+        Strings.StoreExtensionHeifName,
         "9pmmsr1cgpwg",
         "ms-windows-store://pdp/?productid=9pmmsr1cgpwg");
 
-    private static readonly StoreExtensionInfo HevcExtension = new(
-        "HEVC Video Extensions",
+    private static StoreExtensionInfo HevcExtension => new(
+        Strings.StoreExtensionHevcName,
         "9n4wgh0z6vhq",
         "ms-windows-store://pdp/?productid=9n4wgh0z6vhq");
 
-    private static readonly StoreExtensionInfo Av1Extension = new(
-        "AV1 Video Extension",
+    private static StoreExtensionInfo Av1Extension => new(
+        Strings.StoreExtensionAv1Name,
         "9mvzqvxjbq9v",
         "ms-windows-store://pdp/?productid=9mvzqvxjbq9v");
 

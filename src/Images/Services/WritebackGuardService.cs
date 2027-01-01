@@ -209,7 +209,7 @@ public static class WritebackGuardService
 
         var backupPath = CreateBackup(sourcePath, mode);
         if (backupPath is null && File.Exists(sourcePath))
-            throw new IOException("A backup could not be created before overwriting the file. The write was canceled to protect your original.");
+            throw new IOException(Strings.WritebackBackupFailedCanceled);
 
         return backupPath;
     }

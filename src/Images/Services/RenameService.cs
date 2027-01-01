@@ -147,7 +147,7 @@ public sealed class RenameService
     public static void ThrowIfReservedDeviceName(string stem, string paramName)
     {
         if (IsReservedDeviceName(stem))
-            throw new ArgumentException($"\"{stem}\" is a name Windows keeps for a device, so a file can't use it.", paramName);
+            throw new ArgumentException(Strings.Format(nameof(Strings.RenameReservedDeviceNameFormat), stem), paramName);
     }
 
     /// <summary>
@@ -191,7 +191,7 @@ public sealed class RenameService
     public static string ResolveTargetPath(string folder, string desiredStem, string extension, string? currentPath)
     {
         if (string.IsNullOrWhiteSpace(folder))
-            throw new ArgumentException("Target folder is required.", nameof(folder));
+            throw new ArgumentException(Strings.RenameTargetFolderRequired, nameof(folder));
 
         folder = Path.GetFullPath(folder);
         var ext = NormalizeExtension(extension);
@@ -199,7 +199,7 @@ public sealed class RenameService
 
         var baseName = Sanitize(desiredStem);
         if (string.IsNullOrEmpty(baseName))
-            throw new ArgumentException("Filename must contain at least one valid character.", nameof(desiredStem));
+            throw new ArgumentException(Strings.RenameFileNameNeedsValidCharacter, nameof(desiredStem));
         ThrowIfReservedDeviceName(baseName, nameof(desiredStem));
 
         var candidate = Path.Combine(folder, baseName + ext);
@@ -218,16 +218,16 @@ public sealed class RenameService
     private static void ValidateTargetExtension(string extension, string? currentPath)
     {
         if (string.IsNullOrEmpty(extension))
-            throw new ArgumentException("Extension must contain at least one supported format suffix.", nameof(extension));
+            throw new ArgumentException(Strings.RenameExtensionRequired, nameof(extension));
 
         if (!IsSupportedTargetExtension(extension, currentPath))
-            throw new ArgumentException($"Extension '{extension}' is not supported by Images.", nameof(extension));
+            throw new ArgumentException(Strings.Format(nameof(Strings.RenameExtensionUnsupportedFormat), extension), nameof(extension));
     }
 
     private void ThrowIfMoveLeftNoFile(string targetPath)
     {
         if (!_fileSystem.FileExists(targetPath))
-            throw new IOException($"Windows reported the rename as done, but {Path.GetFileName(targetPath)} doesn't exist, so nothing was recorded.");
+            throw new IOException(Strings.Format(nameof(Strings.RenameTargetMissingAfterMoveFormat), Path.GetFileName(targetPath)));
     }
 
     private static bool IsSame(string a, string? b)
@@ -265,7 +265,7 @@ public sealed class RenameService
 
         var clean = Sanitize(desiredStem);
         if (string.IsNullOrEmpty(clean))
-            throw new ArgumentException("Filename must contain at least one valid character.", nameof(desiredStem));
+            throw new ArgumentException(Strings.RenameFileNameNeedsValidCharacter, nameof(desiredStem));
 
         var folder = Path.GetDirectoryName(currentPath)!;
         string target = currentPath;
@@ -292,7 +292,7 @@ public sealed class RenameService
             }
         }
 
-        throw new IOException("Rename could not resolve an available target after 100 attempts.");
+        throw new IOException(Strings.RenameNoAvailableTarget);
     }
 
     /// <summary>
@@ -310,7 +310,7 @@ public sealed class RenameService
 
         var clean = Sanitize(desiredStem);
         if (string.IsNullOrEmpty(clean))
-            throw new ArgumentException("Filename must contain at least one valid character.", nameof(desiredStem));
+            throw new ArgumentException(Strings.RenameFileNameNeedsValidCharacter, nameof(desiredStem));
         ThrowIfReservedDeviceName(clean, nameof(desiredStem));
 
         var folder = Path.GetFullPath(Path.GetDirectoryName(currentPath)!);
@@ -364,7 +364,7 @@ public sealed class RenameService
             return result with { Paired = paired };
         }
 
-        throw new IOException("Rename could not resolve an available target after 100 attempts.");
+        throw new IOException(Strings.RenameNoAvailableTarget);
     }
 
     /// <summary>
@@ -544,7 +544,7 @@ public sealed class RenameService
         }
 
         if (moved is null || !File.Exists(restoreTo))
-            throw new IOException("Undo did not produce the expected target file.");
+            throw new IOException(Strings.RenameUndoTargetMissing);
 
         return entry with
         {
@@ -606,7 +606,7 @@ public sealed class RenameService
                 sourcePath,
                 targetPath,
                 recoveryTitle,
-                $"{recoveryTitle} from {Path.GetFileName(sourcePath)} to {Path.GetFileName(targetPath)}.",
+                Strings.Format(nameof(Strings.RenameRecoveryDetailFormat), recoveryTitle, Path.GetFileName(sourcePath), Path.GetFileName(targetPath)),
                 recoverySidecars,
                 batchId);
         }

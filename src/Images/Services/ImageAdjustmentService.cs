@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Windows.Media.Imaging;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -26,22 +27,22 @@ public sealed record ImageAdjustmentPlan(
         Near(Lightness, 100);
 
     public string Label => IsIdentity
-        ? "Adjust"
-        : $"Adjust levels/HSL ({Summary})";
+        ? Strings.AdjustPlanLabel
+        : Strings.Format(nameof(Strings.AdjustPlanLabelFormat), Summary);
 
     public string Summary
     {
         get
         {
             var parts = new List<string>(7);
-            if (!Near(BlackPoint, 0)) parts.Add($"black {BlackPoint:0.#}%");
-            if (!Near(WhitePoint, 100)) parts.Add($"white {WhitePoint:0.#}%");
-            if (!Near(Gamma, 1)) parts.Add($"gamma {Gamma:0.##}");
-            if (!Near(Curve, 0)) parts.Add($"curve {Curve:+0.#;-0.#;0}");
-            if (!Near(Hue, 0)) parts.Add($"hue {Hue:+0.#;-0.#;0} deg");
-            if (!Near(Saturation, 100)) parts.Add($"sat {Saturation:0.#}%");
-            if (!Near(Lightness, 100)) parts.Add($"light {Lightness:0.#}%");
-            return parts.Count == 0 ? "no changes" : string.Join(", ", parts);
+            if (!Near(BlackPoint, 0)) parts.Add(Strings.Format(nameof(Strings.AdjustPlanBlackFormat), BlackPoint));
+            if (!Near(WhitePoint, 100)) parts.Add(Strings.Format(nameof(Strings.AdjustPlanWhiteFormat), WhitePoint));
+            if (!Near(Gamma, 1)) parts.Add(Strings.Format(nameof(Strings.AdjustPlanGammaFormat), Gamma));
+            if (!Near(Curve, 0)) parts.Add(Strings.Format(nameof(Strings.AdjustPlanCurveFormat), Curve));
+            if (!Near(Hue, 0)) parts.Add(Strings.Format(nameof(Strings.AdjustPlanHueFormat), Hue));
+            if (!Near(Saturation, 100)) parts.Add(Strings.Format(nameof(Strings.AdjustPlanSaturationFormat), Saturation));
+            if (!Near(Lightness, 100)) parts.Add(Strings.Format(nameof(Strings.AdjustPlanLightnessFormat), Lightness));
+            return parts.Count == 0 ? Strings.AdjustPlanNoChanges : string.Join(", ", parts);
         }
     }
 
@@ -107,23 +108,23 @@ public sealed record RawDevelopPlan(
         Near(Shadows, 0) &&
         !HasCurve;
 
-    public string Label => $"RAW develop ({Summary})";
+    public string Label => Strings.Format(nameof(Strings.RawDevelopPlanLabelFormat), Summary);
 
     public string Summary
     {
         get
         {
             var parts = new List<string>(9);
-            if (WhiteBalance == RawWhiteBalance.Auto) parts.Add("auto white balance");
-            if (!Near(Temperature, 0)) parts.Add($"temperature {Temperature:+0;-0;0}");
-            if (!Near(Tint, 0)) parts.Add($"tint {Tint:+0;-0;0}");
-            if (!Near(Exposure, 0)) parts.Add($"exposure {Exposure:+0.0#;-0.0#;0} EV");
-            if (!Near(Highlights, 0)) parts.Add($"highlights {Highlights:+0;-0;0}");
-            if (!Near(Shadows, 0)) parts.Add($"shadows {Shadows:+0;-0;0}");
-            if (!Near(CurveDarks, 0)) parts.Add($"curve darks {CurveDarks:+0;-0;0}");
-            if (!Near(CurveMidtones, 0)) parts.Add($"curve midtones {CurveMidtones:+0;-0;0}");
-            if (!Near(CurveLights, 0)) parts.Add($"curve lights {CurveLights:+0;-0;0}");
-            return parts.Count == 0 ? "as shot" : string.Join(", ", parts);
+            if (WhiteBalance == RawWhiteBalance.Auto) parts.Add(Strings.RawDevelopPlanAutoWhiteBalance);
+            if (!Near(Temperature, 0)) parts.Add(Strings.Format(nameof(Strings.RawDevelopPlanTemperatureFormat), Temperature));
+            if (!Near(Tint, 0)) parts.Add(Strings.Format(nameof(Strings.RawDevelopPlanTintFormat), Tint));
+            if (!Near(Exposure, 0)) parts.Add(Strings.Format(nameof(Strings.RawDevelopPlanExposureFormat), Exposure));
+            if (!Near(Highlights, 0)) parts.Add(Strings.Format(nameof(Strings.RawDevelopPlanHighlightsFormat), Highlights));
+            if (!Near(Shadows, 0)) parts.Add(Strings.Format(nameof(Strings.RawDevelopPlanShadowsFormat), Shadows));
+            if (!Near(CurveDarks, 0)) parts.Add(Strings.Format(nameof(Strings.RawDevelopPlanCurveDarksFormat), CurveDarks));
+            if (!Near(CurveMidtones, 0)) parts.Add(Strings.Format(nameof(Strings.RawDevelopPlanCurveMidtonesFormat), CurveMidtones));
+            if (!Near(CurveLights, 0)) parts.Add(Strings.Format(nameof(Strings.RawDevelopPlanCurveLightsFormat), CurveLights));
+            return parts.Count == 0 ? Strings.RawDevelopPlanAsShot : string.Join(", ", parts);
         }
     }
 
@@ -453,7 +454,7 @@ public static class ImageAdjustmentService
     public static BitmapSource CreatePreview(string imagePath, ImageAdjustmentPlan plan, int maxEdge = 820)
     {
         if (string.IsNullOrWhiteSpace(imagePath))
-            throw new ArgumentException("An image path is required.", nameof(imagePath));
+            throw new ArgumentException(Strings.AdjustImagePathRequired, nameof(imagePath));
 
         using var image = MagickSafeReader.Read(imagePath);
         image.AutoOrient();

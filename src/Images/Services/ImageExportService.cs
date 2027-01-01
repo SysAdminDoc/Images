@@ -29,7 +29,7 @@ public static class ImageExportService
         ".pcd", ".pcds", ".pgx", ".six", ".sixel", ".vicar", ".viff", ".vips"
     ];
 
-    public static readonly string ExportFilter = string.Join("|",
+    public static string ExportFilter => string.Join("|",
     [
         "JPEG|*.jpg;*.jpeg;*.jpe;*.jfif;*.jif",
         "PNG|*.png",
@@ -46,10 +46,10 @@ public static class ImageExportService
         "OpenEXR|*.exr",
         "Radiance HDR|*.hdr",
         "JPEG 2000|*.jp2;*.j2k;*.j2c;*.jpc;*.jpm;*.jps",
-        "Portable bitmap|*.ppm;*.pgm;*.pbm;*.pnm;*.pam;*.pfm",
+        Strings.ExportFilterPortableBitmap + "|*.ppm;*.pgm;*.pbm;*.pnm;*.pam;*.pfm",
         "X11 / Magick|*.xpm;*.xbm;*.miff;*.jng;*.wbmp;*.farbfeld;*.ff",
-        "Production and scientific|*.dcx;*.pcx;*.pcd;*.pcds;*.pgx;*.six;*.sixel;*.vicar;*.viff;*.vips",
-        "All files|*.*"
+        Strings.ExportFilterProductionScientific + "|*.dcx;*.pcx;*.pcd;*.pcds;*.pgx;*.six;*.sixel;*.vicar;*.viff;*.vips",
+        Strings.ExportFilterAllFiles + "|*.*"
     ]);
 
     public static string NormalizeExportExtension(string currentExtension)
@@ -332,11 +332,11 @@ public static class ImageExportService
     public static string Save(string sourcePath, string path, IReadOnlyList<EditOperation> operations, int pageIndex = 0)
     {
         if (string.IsNullOrWhiteSpace(sourcePath))
-            throw new ArgumentException("A source image path is required.", nameof(sourcePath));
+            throw new ArgumentException(Strings.ExportSourcePathRequired, nameof(sourcePath));
 
         var normalizedSourcePath = Path.GetFullPath(sourcePath);
         if (!File.Exists(normalizedSourcePath))
-            throw new IOException("Source image does not exist.");
+            throw new IOException(Strings.ExportSourceMissing);
 
         var target = ResolveWritableTarget(path);
 
@@ -466,16 +466,16 @@ public static class ImageExportService
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(sourcePath))
-            throw new ArgumentException("A source image path is required.", nameof(sourcePath));
+            throw new ArgumentException(Strings.ExportSourcePathRequired, nameof(sourcePath));
 
         var normalizedSourcePath = Path.GetFullPath(sourcePath);
         if (!File.Exists(normalizedSourcePath))
-            throw new IOException("Source image does not exist.");
+            throw new IOException(Strings.ExportSourceMissing);
 
         var extension = Path.GetExtension(normalizedSourcePath).ToLowerInvariant();
         var format = ResolveMagickFormat(extension);
         if (!SupportedImageFormats.IsCropWritableRasterExtension(extension) || format is null || !CanWrite(format.Value))
-            throw new InvalidOperationException("Source overwrite supports only flat raster image files such as JPEG, PNG, WebP, TIFF, GIF, BMP, HEIC/AVIF/JXL, and similar bitmap formats.");
+            throw new InvalidOperationException(Strings.ExportOverwriteFlatRasterOnly);
 
         var layout = InPlaceImageFile.Inspect(normalizedSourcePath);
         if (layout != FrameLayout.Single)
@@ -595,13 +595,13 @@ public static class ImageExportService
     {
         var enabledOperations = operations.Where(operation => operation.Enabled).ToList();
         if (enabledOperations.Count != 1)
-            return JpegTranWriteResult.NotAttempted("Lossless JPEG writeback requires exactly one enabled operation.");
+            return JpegTranWriteResult.NotAttempted(Strings.ExportLosslessNeedsOneOperation);
 
         var operation = enabledOperations[0];
         if (header.Format != MagickFormat.Jpeg)
-            return JpegTranWriteResult.NotAttempted("Lossless JPEG writeback needs a file that really is a JPEG.");
+            return JpegTranWriteResult.NotAttempted(Strings.ExportLosslessNeedsJpeg);
         if (MagickSafeReader.IsTurned(header))
-            return JpegTranWriteResult.NotAttempted("Lossless JPEG writeback is skipped for files with EXIF orientation metadata.");
+            return JpegTranWriteResult.NotAttempted(Strings.ExportLosslessSkipsOrientation);
 
         return NormalizeEditKind(operation.Kind) switch
         {
@@ -615,7 +615,7 @@ public static class ImageExportService
                     jpegTranProcessRunner,
                     allowTrim: allowLosslessJpegTrim,
                     cancellationToken: cancellationToken),
-            "crop" => JpegTranWriteResult.NotAttempted("Crop operation parameters are not valid for lossless JPEG writeback."),
+            "crop" => JpegTranWriteResult.NotAttempted(Strings.ExportLosslessCropInvalid),
             "rotate" when TryReadLosslessRotation(operation, out var rotation) =>
                 JpegTranTransformService.TryApplyExactRotation(
                     sourcePath,
@@ -626,8 +626,8 @@ public static class ImageExportService
                     jpegTranProcessRunner,
                     allowTrim: allowLosslessJpegTrim,
                     cancellationToken: cancellationToken),
-            "rotate" => JpegTranWriteResult.NotAttempted("Rotate operation parameters are not valid for lossless JPEG writeback."),
-            _ => JpegTranWriteResult.NotAttempted("Lossless JPEG writeback currently supports crop and right-angle rotate operations only.")
+            "rotate" => JpegTranWriteResult.NotAttempted(Strings.ExportLosslessRotateInvalid),
+            _ => JpegTranWriteResult.NotAttempted(Strings.ExportLosslessUnsupportedOperation)
         };
     }
 
@@ -784,7 +784,7 @@ public static class ImageExportService
     private static (string Path, MagickFormat Format) ResolveWritableTarget(string requestedPath)
     {
         if (string.IsNullOrWhiteSpace(requestedPath))
-            throw new ArgumentException("A destination path is required.", nameof(requestedPath));
+            throw new ArgumentException(Strings.ExportDestinationRequired, nameof(requestedPath));
 
         var normalizedPath = Path.GetFullPath(requestedPath);
         var ext = Path.GetExtension(normalizedPath).ToLowerInvariant();
@@ -806,7 +806,7 @@ public static class ImageExportService
     {
         var directory = Path.GetDirectoryName(targetPath);
         if (string.IsNullOrWhiteSpace(directory))
-            throw new IOException("Export destination has no directory.");
+            throw new IOException(Strings.ExportDestinationNoDirectory);
         Directory.CreateDirectory(directory);
 
         var tempPath = Path.Combine(directory, $".images-export-{Guid.NewGuid():N}{Path.GetExtension(targetPath)}.tmp");
@@ -933,7 +933,7 @@ public static class ImageExportService
         var width = normalized.PixelWidth;
         var height = normalized.PixelHeight;
         if (width <= 0 || height <= 0)
-            throw new InvalidOperationException("The displayed image has no pixel data to export.");
+            throw new InvalidOperationException(Strings.ExportNoPixelData);
 
         var stride = checked(width * 4);
         var pixels = new byte[checked(stride * height)];

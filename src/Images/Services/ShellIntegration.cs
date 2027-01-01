@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -13,7 +14,7 @@ public static class ShellIntegration
     public static void OpenShellTarget(string target)
     {
         if (string.IsNullOrWhiteSpace(target))
-            throw new ArgumentException("A shell target is required.", nameof(target));
+            throw new ArgumentException(Strings.ShellIntegrationTargetRequired, nameof(target));
 
         Process.Start(new ProcessStartInfo
         {
@@ -29,11 +30,11 @@ public static class ShellIntegration
     public static void OpenTextFile(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
-            throw new ArgumentException("A file path is required.", nameof(path));
+            throw new ArgumentException(Strings.ShellIntegrationFilePathRequired, nameof(path));
 
         var fullPath = Path.GetFullPath(path);
         if (!File.Exists(fullPath))
-            throw new FileNotFoundException($"File not found: {fullPath}", fullPath);
+            throw new FileNotFoundException(Strings.Format(nameof(Strings.ShellIntegrationFileNotFoundFormat), fullPath), fullPath);
 
         var psi = new ProcessStartInfo
         {
@@ -47,11 +48,11 @@ public static class ShellIntegration
     public static void OpenFolder(string folderPath)
     {
         if (string.IsNullOrWhiteSpace(folderPath))
-            throw new ArgumentException("A folder path is required.", nameof(folderPath));
+            throw new ArgumentException(Strings.ShellIntegrationFolderPathRequired, nameof(folderPath));
 
         var fullPath = Path.GetFullPath(folderPath);
         if (!Directory.Exists(fullPath))
-            throw new DirectoryNotFoundException($"Folder not found: {fullPath}");
+            throw new DirectoryNotFoundException(Strings.Format(nameof(Strings.ShellIntegrationFolderNotFoundFormat), fullPath));
 
         var psi = CreateExplorerStartInfo();
         psi.ArgumentList.Add(fullPath);
@@ -61,7 +62,7 @@ public static class ShellIntegration
     public static void RevealPathInExplorer(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
-            throw new ArgumentException("A path is required.", nameof(path));
+            throw new ArgumentException(Strings.ShellIntegrationPathRequired, nameof(path));
 
         var fullPath = Path.GetFullPath(path);
         if (File.Exists(fullPath) || Directory.Exists(fullPath))
@@ -77,7 +78,7 @@ public static class ShellIntegration
             return;
         }
 
-        throw new FileNotFoundException("Path not found.", fullPath);
+        throw new FileNotFoundException(Strings.ShellIntegrationPathNotFound, fullPath);
     }
 
     private static void SelectPath(string fullPath)

@@ -125,7 +125,7 @@ public sealed class ClipboardImportService
             return new ClipboardImportResult(
                 ClipboardImportStatus.NoSupportedFile,
                 null,
-                "Clipboard file list does not contain a supported image");
+                Strings.ClipboardNoSupportedFile);
         }
 
         if (_clipboard.ContainsImage())
@@ -136,7 +136,7 @@ public sealed class ClipboardImportService
                 return new ClipboardImportResult(
                     ClipboardImportStatus.ImageUnavailable,
                     null,
-                    "Could not read the clipboard image");
+                    Strings.ClipboardImageUnreadable);
             }
 
             var clipDir = _getClipboardDirectory();
@@ -145,7 +145,7 @@ public sealed class ClipboardImportService
                 return new ClipboardImportResult(
                     ClipboardImportStatus.StorageUnavailable,
                     null,
-                    "Paste failed: could not create a temporary folder");
+                    Strings.ClipboardTempFolderFailed);
             }
 
             QueuePruneSafely(clipDir);
@@ -158,14 +158,14 @@ public sealed class ClipboardImportService
                 return new ClipboardImportResult(
                     ClipboardImportStatus.OpenSavedImage,
                     tempPath,
-                    "Pasted from clipboard");
+                    Strings.ClipboardPasted);
             }
             catch (Exception ex)
             {
                 return new ClipboardImportResult(
                     ClipboardImportStatus.SaveFailed,
                     null,
-                    $"Paste failed: {ex.Message}",
+                    Strings.Format(nameof(Strings.ClipboardPasteFailedFormat), ex.Message),
                     ex);
             }
         }
@@ -173,7 +173,7 @@ public sealed class ClipboardImportService
         return new ClipboardImportResult(
             ClipboardImportStatus.NothingImageLike,
             null,
-            "Clipboard does not contain an image");
+            Strings.ClipboardNoImage);
     }
 
     private void QueuePruneSafely(string clipDir)
@@ -191,7 +191,7 @@ public sealed class ClipboardImportService
     public static string CreateClipboardImagePath(string clipDir, DateTimeOffset utcNow, Guid guid)
     {
         if (string.IsNullOrWhiteSpace(clipDir))
-            throw new ArgumentException("Clipboard directory is required.", nameof(clipDir));
+            throw new ArgumentException(Strings.ClipboardDirectoryRequired, nameof(clipDir));
 
         var stamp = utcNow.UtcDateTime.ToString("yyyyMMdd-HHmmssfff", CultureInfo.InvariantCulture);
         return Path.Combine(clipDir, $"clipboard-{stamp}-{guid:N}.png");

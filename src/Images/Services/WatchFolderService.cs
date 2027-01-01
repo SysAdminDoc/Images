@@ -40,17 +40,17 @@ public sealed record WatchFolderRule(string Folder, string PresetPath, string Ou
     public string? Problem()
     {
         if (string.IsNullOrWhiteSpace(Folder) || !Directory.Exists(Folder))
-            return $"The folder '{Folder}' doesn't exist.";
+            return Strings.Format(nameof(Strings.WatchFolderFolderMissingFormat), Folder);
         if (string.IsNullOrWhiteSpace(PresetPath) || !File.Exists(PresetPath))
-            return $"The preset '{PresetPath}' doesn't exist.";
+            return Strings.Format(nameof(Strings.WatchFolderPresetMissingFormat), PresetPath);
         if (string.IsNullOrWhiteSpace(OutputFolder))
-            return "No output folder is set.";
+            return Strings.WatchFolderNoOutputFolder;
 
         var watched = Normalize(Folder);
         var output = Normalize(OutputFolder);
         if (output.Equals(watched, StringComparison.OrdinalIgnoreCase) ||
             output.StartsWith(watched + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            return "The output folder can't be the watched folder or inside it.";
+            return Strings.WatchFolderOutputInsideWatched;
 
         try
         {
@@ -59,7 +59,7 @@ public sealed record WatchFolderRule(string Folder, string PresetPath, string Ou
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            return $"The preset '{Path.GetFileName(PresetPath)}' can't be read: {ex.Message}";
+            return Strings.Format(nameof(Strings.WatchFolderPresetUnreadableFormat), Path.GetFileName(PresetPath), ex.Message);
         }
     }
 

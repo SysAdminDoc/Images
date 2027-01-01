@@ -204,7 +204,7 @@ public sealed class GoogleTakeoutImportService
     {
         try
         {
-            using var document = JsonDocument.Parse(BoundedTextFileReader.ReadUtf8(path, MaxJsonBytes, "Google Takeout details"));
+            using var document = JsonDocument.Parse(BoundedTextFileReader.ReadUtf8(path, MaxJsonBytes, Strings.GoogleTakeoutDetailsLabel));
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("photoTakenTime", out var takenTime))
                 return null;

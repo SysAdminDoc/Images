@@ -77,7 +77,7 @@ public static class ArchiveBookService
 
         var kind = spread ? DecodeHostRequestKind.ArchiveSpread : DecodeHostRequestKind.ArchivePage;
         return pool.ReadArchive(path, kind, requestedPageIndex, password).ArchivePages
-            ?? throw new DecodeHostException("The decoder sent no archive pages.");
+            ?? throw new DecodeHostException(Strings.ArchiveDecoderSentNoPages);
     }
 
     // Only the child and tests that allow in-process reads enter the archive parser. Kept out of line so
@@ -133,7 +133,7 @@ public static class ArchiveBookService
                 return ListPageNamesLocal(path, password);
 
             return pool.ReadArchive(path, DecodeHostRequestKind.ArchiveNames, 0, password).ArchiveNames
-                ?? throw new DecodeHostException("The decoder sent no archive listing.");
+                ?? throw new DecodeHostException(Strings.ArchiveDecoderSentNoListing);
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or (IOException and not DecodeHostRefusedException))
         {

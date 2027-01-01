@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -104,18 +105,18 @@ public sealed class KeywordSetService
     {
         var definition = _sets.FirstOrDefault(s => s.Name.Equals(setName, StringComparison.OrdinalIgnoreCase));
         if (definition is null)
-            return new KeywordSetApplyResult(false, 0, "Keyword set not found.");
+            return new KeywordSetApplyResult(false, 0, Strings.KeywordSetNotFound);
 
         try
         {
             var result = tagService.ExportSidecarTags(imagePath, definition.Keywords, includeParents: true);
             return new KeywordSetApplyResult(true, definition.Keywords.Count,
-                $"Applied {definition.Keywords.Count} keywords from \"{definition.Name}\".");
+                Strings.FormatPlural("KeywordSetAppliedFormat", definition.Keywords.Count, definition.Keywords.Count, definition.Name));
         }
         catch (Exception ex)
         {
             _log.LogWarning(ex, "Failed to apply keyword set {Name} to {Path}", setName, imagePath);
-            return new KeywordSetApplyResult(false, 0, $"Failed: {ex.Message}");
+            return new KeywordSetApplyResult(false, 0, Strings.Format(nameof(Strings.KeywordSetApplyFailedFormat), ex.Message));
         }
     }
 
@@ -160,7 +161,7 @@ public sealed class KeywordSetService
             var json = BoundedTextFileReader.ReadUtf8(
                 _storagePath,
                 BoundedTextFileReader.MaxServiceStateBytes,
-                "Keyword-set store");
+                Strings.KeywordSetStoreLabel);
             var collection = JsonSerializer.Deserialize<KeywordSetCollection>(json, JsonOptions);
             _sets = collection?.Sets is not null
                 ? new List<KeywordSetDefinition>(collection.Sets)

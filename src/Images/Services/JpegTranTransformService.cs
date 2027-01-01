@@ -86,7 +86,7 @@ internal static class JpegTranTransformService
     {
         var normalizedSourcePath = Path.GetFullPath(sourcePath);
         if (!JpegExtensions.Contains(Path.GetExtension(normalizedSourcePath)))
-            return JpegTranWriteResult.NotAttempted("jpegtran crop writeback is JPEG-only.");
+            return JpegTranWriteResult.NotAttempted(Strings.JpegTranCropJpegOnly);
 
         if (!runtime.Available || string.IsNullOrWhiteSpace(runtime.ExecutablePath))
             return JpegTranWriteResult.NotAttempted(runtime.StatusText);
@@ -104,7 +104,7 @@ internal static class JpegTranTransformService
 
         var directory = Path.GetDirectoryName(normalizedSourcePath);
         if (string.IsNullOrWhiteSpace(directory))
-            return JpegTranWriteResult.Failed("JPEG crop failed: source file has no directory.");
+            return JpegTranWriteResult.Failed(Strings.Format(nameof(Strings.JpegTranCropFailedFormat), Strings.JpegTranNoDirectory));
 
         Directory.CreateDirectory(directory);
         var runId = NewRunId();
@@ -119,18 +119,18 @@ internal static class JpegTranTransformService
             var runner = processRunner ?? RunProcess;
             var result = runner(runtime.ExecutablePath, arguments, TransformTimeoutMilliseconds);
             if (result.TimedOut)
-                return JpegTranWriteResult.Failed("JPEG crop failed: jpegtran timed out.");
+                return JpegTranWriteResult.Failed(Strings.Format(nameof(Strings.JpegTranCropFailedFormat), Strings.JpegTranTimedOut));
 
             if (result.OutputLimitExceeded)
-                return JpegTranWriteResult.Failed("JPEG crop failed: jpegtran output exceeded the 4 MiB safety limit.");
+                return JpegTranWriteResult.Failed(Strings.Format(nameof(Strings.JpegTranCropFailedFormat), Strings.JpegTranOutputLimit));
 
             if (!WroteFile(result, work.Output))
             {
                 var details = FirstNonEmptyLine(result.StandardError, result.StandardOutput);
                 return JpegTranWriteResult.Failed(
                     string.IsNullOrWhiteSpace(details)
-                        ? $"JPEG crop failed: jpegtran exited with code {result.ExitCode}."
-                        : $"JPEG crop failed: jpegtran exited with code {result.ExitCode}: {details}");
+                        ? Strings.Format(nameof(Strings.JpegTranCropFailedFormat), Strings.Format(nameof(Strings.JpegTranExitCodeFormat), result.ExitCode))
+                        : Strings.Format(nameof(Strings.JpegTranCropFailedFormat), Strings.Format(nameof(Strings.JpegTranExitCodeDetailsFormat), result.ExitCode, details)));
             }
 
             var regions = RegionMap.Start(imageWidth, imageHeight);
@@ -138,19 +138,19 @@ internal static class JpegTranTransformService
             cancellationToken.ThrowIfCancellationRequested();
             parts = TransformGainMap(parts, work, runtime.ExecutablePath, runner, imageWidth, imageHeight, crop, null);
             if (!FinishJpegOutput(work.Output, crop.Width, crop.Height, turnedUpright: false, regions, out var validationError, parts))
-                return JpegTranWriteResult.Failed($"JPEG crop failed: {validationError}");
+                return JpegTranWriteResult.Failed(Strings.Format(nameof(Strings.JpegTranCropFailedFormat), validationError));
 
             cancellationToken.ThrowIfCancellationRequested();
             File.Copy(work.Output, outputPath);
             ReplaceAtomically(outputPath, normalizedSourcePath, backupPath);
             return JpegTranWriteResult.AppliedResult(
                 plan.RequiresTrimConfirmation
-                    ? "JPEG crop applied losslessly with jpegtran after confirmed MCU trim."
-                    : "JPEG crop applied losslessly with jpegtran.", parts) with { Regions = regions };
+                    ? Strings.JpegTranCropAppliedAfterTrim
+                    : Strings.JpegTranCropApplied, parts) with { Regions = regions };
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.Security.SecurityException or InvalidOperationException or NotSupportedException)
         {
-            return JpegTranWriteResult.Failed($"JPEG crop failed: {ex.Message}");
+            return JpegTranWriteResult.Failed(Strings.Format(nameof(Strings.JpegTranCropFailedFormat), ex.Message));
         }
         finally
         {
@@ -189,7 +189,7 @@ internal static class JpegTranTransformService
     {
         var normalizedSourcePath = Path.GetFullPath(sourcePath);
         if (!JpegExtensions.Contains(Path.GetExtension(normalizedSourcePath)))
-            return JpegTranWriteResult.NotAttempted("jpegtran rotation writeback is JPEG-only.");
+            return JpegTranWriteResult.NotAttempted(Strings.JpegTranRotationJpegOnly);
 
         if (!runtime.Available || string.IsNullOrWhiteSpace(runtime.ExecutablePath))
             return JpegTranWriteResult.NotAttempted(runtime.StatusText);
@@ -207,7 +207,7 @@ internal static class JpegTranTransformService
 
         var directory = Path.GetDirectoryName(normalizedSourcePath);
         if (string.IsNullOrWhiteSpace(directory))
-            return JpegTranWriteResult.Failed("JPEG rotation failed: source file has no directory.");
+            return JpegTranWriteResult.Failed(Strings.Format(nameof(Strings.JpegTranRotationFailedFormat), Strings.JpegTranNoDirectory));
 
         Directory.CreateDirectory(directory);
         var runId = NewRunId();
@@ -227,18 +227,18 @@ internal static class JpegTranTransformService
             var runner = processRunner ?? RunProcess;
             var result = runner(runtime.ExecutablePath, arguments, TransformTimeoutMilliseconds);
             if (result.TimedOut)
-                return JpegTranWriteResult.Failed("JPEG rotation failed: jpegtran timed out.");
+                return JpegTranWriteResult.Failed(Strings.Format(nameof(Strings.JpegTranRotationFailedFormat), Strings.JpegTranTimedOut));
 
             if (result.OutputLimitExceeded)
-                return JpegTranWriteResult.Failed("JPEG rotation failed: jpegtran output exceeded the 4 MiB safety limit.");
+                return JpegTranWriteResult.Failed(Strings.Format(nameof(Strings.JpegTranRotationFailedFormat), Strings.JpegTranOutputLimit));
 
             if (!WroteFile(result, work.Output))
             {
                 var details = FirstNonEmptyLine(result.StandardError, result.StandardOutput);
                 return JpegTranWriteResult.Failed(
                     string.IsNullOrWhiteSpace(details)
-                        ? $"JPEG rotation failed: jpegtran exited with code {result.ExitCode}."
-                        : $"JPEG rotation failed: jpegtran exited with code {result.ExitCode}: {details}");
+                        ? Strings.Format(nameof(Strings.JpegTranRotationFailedFormat), Strings.Format(nameof(Strings.JpegTranExitCodeFormat), result.ExitCode))
+                        : Strings.Format(nameof(Strings.JpegTranRotationFailedFormat), Strings.Format(nameof(Strings.JpegTranExitCodeDetailsFormat), result.ExitCode, details)));
             }
 
             // A trim drops the partial blocks at the source's right and bottom edges first.
@@ -248,19 +248,19 @@ internal static class JpegTranTransformService
             cancellationToken.ThrowIfCancellationRequested();
             parts = TransformGainMap(parts, work, runtime.ExecutablePath, runner, imageWidth, imageHeight, preservedSourceBounds, rotation);
             if (!FinishJpegOutput(work.Output, expectedSize.Width, expectedSize.Height, turnedUpright: true, regions, out var validationError, parts))
-                return JpegTranWriteResult.Failed($"JPEG rotation failed: {validationError}");
+                return JpegTranWriteResult.Failed(Strings.Format(nameof(Strings.JpegTranRotationFailedFormat), validationError));
 
             cancellationToken.ThrowIfCancellationRequested();
             File.Copy(work.Output, outputPath);
             ReplaceAtomically(outputPath, normalizedSourcePath, backupPath);
             return JpegTranWriteResult.AppliedResult(
                 plan.RequiresTrimConfirmation
-                    ? "JPEG rotation applied losslessly with jpegtran after confirmed MCU trim."
-                    : "JPEG rotation applied losslessly with jpegtran.", parts) with { Regions = regions };
+                    ? Strings.JpegTranRotationAppliedAfterTrim
+                    : Strings.JpegTranRotationApplied, parts) with { Regions = regions };
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.Security.SecurityException or InvalidOperationException or NotSupportedException)
         {
-            return JpegTranWriteResult.Failed($"JPEG rotation failed: {ex.Message}");
+            return JpegTranWriteResult.Failed(Strings.Format(nameof(Strings.JpegTranRotationFailedFormat), ex.Message));
         }
         finally
         {
@@ -584,13 +584,13 @@ internal static class JpegTranTransformService
         var file = new FileInfo(outputPath);
         if (!file.Exists)
         {
-            error = "jpegtran did not create an output file.";
+            error = Strings.JpegTranNoOutputFile;
             return false;
         }
 
         if (file.Length == 0)
         {
-            error = "jpegtran created an empty output file.";
+            error = Strings.JpegTranEmptyOutputFile;
             return false;
         }
 
@@ -600,7 +600,7 @@ internal static class JpegTranTransformService
             Span<byte> header = stackalloc byte[3];
             if (stream.Read(header) < 3 || header[0] != 0xFF || header[1] != 0xD8 || header[2] != 0xFF)
             {
-                error = "jpegtran output is not a JPEG file.";
+                error = Strings.JpegTranOutputNotJpeg;
                 return false;
             }
         }
@@ -616,7 +616,7 @@ internal static class JpegTranTransformService
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            error = $"the metadata could not be updated: {ex.Message}";
+            error = Strings.Format(nameof(Strings.JpegTranMetadataNotUpdatedFormat), ex.Message);
             return false;
         }
 
@@ -627,15 +627,13 @@ internal static class JpegTranTransformService
             using var image = MagickSafeReader.Ping(outputPath);
             if (image.Width != expectedWidth || image.Height != expectedHeight)
             {
-                error = string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"jpegtran output size was {image.Width}x{image.Height}, expected {expectedWidth}x{expectedHeight}.");
+                error = Strings.Format(nameof(Strings.JpegTranOutputSizeMismatchFormat), image.Width, image.Height, expectedWidth, expectedHeight);
                 return false;
             }
         }
         catch (Exception ex) when (ex is MagickException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            error = $"jpegtran output could not be decoded: {ex.Message}";
+            error = Strings.Format(nameof(Strings.JpegTranOutputNotDecodedFormat), ex.Message);
             return false;
         }
 

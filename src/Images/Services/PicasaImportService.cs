@@ -259,7 +259,7 @@ public sealed class PicasaImportService
         var entries = new List<PicasaIniEntry>();
         PicasaIniEntryBuilder? current = null;
 
-        var text = BoundedTextFileReader.ReadUtf8(iniPath, BoundedTextFileReader.MaxServiceStateBytes, "Picasa settings file");
+        var text = BoundedTextFileReader.ReadUtf8(iniPath, BoundedTextFileReader.MaxServiceStateBytes, Strings.PicasaSettingsFileLabel);
         foreach (var rawLine in text.Split('\n'))
         {
             var line = rawLine.Trim();

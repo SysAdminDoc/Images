@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -25,7 +26,7 @@ public static class ArchiveReadPositionService
             {
                 var pageCount = Math.Max(1, PageCount);
                 var pageNumber = Math.Clamp(PageIndex + 1, 1, pageCount);
-                return pageCount > 1 ? $"Page {pageNumber} / {pageCount}" : "Page 1";
+                return pageCount > 1 ? Strings.Format(nameof(Strings.ArchiveReadProgressFormat), pageNumber, pageCount) : Strings.ArchiveReadProgressFirstPage;
             }
         }
     }

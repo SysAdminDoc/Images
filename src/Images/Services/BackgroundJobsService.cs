@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -36,11 +37,11 @@ public sealed record BackgroundJobEntry(
 
     public string StateText => State switch
     {
-        BackgroundJobState.Running => "Running",
-        BackgroundJobState.Completed => AffectedCount > 0 ? $"Done ({AffectedCount})" : "Done",
-        BackgroundJobState.Faulted => "Failed",
-        BackgroundJobState.Canceled => "Canceled",
-        _ => "Unknown"
+        BackgroundJobState.Running => Strings.BackgroundJobStateRunning,
+        BackgroundJobState.Completed => AffectedCount > 0 ? Strings.Format(nameof(Strings.BackgroundJobStateDoneCountFormat), AffectedCount) : Strings.BackgroundJobStateDone,
+        BackgroundJobState.Faulted => Strings.BackgroundJobStateFailed,
+        BackgroundJobState.Canceled => Strings.BackgroundJobStateCanceled,
+        _ => Strings.BackgroundJobStateUnknown
     };
 }
 
@@ -101,8 +102,8 @@ public static class BackgroundJobsService
         var running = _running.Count;
         var snap = BackgroundTaskTracker.Snapshot;
         return running > 0
-            ? $"{running} running, {snap.Completed} completed, {snap.Faulted} faulted"
-            : $"{snap.Completed} completed, {snap.Faulted} faulted this session";
+            ? Strings.Format(nameof(Strings.BackgroundJobsSummaryRunningFormat), running, snap.Completed, snap.Faulted)
+            : Strings.Format(nameof(Strings.BackgroundJobsSummaryIdleFormat), snap.Completed, snap.Faulted);
     }
 
     internal static void ResetForTests()

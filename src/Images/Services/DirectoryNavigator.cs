@@ -1,6 +1,7 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -532,14 +533,14 @@ public sealed class DirectoryNavigator : IDisposable
 
         var fullPath = Path.GetFullPath(newPath);
         if (!File.Exists(fullPath))
-            throw new FileNotFoundException("The renamed file no longer exists.", fullPath);
+            throw new FileNotFoundException(Strings.NavigatorRenamedFileMissing, fullPath);
         if (!SupportedExtensions.Contains(Path.GetExtension(fullPath)))
-            throw new InvalidOperationException("The renamed file extension is not supported by Images.");
+            throw new InvalidOperationException(Strings.NavigatorRenamedExtensionUnsupported);
 
         var oldFullPath = Path.GetFullPath(oldPath);
         var index = _files.FindIndex(path => string.Equals(path, oldFullPath, StringComparison.OrdinalIgnoreCase));
         if (index < 0)
-            throw new FileNotFoundException("The renamed source is no longer in the navigator list.", oldFullPath);
+            throw new FileNotFoundException(Strings.NavigatorRenamedSourceNotListed, oldFullPath);
 
         if (_pairCompanions.Remove(_files[index], out var companion))
             _pairCompanions[fullPath] = newCompanionPath is null ? companion : Path.GetFullPath(newCompanionPath);

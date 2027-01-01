@@ -120,6 +120,19 @@ public sealed class LocalizationTests
             AssertPseudo(SupportedImageFormats.SuggestionForDecodeFailure("pdf")!);
             AssertPseudoOf("Camera RAW", SupportedImageFormats.FamilyLabelForExtension(".cr2")!);
             Assert.StartsWith("[!", SupportedImageFormats.OpenDialogFilter, StringComparison.Ordinal);
+            AssertPseudoOf("Page 1", new ArchiveReadPositionService.ArchiveReadHistoryItem("book.cbz", 0, 1, DateTimeOffset.UnixEpoch).ProgressText);
+            AssertPseudoOf("Adjust", ImageAdjustmentPlan.Default.Label);
+            var watched = Directory.CreateTempSubdirectory("images-l10n-").FullName;
+            try
+            {
+                var preset = Path.Combine(watched, "preset.json");
+                File.WriteAllText(preset, "{}");
+                AssertPseudoOf("No output folder is set.", new WatchFolderRule(watched, preset, "").Problem()!);
+            }
+            finally
+            {
+                Directory.Delete(watched, recursive: true);
+            }
         }
         finally
         {

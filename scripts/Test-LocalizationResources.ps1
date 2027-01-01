@@ -428,18 +428,38 @@ foreach ($csFile in (Get-SourceFiles -Filter '*.cs')) {
 # that reads as English prose is a regression. Logging calls stay English for support and are
 # skipped. The other services still build English text and are not checked yet.
 $resourceTextServices = @(
+    'ArchiveBookService.cs'
+    'ArchiveBudgetPolicy.cs'
+    'ArchiveReadPositionService.cs'
+    'BackgroundJobsService.cs'
     'BatchProcessorService.cs'
+    'C2paManifestService.cs'
+    'ClipboardImportService.cs'
+    'DirectoryNavigator.cs'
     'DuplicateCleanupService.cs'
     'FaceReviewService.cs'
+    'GoogleTakeoutImportService.cs'
+    'ImageAdjustmentService.cs'
+    'ImageExportService.cs'
+    'ImportInboxService.cs'
+    'JpegTranTransformService.cs'
+    'KeywordSetService.cs'
     'LocalExposureBrushService.cs'
     'MacroActionService.cs'
     'NonDestructiveEditService.cs'
+    'PicasaImportService.cs'
     'RecoveryCenterService.cs'
     'RecycleBinDeleteService.cs'
     'RedEyeCorrectionService.cs'
+    'RenameService.cs'
     'RetouchBrushService.cs'
+    'ShellIntegration.cs'
+    'SqliteConnectionPolicy.cs'
+    'StoreExtensionService.cs'
     'SupportedImageFormats.cs'
     'TagGraphService.cs'
+    'WatchFolderService.cs'
+    'WritebackGuardService.cs'
 )
 # Literals in those services that are not prose. Each entry says why it stays as it is.
 $serviceLiteralAllowList = @{
@@ -452,6 +472,20 @@ $serviceLiteralAllowList = @{
     'NonDestructiveEditService.cs|$"as-stored-{index + 1}"' = 'edit operation id stored in the sidecar'
     'RecoveryCenterService.cs|$" (restored {i})"' = 'restored file name on disk, the same pattern as " (restored)"'
     'RecoveryCenterService.cs|$"{stem}-restored-{Guid.NewGuid():N}{extension}"' = 'restored file name on disk'
+    'BackgroundJobsService.cs|$"job-{Interlocked.Increment(ref _nextId)}"' = 'job id used as a key, never shown'
+    'C2paManifestService.cs|"no claim found"' = 'text c2patool prints, matched to tell a missing manifest from a failure'
+    'C2paManifestService.cs|"no manifest"' = 'text c2patool prints, matched to tell a missing manifest from a failure'
+    'ClipboardImportService.cs|$"clipboard-{stamp}-{guid:N}.png"' = 'file name of the pasted picture on disk'
+    'ImageExportService.cs|"JPEG XL|*.jxl"' = 'format name in the save dialog filter, the same in every language'
+    'ImageExportService.cs|"Radiance HDR|*.hdr"' = 'format name in the save dialog filter, the same in every language'
+    'ImageExportService.cs|$".images-export-{Guid.NewGuid():N}{Path.GetExtension(targetPath)}.tmp"' = 'temporary file name on disk'
+    'ImportInboxService.cs|$" (recovered {attempt})"' = 'recovered file name on disk, the same pattern as " (restored)"'
+    'ImportInboxService.cs|$"{stem} (recovered {Guid.NewGuid():N}){extension}"' = 'recovered file name on disk'
+    'JpegTranTransformService.cs|"yyyy-MM-dd HH.mm"' = 'date pattern for a file name, not prose'
+    'RenameService.cs|$"{Path.GetFileNameWithoutExtension(first.Current)}.images-rename-{Guid.NewGuid():N}{Path.GetExtension(first.Current)}"' = 'temporary file name on disk during a swap rename'
+    'SqliteConnectionPolicy.cs|"SELECT sqlite_version();"' = 'SQL'
+    'SqliteConnectionPolicy.cs|"PRAGMA trusted_schema;"' = 'SQL'
+    'WatchFolderService.cs|"Watch folder owner"' = 'thread name for debuggers'
 }
 $serviceTokenPattern = '//[^\r\n]*|/\*[\s\S]*?\*/|(?:\$@|@\$)"(?:[^"]|"")*"|@"(?:[^"]|"")*"|\$?"(?:[^"\\\r\n]|\\.)*"|''(?:[^''\\\r\n]|\\.)+'''
 $serviceProseMatches = New-Object System.Collections.Generic.List[string]
@@ -461,7 +495,8 @@ foreach ($csFile in (Get-SourceFiles -Filter '*.cs')) {
     $relative = $csFile.FullName.Substring($sourceRootLength)
 
     $logSpans = New-Object System.Collections.Generic.List[int[]]
-    foreach ($call in [regex]::Matches($content, '(?<![\w.])Log\.Log\w+\s*\(')) {
+    # Any logger (Log, _log, LogSink, Log.For<T>()): the ILogger level methods are the logging calls.
+    foreach ($call in [regex]::Matches($content, '\.Log(?:Trace|Debug|Information|Warning|Error|Critical)\s*\(')) {
         $open = $call.Index + $call.Length - 1
         $logSpans.Add(@($call.Index, ($open + (Get-CallArguments -Content $content -OpenIndex $open).Length)))
     }

@@ -1,4 +1,5 @@
 using System.Text;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -43,7 +44,7 @@ public sealed class ArchiveBudgetPolicy
         {
             throw new ArchiveBudgetExceededException(
                 ArchiveBudgetKind.EntryCount,
-                "Archive entry count exceeds the 10,000-entry safety budget.");
+                Strings.ArchiveBudgetEntryCountExceeded);
         }
 
         _entryNameBytes += Encoding.UTF8.GetByteCount(entryName);
@@ -51,7 +52,7 @@ public sealed class ArchiveBudgetPolicy
         {
             throw new ArchiveBudgetExceededException(
                 ArchiveBudgetKind.EntryNameBytes,
-                "Archive entry-name metadata exceeds the 4 MiB safety budget.");
+                Strings.ArchiveBudgetEntryNamesExceeded);
         }
     }
 
@@ -85,7 +86,7 @@ public sealed class ArchiveBudgetPolicy
         {
             throw new ArchiveBudgetExceededException(
                 ArchiveBudgetKind.AggregatePageBytes,
-                "Archive image pages exceed the 4 GiB declared-size safety budget.");
+                Strings.ArchiveBudgetDeclaredSizeExceeded);
         }
 
         _aggregatePageBytes += declaredSize;
@@ -102,7 +103,7 @@ public sealed class ArchiveBudgetPolicy
         {
             throw new ArchiveBudgetExceededException(
                 ArchiveBudgetKind.CompressionRatio,
-                "An archive image page exceeds the 1000:1 compression-ratio safety budget.");
+                Strings.ArchiveBudgetCompressionRatioExceeded);
         }
     }
 }

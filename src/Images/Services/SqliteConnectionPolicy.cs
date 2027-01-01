@@ -1,4 +1,5 @@
 using System.Globalization;
+using Images.Localization;
 using Microsoft.Data.Sqlite;
 
 namespace Images.Services;
@@ -51,6 +52,6 @@ internal static class SqliteConnectionPolicy
         command.CommandText = "PRAGMA trusted_schema;";
         var trustedSchema = Convert.ToInt32(command.ExecuteScalar() ?? 1, CultureInfo.InvariantCulture);
         if (trustedSchema != 0)
-            throw new InvalidOperationException("SQLite trusted-schema hardening could not be enabled.");
+            throw new InvalidOperationException(Strings.SqliteTrustedSchemaNotHardened);
     }
 }

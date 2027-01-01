@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Xml;
 using System.Xml.Linq;
 using ImageMagick;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -200,13 +201,13 @@ public sealed class ImportInboxService
             {
                 if (string.IsNullOrWhiteSpace(request.SourcePath) || !File.Exists(request.SourcePath))
                 {
-                    failed.Add(new ImportInboxFailure(request.SourcePath, "Source file no longer exists."));
+                    failed.Add(new ImportInboxFailure(request.SourcePath, Strings.ImportInboxSourceMissing));
                     continue;
                 }
 
                 if (string.IsNullOrWhiteSpace(request.DestinationFolder))
                 {
-                    failed.Add(new ImportInboxFailure(request.SourcePath, "Choose a destination folder before importing."));
+                    failed.Add(new ImportInboxFailure(request.SourcePath, Strings.ImportInboxChooseDestination));
                     continue;
                 }
 
@@ -265,7 +266,7 @@ public sealed class ImportInboxService
                     RollBackSidecars(transferred, recoveredPath ?? sourcePath, request.MoveOriginal);
                     if (recoveredPath is not null)
                         throw new InvalidOperationException(
-                            $"{ex.Message} The original file could not be returned to its source location and was recovered to \"{recoveredPath}\".",
+                            Strings.Format(nameof(Strings.ImportInboxRecoveredElsewhereFormat), ex.Message, recoveredPath),
                             ex);
                     throw;
                 }
@@ -366,12 +367,12 @@ public sealed class ImportInboxService
             {
                 // Honor the strip contract: location data that can't be removed stops the import
                 // instead of coming along unnoticed.
-                throw new InvalidOperationException("This file carries location metadata that Images cannot rewrite, so the import was not completed.", ex);
+                throw new InvalidOperationException(Strings.ImportInboxLocationNotRewritable, ex);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or NotSupportedException or InvalidOperationException or InvalidDataException or XmlException or MagickException)
             {
                 Log.LogWarning(ex, "Could not strip GPS metadata from imported file {Path}", destinationPath);
-                throw new InvalidOperationException("GPS metadata could not be checked and removed, so the import was not completed.", ex);
+                throw new InvalidOperationException(Strings.ImportInboxGpsCheckFailed, ex);
             }
         }
         return false;
@@ -392,7 +393,7 @@ public sealed class ImportInboxService
 
         if (sidecarInfo.Length > MaxSidecarRollbackBytes)
             throw new InvalidOperationException(
-                $"Existing sidecar is {FormatBytes(sidecarInfo.Length)}, which exceeds the {FormatBytes(MaxSidecarRollbackBytes)} rollback snapshot limit.");
+                Strings.Format(nameof(Strings.ImportInboxSidecarTooLargeFormat), FormatBytes(sidecarInfo.Length), FormatBytes(MaxSidecarRollbackBytes)));
 
         return new SidecarRollbackState(sidecarPath, File.ReadAllBytes(sidecarPath));
     }
@@ -617,13 +618,13 @@ public sealed class ImportInboxService
     {
         if (isDuplicateInDestination)
             return isDuplicateInInbox
-                ? $"Already in destination; duplicate {ordinal}/{duplicateCount} in inbox"
-                : "Already in destination";
+                ? Strings.Format(nameof(Strings.ImportInboxAlreadyInDestinationDuplicateFormat), ordinal, duplicateCount)
+                : Strings.ImportInboxAlreadyInDestination;
         if (isDuplicateInInbox)
             return ordinal == 1
-                ? $"First copy of {duplicateCount} inbox duplicates"
-                : $"Duplicate {ordinal}/{duplicateCount} in inbox";
-        return "Ready to import";
+                ? Strings.Format(nameof(Strings.ImportInboxFirstOfDuplicatesFormat), duplicateCount)
+                : Strings.Format(nameof(Strings.ImportInboxDuplicateFormat), ordinal, duplicateCount);
+        return Strings.ImportInboxReadyToImport;
     }
 
     private static string FormatBytes(long bytes)
