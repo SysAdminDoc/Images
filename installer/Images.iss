@@ -118,10 +118,9 @@ Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
-; Explorer's thumbnail surrogate (COM Surrogate) holds the handler while thumbnails show. Closing it
-; lets an upgrade replace the handler now, so the old one never talks to the new decoder or registers
-; its older list of formats. It starts again on its own for the next thumbnail.
-CloseApplicationsFilter={#MyAppExeName},Images.ThumbnailProvider.dll
+; Only Images itself: Restart Manager finds Explorer's thumbnail surrogate holding the handler but
+; can't close it, and a silent install then aborts. PrepareToInstall ends the surrogate instead.
+CloseApplicationsFilter={#MyAppExeName}
 RestartApplications=no
 ChangesAssociations=yes
 
@@ -270,6 +269,20 @@ var
   CarryFileAssociations: Boolean;
   OcrFailureMessage: String;
   OcrTaskReset: Boolean;
+
+// Explorer's thumbnail surrogate (COM Surrogate) holds the handler while thumbnails show, so an
+// upgrade could only replace it at the next restart, and the old handler then talked to the new
+// decoder and registered its older list of formats. Ending the surrogates that have it loaded lets
+// the upgrade replace it now. Explorer starts a new one for the next thumbnail.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Result := '';
+  Exec(ExpandConstant('{sys}\taskkill.exe'),
+    '/F /FI "IMAGENAME eq dllhost.exe" /FI "MODULES eq Images.ThumbnailProvider.dll"',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
 
 function IsImagesProgId(ProgId: String): Boolean;
 begin
