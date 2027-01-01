@@ -191,8 +191,7 @@ internal sealed class OfflineSandbox
     /// unpacked among other files, as in Downloads, so opens none of them.
     /// The entries name all application packages, as Program Files does, rather than this
     /// container: Windows refuses a low-integrity program that isn't in a container any file whose
-    /// access list names one container, and the Explorer thumbnail decoder and the slide decoder run
-    /// from this folder that way (V140-273). The folder itself gets an entry that nothing inherits.
+    /// access list names one container, and the slide decoder runs from this folder that way (V140-273). The folder itself gets an entry that nothing inherits.
     /// The entries older versions set (every file directly in the folder, every subfolder but
     /// <paramref name="keepOut"/>, and the shared container's) are taken back where they no longer fit.
     /// A folder open to every package by an entry Images didn't set (Program Files) is left as it is.
