@@ -129,10 +129,10 @@ public sealed class DirectoryNavigator : IDisposable
         _folderOpened = folderOpened ?? CleanJpegTranLeftoversInBackground;
     }
 
-    // A rotate or crop cut short by a crash leaves its temporary files beside the photo. They are
+    // A save cut short by a crash leaves its temporary files beside the photo (V140-350). They are
     // tidied on a worker thread, so opening the folder never waits on the disk for them.
     private static void CleanJpegTranLeftoversInBackground(string folder)
-        => _ = Task.Run(() => JpegTranTransformService.CleanLeftovers(folder, new RecoveryCenterService(), DateTimeOffset.UtcNow));
+        => _ = Task.Run(() => LeftoverTidyService.CleanFolder(folder, new RecoveryCenterService(), DateTimeOffset.UtcNow));
 
     public static string? FirstSupportedImageInFolder(string folder)
     {

@@ -1611,6 +1611,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private void ClearDerivedData()
     {
         var result = _localDataStores.QuarantinePrivacyResetStores();
+        // V140-350: the work copies a rotate, crop, repack or export left in %TEMP%\Images are full
+        // copies of photos, location included. They're deleted, not kept for Undo.
+        LeftoverTidyService.CleanWorkFolders(LeftoverTidyService.TempRoot, DateTimeOffset.UtcNow, privacyReset: true);
         // V140-314: the photos picked to stand for gallery stacks sit in settings.db, which the reset
         // keeps, so they are taken out here. Nothing is when the quarantine folder couldn't be made.
         var covers = result.Succeeded || result.BatchDirectory is not null ? GalleryStackCovers.Wipe(_settings) : null;

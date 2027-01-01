@@ -1374,6 +1374,18 @@ Details written to:
   <data name="JpegTranLeftoverRemovedFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!! Removed {0}, a temporary file left by a rotate or crop that was cut short. !!!!!!!!!!!!]</value>
   </data>
+  <data name="LeftoverTidyTitle" xml:space="preserve">
+    <value>[!!!!!!!!! Tidied up after an interrupted save !!!!!!!!!]</value>
+  </data>
+  <data name="LeftoverTidyRemovedFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Removed {0}, a temporary file left by a save that was cut short. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="LeftoverTidyBackupTitle" xml:space="preserve">
+    <value>[!!!!!!!!!! Backup kept after an interrupted save !!!!!!!!!!]</value>
+  </data>
+  <data name="LeftoverTidyBackupDetailFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! A save that was cut short left {0}. It may be the only copy of a photo, but it doesn't say which one. Restore it under a name you choose, or discard it. !!!!!!!!!!!!]</value>
+  </data>
   <data name="RecoveryCenterLeftoverBackupTitle" xml:space="preserve">
     <value>[!!!!!!!!!!!! Backup kept after an interrupted rotate or crop !!!!!!!!!!!!]</value>
   </data>

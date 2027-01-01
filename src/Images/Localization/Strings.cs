@@ -284,6 +284,10 @@ public static class Strings
     public static string JpegTranLeftoverTitle => Get(nameof(JpegTranLeftoverTitle));
     public static string JpegTranLeftoverRestoredFormat => Get(nameof(JpegTranLeftoverRestoredFormat));
     public static string JpegTranLeftoverRemovedFormat => Get(nameof(JpegTranLeftoverRemovedFormat));
+    public static string LeftoverTidyTitle => Get(nameof(LeftoverTidyTitle));
+    public static string LeftoverTidyRemovedFormat => Get(nameof(LeftoverTidyRemovedFormat));
+    public static string LeftoverTidyBackupTitle => Get(nameof(LeftoverTidyBackupTitle));
+    public static string LeftoverTidyBackupDetailFormat => Get(nameof(LeftoverTidyBackupDetailFormat));
     public static string RecoveryCenterLeftoverBackupTitle => Get(nameof(RecoveryCenterLeftoverBackupTitle));
     public static string RecoveryCenterLeftoverBackupDetailFormat => Get(nameof(RecoveryCenterLeftoverBackupDetailFormat));
     public static string RecoveryCenterLeftoverBackupPhotoGoneFormat => Get(nameof(RecoveryCenterLeftoverBackupPhotoGoneFormat));
