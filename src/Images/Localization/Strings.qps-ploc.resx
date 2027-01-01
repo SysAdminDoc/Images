@@ -5433,6 +5433,9 @@ Details written to:
   <data name="ArchiveNotSupported" xml:space="preserve">
     <value>[!!!!!!!!!!! This file is not a supported archive book. !!!!!!!!!!!]</value>
   </data>
+  <data name="ArchiveNoPagesFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! '{0}' does not contain supported image pages. !!!!!!!!!!!!]</value>
+  </data>
   <data name="ArchiveReadFailedFormat" xml:space="preserve">
     <value>[!!!!!!!!! Could not read archive '{0}': {1} !!!!!!!!!]</value>
   </data>

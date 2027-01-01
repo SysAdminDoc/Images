@@ -309,6 +309,9 @@ public sealed class DecodeHostPool : IDisposable
             ?? throw new DecodeHostException("The decoder sent no picture.");
     }
 
+    internal DecodeHostReply ReadArchive(string path, DecodeHostRequestKind kind, int pageIndex, string? password)
+        => Send(new DecodeHostRequest(Path.GetFullPath(path), 0, pageIndex) { Kind = kind, Password = password }, default);
+
     internal void ReadHeaders(BrowseFile[] files, Action<BrowseFacts> onHeader, CancellationToken cancellationToken)
         => Send(new DecodeHostRequest("", 0, 0) { Kind = DecodeHostRequestKind.Headers, Files = files },
             cancellationToken, onHeader);
@@ -810,7 +813,7 @@ internal sealed class DecodeHostProcess : IDisposable
                     cancellationToken.ThrowIfCancellationRequested();
                     onHeader(facts);
                     timer.Change(deadline, Timeout.InfiniteTimeSpan);
-                });
+                }, request.Kind);
             }
             catch (Exception ex)
             {
@@ -833,6 +836,16 @@ internal sealed class DecodeHostProcess : IDisposable
             _broken = true;
         if (reply.ErrorKind is null)
             return reply;
+
+        if (request.Kind.IsArchive())
+        {
+            if (reply.ArchiveBudget is { } budget)
+                throw new ArchiveBudgetExceededException(budget, reply.ErrorMessage!);
+            if (reply.ErrorKind == nameof(ArchiveBookService.ArchivePasswordRequiredException))
+                throw new ArchiveBookService.ArchivePasswordRequiredException(reply.ErrorMessage!);
+            if (reply.ErrorKind == nameof(InvalidOperationException))
+                throw new InvalidOperationException(reply.ErrorMessage);
+        }
 
         // A file that can't be opened right now may open later, so it isn't a decode failure.
         throw reply.ErrorKind switch

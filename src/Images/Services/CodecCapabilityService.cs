@@ -1,10 +1,10 @@
 using System.IO;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Windows.Media.Imaging;
 using ImageMagick;
 using Images.Localization;
-using SharpCompress.Archives;
 
 namespace Images.Services;
 
@@ -139,6 +139,7 @@ public static class CodecCapabilityService
         var jpegTran = JpegTranRuntime.Inspect();
         var c2paTool = C2paToolRuntime.Inspect();
         var nativeVersions = NativeRuntimeVersionService.Current;
+        var sharpCompress = Path.Combine(AppContext.BaseDirectory, "SharpCompress.dll");
         return new RuntimeProvenance(
             AppVersion: $"Images {info.DisplayVersion} ({info.ProductVersion})",
             Runtime: info.RuntimeDescription,
@@ -151,8 +152,8 @@ public static class CodecCapabilityService
             SqliteRuntimeVersion: nativeVersions.SqliteVersion,
             MagickAssemblyPath: CodecRuntime.GetMagickAssemblyPath(),
             MagickPolicy: MagickSecurityPolicy.Inspect(status.GhostscriptAvailable, status.GhostscriptSource),
-            SharpCompressVersion: GetSharpCompressAssemblyVersion(),
-            SharpCompressAssemblyPath: GetSharpCompressAssemblyPath(),
+            SharpCompressVersion: GetSharpCompressAssemblyVersion(sharpCompress),
+            SharpCompressAssemblyPath: File.Exists(sharpCompress) ? sharpCompress : null,
             GhostscriptAvailable: status.GhostscriptAvailable,
             GhostscriptDirectory: status.GhostscriptDirectory,
             GhostscriptSource: status.GhostscriptSource,
@@ -686,16 +687,17 @@ public static class CodecCapabilityService
         return count;
     }
 
-    private static string GetSharpCompressAssemblyVersion()
+    private static string GetSharpCompressAssemblyVersion(string path)
     {
-        var assembly = typeof(ArchiveFactory).Assembly;
-        return assembly.GetName().Version?.ToString() ?? "unknown";
-    }
-
-    private static string? GetSharpCompressAssemblyPath()
-    {
-        var location = typeof(ArchiveFactory).Assembly.Location;
-        return string.IsNullOrWhiteSpace(location) ? null : location;
+        // Diagnostics run in the viewer. Read the manifest without loading the archive parser.
+        try
+        {
+            return AssemblyName.GetAssemblyName(path).Version?.ToString() ?? "unknown";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BadImageFormatException)
+        {
+            return "unknown";
+        }
     }
 
     private static string? TrySha256(string? path)

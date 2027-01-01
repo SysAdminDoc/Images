@@ -16,6 +16,45 @@ namespace Images.Tests;
 public sealed class DecodeHostTests
 {
     [Fact]
+    public async Task ArchiveReads_LeaveSharpCompressOutOfTheViewer()
+    {
+        // Other tests use SharpCompress to write books, so check a fresh viewer process.
+        var book = Path.Combine(AppContext.BaseDirectory, "Fixtures", "archives", "solid-book.cb7");
+        var result = await CodecProbeRunner.RunAsync("archive", book, HostPath());
+
+        Assert.Equal(CodecProbeExecutionStatus.Completed, result.Status);
+        Assert.Equal("Decoded", result.Payload?.Classification);
+        Assert.Equal(2, result.Payload?.PageCount);
+        Assert.Null(result.Payload?.Detail);
+    }
+
+    [Fact]
+    public void ArchiveReads_PromptAgainForAWrongPasswordAndNeverRetryLocally()
+    {
+        using var temp = TestDirectory.Create();
+        var book = Path.Combine(temp.Path, "book.cbz");
+        // A ZipCrypto entry named cover.png with three payload bytes, made with bsdtar.
+        File.WriteAllBytes(book, Convert.FromBase64String(
+            "UEsDBBQACQAIALyNn10AAAAAAAAAAAAAAAAJACAAY292ZXIucG5ndXgLAAEEAAAAAAQAAAAAVVQNAAcl2zZrJds2ayXbNmt8" +
+            "tpInKrKxijPX7IX87rOZ01BLBwgdgLxVEQAAAAMAAABQSwECFAMUAAkACAC8jZ9dHYC8VREAAAADAAAACQAYAAAAAAAAAAAA" +
+            "toEAAAAAY292ZXIucG5ndXgLAAEEAAAAAAQAAAAAVVQFAAEl2zZrUEsFBgAAAAABAAEATwAAAGgAAAAAAA=="));
+        using var isolation = DecodeHostPool.RequireIsolationForTests();
+        using var pool = new DecodeHostPool(HostPath(), maxHosts: 1);
+        using var chosen = ViewDecoder.UsePool(pool);
+        Assert.Throws<ArchiveBookService.ArchivePasswordRequiredException>(() => ArchiveBookService.LoadPage(book, 0));
+        Assert.Throws<ArchiveBookService.ArchivePasswordRequiredException>(() => ArchiveBookService.LoadPage(book, 0, "wrong"));
+        var page = Assert.Single(ArchiveBookService.LoadSpread(book, 0, "comic").Pages);
+        Assert.True(page.IsCover);
+        Assert.Equal(new byte[] { 1, 2, 3 }, page.Bytes);
+
+        using var refused = EndingHostPool();
+        using (ViewDecoder.UsePool(refused))
+            Assert.Throws<DecodeHostRefusedException>(() => ArchiveBookService.ListPageNames(book));
+        using (ViewDecoder.UsePool(null))
+            Assert.Throws<DecodeHostUnavailableException>(() => ArchiveBookService.LoadPage(book, 0, "comic"));
+    }
+
+    [Fact]
     public void FolderReads_BatchSortStacksAndFiltersWithoutReadingSourcesInTheViewer()
     {
         using var temp = TestDirectory.Create();

@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Images.Localization;
 using SharpCompress.Archives;
@@ -28,12 +29,6 @@ public static class ArchiveBookService
     /// twice <see cref="ArchiveBudgetPolicy.MaxEntryNameBytes"/>) plus sizes, CRCs and times.
     /// </summary>
     private const long MaxSevenZipMetadataBytes = 32L * 1024 * 1024;
-
-    static ArchiveBookService()
-    {
-        DictionarySizeLimits.Lzma = Math.Max(DictionarySizeLimits.Lzma, MaxLzmaDictionaryBytes);
-        DictionarySizeLimits.Lzma2 = Math.Max(DictionarySizeLimits.Lzma2, MaxLzmaDictionaryBytes);
-    }
 
     public sealed record ArchivePage(
         string EntryName,
@@ -67,41 +62,29 @@ public static class ArchiveBookService
         => SupportedImageFormats.IsArchive(path);
 
     public static ArchivePage LoadPage(string path, int requestedPageIndex, string? password = null)
-    {
-        if (!IsSupportedArchive(path))
-            throw new InvalidOperationException(Strings.ArchiveNotSupported);
-
-        var fileName = Path.GetFileName(path);
-
-        try
-        {
-            using var reader = OpenReader(path, password);
-            var entries = GetSortedPageEntries(reader);
-            if (entries.Count == 0)
-                throw new InvalidOperationException($"'{fileName}' does not contain supported image pages.");
-
-            var pageIndex = Math.Clamp(requestedPageIndex, 0, entries.Count - 1);
-            return ReadPage(entries[pageIndex], pageIndex, entries.Count, hasPassword: password is not null);
-        }
-        catch (ArchivePasswordRequiredException)
-        {
-            throw;
-        }
-        catch (Exception ex) when (IsArchivePasswordException(ex))
-        {
-            throw new ArchivePasswordRequiredException(fileName);
-        }
-        catch (Exception ex) when (IsArchiveReadException(ex))
-        {
-            throw new InvalidOperationException(Strings.Format(nameof(Strings.ArchiveReadFailedFormat), fileName, ex.Message), ex);
-        }
-    }
+        => ReadPages(path, requestedPageIndex, password, spread: false).Pages[0];
 
     public static ArchiveSpread LoadSpread(string path, int requestedPageIndex, string? password = null)
+        => ReadPages(path, requestedPageIndex, password, spread: true);
+
+    private static ArchiveSpread ReadPages(string path, int requestedPageIndex, string? password, bool spread)
     {
         if (!IsSupportedArchive(path))
             throw new InvalidOperationException(Strings.ArchiveNotSupported);
 
+        if (ViewDecoder.SelectPool(DecodeHostPool.ViewDefault) is not { } pool)
+            return ReadPagesLocal(path, requestedPageIndex, password, spread);
+
+        var kind = spread ? DecodeHostRequestKind.ArchiveSpread : DecodeHostRequestKind.ArchivePage;
+        return pool.ReadArchive(path, kind, requestedPageIndex, password).ArchivePages
+            ?? throw new DecodeHostException("The decoder sent no archive pages.");
+    }
+
+    // Only the child and tests that allow in-process reads enter the archive parser. Kept out of line so
+    // the parent never loads SharpCompress just to call the pool.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    internal static ArchiveSpread ReadPagesLocal(string path, int requestedPageIndex, string? password, bool spread)
+    {
         var fileName = Path.GetFileName(path);
 
         try
@@ -109,10 +92,12 @@ public static class ArchiveBookService
             using var reader = OpenReader(path, password);
             var entries = GetSortedPageEntries(reader);
             if (entries.Count == 0)
-                throw new InvalidOperationException($"'{fileName}' does not contain supported image pages.");
+                throw new InvalidOperationException(Strings.Format(nameof(Strings.ArchiveNoPagesFormat), fileName));
 
-            var startIndex = GetSpreadStartIndex(entries, requestedPageIndex);
-            var pageCount = GetSpreadPageCount(entries, startIndex);
+            var startIndex = spread
+                ? GetSpreadStartIndex(entries, requestedPageIndex)
+                : Math.Clamp(requestedPageIndex, 0, entries.Count - 1);
+            var pageCount = spread ? GetSpreadPageCount(entries, startIndex) : 1;
             var pages = new List<ArchivePage>(pageCount);
 
             for (var i = 0; i < pageCount; i++)
@@ -142,6 +127,23 @@ public static class ArchiveBookService
         if (!IsSupportedArchive(path))
             return [];
 
+        try
+        {
+            if (ViewDecoder.SelectPool(DecodeHostPool.ViewDefault) is not { } pool)
+                return ListPageNamesLocal(path, password);
+
+            return pool.ReadArchive(path, DecodeHostRequestKind.ArchiveNames, 0, password).ArchiveNames
+                ?? throw new DecodeHostException("The decoder sent no archive listing.");
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or (IOException and not DecodeHostRefusedException))
+        {
+            return [];
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    internal static IReadOnlyList<string> ListPageNamesLocal(string path, string? password)
+    {
         try
         {
             using var reader = OpenReader(path, password);
@@ -217,8 +219,10 @@ public static class ArchiveBookService
 
     public sealed class ArchivePasswordRequiredException : InvalidOperationException
     {
+        internal string EntryName { get; }
+
         public ArchivePasswordRequiredException(string entryName)
-            : base(Strings.Format(nameof(Strings.ArchivePageEncryptedFormat), entryName)) { }
+            : base(Strings.Format(nameof(Strings.ArchivePageEncryptedFormat), entryName)) => EntryName = entryName;
     }
 
     private static ArchivePage ReadPage(ArchiveEntrySource entry, int pageIndex, int pageCount, bool hasPassword = false)
@@ -344,9 +348,15 @@ public static class ArchiveBookService
         private readonly FileStream _stream;
         private readonly IArchive _archive;
 
+        static ManagedArchiveReader()
+        {
+            DictionarySizeLimits.Lzma = Math.Max(DictionarySizeLimits.Lzma, MaxLzmaDictionaryBytes);
+            DictionarySizeLimits.Lzma2 = Math.Max(DictionarySizeLimits.Lzma2, MaxLzmaDictionaryBytes);
+        }
+
         public ManagedArchiveReader(string path, string? password = null)
         {
-            _stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            _stream = MagickSafeReader.OpenSharedRead(path);
             try
             {
                 var options = new ReaderOptions

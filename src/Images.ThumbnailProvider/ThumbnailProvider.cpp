@@ -46,7 +46,7 @@ constexpr ULONGLONG kMaxFileBytes = 1ull << 30;
 constexpr ULONGLONG kReplyTimeoutMs = 20000;
 // What the decoder sends first, once it runs at low integrity, and the protocol it speaks.
 constexpr BYTE kHelloMark[] = { 'I', 'M', 'D', 'H' };
-constexpr BYTE kProtocolVersion = 3;
+constexpr BYTE kProtocolVersion = 4;
 constexpr SIZE_T kHostMemoryLimit = SIZE_T(3) << 30;
 constexpr UINT kMaxEdge = 2560;
 constexpr ULONGLONG kStaleTempAge = 60ull * 60 * 10000000;  // an hour, in FILETIME ticks

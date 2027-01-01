@@ -4,6 +4,7 @@ All notable changes to **Images** are documented here.
 
 ## Unreleased
 
+- Images now lists and reads pages from comic books and other archives in the sandboxed picture decoder. If the decoder crashes, the viewer stays open. (V140-332)
 - When you browse a folder, Images now reads photo dates, dimensions and colors in the sandboxed picture decoder. This keeps a damaged RAW file from crashing the viewer. (V140-333)
 - The sandbox that decodes pictures and runs scripts can now read only Images' own files in the folder it runs from. A portable copy unpacked straight into Downloads used to open every file there, and every folder but `Data`, to all sandboxed apps on the PC. Those entries are taken back the next time Images starts a decoder or a script, and a junction inside the folder is no longer followed. (V140-336)
 - If the picture decoder is missing or Windows can't start it safely, Images tells you why and leaves the picture closed. Pictures Windows can decode still open. (V140-331)

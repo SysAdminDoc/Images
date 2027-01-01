@@ -61,13 +61,20 @@ public static class DecodeHostServer
                 if (request.Background && BackgroundDecodePolicy.GetHeldType(request.Path) is { } held)
                     throw new BackgroundDecodeRefusedException(held);
 
-                if (request.Files is { } files)
+                if (request.Files is not null || request.Kind.IsArchive())
                 {
-                    // The details and color panels use the viewer's language, including an
-                    // override selected after this child started.
+                    // Use the viewer's language, including an override selected after startup.
                     CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(request.Culture);
                     Strings.Culture = CultureInfo.GetCultureInfo(request.Language);
+                }
+
+                if (request.Files is { } files)
+                {
                     DecodeHostProtocol.WriteHeaders(writer, files);
+                }
+                else if (request.Kind.IsArchive())
+                {
+                    sentBigPicture = WriteArchive(writer, request);
                 }
                 else if (request.Kind == DecodeHostRequestKind.SlideInfo)
                 {
@@ -100,6 +107,14 @@ public static class DecodeHostServer
                     DecodeHostProtocol.WritePixels(writer, width, height, pixels);
                 }
             }
+            catch (ArchiveBudgetExceededException ex) when (request.Kind.IsArchive())
+            {
+                DecodeHostProtocol.WriteArchiveBudgetError(writer, ex);
+            }
+            catch (ArchiveBookService.ArchivePasswordRequiredException ex) when (request.Kind.IsArchive())
+            {
+                DecodeHostProtocol.WriteError(writer, nameof(ArchiveBookService.ArchivePasswordRequiredException), ex.EntryName);
+            }
             // A partial batch can't be followed by an error frame. End the pipe instead.
             catch (Exception ex) when (request.Files is null)
             {
@@ -118,6 +133,23 @@ public static class DecodeHostServer
     }
 
     private const long BigPictureBytes = 16L * 1024 * 1024;
+
+    private static bool WriteArchive(BinaryWriter writer, DecodeHostRequest request)
+    {
+        if (request.FileHandle == 0)
+            throw new InvalidDataException("An archive request needs a file handle.");
+
+        if (request.Kind == DecodeHostRequestKind.ArchiveNames)
+        {
+            DecodeHostProtocol.WriteArchiveNames(writer, ArchiveBookService.ListPageNamesLocal(request.Path, request.Password));
+            return false;
+        }
+
+        var pages = ArchiveBookService.ReadPagesLocal(request.Path, request.Frame, request.Password,
+            spread: request.Kind == DecodeHostRequestKind.ArchiveSpread);
+        DecodeHostProtocol.WriteArchivePages(writer, pages);
+        return pages.Pages.Sum(page => (long)page.Bytes.Length) >= BigPictureBytes;
+    }
 
     private static bool WriteView(BinaryWriter writer, DecodeHostRequest request)
     {
@@ -397,6 +429,9 @@ internal enum DecodeHostRequestKind : byte
     RawAsShot = 7,
     RawAuto = 8,
     Headers = 9,
+    ArchiveNames = 10,
+    ArchivePage = 11,
+    ArchiveSpread = 12,
 }
 
 /// <summary>A whole picture read in the child for a batch: its format and the picture as MIFF bytes.</summary>
@@ -421,6 +456,9 @@ internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame)
     public BrowseFile[]? Files { get; init; }
     public string Culture { get; init; } = "";
     public string Language { get; init; } = "";
+
+    // Keep this out of the record's generated ToString().
+    internal string? Password { get; init; }
 
     /// <summary>
     /// OpenSlide opens a slide by its name and reads the files beside it (a MIRAX slide is a folder
@@ -481,7 +519,9 @@ internal sealed record DecodeHostRequest(string Path, int MaxSize, int Frame)
 /// file's bytes (length 0 for a read by path). A reply starts with a byte: 0 and then width,
 /// height and the BGRA bytes; 1 and then the error's type and message; 2 and a slide's description;
 /// 3 and a view read's frames with what it found out about the picture; 7 and a whole picture as
-/// MIFF (a source request); or 8 and a bounded list of folder facts, in request order.
+/// MIFF (a source request); 8 and a bounded list of folder facts, in request order. Archive
+/// requests use the frame as the page index and add the culture, language and optional password.
+/// Replies carry names (9), one or two pages (10), or the exceeded archive budget (11).
 /// </summary>
 internal static class DecodeHostProtocol
 {
@@ -494,14 +534,21 @@ internal static class DecodeHostProtocol
     private const byte PyramidEnd = 6;
     private const byte Source = 7;
     private const byte Headers = 8;
+    private const byte ArchiveNames = 9;
+    private const byte ArchivePages = 10;
+    private const byte ArchiveBudgetError = 11;
     public const int MaxBatch = 32;
 
     /// <summary>
     /// V140-272: this protocol's version. A decoder from another build may speak another one, and
     /// the parent refuses it rather than misread its replies. Version 2 (V140-273) added the file handle.
     /// Version 3 adds EXIF to view headers and batches of paths, read modes and read-only handles.
+    /// Version 4 adds archive listings, pages and spreads.
     /// </summary>
-    public const byte Version = 3;
+    public const byte Version = 4;
+
+    internal static bool IsArchive(this DecodeHostRequestKind kind)
+        => kind is DecodeHostRequestKind.ArchiveNames or DecodeHostRequestKind.ArchivePage or DecodeHostRequestKind.ArchiveSpread;
 
     private static ReadOnlySpan<byte> HelloMark => "IMDH"u8;
 
@@ -536,12 +583,15 @@ internal static class DecodeHostProtocol
         writer.Write((byte)request.Kind);
         writer.Write(request.Background);
         writer.Write(request.FileHandle);
+        if (request.Kind == DecodeHostRequestKind.Headers || request.Kind.IsArchive())
+        {
+            writer.Write(CultureInfo.CurrentCulture.Name);
+            writer.Write((Strings.Culture ?? CultureInfo.CurrentUICulture).Name);
+        }
         if (request.Kind == DecodeHostRequestKind.Headers)
         {
             if (request.Files is not { Length: > 0 and <= MaxBatch } files)
                 throw new InvalidDataException("Invalid header batch size.");
-            writer.Write(CultureInfo.CurrentCulture.Name);
-            writer.Write((Strings.Culture ?? CultureInfo.CurrentUICulture).Name);
             writer.Write(files.Length);
             foreach (var file in files)
             {
@@ -549,6 +599,12 @@ internal static class DecodeHostProtocol
                 writer.Write((byte)file.Read);
                 writer.Write(file.FileHandle);
             }
+        }
+        else if (request.Kind.IsArchive())
+        {
+            writer.Write(request.Password is not null);
+            if (request.Password is not null)
+                writer.Write(request.Password);
         }
         else if (request.Kind is DecodeHostRequestKind.Decode or DecodeHostRequestKind.Pyramid)
         {
@@ -634,10 +690,14 @@ internal static class DecodeHostProtocol
         var overlap = 0;
         BrowseFile[]? files = null;
         string culture = "", language = "";
-        if (kind == DecodeHostRequestKind.Headers)
+        string? password = null;
+        if (kind == DecodeHostRequestKind.Headers || kind.IsArchive())
         {
             culture = reader.ReadString();
             language = reader.ReadString();
+        }
+        if (kind == DecodeHostRequestKind.Headers)
+        {
             var count = reader.ReadInt32();
             if (count is < 1 or > MaxBatch)
                 throw new InvalidDataException("Invalid header batch size.");
@@ -649,6 +709,10 @@ internal static class DecodeHostProtocol
                     throw new InvalidDataException("Unknown folder read.");
                 files[i] = file;
             }
+        }
+        else if (kind.IsArchive())
+        {
+            password = reader.ReadBoolean() ? reader.ReadString() : null;
         }
         else if (kind is DecodeHostRequestKind.Decode or DecodeHostRequestKind.Pyramid)
         {
@@ -709,6 +773,7 @@ internal static class DecodeHostProtocol
         return new DecodeHostRequest(path, maxSize, frame)
         {
             Kind = kind,
+            Password = password,
             Background = background,
             FileHandle = fileHandle,
             Files = files,
@@ -949,6 +1014,36 @@ internal static class DecodeHostProtocol
         writer.Write(text);
     }
 
+    public static void WriteArchiveNames(BinaryWriter writer, IReadOnlyList<string> names)
+    {
+        writer.Write(ArchiveNames);
+        writer.Write(names.Count);
+        foreach (var name in names)
+            writer.Write(name);
+    }
+
+    public static void WriteArchivePages(BinaryWriter writer, ArchiveBookService.ArchiveSpread spread)
+    {
+        writer.Write(ArchivePages);
+        writer.Write(spread.PageCount);
+        writer.Write(spread.PageIndex);
+        writer.Write(spread.PageSpan);
+        foreach (var page in spread.Pages)
+        {
+            writer.Write(page.EntryName);
+            writer.Write(page.IsCover);
+            writer.Write(page.Bytes.Length);
+            WriteLarge(writer, page.Bytes);
+        }
+    }
+
+    public static void WriteArchiveBudgetError(BinaryWriter writer, ArchiveBudgetExceededException error)
+    {
+        writer.Write(ArchiveBudgetError);
+        writer.Write((int)error.Budget);
+        writer.Write(error.Message);
+    }
+
     public static void WriteError(BinaryWriter writer, string kind, string message)
     {
         writer.Write(Error);
@@ -960,7 +1055,8 @@ internal static class DecodeHostProtocol
     /// Reads a reply and checks it against the request, so a child that misbehaves can't make the
     /// parent allocate more than the pixels it asked for.
     /// </summary>
-    public static DecodeHostReply ReadReply(BinaryReader reader, int maxSize, BrowseFile[]? files = null, Action<BrowseFacts>? onHeader = null)
+    public static DecodeHostReply ReadReply(BinaryReader reader, int maxSize, BrowseFile[]? files = null,
+        Action<BrowseFacts>? onHeader = null, DecodeHostRequestKind kind = DecodeHostRequestKind.Decode)
     {
         var status = reader.ReadByte();
         if (files is not null)
@@ -986,6 +1082,8 @@ internal static class DecodeHostProtocol
         }
         if (status == Error)
             return new DecodeHostReply(null, ReadShortString(reader), ReadShortString(reader));
+        if (kind.IsArchive())
+            return ReadArchiveReply(reader, status, kind);
         if (status == Text)
             return new DecodeHostReply(null, null, null) { Text = ReadShortString(reader) };
         if (status == View)
@@ -1006,6 +1104,55 @@ internal static class DecodeHostProtocol
             throw new EndOfStreamException("The decoder stopped while sending pixels.");
 
         return new DecodeHostReply(new DecodedPixels(width, height, pixels), null, null);
+    }
+
+    private static DecodeHostReply ReadArchiveReply(BinaryReader reader, byte status, DecodeHostRequestKind kind)
+    {
+        if (status == ArchiveBudgetError)
+        {
+            var budget = (ArchiveBudgetKind)reader.ReadInt32();
+            if (!Enum.IsDefined(budget))
+                throw new InvalidDataException("Unknown archive budget.");
+            return new DecodeHostReply(null, nameof(ArchiveBudgetExceededException), ReadShortString(reader)) { ArchiveBudget = budget };
+        }
+
+        var remaining = (int)ArchiveBudgetPolicy.MaxEntryNameBytes;
+        if (kind == DecodeHostRequestKind.ArchiveNames)
+        {
+            if (status != ArchiveNames)
+                throw new InvalidDataException("Expected an archive listing.");
+            var count = reader.ReadInt32();
+            if (count is < 0 or > ArchiveBudgetPolicy.MaxEntryCount)
+                throw new InvalidDataException("Invalid archive name count.");
+            var names = new string[count];
+            for (var i = 0; i < count; i++)
+                names[i] = ReadBoundedString(reader, ref remaining);
+            return new DecodeHostReply(null, null, null) { ArchiveNames = names };
+        }
+
+        if (status != ArchivePages)
+            throw new InvalidDataException("Expected archive pages.");
+        var total = reader.ReadInt32();
+        var start = reader.ReadInt32();
+        var span = reader.ReadInt32();
+        if (total is < 1 or > ArchiveBudgetPolicy.MaxEntryCount || span is < 1 or > 2 ||
+            start < 0 || start > total - span || (kind == DecodeHostRequestKind.ArchivePage && span != 1))
+            throw new InvalidDataException("Invalid archive page range.");
+
+        var pages = new ArchiveBookService.ArchivePage[span];
+        for (var i = 0; i < span; i++)
+        {
+            var name = ReadBoundedString(reader, ref remaining);
+            var cover = reader.ReadBoolean();
+            var length = reader.ReadInt32();
+            if (length is < 1 or > ArchiveBookService.MaxArchivePageBytes)
+                throw new InvalidDataException("Invalid archive page size.");
+            var bytes = ReadLarge(reader, length);
+            if (bytes.Length != length)
+                throw new EndOfStreamException("The decoder stopped while sending an archive page.");
+            pages[i] = new ArchiveBookService.ArchivePage(name, bytes, start + i, total, cover);
+        }
+        return new DecodeHostReply(null, null, null) { ArchivePages = new ArchiveBookService.ArchiveSpread(pages, start, total) };
     }
 
     // Checked like pixels: within the sizes the viewer renders, and no more in all than ImageMagick
@@ -1081,14 +1228,20 @@ internal static class DecodeHostProtocol
 
     private static string ReadShortString(BinaryReader reader)
     {
-        const int maxBytes = 64 * 1024;
+        var remaining = 64 * 1024;
+        return ReadBoundedString(reader, ref remaining);
+    }
+
+    private static string ReadBoundedString(BinaryReader reader, ref int remaining)
+    {
         var length = reader.Read7BitEncodedInt();
-        if (length is < 0 or > maxBytes)
+        if (length < 0 || length > remaining)
             throw new InvalidDataException($"The decoder sent a {length}-byte message.");
 
+        remaining -= length;
         var bytes = reader.ReadBytes(length);
         if (bytes.Length != length)
-            throw new EndOfStreamException("The decoder stopped while sending its error.");
+            throw new EndOfStreamException("The decoder stopped while sending text.");
         return Encoding.UTF8.GetString(bytes);
     }
 }
@@ -1100,6 +1253,12 @@ internal sealed record DecodeHostReply(DecodedPixels? Pixels, string? ErrorKind,
     public ViewDecodeResult? View { get; init; }
 
     public SourceReply? Source { get; init; }
+
+    public string[]? ArchiveNames { get; init; }
+
+    public ArchiveBookService.ArchiveSpread? ArchivePages { get; init; }
+
+    public ArchiveBudgetKind? ArchiveBudget { get; init; }
 }
 
 /// <summary>Straight (not premultiplied) 8-bit BGRA, top row first.</summary>

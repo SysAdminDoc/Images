@@ -1751,6 +1751,7 @@ public static class Strings
     public static string RecoveryCenterRecordNotWritten => Get(nameof(RecoveryCenterRecordNotWritten));
     public static string RecoveryCenterTargetFolderMissing => Get(nameof(RecoveryCenterTargetFolderMissing));
     public static string ArchiveNotSupported => Get(nameof(ArchiveNotSupported));
+    public static string ArchiveNoPagesFormat => Get(nameof(ArchiveNoPagesFormat));
     public static string ArchiveReadFailedFormat => Get(nameof(ArchiveReadFailedFormat));
     public static string ArchivePageEncryptedFormat => Get(nameof(ArchivePageEncryptedFormat));
     public static string ArchivePageTooLargeFormat => Get(nameof(ArchivePageTooLargeFormat));

@@ -327,7 +327,7 @@ internal static class ViewDecoder
             ? host.ReadRawForDevelop(path, whiteBalance)
             : MagickSafeReader.ReadRawForDevelop(path, whiteBalance);
 
-    private static DecodeHostPool? SelectPool(DecodeHostPool? defaultPool)
+    internal static DecodeHostPool? SelectPool(DecodeHostPool? defaultPool)
         => DecodeHostPool.RequireHost(ChosenPool.Value is { } choice ? choice.Pool : defaultPool);
 
     private static ViewDecodeResult Run(ViewDecodeRequest request, DecodeHostPool? defaultPool)

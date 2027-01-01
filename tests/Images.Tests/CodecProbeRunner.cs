@@ -50,7 +50,7 @@ internal static class CodecProbeRunner
             ? baseline * Math.Min(factor, 100)
             : baseline;
 
-    public static async Task<CodecProbeExecution> RunAsync(string mode, string inputPath)
+    public static async Task<CodecProbeExecution> RunAsync(string mode, string inputPath, string? hostPath = null)
     {
         var probeDirectory = ProbeOutputDirectory();
         var probePath = Path.Combine(probeDirectory, "Images.CodecProbe.dll");
@@ -69,6 +69,8 @@ internal static class CodecProbeRunner
         startInfo.ArgumentList.Add(probePath);
         startInfo.ArgumentList.Add(mode);
         startInfo.ArgumentList.Add(Path.GetFullPath(inputPath));
+        if (hostPath is not null)
+            startInfo.ArgumentList.Add(hostPath);
 
         using var job = ProcessMemoryJob.Create(MemoryLimitBytes);
         using var process = new Process { StartInfo = startInfo };
