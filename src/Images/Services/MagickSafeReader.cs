@@ -177,12 +177,12 @@ public static class MagickSafeReader
         var image = new MagickImage();
         try
         {
-            Decode(stream, extension, settings, named =>
+            Decode(stream, extension, settings, (input, named) =>
             {
                 if (named is null)
-                    image.Ping(stream);
+                    image.Ping(input);
                 else
-                    image.Ping(stream, named);
+                    image.Ping(input, named);
                 return image;
             });
             if (image.Format == MagickFormat.WebP)
@@ -218,9 +218,9 @@ public static class MagickSafeReader
 
         using var stream = OpenSharedRead(path);
         using var ceiling = new RawMemoryCeiling(settings);
-        var frames = TurnUpright(Decode(stream, Path.GetExtension(path), ceiling.Settings, named => named is null
-            ? new MagickImageCollection(stream)
-            : new MagickImageCollection(stream, named)));
+        var frames = TurnUpright(Decode(stream, Path.GetExtension(path), ceiling.Settings, (input, named) => named is null
+            ? new MagickImageCollection(input)
+            : new MagickImageCollection(input, named)));
         LabelExrChromaticities(frames, stream, 0);
         return frames;
     }
@@ -366,11 +366,11 @@ public static class MagickSafeReader
         if (IsSvg(path)) return 1;
 
         using var stream = OpenSharedRead(path);
-        return Decode(stream, Path.GetExtension(path), settings, named =>
+        return Decode(stream, Path.GetExtension(path), settings, (input, named) =>
         {
             var frames = named is null
-                ? MagickImageInfo.ReadCollection(stream)
-                : MagickImageInfo.ReadCollection(stream, named);
+                ? MagickImageInfo.ReadCollection(input)
+                : MagickImageInfo.ReadCollection(input, named);
             return Math.Max(1, frames.Count());
         });
     }
@@ -386,22 +386,29 @@ public static class MagickSafeReader
         Stream stream,
         string extension,
         MagickReadSettings? settings,
-        Func<MagickReadSettings?, T> decode)
+        Func<Stream, MagickReadSettings?, T> decode)
     {
+        // A Krita file is read from the flattened PNG inside it (V140-365).
+        if (KritaDocument.IsKrita(extension))
+        {
+            using var merged = KritaDocument.OpenMergedImage(stream);
+            return Decode(merged, ".png", settings, decode);
+        }
+
         var format = FormatFromExtension(extension);
         if (format is null || !stream.CanSeek)
-            return decode(settings);
+            return decode(stream, settings);
 
         var start = stream.Position;
         var extensionFirst = SupportedImageFormats.IsRawExtension(extension);
         try
         {
-            return extensionFirst ? DecodeAs(format.Value) : decode(settings);
+            return extensionFirst ? DecodeAs(format.Value) : decode(stream, settings);
         }
         catch (MagickException ex) when (extensionFirst || ex is MagickMissingDelegateErrorException)
         {
             stream.Position = start;
-            return extensionFirst ? decode(settings) : DecodeAs(format.Value);
+            return extensionFirst ? decode(stream, settings) : DecodeAs(format.Value);
         }
 
         T DecodeAs(MagickFormat named)
@@ -411,7 +418,7 @@ public static class MagickSafeReader
             hinted.Format = named;
             try
             {
-                return decode(hinted);
+                return decode(stream, hinted);
             }
             finally
             {
@@ -463,12 +470,12 @@ public static class MagickSafeReader
         if (!IsSvgExtension(extension))
         {
             var start = stream.CanSeek ? stream.Position : -1;
-            Decode(stream, extension, settings, named =>
+            Decode(stream, extension, settings, (input, named) =>
             {
                 if (named is null)
-                    image.Read(stream);
+                    image.Read(input);
                 else
-                    image.Read(stream, named);
+                    image.Read(input, named);
                 return image;
             });
             if (start >= 0)

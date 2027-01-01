@@ -310,6 +310,8 @@ public static class Strings
     public static string FormatsDecodeTiff => Get(nameof(FormatsDecodeTiff));
     public static string FormatsDecodeSvg => Get(nameof(FormatsDecodeSvg));
     public static string FormatsDecodeXcf => Get(nameof(FormatsDecodeXcf));
+    public static string FormatsDecodeKrita => Get(nameof(FormatsDecodeKrita));
+    public static string KritaSavedWithoutPreview => Get(nameof(KritaSavedWithoutPreview));
     public static string FormatsDecodeExr => Get(nameof(FormatsDecodeExr));
     public static string FormatsDecodeDocument => Get(nameof(FormatsDecodeDocument));
     public static string FormatsDecodeArchive => Get(nameof(FormatsDecodeArchive));

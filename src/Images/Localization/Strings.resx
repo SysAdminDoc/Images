@@ -12447,6 +12447,12 @@ Details written to:
   <data name="FormatsDecodeXcf" xml:space="preserve">
     <value>GIMP files with newer blend modes may not decode. Flatten the image and export a PNG or TIFF from GIMP, then open that.</value>
   </data>
+  <data name="FormatsDecodeKrita" xml:space="preserve">
+    <value>This Krita file was saved without a preview picture, which is what Images shows. Open it in Krita and save it again, or export a PNG.</value>
+  </data>
+  <data name="KritaSavedWithoutPreview" xml:space="preserve">
+    <value>This Krita file was saved without a preview picture.</value>
+  </data>
   <data name="FormatsDecodeExr" xml:space="preserve">
     <value>This OpenEXR file uses a channel layout the decoder can't read. Convert it to PNG or TIFF with ImageMagick or another EXR viewer.</value>
   </data>

@@ -14,7 +14,7 @@ namespace Images.Services;
 /// </summary>
 public static class ArchiveBookService
 {
-    private const long MaxArchivePageBytes = 256L * 1024 * 1024;
+    internal const int MaxArchivePageBytes = 256 * 1024 * 1024;
 
     /// <summary>
     /// The largest LZMA dictionary a 7z book may make the decoder hold, the same as the largest

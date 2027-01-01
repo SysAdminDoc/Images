@@ -44,7 +44,7 @@
 #dim FileTypes[14]
 #define FileTypes[0] "Images.File|Image|{app}\Images.exe,0|" + \
   ".bmp .dib .ico .cur .hdp .jxr .wdp .wbmp .tga .targa .pcx .dds .qoi .exr .hdr .pic .dpx " + \
-  ".cin .sgi .rgb .rgba .bw .jp2 .j2k .j2c .jpc .jpf .jpx .jpm .jpt .jps .pgx .xcf .ora " + \
+  ".cin .sgi .rgb .rgba .bw .jp2 .j2k .j2c .jpc .jpf .jpx .jpm .jpt .jps .pgx .xcf .ora .kra " + \
   ".dcx .rle .otb .pcd .pcds .picon .pix .pwp .sfw .vicar .viff .vips .xv .six .sixel " + \
   ".farbfeld .ff .xpm .xbm .pbm .pgm .ppm .pnm .pam .pfm .miff .jng .dcm .dicom .fits .fit " + \
   ".fts .pict .pct .ras .sun .xwd .fax .g3 .g4 .emf .wmf .wpg"

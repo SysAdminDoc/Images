@@ -22,7 +22,7 @@ public static class SupportedImageFormats
         ".psd", ".psb", ".tga", ".targa", ".pcx", ".dds", ".qoi", ".exr", ".hdr",
         ".pic", ".dpx", ".cin", ".sgi", ".rgb", ".rgba", ".bw", ".jp2", ".j2k",
         ".j2c", ".jpc", ".jpf", ".jpx", ".jpm", ".jpt", ".jps", ".pgx", ".xcf",
-        ".ora", ".dcx", ".rle", ".otb", ".pcd", ".pcds", ".picon", ".pix", ".pwp",
+        ".ora", ".kra", ".dcx", ".rle", ".otb", ".pcd", ".pcds", ".picon", ".pix", ".pwp",
         ".sfw", ".vicar", ".viff", ".vips", ".xv", ".six", ".sixel",
         ".farbfeld", ".ff"
     ];
@@ -242,6 +242,8 @@ public static class SupportedImageFormats
             "svg" or "svgz" => Strings.FormatsDecodeSvg,
 
             "xcf" => Strings.FormatsDecodeXcf,
+
+            "kra" => Strings.FormatsDecodeKrita,
 
             "exr" => Strings.FormatsDecodeExr,
 

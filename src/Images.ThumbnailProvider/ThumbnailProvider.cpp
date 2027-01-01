@@ -72,7 +72,7 @@ constexpr const wchar_t* kExtensions[] = {
     L".cr2", L".cr3", L".crw", L".nef", L".nrw", L".arw", L".srf", L".sr2", L".dng", L".raf",
     L".rw2", L".orf", L".pef", L".3fr", L".erf", L".mef", L".mrw", L".x3f", L".rwl", L".iiq",
     L".kdc", L".k25", L".dcr", L".srw", L".mos", L".fff", L".gpr", L".bay", L".cap",
-    L".tga", L".dds", L".qoi", L".exr", L".hdr", L".xcf", L".ora", L".jp2", L".j2k", L".jpf",
+    L".tga", L".dds", L".qoi", L".exr", L".hdr", L".xcf", L".ora", L".kra", L".jp2", L".j2k", L".jpf",
     L".jpx", L".dpx", L".pcx", L".sgi",
 };
 
