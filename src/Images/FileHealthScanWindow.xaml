@@ -140,6 +140,7 @@
                         </Grid>
 
                         <ListBox x:Name="FindingsList"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                  Grid.Row="1"
                                  SelectionChanged="FindingsList_SelectionChanged"
                                  AutomationProperties.Name="{x:Static loc:Strings.FileHealthScanFindings}">
@@ -150,7 +151,6 @@
                                             <Style TargetType="Border" BasedOn="{StaticResource InteractiveCard}">
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-                                                        <Setter Property="Background" Value="{DynamicResource AccentSelectionBrush}" />
                                                         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                                                     </DataTrigger>
                                                 </Style.Triggers>

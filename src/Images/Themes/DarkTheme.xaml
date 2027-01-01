@@ -28,7 +28,7 @@
     <Color x:Key="Surface0Color">#FF24282F</Color>
     <Color x:Key="Surface1Color">#FF30353E</Color>
     <Color x:Key="Surface2Color">#FF414852</Color>
-    <Color x:Key="OverlayColor">#FF737C89</Color>
+    <Color x:Key="OverlayColor">#FF8891A0</Color>
     <Color x:Key="TextColor">#FFF2F4F8</Color>
     <Color x:Key="SubtextColor">#FFB8C0CC</Color>
     <Color x:Key="BlueColor">#FFF6C177</Color>
@@ -91,7 +91,7 @@
     <SolidColorBrush x:Key="BrushTintAccentBrush" Color="#1289B4FA" />
     <SolidColorBrush x:Key="BrushTintRedBrush" Color="#18FF4F64" />
     <SolidColorBrush x:Key="AccentPanelBrush" Color="#26F6C177" />
-    <SolidColorBrush x:Key="AccentSelectionBrush" Color="#38F6C177" />
+    <SolidColorBrush x:Key="AccentSelectionBrush" Color="#30F6C177" />
     <SolidColorBrush x:Key="StatusPanelBrush" Color="#8A24282F" />
     <SolidColorBrush x:Key="SuccessPanelBrush" Color="#1FA6E3A1" />
     <SolidColorBrush x:Key="MauvePanelBrush" Color="#20CBA6F7" />
@@ -285,6 +285,13 @@
 
     <!-- ============ Chromeless rounded button ============ -->
     <Style x:Key="ChromeButton" TargetType="Button">
+        <!-- V140-366: a label written as a TextBlock would otherwise take the app-wide TextBlock
+             color and ignore the button's own (light text on the gold Primary button). -->
+        <Style.Resources>
+            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+            </Style>
+        </Style.Resources>
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />

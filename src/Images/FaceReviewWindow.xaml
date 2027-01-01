@@ -304,13 +304,13 @@
                                             Margin="0,0,4,0"
                                             Click="AcceptButton_Click"
                                             AutomationProperties.Name="{loc:Loc FaceReviewAccept}">
-                                        <TextBlock Text="{loc:Loc FaceReviewAccept}" />
+                                        <TextBlock Text="{loc:Loc FaceReviewAccept}" TextWrapping="Wrap" TextAlignment="Center" />
                                     </Button>
                                     <Button Style="{StaticResource DangerButton}"
                                             Margin="4,0,0,0"
                                             Click="RejectButton_Click"
                                             AutomationProperties.Name="{loc:Loc FaceReviewReject}">
-                                        <TextBlock Text="{loc:Loc FaceReviewReject}" />
+                                        <TextBlock Text="{loc:Loc FaceReviewReject}" TextWrapping="Wrap" TextAlignment="Center" />
                                     </Button>
                                 </UniformGrid>
                                 <Button x:Name="AcceptGroupButton"
@@ -338,7 +338,7 @@
                                         Margin="0,14,0,0"
                                         Click="MergeButton_Click"
                                         AutomationProperties.Name="{loc:Loc FaceReviewMergeSidecars}">
-                                    <TextBlock Text="{loc:Loc FaceReviewMergeSidecars}" />
+                                    <TextBlock Text="{loc:Loc FaceReviewMergeSidecars}" TextWrapping="Wrap" TextAlignment="Center" />
                                 </Button>
                             </StackPanel>
                         </Border>

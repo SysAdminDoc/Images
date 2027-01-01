@@ -121,20 +121,16 @@
                         </StackPanel>
                     </Border>
 
-                    <Grid Grid.Row="1">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
+                    <WrapPanel Grid.Row="1">
                         <TextBlock Text="{x:Static loc:Strings.ModelManagerApprovedModels}" Style="{StaticResource SectionLabel}" />
                         <TextBlock x:Name="ModelCountText"
-                                   Grid.Column="1"
                                    Text="0"
                                    Style="{StaticResource Text.Caption}"
                                    Margin="12,0,0,0" />
-                    </Grid>
+                    </WrapPanel>
 
                     <ListBox x:Name="ModelsList"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              Grid.Row="2"
                              SelectionChanged="ModelsList_SelectionChanged"
                              AutomationProperties.Name="{x:Static loc:Strings.ModelManagerApprovedLocalModelsAutomationName}">
@@ -145,7 +141,6 @@
                                         <Style TargetType="Border" BasedOn="{StaticResource InteractiveCard}">
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-                                                    <Setter Property="Background" Value="{DynamicResource AccentSelectionBrush}" />
                                                     <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                                                 </DataTrigger>
                                             </Style.Triggers>
@@ -158,6 +153,7 @@
                                                    TextWrapping="Wrap" />
                                         <TextBlock Text="{Binding Purpose}"
                                                    Style="{StaticResource Text.Caption}"
+                                                   TextWrapping="Wrap"
                                                    Margin="0,4,0,0" />
                                         <TextBlock Text="{Binding CommandLineOnlyText}"
                                                    Style="{StaticResource Text.Hint}"
@@ -352,7 +348,7 @@
                                 Style="{StaticResource Card}"
                                 Padding="10,7"
                                 Margin="0,14,0,0">
-                            <StackPanel Orientation="Horizontal">
+                            <DockPanel>
                                 <TextBlock Text="&#xE946;"
                                            FontFamily="{StaticResource IconFontFamily}"
                                            FontSize="13"
@@ -363,7 +359,7 @@
                                            Style="{StaticResource Text.Caption}"
                                            TextWrapping="Wrap"
                                            VerticalAlignment="Center" />
-                            </StackPanel>
+                            </DockPanel>
                         </Border>
                     </Grid>
                 </Grid>

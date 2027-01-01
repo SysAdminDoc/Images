@@ -311,6 +311,15 @@ public sealed class SecondaryWindowXamlTests
                 AssertThemeContrast("DarkTheme.xaml", "HintTextBrush", "BaseBrush", minimumRatio: 4.5);
                 AssertThemeContrast("LatteTheme.xaml", "HintTextBrush", "BaseBrush", minimumRatio: 4.5);
 
+                // V140-366: a selected list row is the selection tint over the window, and its
+                // date and status lines are hint text.
+                AssertHintOnSelectedRow("DarkTheme.xaml");
+                AssertHintOnSelectedRow("LatteTheme.xaml");
+
+                // V140-366: the gallery tiles' "1 / 6" and the Details path are Overlay text on a tile.
+                AssertThemeContrast("DarkTheme.xaml", "OverlayBrush", "Surface0Brush", minimumRatio: 4.5);
+                AssertThemeContrast("LatteTheme.xaml", "OverlayBrush", "Surface0Brush", minimumRatio: 4.5);
+
                 var highContrast = LoadThemeDictionary("HighContrastTheme.xaml");
                 Assert.True(highContrast.Contains("HintTextBrush"));
             }
@@ -688,6 +697,46 @@ public sealed class SecondaryWindowXamlTests
             contrast >= minimumRatio,
             $"{themeFileName} {foregroundKey} contrast {contrast:0.##}:1 is below {minimumRatio:0.##}:1.");
     }
+
+    private static void AssertHintOnSelectedRow(string themeFileName)
+    {
+        var dictionary = LoadThemeDictionary(themeFileName);
+        var hint = Assert.IsType<SolidColorBrush>(dictionary["HintTextBrush"]).Color;
+        var tint = Assert.IsType<SolidColorBrush>(dictionary["AccentSelectionBrush"]).Color;
+        var window = Assert.IsType<SolidColorBrush>(dictionary["BaseBrush"]).Color;
+        var alpha = tint.A / 255.0;
+        byte Mix(byte over, byte under) => (byte)Math.Round(over * alpha + under * (1 - alpha));
+        var row = Color.FromRgb(Mix(tint.R, window.R), Mix(tint.G, window.G), Mix(tint.B, window.B));
+        var contrast = ContrastRatio(hint, row);
+        Assert.True(contrast >= 4.5, $"{themeFileName} hint text on a selected row is {contrast:0.##}:1, below 4.5:1.");
+    }
+
+    // V140-366: a button label written as a TextBlock used to take the app-wide TextBlock color, so
+    // the Primary button showed light text on its gold fill.
+    [Theory]
+    [InlineData("DarkTheme.xaml")]
+    [InlineData("LatteTheme.xaml")]
+    public void PrimaryButtonTextBlockLabel_TakesTheButtonColor(string themeFile)
+        => WindowThread.Run(() =>
+        {
+            var application = Application.Current!;
+            ApplyTheme(application, themeFile);
+            var label = new TextBlock { Text = "Restore" };
+            var button = new Button { Style = (Style)application.FindResource("PrimaryButton"), Content = label };
+            var root = new StackPanel();
+            root.Children.Add(button);
+            using var host = new System.Windows.Interop.HwndSource(
+                new System.Windows.Interop.HwndSourceParameters("label") { ParentWindow = new IntPtr(-3), WindowStyle = 0 })
+            {
+                RootVisual = root,
+            };
+            root.UpdateLayout();
+            root.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
+
+            var onAccent = Assert.IsType<SolidColorBrush>(application.FindResource("OnAccentBrush")).Color;
+            Assert.Equal(onAccent, Assert.IsType<SolidColorBrush>(label.Foreground).Color);
+            host.RootVisual = null;
+        });
 
     // Latte and High Contrast are overlays: the app keeps the Dark dictionary, which holds the
     // shared styles, and merges the overlay on top (ThemeService.SetLatteOverlay).

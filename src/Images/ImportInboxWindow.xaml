@@ -129,6 +129,7 @@
                     </StackPanel>
 
                     <ListBox x:Name="InboxList"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              Grid.Row="1"
                              SelectionMode="Extended"
                              SelectionChanged="InboxList_SelectionChanged"
@@ -140,7 +141,6 @@
                                         <Style TargetType="Border" BasedOn="{StaticResource InteractiveCard}">
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-                                                    <Setter Property="Background" Value="{DynamicResource AccentSelectionBrush}" />
                                                     <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                                                 </DataTrigger>
                                             </Style.Triggers>

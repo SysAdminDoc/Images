@@ -2494,6 +2494,12 @@
                                 MaxWidth="540"
                                 MaxHeight="520"
                                 Padding="30,26,30,28">
+                            <Border.Resources>
+                                <Style x:Key="CheatsheetValue" TargetType="TextBlock" BasedOn="{StaticResource MetaValue}">
+                                    <Setter Property="TextWrapping" Value="Wrap" />
+                                    <Setter Property="TextTrimming" Value="None" />
+                                </Style>
+                            </Border.Resources>
                             <ScrollViewer VerticalScrollBarVisibility="Auto"
                                           HorizontalScrollBarVisibility="Disabled"
                                           CanContentScroll="False"
@@ -2517,15 +2523,15 @@
                                             <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
                                         </Grid.RowDefinitions>
                                         <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding PreviousNextShortcutText}" />
-                                        <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiPreviousNextImageOrBookPage}" />
+                                        <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiPreviousNextImageOrBookPage}" />
                                         <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding FirstLastShortcutText}" />
-                                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiFirstLastImageOrBookPage}" />
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiFirstLastImageOrBookPage}" />
                                         <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="Space / Bksp" />
-                                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiNextPreviousImageOrBookPage}" />
+                                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiNextPreviousImageOrBookPage}" />
                                         <TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{loc:Loc MainUiGestureMouseX1X2}" />
-                                        <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiPreviousNextImage5ButtonMouse}" />
+                                        <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiPreviousNextImage5ButtonMouse}" />
                                         <TextBlock Grid.Row="4" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[refresh]}" />
-                                        <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiRescanFolder}" />
+                                        <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiRescanFolder}" />
                                     </Grid>
 
                                     <TextBlock Text="{loc:Loc AboutViewUpdate}" Style="{StaticResource SectionLabel}" />
@@ -2538,47 +2544,47 @@
                                             <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
                                         </Grid.RowDefinitions>
                                         <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{loc:Loc MainUiGestureWheel}" />
-                                        <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiZoomAboutCursor}" />
+                                        <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiZoomAboutCursor}" />
                                         <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{loc:Loc MainUiGestureShiftWheel}" />
-                                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiPanHorizontally}" />
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiPanHorizontally}" />
                                         <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="+ / −" />
-                                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiZoomInOut}" />
+                                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiZoomInOut}" />
                                         <TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="0 / 1" />
-                                        <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiFitToViewport11Pixel}" />
+                                        <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiFitToViewport11Pixel}" />
                                         <TextBlock Grid.Row="4" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="F11" />
-                                        <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiToggleFullscreen}" />
+                                        <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiToggleFullscreen}" />
                                         <TextBlock Grid.Row="5" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[filmstrip]}" />
-                                        <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc CommandPalette_Filmstrip}" />
+                                        <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc CommandPalette_Filmstrip}" />
                                         <TextBlock Grid.Row="6" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[metadata-hud]}" />
-                                        <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc CommandPalette_MetadataHud}" />
+                                        <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc CommandPalette_MetadataHud}" />
                                         <TextBlock Grid.Row="7" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[crop-mode]}" />
-                                        <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc CommandPalette_CropMode}" />
+                                        <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc CommandPalette_CropMode}" />
                                         <TextBlock Grid.Row="8" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[selection-mode]}" />
-                                        <TextBlock Grid.Row="8" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiTogglePixelSelection}" />
+                                        <TextBlock Grid.Row="8" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiTogglePixelSelection}" />
                                         <TextBlock Grid.Row="9" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[exposure-brush]}" />
-                                        <TextBlock Grid.Row="9" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc CommandPalette_ExposureBrush}" />
+                                        <TextBlock Grid.Row="9" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc CommandPalette_ExposureBrush}" />
                                         <TextBlock Grid.Row="10" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[red-eye]}" />
-                                        <TextBlock Grid.Row="10" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc CommandPalette_RedEye}" />
+                                        <TextBlock Grid.Row="10" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc CommandPalette_RedEye}" />
                                         <TextBlock Grid.Row="11" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[retouch]}" />
-                                        <TextBlock Grid.Row="11" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc CommandPalette_Retouch}" />
+                                        <TextBlock Grid.Row="11" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc CommandPalette_Retouch}" />
                                         <TextBlock Grid.Row="12" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[compare]}" />
-                                        <TextBlock Grid.Row="12" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc AutomationMainWindowCompareWithNextImage}" />
+                                        <TextBlock Grid.Row="12" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc AutomationMainWindowCompareWithNextImage}" />
                                         <TextBlock Grid.Row="13" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="O / X" />
-                                        <TextBlock Grid.Row="13" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiToggleCompareOverlaySwapAB}" />
+                                        <TextBlock Grid.Row="13" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiToggleCompareOverlaySwapAB}" />
                                         <TextBlock Grid.Row="14" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="[ / ]" />
-                                        <TextBlock Grid.Row="14" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiAdjustCompareOverlayOpacity}" />
+                                        <TextBlock Grid.Row="14" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiAdjustCompareOverlayOpacity}" />
                                         <TextBlock Grid.Row="15" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[compare-with]}" />
-                                        <TextBlock Grid.Row="15" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc AutomationMainWindowCompareWithChosenImage}" />
+                                        <TextBlock Grid.Row="15" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc AutomationMainWindowCompareWithChosenImage}" />
                                         <TextBlock Grid.Row="16" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{loc:Loc MainUiGestureHoldMiddle}" />
-                                        <TextBlock Grid.Row="16" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiLoupeMagnifyPixelsUnderTheCursor}" />
+                                        <TextBlock Grid.Row="16" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiLoupeMagnifyPixelsUnderTheCursor}" />
                                         <TextBlock Grid.Row="17" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[loupe]}" />
-                                        <TextBlock Grid.Row="17" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiLoupeCenteredLensPanToMove}" />
+                                        <TextBlock Grid.Row="17" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiLoupeCenteredLensPanToMove}" />
                                         <TextBlock Grid.Row="18" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{loc:Loc MainUiGestureCtrlShiftDrag}" />
-                                        <TextBlock Grid.Row="18" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiZoomToSelection}" />
+                                        <TextBlock Grid.Row="18" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiZoomToSelection}" />
                                         <TextBlock Grid.Row="19" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[focus-peaking]}" />
-                                        <TextBlock Grid.Row="19" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc CommandPalette_FocusPeaking}" />
+                                        <TextBlock Grid.Row="19" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc CommandPalette_FocusPeaking}" />
                                         <TextBlock Grid.Row="20" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[exposure-clipping]}" />
-                                        <TextBlock Grid.Row="20" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc CommandPalette_ExposureClipping}" />
+                                        <TextBlock Grid.Row="20" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc CommandPalette_ExposureClipping}" />
                                     </Grid>
 
                                     <TextBlock Text="{loc:Loc FileHealthScanMetaFile}" Style="{StaticResource SectionLabel}" />
@@ -2591,49 +2597,49 @@
                                             <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
                                         </Grid.RowDefinitions>
                                         <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[open]}" />
-                                        <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc AutomationMainWindowOpenImage}" />
+                                        <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc AutomationMainWindowOpenImage}" />
                                         <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[paste]}" />
-                                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiPasteImageFromClipboard}" />
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiPasteImageFromClipboard}" />
                                         <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[save-copy]}" />
-                                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainDialogSaveCopy}" />
+                                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainDialogSaveCopy}" />
                                         <TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[print]}" />
-                                        <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiPrintCurrentImage}" />
+                                        <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiPrintCurrentImage}" />
                                         <TextBlock Grid.Row="4" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[delete]}" />
-                                        <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiSendToRecycleBin}" />
+                                        <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiSendToRecycleBin}" />
                                         <TextBlock Grid.Row="5" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[reload]}" />
-                                        <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc CommandPalette_Reload}" />
+                                        <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc CommandPalette_Reload}" />
                                         <TextBlock Grid.Row="6" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[settings]}" />
-                                        <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc SettingsWindowTitle}" />
+                                        <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc SettingsWindowTitle}" />
                                         <TextBlock Grid.Row="7" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[reference-board]}" />
-                                        <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiOpenReferenceBoard}" />
+                                        <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiOpenReferenceBoard}" />
                                         <TextBlock Grid.Row="8" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[duplicate-cleanup]}" />
-                                        <TextBlock Grid.Row="8" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc AutomationMainWindowOpenDuplicateCleanup}" />
+                                        <TextBlock Grid.Row="8" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc AutomationMainWindowOpenDuplicateCleanup}" />
                                         <TextBlock Grid.Row="9" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[file-health-scan]}" />
-                                        <TextBlock Grid.Row="9" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc AutomationMainWindowOpenFileHealthScan}" />
+                                        <TextBlock Grid.Row="9" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc AutomationMainWindowOpenFileHealthScan}" />
                                         <TextBlock Grid.Row="10" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[tag-graph]}" />
-                                        <TextBlock Grid.Row="10" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc AutomationMainWindowOpenTagRelationships}" />
+                                        <TextBlock Grid.Row="10" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc AutomationMainWindowOpenTagRelationships}" />
                                         <TextBlock Grid.Row="11" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[import-inbox]}" />
-                                        <TextBlock Grid.Row="11" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc AutomationMainWindowOpenImportInbox}" />
+                                        <TextBlock Grid.Row="11" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc AutomationMainWindowOpenImportInbox}" />
                                         <TextBlock Grid.Row="12" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[macro-actions]}" />
-                                        <TextBlock Grid.Row="12" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc AutomationMainWindowOpenMacroActions}" />
+                                        <TextBlock Grid.Row="12" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc AutomationMainWindowOpenMacroActions}" />
                                         <TextBlock Grid.Row="13" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[batch-processor]}" />
-                                        <TextBlock Grid.Row="13" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc AutomationMainWindowOpenBatchProcessor}" />
+                                        <TextBlock Grid.Row="13" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc AutomationMainWindowOpenBatchProcessor}" />
                                         <TextBlock Grid.Row="14" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[edit-stack]}" />
-                                        <TextBlock Grid.Row="14" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiOpenEditHistory}" />
+                                        <TextBlock Grid.Row="14" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiOpenEditHistory}" />
                                         <TextBlock Grid.Row="15" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[resize]}" />
-                                        <TextBlock Grid.Row="15" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc CommandPalette_Resize}" />
+                                        <TextBlock Grid.Row="15" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc CommandPalette_Resize}" />
                                         <TextBlock Grid.Row="16" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[adjustments]}" />
-                                        <TextBlock Grid.Row="16" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc CommandPalette_Adjustments}" />
+                                        <TextBlock Grid.Row="16" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc CommandPalette_Adjustments}" />
                                         <TextBlock Grid.Row="17" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[effects]}" />
-                                        <TextBlock Grid.Row="17" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc CommandPalette_Effects}" />
+                                        <TextBlock Grid.Row="17" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc CommandPalette_Effects}" />
                                         <TextBlock Grid.Row="18" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[auto-enhance]}" />
-                                        <TextBlock Grid.Row="18" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiApplyAutoEnhance}" />
+                                        <TextBlock Grid.Row="18" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiApplyAutoEnhance}" />
                                         <TextBlock Grid.Row="19" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="{Binding ShortcutTexts[perspective]}" />
-                                        <TextBlock Grid.Row="19" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc CommandPalette_Perspective}" />
+                                        <TextBlock Grid.Row="19" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc CommandPalette_Perspective}" />
                                         <TextBlock Grid.Row="20" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="Enter" />
-                                        <TextBlock Grid.Row="20" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiApplyCropCommitRename}" />
+                                        <TextBlock Grid.Row="20" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiApplyCropCommitRename}" />
                                         <TextBlock Grid.Row="21" Grid.Column="0" Style="{StaticResource MetaLabel}" FontFamily="Consolas" Text="Esc" />
-                                        <TextBlock Grid.Row="21" Grid.Column="1" Style="{StaticResource MetaValue}" Text="{loc:Loc MainUiRevertRenameDismissOverlayExitFullscreen}" />
+                                        <TextBlock Grid.Row="21" Grid.Column="1" Style="{StaticResource CheatsheetValue}" Text="{loc:Loc MainUiRevertRenameDismissOverlayExitFullscreen}" />
                                     </Grid>
                                 </StackPanel>
                             </ScrollViewer>

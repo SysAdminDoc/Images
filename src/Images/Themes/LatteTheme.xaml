@@ -18,13 +18,13 @@
     <Color x:Key="Surface0Color">#FFE1E4E9</Color>
     <Color x:Key="Surface1Color">#FFD0D5DD</Color>
     <Color x:Key="Surface2Color">#FFB8C0CB</Color>
-    <Color x:Key="OverlayColor">#FF69717D</Color>
+    <Color x:Key="OverlayColor">#FF5C636F</Color>
     <Color x:Key="TextColor">#FF20242B</Color>
     <Color x:Key="SubtextColor">#FF525A66</Color>
     <Color x:Key="BlueColor">#FF9A6110</Color>
     <Color x:Key="LavenderColor">#FFB7791F</Color>
     <Color x:Key="MauveColor">#FF8839EF</Color>
-    <Color x:Key="RedColor">#FFD20F39</Color>
+    <Color x:Key="RedColor">#FFC20E35</Color>
     <Color x:Key="RedHoverColor">#FFE64553</Color>
     <Color x:Key="GreenColor">#FF40A02B</Color>
     <Color x:Key="YellowColor">#FFDF8E1D</Color>
@@ -38,7 +38,7 @@
     <SolidColorBrush x:Key="OverlayBrush" Color="{StaticResource OverlayColor}" />
     <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
     <SolidColorBrush x:Key="SubtextBrush" Color="{StaticResource SubtextColor}" />
-    <SolidColorBrush x:Key="HintTextBrush" Color="#FF5E6673" />
+    <SolidColorBrush x:Key="HintTextBrush" Color="#FF5A616D" />
     <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource BlueColor}" />
     <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource LavenderColor}" />
     <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFFFF" />
@@ -76,7 +76,7 @@
     <SolidColorBrush x:Key="OcrRegionBrush" Color="#451E66F5" />
     <SolidColorBrush x:Key="OcrRegionFocusBrush" Color="#881E66F5" />
     <SolidColorBrush x:Key="AccentPanelBrush" Color="#269A6110" />
-    <SolidColorBrush x:Key="AccentSelectionBrush" Color="#389A6110" />
+    <SolidColorBrush x:Key="AccentSelectionBrush" Color="#289A6110" />
     <SolidColorBrush x:Key="StatusPanelBrush" Color="#DDE6E9EF" />
     <SolidColorBrush x:Key="SuccessPanelBrush" Color="#2640A02B" />
     <SolidColorBrush x:Key="MauvePanelBrush" Color="#228839EF" />
