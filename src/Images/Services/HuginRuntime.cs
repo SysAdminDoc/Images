@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Security.AccessControl;
 using ImageMagick;
 using Images.Localization;
 using Microsoft.Extensions.Logging;
@@ -276,6 +277,32 @@ public static class HuginRuntime
         return new HuginRunResult(HuginRunStatus.Failed, Message: tool + ": " + message);
     }
 
+    /// <summary>
+    /// V140-374: the tools read the photos' copies and write in the run folder, offline in a container
+    /// of their own, when Hugin is installed where every container may already read it (Program Files,
+    /// where its installer puts it). Hugin keeps data in share\ beside bin\, so that's its whole folder.
+    /// Installed anywhere else it runs outside, since the container would need a folder the user owns
+    /// opened to it. Null runs it outside.
+    /// </summary>
+    internal static OfflineSandbox? ContainerFor(string executable, string workingDirectory)
+    {
+        var bin = Path.GetDirectoryName(Path.GetFullPath(executable))!;
+        var install = Path.GetFileName(bin).Equals("bin", StringComparison.OrdinalIgnoreCase) && Path.GetDirectoryName(bin) is { Length: > 3 } parent
+            ? parent
+            : bin;
+        if (!OfflineSandbox.Hugin.CanAlreadyUse(install, FileSystemRights.ReadAndExecute))
+        {
+            LogSink.LogInformation("Hugin runs outside its container: {Folder} isn't open to containers", install);
+            return null;
+        }
+
+        if (OfflineSandbox.Hugin.Allow(workingDirectory, FileSystemRights.Modify))
+            return OfflineSandbox.Hugin;
+
+        LogSink.LogWarning("Windows refused to open the run folder {Folder} to Hugin's container", workingDirectory);
+        return null;
+    }
+
     internal static BoundedProcessResult RunTool(string executable, IReadOnlyList<string> arguments, string workingDirectory, TimeSpan limit, CancellationToken cancellationToken)
     {
         var start = new ProcessStartInfo(executable)
@@ -296,7 +323,7 @@ public static class HuginRuntime
         CancellationTokenRegistration registration = default;
         try
         {
-            using var job = ChildProcessJob.Create(MemoryLimitBytes);
+            using var job = ChildProcessJob.Create(MemoryLimitBytes, ContainerFor(executable, workingDirectory));
             return BoundedProcessRunner.Run(
                 start,
                 (int)Math.Min(int.MaxValue, limit.TotalMilliseconds),

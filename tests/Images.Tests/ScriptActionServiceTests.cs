@@ -441,7 +441,7 @@ public sealed class ScriptActionServiceTests
         var names = new[]
         {
             OfflineSandbox.Scripts.Name, OfflineSandbox.OpenImageIO.Name, OfflineSandbox.Gmic.Name,
-            OfflineSandbox.Scores.Name, OfflineSandbox.DecodeHost.Name, OfflineSandbox.C2pa.Name, OfflineSandbox.JpegTran.Name,
+            OfflineSandbox.Scores.Name, OfflineSandbox.DecodeHost.Name, OfflineSandbox.C2pa.Name, OfflineSandbox.JpegTran.Name, OfflineSandbox.Hugin.Name,
             OfflineSandbox.ForPlugin("first").Name, OfflineSandbox.ForPlugin("second").Name,
             OfflineSandbox.ForPlugin(longId).Name, OfflineSandbox.ForPlugin(longId + "b").Name,
         };

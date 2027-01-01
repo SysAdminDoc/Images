@@ -6,6 +6,23 @@ namespace Images.Tests;
 
 public sealed class HuginRuntimeTests
 {
+    // V140-374: Hugin runs in its own container from Program Files, which every container may read,
+    // and outside it from a folder the user owns, whose access list Images doesn't change.
+    [Fact]
+    public void ContainerFor_IsHuginsOwnInProgramFiles_AndNoneForAFolderTheUserOwns()
+    {
+        using var temp = TestDirectory.Create();
+        var run = Directory.CreateDirectory(Path.Combine(temp.Path, "run")).FullName;
+        var own = Directory.CreateDirectory(Path.Combine(temp.Path, "Hugin", "bin")).FullName;
+
+        Assert.Null(HuginRuntime.ContainerFor(Path.Combine(own, "nona.exe"), run));
+
+        var installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Hugin", "bin");
+        if (!Directory.Exists(installed))
+            Assert.Skip("Hugin isn't installed in Program Files.");
+        Assert.Same(OfflineSandbox.Hugin, HuginRuntime.ContainerFor(Path.Combine(installed, "nona.exe"), run));
+    }
+
     [Fact]
     public void StitchPanorama_RunsTheChainInOrderOnNumberedCopies_AndStopsWhenNothingOverlaps()
     {

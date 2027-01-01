@@ -64,6 +64,9 @@ internal sealed class OfflineSandbox
     /// <summary>jpegtran, which turns and crops JPEGs without re-encoding (<see cref="JpegTranTransformService"/>).</summary>
     public static OfflineSandbox JpegTran { get; } = new("Images.Sandbox.JpegTran", "Images jpegtran", "Turns and crops JPEG photos for Images, without network access.");
 
+    /// <summary>Hugin's tools, which stitch panoramas and merge brackets from copies (<see cref="HuginRuntime"/>, V140-374).</summary>
+    public static OfflineSandbox Hugin { get; } = new("Images.Sandbox.Hugin", "Images Hugin", "Stitches and merges photos with Hugin for Images, without network access.");
+
     /// <summary>The container of one export plugin, by its manifest id: plugins don't share one either.</summary>
     public static OfflineSandbox ForPlugin(string id)
         => PluginSandboxes.GetOrAdd(
@@ -114,7 +117,26 @@ internal sealed class OfflineSandbox
     /// list Images may not change (Program Files, say) is left as it is; starting the program then
     /// shows whether the container can reach it.
     /// </summary>
-    public void Allow(string directory, FileSystemRights rights)
+    /// <summary>
+    /// True when the container may already use <paramref name="directory"/> with
+    /// <paramref name="rights"/>, as it may Program Files, so nothing has to change for it to (V140-374).
+    /// </summary>
+    public bool CanAlreadyUse(string directory, FileSystemRights rights)
+    {
+        try
+        {
+            // A drive without access lists (FAT, exFAT) lets everyone in.
+            lock (AclLock)
+                return ReadAccess(new DirectoryInfo(directory)) is not { } security || Allows(security, rights);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <returns>False when Windows refused the change, so the container can't use the folder.</returns>
+    public bool Allow(string directory, FileSystemRights rights)
     {
         var info = new DirectoryInfo(directory);
         lock (AclLock)
