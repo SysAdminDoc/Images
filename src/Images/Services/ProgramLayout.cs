@@ -17,6 +17,9 @@ internal sealed record ProgramLayout(IReadOnlySet<string> Files, IReadOnlySet<st
     // The data and runtimes Images copies beside its programs.
     private static readonly string[] ShippedFolders = ["Codecs"];
 
+    // The .NET programs Images ships, each with its .deps.json.
+    private static readonly string[] OwnPrograms = ["Images", "Images.DecodeHost", "Images.ScriptHost"];
+
     // A build that isn't for one runtime lists its natives (ImageMagick's among them) under runtimeTargets.
     private static readonly string[] AssetKinds = ["runtime", "native", "runtimeTargets", "resources"];
 
@@ -30,10 +33,14 @@ internal sealed record ProgramLayout(IReadOnlySet<string> Files, IReadOnlySet<st
 
         var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var folders = new HashSet<string>(ShippedFolders, StringComparer.OrdinalIgnoreCase);
-        foreach (var deps in Directory.EnumerateFiles(directory, "*" + DepsSuffix))
+        // Another program's .deps.json beside a portable copy names its own folders, which aren't Images'.
+        foreach (var stem in OwnPrograms.Append(programStem).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            var name = Path.GetFileName(deps);
-            var stem = name[..^DepsSuffix.Length];
+            var name = stem + DepsSuffix;
+            var deps = Path.Combine(directory, name);
+            if (!File.Exists(deps))
+                continue;
+
             files.UnionWith([name, stem + ".runtimeconfig.json", stem + ".exe", stem + ".dll"]);
             try
             {

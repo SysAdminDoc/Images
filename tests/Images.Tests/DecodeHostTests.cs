@@ -331,16 +331,24 @@ public sealed class DecodeHostTests
         using var temp = TestDirectory.Create();
         Directory.CreateDirectory(Path.Combine(temp.Path, "runtimes", "win-x64", "native"));
         Directory.CreateDirectory(Path.Combine(temp.Path, "Unrelated"));
+        Directory.CreateDirectory(Path.Combine(temp.Path, "Holiday"));
         File.WriteAllText(Path.Combine(temp.Path, "Images.DecodeHost.deps.json"), """
             {"targets":{".NETCoreApp,Version=v10.0":{"Magick.NET-Q16-HDRI-AnyCPU/15.1.2":{
               "runtime":{"lib/net8.0/Magick.NET-Q16-HDRI-AnyCPU.dll":{}},
               "runtimeTargets":{"runtimes/win-x64/native/Magick.Native-Q16-HDRI-x64.dll":{"rid":"win-x64","assetType":"native"}}}}}}
+            """);
+        // Another program unpacked in the same folder, as in Downloads, names its own folder.
+        File.WriteAllText(Path.Combine(temp.Path, "Other.deps.json"), """
+            {"targets":{".NETCoreApp,Version=v10.0":{"Other/1.0.0":{
+              "runtimeTargets":{"Holiday/win-x64/native/other.dll":{"rid":"win-x64","assetType":"native"}}}}}}
             """);
 
         var layout = ProgramLayout.Read(temp.Path, "Images.DecodeHost");
 
         Assert.Contains("runtimes", layout.Folders);
         Assert.DoesNotContain("Unrelated", layout.Folders);
+        Assert.DoesNotContain("Holiday", layout.Folders);
+        Assert.DoesNotContain("Other.exe", layout.Files);
         Assert.Contains("Magick.NET-Q16-HDRI-AnyCPU.dll", layout.Files);
     }
 
