@@ -22,10 +22,12 @@ public partial class LightTableWindow : Window
     private readonly LightTableSet _set;
     private readonly Func<string, ImageSource?> _load;
     private readonly PhotoFlagService _flags;
+    // V140-358: the tiles follow "Don't enlarge small pictures" like the main canvas.
+    private readonly bool _dontEnlargeSmallPictures;
     private bool _syncing;
 
-    public LightTableWindow(IReadOnlyList<string> folderFiles, int currentIndex)
-        : this(folderFiles, currentIndex, LoadFrozen)
+    public LightTableWindow(IReadOnlyList<string> folderFiles, int currentIndex, bool dontEnlargeSmallPictures = false)
+        : this(folderFiles, currentIndex, LoadFrozen, dontEnlargeSmallPictures: dontEnlargeSmallPictures)
     {
     }
 
@@ -33,11 +35,13 @@ public partial class LightTableWindow : Window
         IReadOnlyList<string> folderFiles,
         int currentIndex,
         Func<string, ImageSource?> load,
-        PhotoFlagService? flags = null)
+        PhotoFlagService? flags = null,
+        bool dontEnlargeSmallPictures = false)
     {
         InitializeComponent();
         _load = load;
         _flags = flags ?? new PhotoFlagService();
+        _dontEnlargeSmallPictures = dontEnlargeSmallPictures;
         _set = new LightTableSet(folderFiles, currentIndex);
         foreach (var path in _set.Paths)
             AddTile(path);
@@ -63,7 +67,7 @@ public partial class LightTableWindow : Window
     private void AddTile(string path)
     {
         var fileName = Path.GetFileName(path);
-        var canvas = new ZoomPanImage();
+        var canvas = new ZoomPanImage { DontEnlargeSmallPictures = _dontEnlargeSmallPictures };
         AutomationProperties.SetName(canvas, fileName);
         canvas.ViewChanged += Canvas_ViewChanged;
 

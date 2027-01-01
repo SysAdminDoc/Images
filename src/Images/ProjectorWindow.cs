@@ -54,6 +54,7 @@ public sealed class ProjectorWindow : Window
                      (ZoomPanImage.RotationProperty, "Rotation"),
                      (ZoomPanImage.FlipHorizontalProperty, "FlipHorizontal"),
                      (ZoomPanImage.FlipVerticalProperty, "FlipVertical"),
+                     (ZoomPanImage.DontEnlargeSmallPicturesProperty, "DontEnlargeSmallPictures"),
                  })
         {
             _image.SetBinding(property, new Binding(path) { Mode = BindingMode.OneWay });

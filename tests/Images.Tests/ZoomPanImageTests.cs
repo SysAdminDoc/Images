@@ -481,6 +481,36 @@ public sealed class ZoomPanImageTests
         });
     }
 
+    // V140-358: a small picture at its capped fit is at fit, not zoomed. Another window takes the view
+    // at its own fit (the projector shows 100%), and zoom lock opens the next big photo at fit.
+    [Fact]
+    public void DontEnlargeSmallPictures_ACappedFitIsNotZoomed_ForSyncedWindowsAndZoomLock()
+    {
+        RunOnSta(() =>
+        {
+            var control = new ZoomPanImage { DontEnlargeSmallPictures = true, PreserveViewOnSourceChange = true, Source = MakeSolid(100, 75) };
+            var projector = new ZoomPanImage { DontEnlargeSmallPictures = true, Source = MakeSolid(100, 75) };
+            Arrange(control, 400, 300);
+            Arrange(projector, 1600, 1200);
+            var capped = control.GetViewState().Scale;
+
+            Assert.True(capped < 1);
+            Assert.False(control.IsZoomed);
+            Assert.Equal(1, control.GetSyncedView()!.Value.Scale, precision: 6);
+
+            projector.ApplySyncedView(control.GetSyncedView()!.Value);
+            var matrix = projector.GetImageToViewportMatrix();
+            Assert.Equal(100 / VisualTreeHelper.GetDpi(projector).DpiScaleX,
+                matrix.Transform(new Point(100, 75)).X - matrix.Transform(new Point(0, 0)).X, precision: 3);
+            Assert.False(projector.IsZoomed);
+
+            control.Source = MakeSolid(6000, 4500);
+
+            Assert.Equal(1, control.GetViewState().Scale, precision: 6);
+            Assert.False(control.IsZoomed);
+        });
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

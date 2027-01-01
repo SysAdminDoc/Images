@@ -9713,7 +9713,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var table = new Images.LightTableWindow(files, _nav.CurrentIndex)
+        var table = new Images.LightTableWindow(files, _nav.CurrentIndex, DontEnlargeSmallPictures)
         {
             Owner = TryGetApplicationMainWindow()
         };

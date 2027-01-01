@@ -796,6 +796,11 @@ public sealed class ZoomPanImage : ContentControl
             return;
         }
 
+        // V140-358: the zoom carries over relative to fit, so a small picture's capped fit opens the
+        // next photo at its own fit rather than at a quarter of it.
+        _lastFitScale = FitScaleFor(Rotation);
+        _scale.ScaleX = _scale.ScaleY = Math.Clamp(view.Scale * _lastFitScale, 0.1, 20);
+
         if (!TryGetRenderedPixelSize(out var pixelWidth, out var pixelHeight) ||
             previousPixels != (pixelWidth, pixelHeight))
         {
@@ -1017,14 +1022,14 @@ public sealed class ZoomPanImage : ContentControl
     /// </summary>
     public SyncedView? GetSyncedView()
         => TryGetFittedSize(out var width, out var height)
-            ? new SyncedView(_scale.ScaleX, _translate.X / width, _translate.Y / height)
+            ? new SyncedView(_scale.ScaleX / FitScaleFor(Rotation), _translate.X / width, _translate.Y / height)
             : null;
 
     /// <summary>Applies a view from <see cref="GetSyncedView"/>, scaled to this control's size.</summary>
     public void ApplySyncedView(SyncedView view)
     {
         if (view.IsValid && TryGetFittedSize(out var width, out var height))
-            SetViewState(new ZoomPanViewState(view.Scale, view.PanX * width, view.PanY * height, Rotation));
+            SetViewState(new ZoomPanViewState(view.Scale * FitScaleFor(Rotation), view.PanX * width, view.PanY * height, Rotation));
     }
 
     // The fitted picture's on-screen width and height at zoom 1; a quarter turn swaps them.
@@ -1478,7 +1483,7 @@ public sealed class ZoomPanImage : ContentControl
 
     private void OnManipulationInertiaStarting(object? sender, ManipulationInertiaStartingEventArgs e)
     {
-        var isFit = Math.Abs(_scale.ScaleX - 1.0) < 0.01;
+        var isFit = !IsZoomed;
         var vx = e.InitialVelocities.LinearVelocity.X;
         if (isFit && Math.Abs(vx) > 0.5)
         {
@@ -1500,7 +1505,8 @@ public sealed class ZoomPanImage : ContentControl
         RaiseViewChanged();
     }
 
-    public bool IsZoomed => Math.Abs(_scale.ScaleX - 1.0) > 0.01;
+    // V140-358: against the fit, which "Don't enlarge small pictures" and a quarter turn move off 1.
+    public bool IsZoomed => Math.Abs(_scale.ScaleX - _lastFitScale) > 0.01;
 
     /// <summary>
     /// A sideways touchpad swipe or a wheel tilt (WM_MOUSEHWHEEL, V140-232) pans a zoomed picture as
