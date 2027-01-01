@@ -110,6 +110,7 @@ internal static class JpegTranTransformService
         var runId = NewRunId();
         var outputPath = Path.Combine(directory, OutputName(runId));
         var backupPath = Path.Combine(directory, BackupName(normalizedSourcePath, runId));
+        var applied = false;
 
         try
         {
@@ -143,6 +144,7 @@ internal static class JpegTranTransformService
             cancellationToken.ThrowIfCancellationRequested();
             File.Copy(work.Output, outputPath);
             ReplaceAtomically(outputPath, normalizedSourcePath, backupPath);
+            applied = true;
             return JpegTranWriteResult.AppliedResult(
                 plan.RequiresTrimConfirmation
                     ? Strings.JpegTranCropAppliedAfterTrim
@@ -154,8 +156,7 @@ internal static class JpegTranTransformService
         }
         finally
         {
-            TryDeleteFile(outputPath);
-            TryDeleteBackup(backupPath, normalizedSourcePath);
+            FinishRun(outputPath, backupPath, normalizedSourcePath, applied);
         }
     }
 
@@ -213,6 +214,7 @@ internal static class JpegTranTransformService
         var runId = NewRunId();
         var outputPath = Path.Combine(directory, OutputName(runId));
         var backupPath = Path.Combine(directory, BackupName(normalizedSourcePath, runId));
+        var applied = false;
         var expectedSize = ExpectedRotatedSize(preservedSourceBounds.Width, preservedSourceBounds.Height, rotation);
 
         try
@@ -253,6 +255,7 @@ internal static class JpegTranTransformService
             cancellationToken.ThrowIfCancellationRequested();
             File.Copy(work.Output, outputPath);
             ReplaceAtomically(outputPath, normalizedSourcePath, backupPath);
+            applied = true;
             return JpegTranWriteResult.AppliedResult(
                 plan.RequiresTrimConfirmation
                     ? Strings.JpegTranRotationAppliedAfterTrim
@@ -264,8 +267,7 @@ internal static class JpegTranTransformService
         }
         finally
         {
-            TryDeleteFile(outputPath);
-            TryDeleteBackup(backupPath, normalizedSourcePath);
+            FinishRun(outputPath, backupPath, normalizedSourcePath, applied);
         }
     }
 
@@ -386,7 +388,8 @@ internal static class JpegTranTransformService
             return 0;
         }
 
-        // Taken before anything is deleted below.
+        // Taken before anything is deleted below. A file that only starts like Images' names isn't its own.
+        leftovers = leftovers.Where(path => IsOwnLeftover(Path.GetFileName(path))).ToArray();
         var names = leftovers.Select(Path.GetFileName).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var tidied = 0;
         foreach (var path in leftovers)
@@ -410,9 +413,22 @@ internal static class JpegTranTransformService
                     }
 
                     var photo = Path.Combine(folder, photoName);
+                    var cutShort = names.Contains(OutputName(name.Substring(BackupPrefix.Length, 32)));
+                    if (File.Exists(photo) && cutShort)
+                    {
+                        // The replace stopped with the original under the backup's name, and another
+                        // file has taken the photo's name since, so the backup may be the only original.
+                        recoveryCenter.RecordLeftoverBackup(
+                            path,
+                            Path.Combine(folder, SuggestedName(path)),
+                            Strings.RecoveryCenterLeftoverBackupTitle,
+                            Strings.Format(nameof(Strings.RecoveryCenterLeftoverBackupNameTakenFormat), photoName, name));
+                        continue;
+                    }
+
                     if (!File.Exists(photo))
                     {
-                        if (!names.Contains(OutputName(name.Substring(BackupPrefix.Length, 32))))
+                        if (!cutShort)
                         {
                             // The replace finished and the photo was removed after it, so putting
                             // the old copy back on its own would undo that. The list offers it instead.
@@ -449,6 +465,23 @@ internal static class JpegTranTransformService
         }
 
         return tidied;
+    }
+
+    // What a run writes: an output named for its id, and a backup named for its id and then the photo's
+    // name or extension. Older versions named both the same way with a random id.
+    private static bool IsOwnLeftover(string name)
+    {
+        if (name.StartsWith(BackupPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            var end = BackupPrefix.Length + 32;
+            return name.Length >= end &&
+                Guid.TryParseExact(name.AsSpan(BackupPrefix.Length, 32), "N", out _) &&
+                (name.Length == end || name[end] is '-' or '.');
+        }
+
+        return name.Length == LeftoverPrefix.Length + 32 + ".jpg".Length &&
+            Guid.TryParseExact(name.AsSpan(LeftoverPrefix.Length, 32), "N", out _) &&
+            name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase);
     }
 
     private static DateTimeOffset MadeAt(string path)
@@ -559,9 +592,17 @@ internal static class JpegTranTransformService
         }
     }
 
-    /// <summary>Deletes the backup only while the photo is at its name, so a failed restore keeps it.</summary>
-    private static void TryDeleteBackup(string backupPath, string targetPath)
+    /// <summary>
+    /// A backup a replace that didn't finish left behind may be the only original, so it stays, with
+    /// the run's output beside it to tell the folder tidy the replace was cut short. Otherwise the
+    /// backup goes only while the photo is at its name.
+    /// </summary>
+    private static void FinishRun(string outputPath, string backupPath, string targetPath, bool applied)
     {
+        if (!applied && File.Exists(backupPath))
+            return;
+
+        TryDeleteFile(outputPath);
         if (File.Exists(targetPath))
             TryDeleteFile(backupPath);
     }

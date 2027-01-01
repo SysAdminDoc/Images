@@ -290,6 +290,7 @@ public static class Strings
     public static string RecoveryCenterLeftoverBackupTitle => Get(nameof(RecoveryCenterLeftoverBackupTitle));
     public static string RecoveryCenterLeftoverBackupDetailFormat => Get(nameof(RecoveryCenterLeftoverBackupDetailFormat));
     public static string RecoveryCenterLeftoverBackupPhotoGoneFormat => Get(nameof(RecoveryCenterLeftoverBackupPhotoGoneFormat));
+    public static string RecoveryCenterLeftoverBackupNameTakenFormat => Get(nameof(RecoveryCenterLeftoverBackupNameTakenFormat));
     public static string FormatsFilterSupportedFiles => Get(nameof(FormatsFilterSupportedFiles));
     public static string FormatsFilterVectorAndDocument => Get(nameof(FormatsFilterVectorAndDocument));
     public static string FormatsFilterAllFiles => Get(nameof(FormatsFilterAllFiles));

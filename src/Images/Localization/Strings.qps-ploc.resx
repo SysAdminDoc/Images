@@ -1392,6 +1392,9 @@ Details written to:
   <data name="RecoveryCenterLeftoverBackupPhotoGoneFormat" xml:space="preserve">
     <value>[!!!!!!!!!!!! {1} is the copy of {0} from before a rotate or crop. {0} was removed after that edit, so it wasn't put back on its own. Restore it, or discard it. !!!!!!!!!!!!]</value>
   </data>
+  <data name="RecoveryCenterLeftoverBackupNameTakenFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {1} is the copy of {0} from a rotate or crop that was cut short, and another file has had that name since. It may be the only copy of the photo. Restore it under a name you choose, or discard it. !!!!!!!!!!!!]</value>
+  </data>
   <data name="RecoveryCenterLeftoverBackupHint" xml:space="preserve">
     <value>[!!!!!!!!!!!! Restore puts the backup back in its folder under the name below. Discard sends it to the Recycle Bin. !!!!!!!!!!!!]</value>
   </data>

@@ -761,6 +761,35 @@ public sealed class JpegTranTransformServiceTests
         Assert.Equal(deleted, offer.OriginalPath);
     }
 
+    // The replace stopped with the original under the backup's name, and another file took the
+    // photo's name after. Files that only start like Images' names aren't its own to delete.
+    [Fact]
+    public void CleanLeftovers_KeepsACutShortReplacesBackup_WhenAnotherFileTookThePhotosName()
+    {
+        using var temp = TestDirectory.Create();
+        var recovery = new RecoveryCenterService(getStorageRoot: () => Directory.CreateDirectory(Path.Combine(temp.Path, "recovery")).FullName);
+        var folder = Directory.CreateDirectory(Path.Combine(temp.Path, "photos")).FullName;
+        var runId = JpegTranTransformService.NewRunId();
+        var taken = WriteJpeg(folder, "taken.jpg", 16, 16, MagickColors.Red);
+        var backup = Path.Combine(folder, JpegTranTransformService.BackupName(taken, runId));
+        WriteJpeg(backup, 24, 16, MagickColors.Blue);
+        WriteJpeg(Path.Combine(folder, JpegTranTransformService.OutputName(runId)), 16, 16, MagickColors.Green);
+        var original = File.ReadAllBytes(backup);
+        var unrelated = new[] { ".images-jpegtran-family.jpg", ".images-jpegtran-backup-notes.txt" }.Select(name => Path.Combine(folder, name)).ToArray();
+        foreach (var file in unrelated)
+        {
+            File.WriteAllBytes(file, [1]);
+            File.SetCreationTimeUtc(file, DateTime.UtcNow.AddDays(-3));
+            File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddDays(-3));
+        }
+
+        JpegTranTransformService.CleanLeftovers(folder, recovery, DateTimeOffset.UtcNow + TimeSpan.FromHours(2));
+
+        Assert.Equal(original, File.ReadAllBytes(backup));
+        Assert.All(unrelated, file => Assert.True(File.Exists(file)));
+        Assert.Contains(recovery.ListRecent(), record => record.Kind == RecoveryOperationKind.LeftoverBackup && record.CurrentPath == backup);
+    }
+
     [Fact]
     public void ReadMcuSize_FallsBackForADamagedFile()
     {
