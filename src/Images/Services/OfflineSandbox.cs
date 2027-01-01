@@ -198,8 +198,11 @@ internal sealed class OfflineSandbox
 
             // Program Files and System32 are open through entries Images didn't set, and so is
             // everything in them; a subfolder that isn't (System32 has several, whose access lists
-            // can't even be read) isn't Images' to open.
-            if (named.Count == 0 && filesBelow.Count == 0 && !folderOnly && OpenToAllPackages(security, rights))
+            // can't even be read) isn't Images' to open. System32's own entries include a folder-only
+            // one shaped like the entry Images sets, beside one everything below inherits, which Images
+            // never sets.
+            if (named.Count == 0 && filesBelow.Count == 0 && OpenToAllPackages(security, rights) &&
+                (!folderOnly || OpenBelowToAllPackages(security, rights)))
                 return;
 
             // Read before anything changes, and only for a folder Images opens itself: System32's
@@ -465,6 +468,32 @@ internal sealed class OfflineSandbox
 
     private static bool OpenToAllPackages(DirectorySecurity security, FileSystemRights rights)
         => Grants(security, rights, AllApplicationPackages);
+
+    // An entry for every application package that the folder's files inherit, as Windows sets on
+    // System32 and Program Files ("(OI)(CI)(IO)(GR,GE)"). Images' own entries never inherit past
+    // the files directly in the folder.
+    private static bool OpenBelowToAllPackages(DirectorySecurity security, FileSystemRights rights)
+        => security.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier))
+            .Cast<FileSystemAccessRule>()
+            .Any(rule => rule.AccessControlType == AccessControlType.Allow &&
+                         rule.IdentityReference.Equals(AllApplicationPackages) &&
+                         (rule.InheritanceFlags & InheritanceFlags.ObjectInherit) != 0 &&
+                         (rule.PropagationFlags & PropagationFlags.NoPropagateInherit) == 0 &&
+                         (Mapped(rule.FileSystemRights) & rights) == rights);
+
+    // An inherit-only entry keeps the generic rights (GR, GE) it was written with.
+    private static FileSystemRights Mapped(FileSystemRights rights)
+    {
+        const int genericAll = 0x10000000, genericExecute = 0x20000000, genericRead = unchecked((int)0x80000000);
+        var bits = (int)rights;
+        if ((bits & genericAll) != 0)
+            return FileSystemRights.FullControl;
+        if ((bits & genericRead) != 0)
+            rights |= FileSystemRights.Read | FileSystemRights.Synchronize;
+        if ((bits & genericExecute) != 0)
+            rights |= FileSystemRights.ExecuteFile | FileSystemRights.ReadAttributes | FileSystemRights.ReadPermissions | FileSystemRights.Synchronize;
+        return rights;
+    }
 
     private static bool Grants(FileSystemSecurity security, FileSystemRights rights, SecurityIdentifier sid)
         => security.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier))
