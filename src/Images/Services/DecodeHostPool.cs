@@ -10,10 +10,16 @@ using Microsoft.Win32.SafeHandles;
 namespace Images.Services;
 
 /// <summary>A decode that failed in the child, or a child that crashed, ran out of memory or time.</summary>
-public sealed class DecodeHostException(string message, Exception? inner = null, string? reason = null) : Exception(message, inner)
+public sealed class DecodeHostException(string message, Exception? inner = null, string? reason = null, string? kind = null) : Exception(message, inner)
 {
     /// <summary>The decoder's own words, without the exception type the host put in front.</summary>
     public string Reason { get; } = reason ?? message;
+
+    /// <summary>
+    /// V140-354: the decoder turned the picture away for its size (an ImageMagick resource limit),
+    /// not because it was damaged or the child stopped. Only that may go on to the slide host.
+    /// </summary>
+    public bool OverLimit { get; } = kind?.StartsWith("MagickResourceLimit", StringComparison.Ordinal) == true;
 
     /// <summary>Whether the child itself stopped (it crashed, was killed or ran out of time) instead of calling the file bad.</summary>
     public bool ChildStopped => InnerException is not null;
@@ -764,7 +770,7 @@ internal sealed class DecodeHostProcess : IDisposable
             nameof(UnauthorizedAccessException) => new UnauthorizedAccessException(reply.ErrorMessage),
             nameof(IOException) or nameof(FileNotFoundException) or nameof(DirectoryNotFoundException) or
                 nameof(PathTooLongException) => new IOException(reply.ErrorMessage),
-            _ => new DecodeHostException($"{reply.ErrorKind}: {reply.ErrorMessage}", reason: reply.ErrorMessage),
+            _ => new DecodeHostException($"{reply.ErrorKind}: {reply.ErrorMessage}", reason: reply.ErrorMessage, kind: reply.ErrorKind),
         };
     }
 
@@ -826,7 +832,7 @@ internal sealed class DecodeHostProcess : IDisposable
             nameof(UnauthorizedAccessException) => new UnauthorizedAccessException(reply.ErrorMessage),
             nameof(IOException) or nameof(FileNotFoundException) or nameof(DirectoryNotFoundException) or
                 nameof(PathTooLongException) => new IOException(reply.ErrorMessage),
-            _ => new DecodeHostException($"{reply.ErrorKind}: {reply.ErrorMessage}", reason: reply.ErrorMessage),
+            _ => new DecodeHostException($"{reply.ErrorKind}: {reply.ErrorMessage}", reason: reply.ErrorMessage, kind: reply.ErrorKind),
         };
     }
 

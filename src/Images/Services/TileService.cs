@@ -65,7 +65,8 @@ public sealed record ImagePreflightResult(
     uint? PixelWidth = null,
     uint? PixelHeight = null,
     string? Detail = null,
-    bool DecoderStopped = false);
+    bool DecoderStopped = false,
+    bool OverLimit = false);
 
 public static class TileService
 {
@@ -197,7 +198,8 @@ public static class TileService
         catch (Exception ex) when (ex is MagickException or NotSupportedException or InvalidOperationException or DecodeHostException)
         {
             _log.LogDebug(ex, "image-preflight: decoder rejected the dimension header");
-            return new ImagePreflightResult(ImagePreflightStatus.Rejected, Detail: "The image dimensions could not be decoded.");
+            return new ImagePreflightResult(ImagePreflightStatus.Rejected, Detail: "The image dimensions could not be decoded.",
+                OverLimit: ex is MagickResourceLimitErrorException or DecodeHostException { OverLimit: true });
         }
         catch (Exception ex) when (ex is (IOException and not DecodeHostRefusedException) or UnauthorizedAccessException or System.Security.SecurityException)
         {

@@ -189,6 +189,34 @@ public sealed class WholeSlideTests
         Assert.Equal((258, 258), (between.Bitmap!.PixelWidth, between.Bitmap.PixelHeight));
     }
 
+    // V140-354: only a picture the decoder turned away for its size goes on to the slide host.
+    [Theory]
+    [InlineData("MagickResourceLimitErrorException", true)]
+    [InlineData("MagickCorruptImageErrorException", false)]
+    [InlineData(null, false)]
+    public void OnlyAnOverLimitRefusal_MayGoOnToTheSlideHost(string? kind, bool overLimit)
+    {
+        Assert.Equal(overLimit, new DecodeHostException($"{kind}: no", reason: "no", kind: kind).OverLimit);
+        Assert.False(new DecodeHostException("The decoder stopped.", new IOException("pipe")).OverLimit);
+    }
+
+    [Fact]
+    public void ADamagedTiff_TheDecoderRefuses_NeverReachesTheSlideHost()
+    {
+        using var host = SlideHost.StartOrSkip();
+        using var temp = TestDirectory.Create();
+        var path = Path.Combine(temp.Path, "damaged.tif");
+        File.WriteAllBytes(path, [(byte)'I', (byte)'I', 42, 0, 8, 0, 0, 0, 0xFF, 0xFF, 1, 2, 3, 4, 5, 6, 7, 8]);
+        var opens = WholeSlideService.OpenAttempts;
+        var requests = 0;
+        host.Pool.RequestSent += _ => requests++;
+
+        Assert.ThrowsAny<Exception>(() => ThumbnailCache.ReadFirstFrameInHost(host.Pool, path, 256));
+        Assert.Equal(1, requests);
+        Assert.ThrowsAny<Exception>(() => ImageLoader.Load(path));
+        Assert.Equal(opens, WholeSlideService.OpenAttempts);
+    }
+
     [Fact]
     public void OneTile_ReadsAFractionOfTheSlide()
     {

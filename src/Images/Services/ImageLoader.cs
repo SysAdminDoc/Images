@@ -216,8 +216,9 @@ public static class ImageLoader
             case ImagePreflightStatus.Large:
                 return WithColorManagementNote(WithMismatch(LoadWholeSlide(path) ?? LoadTilePyramid(path, pageIndex), mismatch));
             // ImageMagick refuses edges past 32,768 pixels, which many slides have, so the Lab Pack
-            // gets a TIFF the dimension check turned away.
-            case ImagePreflightStatus.Rejected when LoadWholeSlide(path) is { } slide:
+            // gets a TIFF the dimension check turned away for its size. One the decoder found damaged,
+            // or that stopped it, never reaches the less isolated slide host (V140-354).
+            case ImagePreflightStatus.Rejected when preflight.OverLimit && LoadWholeSlide(path) is { } slide:
                 return WithMismatch(slide, mismatch);
             case ImagePreflightStatus.Rejected when preflight.DecoderStopped:
                 throw new InvalidOperationException($"Could not decode '{Path.GetFileName(path)}': {preflight.Detail}");

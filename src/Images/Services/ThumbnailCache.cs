@@ -402,7 +402,8 @@ public sealed class ThumbnailCache
         {
             decoded = WholeSlideService.TryReadThumbnail(hostPool, sourcePath, thumbSize) ?? hostPool.Decode(sourcePath, thumbSize, toneMap: ImageLoader.HdrToneMap, background: true);
         }
-        catch (DecodeHostException) when (WholeSlideService.TryReadTiledTiffThumbnail(hostPool, sourcePath, thumbSize) is { } tiled)
+        // A TIFF the decoder found damaged, or that stopped it, never reaches the less isolated slide host.
+        catch (DecodeHostException ex) when (ex.OverLimit && WholeSlideService.TryReadTiledTiffThumbnail(hostPool, sourcePath, thumbSize) is { } tiled)
         {
             decoded = tiled;
         }
