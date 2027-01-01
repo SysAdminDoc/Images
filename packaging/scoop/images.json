@@ -1,15 +1,15 @@
 {
-  "version": "0.2.34",
+  "version": "0.2.35",
   "description": "Local-first Windows image viewer with broad codec support and inline rename.",
   "homepage": "https://github.com/SysAdminDoc/Images",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/SysAdminDoc/Images/releases/download/v0.2.34/Images-v0.2.34-win-x64.zip",
-      "hash": "8814C8D0C2291A63D8841ACAEA42B7ED1CBAC18F91E0DA219A8163D12B45D936"
+      "url": "https://github.com/SysAdminDoc/Images/releases/download/v0.2.35/Images-v0.2.35-win-x64.zip",
+      "hash": "A356694ECCC9FC5649DA2C12448162F0369D1ED7BF9067A2876F99CF8208095F"
     }
   },
-  "extract_dir": "Images-v0.2.34-win-x64",
+  "extract_dir": "Images-v0.2.35-win-x64",
   "pre_install": [
     "if (-not (Test-Path (Join-Path $persist_dir 'Data'))) {",
     "    $older = Get-ChildItem (Split-Path $dir) -Directory | Where-Object { $_.Name -notin @('current', $version) -and (Test-Path (Join-Path $_.FullName 'Data')) } | Sort-Object { $_.Name -as [version] } -Descending | Select-Object -First 1",
