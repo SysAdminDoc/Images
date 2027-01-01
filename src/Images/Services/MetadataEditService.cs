@@ -172,7 +172,7 @@ public static class MetadataEditService
             beforeWrite?.Invoke();
             // V140-266: "Keep the original modified date" applies here as it does to edits.
             var keptDate = ModifiedDatePolicy.Capture(path);
-            AtomicFileReplace.Replace(tmp, path);
+            AtomicFileReplace.ReplaceExisting(tmp, path);
             ModifiedDatePolicy.Stamp(path, keptDate);
         }
         catch

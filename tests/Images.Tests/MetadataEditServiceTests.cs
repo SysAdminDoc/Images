@@ -19,6 +19,23 @@ public sealed class MetadataEditServiceTests
             Assert.StartsWith("Gps", name, StringComparison.OrdinalIgnoreCase));
     }
 
+    // The photo was moved while the strip ran. Writing it back under its old name would report a
+    // success while the moved copy still holds the location.
+    [Fact]
+    public void StripMetadata_WhenThePhotoMovesBeforeTheWrite_FailsAndLeavesItMoved()
+    {
+        using var temp = TestDirectory.Create();
+        var photo = JpegMetadataSamples.Write(temp.Path, "photo.jpg", 64, 48);
+        var moved = Path.Combine(temp.Path, "moved.jpg");
+        var before = File.ReadAllBytes(photo);
+
+        Assert.Throws<FileNotFoundException>(() => MetadataEditService.StripMetadata(photo, MetadataStripCategory.Gps, () => File.Move(photo, moved)));
+
+        Assert.False(File.Exists(photo));
+        Assert.Equal(before, File.ReadAllBytes(moved));
+        Assert.Empty(Directory.GetFiles(temp.Path, ".images-*"));
+    }
+
     [Fact]
     public void StripMetadata_WhenAJpegsPictureIndexPointsPastTheEnd_LeavesTheFileAsItWas()
     {

@@ -436,7 +436,7 @@ public sealed class MetadataWriteService
             // V140-266: with "Keep the original modified date" on, a culling session doesn't
             // reorder a folder sorted by date.
             var keptDate = ModifiedDatePolicy.Capture(path);
-            AtomicFileReplace.Replace(temporaryPath, path);
+            AtomicFileReplace.ReplaceExisting(temporaryPath, path);
             ModifiedDatePolicy.Stamp(path, keptDate);
             return true;
         }

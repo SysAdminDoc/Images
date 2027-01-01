@@ -437,7 +437,7 @@ public sealed class LosslessRepackService
         try
         {
             var kept = ModifiedDatePolicy.Capture(target);
-            AtomicFileReplace.Replace(staged, target);
+            AtomicFileReplace.ReplaceExisting(staged, target);
             ModifiedDatePolicy.Stamp(target, kept);
         }
         finally

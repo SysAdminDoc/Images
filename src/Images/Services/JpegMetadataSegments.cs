@@ -131,7 +131,7 @@ internal static class JpegMetadataSegments
             using (var destination = new FileStream(rewrittenPath, FileMode.CreateNew, FileAccess.Write))
                 Refresh(source, destination, (uint)width, (uint)height, turnedUpright, regions, attachments, isGainMap);
 
-            AtomicFileReplace.Replace(rewrittenPath, path);
+            AtomicFileReplace.ReplaceExisting(rewrittenPath, path);
         }
         finally
         {

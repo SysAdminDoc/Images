@@ -17,6 +17,21 @@ internal static class AtomicFileReplace
     public static void Replace(string sourcePath, string targetPath)
         => Replace(sourcePath, targetPath, static (source, target, backup) => File.Replace(source, target, backup, ignoreMetadataErrors: true));
 
+    /// <summary>
+    /// For an edit in place: the file must still be there. A photo moved or deleted while the edit
+    /// ran stays that way, where <see cref="Replace(string, string)"/> would write it back under its
+    /// old name (the copy that moved keeping whatever the edit took out).
+    /// </summary>
+    /// <exception cref="FileNotFoundException"><paramref name="targetPath"/> is gone.</exception>
+    public static void ReplaceExisting(string sourcePath, string targetPath)
+    {
+        if (!File.Exists(targetPath))
+            throw new FileNotFoundException(Strings.Format(nameof(Strings.MetadataWriteMissingFormat), Path.GetFileName(targetPath)), targetPath);
+
+        // File.Replace itself fails once the file is gone, so it can't vanish between here and there.
+        Replace(sourcePath, targetPath);
+    }
+
     /// <param name="replaceFile">File.Replace with a backup name, or a test's stand-in for it.</param>
     internal static void Replace(string sourcePath, string targetPath, Action<string, string, string> replaceFile)
     {
