@@ -5,6 +5,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using ImageMagick;
 using Images.Services;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -192,6 +194,31 @@ public sealed class DecodeHostTests
         stream.Position = 0;
         Assert.Throws<InvalidDataException>(() =>
             DecodeHostProtocol.ReadReply(reader, 0, files, _ => { }));
+    }
+
+    [Fact]
+    public void PictureHeaders_CrossThePipeAsTheyDidBeforeTheirSerializerWasGenerated()
+    {
+        // The options a header crossed the pipe with before V140-244, with metadata built by reflection.
+        var reflected = new JsonSerializerOptions
+        {
+            IgnoreReadOnlyProperties = true,
+            RespectRequiredConstructorParameters = true,
+            RespectNullableAnnotations = true,
+            TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
+        };
+        var full = new PictureHeader(6000, 4000, Orientation.RightTop, MagickFormat.Jpeg)
+        {
+            Exif = new CatalogExifFacts(27.0998, -82.4543, new DateTimeOffset(2024, 3, 4, 17, 30, 0, TimeSpan.Zero),
+                "Canon", "EOS R6", "RF 24-105mm", 400, 50, 2.8, 1 / 125d),
+        };
+        PictureHeader[] headers = [full, new(16, 12, Orientation.Undefined, MagickFormat.Png)];
+        foreach (var header in headers)
+        {
+            var json = JsonSerializer.Serialize(header, DecodeHostProtocol.HeaderOptions);
+            Assert.Equal(JsonSerializer.Serialize(header, reflected), json);
+            Assert.Equal(header, JsonSerializer.Deserialize<PictureHeader>(json, DecodeHostProtocol.HeaderOptions));
+        }
     }
 
     [Theory]

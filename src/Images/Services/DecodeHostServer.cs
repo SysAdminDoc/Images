@@ -4,6 +4,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ImageMagick;
 using Images.Localization;
 using Microsoft.Win32.SafeHandles;
@@ -917,12 +918,18 @@ internal static class DecodeHostProtocol
     // descriptions and several text fields of up to 256 KB each.
     private const int MaxFactBytes = 256 * 1024;
     private static int FactLimit(BrowseRead read) => read == BrowseRead.Details ? 4 * 1024 * 1024 : MaxFactBytes;
+
     private static readonly JsonSerializerOptions FactOptions = new()
     {
         IgnoreReadOnlyProperties = true,
         RespectRequiredConstructorParameters = true,
         RespectNullableAnnotations = true,
     };
+
+    // V140-244: the first picture's header crosses with generated metadata. Built by reflection,
+    // it cost about 90 ms before the first picture of every launch, once in the decoder and once
+    // here. Folder facts stay on FactOptions: generated, a null byte[] among them was sent as "".
+    internal static JsonSerializerOptions HeaderOptions => PictureHeaderJsonContext.Default.Options;
 
     public static void WriteHeaders(BinaryWriter writer, BrowseFile[] files)
     {
@@ -942,7 +949,7 @@ internal static class DecodeHostProtocol
         }
     }
 
-    private static T ReadFacts<T>(BinaryReader reader, int limit = MaxFactBytes) where T : class
+    private static T ReadFacts<T>(BinaryReader reader, JsonSerializerOptions options, int limit = MaxFactBytes) where T : class
     {
         var length = reader.ReadInt32();
         if (length < 1 || length > limit)
@@ -952,7 +959,7 @@ internal static class DecodeHostProtocol
             throw new EndOfStreamException(Strings.DecodeHostDecoderStoppedWhileSendingPictureFacts);
         try
         {
-            return JsonSerializer.Deserialize<T>(bytes, FactOptions)
+            return JsonSerializer.Deserialize<T>(bytes, options)
                 ?? throw new InvalidDataException(Strings.DecodeHostMissingPictureFacts);
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException or ArgumentException)
@@ -981,9 +988,9 @@ internal static class DecodeHostProtocol
         writer.Write(result.Header is not null);
         if (result.Header is { } header)
         {
-            var packet = JsonSerializer.SerializeToUtf8Bytes(header, FactOptions);
+            var packet = JsonSerializer.SerializeToUtf8Bytes(header, HeaderOptions);
             if (packet.Length > MaxFactBytes)
-                packet = JsonSerializer.SerializeToUtf8Bytes(header with { Exif = CatalogExifFacts.Empty }, FactOptions);
+                packet = JsonSerializer.SerializeToUtf8Bytes(header with { Exif = CatalogExifFacts.Empty }, HeaderOptions);
             writer.Write(packet.Length);
             writer.Write(packet);
         }
@@ -1065,7 +1072,7 @@ internal static class DecodeHostProtocol
                 throw new InvalidDataException(Strings.DecodeHostDecoderSentWrongHeaderBatch);
             foreach (var file in files)
             {
-                var facts = ReadFacts<BrowseFacts>(reader, FactLimit(file.Read));
+                var facts = ReadFacts<BrowseFacts>(reader, FactOptions, FactLimit(file.Read));
                 if (facts.Header is { } header)
                     CheckHeader(header);
                 if (facts.Grid is { Length: not SketchSearchService.GridBytes } ||
@@ -1170,7 +1177,7 @@ internal static class DecodeHostProtocol
         PictureHeader? header = null;
         if (reader.ReadBoolean())
         {
-            header = ReadFacts<PictureHeader>(reader);
+            header = ReadFacts<PictureHeader>(reader, HeaderOptions);
             CheckHeader(header);
         }
         var count = reader.ReadInt32();
@@ -1263,3 +1270,11 @@ internal sealed record DecodeHostReply(DecodedPixels? Pixels, string? ErrorKind,
 
 /// <summary>Straight (not premultiplied) 8-bit BGRA, top row first.</summary>
 public sealed record DecodedPixels(int Width, int Height, byte[] Bgra);
+
+/// <summary>A view read's picture header as the decode host sends it, with the options it always had.</summary>
+[JsonSourceGenerationOptions(
+    IgnoreReadOnlyProperties = true,
+    RespectRequiredConstructorParameters = true,
+    RespectNullableAnnotations = true)]
+[JsonSerializable(typeof(PictureHeader))]
+internal partial class PictureHeaderJsonContext : JsonSerializerContext;
