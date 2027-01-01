@@ -3140,6 +3140,7 @@ public static class Strings
     public static string MainToneMapCurveStatusFormat => Get(nameof(MainToneMapCurveStatusFormat));
     public static string MainUnexpectedError => Get(nameof(MainUnexpectedError));
     public static string MainMovedImage => Get(nameof(MainMovedImage));
+    public static string ImageLoaderGhostscriptRequiredFormat => Get(nameof(ImageLoaderGhostscriptRequiredFormat));
     public static string ArchiveDecoderSentNoListing => Get(nameof(ArchiveDecoderSentNoListing));
     public static string C2paEgressPurpose => Get(nameof(C2paEgressPurpose));
     public static string AdjustImagePathRequired => Get(nameof(AdjustImagePathRequired));

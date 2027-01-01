@@ -620,9 +620,7 @@ public static class ImageLoader
         var ext = Path.GetExtension(path).ToUpperInvariant();
         if (!runtime.GhostscriptAvailable || !MagickSecurityPolicy.DocumentDelegatesEnabled)
         {
-            throw new InvalidOperationException(
-                $"{ext} preview requires Ghostscript. This build can use a bundled copy in the app's " +
-                "Codecs\\Ghostscript folder, IMAGES_GHOSTSCRIPT_DIR, or an installed Ghostscript runtime.");
+            throw new GhostscriptRequiredException(ext);
         }
 
         try

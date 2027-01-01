@@ -1222,6 +1222,33 @@ public sealed class MainViewModelStateTests
         });
     }
 
+    // V140-292: the Ghostscript card is picked by the error's type, so a translated message still shows it.
+    [Fact]
+    public void LoadError_ForAMissingGhostscript_ShowsTheGhostscriptCardInATranslatedUi()
+    {
+        RunOnSta(() =>
+        {
+            var previousCulture = Images.Localization.Strings.Culture;
+            try
+            {
+                Images.Localization.Strings.Culture = System.Globalization.CultureInfo.GetCultureInfo("qps-ploc");
+                using var temp = TestDirectory.Create();
+                using var viewModel = new MainViewModel(CreateSettings(temp));
+                var error = new GhostscriptRequiredException(".PDF");
+
+                viewModel.SetLoadError(error);
+
+                Assert.StartsWith("[!", error.Message, StringComparison.Ordinal);
+                Assert.Equal(Images.Localization.Strings.MainLoadErrorGhostscriptTitle, viewModel.LoadErrorTitle);
+                Assert.True(viewModel.LoadErrorShowsCodecDetails);
+            }
+            finally
+            {
+                Images.Localization.Strings.Culture = previousCulture;
+            }
+        });
+    }
+
     [Fact]
     public void OpenRecentFolderCommand_WhenFolderMissing_ShowsRecoveryStatusAndRefreshesList()
     {

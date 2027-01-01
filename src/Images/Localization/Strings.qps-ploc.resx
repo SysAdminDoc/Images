@@ -13546,4 +13546,7 @@ Details written to:
   <data name="KeywordSetAppliedFormat_Other" xml:space="preserve">
     <value>[!!!!!!!! Applied {0} keywords from "{1}". !!!!!!!!]</value>
   </data>
+  <data name="ImageLoaderGhostscriptRequiredFormat" xml:space="preserve">
+    <value>[!!!!!!!!!!!! {0} preview requires Ghostscript. This build can use a bundled copy in the app's Codecs\Ghostscript folder, IMAGES_GHOSTSCRIPT_DIR, or an installed Ghostscript runtime. !!!!!!!!!!!!]</value>
+  </data>
 </root>

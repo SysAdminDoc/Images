@@ -6665,13 +6665,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private bool CanAutoStartCropMode =>
         CanUseCrop;
 
-    private void SetLoadError(Exception ex)
+    internal void SetLoadError(Exception ex)
     {
         var path = _nav.CurrentPath;
         var ext = path is null ? "" : Path.GetExtension(path);
 
         // Ghostscript dependency — special case with codec-details link.
-        if (ex.Message.Contains("requires Ghostscript", StringComparison.OrdinalIgnoreCase))
+        if (ex is GhostscriptRequiredException)
         {
             LoadErrorTitle = Strings.MainLoadErrorGhostscriptTitle;
             LoadErrorMessage = Strings.MainLoadErrorGhostscriptMessage;
