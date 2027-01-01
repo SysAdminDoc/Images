@@ -118,7 +118,10 @@ Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
-CloseApplicationsFilter={#MyAppExeName}
+; Explorer's thumbnail surrogate (COM Surrogate) holds the handler while thumbnails show. Closing it
+; lets an upgrade replace the handler now, so the old one never talks to the new decoder or registers
+; its older list of formats. It starts again on its own for the next thumbnail.
+CloseApplicationsFilter={#MyAppExeName},Images.ThumbnailProvider.dll
 RestartApplications=no
 ChangesAssociations=yes
 
@@ -159,8 +162,8 @@ Source: "..\publish\*"; DestDir: "{app}"; Excludes: "Images.ThumbnailProvider.dl
 Source: "..\publish\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\publish\NOTICE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\publish\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
-; Explorer's thumbnail surrogate can hold the handler open, so when it's in use an upgrade replaces
-; it, and an uninstall removes it, at the next restart.
+; When the thumbnail surrogate can't be closed, an upgrade replaces the handler, and an uninstall
+; removes it, at the next restart.
 ; An upgrade installs over the old version, so a file a release stops shipping stays behind until
 ; it gets an [InstallDelete] entry.
 Source: "..\publish\Images.ThumbnailProvider.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete
