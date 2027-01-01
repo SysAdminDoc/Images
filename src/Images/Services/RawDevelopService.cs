@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -59,7 +60,7 @@ public static class RawDevelopService
     {
         ArgumentNullException.ThrowIfNull(plan);
         if (maxEdge <= 0)
-            throw new ArgumentOutOfRangeException(nameof(maxEdge), "Preview size must be positive.");
+            throw new ArgumentOutOfRangeException(nameof(maxEdge), Strings.RawDevelopInvalidPreviewSize);
 
         return Render(GetWorkingCopy(path, plan.WhiteBalance, maxEdge), plan);
     }
@@ -83,7 +84,7 @@ public static class RawDevelopService
             return null;
 
         var bitmap = ImageLoader.MagickToBitmap(image);
-        return new ImageLoader.LoadResult(bitmap, bitmap.PixelWidth, bitmap.PixelHeight, $"Magick.NET {plan.Label}");
+        return new ImageLoader.LoadResult(bitmap, bitmap.PixelWidth, bitmap.PixelHeight, Strings.Format(nameof(Strings.RawDevelopDecoderFormat), plan.Label));
     }
 
     /// <summary>
@@ -149,7 +150,7 @@ public static class RawDevelopService
     {
         var file = new FileInfo(Path.GetFullPath(path));
         if (!file.Exists)
-            throw new FileNotFoundException($"'{file.Name}' does not exist.", file.FullName);
+            throw new FileNotFoundException(Strings.Format(nameof(Strings.ImageLoaderFileMissingFormat), file.Name), file.FullName);
 
         var key = new WorkingCopyKey(file.FullName.ToUpperInvariant(), file.Length, file.LastWriteTimeUtc, whiteBalance, maxEdge);
         lock (CacheSync)
@@ -184,7 +185,7 @@ public static class RawDevelopService
     {
         using var image = ViewDecoder.ReadRawForDevelop(path, key.WhiteBalance);
         if (!MagickSafeReader.IsCameraRaw(image))
-            throw new InvalidOperationException($"'{Path.GetFileName(path)}' doesn't hold camera RAW data.");
+            throw new InvalidOperationException(Strings.Format(nameof(Strings.RawDevelopNotRawFormat), Path.GetFileName(path)));
 
         KeepColourChannels(image);
         var width = (int)image.Width;
@@ -203,7 +204,7 @@ public static class RawDevelopService
         {
             var rows = Math.Min(chunkRows, height - top);
             var area = pixels.GetArea(0, top, (uint)width, (uint)rows)
-                       ?? throw new InvalidOperationException("Magick.NET returned no pixels.");
+                       ?? throw new InvalidOperationException(Strings.RawDevelopNoPixels);
             var bands = (rows + factor - 1) / factor;
             Parallel.For(
                 0,
@@ -292,7 +293,7 @@ public static class RawDevelopService
         {
             var rows = Math.Min(RowsPerChunk, height - top);
             var area = pixels.GetArea(0, top, (uint)width, (uint)rows)
-                       ?? throw new InvalidOperationException("Magick.NET returned no pixels.");
+                       ?? throw new InvalidOperationException(Strings.RawDevelopNoPixels);
             Parallel.For(
                 0,
                 rows,
@@ -331,7 +332,7 @@ public static class RawDevelopService
         {
             var rows = Math.Min(RowsPerChunk, height - top);
             var area = pixels.GetArea(0, top, (uint)width, (uint)rows)
-                       ?? throw new InvalidOperationException("Magick.NET returned no pixels.");
+                       ?? throw new InvalidOperationException(Strings.RawDevelopNoPixels);
             Parallel.For(0, rows, row =>
             {
                 var offset = row * width * channels;

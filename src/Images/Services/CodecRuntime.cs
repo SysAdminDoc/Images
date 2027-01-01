@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Security.Cryptography;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -52,7 +53,7 @@ public static class CodecRuntime
                 GhostscriptAvailable: ghostscriptDirectory is not null,
                 GhostscriptDirectory: ghostscriptDirectory,
                 GhostscriptSource: ghostscriptSource,
-                MagickStatus: $"Magick.NET {GetMagickAssemblyVersion()} configured; security policy {policy.EnforcementText}",
+                MagickStatus: Strings.Format(nameof(Strings.CodecRuntimeMagickConfiguredFormat), GetMagickAssemblyVersion(), policy.EnforcementText),
                 DocumentStatus: BuildDocumentStatus(ghostscriptDirectory, ghostscriptSource, ghostscriptRejection))
             {
                 GhostscriptRejection = ghostscriptRejection,
@@ -75,11 +76,11 @@ public static class CodecRuntime
             var asm = typeof(MagickNET).Assembly;
             var info = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
             if (!string.IsNullOrWhiteSpace(info)) return info;
-            return asm.GetName().Version?.ToString() ?? "unknown";
+            return asm.GetName().Version?.ToString() ?? Strings.CodecUnknown;
         }
         catch
         {
-            return "unknown";
+            return Strings.CodecUnknown;
         }
     }
 
@@ -144,13 +145,15 @@ public static class CodecRuntime
     {
         if (directory is not null)
         {
-            var enabled = $"EPS/PDF/PS/AI previews enabled via {source}; all other external delegates are disabled";
+            var enabled = Strings.Format(nameof(Strings.CodecRuntimePreviewsEnabledFormat), source);
             return rejection is null ? enabled : $"{enabled}; {rejection}";
         }
 
         return rejection is null
-            ? "EPS/PDF/PS/AI previews need bundled or installed Ghostscript"
-            : $"EPS/PDF/PS/AI previews need Ghostscript {NativeRuntimeVersionService.MinimumGhostscriptVersion} or later; {rejection}";
+            ? Strings.CodecRuntimeGhostscriptNeeded
+            : Strings.Format(nameof(Strings.CodecRuntimeGhostscriptVersionNeededFormat),
+                NativeRuntimeVersionService.MinimumGhostscriptVersion,
+                rejection);
     }
 
     /// <summary>
@@ -178,11 +181,15 @@ public static class CodecRuntime
                 return new GhostscriptSelection(resolved, candidate.Source, version, rejections);
 
             rejections.Add(version is null
-                ? $"skipped {candidate.Source} at {resolved}: its version could not be read"
-                : $"skipped {candidate.Source} {NativeRuntimeVersionService.FormatGhostscriptVersion(version)} at {resolved}: older than {NativeRuntimeVersionService.MinimumGhostscriptVersion}");
+                ? Strings.Format(nameof(Strings.CodecRuntimeGhostscriptUnreadableFormat), candidate.Source, resolved)
+                : Strings.Format(nameof(Strings.CodecRuntimeGhostscriptOutdatedFormat),
+                    candidate.Source,
+                    NativeRuntimeVersionService.FormatGhostscriptVersion(version),
+                    resolved,
+                    NativeRuntimeVersionService.MinimumGhostscriptVersion));
         }
 
-        return new GhostscriptSelection(null, "Not found", null, rejections);
+        return new GhostscriptSelection(null, Strings.CodecRuntimeNotFound, null, rejections);
     }
 
     /// <summary>
@@ -247,18 +254,18 @@ public static class CodecRuntime
         if (!string.IsNullOrWhiteSpace(env))
             yield return (env, GhostscriptOverrideVariable);
 
-        yield return (Path.Combine(baseDir, "codecs", "ghostscript"), "bundled Ghostscript");
-        yield return (Path.Combine(baseDir, "Codecs", "Ghostscript"), "bundled Ghostscript");
-        yield return (Path.Combine(baseDir, "ghostscript"), "bundled Ghostscript");
-        yield return (Path.Combine(baseDir, "gs"), "bundled Ghostscript");
+        yield return (Path.Combine(baseDir, "codecs", "ghostscript"), Strings.CodecRuntimeBundledGhostscript);
+        yield return (Path.Combine(baseDir, "Codecs", "Ghostscript"), Strings.CodecRuntimeBundledGhostscript);
+        yield return (Path.Combine(baseDir, "ghostscript"), Strings.CodecRuntimeBundledGhostscript);
+        yield return (Path.Combine(baseDir, "gs"), Strings.CodecRuntimeBundledGhostscript);
 
         var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
         foreach (var dir in EnumerateGhostscriptInstalls(programFiles))
-            yield return (dir, "installed Ghostscript");
+            yield return (dir, Strings.CodecRuntimeInstalledGhostscript);
 
         var programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
         foreach (var dir in EnumerateGhostscriptInstalls(programFilesX86))
-            yield return (dir, "installed Ghostscript");
+            yield return (dir, Strings.CodecRuntimeInstalledGhostscript);
     }
 
     internal static IEnumerable<string> EnumerateGhostscriptInstalls(string root)
@@ -375,10 +382,11 @@ public sealed record CodecRuntimeStatus(
     /// <summary>Why one or more Ghostscript copies were passed over, or null when none were.</summary>
     public string? GhostscriptRejection { get; init; }
 
-    public static CodecRuntimeStatus Unconfigured { get; } = new(
+    // Built on each read so its text follows a language picked in Settings.
+    public static CodecRuntimeStatus Unconfigured => new(
         GhostscriptAvailable: false,
         GhostscriptDirectory: null,
-        GhostscriptSource: "Not checked",
-        MagickStatus: "Magick.NET not configured",
-        DocumentStatus: "Document preview support not checked");
+        GhostscriptSource: Strings.CodecRuntimeNotChecked,
+        MagickStatus: Strings.CodecRuntimeMagickNotConfigured,
+        DocumentStatus: Strings.CodecRuntimeDocumentNotChecked);
 }

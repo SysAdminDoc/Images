@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -47,7 +48,7 @@ internal static partial class SvgSanitizer
         catch (Exception ex) when (ex is XmlException or ArgumentException or InvalidOperationException or InvalidDataException)
         {
             output.Dispose();
-            throw new MagickCorruptImageErrorException($"The SVG document couldn't be parsed: {ex.Message}");
+            throw new MagickCorruptImageErrorException(Strings.Format(nameof(Strings.SvgParseFailedFormat), ex.Message));
         }
         catch
         {

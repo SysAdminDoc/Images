@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using ImageMagick;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -281,7 +282,7 @@ public static class ToneMapService
         int channels, red, green, blue, alpha;
         using (var pixels = image.GetPixelsUnsafe())
         {
-            source = pixels.ToArray() ?? throw new InvalidOperationException("The picture has no pixels to map.");
+            source = pixels.ToArray() ?? throw new InvalidOperationException(Strings.ToneMapNoPixelsToMap);
             channels = checked((int)pixels.Channels);
             red = ChannelIndex(pixels, PixelChannel.Red);
             green = ChannelIndex(pixels, PixelChannel.Green);
@@ -290,7 +291,7 @@ public static class ToneMapService
         }
 
         if (red < 0)
-            throw new InvalidOperationException("The picture has no colour channel to map.");
+            throw new InvalidOperationException(Strings.ToneMapNoColorChannel);
         if (green < 0) green = red;
         if (blue < 0) blue = red;
 
@@ -334,7 +335,7 @@ public static class ToneMapService
         if (red < 0 || green < 0 || blue < 0)
             return;
 
-        var values = pixels.ToArray() ?? throw new InvalidOperationException("The picture has no pixels to convert.");
+        var values = pixels.ToArray() ?? throw new InvalidOperationException(Strings.ToneMapNoPixelsToConvert);
         var channels = checked((int)pixels.Channels);
         var count = values.Length / channels;
         Parallel.For(0, count, pixel =>
@@ -414,7 +415,7 @@ public static class ToneMapService
         int channels, red, green, blue, alpha;
         using (var pixels = image.GetPixelsUnsafe())
         {
-            source = pixels.ToArray() ?? throw new InvalidOperationException("The picture has no pixels to map.");
+            source = pixels.ToArray() ?? throw new InvalidOperationException(Strings.ToneMapNoPixelsToMap);
             channels = checked((int)pixels.Channels);
             red = ChannelIndex(pixels, PixelChannel.Red);
             green = ChannelIndex(pixels, PixelChannel.Green);
@@ -423,7 +424,7 @@ public static class ToneMapService
         }
 
         if (red < 0)
-            throw new InvalidOperationException("The picture has no colour channel to map.");
+            throw new InvalidOperationException(Strings.ToneMapNoColorChannel);
         if (green < 0) green = red;
         if (blue < 0) blue = red;
 

@@ -126,9 +126,9 @@ public static class ImageLoader
     {
         var fi = new FileInfo(path);
         if (!fi.Exists)
-            throw new FileNotFoundException($"'{Path.GetFileName(path)}' does not exist.", path);
+            throw new FileNotFoundException(Strings.Format(nameof(Strings.ImageLoaderFileMissingFormat), Path.GetFileName(path)), path);
         if (fi.Length == 0)
-            throw new InvalidOperationException($"'{Path.GetFileName(path)}' is empty.");
+            throw new InvalidOperationException(Strings.Format(nameof(Strings.ImageLoaderFileEmptyFormat), Path.GetFileName(path)));
 
         if (BioFormatsBridge.IsBioFormatsExtension(fi.Extension))
         {
@@ -136,7 +136,7 @@ public static class ImageLoader
             var converted = LoadFile(BioFormatsBridge.ConvertToOmeTiff(path), pageIndex, false, false, null);
             return converted with
             {
-                DecoderUsed = $"Bio-Formats (OME-TIFF) · {converted.DecoderUsed}",
+                DecoderUsed = Strings.Format(nameof(Strings.ImageLoaderBioFormatsFormat), converted.DecoderUsed),
                 FrameLayout = FrameLayout.Single,
             };
         }
@@ -147,7 +147,7 @@ public static class ImageLoader
             var converted = LoadFile(OiioToolRuntime.ConvertForViewing(path), pageIndex, false, false, null);
             return converted with
             {
-                DecoderUsed = $"OpenImageIO (oiiotool) · {converted.DecoderUsed}",
+                DecoderUsed = Strings.Format(nameof(Strings.ImageLoaderOpenImageIoFormat), converted.DecoderUsed),
                 FrameLayout = FrameLayout.Single,
             };
         }
@@ -169,7 +169,7 @@ public static class ImageLoader
 
         if (WholeSlideService.Enabled && WholeSlideService.IsSlideExtension(Path.GetExtension(path)))
             return LoadWholeSlide(path) ?? throw new InvalidOperationException(
-                $"'{Path.GetFileName(path)}' could not be opened as a whole-slide image.");
+                Strings.Format(nameof(Strings.ImageLoaderWholeSlideFailedFormat), Path.GetFileName(path)));
 
         // Any one file of a DICOM whole-slide series opens the series. Other DICOM, and a series
         // OpenSlide turns away, stay with the picture decoder.
@@ -221,16 +221,16 @@ public static class ImageLoader
             case ImagePreflightStatus.Rejected when preflight.OverLimit && LoadWholeSlide(path) is { } slide:
                 return WithMismatch(slide, mismatch);
             case ImagePreflightStatus.Rejected when preflight.DecoderStopped:
-                throw new InvalidOperationException($"Could not decode '{Path.GetFileName(path)}': {preflight.Detail}");
+                throw new InvalidOperationException(Strings.Format(nameof(Strings.ImageLoaderDecodeFailedFormat), Path.GetFileName(path), preflight.Detail));
             case ImagePreflightStatus.Rejected:
                 throw new InvalidOperationException(
-                    $"Images refused to decode '{Path.GetFileName(path)}' because its dimensions could not be read safely. The file may be corrupt or unsupported.");
+                    Strings.Format(nameof(Strings.ImageLoaderDimensionsUnreadableFormat), Path.GetFileName(path)));
             case ImagePreflightStatus.Unknown:
                 throw new IOException(
-                    $"Images could not safely inspect '{Path.GetFileName(path)}' before decoding. The file was not opened.");
+                    Strings.Format(nameof(Strings.ImageLoaderInspectionFailedFormat), Path.GetFileName(path)));
             default:
                 throw new IOException(
-                    $"Images could not classify '{Path.GetFileName(path)}' safely before decoding. The file was not opened.");
+                    Strings.Format(nameof(Strings.ImageLoaderClassificationFailedFormat), Path.GetFileName(path)));
         }
 
         if (PagedRasterExtensions.Contains(Path.GetExtension(path)))
@@ -267,7 +267,7 @@ public static class ImageLoader
     // A whole slide is converted tile by tile in the decode host and says so itself.
     private static LoadResult WithColorManagementNote(LoadResult result)
         => ColorManagedDisplay && result.TilePyramid is not { IsWholeSlide: true }
-            ? result with { DecoderUsed = $"{result.DecoderUsed} · color management not applied" }
+            ? result with { DecoderUsed = Strings.Format(nameof(Strings.ImageLoaderColorManagementSkippedFormat), result.DecoderUsed) }
             : result;
 
     private static LoadResult WithMotionPhoto(LoadResult result, string path)
@@ -393,7 +393,7 @@ public static class ImageLoader
         var sw = Stopwatch.StartNew();
         evtSrc.DecodeStarted(
             displayName,
-            bypassWicJpeg ? "Magick.NET (WIC security fallback)" : "Magick.NET");
+            bypassWicJpeg ? Strings.ImageLoaderWicSecurityFallback : "Magick.NET");
         try
         {
             var decoded = ViewDecoder.Run(ViewRequest(ViewDecodeMode.Still, extension) with { Bytes = bytes });
@@ -405,7 +405,7 @@ public static class ImageLoader
             evtSrc.RecordDecodeDuration(sw.Elapsed.TotalMilliseconds);
             var decoder = WithToneMapStatus("Magick.NET", toneMapped, extension);
             if (bypassWicJpeg)
-                decoder += " · WIC disabled; Windows update recommended";
+                decoder += Strings.ImageLoaderWicDisabled;
             evtSrc.DecodeCompleted(displayName, decoder, (long)sw.Elapsed.TotalMilliseconds);
             return new LoadResult(
                 wb,
@@ -420,7 +420,7 @@ public static class ImageLoader
             sw.Stop();
             evtSrc.RecordDecodeFailure();
             evtSrc.DecodeFailed(displayName, ReasonOf(ex));
-            throw new InvalidOperationException($"Could not decode '{displayName}': {ReasonOf(ex)}", ex);
+            throw new InvalidOperationException(Strings.Format(nameof(Strings.ImageLoaderDecodeFailedFormat), displayName, ReasonOf(ex)), ex);
         }
     }
 
@@ -453,7 +453,7 @@ public static class ImageLoader
         var evtSrc = ImageEventSource.Instance;
         evtSrc.RecordDecodeAttempt();
         var sw = Stopwatch.StartNew();
-        evtSrc.DecodeStarted(displayName, "Magick.NET (HDRI)");
+        evtSrc.DecodeStarted(displayName, Strings.ImageLoaderMagickHdri);
         try
         {
             var decoded = ViewDecoder.Run(ViewRequest(ViewDecodeMode.ToneMappedStill, extension, ColorManagedDisplay) with { Bytes = bytes });
@@ -504,12 +504,12 @@ public static class ImageLoader
         var page = ArchiveBookService.LoadPage(path, requestedPageIndex, password);
         var loaded = LoadArchivePage(page.Bytes, page.EntryName);
         var pageDescription = page.IsCover
-            ? $"archive cover, page {page.PageIndex + 1} of {page.PageCount}"
-            : $"archive page {page.PageIndex + 1} of {page.PageCount}";
+            ? Strings.Format(nameof(Strings.ImageLoaderArchiveCoverFormat), page.PageIndex + 1, page.PageCount)
+            : Strings.Format(nameof(Strings.ImageLoaderArchivePageFormat), page.PageIndex + 1, page.PageCount);
         return loaded with
         {
             DecoderUsed = $"{loaded.DecoderUsed} ({pageDescription})",
-            Pages = new PageSequence(page.PageIndex, page.PageCount, "Page")
+            Pages = new PageSequence(page.PageIndex, page.PageCount, Strings.MainPageLabel)
         };
     }
 
@@ -519,7 +519,7 @@ public static class ImageLoader
     /// </summary>
     private static LoadResult LoadArchivePage(byte[] bytes, string entryName)
         => BackgroundDecodePolicy.GetDocumentType(bytes) is { } type
-            ? throw new NotSupportedException($"Archive page '{entryName}' holds {type} content, not a picture.")
+            ? throw new NotSupportedException(Strings.Format(nameof(Strings.ImageLoaderArchivePageNotPictureFormat), entryName, type))
             : LoadRasterBytes(bytes, entryName, Path.GetExtension(entryName));
 
     private static LoadResult LoadArchiveSpreadPreview(
@@ -530,7 +530,7 @@ public static class ImageLoader
     {
         var spread = ArchiveBookService.LoadSpread(path, requestedPageIndex, password);
         if (spread.Pages.Count == 0)
-            throw new InvalidOperationException("The archive spread did not produce a preview page.");
+            throw new InvalidOperationException(Strings.ImageLoaderArchiveSpreadEmpty);
 
         var loadedPages = spread.Pages
             .Select(page => new
@@ -545,19 +545,19 @@ public static class ImageLoader
             var page = loadedPages[0].Page;
             var loaded = loadedPages[0].Loaded;
             var pageDescription = page.IsCover
-                ? $"archive cover, page {page.PageIndex + 1} of {page.PageCount}"
-                : $"archive page {page.PageIndex + 1} of {page.PageCount}";
+                ? Strings.Format(nameof(Strings.ImageLoaderArchiveCoverFormat), page.PageIndex + 1, page.PageCount)
+                : Strings.Format(nameof(Strings.ImageLoaderArchivePageFormat), page.PageIndex + 1, page.PageCount);
 
             return loaded with
             {
                 DecoderUsed = $"{loaded.DecoderUsed} ({pageDescription})",
-                Pages = new PageSequence(page.PageIndex, page.PageCount, "Page")
+                Pages = new PageSequence(page.PageIndex, page.PageCount, Strings.MainPageLabel)
             };
         }
 
         var bitmaps = loadedPages
             .Select(item => item.Loaded.Image as BitmapSource
-                ?? throw new InvalidOperationException($"Archive page '{item.Page.EntryName}' did not decode to a bitmap."))
+                ?? throw new InvalidOperationException(Strings.Format(nameof(Strings.ImageLoaderArchiveBitmapFailedFormat), item.Page.EntryName)))
             .ToList();
         var spreadImage = ComposeArchiveSpread(bitmaps, rightToLeft);
         var start = spread.PageIndex + 1;
@@ -568,8 +568,8 @@ public static class ImageLoader
             spreadImage,
             spreadImage.PixelWidth,
             spreadImage.PixelHeight,
-            $"{decoder} (archive spread, pages {start}-{end} of {spread.PageCount})",
-            Pages: new PageSequence(spread.PageIndex, spread.PageCount, "Pages", spread.PageSpan));
+            Strings.Format(nameof(Strings.ImageLoaderArchiveSpreadFormat), decoder, start, end, spread.PageCount),
+            Pages: new PageSequence(spread.PageIndex, spread.PageCount, Strings.ImageLoaderPages, spread.PageSpan));
     }
 
     private static BitmapSource ComposeArchiveSpread(IReadOnlyList<BitmapSource> pages, bool rightToLeft)
@@ -587,7 +587,7 @@ public static class ImageLoader
         // every other decode path uses, and fail with the shared "too large" message.
         var widthLong = widths.Aggregate(0L, (acc, w) => acc + w);
         if (!MagickSecurityPolicy.IsRenderableDimensions(widthLong, height))
-            throw new InvalidOperationException("Archive spread is too large to render.");
+            throw new InvalidOperationException(Strings.ImageLoaderArchiveSpreadTooLarge);
         var width = (int)widthLong;
 
         var visual = new DrawingVisual();
@@ -629,13 +629,16 @@ public static class ImageLoader
             var pageCount = decoded.PageCount;
             var pageIndex = decoded.PageIndex;
             var wb = ToBitmap(decoded.Frames[0]);
-            var pageSuffix = pageCount > 1 ? $", page {pageIndex + 1} of {pageCount}" : "";
+            var pageSuffix = pageCount > 1 ? Strings.Format(nameof(Strings.ImageLoaderPageSuffixFormat), pageIndex + 1, pageCount) : "";
             return new LoadResult(
                 wb,
                 wb.PixelWidth,
                 wb.PixelHeight,
-                $"Magick.NET + Ghostscript ({SupportedImageFormats.FormatFamily(path)} preview, {DocumentPreviewDpi} DPI{pageSuffix})",
-                Pages: pageCount > 1 ? new PageSequence(pageIndex, pageCount, "Page") : null)
+                Strings.Format(nameof(Strings.ImageLoaderDocumentPreviewFormat),
+                    SupportedImageFormats.FormatFamily(path),
+                    Strings.Format(nameof(Strings.ImageLoaderDocumentDpiFormat), DocumentPreviewDpi),
+                    pageSuffix),
+                Pages: pageCount > 1 ? new PageSequence(pageIndex, pageCount, Strings.MainPageLabel) : null)
             {
                 Drawing = ScalableDrawing.FromDocumentPage(path, pageIndex, wb.PixelWidth, wb.PixelHeight),
             };
@@ -643,7 +646,7 @@ public static class ImageLoader
         catch (Exception ex) when (ex is MagickException or DecodeHostException)
         {
             throw new InvalidOperationException(
-                $"Could not render '{Path.GetFileName(path)}' with Ghostscript: {ReasonOf(ex)}", ex);
+                Strings.Format(nameof(Strings.ImageLoaderGhostscriptFailedFormat), Path.GetFileName(path), ReasonOf(ex)), ex);
         }
     }
 
@@ -672,10 +675,10 @@ public static class ImageLoader
                 var length = fs.Length;
 
                 if (length <= 0)
-                    throw new InvalidOperationException($"'{fileName}' is empty.");
+                    throw new InvalidOperationException(Strings.Format(nameof(Strings.ImageLoaderFileEmptyFormat), fileName));
 
                 if (length >= MemoryMapThreshold || length > int.MaxValue)
-                    throw new IOException("File size changed while it was being read.");
+                    throw new IOException(Strings.ImageLoaderFileSizeChanged);
 
                 var bytes = new byte[(int)length];
                 fs.ReadExactly(bytes);
@@ -683,7 +686,7 @@ public static class ImageLoader
                 if (fs.Length == length)
                     return bytes;
 
-                lastError = new IOException("File size changed while it was being read.");
+                lastError = new IOException(Strings.ImageLoaderFileSizeChanged);
             }
             catch (IOException ex)
             {
@@ -694,7 +697,7 @@ public static class ImageLoader
                 Thread.Sleep(StableReadRetryDelayMs);
         }
 
-        throw new InvalidOperationException($"'{fileName}' is still being written or changed. Try again in a moment.", lastError);
+        throw new InvalidOperationException(Strings.Format(nameof(Strings.ImageLoaderFileChangingFormat), fileName), lastError);
     }
 
     private static LoadResult? TryLoadPagedRaster(string path, int requestedPageIndex)
@@ -716,7 +719,11 @@ public static class ImageLoader
                 wb.PixelHeight,
                 WithToneMapStatus(
                     WithColorManagementStatus(
-                        $"Magick.NET ({SupportedImageFormats.FormatFamily(path)} {label.ToLowerInvariant()} {pageIndex + 1} of {pageCount})",
+                        Strings.Format(nameof(Strings.ImageLoaderPagedRasterFormat),
+                            SupportedImageFormats.FormatFamily(path),
+                            label.ToLowerInvariant(),
+                            pageIndex + 1,
+                            pageCount),
                         colorTarget),
                     toneMapped,
                     Path.GetExtension(path)),
@@ -749,7 +756,7 @@ public static class ImageLoader
 
         var bitmap = BitmapSource.Create(decoded.Width, decoded.Height, 96, 96, PixelFormats.Bgra32, null, decoded.Bgra, decoded.Width * 4);
         bitmap.Freeze();
-        return new LoadResult(bitmap, decoded.Width, decoded.Height, "WebP (WebAssembly sandbox, libwebp)");
+        return new LoadResult(bitmap, decoded.Width, decoded.Height, Strings.ImageLoaderWebpSandbox);
     }
 
     private static LoadResult? LoadWholeSlide(string path)
@@ -778,18 +785,21 @@ public static class ImageLoader
                 preview,
                 preview.PixelWidth,
                 preview.PixelHeight,
-                "Magick.NET preview (the tile build stopped)",
+                Strings.ImageLoaderTilePreview,
                 IsPreview: true)
             { FallbackNote = Strings.Get(nameof(Strings.MainTilePyramidStopped)) };
         }
 
-        var pageSuffix = pageCount > 1 ? $", page {pageIndex + 1} of {pageCount}" : "";
+        var pageSuffix = pageCount > 1 ? Strings.Format(nameof(Strings.ImageLoaderPageSuffixFormat), pageIndex + 1, pageCount) : "";
 
         return new LoadResult(
             TilePlaceholder,
             pyramid.SourceWidth,
             pyramid.SourceHeight,
-            WithToneMapStatus($"Magick.NET tile pyramid (DZI/WebP, {pyramid.TotalTiles} tiles{pageSuffix})", pyramid.ToneMappedToSdr, Path.GetExtension(path)),
+            WithToneMapStatus(
+                Strings.Format(nameof(Strings.ImageLoaderTilePyramidFormat),
+                    Strings.FormatPlural("ImageLoaderTileCountFormat", pyramid.TotalTiles), pageSuffix),
+                pyramid.ToneMappedToSdr, Path.GetExtension(path)),
             Pages: pageCount > 1 ? new PageSequence(pageIndex, pageCount, PageLabelFor(path)) : null,
             TilePyramid: pyramid)
         { ToneMapping = ToneMappingOf(pyramid.ToneMappedToSdr, Path.GetExtension(path)) };
@@ -819,8 +829,8 @@ public static class ImageLoader
         return ext.Equals(".ico", StringComparison.OrdinalIgnoreCase) ||
                ext.Equals(".cur", StringComparison.OrdinalIgnoreCase) ||
                ext.Equals(".dcx", StringComparison.OrdinalIgnoreCase)
-            ? "Frame"
-            : "Page";
+            ? Strings.ImageLoaderFrame
+            : Strings.MainPageLabel;
     }
 
     /// <summary>
@@ -855,7 +865,7 @@ public static class ImageLoader
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            throw new InvalidOperationException($"Could not map '{Path.GetFileName(path)}': {ex.Message}", ex);
+            throw new InvalidOperationException(Strings.Format(nameof(Strings.ImageLoaderMapFailedFormat), Path.GetFileName(path), ex.Message), ex);
         }
 
         var evtSrc = ImageEventSource.Instance;
@@ -864,7 +874,7 @@ public static class ImageLoader
         var sw = Stopwatch.StartNew();
         var bypassWicJpeg = WicJpegSecurityPolicy.ShouldBypassWic(path);
         if (!bypassWicJpeg)
-            evtSrc.DecodeStarted(displayName, "WIC (memory-mapped)");
+            evtSrc.DecodeStarted(displayName, Strings.ImageLoaderWicMapped);
 
         try
         {
@@ -881,8 +891,8 @@ public static class ImageLoader
                         sw.Stop();
                         evtSrc.RecordWicDecode();
                         evtSrc.RecordDecodeDuration(sw.Elapsed.TotalMilliseconds);
-                        evtSrc.DecodeCompleted(displayName, "WIC (memory-mapped)", (long)sw.Elapsed.TotalMilliseconds);
-                        return new LoadResult(bmp, bmp.PixelWidth, bmp.PixelHeight, "WIC (memory-mapped)");
+                        evtSrc.DecodeCompleted(displayName, Strings.ImageLoaderWicMapped, (long)sw.Elapsed.TotalMilliseconds);
+                        return new LoadResult(bmp, bmp.PixelWidth, bmp.PixelHeight, Strings.ImageLoaderWicMapped);
                     }
                 }
                 catch (Exception ex) when (
@@ -901,8 +911,8 @@ public static class ImageLoader
             evtSrc.DecodeStarted(
                 displayName,
                 bypassWicJpeg
-                    ? "Magick.NET (memory-mapped WIC security fallback)"
-                    : "Magick.NET (memory-mapped)");
+                    ? Strings.ImageLoaderMappedWicSecurityFallback
+                    : Strings.ImageLoaderMagickMapped);
             try
             {
                 // Too big to send, so the decoder reads the file itself.
@@ -913,9 +923,9 @@ public static class ImageLoader
                 sw.Stop();
                 evtSrc.RecordMagickFallbackDecode();
                 evtSrc.RecordDecodeDuration(sw.Elapsed.TotalMilliseconds);
-                var decoder = WithToneMapStatus("Magick.NET (memory-mapped)", toneMapped, Path.GetExtension(path));
+                var decoder = WithToneMapStatus(Strings.ImageLoaderMagickMapped, toneMapped, Path.GetExtension(path));
                 if (bypassWicJpeg)
-                    decoder += " · WIC disabled; Windows update recommended";
+                    decoder += Strings.ImageLoaderWicDisabled;
                 evtSrc.DecodeCompleted(displayName, decoder, (long)sw.Elapsed.TotalMilliseconds);
                 return new LoadResult(
                     wb,
@@ -930,7 +940,7 @@ public static class ImageLoader
                 sw.Stop();
                 evtSrc.RecordDecodeFailure();
                 evtSrc.DecodeFailed(displayName, ReasonOf(ex));
-                throw new InvalidOperationException($"Could not decode '{displayName}': {ReasonOf(ex)}", ex);
+                throw new InvalidOperationException(Strings.Format(nameof(Strings.ImageLoaderDecodeFailedFormat), displayName, ReasonOf(ex)), ex);
             }
         }
         finally
@@ -972,7 +982,7 @@ public static class ImageLoader
                 frames[0],
                 frames[0].PixelWidth,
                 frames[0].PixelHeight,
-                WithColorManagementStatus($"APNG ({frames.Count} frames)", decoded.ColorTarget),
+                WithColorManagementStatus(Strings.FormatPlural("ImageLoaderApngFormat", frames.Count), decoded.ColorTarget),
                 new AnimationSequence(frames, delays, decoded.LoopCount));
         }
         catch (Exception ex) when (ex is MagickException or DecodeHostException or InvalidDataException or InvalidOperationException or ArgumentException or OverflowException)
@@ -1004,7 +1014,7 @@ public static class ImageLoader
                 frames[0],
                 frames[0].PixelWidth,
                 frames[0].PixelHeight,
-                WithColorManagementStatus($"Magick.NET (animated, {frames.Count} frames)", decoded.ColorTarget),
+                WithColorManagementStatus(Strings.FormatPlural("ImageLoaderAnimatedFormat", frames.Count), decoded.ColorTarget),
                 new AnimationSequence(frames, delays, decoded.LoopCount));
         }
         // Missing codec / unknown format / corrupt header — fall back to the regular single-image path.
@@ -1024,7 +1034,7 @@ public static class ImageLoader
         var evtSrc = ImageEventSource.Instance;
         evtSrc.RecordDecodeAttempt();
         var sw = Stopwatch.StartNew();
-        evtSrc.DecodeStarted(displayName, "Magick.NET (color-managed)");
+        evtSrc.DecodeStarted(displayName, Strings.ImageLoaderMagickColorManaged);
         try
         {
             var decoded = ViewDecoder.Run(ViewRequest(ViewDecodeMode.Still, extension, colorManaged: true) with { Bytes = bytes });
@@ -1097,16 +1107,16 @@ public static class ImageLoader
                 // EXIF instead. Read as sRGB, those photos look pale.
                 image.TransformColorSpace(ColorProfiles.AdobeRGB1998, monitorProfile is null ? ColorProfiles.SRGB : new ColorProfile(monitorProfile));
                 return monitorProfile is null
-                    ? "sRGB (Adobe RGB from camera settings)"
-                    : $"{destinationLabel} (Adobe RGB from camera settings)";
+                    ? Strings.ImageLoaderSrgbCameraAdobe
+                    : Strings.Format(nameof(Strings.ImageLoaderDisplayCameraAdobeFormat), destinationLabel);
             }
 
             if (monitorProfile is null)
-                return "sRGB (untagged)";
+                return Strings.ImageLoaderUntaggedSrgb;
 
             // The first profile stands in for the missing embedded one.
             image.TransformColorSpace(ColorProfiles.SRGB, new ColorProfile(monitorProfile));
-            return $"{destinationLabel} (untagged, read as sRGB)";
+            return Strings.Format(nameof(Strings.ImageLoaderUntaggedDisplayFormat), destinationLabel);
         }
 
         if (monitorProfile is not null)
@@ -1116,7 +1126,7 @@ public static class ImageLoader
         }
 
         image.TransformColorSpace(ColorProfiles.SRGB, ColorProfiles.SRGB);
-        return IsWideGamut(embedded) ? "sRGB, wider colors clipped" : "sRGB";
+        return IsWideGamut(embedded) ? Strings.ImageLoaderWideColorsClipped : "sRGB";
     }
 
     /// <summary>
@@ -1146,7 +1156,7 @@ public static class ImageLoader
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     private static string WithColorManagementStatus(string decoder, string? target)
-        => target is null ? decoder : $"{decoder} · color-managed → {target}";
+        => target is null ? decoder : Strings.Format(nameof(Strings.ImageLoaderColorManagedFormat), decoder, target);
 
     private static byte[]? MonitorProfileOf(DisplayColorState display)
         => display.UseLegacyMonitorProfile && display.ProfileData is { Length: > 0 } ? display.ProfileData : null;
@@ -1185,7 +1195,7 @@ public static class ImageLoader
     private static WriteableBitmap ToBitmap(ViewFrame frame, double dpiX = 96, double dpiY = 96)
     {
         if (frame.Bgra.LongLength != (long)frame.Width * frame.Height * 4)
-            throw new InvalidOperationException("The decoded frame has an unexpected pixel buffer size.");
+            throw new InvalidOperationException(Strings.ImageLoaderInvalidFrameBuffer);
 
         var wb = new WriteableBitmap(frame.Width, frame.Height, dpiX, dpiY, PixelFormats.Bgra32, null);
         wb.Lock();
@@ -1425,13 +1435,13 @@ public static class ImageLoader
     /// </summary>
     public static ImageSource LoadListPreview(string path)
         => BackgroundDecodePolicy.GetHeldType(path) is { } type
-            ? throw new NotSupportedException($"{type} files have no preview in a list.")
+            ? throw new NotSupportedException(Strings.Format(nameof(Strings.ImageLoaderNoListPreviewFormat), type))
             : LoadPreviewImage(path);
 
     public static ImageSource LoadPreviewImage(string path, int maxPixelDimension = 1024)
     {
         if (maxPixelDimension <= 0)
-            throw new ArgumentOutOfRangeException(nameof(maxPixelDimension), "Preview dimension cap must be positive.");
+            throw new ArgumentOutOfRangeException(nameof(maxPixelDimension), Strings.ImageLoaderInvalidPreviewCap);
 
         if (!ToneMapService.IsCandidateExtension(Path.GetExtension(path)) &&
             TryLoadWicPreview(path, maxPixelDimension) is { } preview)
@@ -1503,7 +1513,7 @@ public static class ImageLoader
                 bmp,
                 bmp.PixelWidth,
                 bmp.PixelHeight,
-                "RAW embedded preview",
+                Strings.ImageLoaderRawPreview,
                 IsPreview: true);
         }
         catch
@@ -1526,8 +1536,8 @@ public sealed class AnimationSequence
 
     public AnimationSequence(IReadOnlyList<BitmapSource> frames, IReadOnlyList<TimeSpan> delays, int loopCount)
     {
-        if (frames.Count == 0) throw new ArgumentException("Animation must have at least one frame.", nameof(frames));
-        if (frames.Count != delays.Count) throw new ArgumentException("Frames / delays length mismatch.", nameof(delays));
+        if (frames.Count == 0) throw new ArgumentException(Strings.ImageLoaderMissingFrames, nameof(frames));
+        if (frames.Count != delays.Count) throw new ArgumentException(Strings.ImageLoaderFrameDelayMismatch, nameof(delays));
         Frames = frames;
         Delays = delays;
         LoopCount = loopCount;

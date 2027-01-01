@@ -5,6 +5,7 @@ using System.Text;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using ImageMagick;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -138,7 +139,7 @@ public sealed class ThumbnailCache
     private string GetCachePath(string sourcePath, long mtimeTicks, long sizeBytes, string editToken)
     {
         if (!_isAvailable)
-            throw new InvalidOperationException("Thumbnail cache storage is not available.");
+            throw new InvalidOperationException(Strings.ThumbnailCacheStorageUnavailable);
 
         var key = ComputeKey(sourcePath, mtimeTicks, sizeBytes, editToken);
         var partition = key[..2];
@@ -329,7 +330,7 @@ public sealed class ThumbnailCache
 
     private static string WriteAtomically(MagickImage image, string cachePath)
     {
-        var dir = Path.GetDirectoryName(cachePath) ?? throw new IOException("Thumbnail cache path has no directory.");
+        var dir = Path.GetDirectoryName(cachePath) ?? throw new IOException(Strings.ThumbnailCacheMissingDirectory);
         Directory.CreateDirectory(dir);
 
         var nameWithoutExtension = Path.GetFileNameWithoutExtension(cachePath);
@@ -449,7 +450,7 @@ public sealed class ThumbnailCache
         // Straight from the pixel buffer: the raw BGRA coder is outside the security policy.
         using var pixelCollection = image.GetPixels();
         var pixels = pixelCollection.ToByteArray(PixelMapping.BGRA)
-            ?? throw new InvalidDataException("The cached thumbnail has no pixels.");
+            ?? throw new InvalidDataException(Strings.ThumbnailCacheNoPixels);
         var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
         bitmap.Freeze();
         return bitmap;

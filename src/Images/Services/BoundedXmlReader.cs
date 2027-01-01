@@ -1,6 +1,7 @@
 using System.IO;
 using System.Xml;
 using System.Xml.Linq;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -19,7 +20,7 @@ internal static class BoundedXmlReader
     internal static XDocument Load(string path, LoadOptions options = LoadOptions.None)
     {
         if (string.IsNullOrWhiteSpace(path))
-            throw new ArgumentException("An XML path is required.", nameof(path));
+            throw new ArgumentException(Strings.BoundedXmlPathRequired, nameof(path));
 
         using var stream = new FileStream(
             path,
@@ -32,7 +33,7 @@ internal static class BoundedXmlReader
     internal static XDocument Load(Stream stream, LoadOptions options = LoadOptions.None)
     {
         if (stream.Length > MaxDocumentBytes)
-            throw new InvalidDataException($"XML document exceeds the {MaxDocumentBytes} byte safety limit.");
+            throw new InvalidDataException(Strings.Format(nameof(Strings.BoundedXmlSizeLimitFormat), MaxDocumentBytes));
 
         // XElement.Value and friends walk children by recursion, and a stack overflow can't be
         // caught, so the nesting is measured before any tree exists. XMP is small, the second read
@@ -43,7 +44,7 @@ internal static class BoundedXmlReader
             while (probe.Read())
             {
                 if (probe.Depth > MaxDepth)
-                    throw new XmlException($"XML document nests deeper than the {MaxDepth} level safety limit.");
+                    throw new XmlException(Strings.Format(nameof(Strings.BoundedXmlDepthLimitFormat), MaxDepth));
             }
         }
 

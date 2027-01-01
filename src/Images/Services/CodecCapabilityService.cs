@@ -141,7 +141,7 @@ public static class CodecCapabilityService
         var nativeVersions = NativeRuntimeVersionService.Current;
         var sharpCompress = Path.Combine(AppContext.BaseDirectory, "SharpCompress.dll");
         return new RuntimeProvenance(
-            AppVersion: $"Images {info.DisplayVersion} ({info.ProductVersion})",
+            AppVersion: Strings.Format(nameof(Strings.CodecAppVersionFormat), info.DisplayVersion, info.ProductVersion),
             Runtime: info.RuntimeDescription,
             OperatingSystem: info.OsDescription,
             ProcessArchitecture: System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),
@@ -183,9 +183,12 @@ public static class CodecCapabilityService
 
     internal static DependencyProvenanceRow PlaceNamesRow(ReverseGeocodeService places)
         => new(
-            Name: "Place names (GeoNames)",
+            Name: Strings.CodecPlacesName,
             Kind: Strings.CodecBundledData,
-            Source: "GeoNames cities5000, https://www.geonames.org/, CC BY 4.0; refreshed by scripts/Prepare-GeoNamesBundle.ps1 (dates and hashes in Codecs\\GeoNames\\PROVENANCE.txt)",
+            Source: Strings.Format(nameof(Strings.CodecPlacesSourceFormat),
+                "https://www.geonames.org/",
+                "scripts/Prepare-GeoNamesBundle.ps1",
+                "Codecs\\GeoNames\\PROVENANCE.txt"),
             Version: places.IsAvailable ? Strings.Format(nameof(Strings.CodecPlacesFormat), places.PlaceCount) : Strings.CodecNotBundled,
             Path: places.IsAvailable ? places.IndexPath : null,
             Sha256: TrySha256(places.IsAvailable ? places.IndexPath : null),
@@ -205,9 +208,12 @@ public static class CodecCapabilityService
             var path = Path.Combine(folder, file);
             var staged = File.Exists(path);
             yield return new(
-                Name: $"Map shapes: {Path.GetFileNameWithoutExtension(file)}",
+                Name: Strings.Format(nameof(Strings.CodecMapShapeNameFormat), Path.GetFileNameWithoutExtension(file)),
                 Kind: Strings.CodecBundledData,
-                Source: "Natural Earth 1:50m, https://www.naturalearthdata.com/; staged by scripts/Prepare-NaturalEarthBundle.ps1 (dates and hashes in Codecs\\NaturalEarth\\PROVENANCE.txt)",
+                Source: Strings.Format(nameof(Strings.CodecMapShapeSourceFormat),
+                    "https://www.naturalearthdata.com/",
+                    "scripts/Prepare-NaturalEarthBundle.ps1",
+                    "Codecs\\NaturalEarth\\PROVENANCE.txt"),
                 Version: staged ? MapShapeVersion(path) : Strings.CodecNotBundled,
                 Path: staged ? path : null,
                 Sha256: TrySha256(staged ? path : null),
@@ -234,7 +240,7 @@ public static class CodecCapabilityService
         var parts = new List<string>
         {
             Strings.Format(nameof(Strings.CodecOsBuildFormat), provenance.OsBuild ?? Strings.CodecUnknown),
-            $"WindowsCodecs.dll {provenance.WindowsCodecsVersion?.ToString() ?? Strings.CodecUnknown}"
+            Strings.Format(nameof(Strings.CodecWindowsCodecsVersionFormat), provenance.WindowsCodecsVersion?.ToString() ?? Strings.CodecUnknown)
         };
         parts.AddRange(provenance.WindowsCodecPackages.Select(package => $"{package.DisplayName} {package.Summary}"));
         return string.Join("; ", parts);
@@ -267,9 +273,10 @@ public static class CodecCapabilityService
         return
         [
             new(
-                Name: ".NET Desktop Runtime",
+                Name: Strings.CodecDesktopRuntime,
                 Kind: Strings.ModelManagerRuntimeSection,
-                Source: "Microsoft .NET support policy: https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core",
+                Source: Strings.Format(nameof(Strings.CodecDesktopRuntimeSourceFormat),
+                    "https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core"),
                 Version: provenance.Runtime,
                 Path: System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(),
                 Sha256: null,
@@ -279,7 +286,9 @@ public static class CodecCapabilityService
             new(
                 Name: "Magick.NET-Q16-HDRI-AnyCPU / Magick.NET.Core",
                 Kind: "NuGet",
-                Source: "NuGet: https://www.nuget.org/packages/Magick.NET-Q16-HDRI-AnyCPU; releases: https://github.com/dlemstra/Magick.NET/releases",
+                Source: Strings.Format(nameof(Strings.CodecMagickPackageSourceFormat),
+                    "https://www.nuget.org/packages/Magick.NET-Q16-HDRI-AnyCPU",
+                    "https://github.com/dlemstra/Magick.NET/releases"),
                 Version: provenance.MagickVersion,
                 Path: provenance.MagickAssemblyPath,
                 Sha256: TrySha256(provenance.MagickAssemblyPath),
@@ -289,9 +298,9 @@ public static class CodecCapabilityService
                 Action: Strings.CodecKeepMagickNETPackageVersions),
 
             new(
-                Name: "Magick.NET security policy",
-                Kind: "Policy",
-                Source: "App-enforced Magick.NET resource, delegate, and write-target gate: docs/codec-support-policy.md",
+                Name: Strings.CodecMagickPolicyName,
+                Kind: Strings.CodecPolicy,
+                Source: Strings.Format(nameof(Strings.CodecMagickPolicySourceFormat), "docs/codec-support-policy.md"),
                 Version: provenance.MagickPolicy.EnforcementText,
                 Path: null,
                 Sha256: null,
@@ -299,9 +308,9 @@ public static class CodecCapabilityService
                 Action: Strings.Format(nameof(Strings.CodecBlockedWriteTargetsKeepDocumentFormat), provenance.MagickPolicy.BlockedWriteSummary)),
 
             new(
-                Name: "Native ImageMagick / SQLite",
+                Name: Strings.CodecNativeLibraries,
                 Kind: Strings.CodecNativeRuntime,
-                Source: "Loaded runtime APIs: MagickNET.ImageMagickVersion and SELECT sqlite_version()",
+                Source: Strings.Format(nameof(Strings.CodecNativeLibrariesSourceFormat), "SELECT sqlite_version()"),
                 Version: Strings.Format(nameof(Strings.CodecSQLiteFormat), provenance.MagickNetRuntimeVersion, provenance.ImageMagickVersion, provenance.SqliteRuntimeVersion),
                 Path: null,
                 Sha256: null,
@@ -311,9 +320,9 @@ public static class CodecCapabilityService
                 Action: Strings.CodecKeepNativePayloadsAlignedWith),
 
             new(
-                Name: "Decoders inside Magick.NET",
+                Name: Strings.CodecMagickDecoders,
                 Kind: Strings.CodecNativeRuntime,
-                Source: "Loaded runtime API: MagickFormatInfo.Version of the coder each library serves; floors in docs/codec-support-policy.md",
+                Source: Strings.Format(nameof(Strings.CodecMagickDecodersSourceFormat), "docs/codec-support-policy.md"),
                 Version: provenance.Decoders.Count == 0
                     ? Strings.CodecNotProbed
                     : string.Join("; ", provenance.Decoders.Select(decoder => $"{decoder.Library} {decoder.DisplayVersion}")),
@@ -323,9 +332,9 @@ public static class CodecCapabilityService
                 Action: Strings.CodecRaiseAFloorWheneverA),
 
             new(
-                Name: "Windows codec extensions",
+                Name: Strings.CodecWindowsExtensions,
                 Kind: Strings.CodecOSRuntime,
-                Source: "Local package catalog (PackageManager) and WindowsCodecs.dll; Microsoft Security Response Center advisories",
+                Source: Strings.CodecWindowsExtensionsSource,
                 Version: WindowsCodecsVersionText(provenance),
                 Path: null,
                 Sha256: null,
@@ -339,7 +348,9 @@ public static class CodecCapabilityService
             new(
                 Name: "SharpCompress",
                 Kind: "NuGet",
-                Source: "NuGet: https://www.nuget.org/packages/SharpCompress; advisories: https://github.com/adamhathcock/sharpcompress/security/advisories",
+                Source: Strings.Format(nameof(Strings.CodecSharpCompressSourceFormat),
+                    "https://www.nuget.org/packages/SharpCompress",
+                    "https://github.com/adamhathcock/sharpcompress/security/advisories"),
                 Version: provenance.SharpCompressVersion,
                 Path: provenance.SharpCompressAssemblyPath,
                 Sha256: TrySha256(provenance.SharpCompressAssemblyPath),
@@ -351,7 +362,10 @@ public static class CodecCapabilityService
             new(
                 Name: "Ghostscript",
                 Kind: Strings.CodecOptionalRuntime,
-                Source: $"Resolver: {provenance.GhostscriptSource}; Artifex releases: https://ghostscript.com/releases/; CVE index: https://ghostscript.com/releases/cve/index.html",
+                Source: Strings.Format(nameof(Strings.CodecGhostscriptSourceFormat),
+                    provenance.GhostscriptSource,
+                    "https://ghostscript.com/releases/",
+                    "https://ghostscript.com/releases/cve/index.html"),
                 Version: provenance.GhostscriptVersion ?? (provenance.GhostscriptAvailable ? Strings.DiagnosticsVersionUnavailable : Strings.CodecNotLoaded),
                 Path: provenance.GhostscriptDllPath ?? provenance.GhostscriptDirectory,
                 Sha256: provenance.GhostscriptDllSha256,
@@ -365,7 +379,9 @@ public static class CodecCapabilityService
             new(
                 Name: "jpegtran",
                 Kind: Strings.CodecOptionalRuntime,
-                Source: "libjpeg-turbo releases: https://github.com/libjpeg-turbo/libjpeg-turbo/releases; policy: docs/lossless-jpeg-transform-policy.md",
+                Source: Strings.Format(nameof(Strings.CodecJpegTranSourceFormat),
+                    "https://github.com/libjpeg-turbo/libjpeg-turbo/releases",
+                    "docs/lossless-jpeg-transform-policy.md"),
                 Version: provenance.JpegTranVersion ?? (provenance.JpegTranAvailable ? Strings.DiagnosticsVersionUnavailable : Strings.CodecNotLoaded),
                 Path: provenance.JpegTranExecutablePath,
                 Sha256: provenance.JpegTranSha256,
@@ -379,7 +395,7 @@ public static class CodecCapabilityService
             new(
                 Name: "c2patool",
                 Kind: Strings.CodecOptionalRuntime,
-                Source: "C2PA content credentials CLI: https://github.com/contentauth/c2patool; spec: https://c2pa.org",
+                Source: Strings.Format(nameof(Strings.CodecC2paToolSourceFormat), "https://github.com/contentauth/c2patool", "https://c2pa.org"),
                 Version: provenance.C2paToolVersion ?? (provenance.C2paToolAvailable ? Strings.DiagnosticsVersionUnavailable : Strings.CodecNotLoaded),
                 Path: provenance.C2paToolExecutablePath,
                 Sha256: provenance.C2paToolSha256,
@@ -393,7 +409,7 @@ public static class CodecCapabilityService
             new(
                 Name: "Windows.Media.Ocr",
                 Kind: Strings.CodecOSRuntime,
-                Source: "Windows OCR API: https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr",
+                Source: Strings.Format(nameof(Strings.CodecOcrSourceFormat), "https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr"),
                 Version: ocrStatus.IsAvailable ? ocrStatus.LanguageSummary : Strings.CodecNoOCRLanguageInstalled,
                 Path: null,
                 Sha256: null,
@@ -403,9 +419,11 @@ public static class CodecCapabilityService
                     : Strings.CodecInstallAWindowsOCRLanguage),
 
             new(
-                Name: "Windows ML / ONNX Runtime",
+                Name: Strings.CodecWindowsMlRuntime,
                 Kind: "NuGet",
-                Source: "NuGet: https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning; Windows ML: https://learn.microsoft.com/windows/ai/new-windows-ml/overview",
+                Source: Strings.Format(nameof(Strings.CodecWindowsMlSourceFormat),
+                    "https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning",
+                    "https://learn.microsoft.com/windows/ai/new-windows-ml/overview"),
                 Version: GetOnnxRuntimeVersion(),
                 Path: GetOnnxRuntimeAssemblyPath(),
                 Sha256: TrySha256(GetOnnxRuntimeAssemblyPath()),
@@ -413,9 +431,11 @@ public static class CodecCapabilityService
                 Action: Strings.CodecKeepTheWindowsMLRuntime),
 
             new(
-                Name: "AI inference runtime",
+                Name: Strings.CodecInferenceRuntime,
                 Kind: Strings.ModelManagerRuntimeSection,
-                Source: "Windows ML: https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/overview; execution providers: https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/supported-execution-providers",
+                Source: Strings.Format(nameof(Strings.CodecInferenceSourceFormat),
+                    "https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/overview",
+                    "https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/supported-execution-providers"),
                 Version: modelSnapshot.Runtime.PreferredBackend,
                 Path: null,
                 Sha256: null,
@@ -425,9 +445,11 @@ public static class CodecCapabilityService
                     : Strings.CodecInferencePackagesAreStillDisabled),
 
             new(
-                Name: "Local model registry",
+                Name: Strings.CodecModelRegistry,
                 Kind: Strings.MetadataGenerationModel,
-                Source: "Approved sources include https://huggingface.co/Qdrant/clip-ViT-B-32-vision and https://huggingface.co/opencv/face_detection_yunet; no automatic downloads.",
+                Source: Strings.Format(nameof(Strings.CodecModelRegistrySourceFormat),
+                    "https://huggingface.co/Qdrant/clip-ViT-B-32-vision",
+                    "https://huggingface.co/opencv/face_detection_yunet"),
                 Version: modelSnapshot.RegistrySummary,
                 Path: modelSnapshot.ModelRoot ?? BuildAppDataPath("models"),
                 Sha256: null,
@@ -535,89 +557,98 @@ public static class CodecCapabilityService
         var writableExports = CountWritableExportFormats();
         var sb = new StringBuilder();
 
-        sb.AppendLine("Images codec capability report");
+        sb.AppendLine(Strings.CodecReportTitle);
         sb.AppendLine();
-        sb.AppendLine("Runtime");
-        sb.AppendLine($"- Application: {provenance.AppVersion}");
-        sb.AppendLine($"- .NET runtime: {provenance.Runtime} ({provenance.ProcessArchitecture})");
-        sb.AppendLine($"- Operating system: {provenance.OperatingSystem}");
-        sb.AppendLine($"- App directory: {provenance.AppDirectory}");
-        sb.AppendLine($"- Magick.NET: {provenance.MagickVersion} — {writableExports} writable export extensions active");
+        sb.AppendLine(Strings.AboutRuntimeLabel);
+        sb.AppendLine(Strings.Format(nameof(Strings.CodecReportApplicationFormat), provenance.AppVersion));
+        sb.AppendLine(Strings.Format(nameof(Strings.CodecReportRuntimeFormat), provenance.Runtime, provenance.ProcessArchitecture));
+        sb.AppendLine(Strings.Format(nameof(Strings.CodecReportOperatingSystemFormat), provenance.OperatingSystem));
+        sb.AppendLine(Strings.Format(nameof(Strings.CodecReportAppDirectoryFormat), provenance.AppDirectory));
+        sb.AppendLine(Strings.FormatPlural("CodecReportMagickFormat", writableExports, provenance.MagickVersion, writableExports));
         if (provenance.MagickAssemblyPath is not null)
-            sb.AppendLine($"- Magick.NET assembly: {provenance.MagickAssemblyPath}");
-        sb.AppendLine($"- Magick security policy: {provenance.MagickPolicy.EnforcementText}");
-        sb.AppendLine($"- Magick resource limits: {provenance.MagickPolicy.ResourceLimitSummary}");
-        sb.AppendLine($"- Magick read policy: {provenance.MagickPolicy.ReadPolicySummary}");
-        sb.AppendLine($"- Magick blocked write targets: {provenance.MagickPolicy.BlockedWriteSummary}");
-        sb.AppendLine($"- Magick document delegates: {provenance.MagickPolicy.DocumentDelegateStatus}");
-        sb.AppendLine($"- SharpCompress: {provenance.SharpCompressVersion} — archive book reader active");
+            sb.AppendLine(Strings.Format(nameof(Strings.CodecReportMagickAssemblyFormat), provenance.MagickAssemblyPath));
+        sb.AppendLine(Strings.Format(nameof(Strings.CodecReportMagickPolicyFormat), provenance.MagickPolicy.EnforcementText));
+        sb.AppendLine(Strings.Format(nameof(Strings.CodecReportMagickLimitsFormat), provenance.MagickPolicy.ResourceLimitSummary));
+        sb.AppendLine(Strings.Format(nameof(Strings.CodecReportMagickReadsFormat), provenance.MagickPolicy.ReadPolicySummary));
+        sb.AppendLine(Strings.Format(nameof(Strings.CodecReportMagickBlockedWritesFormat), provenance.MagickPolicy.BlockedWriteSummary));
+        sb.AppendLine(Strings.Format(nameof(Strings.CodecReportMagickDelegatesFormat), provenance.MagickPolicy.DocumentDelegateStatus));
+        sb.AppendLine(Strings.Format(nameof(Strings.CodecReportSharpCompressFormat), provenance.SharpCompressVersion));
         if (provenance.SharpCompressAssemblyPath is not null)
-            sb.AppendLine($"- SharpCompress assembly: {provenance.SharpCompressAssemblyPath}");
-        sb.AppendLine($"- Ghostscript: {(status.GhostscriptAvailable ? "available" : "not available")}");
-        sb.AppendLine($"- Ghostscript source: {status.GhostscriptDirectory ?? status.GhostscriptSource}");
+            sb.AppendLine(Strings.Format(nameof(Strings.CodecReportSharpCompressAssemblyFormat), provenance.SharpCompressAssemblyPath));
+        sb.AppendLine(Strings.Format(nameof(Strings.CodecReportGhostscriptFormat),
+            status.GhostscriptAvailable ? Strings.CodecReportAvailable : Strings.CodecReportUnavailable));
+        sb.AppendLine(Strings.Format(nameof(Strings.CodecReportGhostscriptSourceFormat), status.GhostscriptDirectory ?? status.GhostscriptSource));
         if (provenance.GhostscriptRejection is not null)
-            sb.AppendLine($"- Ghostscript passed over: {provenance.GhostscriptRejection}");
+            sb.AppendLine(Strings.Format(nameof(Strings.CodecReportGhostscriptSkippedFormat), provenance.GhostscriptRejection));
         if (provenance.GhostscriptVersion is not null)
-            sb.AppendLine($"- Ghostscript version: {provenance.GhostscriptVersion}");
+            sb.AppendLine(Strings.Format(nameof(Strings.CodecReportGhostscriptVersionFormat), provenance.GhostscriptVersion));
         if (provenance.GhostscriptDllPath is not null)
-            sb.AppendLine($"- Ghostscript DLL: {provenance.GhostscriptDllPath}");
+            sb.AppendLine(Strings.Format(nameof(Strings.CodecReportGhostscriptDllFormat), provenance.GhostscriptDllPath));
         if (provenance.GhostscriptDllSha256 is not null)
-            sb.AppendLine($"- Ghostscript DLL SHA-256: {provenance.GhostscriptDllSha256}");
-        sb.AppendLine($"- jpegtran: {(provenance.JpegTranAvailable ? "available" : "not available")}");
-        sb.AppendLine($"- jpegtran source: {provenance.JpegTranExecutablePath ?? provenance.JpegTranSource}");
+            sb.AppendLine(Strings.Format(nameof(Strings.CodecReportGhostscriptHashFormat), provenance.GhostscriptDllSha256));
+        sb.AppendLine(Strings.Format(nameof(Strings.CodecReportJpegTranFormat),
+            provenance.JpegTranAvailable ? Strings.CodecReportAvailable : Strings.CodecReportUnavailable));
+        sb.AppendLine(Strings.Format(nameof(Strings.CodecReportJpegTranSourceFormat), provenance.JpegTranExecutablePath ?? provenance.JpegTranSource));
         if (provenance.JpegTranVersion is not null)
-            sb.AppendLine($"- jpegtran version: {provenance.JpegTranVersion}");
+            sb.AppendLine(Strings.Format(nameof(Strings.CodecReportJpegTranVersionFormat), provenance.JpegTranVersion));
         if (provenance.JpegTranSha256 is not null)
-            sb.AppendLine($"- jpegtran SHA-256: {provenance.JpegTranSha256}");
-        sb.AppendLine($"- c2patool: {(provenance.C2paToolAvailable ? "available" : "not available")}");
-        sb.AppendLine($"- c2patool source: {provenance.C2paToolExecutablePath ?? provenance.C2paToolSource}");
+            sb.AppendLine(Strings.Format(nameof(Strings.CodecReportJpegTranHashFormat), provenance.JpegTranSha256));
+        sb.AppendLine(Strings.Format(nameof(Strings.CodecReportC2paToolFormat),
+            provenance.C2paToolAvailable ? Strings.CodecReportAvailable : Strings.CodecReportUnavailable));
+        sb.AppendLine(Strings.Format(nameof(Strings.CodecReportC2paToolSourceFormat), provenance.C2paToolExecutablePath ?? provenance.C2paToolSource));
         if (provenance.C2paToolVersion is not null)
-            sb.AppendLine($"- c2patool version: {provenance.C2paToolVersion}");
+            sb.AppendLine(Strings.Format(nameof(Strings.CodecReportC2paToolVersionFormat), provenance.C2paToolVersion));
         if (provenance.C2paToolSha256 is not null)
-            sb.AppendLine($"- c2patool SHA-256: {provenance.C2paToolSha256}");
+            sb.AppendLine(Strings.Format(nameof(Strings.CodecReportC2paToolHashFormat), provenance.C2paToolSha256));
         foreach (var encoder in ExportEncoderRuntime.InspectAll(readVersions: false))
         {
             sb.AppendLine($"- {encoder.Pin.Name}: {encoder.StateText}");
             if (encoder.Sha256 is not null)
-                sb.AppendLine($"- {encoder.Pin.Name} SHA-256: {encoder.Sha256}");
+                sb.AppendLine(Strings.Format(nameof(Strings.CodecReportEncoderHashFormat), encoder.Pin.Name, encoder.Sha256));
         }
-        sb.AppendLine($"- JXL WIC codec: {(IsJxlWicAvailable() ? "installed (native decode preferred)" : "not installed (Magick.NET fallback)")}");
-        sb.AppendLine($"- OS build: {provenance.OsBuild ?? "unknown"}");
-        sb.AppendLine($"- WindowsCodecs.dll: {provenance.WindowsCodecsVersion?.ToString() ?? "unknown"}");
+        sb.AppendLine(Strings.Format(nameof(Strings.CodecReportJxlFormat), IsJxlWicAvailable() ? Strings.CodecReportJxlInstalled : Strings.CodecReportJxlMissing));
+        sb.AppendLine(Strings.Format(nameof(Strings.CodecReportOsBuildFormat), provenance.OsBuild ?? Strings.CodecUnknown));
+        sb.AppendLine(Strings.Format(nameof(Strings.CodecReportWindowsCodecsFormat), provenance.WindowsCodecsVersion?.ToString() ?? Strings.CodecUnknown));
         foreach (var package in provenance.WindowsCodecPackages)
             sb.AppendLine($"- {package.DisplayName}: {package.Summary}");
-        sb.AppendLine($"- Windows ML / ONNX Runtime: {GetOnnxRuntimeVersion()} ({OnnxRuntimeService.ProviderDetail})");
+        sb.AppendLine(Strings.Format(nameof(Strings.CodecReportWindowsMlFormat), GetOnnxRuntimeVersion(), OnnxRuntimeService.ProviderDetail));
         sb.AppendLine();
 
         AppendDependencyProvenance(sb, dependencyRows);
         sb.AppendLine();
 
-        sb.AppendLine("Capability matrix");
+        sb.AppendLine(Strings.AboutCapabilityMatrixHeading);
         foreach (var row in BuildCapabilityMatrix())
         {
-            sb.AppendLine($"- {row.Family} — open: {row.OpenCount}, export: {row.ExportCount}, animation: {Tri(row.Animation)}, " +
-                          $"multi-page: {Tri(row.MultiPage)}, metadata: {Tri(row.Metadata)}, runtime: {row.Runtime}");
+            sb.AppendLine(Strings.Format(nameof(Strings.CodecReportMatrixRowFormat),
+                row.Family,
+                row.OpenCount,
+                row.ExportCount,
+                Tri(row.Animation),
+                Tri(row.MultiPage),
+                Tri(row.Metadata),
+                row.Runtime));
             sb.AppendLine($"    {row.Notes}");
         }
         sb.AppendLine();
 
-        AppendFamily(sb, "Common images", SupportedImageFormats.CommonExtensions);
-        AppendFamily(sb, "Design and production", SupportedImageFormats.DesignExtensions);
-        AppendFamily(sb, "Portable and scientific", SupportedImageFormats.PortableAndScientificExtensions);
-        AppendFamily(sb, "Vector previews", SupportedImageFormats.VectorExtensions);
-        AppendFamily(sb, "Document previews", SupportedImageFormats.DocumentPreviewExtensions);
-        AppendFamily(sb, "Archive books", SupportedImageFormats.ArchiveExtensions);
-        AppendFamily(sb, "Camera RAW", SupportedImageFormats.RawExtensions);
-        AppendFamily(sb, "Export targets", ImageExportService.ExportExtensions);
+        AppendFamily(sb, Strings.CodecCommonImages, SupportedImageFormats.CommonExtensions);
+        AppendFamily(sb, Strings.CodecDesignAndProduction, SupportedImageFormats.DesignExtensions);
+        AppendFamily(sb, Strings.CodecPortableAndScientific, SupportedImageFormats.PortableAndScientificExtensions);
+        AppendFamily(sb, Strings.CodecVectorPreviews, SupportedImageFormats.VectorExtensions);
+        AppendFamily(sb, Strings.MainUiDocumentPreviews, SupportedImageFormats.DocumentPreviewExtensions);
+        AppendFamily(sb, Strings.CodecArchiveBooks, SupportedImageFormats.ArchiveExtensions);
+        AppendFamily(sb, Strings.CodecCameraRAW, SupportedImageFormats.RawExtensions);
+        AppendFamily(sb, Strings.CodecReportExportTargets, ImageExportService.ExportExtensions);
 
-        sb.AppendLine("Notes");
-        sb.AppendLine("- PSD and PSB are handled in-process by Magick.NET.");
-        sb.AppendLine("- Archive books are read-only; nested archives, document-preview entries, and unsafe paths are ignored.");
-        sb.AppendLine("- PDF, EPS, PS, and AI preview rendering requires Ghostscript.");
-        sb.AppendLine("- PDF, PDF/A, EPS, SVG, MVG/MSL, and URL-style write targets are blocked by the Magick.NET security policy.");
-        sb.AppendLine("- Lossless JPEG writeback will require an approved libjpeg-turbo jpegtran.exe sidecar.");
-        sb.AppendLine("- HEIC/HEIF is available as a read format in this Magick.NET build; export to AVIF, JXL, WebP, PNG, or TIFF.");
-        sb.AppendLine("- Camera RAW formats are read-only preview formats; export through Save a copy.");
+        sb.AppendLine(Strings.CodecReportNotes);
+        sb.AppendLine(Strings.CodecReportPhotoshop);
+        sb.AppendLine(Strings.CodecReportArchives);
+        sb.AppendLine(Strings.CodecReportPdfNeedsGhostscript);
+        sb.AppendLine(Strings.CodecReportBlockedWrites);
+        sb.AppendLine(Strings.CodecReportLosslessJpeg);
+        sb.AppendLine(Strings.CodecReportHeic);
+        sb.AppendLine(Strings.CodecReportCameraRaw);
 
         return sb.ToString();
     }
@@ -626,24 +657,24 @@ public static class CodecCapabilityService
         StringBuilder sb,
         IEnumerable<DependencyProvenanceRow> rows)
     {
-        sb.AppendLine("Dependency provenance");
+        sb.AppendLine(Strings.CodecReportProvenance);
         foreach (var row in rows)
         {
             sb.AppendLine($"- {row.Name} [{row.Kind}]");
-            sb.AppendLine($"    Source: {row.Source}");
-            sb.AppendLine($"    Version: {row.Version}");
-            sb.AppendLine($"    Path: {row.Path ?? "(not applicable)"}");
-            sb.AppendLine($"    SHA-256: {row.Sha256 ?? "(not applicable)"}");
-            sb.AppendLine($"    Advisory: {row.AdvisoryStatus}");
-            sb.AppendLine($"    Action: {row.Action}");
+            sb.AppendLine(Strings.Format(nameof(Strings.CodecReportSourceFormat), row.Source));
+            sb.AppendLine(Strings.Format(nameof(Strings.CodecReportVersionFormat), row.Version));
+            sb.AppendLine(Strings.Format(nameof(Strings.CodecReportPathFormat), row.Path ?? Strings.AboutProvenanceNotApplicable));
+            sb.AppendLine(Strings.Format(nameof(Strings.CodecReportHashFormat), row.Sha256 ?? Strings.AboutProvenanceNotApplicable));
+            sb.AppendLine(Strings.Format(nameof(Strings.CodecReportAdvisoryFormat), row.AdvisoryStatus));
+            sb.AppendLine(Strings.Format(nameof(Strings.CodecReportActionFormat), row.Action));
         }
     }
 
     private static string Tri(bool? value) => value switch
     {
-        true => "yes",
-        false => "no",
-        _ => "n/a"
+        true => Strings.AboutTriYes,
+        false => Strings.AboutTriNo,
+        _ => Strings.AboutTriNA
     };
 
     private static int WritableCountIn(IEnumerable<string> extensions)
@@ -692,11 +723,11 @@ public static class CodecCapabilityService
         // Diagnostics run in the viewer. Read the manifest without loading the archive parser.
         try
         {
-            return AssemblyName.GetAssemblyName(path).Version?.ToString() ?? "unknown";
+            return AssemblyName.GetAssemblyName(path).Version?.ToString() ?? Strings.CodecUnknown;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BadImageFormatException)
         {
-            return "unknown";
+            return Strings.CodecUnknown;
         }
     }
 
@@ -738,11 +769,11 @@ public static class CodecCapabilityService
         try
         {
             var assembly = typeof(Microsoft.ML.OnnxRuntime.InferenceSession).Assembly;
-            return assembly.GetName().Version?.ToString() ?? "unknown";
+            return assembly.GetName().Version?.ToString() ?? Strings.CodecUnknown;
         }
         catch
         {
-            return "unknown";
+            return Strings.CodecUnknown;
         }
     }
 

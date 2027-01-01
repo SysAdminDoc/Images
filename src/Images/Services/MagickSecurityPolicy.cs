@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using ImageMagick.Configuration;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -151,12 +152,12 @@ public static class MagickSecurityPolicy
             threads == ThreadLimit;
 
         var delegateStatus = documentDelegatesEnabled
-            ? $"All delegates are denied except four Ghostscript raster-preview delegates ({documentDelegateSource}); high-risk document/vector writes stay blocked."
-            : "All external ImageMagick delegates are disabled; PDF/EPS/PS/AI previews and high-risk document/vector writes stay blocked.";
+            ? Strings.Format(nameof(Strings.MagickPolicyDocumentDelegatesAllowedFormat), documentDelegateSource)
+            : Strings.MagickPolicyDelegatesDisabled;
 
         var summary = limitsMatch && policyInitialized
-            ? "enforced resource limits, a native read-coder allowlist, default-denied delegates, disabled path indirection, and blocked high-risk write targets"
-            : "Magick.NET security-policy drift detected";
+            ? Strings.MagickPolicyEnforcementSummary
+            : Strings.MagickPolicyDriftWarning;
 
         return new MagickSecurityPolicyReport(
             IsEnforced: limitsMatch && policyInitialized,
@@ -285,25 +286,28 @@ public sealed record MagickSecurityPolicyReport(
     IReadOnlyList<string> DisallowedWriteExtensions,
     string DocumentDelegateStatus)
 {
-    public string EnforcementText => IsEnforced ? "enforced" : "drift detected";
+    public string EnforcementText => IsEnforced ? Strings.MagickPolicyEnforced : Strings.MagickPolicyDriftDetected;
 
     public string ResourceLimitSummary =>
-        $"memory {FormatBytes(MemoryLimitBytes)}, disk {FormatBytes(DiskLimitBytes)}, " +
-        $"max request {FormatBytes(MaxMemoryRequestBytes)}, profile {FormatBytes(MaxProfileSizeBytes)}, " +
-        $"dimensions {WidthLimitPixels.ToString(CultureInfo.InvariantCulture)} x {HeightLimitPixels.ToString(CultureInfo.InvariantCulture)}, " +
-        $"render {RenderDimensionLimitPixels.ToString(CultureInfo.InvariantCulture)} px/edge, " +
-        $"area {AreaLimitPixels.ToString("N0", CultureInfo.InvariantCulture)} px, " +
-        $"list {ListLengthLimit.ToString(CultureInfo.InvariantCulture)}, " +
-        $"time {TimeLimitSeconds.ToString(CultureInfo.InvariantCulture)}s, " +
-        $"threads {ThreadLimit.ToString(CultureInfo.InvariantCulture)}";
+        Strings.Format(nameof(Strings.MagickPolicyResourceLimitsFormat),
+            FormatBytes(MemoryLimitBytes),
+            FormatBytes(DiskLimitBytes),
+            FormatBytes(MaxMemoryRequestBytes),
+            FormatBytes(MaxProfileSizeBytes),
+            WidthLimitPixels.ToString(CultureInfo.InvariantCulture),
+            HeightLimitPixels.ToString(CultureInfo.InvariantCulture),
+            RenderDimensionLimitPixels.ToString(CultureInfo.InvariantCulture),
+            AreaLimitPixels.ToString("N0", CultureInfo.InvariantCulture),
+            ListLengthLimit.ToString(CultureInfo.InvariantCulture),
+            TimeLimitSeconds.ToString(CultureInfo.InvariantCulture),
+            ThreadLimit.ToString(CultureInfo.InvariantCulture));
 
     public string BlockedWriteSummary => string.Join(", ", DisallowedWriteExtensions);
 
     public string ReadPolicySummary =>
-        $"{AllowedReadCoders.Count.ToString(CultureInfo.InvariantCulture)} coders allowed; " +
-        (DocumentDelegatesEnabled
-            ? "delegates default-denied with Ghostscript raster previews allowed; filters and @ paths disabled"
-            : "delegates, filters, and @ paths disabled");
+        Strings.FormatPlural("MagickPolicyReadCodersFormat", AllowedReadCoders.Count,
+            AllowedReadCoders.Count.ToString(CultureInfo.InvariantCulture),
+            DocumentDelegatesEnabled ? Strings.MagickPolicyPreviewDelegates : Strings.MagickPolicyNoDelegates);
 
     private static string FormatBytes(ulong bytes)
     {
@@ -318,6 +322,6 @@ public sealed record MagickSecurityPolicyReport(
 
         return unit == 0
             ? $"{bytes.ToString(CultureInfo.InvariantCulture)} B"
-            : $"{value.ToString("0.#", CultureInfo.InvariantCulture)} {units[unit]}";
+            : string.Create(CultureInfo.InvariantCulture, $"{value:0.#} {units[unit]}");
     }
 }

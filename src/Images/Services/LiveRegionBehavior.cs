@@ -5,6 +5,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -31,7 +32,7 @@ public static class LiveRegionBehavior
     private static void OnAnnounceChangesChanged(DependencyObject dependencyObject, DependencyPropertyChangedEventArgs args)
     {
         if (dependencyObject is not TextBlock textBlock)
-            throw new InvalidOperationException("LiveRegionBehavior can only announce TextBlock changes.");
+            throw new InvalidOperationException(Strings.LiveRegionTextBlockOnly);
 
         if ((bool)args.NewValue)
         {
@@ -50,7 +51,7 @@ public static class LiveRegionBehavior
     {
         private static readonly DependencyPropertyDescriptor TextDescriptor =
             DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty, typeof(TextBlock))
-            ?? throw new InvalidOperationException("TextBlock.Text change notifications are unavailable.");
+            ?? throw new InvalidOperationException(Strings.LiveRegionNotificationsUnavailable);
 
         private readonly TextBlock _textBlock;
         private DispatcherOperation? _pendingAnnouncement;

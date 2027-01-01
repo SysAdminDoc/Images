@@ -1,5 +1,6 @@
 using System.IO;
 using System.Runtime.InteropServices;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -123,7 +124,7 @@ internal sealed class OpenSlideLibrary
 
             var path = BundledPath(AppContext.BaseDirectory);
             if (!File.Exists(path))
-                throw new FileNotFoundException("The OpenSlide Lab Pack isn't installed.", path);
+                throw new FileNotFoundException(Strings.OpenSlidePackMissing, path);
 
             _loaded = new OpenSlideLibrary(NativeLibrary.Load(path));
             return _loaded;
@@ -155,7 +156,7 @@ internal sealed class OpenSlideLibrary
     public void ReadRegion(IntPtr slide, uint[] destination, long x, long y, int level, long width, long height)
     {
         if (destination.LongLength < width * height)
-            throw new ArgumentException("The buffer is smaller than the region.", nameof(destination));
+            throw new ArgumentException(Strings.OpenSlideBufferTooSmall, nameof(destination));
 
         var pin = GCHandle.Alloc(destination, GCHandleType.Pinned);
         try

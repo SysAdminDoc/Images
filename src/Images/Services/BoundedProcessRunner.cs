@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -73,9 +74,9 @@ internal static class BoundedProcessRunner
         if (timeoutMilliseconds < Timeout.Infinite)
             throw new ArgumentOutOfRangeException(nameof(timeoutMilliseconds));
         if (!startInfo.RedirectStandardOutput || !startInfo.RedirectStandardError)
-            throw new ArgumentException("Standard output and error must both be redirected.", nameof(startInfo));
+            throw new ArgumentException(Strings.ChildProcessRedirectRequired, nameof(startInfo));
         if (startInfo.UseShellExecute)
-            throw new ArgumentException("Shell execution is not supported.", nameof(startInfo));
+            throw new ArgumentException(Strings.ChildProcessNoShell, nameof(startInfo));
 
         using var child = job?.Start(startInfo);
         using var ownProcess = child is null ? new Process { StartInfo = startInfo } : null;

@@ -1,4 +1,5 @@
 using System.IO;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 using Wasmtime;
 
@@ -57,7 +58,7 @@ public static class WasmDecodeSandbox
 
         var instance = new Instance(store, module);
         instance.GetAction("_initialize")?.Invoke();
-        var memory = instance.GetMemory("memory") ?? throw new InvalidDataException("The WebP module has no memory export.");
+        var memory = instance.GetMemory("memory") ?? throw new InvalidDataException(Strings.WasmDecodeNoMemoryExport);
         var malloc = instance.GetFunction<int, int>("wd_malloc") ?? throw MissingExport("wd_malloc");
         var info = instance.GetFunction<int, int, int, int, int, int>("wd_info") ?? throw MissingExport("wd_info");
         var decode = instance.GetFunction<int, int, int, int, int>("wd_decode") ?? throw MissingExport("wd_decode");
@@ -65,17 +66,17 @@ public static class WasmDecodeSandbox
         var input = malloc(data.Length);
         var scratch = malloc(16);
         if (input == 0 || scratch == 0)
-            throw new InvalidDataException("The WebP module ran out of memory for the file.");
+            throw new InvalidDataException(Strings.WasmDecodeOutOfMemory);
         data.CopyTo(memory.GetSpan(input, data.Length));
 
         if (info(input, data.Length, scratch, scratch + 4, scratch + 8) == 0)
-            throw new InvalidDataException("libwebp doesn't recognize the file as WebP.");
+            throw new InvalidDataException(Strings.WasmDecodeNotWebp);
         if (memory.ReadInt32(scratch + 8) != 0)
             return null;
 
         var pixels = decode(input, data.Length, scratch, scratch + 4);
         if (pixels == 0)
-            throw new InvalidDataException("libwebp couldn't decode the file.");
+            throw new InvalidDataException(Strings.WasmDecodeDecodeFailed);
 
         var width = memory.ReadInt32(scratch);
         var height = memory.ReadInt32(scratch + 4);
@@ -101,7 +102,7 @@ public static class WasmDecodeSandbox
             if (importCount != 0)
             {
                 module.Dispose();
-                throw new InvalidDataException($"The WebP module asks for {importCount} imports; a sandboxed decoder may have none.");
+                throw new InvalidDataException(Strings.FormatPlural("WasmDecodeImportCountFormat", importCount));
             }
 
             _module = module;
@@ -111,5 +112,5 @@ public static class WasmDecodeSandbox
         }
     }
 
-    private static InvalidDataException MissingExport(string name) => new($"The WebP module has no {name} export.");
+    private static InvalidDataException MissingExport(string name) => new(Strings.Format(nameof(Strings.WasmDecodeMissingExportFormat), name));
 }

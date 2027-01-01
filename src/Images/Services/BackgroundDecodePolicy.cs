@@ -1,5 +1,6 @@
 using System.IO;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -74,7 +75,7 @@ internal static class BackgroundDecodePolicy
 /// <see cref="BackgroundDecodePolicy"/> holds. Its name crosses the pipe as the error's kind.
 /// </summary>
 internal sealed class BackgroundDecodeRefusedException(string heldType)
-    : Exception($"{heldType} files are read only when someone opens them.")
+    : Exception(Strings.Format(nameof(Strings.BackgroundDecodeExplicitOpenOnlyFormat), heldType))
 {
     public string HeldType { get; } = heldType;
 }

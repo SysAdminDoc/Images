@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -43,11 +44,11 @@ internal static class DisplayColorService
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
         {
-            return Update(0, DisplayColorState.Unavailable("Windows display color APIs are unavailable."));
+            return Update(0, DisplayColorState.Unavailable(Strings.DisplayColorApiUnavailable));
         }
 
         if (monitor == 0)
-            return Update(0, DisplayColorState.Unavailable("Windows could not resolve the active monitor."));
+            return Update(0, DisplayColorState.Unavailable(Strings.DisplayColorMonitorUnresolved));
 
         lock (Gate)
         {
@@ -166,7 +167,7 @@ internal static class DisplayColorService
         {
             var monitorInfo = NativeMethods.MonitorInfoEx.Create();
             if (!NativeMethods.GetMonitorInfoW(monitor, ref monitorInfo))
-                return DisplayColorState.Unavailable("Windows could not read the active monitor identity.");
+                return DisplayColorState.Unavailable(Strings.DisplayColorMonitorIdentityFailed);
 
             var deviceName = monitorInfo.DeviceName.TrimEnd('\0');
             var advancedKnown = TryGetAdvancedColorInfo(
@@ -179,8 +180,8 @@ internal static class DisplayColorService
             var (profileData, profileReadDetail) = TryReadProfile(profilePath);
             var hdrCapability = HdrDisplayCapabilityProbe.Probe(monitor);
             var advancedDetail = advancedKnown
-                ? advancedEnabled ? "Windows Advanced Color is active." : "Windows Advanced Color is off."
-                : "Windows Advanced Color state could not be verified.";
+                ? advancedEnabled ? Strings.DisplayColorAdvancedOn : Strings.DisplayColorAdvancedOff
+                : Strings.DisplayColorAdvancedUnknown;
 
             return BuildState(
                 deviceName,
@@ -195,7 +196,7 @@ internal static class DisplayColorService
         }
         catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
         {
-            return DisplayColorState.Unavailable($"Display color probing failed: {ex.GetType().Name}.");
+            return DisplayColorState.Unavailable(Strings.Format(nameof(Strings.DisplayColorProbeFailedFormat), ex.GetType().Name));
         }
     }
 
@@ -222,7 +223,7 @@ internal static class DisplayColorService
                 if (profile.ColorSpace is not ColorSpace.RGB and not ColorSpace.sRGB)
                 {
                     validatedData = null;
-                    probeDetail += " The selected display profile is not RGB and was ignored.";
+                    probeDetail += Strings.DisplayColorNonRgbProfile;
                 }
                 else
                 {
@@ -233,7 +234,7 @@ internal static class DisplayColorService
             catch (Exception ex) when (ex is MagickException or ArgumentException or InvalidOperationException or NotSupportedException)
             {
                 validatedData = null;
-                probeDetail += $" The selected display profile was invalid ({ex.GetType().Name}) and was ignored.";
+                probeDetail += Strings.Format(nameof(Strings.DisplayColorInvalidProfileFormat), ex.GetType().Name);
             }
         }
 
@@ -241,7 +242,7 @@ internal static class DisplayColorService
         var isStandardSrgb = IsStandardSrgbProfile(fileName);
 
         return new DisplayColorState(
-            string.IsNullOrWhiteSpace(deviceName) ? "Unknown display" : deviceName,
+            string.IsNullOrWhiteSpace(deviceName) ? Strings.DisplayColorUnknownDisplay : deviceName,
             advancedColorKnown,
             advancedColorEnabled,
             ColorEncodingName(colorEncoding),
@@ -279,15 +280,15 @@ internal static class DisplayColorService
     private static (byte[]? Data, string Detail) TryReadProfile(string? path)
     {
         if (string.IsNullOrWhiteSpace(path))
-            return (null, "No monitor ICC profile was reported; sRGB fallback is active.");
+            return (null, Strings.DisplayColorNoProfile);
 
         try
         {
             var file = new FileInfo(path);
             if (!file.Exists)
-                return (null, "The reported monitor ICC profile is missing; sRGB fallback is active.");
+                return (null, Strings.DisplayColorMissingProfile);
             if (file.Length <= 0 || file.Length > MaxProfileBytes)
-                return (null, "The reported monitor ICC profile has an unsafe size; sRGB fallback is active.");
+                return (null, Strings.DisplayColorUnsafeProfile);
 
             using var stream = new FileStream(
                 file.FullName,
@@ -296,11 +297,11 @@ internal static class DisplayColorService
                 FileShare.ReadWrite | FileShare.Delete);
             var data = new byte[checked((int)stream.Length)];
             stream.ReadExactly(data);
-            return (data, $"Monitor ICC profile: {file.Name}.");
+            return (data, Strings.Format(nameof(Strings.DisplayColorMonitorProfileFormat), file.Name));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            return (null, $"The monitor ICC profile could not be read ({ex.GetType().Name}); sRGB fallback is active.");
+            return (null, Strings.Format(nameof(Strings.DisplayColorProfileReadFailedFormat), ex.GetType().Name));
         }
     }
 
@@ -399,8 +400,8 @@ internal static class DisplayColorService
             1 => "YCbCr 4:4:4",
             2 => "YCbCr 4:2:2",
             3 => "YCbCr 4:2:0",
-            4 => "Intensity",
-            _ => $"Unknown ({value})"
+            4 => Strings.DisplayColorIntensity,
+            _ => Strings.Format(nameof(Strings.DisplayColorUnknownEncodingFormat), value)
         };
 
     private static class NativeMethods
@@ -606,7 +607,7 @@ internal sealed record DisplayColorState(
     bool IsStandardSrgbProfile,
     string ProbeDetail)
 {
-    internal static DisplayColorState Unprobed { get; } = Unavailable("Display color has not been probed yet.");
+    internal static DisplayColorState Unprobed => Unavailable(Strings.DisplayColorUnprobed);
 
     internal bool UseLegacyMonitorProfile
         => AdvancedColorKnown
@@ -620,7 +621,7 @@ internal sealed record DisplayColorState(
 
     internal string DestinationLabel
         => UseLegacyMonitorProfile
-            ? $"monitor ICC ({ProfileFileName ?? ProfileDescription ?? "custom profile"})"
+            ? Strings.Format(nameof(Strings.DisplayColorMonitorIccFormat), ProfileFileName ?? ProfileDescription ?? Strings.DisplayColorCustomProfile)
             : "sRGB";
 
     internal bool IsEquivalentTo(DisplayColorState other)
@@ -641,14 +642,14 @@ internal sealed record DisplayColorState(
 
     internal static DisplayColorState Unavailable(string detail)
         => new(
-            "Unknown display",
+            Strings.DisplayColorUnknownDisplay,
             AdvancedColorKnown: false,
             AdvancedColorEnabled: false,
-            ColorEncoding: "Unknown",
+            ColorEncoding: Strings.DisplayColorUnknown,
             BitsPerColorChannel: 0,
             HdrCapabilitiesKnown: false,
             HdrActive: false,
-            HdrColorSpace: "Unknown",
+            HdrColorSpace: Strings.DisplayColorUnknown,
             HdrBitsPerColor: 0,
             HdrMinLuminance: 0,
             HdrMaxLuminance: 0,

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -71,9 +72,9 @@ public sealed class OcioViewTransform
         var root = manifest.RootElement;
         var inputSpace = root.GetProperty("inputSpace").GetString();
         if (!string.Equals(inputSpace, "ACEScct", StringComparison.Ordinal))
-            throw new InvalidDataException($"The OCIO view LUT expects '{inputSpace}' input; only ACEScct is supported.");
+            throw new InvalidDataException(Strings.Format(nameof(Strings.OcioUnsupportedInputFormat), inputSpace));
 
-        var matrix = ReadNumbers(root.GetProperty("sceneToInputMatrix"), 9, "The OCIO view manifest needs a 3 x 3 scene-to-ACEScg matrix.");
+        var matrix = ReadNumbers(root.GetProperty("sceneToInputMatrix"), 9, Strings.OcioSceneMatrixRequired);
         var spaces = new List<SceneSpace>();
         // Older manifests carry only the Rec.709 matrix; their EXRs in other spaces get a worked-out one.
         if (root.TryGetProperty("sceneSpaces", out var listed))
@@ -83,8 +84,8 @@ public sealed class OcioViewTransform
                 var name = space.GetProperty("space").GetString() ?? "";
                 spaces.Add(new SceneSpace(
                     name,
-                    ReadNumbers(space.GetProperty("chromaticities"), SceneChromaticities.Count, $"The OCIO view manifest's '{name}' needs eight chromaticities."),
-                    ReadNumbers(space.GetProperty("toInputMatrix"), 9, $"The OCIO view manifest's '{name}' needs a 3 x 3 matrix to ACEScg.")));
+                    ReadNumbers(space.GetProperty("chromaticities"), SceneChromaticities.Count, Strings.Format(nameof(Strings.OcioMissingChromaticitiesFormat), name)),
+                    ReadNumbers(space.GetProperty("toInputMatrix"), 9, Strings.Format(nameof(Strings.OcioMissingMatrixFormat), name))));
             }
         }
 
@@ -102,14 +103,14 @@ public sealed class OcioViewTransform
 
         var lutName = entry.GetProperty("lut").GetString() ?? "";
         if (lutName.Length == 0 || Path.GetFileName(lutName) != lutName)
-            throw new InvalidDataException("The OCIO view manifest names no LUT file beside it.");
+            throw new InvalidDataException(Strings.OcioNoLutFile);
 
         var lutPath = Path.Combine(folder, lutName);
         var bytes = File.ReadAllBytes(lutPath);
         var expected = entry.GetProperty("lutSha256").GetString() ?? "";
         var actual = Convert.ToHexStringLower(SHA256.HashData(bytes));
         if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"The OCIO view LUT does not match its pinned SHA-256 (got {actual}).");
+            throw new InvalidDataException(Strings.Format(nameof(Strings.OcioLutHashMismatchFormat), actual));
 
         var (size, table) = IsPacked(bytes) ? ParsePacked(bytes) : ParseCubeText(bytes);
         var viewName = entry.GetProperty("view").GetString() ?? "OCIO view";
@@ -166,20 +167,20 @@ public sealed class OcioViewTransform
     internal static (int Size, float[] Table) ParsePacked(ReadOnlySpan<byte> bytes)
     {
         if (bytes.Length < PackedHeaderLength || !IsPacked(bytes))
-            throw new InvalidDataException("The packed LUT has no header.");
+            throw new InvalidDataException(Strings.OcioPackedHeaderMissing);
 
         var version = BinaryPrimitives.ReadUInt32LittleEndian(bytes[8..]);
         if (version != 1)
-            throw new InvalidDataException($"The packed LUT is version {version}; this build reads version 1.");
+            throw new InvalidDataException(Strings.Format(nameof(Strings.OcioPackedVersionFormat), version));
 
         var size = BinaryPrimitives.ReadUInt32LittleEndian(bytes[12..]);
         if (size < 2 || size > MaxCubeSize)
-            throw new InvalidDataException("The packed LUT's size is missing or out of range.");
+            throw new InvalidDataException(Strings.OcioPackedSizeInvalid);
 
         var payload = bytes[PackedHeaderLength..];
         var table = new float[size * size * size * 3];
         if (payload.Length != table.Length * 2)
-            throw new InvalidDataException($"The packed LUT has {payload.Length / 6} entries; size {size} needs {size * size * size}.");
+            throw new InvalidDataException(Strings.FormatPlural("OcioPackedEntryCountFormat", payload.Length / 6, payload.Length / 6, size, size * size * size));
 
         // One table lookup per value: converting 6.4 million 16-bit floats one by one costs more than reading them.
         var toSingle = HalfToSingle.Value;
@@ -192,7 +193,7 @@ public sealed class OcioViewTransform
         }
 
         if (infinite != 0)
-            throw new InvalidDataException("The packed LUT has an entry that is not a number.");
+            throw new InvalidDataException(Strings.OcioPackedEntryInvalid);
         return ((int)size, table);
     }
 
@@ -228,31 +229,31 @@ public sealed class OcioViewTransform
                 case "LUT_3D_SIZE":
                     if (size != 0 || parts.Length != 2 || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out size) ||
                         size < 2 || size > MaxCubeSize)
-                        throw new InvalidDataException("The cube's LUT_3D_SIZE is missing or out of range.");
+                        throw new InvalidDataException(Strings.OcioCubeSizeInvalid);
                     table = new float[size * size * size * 3];
                     continue;
                 case "LUT_1D_SIZE":
                 case "LUT_1D_INPUT_RANGE":
-                    throw new InvalidDataException("The cube has a 1D shaper; bake it without --shaperspace.");
+                    throw new InvalidDataException(Strings.OcioCubeShaper);
                 case "DOMAIN_MIN" or "DOMAIN_MAX" or "LUT_3D_INPUT_RANGE":
                     RequireUnitDomain(parts);
                     continue;
             }
 
             if (table is null || parts.Length != 3)
-                throw new InvalidDataException($"Unexpected line in the cube: '{text}'.");
+                throw new InvalidDataException(Strings.Format(nameof(Strings.OcioCubeUnexpectedLineFormat), text));
             if (count == table.Length)
-                throw new InvalidDataException("The cube has more entries than LUT_3D_SIZE allows.");
+                throw new InvalidDataException(Strings.OcioCubeTooManyEntries);
             for (var channel = 0; channel < 3; channel++)
             {
                 if (!float.TryParse(parts[channel], NumberStyles.Float, CultureInfo.InvariantCulture, out var value) || !float.IsFinite(value))
-                    throw new InvalidDataException($"The cube has an entry that is not a number: '{text}'.");
+                    throw new InvalidDataException(Strings.Format(nameof(Strings.OcioCubeInvalidEntryFormat), text));
                 table[count++] = value;
             }
         }
 
         if (table is null || count != table.Length)
-            throw new InvalidDataException($"The cube has {count / 3} entries; LUT_3D_SIZE {size} needs {size * size * size}.");
+            throw new InvalidDataException(Strings.FormatPlural("OcioCubeEntryCountFormat", count / 3, count / 3, size, size * size * size));
         return (size, table);
     }
 
@@ -325,6 +326,6 @@ public sealed class OcioViewTransform
             _ => new[] { 0f, 1f },
         };
         if (!values.SequenceEqual(expected))
-            throw new InvalidDataException($"The cube's {parts[0]} must be the 0-1 range.");
+            throw new InvalidDataException(Strings.Format(nameof(Strings.OcioCubeRangeFormat), parts[0]));
     }
 }

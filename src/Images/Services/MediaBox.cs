@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO;
 using System.Text;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -47,7 +48,7 @@ internal readonly record struct MediaBox(string Type, long HeaderStart, long Sta
     public byte[] ReadContent(Stream stream)
     {
         if (End - Start > MaxContentBytes)
-            throw new InvalidOperationException("The metadata in this file is too large to read safely.");
+            throw new InvalidOperationException(Strings.MediaBoxMetadataTooLarge);
 
         var content = new byte[End - Start];
         stream.Position = Start;

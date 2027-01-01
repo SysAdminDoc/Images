@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -25,7 +26,7 @@ internal sealed record ProgramLayout(IReadOnlySet<string> Files, IReadOnlySet<st
     public static ProgramLayout Read(string directory, string programStem)
     {
         if (!File.Exists(Path.Combine(directory, programStem + DepsSuffix)))
-            throw new IOException($"{programStem}{DepsSuffix} is missing from {directory}, so Images can't tell its own files there from others.");
+            throw new IOException(Strings.Format(nameof(Strings.ProgramLayoutMissingDependenciesFormat), programStem, DepsSuffix, directory));
 
         var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var folders = new HashSet<string>(ShippedFolders, StringComparer.OrdinalIgnoreCase);
@@ -41,7 +42,7 @@ internal sealed record ProgramLayout(IReadOnlySet<string> Files, IReadOnlySet<st
             }
             catch (JsonException ex)
             {
-                throw new IOException($"{name} can't be read: {ex.Message}", ex);
+                throw new IOException(Strings.Format(nameof(Strings.ProgramLayoutUnreadableFormat), name, ex.Message), ex);
             }
         }
 

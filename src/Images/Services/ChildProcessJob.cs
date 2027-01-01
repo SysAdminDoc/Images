@@ -5,6 +5,7 @@ using System.IO.Pipes;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using Images.Localization;
 using Microsoft.Win32.SafeHandles;
 
 namespace Images.Services;
@@ -112,12 +113,12 @@ internal sealed class ChildProcessJob : IDisposable
     {
         ArgumentNullException.ThrowIfNull(start);
         if (start.UseShellExecute)
-            throw new ArgumentException("Shell execution is not supported.", nameof(start));
+            throw new ArgumentException(Strings.ChildProcessNoShell, nameof(start));
         if (!start.RedirectStandardOutput || !start.RedirectStandardError)
-            throw new ArgumentException("Standard output and error must both be redirected.", nameof(start));
+            throw new ArgumentException(Strings.ChildProcessRedirectRequired, nameof(start));
         // No search of the current folder or PATH: the program that runs is the one named.
         if (!Path.IsPathFullyQualified(start.FileName))
-            throw new ArgumentException("The program must be given by its full path.", nameof(start));
+            throw new ArgumentException(Strings.ChildProcessFullPathRequired, nameof(start));
 
         var program = start.FileName;
         var commandLine = new StringBuilder(BuildCommandLine(program, start.ArgumentList));
@@ -516,7 +517,7 @@ internal sealed class JobProcess : IDisposable
 
     public int Id => Process.Id;
 
-    public StreamWriter StandardInput => _input ?? throw new InvalidOperationException("Standard input was not redirected.");
+    public StreamWriter StandardInput => _input ?? throw new InvalidOperationException(Strings.ChildProcessInputNotRedirected);
 
     public StreamReader StandardOutput { get; }
 

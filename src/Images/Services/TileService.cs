@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using ImageMagick;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -149,7 +150,7 @@ public static class TileService
         {
             var file = new FileInfo(path);
             if (!file.Exists)
-                return new ImagePreflightResult(ImagePreflightStatus.Unknown, Detail: "The source file does not exist.");
+                return new ImagePreflightResult(ImagePreflightStatus.Unknown, Detail: Strings.TileSourceMissing);
 
             // V140-139: the header is read in the decode host, like the picture itself.
             return Preflight(file.Length, () =>
@@ -162,7 +163,7 @@ public static class TileService
         catch (Exception ex) when (ex is (IOException and not DecodeHostRefusedException) or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException)
         {
             _log.LogWarning(ex, "image-preflight: could not inspect {Path}", path);
-            return new ImagePreflightResult(ImagePreflightStatus.Unknown, Detail: "The source could not be inspected safely.");
+            return new ImagePreflightResult(ImagePreflightStatus.Unknown, Detail: Strings.TileInspectionFailed);
         }
     }
 
@@ -171,7 +172,7 @@ public static class TileService
         Func<(uint Width, uint Height)> dimensionProbe)
     {
         if (fileSize <= 0)
-            return new ImagePreflightResult(ImagePreflightStatus.Rejected, Detail: "The source is empty.");
+            return new ImagePreflightResult(ImagePreflightStatus.Rejected, Detail: Strings.TileSourceEmpty);
 
         // Match ImageLoader's memory-map boundary: a file exactly at the threshold is already
         // large enough that it must never enter the managed byte[] path.
@@ -182,7 +183,7 @@ public static class TileService
         {
             var (width, height) = dimensionProbe();
             if (width == 0 || height == 0)
-                return new ImagePreflightResult(ImagePreflightStatus.Rejected, width, height, "The image reports invalid dimensions.");
+                return new ImagePreflightResult(ImagePreflightStatus.Rejected, width, height, Strings.TileDimensionsInvalid);
 
             var pixels = (ulong)width * height;
             var status = pixels >= (ulong)LargeImageThresholdPixels
@@ -198,13 +199,13 @@ public static class TileService
         catch (Exception ex) when (ex is MagickException or NotSupportedException or InvalidOperationException or DecodeHostException)
         {
             _log.LogDebug(ex, "image-preflight: decoder rejected the dimension header");
-            return new ImagePreflightResult(ImagePreflightStatus.Rejected, Detail: "The image dimensions could not be decoded.",
+            return new ImagePreflightResult(ImagePreflightStatus.Rejected, Detail: Strings.TileDimensionsUnreadable,
                 OverLimit: ex is MagickResourceLimitErrorException or DecodeHostException { OverLimit: true });
         }
         catch (Exception ex) when (ex is (IOException and not DecodeHostRefusedException) or UnauthorizedAccessException or System.Security.SecurityException)
         {
             _log.LogWarning(ex, "image-preflight: dimension probe did not complete");
-            return new ImagePreflightResult(ImagePreflightStatus.Unknown, Detail: "The dimension probe did not complete safely.");
+            return new ImagePreflightResult(ImagePreflightStatus.Unknown, Detail: Strings.TileProbeIncomplete);
         }
     }
 
@@ -217,7 +218,7 @@ public static class TileService
         CancellationToken cancellationToken = default)
     {
         if (!File.Exists(sourcePath))
-            throw new FileNotFoundException("Source image not found.", sourcePath);
+            throw new FileNotFoundException(Strings.TileSourceNotFound, sourcePath);
 
         cacheRoot ??= GetDefaultCacheRoot();
         var sourceKey = ComputeSourceKey(sourcePath, pageIndex);
@@ -394,7 +395,7 @@ public static class TileService
             },
             cancellationToken);
 
-        var built = layout ?? throw new DecodeHostException("The decoder sent no tile layout.");
+        var built = layout ?? throw new DecodeHostException(Strings.TileMissingLayout);
         return (built.Width, built.Height, built.MaxLevel, tiles, built.ToneMapped);
     }
 
@@ -630,10 +631,10 @@ public static class TileService
         var stride = checked(width * 4);
         var expectedLength = checked(stride * height);
         var pixels = image.GetPixelsUnsafe().ToByteArray(PixelMapping.BGRA)
-                     ?? throw new InvalidOperationException("Magick.NET returned null tile buffer.");
+                     ?? throw new InvalidOperationException(Strings.TileNullBuffer);
 
         if (pixels.Length != expectedLength)
-            throw new InvalidOperationException("Magick.NET returned an unexpected tile buffer size.");
+            throw new InvalidOperationException(Strings.TileInvalidBufferSize);
 
         var bitmap = new WriteableBitmap(width, height, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null);
         bitmap.Lock();
@@ -917,7 +918,7 @@ public static class TileService
             var json = BoundedTextFileReader.ReadUtf8(
                 path,
                 BoundedTextFileReader.MaxServiceMetadataBytes,
-                "Tile-pyramid metadata");
+                Strings.TilePyramidMetadata);
             return System.Text.Json.JsonSerializer.Deserialize<TilePyramidInfo>(json);
         }
         catch

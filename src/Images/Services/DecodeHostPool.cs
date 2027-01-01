@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Text;
 using ImageMagick;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Win32.SafeHandles;
 
@@ -103,7 +104,7 @@ public sealed class DecodeHostPool : IDisposable
             return pool;
 
         var file = MissingFile(AppContext.BaseDirectory) ?? HostFileName;
-        var message = $"The picture decoder is missing {file}. Reinstall or re-extract Images.";
+        var message = Strings.Format(nameof(Strings.DecodeHostMissingFileFormat), file);
         throw new DecodeHostUnavailableException(message, new FileNotFoundException(message, file), file);
     }
 
@@ -248,7 +249,7 @@ public sealed class DecodeHostPool : IDisposable
         ArgumentOutOfRangeException.ThrowIfNegative(frame);
 
         return Send(new DecodeHostRequest(Path.GetFullPath(path), maxEdge, frame) { ToneMap = toneMap, Background = background }, cancellationToken).Pixels
-            ?? throw new DecodeHostException("The decoder sent no pixels.");
+            ?? throw new DecodeHostException(Strings.DecodeHostNoPixels);
     }
 
     /// <summary>
@@ -260,7 +261,7 @@ public sealed class DecodeHostPool : IDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         return Send(DecodeHostRequest.ForSlideInfo(Path.GetFullPath(path)), cancellationToken).Text
-            ?? throw new DecodeHostException("The decoder sent no slide description.");
+            ?? throw new DecodeHostException(Strings.DecodeHostNoSlide);
     }
 
     /// <summary>
@@ -276,9 +277,10 @@ public sealed class DecodeHostPool : IDisposable
         ArgumentOutOfRangeException.ThrowIfGreaterThan(region.OutputHeight, MaxEdge);
 
         var pixels = Send(DecodeHostRequest.ForSlideRegion(Path.GetFullPath(path), region, targetProfile), cancellationToken).Pixels
-            ?? throw new DecodeHostException("The decoder sent no pixels.");
+            ?? throw new DecodeHostException(Strings.DecodeHostNoPixels);
         if (pixels.Width != region.OutputWidth || pixels.Height != region.OutputHeight)
-            throw new DecodeHostException($"The decoder sent {pixels.Width} x {pixels.Height} pixels for a {region.OutputWidth} x {region.OutputHeight} tile.");
+            throw new DecodeHostException(Strings.Format(nameof(Strings.DecodeHostTileSizeMismatchFormat),
+                pixels.Width, pixels.Height, region.OutputWidth, region.OutputHeight));
         return pixels;
     }
 
@@ -293,7 +295,7 @@ public sealed class DecodeHostPool : IDisposable
         ArgumentOutOfRangeException.ThrowIfLessThan(maxEdge, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maxEdge, MaxEdge);
         return Send(DecodeHostRequest.ForSlideAssociated(Path.GetFullPath(path), name, maxEdge, targetProfile), cancellationToken).Pixels
-            ?? throw new DecodeHostException("The decoder sent no pixels.");
+            ?? throw new DecodeHostException(Strings.DecodeHostNoPixels);
     }
 
     /// <summary>
@@ -306,7 +308,7 @@ public sealed class DecodeHostPool : IDisposable
         ArgumentNullException.ThrowIfNull(request);
         var wire = request.Path is null ? request : request with { Path = Path.GetFullPath(request.Path) };
         return Send(DecodeHostRequest.ForView(wire), cancellationToken).View
-            ?? throw new DecodeHostException("The decoder sent no picture.");
+            ?? throw new DecodeHostException(Strings.DecodeHostNoPicture);
     }
 
     internal DecodeHostReply ReadArchive(string path, DecodeHostRequestKind kind, int pageIndex, string? password)
@@ -338,7 +340,7 @@ public sealed class DecodeHostPool : IDisposable
     private MagickImage ReadSourceReply(DecodeHostRequest request, CancellationToken cancellationToken)
     {
         var source = Send(request, cancellationToken).Source
-            ?? throw new DecodeHostException("The decoder sent no picture.");
+            ?? throw new DecodeHostException(Strings.DecodeHostNoPicture);
 
         // Only ImageMagick's own format is read back, so a child that misbehaves reaches no other decoder.
         CodecRuntime.Configure();
@@ -454,7 +456,7 @@ public sealed class DecodeHostPool : IDisposable
             {
                 using var host = DecodeHostProcess.Start(Path.Combine(directory, HostFileName), [],
                     DefaultMemoryLimitBytes, null, TimeSpan.FromSeconds(3), sandboxed: true, Log.For<DecodeHostPool>());
-                return "Started in the offline AppContainer.";
+                return Strings.DecodeHostSandboxStarted;
             }).WaitAsync(TimeSpan.FromSeconds(4)).GetAwaiter().GetResult();
         }
         catch (DecodeHostRefusedException ex)
@@ -463,7 +465,7 @@ public sealed class DecodeHostPool : IDisposable
         }
         catch (TimeoutException)
         {
-            return "Sandbox setup timed out after 4 seconds.";
+            return Strings.DecodeHostSandboxTimeout;
         }
     }
 
@@ -677,7 +679,7 @@ internal sealed class DecodeHostProcess : IDisposable
             child?.Dispose();
             job?.Dispose();
             // Something about this PC, not the file, so the file isn't marked as undecodable.
-            var reason = sandboxed ? "The decoder sandbox could not start" : "The decoder could not start";
+            var reason = sandboxed ? Strings.DecodeHostSandboxStartFailed : Strings.DecodeHostStartFailed;
             throw new DecodeHostUnavailableException($"{reason}: {ex.Message}", ex);
         }
 
@@ -694,7 +696,7 @@ internal sealed class DecodeHostProcess : IDisposable
             child.Dispose();
             job.Dispose();
             // V140-300: the child ran and turned the work down, so nothing may read the file here instead.
-            throw new DecodeHostRefusedException($"The decoder refused to start: {ex.Message}", ex);
+            throw new DecodeHostRefusedException(Strings.Format(nameof(Strings.DecodeHostStartRefusedFormat), ex.Message), ex);
         }
     }
 
@@ -927,7 +929,8 @@ internal sealed class DecodeHostProcess : IDisposable
         if (file is null)
             return request;
         if (!DuplicateHandle(GetCurrentProcess(), file, _process.SafeHandle, out var copy, ReadOnlyFileAccess, false, 0))
-            throw new IOException($"The file couldn't be handed to the decoder: {new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()).Message}");
+            throw new IOException(Strings.Format(nameof(Strings.DecodeHostFileTransferFailedFormat),
+                new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()).Message));
         return request with { FileHandle = (long)copy };
     }
 
@@ -939,7 +942,7 @@ internal sealed class DecodeHostProcess : IDisposable
     private static extern bool DuplicateHandle(
         IntPtr sourceProcess, SafeFileHandle source, SafeProcessHandle targetProcess, out IntPtr target, uint access, bool inherit, uint options);
 
-    private const string UnreadableReply = "The decoder sent a reply that can't be read, so it was stopped.";
+    private static string UnreadableReply => Strings.DecodeHostUnreadableReply;
 
     // What a reply that makes no sense throws on the way in: a bad length, count or text.
     private static bool IsUnreadableReply(Exception ex)
@@ -967,7 +970,7 @@ internal sealed class DecodeHostProcess : IDisposable
             catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidDataException)
             {
                 var reason = Volatile.Read(ref late) == 1
-                    ? $"The decoder didn't start within {deadline.TotalSeconds:0.#} s."
+                    ? Strings.Format(nameof(Strings.DecodeHostStartTimeoutFormat), deadline.TotalSeconds)
                     : DescribeStop(timedOut: false, deadline);
                 log.LogError(ex, "Decode host refused: {Reason}", reason);
                 throw new InvalidOperationException(reason, ex);
@@ -976,7 +979,7 @@ internal sealed class DecodeHostProcess : IDisposable
 
         if (version != DecodeHostProtocol.Version)
         {
-            var reason = $"The decoder speaks protocol {version} and this Images speaks protocol {DecodeHostProtocol.Version}, so it was refused. Install Images again so both come from one build.";
+            var reason = Strings.Format(nameof(Strings.DecodeHostProtocolMismatchFormat), version, DecodeHostProtocol.Version);
             log.LogError("Decode host refused: {Reason}", reason);
             throw new InvalidOperationException(reason);
         }
@@ -985,18 +988,18 @@ internal sealed class DecodeHostProcess : IDisposable
     private string DescribeStop(bool timedOut, TimeSpan deadline)
     {
         if (timedOut)
-            return $"The decoder took longer than {deadline.TotalSeconds:0.#} s and was stopped.";
+            return Strings.Format(nameof(Strings.DecodeHostDecodeTimeoutFormat), deadline.TotalSeconds);
 
         try
         {
             if (_child.WaitForExit(1000))
-                return $"The decoder stopped (exit code 0x{_process.ExitCode:X8}). {LastError()}".TrimEnd();
+                return Strings.Format(nameof(Strings.DecodeHostExitCodeFormat), _process.ExitCode, LastError()).TrimEnd();
         }
         catch (InvalidOperationException)
         {
         }
 
-        return $"The decoder stopped responding. {LastError()}".TrimEnd();
+        return Strings.Format(nameof(Strings.DecodeHostStoppedRespondingFormat), LastError()).TrimEnd();
     }
 
     private void RememberError(string? line, ILogger log)

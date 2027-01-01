@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.IO;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -69,27 +70,27 @@ internal static class ApngReader
         {
             var length = BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(position));
             if (length > int.MaxValue || position + 12L + length > bytes.Length)
-                throw new InvalidDataException("A PNG chunk runs past the end of the file.");
+                throw new InvalidDataException(Strings.ApngChunkOverrun);
 
             var type = bytes.AsSpan(position + 4, 4);
             var data = bytes.AsMemory(position + 8, (int)length);
             if (type.SequenceEqual("IHDR"u8))
             {
                 if (length != 13)
-                    throw new InvalidDataException("The PNG header has the wrong length.");
+                    throw new InvalidDataException(Strings.ApngInvalidHeaderLength);
                 header = data.ToArray();
             }
             else if (type.SequenceEqual("acTL"u8))
             {
                 if (length != 8)
-                    throw new InvalidDataException("The animation control chunk has the wrong length.");
+                    throw new InvalidDataException(Strings.ApngInvalidAnimationControlLength);
                 declaredFrames = BinaryPrimitives.ReadUInt32BigEndian(data.Span);
                 loopCount = (int)Math.Min(BinaryPrimitives.ReadUInt32BigEndian(data.Span[4..]), int.MaxValue);
             }
             else if (type.SequenceEqual("fcTL"u8))
             {
                 if (length != 26 || header is null)
-                    throw new InvalidDataException("A frame control chunk is malformed.");
+                    throw new InvalidDataException(Strings.ApngInvalidFrameControl);
                 Finish(current, header, shared, frames);
                 current = FrameParts.Read(data.Span, header);
             }
@@ -102,7 +103,7 @@ internal static class ApngReader
             else if (type.SequenceEqual("fdAT"u8))
             {
                 if (length < 4 || current is null)
-                    throw new InvalidDataException("Frame data comes without its frame control chunk.");
+                    throw new InvalidDataException(Strings.ApngMissingFrameControl);
                 current.Data.Add(data[4..]);
             }
             else if (type.SequenceEqual("IEND"u8))
@@ -146,7 +147,7 @@ internal static class ApngReader
             var frame = animation.Frames[index];
             var (width, height, pixels) = decode(frame.Png);
             if (width != frame.Width || height != frame.Height || pixels.Length < width * height * 4)
-                throw new InvalidDataException("A frame decoded to a different size than its control chunk says.");
+                throw new InvalidDataException(Strings.ApngFrameSizeMismatch);
 
             // A first frame can't go back to a previous one; the spec treats that as clearing.
             var dispose = index == 0 && frame.Dispose == DisposePrevious ? DisposeBackground : frame.Dispose;
@@ -252,12 +253,12 @@ internal static class ApngReader
             var canvasWidth = BinaryPrimitives.ReadUInt32BigEndian(header);
             var canvasHeight = BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(4));
             if (width == 0 || height == 0 || (ulong)x + width > canvasWidth || (ulong)y + height > canvasHeight)
-                throw new InvalidDataException("A frame lies outside the canvas.");
+                throw new InvalidDataException(Strings.ApngFrameOutsideCanvas);
 
             var dispose = control[24];
             var blend = control[25];
             if (dispose > DisposePrevious || blend > BlendOver)
-                throw new InvalidDataException("A frame names an unknown dispose or blend rule.");
+                throw new InvalidDataException(Strings.ApngUnknownFrameRule);
 
             int numerator = BinaryPrimitives.ReadUInt16BigEndian(control[20..]);
             int denominator = BinaryPrimitives.ReadUInt16BigEndian(control[22..]);

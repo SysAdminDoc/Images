@@ -1,5 +1,6 @@
 using System.IO;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -186,7 +187,7 @@ internal static class ViewDecoder
     /// </summary>
     public static PictureHeader Ping(string? path, byte[]? bytes, string extension)
         => Run(new ViewDecodeRequest(ViewDecodeMode.Header, extension) { Path = path, Bytes = path is null ? bytes : null }, DecodeHostPool.HeaderDefault).Header
-            ?? throw new InvalidOperationException("The decoder sent no header.");
+            ?? throw new InvalidOperationException(Strings.ViewDecoderNoHeader);
 
     // Results stay in request order, including files the viewer couldn't open or the child refused.
     internal static BrowseFacts[] ReadBatch(BrowseFile[] files, CancellationToken cancellationToken = default)
@@ -364,7 +365,7 @@ internal static class ViewDecoder
             ViewDecodeMode.RawPreview => DecodeRawPreview(request),
             ViewDecodeMode.Header => DecodeHeader(request),
             ViewDecodeMode.FrameCount => ViewDecodeResult.None with { PageCount = Math.Max(1, MagickSafeReader.CountFrames(RequirePath(request))) },
-            _ => throw new InvalidDataException($"Unknown view read {request.Mode}."),
+            _ => throw new InvalidDataException(Strings.Format(nameof(Strings.ViewDecoderUnknownReadFormat), request.Mode)),
         };
     }
 
@@ -440,7 +441,7 @@ internal static class ViewDecoder
 
         using var collection = MagickSafeReader.ReadCollection(path, settings);
         if (collection.Count == 0)
-            throw new InvalidOperationException("The document did not produce a preview page.");
+            throw new InvalidOperationException(Strings.ViewDecoderNoPreviewPage);
 
         using var first = collection[0].Clone();
         first.BackgroundColor = MagickColors.White;
@@ -616,18 +617,18 @@ internal static class ViewDecoder
         image.Alpha(AlphaAction.Set);
 
         if (!MagickSecurityPolicy.IsRenderableDimensions((long)image.Width, (long)image.Height))
-            throw new InvalidOperationException("Decoded image dimensions are not supported.");
+            throw new InvalidOperationException(Strings.ViewDecoderUnsupportedDimensions);
 
         var width = (int)image.Width;
         var height = (int)image.Height;
         var expectedLength = (long)width * height * 4;
         if (width <= 0 || height <= 0 || expectedLength > int.MaxValue)
-            throw new InvalidOperationException("Decoded image is too large to render.");
+            throw new InvalidOperationException(Strings.ViewDecoderTooLarge);
 
         var pixels = image.GetPixelsUnsafe().ToByteArray(PixelMapping.BGRA)
-                     ?? throw new InvalidOperationException("Magick.NET returned null pixel buffer");
+                     ?? throw new InvalidOperationException(Strings.ViewDecoderNullBuffer);
         if (pixels.LongLength != expectedLength)
-            throw new InvalidOperationException("Magick.NET returned an unexpected pixel buffer size.");
+            throw new InvalidOperationException(Strings.ViewDecoderInvalidBufferSize);
 
         return new ViewFrame(width, height, pixels, delayMs);
     }
@@ -650,8 +651,10 @@ internal static class ViewDecoder
     private static int DelayMs(long milliseconds) => (int)Math.Clamp(milliseconds, 0, 60_000);
 
     private static string RequirePath(ViewDecodeRequest request)
-        => string.IsNullOrEmpty(request.Path) ? throw new InvalidDataException($"A {request.Mode} read came without a path.") : request.Path;
+        => string.IsNullOrEmpty(request.Path)
+            ? throw new InvalidDataException(Strings.Format(nameof(Strings.ViewDecoderMissingPathFormat), request.Mode))
+            : request.Path;
 
     private static byte[] RequireBytes(ViewDecodeRequest request)
-        => request.Bytes ?? throw new InvalidDataException($"A {request.Mode} read came without the file's bytes.");
+        => request.Bytes ?? throw new InvalidDataException(Strings.Format(nameof(Strings.ViewDecoderMissingBytesFormat), request.Mode));
 }

@@ -14420,4 +14420,1039 @@ Details written to:
   <data name="ScriptHostExitCodeFormat" xml:space="preserve">
     <value>exit code 0x{0:X8}. {1}</value>
   </data>
+  <data name="CodecAppVersionFormat" xml:space="preserve">
+    <value>Images {0} ({1})</value>
+  </data>
+  <data name="CodecPlacesName" xml:space="preserve">
+    <value>Place names (GeoNames)</value>
+  </data>
+  <data name="CodecPlacesSourceFormat" xml:space="preserve">
+    <value>GeoNames cities5000, {0}, CC BY 4.0; refreshed by {1} (dates and hashes in {2})</value>
+  </data>
+  <data name="CodecMapShapeNameFormat" xml:space="preserve">
+    <value>Map shapes: {0}</value>
+  </data>
+  <data name="CodecMapShapeSourceFormat" xml:space="preserve">
+    <value>Natural Earth 1:50m, {0}; staged by {1} (dates and hashes in {2})</value>
+  </data>
+  <data name="CodecWindowsCodecsVersionFormat" xml:space="preserve">
+    <value>WindowsCodecs.dll {0}</value>
+  </data>
+  <data name="CodecDesktopRuntime" xml:space="preserve">
+    <value>.NET Desktop Runtime</value>
+  </data>
+  <data name="CodecDesktopRuntimeSourceFormat" xml:space="preserve">
+    <value>Microsoft .NET support policy: {0}</value>
+  </data>
+  <data name="CodecMagickPackageSourceFormat" xml:space="preserve">
+    <value>NuGet: {0}; releases: {1}</value>
+  </data>
+  <data name="CodecMagickPolicyName" xml:space="preserve">
+    <value>Magick.NET security policy</value>
+  </data>
+  <data name="CodecPolicy" xml:space="preserve">
+    <value>Policy</value>
+  </data>
+  <data name="CodecMagickPolicySourceFormat" xml:space="preserve">
+    <value>App-enforced Magick.NET resource, delegate, and write-target gate: {0}</value>
+  </data>
+  <data name="CodecNativeLibraries" xml:space="preserve">
+    <value>Native ImageMagick / SQLite</value>
+  </data>
+  <data name="CodecNativeLibrariesSourceFormat" xml:space="preserve">
+    <value>Loaded runtime APIs: MagickNET.ImageMagickVersion and {0}</value>
+  </data>
+  <data name="CodecMagickDecoders" xml:space="preserve">
+    <value>Decoders inside Magick.NET</value>
+  </data>
+  <data name="CodecMagickDecodersSourceFormat" xml:space="preserve">
+    <value>Loaded runtime API: MagickFormatInfo.Version of the coder each library serves; floors in {0}</value>
+  </data>
+  <data name="CodecWindowsExtensions" xml:space="preserve">
+    <value>Windows codec extensions</value>
+  </data>
+  <data name="CodecWindowsExtensionsSource" xml:space="preserve">
+    <value>Local package catalog (PackageManager) and WindowsCodecs.dll; Microsoft Security Response Center advisories</value>
+  </data>
+  <data name="CodecSharpCompressSourceFormat" xml:space="preserve">
+    <value>NuGet: {0}; advisories: {1}</value>
+  </data>
+  <data name="CodecGhostscriptSourceFormat" xml:space="preserve">
+    <value>Resolver: {0}; Artifex releases: {1}; CVE index: {2}</value>
+  </data>
+  <data name="CodecJpegTranSourceFormat" xml:space="preserve">
+    <value>libjpeg-turbo releases: {0}; policy: {1}</value>
+  </data>
+  <data name="CodecC2paToolSourceFormat" xml:space="preserve">
+    <value>C2PA content credentials CLI: {0}; spec: {1}</value>
+  </data>
+  <data name="CodecOcrSourceFormat" xml:space="preserve">
+    <value>Windows OCR API: {0}</value>
+  </data>
+  <data name="CodecWindowsMlRuntime" xml:space="preserve">
+    <value>Windows ML / ONNX Runtime</value>
+  </data>
+  <data name="CodecWindowsMlSourceFormat" xml:space="preserve">
+    <value>NuGet: {0}; Windows ML: {1}</value>
+  </data>
+  <data name="CodecInferenceRuntime" xml:space="preserve">
+    <value>AI inference runtime</value>
+  </data>
+  <data name="CodecInferenceSourceFormat" xml:space="preserve">
+    <value>Windows ML: {0}; execution providers: {1}</value>
+  </data>
+  <data name="CodecModelRegistry" xml:space="preserve">
+    <value>Local model registry</value>
+  </data>
+  <data name="CodecModelRegistrySourceFormat" xml:space="preserve">
+    <value>Approved sources include {0} and {1}; no automatic downloads.</value>
+  </data>
+  <data name="CodecReportTitle" xml:space="preserve">
+    <value>Images codec capability report</value>
+  </data>
+  <data name="CodecReportApplicationFormat" xml:space="preserve">
+    <value>- Application: {0}</value>
+  </data>
+  <data name="CodecReportRuntimeFormat" xml:space="preserve">
+    <value>- .NET runtime: {0} ({1})</value>
+  </data>
+  <data name="CodecReportOperatingSystemFormat" xml:space="preserve">
+    <value>- Operating system: {0}</value>
+  </data>
+  <data name="CodecReportAppDirectoryFormat" xml:space="preserve">
+    <value>- App directory: {0}</value>
+  </data>
+  <data name="CodecReportMagickFormat_One" xml:space="preserve">
+    <value>- Magick.NET: {0} — {1} writable export extension active</value>
+  </data>
+  <data name="CodecReportMagickFormat_Other" xml:space="preserve">
+    <value>- Magick.NET: {0} — {1} writable export extensions active</value>
+  </data>
+  <data name="CodecReportMagickAssemblyFormat" xml:space="preserve">
+    <value>- Magick.NET assembly: {0}</value>
+  </data>
+  <data name="CodecReportMagickPolicyFormat" xml:space="preserve">
+    <value>- Magick security policy: {0}</value>
+  </data>
+  <data name="CodecReportMagickLimitsFormat" xml:space="preserve">
+    <value>- Magick resource limits: {0}</value>
+  </data>
+  <data name="CodecReportMagickReadsFormat" xml:space="preserve">
+    <value>- Magick read policy: {0}</value>
+  </data>
+  <data name="CodecReportMagickBlockedWritesFormat" xml:space="preserve">
+    <value>- Magick blocked write targets: {0}</value>
+  </data>
+  <data name="CodecReportMagickDelegatesFormat" xml:space="preserve">
+    <value>- Magick document delegates: {0}</value>
+  </data>
+  <data name="CodecReportSharpCompressFormat" xml:space="preserve">
+    <value>- SharpCompress: {0} — archive book reader active</value>
+  </data>
+  <data name="CodecReportSharpCompressAssemblyFormat" xml:space="preserve">
+    <value>- SharpCompress assembly: {0}</value>
+  </data>
+  <data name="CodecReportAvailable" xml:space="preserve">
+    <value>available</value>
+  </data>
+  <data name="CodecReportUnavailable" xml:space="preserve">
+    <value>not available</value>
+  </data>
+  <data name="CodecReportGhostscriptFormat" xml:space="preserve">
+    <value>- Ghostscript: {0}</value>
+  </data>
+  <data name="CodecReportGhostscriptSourceFormat" xml:space="preserve">
+    <value>- Ghostscript source: {0}</value>
+  </data>
+  <data name="CodecReportGhostscriptSkippedFormat" xml:space="preserve">
+    <value>- Ghostscript passed over: {0}</value>
+  </data>
+  <data name="CodecReportGhostscriptVersionFormat" xml:space="preserve">
+    <value>- Ghostscript version: {0}</value>
+  </data>
+  <data name="CodecReportGhostscriptDllFormat" xml:space="preserve">
+    <value>- Ghostscript DLL: {0}</value>
+  </data>
+  <data name="CodecReportGhostscriptHashFormat" xml:space="preserve">
+    <value>- Ghostscript DLL SHA-256: {0}</value>
+  </data>
+  <data name="CodecReportJpegTranFormat" xml:space="preserve">
+    <value>- jpegtran: {0}</value>
+  </data>
+  <data name="CodecReportJpegTranSourceFormat" xml:space="preserve">
+    <value>- jpegtran source: {0}</value>
+  </data>
+  <data name="CodecReportJpegTranVersionFormat" xml:space="preserve">
+    <value>- jpegtran version: {0}</value>
+  </data>
+  <data name="CodecReportJpegTranHashFormat" xml:space="preserve">
+    <value>- jpegtran SHA-256: {0}</value>
+  </data>
+  <data name="CodecReportC2paToolFormat" xml:space="preserve">
+    <value>- c2patool: {0}</value>
+  </data>
+  <data name="CodecReportC2paToolSourceFormat" xml:space="preserve">
+    <value>- c2patool source: {0}</value>
+  </data>
+  <data name="CodecReportC2paToolVersionFormat" xml:space="preserve">
+    <value>- c2patool version: {0}</value>
+  </data>
+  <data name="CodecReportC2paToolHashFormat" xml:space="preserve">
+    <value>- c2patool SHA-256: {0}</value>
+  </data>
+  <data name="CodecReportEncoderHashFormat" xml:space="preserve">
+    <value>- {0} SHA-256: {1}</value>
+  </data>
+  <data name="CodecReportJxlInstalled" xml:space="preserve">
+    <value>installed (native decode preferred)</value>
+  </data>
+  <data name="CodecReportJxlMissing" xml:space="preserve">
+    <value>not installed (Magick.NET fallback)</value>
+  </data>
+  <data name="CodecReportJxlFormat" xml:space="preserve">
+    <value>- JXL WIC codec: {0}</value>
+  </data>
+  <data name="CodecReportOsBuildFormat" xml:space="preserve">
+    <value>- OS build: {0}</value>
+  </data>
+  <data name="CodecReportWindowsCodecsFormat" xml:space="preserve">
+    <value>- WindowsCodecs.dll: {0}</value>
+  </data>
+  <data name="CodecReportWindowsMlFormat" xml:space="preserve">
+    <value>- Windows ML / ONNX Runtime: {0} ({1})</value>
+  </data>
+  <data name="CodecReportMatrixRowFormat" xml:space="preserve">
+    <value>- {0} — open: {1}, export: {2}, animation: {3}, multi-page: {4}, metadata: {5}, runtime: {6}</value>
+  </data>
+  <data name="CodecReportExportTargets" xml:space="preserve">
+    <value>Export targets</value>
+  </data>
+  <data name="CodecReportNotes" xml:space="preserve">
+    <value>Notes</value>
+  </data>
+  <data name="CodecReportPhotoshop" xml:space="preserve">
+    <value>- PSD and PSB are handled in-process by Magick.NET.</value>
+  </data>
+  <data name="CodecReportArchives" xml:space="preserve">
+    <value>- Archive books are read-only; nested archives, document-preview entries, and unsafe paths are ignored.</value>
+  </data>
+  <data name="CodecReportPdfNeedsGhostscript" xml:space="preserve">
+    <value>- PDF, EPS, PS, and AI preview rendering requires Ghostscript.</value>
+  </data>
+  <data name="CodecReportBlockedWrites" xml:space="preserve">
+    <value>- PDF, PDF/A, EPS, SVG, MVG/MSL, and URL-style write targets are blocked by the Magick.NET security policy.</value>
+  </data>
+  <data name="CodecReportLosslessJpeg" xml:space="preserve">
+    <value>- Lossless JPEG writeback will require an approved libjpeg-turbo jpegtran.exe sidecar.</value>
+  </data>
+  <data name="CodecReportHeic" xml:space="preserve">
+    <value>- HEIC/HEIF is available as a read format in this Magick.NET build; export to AVIF, JXL, WebP, PNG, or TIFF.</value>
+  </data>
+  <data name="CodecReportCameraRaw" xml:space="preserve">
+    <value>- Camera RAW formats are read-only preview formats; export through Save a copy.</value>
+  </data>
+  <data name="CodecReportProvenance" xml:space="preserve">
+    <value>Dependency provenance</value>
+  </data>
+  <data name="CodecReportSourceFormat" xml:space="preserve">
+    <value>    Source: {0}</value>
+  </data>
+  <data name="CodecReportVersionFormat" xml:space="preserve">
+    <value>    Version: {0}</value>
+  </data>
+  <data name="CodecReportPathFormat" xml:space="preserve">
+    <value>    Path: {0}</value>
+  </data>
+  <data name="CodecReportHashFormat" xml:space="preserve">
+    <value>    SHA-256: {0}</value>
+  </data>
+  <data name="CodecReportAdvisoryFormat" xml:space="preserve">
+    <value>    Advisory: {0}</value>
+  </data>
+  <data name="CodecReportActionFormat" xml:space="preserve">
+    <value>    Action: {0}</value>
+  </data>
+  <data name="ImageLoaderFileMissingFormat" xml:space="preserve">
+    <value>'{0}' does not exist.</value>
+  </data>
+  <data name="ImageLoaderFileEmptyFormat" xml:space="preserve">
+    <value>'{0}' is empty.</value>
+  </data>
+  <data name="ImageLoaderBioFormatsFormat" xml:space="preserve">
+    <value>Bio-Formats (OME-TIFF) · {0}</value>
+  </data>
+  <data name="ImageLoaderOpenImageIoFormat" xml:space="preserve">
+    <value>OpenImageIO (oiiotool) · {0}</value>
+  </data>
+  <data name="ImageLoaderWholeSlideFailedFormat" xml:space="preserve">
+    <value>'{0}' could not be opened as a whole-slide image.</value>
+  </data>
+  <data name="ImageLoaderDecodeFailedFormat" xml:space="preserve">
+    <value>Could not decode '{0}': {1}</value>
+  </data>
+  <data name="ImageLoaderDimensionsUnreadableFormat" xml:space="preserve">
+    <value>Images refused to decode '{0}' because its dimensions could not be read safely. The file may be corrupt or unsupported.</value>
+  </data>
+  <data name="ImageLoaderInspectionFailedFormat" xml:space="preserve">
+    <value>Images could not safely inspect '{0}' before decoding. The file was not opened.</value>
+  </data>
+  <data name="ImageLoaderClassificationFailedFormat" xml:space="preserve">
+    <value>Images could not classify '{0}' safely before decoding. The file was not opened.</value>
+  </data>
+  <data name="ImageLoaderColorManagementSkippedFormat" xml:space="preserve">
+    <value>{0} · color management not applied</value>
+  </data>
+  <data name="ImageLoaderWicSecurityFallback" xml:space="preserve">
+    <value>Magick.NET (WIC security fallback)</value>
+  </data>
+  <data name="ImageLoaderWicDisabled" xml:space="preserve">
+    <value> · WIC disabled; Windows update recommended</value>
+  </data>
+  <data name="ImageLoaderMagickHdri" xml:space="preserve">
+    <value>Magick.NET (HDRI)</value>
+  </data>
+  <data name="ImageLoaderArchiveCoverFormat" xml:space="preserve">
+    <value>archive cover, page {0} of {1}</value>
+  </data>
+  <data name="ImageLoaderArchivePageFormat" xml:space="preserve">
+    <value>archive page {0} of {1}</value>
+  </data>
+  <data name="ImageLoaderArchivePageNotPictureFormat" xml:space="preserve">
+    <value>Archive page '{0}' holds {1} content, not a picture.</value>
+  </data>
+  <data name="ImageLoaderArchiveSpreadEmpty" xml:space="preserve">
+    <value>The archive spread did not produce a preview page.</value>
+  </data>
+  <data name="ImageLoaderArchiveBitmapFailedFormat" xml:space="preserve">
+    <value>Archive page '{0}' did not decode to a bitmap.</value>
+  </data>
+  <data name="ImageLoaderArchiveSpreadFormat" xml:space="preserve">
+    <value>{0} (archive spread, pages {1}-{2} of {3})</value>
+  </data>
+  <data name="ImageLoaderPages" xml:space="preserve">
+    <value>Pages</value>
+  </data>
+  <data name="ImageLoaderArchiveSpreadTooLarge" xml:space="preserve">
+    <value>Archive spread is too large to render.</value>
+  </data>
+  <data name="ImageLoaderPageSuffixFormat" xml:space="preserve">
+    <value>, page {0} of {1}</value>
+  </data>
+  <data name="ImageLoaderDocumentPreviewFormat" xml:space="preserve">
+    <value>Magick.NET + Ghostscript ({0} preview, {1}{2})</value>
+  </data>
+  <data name="ImageLoaderGhostscriptFailedFormat" xml:space="preserve">
+    <value>Could not render '{0}' with Ghostscript: {1}</value>
+  </data>
+  <data name="ImageLoaderFileSizeChanged" xml:space="preserve">
+    <value>File size changed while it was being read.</value>
+  </data>
+  <data name="ImageLoaderFileChangingFormat" xml:space="preserve">
+    <value>'{0}' is still being written or changed. Try again in a moment.</value>
+  </data>
+  <data name="ImageLoaderPagedRasterFormat" xml:space="preserve">
+    <value>Magick.NET ({0} {1} {2} of {3})</value>
+  </data>
+  <data name="ImageLoaderWebpSandbox" xml:space="preserve">
+    <value>WebP (WebAssembly sandbox, libwebp)</value>
+  </data>
+  <data name="ImageLoaderTilePreview" xml:space="preserve">
+    <value>Magick.NET preview (the tile build stopped)</value>
+  </data>
+  <data name="ImageLoaderFrame" xml:space="preserve">
+    <value>Frame</value>
+  </data>
+  <data name="ImageLoaderMapFailedFormat" xml:space="preserve">
+    <value>Could not map '{0}': {1}</value>
+  </data>
+  <data name="ImageLoaderWicMapped" xml:space="preserve">
+    <value>WIC (memory-mapped)</value>
+  </data>
+  <data name="ImageLoaderMappedWicSecurityFallback" xml:space="preserve">
+    <value>Magick.NET (memory-mapped WIC security fallback)</value>
+  </data>
+  <data name="ImageLoaderMagickMapped" xml:space="preserve">
+    <value>Magick.NET (memory-mapped)</value>
+  </data>
+  <data name="ImageLoaderApngFormat_One" xml:space="preserve">
+    <value>APNG ({0} frame)</value>
+  </data>
+  <data name="ImageLoaderApngFormat_Other" xml:space="preserve">
+    <value>APNG ({0} frames)</value>
+  </data>
+  <data name="ImageLoaderAnimatedFormat_One" xml:space="preserve">
+    <value>Magick.NET (animated, {0} frame)</value>
+  </data>
+  <data name="ImageLoaderAnimatedFormat_Other" xml:space="preserve">
+    <value>Magick.NET (animated, {0} frames)</value>
+  </data>
+  <data name="ImageLoaderMagickColorManaged" xml:space="preserve">
+    <value>Magick.NET (color-managed)</value>
+  </data>
+  <data name="ImageLoaderSrgbCameraAdobe" xml:space="preserve">
+    <value>sRGB (Adobe RGB from camera settings)</value>
+  </data>
+  <data name="ImageLoaderDisplayCameraAdobeFormat" xml:space="preserve">
+    <value>{0} (Adobe RGB from camera settings)</value>
+  </data>
+  <data name="ImageLoaderUntaggedSrgb" xml:space="preserve">
+    <value>sRGB (untagged)</value>
+  </data>
+  <data name="ImageLoaderUntaggedDisplayFormat" xml:space="preserve">
+    <value>{0} (untagged, read as sRGB)</value>
+  </data>
+  <data name="ImageLoaderWideColorsClipped" xml:space="preserve">
+    <value>sRGB, wider colors clipped</value>
+  </data>
+  <data name="ImageLoaderColorManagedFormat" xml:space="preserve">
+    <value>{0} · color-managed → {1}</value>
+  </data>
+  <data name="ImageLoaderInvalidFrameBuffer" xml:space="preserve">
+    <value>The decoded frame has an unexpected pixel buffer size.</value>
+  </data>
+  <data name="ImageLoaderNoListPreviewFormat" xml:space="preserve">
+    <value>{0} files have no preview in a list.</value>
+  </data>
+  <data name="ImageLoaderInvalidPreviewCap" xml:space="preserve">
+    <value>Preview dimension cap must be positive.</value>
+  </data>
+  <data name="ImageLoaderRawPreview" xml:space="preserve">
+    <value>RAW embedded preview</value>
+  </data>
+  <data name="ImageLoaderMissingFrames" xml:space="preserve">
+    <value>Animation must have at least one frame.</value>
+  </data>
+  <data name="ImageLoaderFrameDelayMismatch" xml:space="preserve">
+    <value>Frames / delays length mismatch.</value>
+  </data>
+  <data name="ImageLoaderDocumentDpiFormat" xml:space="preserve">
+    <value>{0} DPI</value>
+  </data>
+  <data name="ImageLoaderTileCountFormat_One" xml:space="preserve">
+    <value>{0} tile</value>
+  </data>
+  <data name="ImageLoaderTileCountFormat_Other" xml:space="preserve">
+    <value>{0} tiles</value>
+  </data>
+  <data name="ImageLoaderTilePyramidFormat" xml:space="preserve">
+    <value>Magick.NET tile pyramid (DZI/WebP, {0}{1})</value>
+  </data>
+  <data name="DisplayColorApiUnavailable" xml:space="preserve">
+    <value>Windows display color APIs are unavailable.</value>
+  </data>
+  <data name="DisplayColorMonitorUnresolved" xml:space="preserve">
+    <value>Windows could not resolve the active monitor.</value>
+  </data>
+  <data name="DisplayColorMonitorIdentityFailed" xml:space="preserve">
+    <value>Windows could not read the active monitor identity.</value>
+  </data>
+  <data name="DisplayColorAdvancedOn" xml:space="preserve">
+    <value>Windows Advanced Color is active.</value>
+  </data>
+  <data name="DisplayColorAdvancedOff" xml:space="preserve">
+    <value>Windows Advanced Color is off.</value>
+  </data>
+  <data name="DisplayColorAdvancedUnknown" xml:space="preserve">
+    <value>Windows Advanced Color state could not be verified.</value>
+  </data>
+  <data name="DisplayColorProbeFailedFormat" xml:space="preserve">
+    <value>Display color probing failed: {0}.</value>
+  </data>
+  <data name="DisplayColorNonRgbProfile" xml:space="preserve">
+    <value> The selected display profile is not RGB and was ignored.</value>
+  </data>
+  <data name="DisplayColorInvalidProfileFormat" xml:space="preserve">
+    <value> The selected display profile was invalid ({0}) and was ignored.</value>
+  </data>
+  <data name="DisplayColorUnknownDisplay" xml:space="preserve">
+    <value>Unknown display</value>
+  </data>
+  <data name="DisplayColorNoProfile" xml:space="preserve">
+    <value>No monitor ICC profile was reported; sRGB fallback is active.</value>
+  </data>
+  <data name="DisplayColorMissingProfile" xml:space="preserve">
+    <value>The reported monitor ICC profile is missing; sRGB fallback is active.</value>
+  </data>
+  <data name="DisplayColorUnsafeProfile" xml:space="preserve">
+    <value>The reported monitor ICC profile has an unsafe size; sRGB fallback is active.</value>
+  </data>
+  <data name="DisplayColorMonitorProfileFormat" xml:space="preserve">
+    <value>Monitor ICC profile: {0}.</value>
+  </data>
+  <data name="DisplayColorProfileReadFailedFormat" xml:space="preserve">
+    <value>The monitor ICC profile could not be read ({0}); sRGB fallback is active.</value>
+  </data>
+  <data name="DisplayColorIntensity" xml:space="preserve">
+    <value>Intensity</value>
+  </data>
+  <data name="DisplayColorUnknownEncodingFormat" xml:space="preserve">
+    <value>Unknown ({0})</value>
+  </data>
+  <data name="DisplayColorUnprobed" xml:space="preserve">
+    <value>Display color has not been probed yet.</value>
+  </data>
+  <data name="DisplayColorCustomProfile" xml:space="preserve">
+    <value>custom profile</value>
+  </data>
+  <data name="DisplayColorMonitorIccFormat" xml:space="preserve">
+    <value>monitor ICC ({0})</value>
+  </data>
+  <data name="DisplayColorUnknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="WicWindowsDirectoryUnavailable" xml:space="preserve">
+    <value>Windows directory is unavailable.</value>
+  </data>
+  <data name="WicPackageUnreadable" xml:space="preserve">
+    <value>could not be read</value>
+  </data>
+  <data name="WicPackageNotInstalled" xml:space="preserve">
+    <value>not installed</value>
+  </data>
+  <data name="WicPackageOutdatedFormat" xml:space="preserve">
+    <value>{0} (older than {1}; update it from the Microsoft Store)</value>
+  </data>
+  <data name="WicPackageUnreviewedFormat" xml:space="preserve">
+    <value>{0} (no reviewed floor)</value>
+  </data>
+  <data name="WicRawExtension" xml:space="preserve">
+    <value>Raw Image Extension</value>
+  </data>
+  <data name="WicRawAdvisory" xml:space="preserve">
+    <value>CVE-2026-114169, November 2026: 2.4.43.0 on Windows 10, 2.5.42.0 on Windows 11</value>
+  </data>
+  <data name="WicHeifExtension" xml:space="preserve">
+    <value>HEIF Image Extensions</value>
+  </data>
+  <data name="WicHeifAdvisory" xml:space="preserve">
+    <value>CVE-2026-100204, November 2026</value>
+  </data>
+  <data name="WicHevcExtension" xml:space="preserve">
+    <value>HEVC Video Extensions</value>
+  </data>
+  <data name="WicHevcAdvisory" xml:space="preserve">
+    <value>CVE-2026-114164, November 2026: 2.4.151.0 from the Store, 2.4.149.0 or 2.5.48.0 from the device maker</value>
+  </data>
+  <data name="WicAv1Extension" xml:space="preserve">
+    <value>AV1 Video Extension</value>
+  </data>
+  <data name="WicWebpExtension" xml:space="preserve">
+    <value>WebP Image Extensions</value>
+  </data>
+  <data name="WicWebpAdvisory" xml:space="preserve">
+    <value>CVE-2026-70351, September 2026</value>
+  </data>
+  <data name="WicJpegXlExtension" xml:space="preserve">
+    <value>JPEG XL Image Extension</value>
+  </data>
+  <data name="WicPackageOlderFormat" xml:space="preserve">
+    <value>{0} {1} is older than {2}</value>
+  </data>
+  <data name="WicUpdateNeededFormat" xml:space="preserve">
+    <value>Update needed: {0}</value>
+  </data>
+  <data name="WicReviewNeeded" xml:space="preserve">
+    <value>Needs review: some extension versions could not be read.</value>
+  </data>
+  <data name="WicExtensionsCurrent" xml:space="preserve">
+    <value>OK: no installed extension is below a reviewed floor.</value>
+  </data>
+  <data name="WicOr" xml:space="preserve">
+    <value>or</value>
+  </data>
+  <data name="WicNoFloorFormat" xml:space="preserve">
+    <value> No floor is reviewed for {0}.</value>
+  </data>
+  <data name="WicWindowsUpdate" xml:space="preserve">
+    <value> Windows Update services the built-in codecs.</value>
+  </data>
+  <data name="WicStoreUpdateFormat" xml:space="preserve">
+    <value>{0}. Update it from the Microsoft Store (Library &gt; Get updates).</value>
+  </data>
+  <data name="DecodeHostMissingFileFormat" xml:space="preserve">
+    <value>The picture decoder is missing {0}. Reinstall or re-extract Images.</value>
+  </data>
+  <data name="DecodeHostNoPixels" xml:space="preserve">
+    <value>The decoder sent no pixels.</value>
+  </data>
+  <data name="DecodeHostNoSlide" xml:space="preserve">
+    <value>The decoder sent no slide description.</value>
+  </data>
+  <data name="DecodeHostTileSizeMismatchFormat" xml:space="preserve">
+    <value>The decoder sent {0} x {1} pixels for a {2} x {3} tile.</value>
+  </data>
+  <data name="DecodeHostNoPicture" xml:space="preserve">
+    <value>The decoder sent no picture.</value>
+  </data>
+  <data name="DecodeHostSandboxStarted" xml:space="preserve">
+    <value>Started in the offline AppContainer.</value>
+  </data>
+  <data name="DecodeHostSandboxTimeout" xml:space="preserve">
+    <value>Sandbox setup timed out after 4 seconds.</value>
+  </data>
+  <data name="DecodeHostSandboxStartFailed" xml:space="preserve">
+    <value>The decoder sandbox could not start</value>
+  </data>
+  <data name="DecodeHostStartFailed" xml:space="preserve">
+    <value>The decoder could not start</value>
+  </data>
+  <data name="DecodeHostStartRefusedFormat" xml:space="preserve">
+    <value>The decoder refused to start: {0}</value>
+  </data>
+  <data name="DecodeHostFileTransferFailedFormat" xml:space="preserve">
+    <value>The file couldn't be handed to the decoder: {0}</value>
+  </data>
+  <data name="DecodeHostUnreadableReply" xml:space="preserve">
+    <value>The decoder sent a reply that can't be read, so it was stopped.</value>
+  </data>
+  <data name="DecodeHostStartTimeoutFormat" xml:space="preserve">
+    <value>The decoder didn't start within {0:0.#} s.</value>
+  </data>
+  <data name="DecodeHostProtocolMismatchFormat" xml:space="preserve">
+    <value>The decoder speaks protocol {0} and this Images speaks protocol {1}, so it was refused. Install Images again so both come from one build.</value>
+  </data>
+  <data name="DecodeHostDecodeTimeoutFormat" xml:space="preserve">
+    <value>The decoder took longer than {0:0.#} s and was stopped.</value>
+  </data>
+  <data name="DecodeHostExitCodeFormat" xml:space="preserve">
+    <value>The decoder stopped (exit code 0x{0:X8}). {1}</value>
+  </data>
+  <data name="DecodeHostStoppedRespondingFormat" xml:space="preserve">
+    <value>The decoder stopped responding. {0}</value>
+  </data>
+  <data name="OcioUnsupportedInputFormat" xml:space="preserve">
+    <value>The OCIO view LUT expects '{0}' input; only ACEScct is supported.</value>
+  </data>
+  <data name="OcioSceneMatrixRequired" xml:space="preserve">
+    <value>The OCIO view manifest needs a 3 x 3 scene-to-ACEScg matrix.</value>
+  </data>
+  <data name="OcioMissingChromaticitiesFormat" xml:space="preserve">
+    <value>The OCIO view manifest's '{0}' needs eight chromaticities.</value>
+  </data>
+  <data name="OcioMissingMatrixFormat" xml:space="preserve">
+    <value>The OCIO view manifest's '{0}' needs a 3 x 3 matrix to ACEScg.</value>
+  </data>
+  <data name="OcioNoLutFile" xml:space="preserve">
+    <value>The OCIO view manifest names no LUT file beside it.</value>
+  </data>
+  <data name="OcioLutHashMismatchFormat" xml:space="preserve">
+    <value>The OCIO view LUT does not match its pinned SHA-256 (got {0}).</value>
+  </data>
+  <data name="OcioPackedHeaderMissing" xml:space="preserve">
+    <value>The packed LUT has no header.</value>
+  </data>
+  <data name="OcioPackedVersionFormat" xml:space="preserve">
+    <value>The packed LUT is version {0}; this build reads version 1.</value>
+  </data>
+  <data name="OcioPackedSizeInvalid" xml:space="preserve">
+    <value>The packed LUT's size is missing or out of range.</value>
+  </data>
+  <data name="OcioPackedEntryCountFormat_One" xml:space="preserve">
+    <value>The packed LUT has {0} entry; size {1} needs {2}.</value>
+  </data>
+  <data name="OcioPackedEntryCountFormat_Other" xml:space="preserve">
+    <value>The packed LUT has {0} entries; size {1} needs {2}.</value>
+  </data>
+  <data name="OcioPackedEntryInvalid" xml:space="preserve">
+    <value>The packed LUT has an entry that is not a number.</value>
+  </data>
+  <data name="OcioCubeSizeInvalid" xml:space="preserve">
+    <value>The cube's LUT_3D_SIZE is missing or out of range.</value>
+  </data>
+  <data name="OcioCubeShaper" xml:space="preserve">
+    <value>The cube has a 1D shaper; bake it without --shaperspace.</value>
+  </data>
+  <data name="OcioCubeUnexpectedLineFormat" xml:space="preserve">
+    <value>Unexpected line in the cube: '{0}'.</value>
+  </data>
+  <data name="OcioCubeTooManyEntries" xml:space="preserve">
+    <value>The cube has more entries than LUT_3D_SIZE allows.</value>
+  </data>
+  <data name="OcioCubeInvalidEntryFormat" xml:space="preserve">
+    <value>The cube has an entry that is not a number: '{0}'.</value>
+  </data>
+  <data name="OcioCubeEntryCountFormat_One" xml:space="preserve">
+    <value>The cube has {0} entry; LUT_3D_SIZE {1} needs {2}.</value>
+  </data>
+  <data name="OcioCubeEntryCountFormat_Other" xml:space="preserve">
+    <value>The cube has {0} entries; LUT_3D_SIZE {1} needs {2}.</value>
+  </data>
+  <data name="OcioCubeRangeFormat" xml:space="preserve">
+    <value>The cube's {0} must be the 0-1 range.</value>
+  </data>
+  <data name="MagickPolicyDocumentDelegatesAllowedFormat" xml:space="preserve">
+    <value>All delegates are denied except four Ghostscript raster-preview delegates ({0}); high-risk document/vector writes stay blocked.</value>
+  </data>
+  <data name="MagickPolicyDelegatesDisabled" xml:space="preserve">
+    <value>All external ImageMagick delegates are disabled; PDF/EPS/PS/AI previews and high-risk document/vector writes stay blocked.</value>
+  </data>
+  <data name="MagickPolicyEnforcementSummary" xml:space="preserve">
+    <value>enforced resource limits, a native read-coder allowlist, default-denied delegates, disabled path indirection, and blocked high-risk write targets</value>
+  </data>
+  <data name="MagickPolicyDriftWarning" xml:space="preserve">
+    <value>Magick.NET security-policy drift detected</value>
+  </data>
+  <data name="MagickPolicyEnforced" xml:space="preserve">
+    <value>enforced</value>
+  </data>
+  <data name="MagickPolicyDriftDetected" xml:space="preserve">
+    <value>drift detected</value>
+  </data>
+  <data name="MagickPolicyResourceLimitsFormat" xml:space="preserve">
+    <value>memory {0}, disk {1}, max request {2}, profile {3}, dimensions {4} x {5}, render {6} px/edge, area {7} px, list {8}, time {9}s, threads {10}</value>
+  </data>
+  <data name="MagickPolicyReadCodersFormat_One" xml:space="preserve">
+    <value>{0} coder allowed; {1}</value>
+  </data>
+  <data name="MagickPolicyReadCodersFormat_Other" xml:space="preserve">
+    <value>{0} coders allowed; {1}</value>
+  </data>
+  <data name="MagickPolicyPreviewDelegates" xml:space="preserve">
+    <value>delegates default-denied with Ghostscript raster previews allowed; filters and @ paths disabled</value>
+  </data>
+  <data name="MagickPolicyNoDelegates" xml:space="preserve">
+    <value>delegates, filters, and @ paths disabled</value>
+  </data>
+  <data name="HdrDisplayMonitorUnavailable" xml:space="preserve">
+    <value>DXGI monitor identity is unavailable.</value>
+  </data>
+  <data name="HdrDisplayFactoryFailedFormat" xml:space="preserve">
+    <value>DXGI factory creation failed (0x{0:X8}).</value>
+  </data>
+  <data name="HdrDisplayNoMatchingOutput" xml:space="preserve">
+    <value>DXGI could not match the active monitor to an output.</value>
+  </data>
+  <data name="HdrDisplayProbeUnavailableFormat" xml:space="preserve">
+    <value>DXGI HDR probing is unavailable ({0}).</value>
+  </data>
+  <data name="HdrDisplayOutputUnsupported" xml:space="preserve">
+    <value>The active output does not expose IDXGIOutput6.</value>
+  </data>
+  <data name="HdrDisplayDescriptionFailedFormat" xml:space="preserve">
+    <value>DXGI output description failed (0x{0:X8}).</value>
+  </data>
+  <data name="HdrDisplayHdrActive" xml:space="preserve">
+    <value>DXGI reports an active HDR desktop color space.</value>
+  </data>
+  <data name="HdrDisplaySdrActive" xml:space="preserve">
+    <value>DXGI reports an SDR desktop color space.</value>
+  </data>
+  <data name="HdrDisplayRgbStudioPq" xml:space="preserve">
+    <value>RGB studio PQ (BT.2020)</value>
+  </data>
+  <data name="HdrDisplayYcbcrTopLeftPq" xml:space="preserve">
+    <value>YCbCr top-left PQ (BT.2020)</value>
+  </data>
+  <data name="HdrDisplayRgbGamma" xml:space="preserve">
+    <value>RGB gamma 2.2 (BT.2020)</value>
+  </data>
+  <data name="HdrDisplayYcbcrStudioHlg" xml:space="preserve">
+    <value>YCbCr studio HLG (BT.2020)</value>
+  </data>
+  <data name="HdrDisplayYcbcrFullHlg" xml:space="preserve">
+    <value>YCbCr full HLG (BT.2020)</value>
+  </data>
+  <data name="HdrDisplayRgbLinear" xml:space="preserve">
+    <value>RGB linear (BT.2020)</value>
+  </data>
+  <data name="HdrDisplayCustom" xml:space="preserve">
+    <value>Custom</value>
+  </data>
+  <data name="HdrDisplayColorSpaceFormat" xml:space="preserve">
+    <value>DXGI color space {0}</value>
+  </data>
+  <data name="CodecRuntimeMagickConfiguredFormat" xml:space="preserve">
+    <value>Magick.NET {0} configured; security policy {1}</value>
+  </data>
+  <data name="CodecRuntimePreviewsEnabledFormat" xml:space="preserve">
+    <value>EPS/PDF/PS/AI previews enabled via {0}; all other external delegates are disabled</value>
+  </data>
+  <data name="CodecRuntimeGhostscriptNeeded" xml:space="preserve">
+    <value>EPS/PDF/PS/AI previews need bundled or installed Ghostscript</value>
+  </data>
+  <data name="CodecRuntimeGhostscriptVersionNeededFormat" xml:space="preserve">
+    <value>EPS/PDF/PS/AI previews need Ghostscript {0} or later; {1}</value>
+  </data>
+  <data name="CodecRuntimeGhostscriptUnreadableFormat" xml:space="preserve">
+    <value>skipped {0} at {1}: its version could not be read</value>
+  </data>
+  <data name="CodecRuntimeGhostscriptOutdatedFormat" xml:space="preserve">
+    <value>skipped {0} {1} at {2}: older than {3}</value>
+  </data>
+  <data name="CodecRuntimeNotFound" xml:space="preserve">
+    <value>Not found</value>
+  </data>
+  <data name="CodecRuntimeBundledGhostscript" xml:space="preserve">
+    <value>bundled Ghostscript</value>
+  </data>
+  <data name="CodecRuntimeInstalledGhostscript" xml:space="preserve">
+    <value>installed Ghostscript</value>
+  </data>
+  <data name="CodecRuntimeNotChecked" xml:space="preserve">
+    <value>Not checked</value>
+  </data>
+  <data name="CodecRuntimeMagickNotConfigured" xml:space="preserve">
+    <value>Magick.NET not configured</value>
+  </data>
+  <data name="CodecRuntimeDocumentNotChecked" xml:space="preserve">
+    <value>Document preview support not checked</value>
+  </data>
+  <data name="TileSourceMissing" xml:space="preserve">
+    <value>The source file does not exist.</value>
+  </data>
+  <data name="TileInspectionFailed" xml:space="preserve">
+    <value>The source could not be inspected safely.</value>
+  </data>
+  <data name="TileSourceEmpty" xml:space="preserve">
+    <value>The source is empty.</value>
+  </data>
+  <data name="TileDimensionsInvalid" xml:space="preserve">
+    <value>The image reports invalid dimensions.</value>
+  </data>
+  <data name="TileDimensionsUnreadable" xml:space="preserve">
+    <value>The image dimensions could not be decoded.</value>
+  </data>
+  <data name="TileProbeIncomplete" xml:space="preserve">
+    <value>The dimension probe did not complete safely.</value>
+  </data>
+  <data name="TileSourceNotFound" xml:space="preserve">
+    <value>Source image not found.</value>
+  </data>
+  <data name="TileMissingLayout" xml:space="preserve">
+    <value>The decoder sent no tile layout.</value>
+  </data>
+  <data name="TileNullBuffer" xml:space="preserve">
+    <value>Magick.NET returned null tile buffer.</value>
+  </data>
+  <data name="TileInvalidBufferSize" xml:space="preserve">
+    <value>Magick.NET returned an unexpected tile buffer size.</value>
+  </data>
+  <data name="TilePyramidMetadata" xml:space="preserve">
+    <value>Tile-pyramid metadata</value>
+  </data>
+  <data name="ToneMapNoPixelsToMap" xml:space="preserve">
+    <value>The picture has no pixels to map.</value>
+  </data>
+  <data name="ToneMapNoColorChannel" xml:space="preserve">
+    <value>The picture has no colour channel to map.</value>
+  </data>
+  <data name="ToneMapNoPixelsToConvert" xml:space="preserve">
+    <value>The picture has no pixels to convert.</value>
+  </data>
+  <data name="WholeSlidePackRequiredFormat" xml:space="preserve">
+    <value>'{0}' is a whole-slide image. Run scripts\Prepare-OpenSlideBundle.ps1 to install the OpenSlide Lab Pack.</value>
+  </data>
+  <data name="WholeSlideEmptyDescription" xml:space="preserve">
+    <value>The decode host sent an empty slide description.</value>
+  </data>
+  <data name="WholeSlideDecoderFormat_One" xml:space="preserve">
+    <value>OpenSlide Lab Pack ({0}, {1} stored level, tiles read in the decode host){2}</value>
+  </data>
+  <data name="WholeSlideDecoderFormat_Other" xml:space="preserve">
+    <value>OpenSlide Lab Pack ({0}, {1} stored levels, tiles read in the decode host){2}</value>
+  </data>
+  <data name="WholeSlideColorManagedFormat" xml:space="preserve">
+    <value> · color-managed → {0}</value>
+  </data>
+  <data name="WholeSlideUntaggedDisplayFormat" xml:space="preserve">
+    <value> · color-managed → {0} (untagged, read as sRGB)</value>
+  </data>
+  <data name="WholeSlideUntaggedSrgb" xml:space="preserve">
+    <value> · color-managed → sRGB (untagged)</value>
+  </data>
+  <data name="WholeSlideDimensionsFormat" xml:space="preserve">
+    <value>The slide reports {0} x {1} pixels.</value>
+  </data>
+  <data name="WholeSlideDimensionsAndLevelsFormat_One" xml:space="preserve">
+    <value>The slide reports {0} x {1} pixels in {2} level.</value>
+  </data>
+  <data name="WholeSlideDimensionsAndLevelsFormat_Other" xml:space="preserve">
+    <value>The slide reports {0} x {1} pixels in {2} levels.</value>
+  </data>
+  <data name="WholeSlideHostUnavailable" xml:space="preserve">
+    <value>The decode host isn't available.</value>
+  </data>
+  <data name="ViewDecoderNoHeader" xml:space="preserve">
+    <value>The decoder sent no header.</value>
+  </data>
+  <data name="ViewDecoderUnknownReadFormat" xml:space="preserve">
+    <value>Unknown view read {0}.</value>
+  </data>
+  <data name="ViewDecoderNoPreviewPage" xml:space="preserve">
+    <value>The document did not produce a preview page.</value>
+  </data>
+  <data name="ViewDecoderUnsupportedDimensions" xml:space="preserve">
+    <value>Decoded image dimensions are not supported.</value>
+  </data>
+  <data name="ViewDecoderTooLarge" xml:space="preserve">
+    <value>Decoded image is too large to render.</value>
+  </data>
+  <data name="ViewDecoderNullBuffer" xml:space="preserve">
+    <value>Magick.NET returned null pixel buffer</value>
+  </data>
+  <data name="ViewDecoderInvalidBufferSize" xml:space="preserve">
+    <value>Magick.NET returned an unexpected pixel buffer size.</value>
+  </data>
+  <data name="ViewDecoderMissingPathFormat" xml:space="preserve">
+    <value>A {0} read came without a path.</value>
+  </data>
+  <data name="ViewDecoderMissingBytesFormat" xml:space="preserve">
+    <value>A {0} read came without the file's bytes.</value>
+  </data>
+  <data name="SlideHostRegionOutOfRangeFormat" xml:space="preserve">
+    <value>The slide region {0} is out of range.</value>
+  </data>
+  <data name="SlideHostNoLevelFormat" xml:space="preserve">
+    <value>The slide has no level close enough to this zoom: one tile would need {0} x {1} pixels.</value>
+  </data>
+  <data name="SlideHostMissingImageFormat" xml:space="preserve">
+    <value>The slide has no '{0}' image.</value>
+  </data>
+  <data name="SlideHostImageDimensionsFormat" xml:space="preserve">
+    <value>The slide's '{0}' image is {1} x {2} pixels.</value>
+  </data>
+  <data name="SlideHostNoPixels" xml:space="preserve">
+    <value>The slide region has no pixels.</value>
+  </data>
+  <data name="SlideHostFileMissing" xml:space="preserve">
+    <value>The slide does not exist.</value>
+  </data>
+  <data name="SlideHostUnrecognized" xml:space="preserve">
+    <value>OpenSlide does not recognize this file.</value>
+  </data>
+  <data name="ApngChunkOverrun" xml:space="preserve">
+    <value>A PNG chunk runs past the end of the file.</value>
+  </data>
+  <data name="ApngInvalidHeaderLength" xml:space="preserve">
+    <value>The PNG header has the wrong length.</value>
+  </data>
+  <data name="ApngInvalidAnimationControlLength" xml:space="preserve">
+    <value>The animation control chunk has the wrong length.</value>
+  </data>
+  <data name="ApngInvalidFrameControl" xml:space="preserve">
+    <value>A frame control chunk is malformed.</value>
+  </data>
+  <data name="ApngMissingFrameControl" xml:space="preserve">
+    <value>Frame data comes without its frame control chunk.</value>
+  </data>
+  <data name="ApngFrameSizeMismatch" xml:space="preserve">
+    <value>A frame decoded to a different size than its control chunk says.</value>
+  </data>
+  <data name="ApngFrameOutsideCanvas" xml:space="preserve">
+    <value>A frame lies outside the canvas.</value>
+  </data>
+  <data name="ApngUnknownFrameRule" xml:space="preserve">
+    <value>A frame names an unknown dispose or blend rule.</value>
+  </data>
+  <data name="RawDevelopInvalidPreviewSize" xml:space="preserve">
+    <value>Preview size must be positive.</value>
+  </data>
+  <data name="RawDevelopDecoderFormat" xml:space="preserve">
+    <value>Magick.NET {0}</value>
+  </data>
+  <data name="RawDevelopNotRawFormat" xml:space="preserve">
+    <value>'{0}' doesn't hold camera RAW data.</value>
+  </data>
+  <data name="RawDevelopNoPixels" xml:space="preserve">
+    <value>Magick.NET returned no pixels.</value>
+  </data>
+  <data name="WasmDecodeNoMemoryExport" xml:space="preserve">
+    <value>The WebP module has no memory export.</value>
+  </data>
+  <data name="WasmDecodeOutOfMemory" xml:space="preserve">
+    <value>The WebP module ran out of memory for the file.</value>
+  </data>
+  <data name="WasmDecodeNotWebp" xml:space="preserve">
+    <value>libwebp doesn't recognize the file as WebP.</value>
+  </data>
+  <data name="WasmDecodeDecodeFailed" xml:space="preserve">
+    <value>libwebp couldn't decode the file.</value>
+  </data>
+  <data name="WasmDecodeImportCountFormat_One" xml:space="preserve">
+    <value>The WebP module asks for {0} import; a sandboxed decoder may have none.</value>
+  </data>
+  <data name="WasmDecodeImportCountFormat_Other" xml:space="preserve">
+    <value>The WebP module asks for {0} imports; a sandboxed decoder may have none.</value>
+  </data>
+  <data name="WasmDecodeMissingExportFormat" xml:space="preserve">
+    <value>The WebP module has no {0} export.</value>
+  </data>
+  <data name="ChildProcessNoShell" xml:space="preserve">
+    <value>Shell execution is not supported.</value>
+  </data>
+  <data name="ChildProcessRedirectRequired" xml:space="preserve">
+    <value>Standard output and error must both be redirected.</value>
+  </data>
+  <data name="ChildProcessFullPathRequired" xml:space="preserve">
+    <value>The program must be given by its full path.</value>
+  </data>
+  <data name="ChildProcessInputNotRedirected" xml:space="preserve">
+    <value>Standard input was not redirected.</value>
+  </data>
+  <data name="ThumbnailCacheStorageUnavailable" xml:space="preserve">
+    <value>Thumbnail cache storage is not available.</value>
+  </data>
+  <data name="ThumbnailCacheMissingDirectory" xml:space="preserve">
+    <value>Thumbnail cache path has no directory.</value>
+  </data>
+  <data name="ThumbnailCacheNoPixels" xml:space="preserve">
+    <value>The cached thumbnail has no pixels.</value>
+  </data>
+  <data name="NativeRuntimeImageMagickBelowFloorFormat" xml:space="preserve">
+    <value>Native ImageMagick {0} is below or could not be compared with the reviewed {1} security floor.</value>
+  </data>
+  <data name="NativeRuntimeSqliteBelowFloorFormat" xml:space="preserve">
+    <value>Native SQLite {0} is below or could not be compared with the reviewed {1} security floor.</value>
+  </data>
+  <data name="CodecMetadataPngTooLarge" xml:space="preserve">
+    <value>The metadata in this PNG is too large to read safely.</value>
+  </data>
+  <data name="BoundedXmlPathRequired" xml:space="preserve">
+    <value>An XML path is required.</value>
+  </data>
+  <data name="BoundedXmlSizeLimitFormat" xml:space="preserve">
+    <value>XML document exceeds the {0} byte safety limit.</value>
+  </data>
+  <data name="BoundedXmlDepthLimitFormat" xml:space="preserve">
+    <value>XML document nests deeper than the {0} level safety limit.</value>
+  </data>
+  <data name="ProgramLayoutMissingDependenciesFormat" xml:space="preserve">
+    <value>{0}{1} is missing from {2}, so Images can't tell its own files there from others.</value>
+  </data>
+  <data name="ProgramLayoutUnreadableFormat" xml:space="preserve">
+    <value>{0} can't be read: {1}</value>
+  </data>
+  <data name="OpenSlidePackMissing" xml:space="preserve">
+    <value>The OpenSlide Lab Pack isn't installed.</value>
+  </data>
+  <data name="OpenSlideBufferTooSmall" xml:space="preserve">
+    <value>The buffer is smaller than the region.</value>
+  </data>
+  <data name="BoundedTextFile" xml:space="preserve">
+    <value>Text file</value>
+  </data>
+  <data name="BoundedTextImportLimitFormat" xml:space="preserve">
+    <value>{0} exceeds the {1:N0} KiB import limit.</value>
+  </data>
+  <data name="SvgParseFailedFormat" xml:space="preserve">
+    <value>The SVG document couldn't be parsed: {0}</value>
+  </data>
+  <data name="ScalableDrawingDocumentChanged" xml:space="preserve">
+    <value>The document changed after it was opened, so the page on screen stays.</value>
+  </data>
+  <data name="MediaBoxMetadataTooLarge" xml:space="preserve">
+    <value>The metadata in this file is too large to read safely.</value>
+  </data>
+  <data name="KritaTooManyEntriesFormat" xml:space="preserve">
+    <value>The Krita file lists {0:N0} entries, more than {1:N0}.</value>
+  </data>
+  <data name="BackgroundDecodeExplicitOpenOnlyFormat" xml:space="preserve">
+    <value>{0} files are read only when someone opens them.</value>
+  </data>
+  <data name="LiveRegionTextBlockOnly" xml:space="preserve">
+    <value>LiveRegionBehavior can only announce TextBlock changes.</value>
+  </data>
+  <data name="LiveRegionNotificationsUnavailable" xml:space="preserve">
+    <value>TextBlock.Text change notifications are unavailable.</value>
+  </data>
 </root>

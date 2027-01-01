@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Images.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace Images.Services;
@@ -100,7 +101,7 @@ public static class WholeSlideService
         {
             return slideOnly
                 ? throw new InvalidOperationException(
-                    $"'{Path.GetFileName(path)}' is a whole-slide image. Run scripts\\Prepare-OpenSlideBundle.ps1 to install the OpenSlide Lab Pack.")
+                    Strings.Format(nameof(Strings.WholeSlidePackRequiredFormat), Path.GetFileName(path)))
                 : null;
         }
 
@@ -117,7 +118,7 @@ public static class WholeSlideService
         try
         {
             description = JsonSerializer.Deserialize<SlideDescription>(pool.ReadSlideInfo(path))
-                ?? throw new InvalidDataException("The decode host sent an empty slide description.");
+                ?? throw new InvalidDataException(Strings.WholeSlideEmptyDescription);
         }
         catch (Exception ex) when (!slideOnly && ex is DecodeHostException or IOException or JsonException)
         {
@@ -131,7 +132,11 @@ public static class WholeSlideService
         }
 
         return (ToPyramid(path, description),
-            $"OpenSlide Lab Pack ({description.Vendor}, {description.Levels.Count} stored levels, tiles read in the decode host){ColorStatus(description)}");
+            Strings.FormatPlural("WholeSlideDecoderFormat",
+                description.Levels.Count,
+                description.Vendor,
+                description.Levels.Count,
+                ColorStatus(description)));
     }
 
     /// <summary>
@@ -186,10 +191,10 @@ public static class WholeSlideService
 
         var display = DisplayColorService.Current;
         if (description.IccProfileName is not null)
-            return $" · color-managed → {display.DestinationLabel}";
+            return Strings.Format(nameof(Strings.WholeSlideColorManagedFormat), display.DestinationLabel);
         return display.UseLegacyMonitorProfile
-            ? $" · color-managed → {display.DestinationLabel} (untagged, read as sRGB)"
-            : " · color-managed → sRGB (untagged)";
+            ? Strings.Format(nameof(Strings.WholeSlideUntaggedDisplayFormat), display.DestinationLabel)
+            : Strings.WholeSlideUntaggedSrgb;
     }
 
     /// <summary>
@@ -284,9 +289,9 @@ public static class WholeSlideService
     private static DecodedPixels ReadThumbnail(DecodeHostPool pool, string path, int maxEdge)
     {
         var description = JsonSerializer.Deserialize<SlideDescription>(pool.ReadSlideInfo(path))
-            ?? throw new InvalidDataException("The decode host sent an empty slide description.");
+            ?? throw new InvalidDataException(Strings.WholeSlideEmptyDescription);
         if (description.Width < 1 || description.Height < 1)
-            throw new InvalidDataException($"The slide reports {description.Width} x {description.Height} pixels.");
+            throw new InvalidDataException(Strings.Format(nameof(Strings.WholeSlideDimensionsFormat), description.Width, description.Height));
 
         var scale = Math.Min(1.0, (double)Math.Max(1, maxEdge) / Math.Max(description.Width, description.Height));
         return pool.ReadSlideRegion(path, new SlideRegion(
@@ -301,7 +306,11 @@ public static class WholeSlideService
     internal static TilePyramidInfo ToPyramid(string path, SlideDescription description)
     {
         if (description.Width is < 1 or > int.MaxValue || description.Height is < 1 or > int.MaxValue || description.Levels.Count == 0)
-            throw new InvalidDataException($"The slide reports {description.Width} x {description.Height} pixels in {description.Levels.Count} levels.");
+            throw new InvalidDataException(Strings.FormatPlural("WholeSlideDimensionsAndLevelsFormat",
+                description.Levels.Count,
+                description.Width,
+                description.Height,
+                description.Levels.Count));
 
         var width = (int)description.Width;
         var height = (int)description.Height;
@@ -329,7 +338,7 @@ public static class WholeSlideService
     internal static TileLoadResult LoadTile(TilePyramidInfo pyramid, TileKey key)
     {
         if (TilePool is not { } pool)
-            return new TileLoadResult(null, "The decode host isn't available.");
+            return new TileLoadResult(null, Strings.WholeSlideHostUnavailable);
 
         try
         {

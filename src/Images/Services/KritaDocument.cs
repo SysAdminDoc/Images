@@ -25,7 +25,7 @@ internal static class KritaDocument
     {
         using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
         if (zip.Entries.Count > ArchiveBudgetPolicy.MaxEntryCount)
-            throw new InvalidDataException($"The Krita file lists {zip.Entries.Count:N0} entries, more than {ArchiveBudgetPolicy.MaxEntryCount:N0}.");
+            throw new InvalidDataException(Strings.Format(nameof(Strings.KritaTooManyEntriesFormat), zip.Entries.Count, ArchiveBudgetPolicy.MaxEntryCount));
 
         var entry = zip.GetEntry(MergedImage)
             ?? throw new InvalidDataException(Strings.KritaSavedWithoutPreview);

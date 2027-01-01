@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.IO;
 using System.Text;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -58,7 +59,7 @@ public static class BoundedTextFileReader
 
     private static InvalidDataException TooLarge(string contentLabel, int maxBytes)
     {
-        var label = string.IsNullOrWhiteSpace(contentLabel) ? "Text file" : contentLabel.Trim();
-        return new InvalidDataException($"{label} exceeds the {maxBytes / 1024:N0} KiB import limit.");
+        var label = string.IsNullOrWhiteSpace(contentLabel) ? Strings.BoundedTextFile : contentLabel.Trim();
+        return new InvalidDataException(Strings.Format(nameof(Strings.BoundedTextImportLimitFormat), label, maxBytes / 1024));
     }
 }

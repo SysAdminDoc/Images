@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.IO;
 using System.IO.Compression;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -343,7 +344,7 @@ internal static class CodecMetadata
             while (packed.Read(buffer) is var read and > 0)
             {
                 if (xmp.Length + read > BoundedXmlReader.MaxDocumentBytes)
-                    throw new InvalidOperationException("The metadata in this PNG is too large to read safely.");
+                    throw new InvalidOperationException(Strings.CodecMetadataPngTooLarge);
                 xmp.Write(buffer, 0, read);
             }
         }

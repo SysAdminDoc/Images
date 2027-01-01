@@ -2,6 +2,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -79,7 +80,7 @@ internal static class SlideHostReader
 
             var (fullWidth, fullHeight) = library.Level0Dimensions(slide.Handle);
             ThrowIfFailed(library, slide);
-            var vendor = library.PropertyValue(slide.Handle, "openslide.vendor") ?? "unknown";
+            var vendor = library.PropertyValue(slide.Handle, "openslide.vendor") ?? Strings.CodecUnknown;
             var icc = SlideIcc(library, slide);
             var associated = new List<SlideAssociatedImage>();
             foreach (var name in library.AssociatedImageNames(slide.Handle))
@@ -103,7 +104,7 @@ internal static class SlideHostReader
     {
         if (region.X < 0 || region.Y < 0 || region.Width < 1 || region.Height < 1 ||
             region.OutputWidth is < 1 or > MaxOutputEdge || region.OutputHeight is < 1 or > MaxOutputEdge)
-            throw new ArgumentOutOfRangeException(nameof(region), $"The slide region {region} is out of range.");
+            throw new ArgumentOutOfRangeException(nameof(region), Strings.Format(nameof(Strings.SlideHostRegionOutOfRangeFormat), region));
 
         var library = OpenSlideLibrary.Load();
         uint[] argb;
@@ -121,7 +122,7 @@ internal static class SlideHostReader
             readHeight = Math.Max(1, (long)Math.Ceiling(region.Height / levelDownsample - 1e-9));
             if (readWidth > MaxReadEdge || readHeight > MaxReadEdge)
                 throw new InvalidOperationException(
-                    $"The slide has no level close enough to this zoom: one tile would need {readWidth} x {readHeight} pixels.");
+                    Strings.Format(nameof(Strings.SlideHostNoLevelFormat), readWidth, readHeight));
 
             argb = new uint[readWidth * readHeight];
             library.ReadRegion(slide.Handle, argb, region.X, region.Y, level, readWidth, readHeight);
@@ -151,12 +152,12 @@ internal static class SlideHostReader
         {
             var slide = Acquire(library, path);
             if (!library.AssociatedImageNames(slide.Handle).Contains(name, StringComparer.Ordinal))
-                throw new ArgumentException($"The slide has no '{name}' image.", nameof(name));
+                throw new ArgumentException(Strings.Format(nameof(Strings.SlideHostMissingImageFormat), name), nameof(name));
 
             (width, height) = library.AssociatedImageDimensions(slide.Handle, name);
             ThrowIfFailed(library, slide);
             if (width < 1 || height < 1 || width * height > (long)MaxReadEdge * MaxReadEdge)
-                throw new InvalidDataException($"The slide's '{name}' image is {width} x {height} pixels.");
+                throw new InvalidDataException(Strings.Format(nameof(Strings.SlideHostImageDimensionsFormat), name, width, height));
 
             argb = new uint[width * height];
             library.ReadAssociatedImage(slide.Handle, name, argb);
@@ -186,7 +187,7 @@ internal static class SlideHostReader
         image.ReadPixels(bgra, new PixelReadSettings((uint)outputWidth, (uint)outputHeight, StorageType.Char, PixelMapping.BGRA));
         image.TransformColorSpace(source is null ? ColorProfiles.SRGB : new ColorProfile(source), new ColorProfile(target));
         using var pixels = image.GetPixels();
-        var result = pixels.ToByteArray(PixelMapping.BGRA) ?? throw new InvalidDataException("The slide region has no pixels.");
+        var result = pixels.ToByteArray(PixelMapping.BGRA) ?? throw new InvalidDataException(Strings.SlideHostNoPixels);
         return (outputWidth, outputHeight, result);
     }
 
@@ -316,7 +317,7 @@ internal static class SlideHostReader
     {
         var file = new FileInfo(path);
         if (!file.Exists)
-            throw new FileNotFoundException("The slide does not exist.", path);
+            throw new FileNotFoundException(Strings.SlideHostFileMissing, path);
 
         var existing = Slides.FirstOrDefault(slide => string.Equals(slide.Path, file.FullName, StringComparison.OrdinalIgnoreCase));
         if (existing is not null && (existing.Length != file.Length || existing.WriteTimeUtc != file.LastWriteTimeUtc))
@@ -330,7 +331,7 @@ internal static class SlideHostReader
         {
             var handle = library.Open(file.FullName);
             if (handle == IntPtr.Zero)
-                throw new NotSupportedException("OpenSlide does not recognize this file.");
+                throw new NotSupportedException(Strings.SlideHostUnrecognized);
 
             existing = new OpenSlide(file.FullName, file.Length, file.LastWriteTimeUtc, handle);
             if (library.Error(handle) is { } error)

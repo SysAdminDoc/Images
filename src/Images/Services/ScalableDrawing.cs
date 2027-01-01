@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows.Media.Imaging;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -85,7 +86,7 @@ public sealed class ScalableDrawing
     {
         var file = new FileInfo(page.Path);
         if (!file.Exists || file.LastWriteTimeUtc != page.WrittenUtc || file.Length != page.Length)
-            throw new InvalidOperationException("The document changed after it was opened, so the page on screen stays.");
+            throw new InvalidOperationException(Strings.ScalableDrawingDocumentChanged);
 
         return ImageLoader.DrawDocumentPage(page.Path, page.PageIndex, ViewDecoder.DocumentPreviewDpi * width / _width);
     }

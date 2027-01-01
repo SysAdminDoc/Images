@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using ImageMagick;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -165,13 +166,15 @@ public static partial class NativeRuntimeVersionService
         if (!versions.ImageMagickSupported)
         {
             warnings.Add(
-                $"Native ImageMagick {versions.ImageMagickVersion} is below or could not be compared with the reviewed {MinimumImageMagickVersion} security floor.");
+                Strings.Format(nameof(Strings.NativeRuntimeImageMagickBelowFloorFormat), versions.ImageMagickVersion, MinimumImageMagickVersion));
         }
 
         if (!versions.SqliteSupported)
         {
             warnings.Add(
-                $"Native SQLite {versions.SqliteVersion} is below or could not be compared with the reviewed {SqliteConnectionPolicy.MinimumRuntimeVersion} security floor.");
+                Strings.Format(nameof(Strings.NativeRuntimeSqliteBelowFloorFormat),
+                    versions.SqliteVersion,
+                    SqliteConnectionPolicy.MinimumRuntimeVersion));
         }
 
         return warnings;
@@ -203,11 +206,11 @@ public static partial class NativeRuntimeVersionService
         try
         {
             var value = probe();
-            return string.IsNullOrWhiteSpace(value) ? "unknown" : value.Trim();
+            return string.IsNullOrWhiteSpace(value) ? Strings.CodecUnknown : value.Trim();
         }
         catch
         {
-            return "unknown";
+            return Strings.CodecUnknown;
         }
     }
 

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using Images.Localization;
 using Microsoft.Win32;
 
 namespace Images.Services;
@@ -94,7 +95,7 @@ internal static class WicJpegSecurityPolicy
         {
             var windowsDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
             if (string.IsNullOrWhiteSpace(windowsDirectory))
-                return Evaluate(null, "Windows directory is unavailable.");
+                return Evaluate(null, Strings.WicWindowsDirectoryUnavailable);
 
             var path = Path.Combine(windowsDirectory, "System32", "WindowsCodecs.dll");
             var info = FileVersionInfo.GetVersionInfo(path);
@@ -124,14 +125,14 @@ public sealed record WindowsCodecPackage(
     internal bool NeedsUpdate => Installed is not null && Minimum is not null && Installed < Minimum;
 
     internal string Summary => Error is not null
-        ? "could not be read"
+        ? Strings.WicPackageUnreadable
         : Installed is null
-            ? "not installed"
+            ? Strings.WicPackageNotInstalled
             : NeedsUpdate
-                ? $"{Installed} (older than {Minimum}; update it from the Microsoft Store)"
+                ? Strings.Format(nameof(Strings.WicPackageOutdatedFormat), Installed, Minimum)
                 : HasReviewedFloor
                     ? Installed.ToString()
-                    : $"{Installed} (no reviewed floor)";
+                    : Strings.Format(nameof(Strings.WicPackageUnreviewedFormat), Installed);
 }
 
 /// <summary>
@@ -150,24 +151,24 @@ internal static class WindowsCodecInventory
     // would leave a fully updated Windows 10 PC with a warning it can never clear.
     internal static readonly IReadOnlyList<(string DisplayName, (string Name, Version[] Floors)[] Packages, string? Advisory)> Known =
     [
-        ("Raw Image Extension",
+        (Strings.WicRawExtension,
             [("Microsoft.RawImageExtension", [new Version(2, 4, 43, 0), new Version(2, 5, 42, 0)])],
-            "CVE-2026-114169, November 2026: 2.4.43.0 on Windows 10, 2.5.42.0 on Windows 11"),
-        ("HEIF Image Extensions",
+            Strings.WicRawAdvisory),
+        (Strings.WicHeifExtension,
             [("Microsoft.HEIFImageExtension", [new Version(1, 2, 62, 0)])],
-            "CVE-2026-100204, November 2026"),
+            Strings.WicHeifAdvisory),
         // The Store's own package and the one device makers preinstall are fixed at different numbers.
-        ("HEVC Video Extensions",
+        (Strings.WicHevcExtension,
             [
                 ("Microsoft.HEVCVideoExtension", [new Version(2, 4, 151, 0), new Version(2, 5, 48, 0)]),
                 ("Microsoft.HEVCVideoExtensions", [new Version(2, 4, 149, 0), new Version(2, 5, 48, 0)]),
             ],
-            "CVE-2026-114164, November 2026: 2.4.151.0 from the Store, 2.4.149.0 or 2.5.48.0 from the device maker"),
-        ("AV1 Video Extension", [("Microsoft.AV1VideoExtension", [])], null),
-        ("WebP Image Extensions",
+            Strings.WicHevcAdvisory),
+        (Strings.WicAv1Extension, [("Microsoft.AV1VideoExtension", [])], null),
+        (Strings.WicWebpExtension,
             [("Microsoft.WebpImageExtension", [new Version(1, 2, 31, 0)])],
-            "CVE-2026-70351, September 2026"),
-        ("JPEG XL Image Extension", [("Microsoft.JPEG-XLImageExtension", [])], null),
+            Strings.WicWebpAdvisory),
+        (Strings.WicJpegXlExtension, [("Microsoft.JPEG-XLImageExtension", [])], null),
     ];
 
     // The update revision that carries the newest Windows Imaging Component fix on each Windows
@@ -267,22 +268,25 @@ internal static class WindowsCodecInventory
         var stale = packages.Where(package => package.NeedsUpdate).ToArray();
         if (stale.Length > 0)
         {
-            problems.Add(string.Join(", ", stale.Select(package => $"{package.DisplayName} {package.Installed} is older than {package.Minimum}")) +
-                         ". Update it from the Microsoft Store (Library > Get updates).");
+            problems.Add(Strings.Format(nameof(Strings.WicStoreUpdateFormat),
+                string.Join(", ", stale.Select(package => Strings.Format(nameof(Strings.WicPackageOlderFormat),
+                    package.DisplayName, package.Installed, package.Minimum)))));
         }
 
         if (MissingWindowsFixes(osBuild) is { } windows)
             problems.Add(windows);
         if (problems.Count > 0)
-            return "Update needed: " + string.Join(" ", problems);
+            return Strings.Format(nameof(Strings.WicUpdateNeededFormat), string.Join(" ", problems));
 
         if (packages.Any(package => package.Error is not null))
-            return "Needs review: some extension versions could not be read.";
+            return Strings.WicReviewNeeded;
 
         var unreviewed = packages.Where(package => !package.HasReviewedFloor).Select(package => package.DisplayName).ToArray();
-        return "OK: no installed extension is below a reviewed floor." +
-               (unreviewed.Length > 0 ? $" No floor is reviewed for {string.Join(" or ", unreviewed)}." : "") +
-               " Windows Update services the built-in codecs.";
+        return Strings.WicExtensionsCurrent +
+               (unreviewed.Length > 0
+                   ? Strings.Format(nameof(Strings.WicNoFloorFormat), string.Join($" {Strings.WicOr} ", unreviewed))
+                   : "") +
+               Strings.WicWindowsUpdate;
     }
 
     /// <summary>OS build with its update revision, such as 26100.4946.</summary>

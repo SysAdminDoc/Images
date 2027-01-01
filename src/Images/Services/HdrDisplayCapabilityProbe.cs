@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Images.Localization;
 
 namespace Images.Services;
 
@@ -24,7 +25,7 @@ internal static class HdrDisplayCapabilityProbe
     internal static HdrDisplayCapability Probe(nint monitor)
     {
         if (monitor == 0)
-            return HdrDisplayCapability.Unavailable("DXGI monitor identity is unavailable.");
+            return HdrDisplayCapability.Unavailable(Strings.HdrDisplayMonitorUnavailable);
 
         nint factory = 0;
         try
@@ -32,7 +33,7 @@ internal static class HdrDisplayCapabilityProbe
             var factoryGuid = Factory1Guid;
             var result = NativeMethods.CreateDXGIFactory1(ref factoryGuid, out factory);
             if (result < 0 || factory == 0)
-                return HdrDisplayCapability.Unavailable($"DXGI factory creation failed (0x{result:X8}).");
+                return HdrDisplayCapability.Unavailable(Strings.Format(nameof(Strings.HdrDisplayFactoryFailedFormat), result));
 
             var enumAdapters = GetDelegate<EnumAdapters1Delegate>(factory, FactoryEnumAdapters1VtableIndex);
             for (uint adapterIndex = 0; adapterIndex < MaxAdapters; adapterIndex++)
@@ -56,12 +57,12 @@ internal static class HdrDisplayCapabilityProbe
                 }
             }
 
-            return HdrDisplayCapability.Unavailable("DXGI could not match the active monitor to an output.");
+            return HdrDisplayCapability.Unavailable(Strings.HdrDisplayNoMatchingOutput);
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or
                                        MarshalDirectiveException or InvalidCastException)
         {
-            return HdrDisplayCapability.Unavailable($"DXGI HDR probing is unavailable ({ex.GetType().Name}).");
+            return HdrDisplayCapability.Unavailable(Strings.Format(nameof(Strings.HdrDisplayProbeUnavailableFormat), ex.GetType().Name));
         }
         finally
         {
@@ -107,12 +108,12 @@ internal static class HdrDisplayCapabilityProbe
             var output6Guid = Output6Guid;
             var result = queryInterface(output, ref output6Guid, out output6);
             if (result < 0 || output6 == 0)
-                return HdrDisplayCapability.Unavailable("The active output does not expose IDXGIOutput6.");
+                return HdrDisplayCapability.Unavailable(Strings.HdrDisplayOutputUnsupported);
 
             var getDesc1 = GetDelegate<GetOutputDesc1Delegate>(output6, Output6GetDesc1VtableIndex);
             result = getDesc1(output6, out var description);
             if (result < 0)
-                return HdrDisplayCapability.Unavailable($"DXGI output description failed (0x{result:X8}).");
+                return HdrDisplayCapability.Unavailable(Strings.Format(nameof(Strings.HdrDisplayDescriptionFailedFormat), result));
 
             return FromDescription(description);
         }
@@ -135,8 +136,8 @@ internal static class HdrDisplayCapabilityProbe
             MaxLuminance: SanitizeLuminance(description.MaxLuminance),
             MaxFullFrameLuminance: SanitizeLuminance(description.MaxFullFrameLuminance),
             Detail: hdrActive
-                ? "DXGI reports an active HDR desktop color space."
-                : "DXGI reports an SDR desktop color space.");
+                ? Strings.HdrDisplayHdrActive
+                : Strings.HdrDisplaySdrActive);
     }
 
     internal static bool IsHdrColorSpace(uint value)
@@ -147,14 +148,14 @@ internal static class HdrDisplayCapabilityProbe
         0 => "sRGB (BT.709)",
         12 => "RGB PQ (BT.2020)",
         13 => "YCbCr PQ (BT.2020)",
-        14 => "RGB studio PQ (BT.2020)",
-        16 => "YCbCr top-left PQ (BT.2020)",
-        17 => "RGB gamma 2.2 (BT.2020)",
-        18 => "YCbCr studio HLG (BT.2020)",
-        19 => "YCbCr full HLG (BT.2020)",
-        25 => "RGB linear (BT.2020)",
-        uint.MaxValue => "Custom",
-        _ => $"DXGI color space {value}"
+        14 => Strings.HdrDisplayRgbStudioPq,
+        16 => Strings.HdrDisplayYcbcrTopLeftPq,
+        17 => Strings.HdrDisplayRgbGamma,
+        18 => Strings.HdrDisplayYcbcrStudioHlg,
+        19 => Strings.HdrDisplayYcbcrFullHlg,
+        25 => Strings.HdrDisplayRgbLinear,
+        uint.MaxValue => Strings.HdrDisplayCustom,
+        _ => Strings.Format(nameof(Strings.HdrDisplayColorSpaceFormat), value)
     };
 
     private static float SanitizeLuminance(float value)
@@ -260,7 +261,7 @@ internal sealed record HdrDisplayCapability(
         => new(
             Known: false,
             Active: false,
-            ColorSpace: "Unknown",
+            ColorSpace: Strings.DisplayColorUnknown,
             BitsPerColor: 0,
             MinLuminance: 0,
             MaxLuminance: 0,
