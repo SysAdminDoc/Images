@@ -258,7 +258,7 @@ public sealed class CatalogServiceTests
 
         var service = new CatalogService(dbPath);
         Assert.True(service.IsAvailable);
-        Assert.Equal(10, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(11, ReadInt(dbPath, "PRAGMA user_version;"));
 
         // A file that can't be read keeps its place in line.
         CatalogRebuildResult locked;
@@ -616,12 +616,12 @@ public sealed class CatalogServiceTests
         var service = new CatalogService(dbPath);
 
         Assert.True(service.IsAvailable);
-        Assert.Equal(10, ReadInt(dbPath, "PRAGMA user_version;"));
-        Assert.Equal(10, ReadInt(dbPath, "SELECT schema_version FROM catalog_schema_canary WHERE id = 1;"));
+        Assert.Equal(11, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(11, ReadInt(dbPath, "SELECT schema_version FROM catalog_schema_canary WHERE id = 1;"));
         Assert.Equal(1, ReadInt(dbPath, "SELECT COUNT(*) FROM pragma_table_info('catalog_assets') WHERE name = 'perceptual_hash';"));
         // V140-206: after an upgrade that goes through, only the copy made last is kept. It still
         // holds what the catalog had before the upgrade.
-        var backupPath = dbPath + ".bak.v9-10";
+        var backupPath = dbPath + ".bak.v10-11";
         Assert.True(File.Exists(backupPath));
         Assert.False(File.Exists(dbPath + ".bak.v0-1"));
         Assert.Single(Directory.GetFiles(temp.Path, "catalog.db.bak.v*"));
@@ -930,6 +930,58 @@ public sealed class CatalogServiceTests
         await indexer.Start();
         Assert.Equal(3, reads);
         Assert.Equal(3, catalog.SearchText("harbor lights").Count);
+    }
+
+    // V140-382: FTS5 kept a Chinese or Japanese run as one token, so 東京 never matched 東京タワーの写真.
+    [Fact]
+    public void SearchText_FindsAWordInsideChineseOrJapaneseText_AndShowsTheTextAsRead()
+    {
+        using var temp = TestDirectory.Create();
+        var tower = Path.GetFullPath(WriteImage(temp.Path, "tower.png", 8, 8));
+        var castle = Path.GetFullPath(WriteImage(temp.Path, "castle.png", 8, 8));
+        var menu = Path.GetFullPath(WriteImage(temp.Path, "menu.png", 8, 8));
+        var catalog = new CatalogService(Path.Combine(temp.Path, "catalog.db"));
+        catalog.Rebuild([temp.Path]);
+        StoreText(catalog, tower, "東京タワーの写真");
+        // Text that already has spaces between the characters finds the same words.
+        StoreText(catalog, castle, "大 阪 城");
+        StoreText(catalog, menu, "Café menu");
+
+        foreach (var word in new[] { "東京", "タワー", "写" })
+            Assert.Equal(tower, Assert.Single(catalog.SearchText(word)).SourcePath);
+        Assert.Equal("東京タワーの写真", Assert.Single(catalog.SearchText("東京")).Snippet);
+        Assert.Equal(castle, Assert.Single(catalog.SearchText("大阪")).SourcePath);
+        Assert.Equal(menu, Assert.Single(catalog.SearchText("cafe menu")).SourcePath);
+    }
+
+    [Fact]
+    public void Migration_SpacesChineseAndJapaneseTextReadBeforeVersion11()
+    {
+        using var temp = TestDirectory.Create();
+        var tower = Path.GetFullPath(WriteImage(temp.Path, "tower.png", 8, 8));
+        var dbPath = Path.Combine(temp.Path, "catalog.db");
+        var catalog = new CatalogService(dbPath);
+        catalog.Rebuild([temp.Path]);
+        StoreText(catalog, tower, "placeholder");
+        ExecuteSql(
+            dbPath,
+            """
+            UPDATE catalog_text SET body = '東京タワーの写真';
+            UPDATE catalog_schema_canary SET schema_version = 10;
+            PRAGMA user_version = 10;
+            """);
+
+        var migrated = new CatalogService(dbPath);
+
+        Assert.Equal(11, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(tower, Assert.Single(migrated.SearchText("タワー")).SourcePath);
+    }
+
+    private static void StoreText(CatalogService catalog, string path, string text)
+    {
+        var info = new FileInfo(path);
+        var candidate = new CatalogTextCandidate(path, info.Length, new DateTimeOffset(info.LastWriteTimeUtc).ToUnixTimeSeconds());
+        Assert.True(catalog.StoreRecognizedText(candidate, text));
     }
 
     // V140-284: search finds a photo by the town, region or country nearest its position, and

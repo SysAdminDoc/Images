@@ -8,6 +8,7 @@ All notable changes to **Images** are documented here.
 - On Windows Server 2022, JPEG photos open through Windows' own decoder again. Images treated every Server 2022 install as missing the August 2025 JPEG fix, which never applied to it, and always sent JPEGs to the slower sandboxed decoder. (V140-393)
 - A photo keeps its catalog rating, tags, sidecar location and sidecar date when its `.xmp` sidecar can't be read for a moment, say because Lightroom or darktable has it open mid-write. The catalog used to store "no rating, no tags" until a later scan, so searches and smart collections lost the photo in the meantime. The next scan reads the sidecar again. (V140-380)
 - A rating, keyword or location that Lightroom, darktable or digiKam writes into a photo's `.xmp` sidecar while Images is open now reaches the catalog within a second. Before, it waited for the next launch. Images' own sidecar writes no longer start a rescan of the whole library either. (V140-381)
+- Searching the text Images read in your photos now finds a Chinese or Japanese word anywhere in a line, so 東京 finds 東京タワーの写真. Before, only the whole line matched. Text already in the catalog is updated the first time the new version opens it. (V140-382)
 
 ## v0.2.35 - 2027-01-01
 

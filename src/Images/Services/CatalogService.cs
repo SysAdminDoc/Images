@@ -107,7 +107,7 @@ public sealed record CatalogAssetPage(
 
 public sealed class CatalogService
 {
-    private const int CurrentSchemaVersion = 10;
+    private const int CurrentSchemaVersion = 11;
     private const int SchemaCanaryId = 1;
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(CatalogService));
     private readonly string? _dbPath;
@@ -1539,7 +1539,7 @@ public sealed class CatalogService
                 using var insert = conn.CreateCommand();
                 insert.Transaction = tx;
                 insert.CommandText = "INSERT INTO catalog_text(body) VALUES ($body); SELECT last_insert_rowid();";
-                insert.Parameters.AddWithValue("$body", text);
+                insert.Parameters.AddWithValue("$body", SpaceCjk(text));
                 textRow = Convert.ToInt64(insert.ExecuteScalar(), CultureInfo.InvariantCulture);
             }
 
@@ -1593,12 +1593,12 @@ public sealed class CatalogService
                 """;
             // One quoted FTS5 string is a phrase query, and quoting keeps the user's words from
             // being read as query syntax.
-            cmd.Parameters.AddWithValue("$phrase", "\"" + string.Join(' ', words).Replace("\"", "\"\"", StringComparison.Ordinal) + "\"");
+            cmd.Parameters.AddWithValue("$phrase", "\"" + string.Join(' ', words.Select(SpaceCjk)).Replace("\"", "\"\"", StringComparison.Ordinal) + "\"");
             cmd.Parameters.AddWithValue("$limit", Math.Min(limit, 5_000));
             using var reader = cmd.ExecuteReader();
             var matches = new List<CatalogTextMatch>();
             while (reader.Read())
-                matches.Add(new CatalogTextMatch(reader.GetString(0), reader.IsDBNull(1) ? "" : reader.GetString(1)));
+                matches.Add(new CatalogTextMatch(reader.GetString(0), reader.IsDBNull(1) ? "" : UnspaceCjk(reader.GetString(1))));
             return matches;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or InvalidOperationException or SqliteException)
@@ -2051,6 +2051,12 @@ public sealed class CatalogService
             return;
         }
 
+        if (fromVersion == 10 && toVersion == 11)
+        {
+            Migrate_10_to_11(conn, tx);
+            return;
+        }
+
         throw new InvalidOperationException(Strings.Format(nameof(Strings.CatalogNoMigrationFormat), fromVersion, toVersion));
     }
 
@@ -2186,6 +2192,96 @@ public sealed class CatalogService
             """;
         cmd.ExecuteNonQuery();
     }
+
+    // V140-382: text read before version 11 kept each run of Chinese or Japanese characters as one
+    // token, so a word inside one never matched. Those bodies are rewritten with every Han and kana
+    // character spaced apart, as new text is stored.
+    private static void Migrate_10_to_11(SqliteConnection conn, SqliteTransaction tx)
+    {
+        var rewritten = new List<(long RowId, string Body)>();
+        using (var read = conn.CreateCommand())
+        {
+            read.Transaction = tx;
+            read.CommandText = "SELECT rowid, body FROM catalog_text;";
+            using var reader = read.ExecuteReader();
+            while (reader.Read())
+            {
+                if (reader.IsDBNull(1))
+                    continue;
+                var body = reader.GetString(1);
+                var spaced = SpaceCjk(body);
+                if (!ReferenceEquals(spaced, body))
+                    rewritten.Add((reader.GetInt64(0), spaced));
+            }
+        }
+
+        using var update = conn.CreateCommand();
+        update.Transaction = tx;
+        update.CommandText = "UPDATE catalog_text SET body = $body WHERE rowid = $rowId;";
+        var bodyParameter = update.Parameters.Add("$body", SqliteType.Text);
+        var rowIdParameter = update.Parameters.Add("$rowId", SqliteType.Integer);
+        foreach (var (rowId, body) in rewritten)
+        {
+            bodyParameter.Value = body;
+            rowIdParameter.Value = rowId;
+            update.ExecuteNonQuery();
+        }
+    }
+
+    // V140-382: FTS5's unicode61 tokenizer keeps a run of Han or kana characters as one token. Each
+    // such character becomes a token of its own, in the stored text and the query alike, so a
+    // phrase query finds a word anywhere in a Chinese or Japanese line. Other text comes back as
+    // the same string.
+    internal static string SpaceCjk(string text)
+    {
+        var builder = new StringBuilder(text.Length + 16);
+        var changed = false;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (IsCjk(rune))
+            {
+                if (builder.Length > 0 && builder[builder.Length - 1] != ' ')
+                    builder.Append(' ');
+                builder.Append(rune.ToString()).Append(' ');
+                changed = true;
+            }
+            else if (rune.Value == ' ' && builder.Length > 0 && builder[builder.Length - 1] == ' ')
+            {
+                continue;
+            }
+            else
+            {
+                builder.Append(rune.ToString());
+            }
+        }
+
+        return changed ? builder.ToString().TrimEnd(' ') : text;
+    }
+
+    // A match snippet without the spaces SpaceCjk put between characters.
+    internal static string UnspaceCjk(string text)
+    {
+        var runes = text.EnumerateRunes().ToArray();
+        var builder = new StringBuilder(text.Length);
+        for (var i = 0; i < runes.Length; i++)
+        {
+            if (runes[i].Value == ' ' && i > 0 && i + 1 < runes.Length && IsCjk(runes[i - 1]) && IsCjk(runes[i + 1]))
+                continue;
+            builder.Append(runes[i].ToString());
+        }
+
+        return builder.ToString();
+    }
+
+    private static bool IsCjk(Rune rune) => rune.Value is
+        (>= 0x3040 and <= 0x30FF) or    // Hiragana and Katakana
+        (>= 0x31F0 and <= 0x31FF) or    // Katakana phonetic extensions
+        (>= 0x3400 and <= 0x4DBF) or    // CJK extension A
+        (>= 0x4E00 and <= 0x9FFF) or    // CJK unified ideographs
+        (>= 0xF900 and <= 0xFAFF) or    // CJK compatibility ideographs
+        (>= 0xFF66 and <= 0xFF9F) or    // Halfwidth katakana
+        (>= 0x20000 and <= 0x3FFFF) or  // CJK extensions B onward
+        0x3005 or 0x3006 or 0x3007;     // the iteration mark, closing mark and ideographic zero
 
     // Version 4 kept the size as stored, so a portrait phone photo was listed as landscape. The
     // next scan reads those sizes again, without hashing the files a second time.
