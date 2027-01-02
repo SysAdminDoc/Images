@@ -3510,6 +3510,11 @@
                 Background="{DynamicResource InspectorPanelBrush}"
                 BorderBrush="{DynamicResource HairlineBrush}"
                 BorderThickness="1,0,0,0">
+            <!-- About a quarter of the window's controls. They live in a template that
+                 MainWindow.EnsureRightSidePanel builds once the first picture is on screen,
+                 so launch doesn't wait for them (V140-244). -->
+            <Border.Resources>
+                <DataTemplate x:Key="RightSidePanelContent">
             <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0">
                 <StackPanel Margin="16,12,16,18">
 
@@ -6491,6 +6496,9 @@
 
                 </StackPanel>
             </ScrollViewer>
+                </DataTemplate>
+            </Border.Resources>
+            <ContentPresenter x:Name="RightSidePanelHost" />
         </Border>
     </Grid>
 </Window>

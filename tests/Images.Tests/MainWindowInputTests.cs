@@ -134,12 +134,40 @@ public sealed class MainWindowInputTests : IClassFixture<SettingsRestoreFixture>
         });
     }
 
+    // V140-244: the details panel isn't built with the window, and once built its controls are
+    // found by name as before.
+    [Fact]
+    public void RightSidePanel_IsBuiltAfterTheWindow_AndKeepsItsNames()
+    {
+        WindowThread.Run(() =>
+        {
+            var window = new MainWindow();
+            try
+            {
+                Assert.Null(window.FindName("InspectorOverview"));
+                Assert.Null(window.FindName("SidePreviewItems"));
+
+                window.EnsureRightSidePanel();
+
+                var overview = Assert.IsAssignableFrom<FrameworkElement>(window.FindName("InspectorOverview"));
+                Assert.IsType<ListBox>(window.FindName("SidePreviewItems"));
+                // It binds to the window's view model, so it's the live panel and not a loose copy.
+                Assert.Same(window.DataContext, overview.DataContext);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     [Fact]
     public void PremiumShell_UsesCompactImageFirstHierarchy()
     {
         WindowThread.Run(() =>
         {
             var window = new MainWindow();
+            window.EnsureRightSidePanel();
             try
             {
                 Assert.Equal(52, Assert.IsType<GroupBorder>(window.FindName("WorkflowRail")).Width);
@@ -179,6 +207,7 @@ public sealed class MainWindowInputTests : IClassFixture<SettingsRestoreFixture>
         WindowThread.Run(() =>
         {
             var window = new MainWindow();
+            window.EnsureRightSidePanel();
             try
             {
                 GenerationFact[] facts =
@@ -219,6 +248,7 @@ public sealed class MainWindowInputTests : IClassFixture<SettingsRestoreFixture>
         WindowThread.Run(() =>
         {
             var window = new MainWindow();
+            window.EnsureRightSidePanel();
             try
             {
                 var coordinates = new MetadataFact(Strings.MetadataGps, "45.500000, -122.600000") { Location = PhotoLocation.TryCreate(45.5, -122.6) };
@@ -311,6 +341,7 @@ public sealed class MainWindowInputTests : IClassFixture<SettingsRestoreFixture>
             }
 
             var window = new MainWindow();
+            window.EnsureRightSidePanel();
             try
             {
                 var viewModel = Assert.IsType<Images.ViewModels.MainViewModel>(window.DataContext);

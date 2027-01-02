@@ -320,6 +320,7 @@ public sealed class KeyboardTraversalTests : IClassFixture<SettingsRestoreFixtur
             }
 
             var window = new MainWindow();
+            window.EnsureRightSidePanel();
             try
             {
                 var viewModel = Assert.IsType<MainViewModel>(window.DataContext);

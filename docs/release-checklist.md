@@ -77,6 +77,15 @@ Measured again on 2026-12-31 with the same method on a PC with an Intel Core Ult
 
 The time from the window painting to the first image went from about 85 ms to about 175 ms with 48d41c9, which had the decode host send a picture's header and EXIF facts back as JSON. System.Text.Json's first use cost each new child about 30 ms and the viewer about as much again, even with a source-generated serializer. The header now goes back in binary. The decoder also starts while the main window is built, so the first picture finds a child waiting. Paint to first image is now about 50 ms warm and 60 ms cold. What keeps the first image over the 500 ms target is building and painting the window, about 700 ms here. In 3 of 114 launches of the last build the first image came 0.5 to 2.3 s after the paint with no extra child started, all within 15 minutes on a busy PC. A build with extra timing marks didn't repeat it in 42 launches, so watch for it when measuring.
 
+Measured on 2027-01-02 on the same PC, with each launch held to 4 logical CPUs at below-normal priority in a 2 GB job because other work was running, and the 37 KB `car.jpg` from the test fixtures as the picture. The two builds took turns launch by launch, so compare these rows only with each other.
+
+| Build | Window painted, warm / cold | First image, warm / cold |
+| --- | --- | --- |
+| Before the side panel change (3adb9f4) | 814 / 1044 ms | 869 / 1125 ms |
+| Side panel built after the first image | 771 / 993 ms | 827 / 1055 ms |
+
+The details panel on the right now waits in a template until the first picture is up. Building the window (App startup to `main-window-created`) dropped from about 480 to 445 ms. What's left is about 150 ms before App startup, 445 ms to build the window, 165 ms from Show to shown and 55 ms from paint to the first image. Moving one hidden section at a time into a template has saved 25 to 45 ms each, so getting to 500 ms takes a different kind of launch, not more trimming.
+
 ## Installer Check On A Real PC
 
 The tests read the installer script; they don't run it. Before publishing, install on a PC or virtual machine that can be thrown away:

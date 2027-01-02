@@ -59,6 +59,12 @@ public partial class MainWindow : Window
     private bool _incomingViewQueued;
     private bool _applyingSyncedView;
 
+    // V140-244: the details panel is built after the first frame, once the first picture is up.
+    private bool _firstFrameShown;
+    private bool _rightSidePanelQueued;
+    private bool _rightSidePanelBuilt;
+    private ListBox? _sidePreviewItems;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -73,6 +79,23 @@ public partial class MainWindow : Window
         _titleBarHidden = SettingsService.Instance.GetBool(Keys.HideTitleBar, false);
         StateChanged += (_, _) => UpdateMaximizedOverhang();
         ApplyTitleBar();
+
+        ContentRendered += (_, _) =>
+        {
+            _firstFrameShown = true;
+            QueueRightSidePanel();
+            // A picture that takes a while to decode doesn't leave the panel empty.
+            var fallback = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background, Dispatcher)
+            {
+                Interval = TimeSpan.FromSeconds(2)
+            };
+            fallback.Tick += (_, _) =>
+            {
+                fallback.Stop();
+                EnsureRightSidePanel();
+            };
+            fallback.Start();
+        };
 
         // V20-27: wire the send-to-monitor callback and rebuild the palette so dynamic
         // "Send to monitor N" entries get a live delegate.
@@ -104,6 +127,8 @@ public partial class MainWindow : Window
         };
         Vm.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName is nameof(MainViewModel.CurrentImage) or nameof(MainViewModel.IsOperationBusy))
+                QueueRightSidePanel();
             if (e.PropertyName is nameof(MainViewModel.ShowFilmstrip) or nameof(MainViewModel.ShowSideFolderPreview))
             {
                 QueueCenterCurrentPreviewItems();
@@ -204,8 +229,46 @@ public partial class MainWindow : Window
     private void CenterCurrentPreviewItems()
     {
         CenterCurrentPreviewItem(FilmstripItems);
-        CenterCurrentPreviewItem(SidePreviewItems);
+        if (_sidePreviewItems is not null)
+            CenterCurrentPreviewItem(_sidePreviewItems);
         CenterCurrentPreviewItem(GalleryItems);
+    }
+
+    private void QueueRightSidePanel()
+    {
+        if (_rightSidePanelQueued || _rightSidePanelBuilt || !_firstFrameShown)
+            return;
+        // A picture on its way goes first. Built in the same pass, the panel would hold it back.
+        if (Vm.CurrentImage is null && Vm.IsOperationBusy)
+            return;
+        _rightSidePanelQueued = true;
+        Dispatcher.BeginInvoke(new Action(EnsureRightSidePanel), System.Windows.Threading.DispatcherPriority.Background);
+    }
+
+    /// <summary>
+    /// Builds the details panel from its template (V140-244). Its named controls go into the
+    /// window's name scope, so FindName still finds them.
+    /// </summary>
+    internal void EnsureRightSidePanel()
+    {
+        if (_rightSidePanelBuilt)
+            return;
+        _rightSidePanelBuilt = true;
+        RightSidePanelHost.ContentTemplate = (DataTemplate)RightSidePanel.Resources["RightSidePanelContent"];
+        RightSidePanelHost.SetBinding(ContentPresenter.ContentProperty, new System.Windows.Data.Binding());
+        RightSidePanelHost.ApplyTemplate();
+        if (VisualTreeHelper.GetChildrenCount(RightSidePanelHost) > 0)
+            RegisterPanelNames(VisualTreeHelper.GetChild(RightSidePanelHost, 0));
+        _sidePreviewItems = FindName("SidePreviewItems") as ListBox;
+        QueueCenterCurrentPreviewItems();
+    }
+
+    private void RegisterPanelNames(DependencyObject node)
+    {
+        if (node is FrameworkElement { Name.Length: > 0 } element && FindName(element.Name) is null)
+            RegisterName(element.Name, element);
+        foreach (var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())
+            RegisterPanelNames(child);
     }
 
     private static void CenterCurrentPreviewItem(ListBox items)
