@@ -658,6 +658,8 @@ public static class Keys
     // Viewer chrome
     public const string RememberWindowPlacement = "general.remember-window-placement";
     public const string FilmstripVisible = "viewer.filmstrip.visible";
+    /// <summary>V140-385: a normal window shows no title bar; the picture moves it.</summary>
+    public const string HideTitleBar = "viewer.hide-title-bar";
     public const string MetadataHudVisible = "viewer.metadata-hud.visible";
     public const string ZoomLock = "viewer.zoom-lock";
     public const string TransparencyGrid = "viewer.transparency-grid";

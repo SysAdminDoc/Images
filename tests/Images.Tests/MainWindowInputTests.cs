@@ -63,6 +63,49 @@ public sealed class MainWindowInputTests : IClassFixture<SettingsRestoreFixture>
         });
     }
 
+    // V140-385: hiding the title bar swaps in a WindowChrome with no caption, fullscreen takes it off
+    // and puts it back, the picture moves the window only when nothing else wants the drag, and the
+    // choice is saved.
+    [Fact]
+    public void HideTitleBar_DropsTheCaption_StepsAsideForFullscreen_AndIsSaved()
+    {
+        WindowThread.Run(() =>
+        {
+            var window = new MainWindow();
+            try
+            {
+                var toggleFullscreen = typeof(MainWindow).GetMethod("ToggleFullscreen", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+                window.SetTitleBarHidden(true);
+                var chrome = System.Windows.Shell.WindowChrome.GetWindowChrome(window);
+                Assert.NotNull(chrome);
+                Assert.Equal(0, chrome.CaptionHeight);
+                Assert.True(chrome.ResizeBorderThickness.Left > 0);
+                Assert.True(SettingsService.Instance.GetBool(Keys.HideTitleBar, false));
+
+                toggleFullscreen.Invoke(window, null);
+                Assert.Null(System.Windows.Shell.WindowChrome.GetWindowChrome(window));
+                toggleFullscreen.Invoke(window, null);
+                Assert.NotNull(System.Windows.Shell.WindowChrome.GetWindowChrome(window));
+
+                Assert.True(MainWindow.PictureDragMovesWindow(titleBarHidden: true, fullscreen: false, maximized: false, zoomed: false, clickCount: 1));
+                Assert.False(MainWindow.PictureDragMovesWindow(titleBarHidden: true, fullscreen: false, maximized: false, zoomed: true, clickCount: 1));
+                Assert.False(MainWindow.PictureDragMovesWindow(titleBarHidden: true, fullscreen: true, maximized: false, zoomed: false, clickCount: 1));
+                Assert.False(MainWindow.PictureDragMovesWindow(titleBarHidden: true, fullscreen: false, maximized: true, zoomed: false, clickCount: 1));
+                Assert.False(MainWindow.PictureDragMovesWindow(titleBarHidden: true, fullscreen: false, maximized: false, zoomed: false, clickCount: 2));
+                Assert.False(MainWindow.PictureDragMovesWindow(titleBarHidden: false, fullscreen: false, maximized: false, zoomed: false, clickCount: 1));
+
+                window.SetTitleBarHidden(false);
+                Assert.Null(System.Windows.Shell.WindowChrome.GetWindowChrome(window));
+                Assert.False(SettingsService.Instance.GetBool(Keys.HideTitleBar, true));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     // A ToolTip is typed object, and Binding.StringFormat only applies to string targets, so a
     // tooltip bound that way shows the bare shortcut. Open and Paste must name their action.
     [Fact]

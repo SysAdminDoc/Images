@@ -25,6 +25,23 @@ public sealed class ZoomPanImageTests
         });
     }
 
+    // V140-385: losing the mouse mid-pan ends the pan, so the window can take the drag and the
+    // picture doesn't follow the pointer afterwards with no button down.
+    [Fact]
+    public void LosingTheMouseMidPan_EndsThePan()
+    {
+        RunOnSta(() =>
+        {
+            var control = new ZoomPanImage { Source = MakeBitmap() };
+            var dragStart = typeof(ZoomPanImage).GetField("_dragStart", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            dragStart.SetValue(control, new Point(10, 10));
+
+            control.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.LostMouseCaptureEvent });
+
+            Assert.Null(dragStart.GetValue(control));
+        });
+    }
+
     [Fact]
     public void Wheel_EightSmallStepsZoomLikeOneNotch()
     {

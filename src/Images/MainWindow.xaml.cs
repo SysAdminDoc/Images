@@ -69,6 +69,11 @@ public partial class MainWindow : Window
         ClampWindowToWorkArea();
         Closing += SaveWindowState;
 
+        // V140-385: the title bar can stay hidden in a normal window.
+        _titleBarHidden = SettingsService.Instance.GetBool(Keys.HideTitleBar, false);
+        StateChanged += (_, _) => UpdateMaximizedOverhang();
+        ApplyTitleBar();
+
         // V20-27: wire the send-to-monitor callback and rebuild the palette so dynamic
         // "Send to monitor N" entries get a live delegate.
         Vm.RequestSendToMonitor = SendToMonitor;
@@ -523,6 +528,7 @@ public partial class MainWindow : Window
     {
         Vm.IsPeekMode = true;
         Vm.IsFullscreen = true;          // collapses the side-panel column to 0 width
+        ApplyTitleBar();                 // V140-385: peek has no frame to hide
         WindowStyle = WindowStyle.None;  // borderless
         ResizeMode = ResizeMode.NoResize;
         WindowState = WindowState.Maximized;
@@ -869,6 +875,85 @@ public partial class MainWindow : Window
         }
     }
 
+    // V140-385: with the title bar hidden, a window that isn't fullscreen gets a WindowChrome with no
+    // caption, so it still resizes from its edges and snaps. Dragging the picture moves it, and the
+    // context menu and Alt+Space reach minimize, maximize and close. Fullscreen and peek take it off.
+    private bool _titleBarHidden;
+
+    internal void SetTitleBarHidden(bool hidden)
+    {
+        _titleBarHidden = hidden;
+        SettingsService.Instance.SetBool(Keys.HideTitleBar, hidden);
+        ApplyTitleBar();
+    }
+
+    private void ApplyTitleBar()
+    {
+        var chrome = _titleBarHidden && !Vm.IsFullscreen
+            ? new System.Windows.Shell.WindowChrome
+            {
+                CaptionHeight = 0,
+                ResizeBorderThickness = SystemParameters.WindowResizeBorderThickness,
+                GlassFrameThickness = new Thickness(0),
+                CornerRadius = new CornerRadius(0),
+                UseAeroCaptionButtons = false
+            }
+            : null;
+        System.Windows.Shell.WindowChrome.SetWindowChrome(this, chrome);
+        UpdateMaximizedOverhang();
+    }
+
+    // A maximized window hangs past the screen by its frame on every side. With the caption gone the
+    // picture fills that strip too, so a border of the same size keeps it on screen.
+    private void UpdateMaximizedOverhang()
+    {
+        BorderThickness = WindowState == WindowState.Maximized && System.Windows.Shell.WindowChrome.GetWindowChrome(this) is not null
+            ? WindowChrome.MaximizedOverhang(new WindowInteropHelper(this).Handle)
+            : new Thickness(0);
+    }
+
+    internal static bool PictureDragMovesWindow(bool titleBarHidden, bool fullscreen, bool maximized, bool zoomed, int clickCount)
+        => titleBarHidden && !fullscreen && !maximized && !zoomed && clickCount < 2;
+
+    private void MoveWindowFromPicture(MouseButtonEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed
+            || !PictureDragMovesWindow(_titleBarHidden, Vm.IsFullscreen, WindowState == WindowState.Maximized, Canvas.IsZoomed, e.ClickCount))
+            return;
+
+        // Losing the capture ends the picture's own pan before the window takes the drag.
+        Canvas.ReleaseMouseCapture();
+        e.Handled = true;
+        DragMove();
+    }
+
+    private void HideTitleBarMenuItem_Click(object sender, RoutedEventArgs e)
+        => SetTitleBarHidden(HideTitleBarMenuItem.IsChecked);
+
+    private void ViewportContextMenu_Opened(object sender, RoutedEventArgs e)
+    {
+        var shown = System.Windows.Shell.WindowChrome.GetWindowChrome(this) is not null ? Visibility.Visible : Visibility.Collapsed;
+        WindowCommandsSeparator.Visibility = shown;
+        WindowMinimizeMenuItem.Visibility = shown;
+        WindowMaximizeMenuItem.Visibility = shown;
+        WindowCloseMenuItem.Visibility = shown;
+        WindowMaximizeMenuItem.Header = WindowState == WindowState.Maximized
+            ? Localization.Strings.MainWindowRestore
+            : Localization.Strings.MainWindowMaximize;
+    }
+
+    private void WindowMinimizeMenuItem_Click(object sender, RoutedEventArgs e) => SystemCommands.MinimizeWindow(this);
+
+    private void WindowMaximizeMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (WindowState == WindowState.Maximized)
+            SystemCommands.RestoreWindow(this);
+        else
+            SystemCommands.MaximizeWindow(this);
+    }
+
+    private void WindowCloseMenuItem_Click(object sender, RoutedEventArgs e) => Close();
+
     // V140-188: with more than one monitor, the wallpaper menu also offers each one on its own.
     // Built when the menu opens, so a monitor plugged in since is listed.
     private const string WallpaperMonitorItemTag = "wallpaper-monitor";
@@ -884,6 +969,7 @@ public partial class MainWindow : Window
         var usable = _projector is not null || ProjectorTargets().Count > 0;
         ProjectorMenuItem.IsEnabled = usable;
         ProjectorMenuItem.ToolTip = usable ? null : Localization.Strings.MainShowOnAnotherMonitorOnlyOne;
+        HideTitleBarMenuItem.IsChecked = _titleBarHidden;
     }
 
     private IReadOnlyList<MonitorService.MonitorInfo> ProjectorTargets()
@@ -1165,11 +1251,13 @@ public partial class MainWindow : Window
             ResizeMode = ResizeMode.CanResize;
             Vm.IsFullscreen = false;
             RestoreFullscreenPanels();
+            ApplyTitleBar();
         }
         else
         {
             _preFullscreenState = WindowState;
             _preFullscreenStyle = WindowStyle;
+            System.Windows.Shell.WindowChrome.SetWindowChrome(this, null); // V140-385
             WindowState = WindowState.Normal;
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
@@ -1778,7 +1866,10 @@ public partial class MainWindow : Window
         }
 
         if (!Vm.IsInspectorMode)
+        {
+            MoveWindowFromPicture(e);
             return;
+        }
 
         if (!TrySampleInspectorPixel(e.GetPosition(Canvas), out var sample))
             return;

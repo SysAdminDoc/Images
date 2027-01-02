@@ -15,6 +15,7 @@ All notable changes to **Images** are documented here.
 - A catalog that was found damaged is now opened with the same hardened SQLite settings as every other store, defensive mode included, while Images reads back the folders it watched. Those folders now come back even when the damage took out the page holding their index, since Images reads them from the table itself. Every store Images opens now runs in SQLite's defensive mode. (V140-389)
 - Content Credentials signed with an algorithm the bundled checker doesn't know yet, like the ML-DSA signatures C2PA 2.5 allows, show "Can't check yet" instead of Invalid, the badge a tampered file gets. (V140-388)
 - With the optional OpenImageIO tools staged, multi-part and deep EXR files open through them, every part of a multi-part EXR as its own page. A deep EXR, which the built-in decoder can't read at all, opens flattened. The staging script now fetches OpenImageIO 3.2.4.0, whose OpenEXR 3.5.5 has the fixes Images was waiting for, and clears out an earlier bundle first so an old DLL can't keep EXR on the built-in decoder. (V140-386)
+- View > Hide title bar takes the caption off a normal window. It still resizes from its edges and snaps to the screen sides, dragging the picture moves it when you aren't zoomed in, and minimize, maximize and close are in the right-click menu (Alt+Space opens the window menu too). Full screen and peek mode work as before, and the choice is kept for next time. (V140-385)
 
 ## v0.2.35 - 2027-01-01
 

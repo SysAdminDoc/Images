@@ -378,6 +378,7 @@
                      this Grid, not to descendants. -->
                 <Grid.ContextMenu>
                     <ContextMenu Style="{StaticResource ViewportContextMenu}"
+                                 Opened="ViewportContextMenu_Opened"
                                  AutomationProperties.AutomationId="ViewportContextMenu"
                                  AutomationProperties.Name="{loc:Loc AutomationMainWindowViewportContextMenu}">
                         <MenuItem Header="{loc:Loc MainUiOpen}" Command="{Binding OpenCommand}" InputGestureText="{Binding ShortcutTexts[open]}">
@@ -494,6 +495,13 @@
                                       AutomationProperties.HelpText="{loc:Loc MainSyncViewWithOtherWindowsHelp}"
                                       IsCheckable="True"
                                       Click="SyncViewMenuItem_Click" />
+                            <MenuItem x:Name="HideTitleBarMenuItem"
+                                      Header="{loc:Loc MainHideTitleBar}"
+                                      ToolTip="{loc:Loc MainHideTitleBarHelp}"
+                                      AutomationProperties.AutomationId="ViewportContextMenuHideTitleBar"
+                                      AutomationProperties.HelpText="{loc:Loc MainHideTitleBarHelp}"
+                                      IsCheckable="True"
+                                      Click="HideTitleBarMenuItem_Click" />
                             <MenuItem x:Name="ProjectorMenuItem"
                                       Header="{loc:Loc MainShowOnAnotherMonitor}"
                                       AutomationProperties.AutomationId="ViewportContextMenuProjector"
@@ -717,6 +725,22 @@
                                 <TextBlock Style="{StaticResource MenuItemIcon}" Text="&#xE713;" />
                             </MenuItem.Icon>
                         </MenuItem>
+                        <Separator x:Name="WindowCommandsSeparator" Visibility="Collapsed" />
+                        <MenuItem x:Name="WindowMinimizeMenuItem"
+                                  Header="{loc:Loc MainWindowMinimize}"
+                                  AutomationProperties.AutomationId="ViewportContextMenuMinimize"
+                                  Visibility="Collapsed"
+                                  Click="WindowMinimizeMenuItem_Click" />
+                        <MenuItem x:Name="WindowMaximizeMenuItem"
+                                  Header="{loc:Loc MainWindowMaximize}"
+                                  AutomationProperties.AutomationId="ViewportContextMenuMaximize"
+                                  Visibility="Collapsed"
+                                  Click="WindowMaximizeMenuItem_Click" />
+                        <MenuItem x:Name="WindowCloseMenuItem"
+                                  Header="{loc:Loc Close}"
+                                  AutomationProperties.AutomationId="ViewportContextMenuClose"
+                                  Visibility="Collapsed"
+                                  Click="WindowCloseMenuItem_Click" />
                     </ContextMenu>
                 </Grid.ContextMenu>
 

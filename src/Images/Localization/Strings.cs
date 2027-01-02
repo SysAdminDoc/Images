@@ -1337,6 +1337,11 @@ public static class Strings
     public static string BatchWebGalleryDoneFormat => Get(nameof(BatchWebGalleryDoneFormat));
     public static string MainSyncViewWithOtherWindows => Get(nameof(MainSyncViewWithOtherWindows));
     public static string MainSyncViewWithOtherWindowsHelp => Get(nameof(MainSyncViewWithOtherWindowsHelp));
+    public static string MainHideTitleBar => Get(nameof(MainHideTitleBar));
+    public static string MainHideTitleBarHelp => Get(nameof(MainHideTitleBarHelp));
+    public static string MainWindowMinimize => Get(nameof(MainWindowMinimize));
+    public static string MainWindowMaximize => Get(nameof(MainWindowMaximize));
+    public static string MainWindowRestore => Get(nameof(MainWindowRestore));
     public static string MainSyncViewOn => Get(nameof(MainSyncViewOn));
     public static string MainSyncViewTurnedOffElsewhere => Get(nameof(MainSyncViewTurnedOffElsewhere));
     public static string MainSyncViewFailedFormat => Get(nameof(MainSyncViewFailedFormat));

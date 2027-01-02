@@ -4197,6 +4197,21 @@ Details written to:
   <data name="MainSyncViewWithOtherWindowsHelp" xml:space="preserve">
     <value>[!!!!!!!!!!!! Zoom and pan follow the other Images windows on this PC that have sync turned on. Turning it off here turns it off in all of them. !!!!!!!!!!!!]</value>
   </data>
+  <data name="MainHideTitleBar" xml:space="preserve">
+    <value>[!!!! Hide title bar !!!!]</value>
+  </data>
+  <data name="MainHideTitleBarHelp" xml:space="preserve">
+    <value>[!!!!!!!!!!!! Drag the picture to move the window. Right-click it to minimize, maximize or close. !!!!!!!!!!!!]</value>
+  </data>
+  <data name="MainWindowMinimize" xml:space="preserve">
+    <value>[!! Minimize !!]</value>
+  </data>
+  <data name="MainWindowMaximize" xml:space="preserve">
+    <value>[!! Maximize !!]</value>
+  </data>
+  <data name="MainWindowRestore" xml:space="preserve">
+    <value>[!! Restore !!]</value>
+  </data>
   <data name="MainSyncViewOn" xml:space="preserve">
     <value>[!!!!!!!!!!!! Sync view is on. Turn it on in another Images window to move them together. !!!!!!!!!!!!]</value>
   </data>

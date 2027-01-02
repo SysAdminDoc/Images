@@ -1400,6 +1400,13 @@ public sealed class ZoomPanImage : ContentControl
     // state. Capture is already gone here, so do not call ReleaseMouseCapture (avoids re-entry).
     private void OnCaptureLost()
     {
+        // A pan ends with the capture too. Otherwise the picture follows the pointer with no button
+        // down, and the window can't take the drag when the title bar is hidden (V140-385).
+        if (_dragStart is not null)
+        {
+            _dragStart = null;
+            Cursor = InspectorMode ? Cursors.Cross : Cursors.Arrow;
+        }
         if (_zoomSelectStart is not null)
         {
             _zoomSelectStart = null;

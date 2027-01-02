@@ -29,6 +29,31 @@ internal static class WindowChrome
     // DWMWA_COLOR_DEFAULT per dwmapi.h — resets a color attribute to the system default.
     private const int DwmColorDefault = unchecked((int)0xFFFFFFFF);
 
+    private const int SM_CXSIZEFRAME = 32;
+    private const int SM_CYSIZEFRAME = 33;
+    private const int SM_CXPADDEDBORDER = 92;
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetricsForDpi(int index, uint dpi);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    /// <summary>
+    /// How far a maximized resizable window reaches past the screen on each side, in device-independent
+    /// pixels: its sizing frame plus the padded border (V140-385).
+    /// </summary>
+    public static System.Windows.Thickness MaximizedOverhang(IntPtr hwnd)
+    {
+        var dpi = hwnd == IntPtr.Zero ? 0u : GetDpiForWindow(hwnd);
+        if (dpi == 0)
+            dpi = 96;
+        var padded = GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+        var x = (GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi) + padded) * 96.0 / dpi;
+        var y = (GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi) + padded) * 96.0 / dpi;
+        return new System.Windows.Thickness(x, y, x, y);
+    }
+
     public static void ApplyDarkCaption(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero) return;

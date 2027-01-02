@@ -23,6 +23,7 @@ public sealed class SettingsTransferService
             {
                 [Keys.RememberWindowPlacement] = IsBool,
                 [Keys.FilmstripVisible] = IsBool,
+                [Keys.HideTitleBar] = IsBool,
                 [Keys.MetadataHudVisible] = IsBool,
                 [Keys.ZoomLock] = IsBool,
                 [Keys.TransparencyGrid] = IsBool,
