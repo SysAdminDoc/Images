@@ -36,6 +36,8 @@ internal static class WicJpegSecurityPolicy
             [19041] = 6216,
             [19044] = 6216,
             [19045] = 6216,
+            // Server 2022 wasn't affected; 3989 is its August 2025 update.
+            [20348] = 3989,
             [22621] = 5768,
             [22631] = 5768,
             [26100] = 4946,

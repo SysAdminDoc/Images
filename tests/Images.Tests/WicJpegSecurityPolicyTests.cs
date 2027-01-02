@@ -7,6 +7,8 @@ public sealed class WicJpegSecurityPolicyTests
     [Theory]
     [InlineData(10, 0, 19041, 6215, false)]
     [InlineData(10, 0, 19041, 6216, true)]
+    [InlineData(10, 0, 20348, 3988, false)]
+    [InlineData(10, 0, 20348, 3989, true)]
     [InlineData(10, 0, 22621, 5767, false)]
     [InlineData(10, 0, 22631, 5768, true)]
     [InlineData(10, 0, 26100, 4945, false)]
