@@ -12,6 +12,7 @@ All notable changes to **Images** are documented here.
 - Release tooling: `scripts/Test-InstallerUpgrade.ps1` runs the silent upgrade from the last release while Explorer's thumbnail helper holds the old handler. It checks the setup exit code, the installed handler's hash, the pending restart list and a fresh thumbnail, then puts the new build back on the PC. (V140-384)
 - Docs: the installer comment and the release checklist now say what Inno Setup 6.7.4 left open. A Setup started from an elevated prompt still hands its redirection guard to the first Images run. (V140-390)
 - Content Credentials signed with an algorithm the bundled checker doesn't know yet, like the ML-DSA signatures C2PA 2.5 allows, show "Can't check yet" instead of Invalid, the badge a tampered file gets. (V140-388)
+- With the optional OpenImageIO tools staged, multi-part and deep EXR files open through them, every part of a multi-part EXR as its own page. A deep EXR, which the built-in decoder can't read at all, opens flattened. The staging script now fetches OpenImageIO 3.2.4.0, whose OpenEXR 3.5.5 has the fixes Images was waiting for, and clears out an earlier bundle first so an old DLL can't keep EXR on the built-in decoder. (V140-386)
 
 ## v0.2.35 - 2027-01-01
 

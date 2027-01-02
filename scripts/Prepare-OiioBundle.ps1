@@ -2,9 +2,9 @@
 param(
     [string] $Source,
     [string] $Destination = "",
-    [string] $ArtifactUrl = "https://files.pythonhosted.org/packages/b3/7c/c8fe259836b860f0e26373a3421703f6ad789a1423a0c12faf04b5306f07/openimageio-3.2.3.0-cp312-cp312-win_amd64.whl",
-    [string] $ArtifactSha256 = "8668c99b3c3905de5f204c386d3eb01d5e537f21f24517f567d6a16f4f200ea2",
-    [string] $ExpectedVersion = "3.2.3.0",
+    [string] $ArtifactUrl = "https://files.pythonhosted.org/packages/18/f7/eaeac9b63ee0dfd30b10abe36ded82e94d5f6d3c4c49796d8fe80cd779e1/openimageio-3.2.4.0-cp312-cp312-win_amd64.whl",
+    [string] $ArtifactSha256 = "4119acc32a40c9a99ece756cb79ddd7615389f06d67b119873487a28e220911c",
+    [string] $ExpectedVersion = "3.2.4.0",
     [switch] $Force
 )
 
@@ -75,6 +75,17 @@ try {
     New-Item -ItemType Directory -Path $destinationFull -Force | Out-Null
     if ((Test-Path -LiteralPath (Join-Path $destinationFull "oiiotool.exe")) -and -not $Force) {
         throw "Destination already has oiiotool.exe. Re-run with -Force to replace it."
+    }
+
+    # The library DLLs carry their version in their names, so the old bundle's files go first.
+    # Left behind, an old OpenEXR DLL would count as the bundle's OpenEXR and hold EXR back.
+    # README.txt is the checked-in note and stays.
+    Get-ChildItem -LiteralPath $destinationFull -File |
+        Where-Object { $_.Extension -in ".dll", ".exe" -or $_.Name -eq "PROVENANCE.txt" } |
+        Remove-Item -Force
+    $oldLicenses = Join-Path $destinationFull "licenses"
+    if (Test-Path -LiteralPath $oldLicenses) {
+        Remove-Item -LiteralPath $oldLicenses -Recurse -Force
     }
 
     # The two tools and the DLLs they load. maketx and the Python module stay out.

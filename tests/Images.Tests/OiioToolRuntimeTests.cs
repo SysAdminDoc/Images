@@ -11,12 +11,12 @@ public sealed class OiioToolRuntimeTests
 {
     private static string StagedDirectory => Path.Combine(InstallerScript.RepositoryRoot(), "src", "Images", "Codecs", "OpenImageIO");
 
-    // With the tools staged and the setting on, a DPX and a two-part EXR open through oiiotool
-    // (the EXR as two pages), and idiff tells a copy from a changed file with its largest error.
-    // The floor is lowered here so the multi-part path stays covered while the pinned wheel still
-    // carries an OpenEXR older than the fixes.
+    // With the tools staged and the setting on, a DPX, a two-part EXR and a deep EXR open through
+    // oiiotool (the two-part EXR as two pages, the deep one flattened), and idiff tells a copy from a
+    // changed file with its largest error. The pinned 3.2.4.0 wheel carries OpenEXR 3.5.5, so the
+    // EXR floor isn't lowered (V140-386).
     [Fact]
-    public void StagedTools_OpenDpxAndMultiPartExr_AndMeasureDifferences()
+    public void StagedTools_OpenDpxAndMultiPartAndDeepExr_AndMeasureDifferences()
     {
         if (!File.Exists(Path.Combine(StagedDirectory, "oiiotool.exe")))
             Assert.Skip("Stage the OpenImageIO tools with scripts/Prepare-OiioBundle.ps1 to run this.");
@@ -30,19 +30,26 @@ public sealed class OiioToolRuntimeTests
         Oiiotool("--pattern", "constant:color=1,0.5,0.25", "64x48", "3", "--attrib", "oiio:subimagename", "beauty",
             "--pattern", "constant:color=0.5", "64x48", "1", "--chnames", "Z", "--attrib", "oiio:subimagename", "depth",
             "--siappend", "-d", "half", "-o", exr);
+        var deep = Path.Combine(temp.Path, "deep.exr");
+        Oiiotool("--pattern", "constant:color=1,0.5,0.25,1", "64x48", "4", "--deepen", "-d", "half", "-o", deep);
 
-        // Magick.NET alone shows one part of the two.
+        // Magick.NET alone shows one part of the two and can't read the deep file at all.
         Assert.Equal(1, ImageLoader.Load(exr).Pages?.PageCount ?? 1);
+        Assert.Throws<InvalidOperationException>(() => ImageLoader.Load(deep));
 
         var previousCache = OiioToolRuntime.CacheDirectory;
-        var previousFloor = OiioToolRuntime.MinimumOpenExr;
         OiioToolRuntime.DirectoryOverride = StagedDirectory;
         OiioToolRuntime.CacheDirectory = Path.Combine(temp.Path, "oiio");
-        OiioToolRuntime.MinimumOpenExr = new Version(3, 5, 0);
         OiioToolRuntime.Enabled = true;
         try
         {
+            Assert.False(OiioToolRuntime.HoldsExrBack);
             Assert.True(OiioToolRuntime.Handles(exr));
+            Assert.True(OiioToolRuntime.Handles(deep));
+
+            var flattened = ImageLoader.Load(deep);
+            Assert.StartsWith("OpenImageIO", flattened.DecoderUsed);
+            Assert.Equal((64, 48), (flattened.PixelWidth, flattened.PixelHeight));
 
             var plate = ImageLoader.Load(dpx);
             Assert.StartsWith("OpenImageIO", plate.DecoderUsed);
@@ -69,7 +76,6 @@ public sealed class OiioToolRuntimeTests
             OiioToolRuntime.Enabled = false;
             OiioToolRuntime.DirectoryOverride = null;
             OiioToolRuntime.CacheDirectory = previousCache;
-            OiioToolRuntime.MinimumOpenExr = previousFloor;
         }
     }
 
