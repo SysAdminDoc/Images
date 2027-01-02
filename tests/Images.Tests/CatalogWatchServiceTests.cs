@@ -111,6 +111,45 @@ public sealed class CatalogWatchServiceTests
         Assert.NotNull(catalog.GetByPath(photo));
     }
 
+    // V140-381: a rating another program writes into a sidecar while Images runs reaches the
+    // catalog without a restart, and Images' own sidecar write doesn't start a scan.
+    [Fact]
+    public async Task ASidecarAnotherProgramChanges_ReachesTheCatalog_AndImagesOwnWriteStartsNoScan()
+    {
+        using var temp = TestDirectory.Create();
+        var library = Directory.CreateDirectory(Path.Combine(temp.Path, "library")).FullName;
+        var photo = Path.Combine(library, "photo.png");
+        using (var image = new MagickImage(MagickColors.Green, 4, 4) { Format = MagickFormat.Png })
+            image.Write(photo);
+        var catalog = new CatalogService(Path.Combine(temp.Path, "catalog.db"));
+        Assert.True(catalog.RegisterRoot(library));
+        using var watcher = new CatalogWatchService(catalog, TimeSpan.FromMilliseconds(40), TimeSpan.FromHours(1));
+        await watcher.StartAsync(TestContext.Current.CancellationToken);
+
+        File.WriteAllText(photo + ".xmp", RatedSidecar(3));
+        await WaitUntil(() => catalog.GetByPath(photo)?.Rating == 3);
+        int settled;
+        do
+        {
+            settled = watcher.RefreshCount;
+            await Task.Delay(300, TestContext.Current.CancellationToken);
+        }
+        while (watcher.RefreshCount != settled);
+
+        SidecarWriter.SaveAtomically(System.Xml.Linq.XDocument.Parse(RatedSidecar(5)), photo + ".xmp");
+        Assert.True(catalog.RefreshSidecar(photo));
+        await Task.Delay(600, TestContext.Current.CancellationToken);
+
+        Assert.Equal(settled, watcher.RefreshCount);
+        Assert.Equal(5, catalog.GetByPath(photo)!.Rating);
+
+        static string RatedSidecar(int rating) => $"""
+            <x:xmpmeta xmlns:x="adobe:ns:meta/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:xmp="http://ns.adobe.com/xap/1.0/">
+              <rdf:RDF><rdf:Description xmp:Rating="{rating}"/></rdf:RDF>
+            </x:xmpmeta>
+            """;
+    }
+
     private static async Task WaitUntil(Func<bool> condition)
     {
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);

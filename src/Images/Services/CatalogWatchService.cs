@@ -185,6 +185,24 @@ public sealed class CatalogWatchService : IDisposable
 
     private void CatalogChanged(object sender, FileSystemEventArgs e)
     {
+        // Images' own swap files (SidecarWriter's temp copy and the backup AtomicFileReplace
+        // deletes) come and go with every write it makes; they are never photos or folders.
+        var name = Path.GetFileName(e.FullPath);
+        if (name.EndsWith(".images-tmp", StringComparison.OrdinalIgnoreCase) ||
+            (name.StartsWith(".images-replace-", StringComparison.Ordinal) && name.EndsWith(".bak", StringComparison.OrdinalIgnoreCase)))
+            return;
+
+        // V140-381: a sidecar another program changed reaches the catalog now, not at the next
+        // launch; the scan re-reads only the photos whose sidecar time moved. Images' own writes
+        // are already in the catalog (RefreshSidecar), so they don't start a scan.
+        if (e.ChangeType != WatcherChangeTypes.Deleted &&
+            string.Equals(Path.GetExtension(e.FullPath), ".xmp", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!SidecarWriter.IsOwnWrite(e.FullPath))
+                ScheduleRefresh();
+            return;
+        }
+
         var renamedSupportedSource = e is RenamedEventArgs renamed && SupportedImageFormats.IsSupported(renamed.OldFullPath);
         if (e.ChangeType != WatcherChangeTypes.Deleted &&
             !SupportedImageFormats.IsSupported(e.FullPath) &&

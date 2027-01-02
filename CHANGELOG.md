@@ -7,6 +7,7 @@ All notable changes to **Images** are documented here.
 - The Windows codec safety check now knows Windows 10 LTSC 2021, Windows Server 2022 and Windows Server 2025. A PC or server without the December 2026 update used to get no warning and kept decoding pictures through Windows. Server 2025 shares its build number with Windows 11 24H2 but has its own update numbers, so it always looked current. The warning now names all five December fixes (CVE-2026-126515, CVE-2026-125499, CVE-2026-122573, CVE-2026-122205 and CVE-2026-125497). (V140-378)
 - On Windows Server 2022, JPEG photos open through Windows' own decoder again. Images treated every Server 2022 install as missing the August 2025 JPEG fix, which never applied to it, and always sent JPEGs to the slower sandboxed decoder. (V140-393)
 - A photo keeps its catalog rating, tags, sidecar location and sidecar date when its `.xmp` sidecar can't be read for a moment, say because Lightroom or darktable has it open mid-write. The catalog used to store "no rating, no tags" until a later scan, so searches and smart collections lost the photo in the meantime. The next scan reads the sidecar again. (V140-380)
+- A rating, keyword or location that Lightroom, darktable or digiKam writes into a photo's `.xmp` sidecar while Images is open now reaches the catalog within a second. Before, it waited for the next launch. Images' own sidecar writes no longer start a rescan of the whole library either. (V140-381)
 
 ## v0.2.35 - 2027-01-01
 
