@@ -1874,10 +1874,12 @@ public sealed class CatalogService
         try
         {
             var readOnly = new SqliteConnectionStringBuilder { DataSource = dbPath, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString();
-            using var conn = new SqliteConnection(readOnly);
-            conn.Open();
+            // A file already known to be damaged gets the same hardened connection as every store (V140-389).
+            using var conn = SqliteConnectionPolicy.Open(readOnly);
             using var cmd = conn.CreateCommand();
-            cmd.CommandText = "SELECT root_path FROM catalog_roots;";
+            // NOT INDEXED reads the table's own pages. The primary key's index lives on a later page,
+            // which a cut-off file loses first.
+            cmd.CommandText = "SELECT root_path FROM catalog_roots NOT INDEXED;";
             using var reader = cmd.ExecuteReader();
             var roots = new List<string>();
             while (reader.Read())

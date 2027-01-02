@@ -6,13 +6,14 @@ namespace Images.Tests;
 public sealed class SqliteConnectionPolicyTests
 {
     [Fact]
-    public void Open_DisablesTrustedSchemaAndMeetsRuntimeFloor()
+    public void Open_DisablesTrustedSchema_TurnsOnDefensiveMode_AndMeetsRuntimeFloor()
     {
         using var connection = SqliteConnectionPolicy.Open("Data Source=:memory:");
 
         using var command = connection.CreateCommand();
         command.CommandText = "PRAGMA trusted_schema;";
         Assert.Equal(0, Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture));
+        Assert.True(SqliteConnectionPolicy.IsDefensive(connection));
 
         var runtimeVersion = SqliteConnectionPolicy.GetRuntimeVersion(connection);
         Assert.True(

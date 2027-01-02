@@ -4054,6 +4054,7 @@ public static class Strings
     public static string ShellIntegrationPathRequired => Get(nameof(ShellIntegrationPathRequired));
     public static string ShellIntegrationTargetRequired => Get(nameof(ShellIntegrationTargetRequired));
     public static string SqliteTrustedSchemaNotHardened => Get(nameof(SqliteTrustedSchemaNotHardened));
+    public static string SqliteDefensiveNotHardened => Get(nameof(SqliteDefensiveNotHardened));
     public static string StoreExtensionAv1Name => Get(nameof(StoreExtensionAv1Name));
     public static string StoreExtensionHeifName => Get(nameof(StoreExtensionHeifName));
     public static string StoreExtensionHevcName => Get(nameof(StoreExtensionHevcName));

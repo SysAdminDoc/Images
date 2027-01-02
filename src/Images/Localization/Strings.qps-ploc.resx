@@ -13516,6 +13516,9 @@ Details written to:
   <data name="ShellIntegrationTargetRequired" xml:space="preserve">
     <value>[!!!!!!! A shell target is required. !!!!!!!]</value>
   </data>
+  <data name="SqliteDefensiveNotHardened" xml:space="preserve">
+    <value>[!!!!!!!!!!!! SQLite defensive mode could not be turned on. !!!!!!!!!!!!]</value>
+  </data>
   <data name="SqliteTrustedSchemaNotHardened" xml:space="preserve">
     <value>[!!!!!!!!!!!! SQLite trusted-schema hardening could not be enabled. !!!!!!!!!!!!]</value>
   </data>

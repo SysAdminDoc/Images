@@ -708,6 +708,39 @@ public sealed class CatalogServiceTests
         Assert.Equal("ok", ReadString(dbPath, "PRAGMA integrity_check;"));
     }
 
+    // V140-389: the damaged file is read through the hardened connection, and the folders it watched
+    // come back from the table's own page even when the primary key's index page is gone too.
+    [Fact]
+    public void EnsureSchema_BringsBackTheWatchedFoldersOfADamagedCatalog()
+    {
+        using var temp = TestDirectory.Create();
+        var photos = Directory.CreateDirectory(Path.Combine(temp.Path, "photos")).FullName;
+        WriteImage(photos, "a.png", 16, 16);
+        var dbPath = Path.Combine(temp.Path, "catalog.db");
+        var first = new CatalogService(dbPath);
+        first.RegisterRoot(photos);
+        first.Rebuild([photos]);
+        SqliteConnection.ClearAllPools();
+        var pageSize = ReadInt(dbPath, "PRAGMA page_size;");
+        var assetsPage = ReadInt(dbPath, "SELECT rootpage FROM sqlite_schema WHERE name = 'catalog_assets';");
+        var rootsIndexPage = ReadInt(dbPath, "SELECT rootpage FROM sqlite_schema WHERE name = 'sqlite_autoindex_catalog_roots_1';");
+        SqliteConnection.ClearAllPools();
+        using (var file = new FileStream(dbPath, FileMode.Open, FileAccess.Write))
+        {
+            var garbage = Enumerable.Repeat((byte)0xFF, pageSize).ToArray();
+            foreach (var page in new[] { assetsPage, rootsIndexPage })
+            {
+                file.Position = (long)(page - 1) * pageSize;
+                file.Write(garbage);
+            }
+        }
+
+        var service = new CatalogService(dbPath);
+
+        Assert.NotNull(service.SetAsidePath);
+        Assert.Contains(service.GetRoots(), root => string.Equals(root.RootPath, photos, StringComparison.OrdinalIgnoreCase));
+    }
+
     // V140-54: a catalog another program holds is left alone, reported as in use, and opens once
     // the other program lets go.
     [Fact]
