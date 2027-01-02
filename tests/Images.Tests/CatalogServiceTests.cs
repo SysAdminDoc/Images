@@ -50,6 +50,49 @@ public sealed class CatalogServiceTests
         Assert.Equal(asset.Tags, stored.Tags);
     }
 
+    // V140-380: a sidecar another program holds open mid-scan used to read as "no rating, no tags".
+    [Fact]
+    public void Rebuild_KeepsStoredMarks_WhileTheSidecarCantBeRead_AndClearsThemOnceItReadsEmpty()
+    {
+        using var temp = TestDirectory.Create();
+        var source = WriteImage(temp.Path, "photo.png", 8, 8);
+        var sidecar = source + ".xmp";
+        WriteSidecar("""<rdf:Description xmp:Rating="4"><dc:subject><rdf:Bag><rdf:li>trip</rdf:li></rdf:Bag></dc:subject></rdf:Description>""", 0);
+        var service = new CatalogService(Path.Combine(temp.Path, "catalog.db"));
+        service.Rebuild([temp.Path]);
+
+        WriteSidecar("""<rdf:Description xmp:Rating="2"><dc:subject><rdf:Bag><rdf:li>home</rdf:li></rdf:Bag></dc:subject></rdf:Description>""", 1);
+        using (new FileStream(sidecar, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var held = Assert.Single(service.Rebuild([temp.Path]).Assets);
+            Assert.Equal(4, held.Rating);
+            Assert.Equal(new[] { "trip" }, held.Tags);
+            Assert.False(service.RefreshSidecar(source));
+            Assert.Equal(4, service.GetByPath(source)!.Rating);
+        }
+
+        // The sidecar time stayed at the old read, so the next scan reads it again.
+        var reread = Assert.Single(service.Rebuild([temp.Path]).Assets);
+        Assert.Equal(2, reread.Rating);
+        Assert.Equal(new[] { "home" }, reread.Tags);
+
+        WriteSidecar("<rdf:Description/>", 2);
+        var cleared = Assert.Single(service.Rebuild([temp.Path]).Assets);
+        Assert.Null(cleared.Rating);
+        Assert.Empty(cleared.Tags);
+
+        void WriteSidecar(string description, int minutes)
+        {
+            File.WriteAllText(sidecar, $"""
+                <x:xmpmeta xmlns:x="adobe:ns:meta/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+                  <rdf:RDF>{description}</rdf:RDF>
+                </x:xmpmeta>
+                """);
+            // Sidecar times are compared to the second, so each write gets its own minute.
+            File.SetLastWriteTimeUtc(sidecar, new DateTime(2026, 6, 1, 12, minutes, 0, DateTimeKind.Utc));
+        }
+    }
+
     [Fact]
     public void Search_LeavesOutAWordWithADash_AndSearchesALoneDashOrDoubleDashAsWritten()
     {

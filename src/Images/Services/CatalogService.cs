@@ -45,6 +45,12 @@ public sealed record CatalogAssetRecord(
 
     /// <summary>Geo/time/camera EXIF facts, never null in practice (defaults to Empty).</summary>
     public CatalogExifFacts ExifFacts => Exif ?? CatalogExifFacts.Empty;
+
+    /// <summary>
+    /// V140-380: the sidecar was there but couldn't be read (held open, mid-write, over the size
+    /// limit), so the stored rating, tags and sidecar facts are kept rather than cleared.
+    /// </summary>
+    public bool SidecarUnreadable { get; init; }
 }
 
 public sealed record CatalogRebuildResult(
@@ -1039,7 +1045,8 @@ public sealed class CatalogService
 
     /// <summary>
     /// Re-reads one indexed photo's sidecar (rating, tags) after the app wrote to it, so the
-    /// catalog shows the change without a rescan. Returns false when the photo isn't indexed.
+    /// catalog shows the change without a rescan. Returns false when the photo isn't indexed or
+    /// its sidecar can't be read right now; the stored marks then stay for the next scan.
     /// </summary>
     public bool RefreshSidecar(string sourcePath)
     {
@@ -1050,6 +1057,8 @@ public sealed class CatalogService
         {
             var normalizedPath = Path.GetFullPath(sourcePath);
             var sidecar = ReadSidecarState(normalizedPath);
+            if (sidecar.Unreadable)
+                return false;
             var tags = WithPeople(sidecar.Tags, ReadEmbeddedPeople(normalizedPath));
             using var conn = Open();
             using var tx = conn.BeginTransaction();
@@ -2566,7 +2575,11 @@ public sealed class CatalogService
         var sidecar = ReadSidecarState(info.FullName);
         var tags = WithPeople(sidecar.Tags, facts.People ?? []);
         var palette = facts.Palette;
-        var exif = WithFileNameDate(WithSidecarDate(WithSidecarLocation(header?.Exif ?? CatalogExifFacts.Empty, sidecar, info.FullName), sidecar), info.FullName);
+        var exif = WithSidecarDate(WithSidecarLocation(header?.Exif ?? CatalogExifFacts.Empty, sidecar, info.FullName), sidecar);
+        // A date from the file name would stand in for one the unread sidecar may hold; the upsert
+        // keeps the stored date instead.
+        if (!sidecar.Unreadable)
+            exif = WithFileNameDate(exif, info.FullName);
         var format = Path.GetExtension(info.Name).TrimStart('.').ToUpperInvariant();
         var contentKind = header is null
             ? null
@@ -2591,7 +2604,8 @@ public sealed class CatalogService
             exif,
             facts.PerceptualHash)
         {
-            ContentKind = contentKind
+            ContentKind = contentKind,
+            SidecarUnreadable = sidecar.Unreadable
         };
     }
 
@@ -2813,14 +2827,14 @@ public sealed class CatalogService
                 height = excluded.height,
                 format = excluded.format,
                 codec = excluded.codec,
-                rating = excluded.rating,
-                sidecar_path = excluded.sidecar_path,
-                sidecar_modified_utc = excluded.sidecar_modified_utc,
+                rating = CASE WHEN $keepSidecar THEN catalog_assets.rating ELSE excluded.rating END,
+                sidecar_path = CASE WHEN $keepSidecar THEN catalog_assets.sidecar_path ELSE excluded.sidecar_path END,
+                sidecar_modified_utc = CASE WHEN $keepSidecar THEN catalog_assets.sidecar_modified_utc ELSE excluded.sidecar_modified_utc END,
                 scanned_utc = excluded.scanned_utc,
                 palette = excluded.palette,
-                gps_lat = excluded.gps_lat,
-                gps_lon = excluded.gps_lon,
-                captured_utc = excluded.captured_utc,
+                gps_lat = CASE WHEN $keepSidecar AND excluded.gps_lat IS NULL THEN catalog_assets.gps_lat ELSE excluded.gps_lat END,
+                gps_lon = CASE WHEN $keepSidecar AND excluded.gps_lat IS NULL THEN catalog_assets.gps_lon ELSE excluded.gps_lon END,
+                captured_utc = CASE WHEN $keepSidecar AND excluded.captured_utc IS NULL THEN catalog_assets.captured_utc ELSE excluded.captured_utc END,
                 camera_make = excluded.camera_make,
                 camera_model = excluded.camera_model,
                 lens_model = excluded.lens_model,
@@ -2836,6 +2850,7 @@ public sealed class CatalogService
                 color_grid_state = 0;
             """;
         AddAssetParameters(cmd, asset);
+        cmd.Parameters.AddWithValue("$keepSidecar", asset.SidecarUnreadable ? 1 : 0);
         cmd.ExecuteNonQuery();
 
         cmd.Parameters.Clear();
@@ -2843,10 +2858,15 @@ public sealed class CatalogService
         cmd.Parameters.AddWithValue("$path", asset.SourcePath);
         var assetId = Convert.ToInt64(cmd.ExecuteScalar() ?? 0, CultureInfo.InvariantCulture);
 
-        cmd.Parameters.Clear();
-        cmd.CommandText = "DELETE FROM catalog_tags WHERE asset_id = $assetId;";
-        cmd.Parameters.AddWithValue("$assetId", assetId);
-        cmd.ExecuteNonQuery();
+        // An unread sidecar says nothing about the tags, so the stored ones stay and only the
+        // file's own (its named faces) are added.
+        if (!asset.SidecarUnreadable)
+        {
+            cmd.Parameters.Clear();
+            cmd.CommandText = "DELETE FROM catalog_tags WHERE asset_id = $assetId;";
+            cmd.Parameters.AddWithValue("$assetId", assetId);
+            cmd.ExecuteNonQuery();
+        }
 
         foreach (var tag in asset.Tags)
         {
@@ -3060,7 +3080,7 @@ public sealed class CatalogService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or System.Xml.XmlException or InvalidOperationException or InvalidDataException)
         {
             Log.LogDebug(ex, "Could not read catalog sidecar {Path}", sidecarPath);
-            return new SidecarState(sidecarPath, null, null, []);
+            return new SidecarState(sidecarPath, null, null, []) { Unreadable = true };
         }
     }
 
@@ -3257,5 +3277,8 @@ public sealed class CatalogService
         public (double Latitude, double Longitude)? Location { get; init; }
 
         public DateTimeOffset? Taken { get; init; }
+
+        /// <summary>The sidecar exists but couldn't be read, so nothing is known about its marks.</summary>
+        public bool Unreadable { get; init; }
     }
 }
