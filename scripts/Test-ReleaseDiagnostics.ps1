@@ -29,8 +29,9 @@ function Assert-Contains {
         [Parameter(Mandatory = $true)] [string] $Label
     )
 
+    # Every missing line is collected, so one run names them all.
     if ($Text -notmatch $Pattern) {
-        throw "$Label did not contain required pattern: $Pattern"
+        $script:diagnosticFailures.Add("$Label did not contain required pattern: $Pattern")
     }
 }
 
@@ -89,6 +90,7 @@ function Test-DiagnosticDirectory {
     $systemInfoPath = Join-Path $LogDir "$safeLabel-system-info.txt"
     $codecReportPath = Join-Path $LogDir "$safeLabel-codec-report.txt"
 
+    $script:diagnosticFailures = [System.Collections.Generic.List[string]]::new()
     $systemInfo = Invoke-DiagnosticReport -ExePath $exe -Argument "--system-info" -OutputPath $systemInfoPath
     $codecReport = Invoke-DiagnosticReport -ExePath $exe -Argument "--codec-report" -OutputPath $codecReportPath
 
@@ -110,7 +112,13 @@ function Test-DiagnosticDirectory {
 
     # Fails unless the three map shapes are in the package with their pinned hashes, and the
     # report has to name each one by that hash.
-    $mapShapes = & (Join-Path $PSScriptRoot "Prepare-NaturalEarthBundle.ps1") -VerifyOnly -Destination (Join-Path $resolvedDir "Codecs\NaturalEarth")
+    $mapShapes = @()
+    try {
+        $mapShapes = & (Join-Path $PSScriptRoot "Prepare-NaturalEarthBundle.ps1") -VerifyOnly -Destination (Join-Path $resolvedDir "Codecs\NaturalEarth")
+    }
+    catch {
+        $script:diagnosticFailures.Add($_.Exception.Message)
+    }
     foreach ($shape in $mapShapes) {
         Assert-Contains $systemInfo "Map shapes: $([regex]::Escape($shape.Name))" "$Label --system-info"
         Assert-Contains $systemInfo $shape.ShapeSha256 "$Label --system-info"
@@ -137,6 +145,10 @@ function Test-DiagnosticDirectory {
         Assert-Contains $codecReport "jpegtran: available" "$Label --codec-report"
         Assert-Contains $systemInfo $ExpectedJpegTranSha256.ToLowerInvariant() "$Label --system-info"
         Assert-Contains $codecReport $ExpectedJpegTranSha256.ToLowerInvariant() "$Label --codec-report"
+    }
+
+    if ($script:diagnosticFailures.Count -gt 0) {
+        throw "$Label diagnostics failed $($script:diagnosticFailures.Count) check(s):`n" + ($script:diagnosticFailures -join "`n")
     }
 
     Write-Host "$Label diagnostics validated."
