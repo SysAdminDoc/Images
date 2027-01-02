@@ -135,7 +135,11 @@ public sealed class InstallerFileTypeTests
     public void Upgrade_InstallsOverTheOldVersion_AndRemovesNothingBeforeTheFilesInUsePage()
     {
         // Setup calls PrepareToInstall before its files-in-use page, where the user can still cancel.
-        Assert.DoesNotMatch(@"(?m)^function PrepareToInstall\b", Script.Text);
+        // It only ends the thumbnail surrogates holding the old handler, so the upgrade can replace
+        // it now; nothing is removed or uninstalled there.
+        var prepare = Script.Routine("PrepareToInstall");
+        Assert.Contains(@"/FI ""MODULES eq Images.ThumbnailProvider.dll""", prepare);
+        Assert.DoesNotMatch(@"(?i)RemoveOldCopies|Uninstall|DelTree|DeleteFile|RegDelete", prepare);
         var step = Script.Routine("CurStepChanged");
         Assert.Matches(@"CurStep = ssInstall then\s+begin\s+RemoveOldCopies;", step);
 
