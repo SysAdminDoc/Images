@@ -90,6 +90,9 @@ public static class CodecCapabilityService
         /// <summary>OS build with its update revision.</summary>
         public string? OsBuild { get; init; }
 
+        /// <summary>Whether Windows is a Server installation, which has its own codec fix revisions on a shared build.</summary>
+        public bool IsServer { get; init; }
+
         /// <summary>WindowsCodecs.dll file version, or null when it could not be read.</summary>
         public Version? WindowsCodecsVersion { get; init; }
 
@@ -176,6 +179,7 @@ public static class CodecCapabilityService
             GhostscriptRejection = status.GhostscriptRejection,
             Decoders = NativeRuntimeVersionService.Decoders,
             OsBuild = WindowsCodecInventory.OsBuild(),
+            IsServer = WindowsCodecInventory.IsServer(),
             WindowsCodecsVersion = WicJpegSecurityPolicy.Current.FileVersion,
             WindowsCodecPackages = WindowsCodecInventory.Current,
         };
@@ -338,7 +342,7 @@ public static class CodecCapabilityService
                 Version: WindowsCodecsVersionText(provenance),
                 Path: null,
                 Sha256: null,
-                AdvisoryStatus: WindowsCodecInventory.AdvisoryStatus(provenance.WindowsCodecPackages, provenance.OsBuild),
+                AdvisoryStatus: WindowsCodecInventory.AdvisoryStatus(provenance.WindowsCodecPackages, provenance.OsBuild, provenance.IsServer),
                 Action: Strings.CodecKeepWindowsUpdateCurrentAnd),
 
             PlaceNamesRow(ReverseGeocodeService.Shared),

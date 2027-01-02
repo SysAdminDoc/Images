@@ -2,6 +2,10 @@
 
 All notable changes to **Images** are documented here.
 
+## Unreleased
+
+- The Windows codec safety check now knows Windows 10 LTSC 2021, Windows Server 2022 and Windows Server 2025. A PC or server without the December 2026 update used to get no warning and kept decoding pictures through Windows. Server 2025 shares its build number with Windows 11 24H2 but has its own update numbers, so it always looked current. The warning now names all five December fixes (CVE-2026-126515, CVE-2026-125499, CVE-2026-122573, CVE-2026-122205 and CVE-2026-125497). (V140-378)
+
 ## v0.2.35 - 2027-01-01
 
 - Upgrading with Explorer thumbnails turned on works again. The v0.2.34 installer stopped and rolled back (a silent install) or asked you to close COM Surrogate, which you couldn't, because Explorer's thumbnail helper had the old handler open. Setup now ends that helper first, so the new handler goes in right away, Krita files get thumbnails, and nothing waits for a restart.

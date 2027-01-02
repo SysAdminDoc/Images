@@ -22,8 +22,8 @@ internal sealed record WicJpegSecurityStatus(
 /// Guards WIC JPEG decode against CVE-2025-50165. Microsoft serviced the supported Windows
 /// client branches in the August 2025 cumulative updates; unknown branches fail closed to the
 /// existing Magick.NET fallback rather than guessing that an older codec is safe. A PC below its
-/// branch's newest WIC fix (CVE-2026-126515, December 2026) decodes every format but JPEG XR in
-/// the sandboxed decoder instead (V140-372).
+/// branch's newest WIC fix (CVE-2026-126515 and four more, December 2026) decodes every format
+/// but JPEG XR in the sandboxed decoder instead (V140-372).
 /// </summary>
 internal static class WicJpegSecurityPolicy
 {
@@ -67,8 +67,9 @@ internal static class WicJpegSecurityPolicy
     }
 
     /// <param name="osBuild">The OS build with its update revision (26100.10185), checked against the newest WIC fix.</param>
-    internal static WicJpegSecurityStatus Evaluate(Version? fileVersion, string? error = null, string? osBuild = null)
-        => new(fileVersion, IsPatched(fileVersion), error) { MissingWicFix = WindowsCodecInventory.LacksNewestFix(osBuild) };
+    /// <param name="server">Whether Windows is a Server installation, whose revisions can run apart from the client build of the same number.</param>
+    internal static WicJpegSecurityStatus Evaluate(Version? fileVersion, string? error = null, string? osBuild = null, bool server = false)
+        => new(fileVersion, IsPatched(fileVersion), error) { MissingWicFix = WindowsCodecInventory.LacksNewestFix(osBuild, server) };
 
     internal static bool IsPatched(Version? fileVersion)
     {
@@ -104,11 +105,11 @@ internal static class WicJpegSecurityPolicy
                 info.FileMinorPart,
                 info.FileBuildPart,
                 info.FilePrivatePart);
-            return Evaluate(version, osBuild: WindowsCodecInventory.OsBuild());
+            return Evaluate(version, osBuild: WindowsCodecInventory.OsBuild(), server: WindowsCodecInventory.IsServer());
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException or IOException or UnauthorizedAccessException or ArgumentException)
         {
-            return Evaluate(null, ex.Message, WindowsCodecInventory.OsBuild());
+            return Evaluate(null, ex.Message, WindowsCodecInventory.OsBuild(), WindowsCodecInventory.IsServer());
         }
     }
 }
@@ -171,19 +172,44 @@ internal static class WindowsCodecInventory
         (Strings.WicJpegXlExtension, [("Microsoft.JPEG-XLImageExtension", [])], null),
     ];
 
+    private const string December2026Fixes = "CVE-2026-126515, CVE-2026-125499, CVE-2026-122573, CVE-2026-122205, CVE-2026-125497";
+
     // The update revision that carries the newest Windows Imaging Component fix on each Windows
-    // branch: CVE-2026-126515 in December 2026, and for 23H2, whose updates ended a month
-    // earlier, CVE-2026-96164. A branch that isn't listed isn't judged.
-    private static readonly IReadOnlyDictionary<int, (int Revision, int Year, int Month)> WindowsCodecFixes =
-        new Dictionary<int, (int, int, int)>
+    // branch, from Microsoft's monthly CVRF (api.msrc.microsoft.com/cvrf/v3.0/cvrf/2026-Dec gives
+    // the fixed build per product): the five December 2026 WIC and Codecs Library fixes, and for
+    // 23H2, whose updates ended a month earlier, CVE-2026-96164. Where a hotpatch build carries the
+    // fix below the regular update (10185 against 10248), the hotpatch build is the floor. A null
+    // entry is a branch Microsoft no longer services, so there's no fix to check for. A build in
+    // neither table isn't judged. Every build the installer accepts needs an entry here.
+    internal static readonly IReadOnlyDictionary<int, (int Revision, int Year, int Month, string Cves)?> WindowsCodecFixes =
+        new Dictionary<int, (int, int, int, string)?>
         {
-            [17763] = (9623, 2026, 12),
-            [19045] = (7940, 2026, 12),
-            [22631] = (7711, 2026, 11),
-            [26100] = (10185, 2026, 12),
-            [26200] = (10185, 2026, 12),
-            [26300] = (10185, 2026, 12),
-            [28000] = (3779, 2026, 12),
+            [17763] = (9623, 2026, 12, December2026Fixes),   // Windows 10 1809 LTSC 2019, Server 2019
+            [18362] = null,
+            [18363] = null,
+            [19041] = null,
+            [19042] = null,
+            [19043] = null,
+            [19044] = (7940, 2026, 12, December2026Fixes),   // Windows 10 21H2 LTSC 2021
+            [19045] = (7940, 2026, 12, December2026Fixes),
+            [20348] = (6016, 2026, 12, December2026Fixes),   // Windows Server 2022
+            [22000] = null,
+            [22621] = null,
+            [22631] = (7711, 2026, 11, "CVE-2026-96164"),
+            [25398] = null,                                  // Windows Server 23H2
+            [26100] = (10185, 2026, 12, December2026Fixes),
+            [26200] = (10185, 2026, 12, December2026Fixes),
+            [26300] = (10185, 2026, 12, December2026Fixes),
+            [28000] = (3779, 2026, 12, December2026Fixes),
+        };
+
+    // Server builds whose revisions run apart from the client build of the same number. Windows
+    // Server 2025 reports 26100 like Windows 11 24H2, but its December 2026 fix is 33917 (hotpatch)
+    // or 34029, so the client floor would call every Server 2025 revision current.
+    internal static readonly IReadOnlyDictionary<int, (int Revision, int Year, int Month, string Cves)?> ServerCodecFixes =
+        new Dictionary<int, (int, int, int, string)?>
+        {
+            [26100] = (33917, 2026, 12, December2026Fixes),
         };
 
     private static readonly Lazy<IReadOnlyList<WindowsCodecPackage>> CurrentPackages =
@@ -235,34 +261,33 @@ internal static class WindowsCodecInventory
     /// One line when <paramref name="osBuild"/> (such as 26100.4946) is below the update that
     /// carries its branch's newest codec fix. Null when it is current or the branch isn't listed.
     /// </summary>
-    internal static string? MissingWindowsFixes(string? osBuild)
+    internal static string? MissingWindowsFixes(string? osBuild, bool server = false)
     {
-        if (NewestFixMissing(osBuild) is not { } fix)
+        if (NewestFixMissing(osBuild, server) is not { } fix)
             return null;
 
         var month = new DateTime(fix.Year, fix.Month, 1).ToString("MMMM yyyy", Images.Localization.Strings.Culture ?? System.Globalization.CultureInfo.CurrentUICulture);
-        return Images.Localization.Strings.Format(nameof(Images.Localization.Strings.CodecWindowsMissingFixesFormat), month);
+        return Images.Localization.Strings.Format(nameof(Images.Localization.Strings.CodecWindowsMissingFixesFormat), month, fix.Cves);
     }
 
     /// <summary>Whether <paramref name="osBuild"/> is below its branch's newest codec fix; false for a branch that isn't listed.</summary>
-    internal static bool LacksNewestFix(string? osBuild) => NewestFixMissing(osBuild) is not null;
+    internal static bool LacksNewestFix(string? osBuild, bool server = false) => NewestFixMissing(osBuild, server) is not null;
 
-    private static (int Revision, int Year, int Month)? NewestFixMissing(string? osBuild)
+    private static (int Revision, int Year, int Month, string Cves)? NewestFixMissing(string? osBuild, bool server)
     {
         var parts = (osBuild ?? "").Split('.');
         if (parts.Length != 2 ||
             !int.TryParse(parts[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var build) ||
-            !int.TryParse(parts[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var revision) ||
-            !WindowsCodecFixes.TryGetValue(build, out var fix) ||
-            revision >= fix.Revision)
+            !int.TryParse(parts[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var revision))
         {
             return null;
         }
 
-        return fix;
+        var fixes = server && ServerCodecFixes.ContainsKey(build) ? ServerCodecFixes : WindowsCodecFixes;
+        return fixes.TryGetValue(build, out var fix) && fix is { } newest && revision < newest.Revision ? newest : null;
     }
 
-    internal static string AdvisoryStatus(IReadOnlyList<WindowsCodecPackage> packages, string? osBuild = null)
+    internal static string AdvisoryStatus(IReadOnlyList<WindowsCodecPackage> packages, string? osBuild = null, bool server = false)
     {
         var problems = new List<string>();
         var stale = packages.Where(package => package.NeedsUpdate).ToArray();
@@ -273,7 +298,7 @@ internal static class WindowsCodecInventory
                     package.DisplayName, package.Installed, package.Minimum)))));
         }
 
-        if (MissingWindowsFixes(osBuild) is { } windows)
+        if (MissingWindowsFixes(osBuild, server) is { } windows)
             problems.Add(windows);
         if (problems.Count > 0)
             return Strings.Format(nameof(Strings.WicUpdateNeededFormat), string.Join(" ", problems));
@@ -302,6 +327,20 @@ internal static class WindowsCodecInventory
         catch (Exception ex) when (ex is System.Security.SecurityException or IOException or UnauthorizedAccessException)
         {
             return build.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+    }
+
+    /// <summary>Whether Windows is a Server installation (InstallationType "Server" or "Server Core").</summary>
+    internal static bool IsServer()
+    {
+        try
+        {
+            return Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "InstallationType", null) is string type &&
+                   type.StartsWith("Server", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 

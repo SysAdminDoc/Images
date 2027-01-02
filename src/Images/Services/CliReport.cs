@@ -194,7 +194,7 @@ public static class CliReport
         sb.AppendLine($"- WindowsCodecs.dll: {provenance.WindowsCodecsVersion?.ToString() ?? "unknown"}");
         foreach (var package in provenance.WindowsCodecPackages)
             sb.AppendLine($"- {package.DisplayName}: {package.Summary}");
-        sb.AppendLine($"- Advisory:          {WindowsCodecInventory.AdvisoryStatus(provenance.WindowsCodecPackages, provenance.OsBuild)}");
+        sb.AppendLine($"- Advisory:          {WindowsCodecInventory.AdvisoryStatus(provenance.WindowsCodecPackages, provenance.OsBuild, provenance.IsServer)}");
         sb.AppendLine();
 
         CodecCapabilityService.AppendDependencyProvenance(
