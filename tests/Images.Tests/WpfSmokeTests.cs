@@ -37,8 +37,11 @@ public sealed class WpfSmokeTests : IDisposable
     {
         var solutionDir = Path.GetFullPath(
             Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+        // Images.DecodeHost's output holds the app with its decoder beside it, as it ships. Images'
+        // own output gets Images.DecodeHost.exe only when published, and without it the app runs
+        // with no picture decoder (no gain map, no metadata from the decoder).
         var exePath = Path.Combine(solutionDir,
-            "src", "Images", "bin", "Release",
+            "src", "Images.DecodeHost", "bin", "Release",
             "net10.0-windows10.0.22621.0", "Images.exe");
         return exePath;
     }
@@ -278,7 +281,8 @@ public sealed class WpfSmokeTests : IDisposable
             throw new FileNotFoundException($"Fixture image missing: {FixtureImage}");
 
         var (app, window) = LaunchApp(FixtureImage);
-        Assert.Contains("smoke-test", window.Title, StringComparison.OrdinalIgnoreCase);
+        // The window is up before the decode host has handed back the picture.
+        WaitForTitle(window, "smoke-test");
 
         var imageElement = FindImageCanvas(window);
         Assert.NotNull(imageElement);
@@ -403,9 +407,8 @@ public sealed class WpfSmokeTests : IDisposable
             throw new FileNotFoundException($"Fixture image missing: {FixtureImage}");
 
         var (app, window) = LaunchApp(FixtureImage);
-        System.Threading.Thread.Sleep(1000);
 
-        Assert.Contains("smoke-test", window.Title, StringComparison.OrdinalIgnoreCase);
+        WaitForTitle(window, "smoke-test");
         Assert.Contains("Images", window.Title, StringComparison.OrdinalIgnoreCase);
 
         CloseApp(app, window);
