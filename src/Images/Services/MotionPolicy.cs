@@ -159,6 +159,14 @@ public static class MotionPolicy
         if (!(bool)e.NewValue || d is not FrameworkElement { RenderTransform: ScaleTransform scale } element)
             return;
 
+        // A transform written in a template is frozen so its copies can share it, and animating it
+        // throws. The element gets its own copy first.
+        if (scale.IsFrozen)
+        {
+            scale = scale.Clone();
+            element.RenderTransform = scale;
+        }
+
         var duration = MotionDuration(element, "Motion.Base", 180);
         foreach (var axis in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty })
         {

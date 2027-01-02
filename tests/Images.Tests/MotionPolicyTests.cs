@@ -103,6 +103,34 @@ public sealed class MotionPolicyTests
         });
     }
 
+    // V140-379: since V140-244 the details panel is a template, and a transform written in a
+    // template comes frozen. The rename status dot's pop threw on it, which stopped a rename before
+    // its Undo toast.
+    [Fact]
+    public void Pop_AnimatesItsOwnCopy_OfAFrozenTemplateTransform()
+    {
+        RunOnSta(() =>
+        {
+            MotionPolicy.Pin(false);
+            try
+            {
+                var shared = new ScaleTransform(1, 1);
+                shared.Freeze();
+                var popping = new Ellipse { Width = 6, Height = 6, RenderTransform = shared };
+
+                MotionPolicy.SetPop(popping, true);
+
+                var own = Assert.IsType<ScaleTransform>(popping.RenderTransform);
+                Assert.NotSame(shared, own);
+                Assert.True(own.HasAnimatedProperties);
+            }
+            finally
+            {
+                MotionPolicy.Pin(null);
+            }
+        });
+    }
+
     [Fact]
     public void NoAnimationBypassesTheMotionPolicy()
     {
