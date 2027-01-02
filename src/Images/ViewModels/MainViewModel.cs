@@ -3792,6 +3792,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Raise(nameof(ShowMetadataStatus));
         Raise(nameof(ImageAccessibleName));
         Raise(nameof(ImageAccessibleDescription));
+        // The gain map toggle's command can run once the metadata finds a gain map. WPF only asks
+        // again on input, so without this the button showed greyed out until the mouse moved.
+        CommandManager.InvalidateRequerySuggested();
     }
 
     public ObservableCollection<MetadataFact> ColorAnalysisRows => _colorAnalysis.Rows;
