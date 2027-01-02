@@ -255,7 +255,7 @@ public sealed class MetadataEditorControllerTests
             Assert.Equal("45.5, -122.6", MetadataWriteService.Read(path)[MetadataField.Location]);
 
             toasts[0].Undo!();
-            PumpUntil(() => File.ReadAllBytes(path).AsSpan().SequenceEqual(before));
+            PumpUntil(() => HasBytes(path, before));
             PumpUntil(() => location.Value == "");
         });
     }
@@ -360,7 +360,7 @@ public sealed class MetadataEditorControllerTests
             Assert.Null(toasts[2].Undo);
 
             toasts[1].Undo!();
-            PumpUntil(() => File.ReadAllBytes(path).AsSpan().SequenceEqual(before));
+            PumpUntil(() => HasBytes(path, before));
             PumpUntil(() => Detail(controller, MetadataField.City).Value == "");
         });
     }
@@ -506,6 +506,19 @@ public sealed class MetadataEditorControllerTests
                 throw new TimeoutException("Timed out while waiting for dispatcher work.");
 
             PumpFor(TimeSpan.FromMilliseconds(10));
+        }
+    }
+
+    // An undo writes the file off the UI thread, so a poll can meet the writer's handle.
+    private static bool HasBytes(string path, byte[] expected)
+    {
+        try
+        {
+            return File.ReadAllBytes(path).AsSpan().SequenceEqual(expected);
+        }
+        catch (IOException)
+        {
+            return false;
         }
     }
 
