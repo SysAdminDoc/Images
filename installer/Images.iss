@@ -20,7 +20,9 @@
 
 ; Inno Setup 6.7.0 to 6.7.3 handed Setup's redirection guard to every program Setup started,
 ; Images included when the last page launches it, so that first run could fail to open some
-; folders. 6.7.4 fixed it.
+; folders. 6.7.4 fixed that for a Setup that asks for elevation itself. A Setup started from an
+; elevated prompt still passes the guard on, so that first run can refuse a junction until
+; Images is restarted. Inno Setup 7.2.0 closes that case (V140-392 waits for its stable release).
 #if Ver < EncodeVer(6, 7, 4)
   #error Images needs Inno Setup 6.7.4 or newer to build its installer. 6.7.0 to 6.7.3 pass Setup's redirection guard on to the app it launches.
 #endif
