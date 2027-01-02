@@ -438,6 +438,16 @@ public static class ImageExportService
                CanWrite(format);
     }
 
+    /// <summary>
+    /// True when a plain turn can be written back into this file: anything <see cref="CanOverwrite"/>
+    /// takes, plus HEIF files, which turn by their rotation property even with no encoder for them.
+    /// </summary>
+    internal static bool CanTurnInPlace(string path)
+        => CanOverwrite(path) || IsHeifExtension(Path.GetExtension(path).ToLowerInvariant());
+
+    private static bool IsHeifExtension(string extension)
+        => extension is ".heic" or ".heif" or ".hif" or ".avif";
+
     public static string Overwrite(string sourcePath, IReadOnlyList<EditOperation> operations)
         => Overwrite(sourcePath, operations, jpegTranRuntime: null, jpegTranProcessRunner: null);
 
@@ -483,7 +493,9 @@ public static class ImageExportService
 
         var extension = Path.GetExtension(normalizedSourcePath).ToLowerInvariant();
         var format = ResolveMagickFormat(extension);
-        if (!SupportedImageFormats.IsCropWritableRasterExtension(extension) || format is null || !CanWrite(format.Value))
+        // V140-387: with no HEIC encoder a HEIC file still turns in place, by its rotation property.
+        if (!SupportedImageFormats.IsCropWritableRasterExtension(extension) || format is null
+            || (!CanWrite(format.Value) && !IsHeifExtension(extension)))
             throw new InvalidOperationException(Strings.ExportOverwriteFlatRasterOnly);
 
         var layout = InPlaceImageFile.Inspect(normalizedSourcePath);
@@ -495,9 +507,11 @@ public static class ImageExportService
 
         JpegTranWriteResult losslessJpegTransform;
         int sourceOrientation;
+        (uint Width, uint Height) uprightSize;
         using (var header = MagickSafeReader.Ping(normalizedSourcePath))
         {
             sourceOrientation = (int)header.Orientation;
+            uprightSize = MagickSafeReader.GetUprightSize(header);
             losslessJpegTransform = TryOverwriteLosslessJpegTransform(
                 normalizedSourcePath,
                 operations,
@@ -518,6 +532,17 @@ public static class ImageExportService
 
             throw new InvalidOperationException(losslessJpegTransform.Message);
         }
+
+        // V140-387: a HEIF picture turns by its rotation property, so the coded picture isn't touched.
+        if (sourceOrientation is (int)Orientation.Undefined or (int)Orientation.TopLeft
+            && TryOverwriteLosslessHeifTurn(normalizedSourcePath, operations, uprightSize, cancellationToken) is { } heifRegions)
+        {
+            XmpRegions.MoveInSidecar(normalizedSourcePath, heifRegions, sourceOrientation: 1);
+            return (normalizedSourcePath, null);
+        }
+
+        if (!CanWrite(format.Value))
+            throw new InvalidOperationException(Strings.ExportHeifTurnOnly);
 
         // V140-338: the encoder writes one picture, so say what doesn't come along.
         var (hadGainMap, hadVideo) = JpegMetadataSegments.ReadExtraParts(normalizedSourcePath);
@@ -592,6 +617,44 @@ public static class ImageExportService
             "flip-horizontal" or "flip-vertical" => true,
             _ => false
         };
+
+    /// <summary>
+    /// V140-387: a quarter turn of a HEIC, HEIF or AVIF file rewrites its rotation property, and the
+    /// coded picture, its thumbnail and its auxiliary images stay as they were. Returns how face
+    /// regions move, or null when the file takes the re-encode: a flip or any other edit, more than
+    /// one edit, or boxes the editor can't change safely.
+    /// </summary>
+    private static RegionMap? TryOverwriteLosslessHeifTurn(
+        string path,
+        IReadOnlyList<EditOperation> operations,
+        (uint Width, uint Height) uprightSize,
+        CancellationToken cancellationToken)
+    {
+        if (!IsHeifExtension(Path.GetExtension(path).ToLowerInvariant()))
+            return null;
+        var enabled = operations.Where(operation => operation.Enabled).ToList();
+        if (enabled.Count != 1 || NormalizeEditKind(enabled[0].Kind) != "rotate" || !TryReadLosslessRotation(enabled[0], out var rotation))
+            return null;
+
+        var edit = HeifRotationEditor.TryRotate(File.ReadAllBytes(path), (int)rotation / 90, out var reason);
+        if (edit is null)
+        {
+            Log.For<RegionMap>().LogInformation("Re-encoding the turned HEIF file {Path}: {Reason}", path, reason);
+            return null;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var keptDate = ModifiedDatePolicy.Capture(path);
+        WriteAtomically(path, stream => stream.Write(edit.File));
+        ModifiedDatePolicy.Stamp(path, keptDate);
+
+        var regions = RegionMap.Start((int)uprightSize.Width, (int)uprightSize.Height);
+        var (turnedWidth, turnedHeight) = rotation == LosslessJpegRotation.Rotate180
+            ? uprightSize
+            : (uprightSize.Height, uprightSize.Width);
+        regions.Rotate((int)rotation, (int)turnedWidth, (int)turnedHeight);
+        return regions;
+    }
 
     private static JpegTranWriteResult TryOverwriteLosslessJpegTransform(
         string sourcePath,

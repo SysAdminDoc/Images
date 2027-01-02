@@ -1069,7 +1069,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool CanApplyRotationToFile =>
         CanUsePixelEditTools &&
         CurrentPath is not null &&
-        InPlaceEditBlockedText is null &&
+        (InPlaceEditBlockedText is null || (_frameLayout == FrameLayout.Single && ImageExportService.CanTurnInPlace(CurrentPath))) &&
         NormalizeRotationForWriteback(Rotation) != 0;
     private bool CanUseResize => CanUsePixelEditTools;
     private bool CanUseAdjustments => CanUsePixelEditTools;

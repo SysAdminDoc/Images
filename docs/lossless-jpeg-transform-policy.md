@@ -84,3 +84,11 @@ The MCU size comes from the sampling factors in the photo's frame header (`JpegM
 - UI command for right-angle rotation writeback with exact aligned JPEG shell-out, output validation, same-volume atomic replacement, rollback cleanup, and fake-process tests. Shipped 2026-05-14.
 - Confirmation dialog for any MCU trim, including the exact edge pixel counts. Shipped 2026-05-14.
 - Release diagnostics smoke for staged runtime in portable and installed outputs. Shipped 2026-05-17 through `scripts\Test-ReleaseDiagnostics.ps1` and now run through local release readiness.
+
+## HEIF turns
+
+HEIC, HEIF and AVIF files don't need a helper program. A quarter or half turn rewrites the rotation property (`irot`) of the primary picture, and the coded picture isn't touched (`HeifRotationEditor`). The thumbnail and the auxiliary images tied to the primary (alpha, depth, Apple's gain map) get the same turn. A rotation already in the file is combined with the new one, and an EXIF orientation is reset to 1, since HEIF readers take the turn from the boxes. When the meta box grows, every `iloc` offset past it moves by the same amount.
+
+The file is re-encoded as before when the edit is a flip or anything other than one turn, when it's an image sequence or holds an ISO gain map (`tmap`) item, when Magick.NET reports an EXIF turn on the picture, or when the boxes are laid out in a way the editor doesn't handle. Flips stay on the re-encode because readers and the two HEIF editions don't agree on which way `imir` axis 0 mirrors.
+
+The bundled Magick.NET can read HEIC but has no HEVC encoder, so `CanOverwrite` is false for HEIC names and every other in-place edit stays blocked for them. A plain turn still goes through (`CanTurnInPlace`, which also lets Apply rotation to file light up), and anything that would need the re-encode fails with `ExportHeifTurnOnly` and leaves the file alone. AVIF has an encoder, so it keeps the re-encode fallback.

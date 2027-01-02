@@ -3993,6 +3993,7 @@ public static class Strings
     public static string ExportLosslessUnsupportedOperation => Get(nameof(ExportLosslessUnsupportedOperation));
     public static string ExportNoPixelData => Get(nameof(ExportNoPixelData));
     public static string ExportOverwriteFlatRasterOnly => Get(nameof(ExportOverwriteFlatRasterOnly));
+    public static string ExportHeifTurnOnly => Get(nameof(ExportHeifTurnOnly));
     public static string ExportSourceMissing => Get(nameof(ExportSourceMissing));
     public static string ExportSourcePathRequired => Get(nameof(ExportSourcePathRequired));
     public static string GoogleTakeoutDetailsLabel => Get(nameof(GoogleTakeoutDetailsLabel));

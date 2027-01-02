@@ -12836,6 +12836,9 @@ Details written to:
   <data name="ExportOverwriteFlatRasterOnly" xml:space="preserve">
     <value>Source overwrite supports only flat raster image files such as JPEG, PNG, WebP, TIFF, GIF, BMP, HEIC/AVIF/JXL, and similar bitmap formats.</value>
   </data>
+  <data name="ExportHeifTurnOnly" xml:space="preserve">
+    <value>Images can't write HEIC pictures, so it only turns a HEIC file in place, with no other edits, and only when the file's layout allows it. Use Save a copy instead.</value>
+  </data>
   <data name="ExportSourceMissing" xml:space="preserve">
     <value>Source image does not exist.</value>
   </data>
