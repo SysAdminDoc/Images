@@ -18,6 +18,7 @@ All notable changes to **Images** are documented here.
 - View > Hide title bar takes the caption off a normal window. It still resizes from its edges and snaps to the screen sides, dragging the picture moves it when you aren't zoomed in, and minimize, maximize and close are in the right-click menu (Alt+Space opens the window menu too). Full screen and peek mode work as before, and the choice is kept for next time. (V140-385)
 - A HEIC photo can now be turned in place. Images had no HEIC encoder, so Apply rotation to file was greyed out for them. It now rewrites the file's rotation setting instead, and the same goes for HEIF and AVIF, which used to be re-encoded. The picture keeps every byte, and its thumbnail and any depth or gain map images turn with it. A turn on top of an earlier one is combined into one, and the EXIF orientation is set back to normal. Flips, crops and files laid out in ways it can't edit safely are still re-encoded for AVIF, and a HEIC file says it can only be turned. (V140-387)
 - The details panel on the right is built just after the first picture shows, where it used to be built with the window, so the window and the first picture come up about 40 ms sooner (50 to 70 ms on a cold start) on the test PC. The panel fills in a moment after the picture. (V140-244)
+- Docs: the README's viewer, Adjustments and Effects screenshots were retaken from the current build at 125% scaling. The old ones dated from September and missed the current toolbar and details panel. (V02-04)
 
 ## v0.2.35 - 2027-01-01
 
