@@ -61,6 +61,7 @@ public static class C2paManifestService
     // is_tolerated_manifest_failure_code: the manifest stays valid and the creator is unverified.
     private static readonly string[] IdentityFailurePrefixes = ["cawg.x509.", "cawg.identity."];
     private const string RevokedCode = "signingCredential.ocsp.revoked";
+    private const string AlgorithmUnsupportedCode = "algorithm.unsupported";
     private const string TrustedCode = "signingCredential.trusted";
     private const string NoRemoteSettingsFileName = "c2patool-no-remote-settings.json";
     internal const string RunFolderName = "runs";
@@ -789,6 +790,12 @@ public static class C2paManifestService
 
         if (failures.Contains(RevokedCode))
             return C2paTrustLevel.Revoked;
+        // V140-388: a signature made with an algorithm the validator doesn't know yet (C2PA 2.5's
+        // ML-DSA, say) can't be checked either way, so it reads neither as tampered nor as valid.
+        // c2patool may call that state Invalid too, so this comes first.
+        var blocking = failures.Where(code => code != UntrustedCode && !IsIdentityFailure(code)).ToList();
+        if (blocking.Count > 0 && blocking.All(code => code == AlgorithmUnsupportedCode))
+            return C2paTrustLevel.Unverifiable;
         if (string.Equals(state, "Invalid", StringComparison.OrdinalIgnoreCase) ||
             failures.Any(code => code != UntrustedCode && !IsIdentityFailure(code)))
             return C2paTrustLevel.Invalid;
@@ -923,6 +930,8 @@ public enum C2paTrustLevel
     Trusted,
     TrustedInterim,
     Revoked,
+    /// <summary>Signed with an algorithm the bundled validator can't check yet (V140-388).</summary>
+    Unverifiable,
 }
 
 /// <summary>The trust list a c2patool run checked the signer against.</summary>

@@ -4134,6 +4134,8 @@ public static class Strings
     public static string C2paTrustDefaultTooltip => Get(nameof(C2paTrustDefaultTooltip));
     public static string C2paTrustInvalid => Get(nameof(C2paTrustInvalid));
     public static string C2paTrustInvalidTooltip => Get(nameof(C2paTrustInvalidTooltip));
+    public static string C2paTrustUnverifiable => Get(nameof(C2paTrustUnverifiable));
+    public static string C2paTrustUnverifiableTooltip => Get(nameof(C2paTrustUnverifiableTooltip));
     public static string C2paTrustPresent => Get(nameof(C2paTrustPresent));
     public static string C2paTrustSigned => Get(nameof(C2paTrustSigned));
     public static string C2paTrustRevoked => Get(nameof(C2paTrustRevoked));

@@ -11159,6 +11159,12 @@ Details written to:
   <data name="C2paTrustDefaultTooltip" xml:space="preserve">
     <value>C2PA content credentials indicate provenance, not authenticity.</value>
   </data>
+  <data name="C2paTrustUnverifiable" xml:space="preserve">
+    <value>Can't check yet</value>
+  </data>
+  <data name="C2paTrustUnverifiableTooltip" xml:space="preserve">
+    <value>These content credentials were signed with a method the bundled validator can't check yet, so it can't say whether the file changed after signing. It doesn't mean they're valid.</value>
+  </data>
   <data name="C2paTrustInvalid" xml:space="preserve">
     <value>Invalid</value>
   </data>

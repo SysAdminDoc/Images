@@ -11,6 +11,7 @@ All notable changes to **Images** are documented here.
 - Searching the text Images read in your photos now finds a Chinese or Japanese word anywhere in a line, so 東京 finds 東京タワーの写真. Before, only the whole line matched. Text already in the catalog is updated the first time the new version opens it. (V140-382)
 - Release tooling: `scripts/Test-InstallerUpgrade.ps1` runs the silent upgrade from the last release while Explorer's thumbnail helper holds the old handler. It checks the setup exit code, the installed handler's hash, the pending restart list and a fresh thumbnail, then puts the new build back on the PC. (V140-384)
 - Docs: the installer comment and the release checklist now say what Inno Setup 6.7.4 left open. A Setup started from an elevated prompt still hands its redirection guard to the first Images run. (V140-390)
+- Content Credentials signed with an algorithm the bundled checker doesn't know yet, like the ML-DSA signatures C2PA 2.5 allows, show "Can't check yet" instead of Invalid, the badge a tampered file gets. (V140-388)
 
 ## v0.2.35 - 2027-01-01
 

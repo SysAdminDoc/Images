@@ -305,6 +305,7 @@ public sealed class C2paManifestServiceTests
         {
             "signingCredential.untrusted" => C2paTrustLevel.SignedUntrusted,
             "signingCredential.ocsp.revoked" => C2paTrustLevel.Revoked,
+            "algorithm.unsupported" => C2paTrustLevel.Unverifiable,
             _ => C2paTrustLevel.Invalid,
         };
         Assert.Equal(expected, result.TrustLevel);
@@ -464,6 +465,23 @@ public sealed class C2paManifestServiceTests
             """));
 
         Assert.Equal(C2paTrustLevel.Invalid, result.TrustLevel);
+    }
+
+    // V140-388: a signing algorithm the validator can't check yet is its own state, even when
+    // c2patool calls the manifest Invalid, and a real failure beside it still reads Invalid.
+    [Theory]
+    [InlineData("", C2paTrustLevel.Unverifiable)]
+    [InlineData(", { \"code\": \"signingCredential.untrusted\" }", C2paTrustLevel.Unverifiable)]
+    [InlineData(", { \"code\": \"assertion.dataHash.mismatch\" }", C2paTrustLevel.Invalid)]
+    public void ParseManifestJson_AnAlgorithmTheValidatorCantCheck_IsNeverShownAsInvalidOrValid(string besides, C2paTrustLevel expected)
+    {
+        var result = C2paManifestService.ParseManifestJson(SignedManifest(
+            $$"""
+            "validation_state": "Invalid",
+            "validation_results": { "activeManifest": { "failure": [ { "code": "algorithm.unsupported" }{{besides}} ] } }
+            """));
+
+        Assert.Equal(expected, result.TrustLevel);
     }
 
     internal static string CawgFixtureOutput()

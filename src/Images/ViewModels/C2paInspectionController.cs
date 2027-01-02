@@ -53,6 +53,7 @@ public sealed class C2paInspectionController : IDisposable
         C2paTrustLevel.Trusted => Strings.C2paTrustTrusted,
         C2paTrustLevel.TrustedInterim => Strings.C2paTrustTrustedInterim,
         C2paTrustLevel.Revoked => Strings.C2paTrustRevoked,
+        C2paTrustLevel.Unverifiable => Strings.C2paTrustUnverifiable,
         C2paTrustLevel.Invalid => Strings.C2paTrustInvalid,
         C2paTrustLevel.Present => Result.HasCredentials ? Strings.C2paTrustPresent : "",
         _ => "",
@@ -65,6 +66,7 @@ public sealed class C2paInspectionController : IDisposable
         C2paTrustLevel.Trusted => Strings.C2paTrustTrustedTooltip,
         C2paTrustLevel.TrustedInterim => Strings.C2paTrustTrustedInterimTooltip,
         C2paTrustLevel.Revoked => Strings.C2paTrustRevokedTooltip,
+        C2paTrustLevel.Unverifiable => Strings.C2paTrustUnverifiableTooltip,
         C2paTrustLevel.Invalid => Strings.C2paTrustInvalidTooltip,
         _ => Strings.C2paTrustDefaultTooltip,
     };
