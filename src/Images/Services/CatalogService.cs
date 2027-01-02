@@ -107,7 +107,7 @@ public sealed record CatalogAssetPage(
 
 public sealed class CatalogService
 {
-    private const int CurrentSchemaVersion = 11;
+    private const int CurrentSchemaVersion = 12;
     private const int SchemaCanaryId = 1;
     private static readonly ILogger Log = Images.Services.Log.Get(nameof(CatalogService));
     private readonly string? _dbPath;
@@ -241,7 +241,7 @@ public sealed class CatalogService
 
         var existing = LoadExistingState();
         var dateRecheck = LoadDateRecheck();
-        var redated = new List<(string Path, DateTimeOffset? CapturedUtc)>();
+        var redated = new List<(string Path, DateTimeOffset? CapturedUtc, int? OffsetMinutes)>();
         var currentPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var onlineRoots = normalizedRoots.Where(IsRootOnline).ToList();
         var offlineRoots = normalizedRoots.Except(onlineRoots, StringComparer.OrdinalIgnoreCase).ToArray();
@@ -318,7 +318,12 @@ public sealed class CatalogService
                     if (resize && header is not null)
                         resized.Add((path, header.UprightSize.Width, header.UprightSize.Height));
                     if (dateRecheck.Contains(path) && !facts[i].IsNoReply)
-                        redated.Add((path, header?.Exif.CapturedUtc ?? MetadataDate.FromFileName(path).Value?.ToUniversalTime()));
+                    {
+                        var dated = header?.Exif is { CapturedUtc: not null } read
+                            ? read
+                            : CatalogExifFacts.Empty.WithCaptured(MetadataDate.FromFileName(path).Value);
+                        redated.Add((path, dated.CapturedUtc, dated.CapturedOffsetMinutes));
+                    }
                     continue;
                 }
 
@@ -404,7 +409,7 @@ public sealed class CatalogService
     private void SaveScanBatch(
         List<CatalogAssetRecord> assets,
         List<(string Path, int Width, int Height)> resized,
-        List<(string Path, DateTimeOffset? CapturedUtc)> redated,
+        List<(string Path, DateTimeOffset? CapturedUtc, int? OffsetMinutes)> redated,
         HashSet<string> dateRecheck)
     {
         using var conn = Open();
@@ -1442,16 +1447,29 @@ public sealed class CatalogService
         // V140-371: "-word" leaves out what matches the word; "-" alone and "--x" are searched as written.
         var excluded = terms.Select(term => term.Length > 1 && term[0] == '-' && term[1] != '-').ToArray();
         var words = terms.Select((term, i) => excluded[i] ? term[1..] : term).ToArray();
+        var taken = words.Select(ParseTakenTerm).ToArray();
 
         limit = Math.Min(limit, 50_000);
         try
         {
             using var conn = Open();
-            var predicate = BuildSearchPredicate(excluded);
+            var predicate = BuildSearchPredicate(excluded, taken);
             Action<SqliteCommand> addParameters = cmd =>
             {
                 for (var i = 0; i < words.Length; i++)
-                    cmd.Parameters.AddWithValue($"$term{i}", $"%{EscapeLikePattern(words[i])}%");
+                {
+                    if (taken[i] is { Undated: false, Start: var start, End: var end })
+                    {
+                        cmd.Parameters.AddWithValue($"$takenFrom{i}", ClockSeconds(start));
+                        cmd.Parameters.AddWithValue($"$takenTo{i}", ClockSeconds(end));
+                        cmd.Parameters.AddWithValue($"$takenFromUtc{i}", PcClockToUnixSeconds(start));
+                        cmd.Parameters.AddWithValue($"$takenToUtc{i}", PcClockToUnixSeconds(end));
+                    }
+                    else if (taken[i] is null)
+                    {
+                        cmd.Parameters.AddWithValue($"$term{i}", $"%{EscapeLikePattern(words[i])}%");
+                    }
+                }
             };
 
             var totalMatched = CountAssets(conn, predicate, addParameters);
@@ -2059,6 +2077,12 @@ public sealed class CatalogService
             return;
         }
 
+        if (fromVersion == 11 && toVersion == 12)
+        {
+            Migrate_11_to_12(conn, tx);
+            return;
+        }
+
         throw new InvalidOperationException(Strings.Format(nameof(Strings.CatalogNoMigrationFormat), fromVersion, toVersion));
     }
 
@@ -2192,6 +2216,24 @@ public sealed class CatalogService
                 country     TEXT NULL
             );
             """;
+        cmd.ExecuteNonQuery();
+    }
+
+    // V140-383: the offset each capture time was written in, so a day search reads the camera's clock.
+    // Photos catalogued before version 12 get it when they are next read; until then the search
+    // reads their time on this PC's clock.
+    private static void Migrate_11_to_12(SqliteConnection conn, SqliteTransaction tx)
+    {
+        // A catalog whose version number was set back by hand already has the column.
+        using var check = conn.CreateCommand();
+        check.Transaction = tx;
+        check.CommandText = "SELECT COUNT(*) FROM pragma_table_info('catalog_assets') WHERE name = 'captured_offset_min';";
+        if (Convert.ToInt32(check.ExecuteScalar(), CultureInfo.InvariantCulture) > 0)
+            return;
+
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "ALTER TABLE catalog_assets ADD COLUMN captured_offset_min INTEGER NULL;";
         cmd.ExecuteNonQuery();
     }
 
@@ -2530,13 +2572,48 @@ public sealed class CatalogService
         return assets;
     }
 
-    private static string BuildSearchPredicate(IReadOnlyList<bool> excluded)
+    /// <summary>A <c>taken:</c> word (V140-383): a span of days on the camera's clock, or no date at all.</summary>
+    private sealed record TakenTerm(DateTime Start, DateTime End, bool Undated);
+
+    private static TakenTerm? ParseTakenTerm(string word)
+    {
+        const string key = "taken:";
+        if (!word.StartsWith(key, StringComparison.OrdinalIgnoreCase) || word.Length == key.Length)
+            return null;
+
+        var value = word[key.Length..].Trim().ToLowerInvariant();
+        if (value is "none" or "missing")
+            return new TakenTerm(default, default, Undated: true);
+        return AssetSmartFilterService.TryParseTaken(value, out var start, out var end)
+            ? new TakenTerm(start, end, Undated: false)
+            : null;
+    }
+
+    // A clock time as the seconds a UTC clock showing it would count, to compare with captured_utc
+    // moved by the offset the camera wrote.
+    private static long ClockSeconds(DateTime clock)
+        => new DateTimeOffset(DateTime.SpecifyKind(clock, DateTimeKind.Unspecified), TimeSpan.Zero).ToUnixTimeSeconds();
+
+    private static long PcClockToUnixSeconds(DateTime clock)
+        => new DateTimeOffset(DateTime.SpecifyKind(clock, DateTimeKind.Local).ToUniversalTime()).ToUnixTimeSeconds();
+
+    private static string BuildSearchPredicate(IReadOnlyList<bool> excluded, IReadOnlyList<TakenTerm?> taken)
     {
         var predicates = new string[excluded.Count];
         for (var i = 0; i < excluded.Count; i++)
         {
             var parameter = $"$term{i}";
-            var match = $"""
+            var match = taken[i] switch
+            {
+                { Undated: true } => "(a.captured_utc IS NULL)",
+                // Photos catalogued before the offset was kept are read on this PC's clock.
+                not null => $"""
+                    (a.captured_utc IS NOT NULL AND CASE WHEN a.captured_offset_min IS NULL
+                        THEN a.captured_utc >= $takenFromUtc{i} AND a.captured_utc < $takenToUtc{i}
+                        ELSE a.captured_utc + a.captured_offset_min * 60 >= $takenFrom{i}
+                         AND a.captured_utc + a.captured_offset_min * 60 < $takenTo{i} END)
+                    """,
+                null => $"""
                 (a.source_path LIKE {parameter} ESCAPE '\' COLLATE NOCASE
                  OR a.format LIKE {parameter} ESCAPE '\' COLLATE NOCASE
                  OR a.codec LIKE {parameter} ESCAPE '\' COLLATE NOCASE
@@ -2556,7 +2633,8 @@ public sealed class CatalogService
                        AND (fold_text(p.city) LIKE fold_text({parameter}) ESCAPE '\'
                             OR fold_text(p.region) LIKE fold_text({parameter}) ESCAPE '\'
                             OR fold_text(p.country) LIKE fold_text({parameter}) ESCAPE '\')))
-                """;
+                """,
+            };
             // An empty column makes its LIKE unknown, so a left-out word counts as matched only when
             // some field really holds it.
             predicates[i] = excluded[i] ? $"NOT COALESCE({match}, 0)" : match;
@@ -2713,13 +2791,13 @@ public sealed class CatalogService
     /// </summary>
     private static CatalogExifFacts WithSidecarDate(CatalogExifFacts exif, SidecarState sidecar)
         => exif.CapturedUtc is null && sidecar.Taken is { } taken
-            ? exif with { CapturedUtc = taken.ToUniversalTime() }
+            ? exif.WithCaptured(taken)
             : exif;
 
     /// <summary>A photo with no EXIF date is filed under a date its name holds (V140-235).</summary>
     private static CatalogExifFacts WithFileNameDate(CatalogExifFacts exif, string path)
         => exif.CapturedUtc is null && MetadataDate.FromFileName(path).Value is { } named
-            ? exif with { CapturedUtc = named.ToUniversalTime() }
+            ? exif.WithCaptured(named)
             : exif;
 
     /// <summary>
@@ -2761,13 +2839,17 @@ public sealed class CatalogService
     private static void UpdateRecheckedDates(
         SqliteConnection conn,
         SqliteTransaction tx,
-        IReadOnlyList<(string Path, DateTimeOffset? CapturedUtc)> redated,
+        IReadOnlyList<(string Path, DateTimeOffset? CapturedUtc, int? OffsetMinutes)> redated,
         bool anyLeft)
     {
         using var update = conn.CreateCommand();
         update.Transaction = tx;
-        update.CommandText = "UPDATE catalog_assets SET captured_utc = $captured WHERE source_path = $path AND captured_utc IS NULL;";
+        update.CommandText = """
+            UPDATE catalog_assets SET captured_utc = $captured, captured_offset_min = $capturedOffset
+            WHERE source_path = $path AND captured_utc IS NULL;
+            """;
         var captured = update.Parameters.Add("$captured", SqliteType.Integer);
+        var capturedOffset = update.Parameters.Add("$capturedOffset", SqliteType.Integer);
         var path = update.Parameters.Add("$path", SqliteType.Text);
 
         using var done = conn.CreateCommand();
@@ -2775,11 +2857,12 @@ public sealed class CatalogService
         done.CommandText = "DELETE FROM catalog_date_recheck WHERE source_path = $path;";
         var donePath = done.Parameters.Add("$path", SqliteType.Text);
 
-        foreach (var (source, utc) in redated)
+        foreach (var (source, utc, offsetMinutes) in redated)
         {
             if (utc is not null)
             {
                 captured.Value = utc.Value.ToUnixTimeSeconds();
+                capturedOffset.Value = (object?)offsetMinutes ?? DBNull.Value;
                 path.Value = source;
                 update.ExecuteNonQuery();
             }
@@ -2908,13 +2991,13 @@ public sealed class CatalogService
                 source_path, fingerprint, size_bytes, created_utc, modified_utc,
                 width, height, format, codec, rating, sidecar_path, sidecar_modified_utc, scanned_utc, palette,
                 gps_lat, gps_lon, captured_utc, camera_make, camera_model, lens_model, iso, focal_length, f_number, exposure_seconds, perceptual_hash, perceptual_hash_state,
-                content_kind, content_kind_state
+                content_kind, content_kind_state, captured_offset_min
             )
             VALUES (
                 $path, $fingerprint, $size, $created, $modified,
                 $width, $height, $format, $codec, $rating, $sidecar, $sidecarModified, $scanned, $palette,
                 $gpsLat, $gpsLon, $captured, $cameraMake, $cameraModel, $lensModel, $iso, $focalLength, $fNumber, $exposureSeconds, $perceptualHash, 1,
-                $contentKind, 1
+                $contentKind, 1, $capturedOffset
             )
             ON CONFLICT(source_path) DO UPDATE SET
                 fingerprint = excluded.fingerprint,
@@ -2933,6 +3016,7 @@ public sealed class CatalogService
                 gps_lat = CASE WHEN $keepSidecar AND excluded.gps_lat IS NULL THEN catalog_assets.gps_lat ELSE excluded.gps_lat END,
                 gps_lon = CASE WHEN $keepSidecar AND excluded.gps_lat IS NULL THEN catalog_assets.gps_lon ELSE excluded.gps_lon END,
                 captured_utc = CASE WHEN $keepSidecar AND excluded.captured_utc IS NULL THEN catalog_assets.captured_utc ELSE excluded.captured_utc END,
+                captured_offset_min = CASE WHEN $keepSidecar AND excluded.captured_utc IS NULL THEN catalog_assets.captured_offset_min ELSE excluded.captured_offset_min END,
                 camera_make = excluded.camera_make,
                 camera_model = excluded.camera_model,
                 lens_model = excluded.lens_model,
@@ -3057,6 +3141,7 @@ public sealed class CatalogService
         cmd.Parameters.AddWithValue("$gpsLat", exif.Latitude is null ? DBNull.Value : exif.Latitude.Value);
         cmd.Parameters.AddWithValue("$gpsLon", exif.Longitude is null ? DBNull.Value : exif.Longitude.Value);
         cmd.Parameters.AddWithValue("$captured", exif.CapturedUtc is null ? DBNull.Value : exif.CapturedUtc.Value.ToUnixTimeSeconds());
+        cmd.Parameters.AddWithValue("$capturedOffset", exif.CapturedUtc is null ? DBNull.Value : (object?)exif.CapturedOffsetMinutes ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$cameraMake", exif.CameraMake is null ? DBNull.Value : exif.CameraMake);
         cmd.Parameters.AddWithValue("$cameraModel", exif.CameraModel is null ? DBNull.Value : exif.CameraModel);
         cmd.Parameters.AddWithValue("$lensModel", exif.LensModel is null ? DBNull.Value : exif.LensModel);

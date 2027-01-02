@@ -199,8 +199,9 @@ public sealed class DecodeHostTests
     {
         var full = new PictureHeader(6000, 4000, Orientation.RightTop, MagickFormat.Jpeg)
         {
-            Exif = new CatalogExifFacts(27.0998, -82.4543, new DateTimeOffset(2024, 3, 4, 12, 30, 0, TimeSpan.FromHours(-5)),
-                "Canon", "EOS R6 Mark II", "RF 24-105mm F4 L", 400, 50, 2.8, 1 / 125d),
+            Exif = new CatalogExifFacts(27.0998, -82.4543, null,
+                "Canon", "EOS R6 Mark II", "RF 24-105mm F4 L", 400, 50, 2.8, 1 / 125d)
+                .WithCaptured(new DateTimeOffset(2024, 3, 4, 12, 30, 0, TimeSpan.FromHours(-5))),
         };
         PictureHeader[] headers = [full, new(16, 12, Orientation.Undefined, MagickFormat.Png)];
         foreach (var header in headers)
@@ -212,8 +213,8 @@ public sealed class DecodeHostTests
             using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
             var sent = DecodeHostProtocol.ReadReply(reader, 0).View?.Header;
             Assert.Equal(header, sent);
-            // DateTimeOffset equality ignores the offset the camera wrote.
-            Assert.Equal(header.Exif.CapturedUtc?.Offset, sent?.Exif.CapturedUtc?.Offset);
+            // DateTimeOffset equality ignores the offset the camera wrote, so check it on its own.
+            Assert.Equal(header.Exif.CapturedOffsetMinutes, sent?.Exif.CapturedOffsetMinutes);
             Assert.Equal(stream.Length, stream.Position);
         }
     }

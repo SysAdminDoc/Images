@@ -143,6 +143,34 @@ public sealed class AssetSmartFilterServiceTests
         Assert.False(new SmartCollectionCriteria(NoLocation: true).Matches(unread));
     }
 
+    // V140-383: taken: reads the capture date on the camera's clock, never the file's modified time.
+    [Fact]
+    public void Filter_FindsPhotosByTheDayTheyWereTaken_OnTheCamerasClock()
+    {
+        using var temp = TestDirectory.Create();
+        var now = new DateTimeOffset(2026, 5, 5, 12, 0, 0, TimeSpan.Zero);
+        var lateNight = WriteTakenJpeg(temp.Path, "late.jpg", "2019:06:14 23:00:00", "-04:00");
+        var leapDay = WriteTakenJpeg(temp.Path, "leap.jpg", "2020:02:29 08:15:00", offset: null);
+        var modifiedOnly = WriteImage(temp.Path, "modified.png", MagickColors.Red, 64, 48, new DateTimeOffset(2019, 6, 14, 12, 0, 0, TimeSpan.Zero));
+        var index = AssetSmartFilterService.BuildIndex([lateNight, leapDay, modifiedOnly], now);
+
+        string[] Found(string query) => AssetSmartFilterService.Filter(index, query).Items
+            .Select(item => item.Path)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        Assert.Equal(new[] { lateNight }, Found("taken:2019-06-14"));
+        Assert.Equal(new[] { lateNight }, Found("taken:2019-06"));
+        Assert.Equal(new[] { lateNight }, Found("taken:2019"));
+        Assert.Empty(Found("taken:2019-06-15"));
+        Assert.Equal(new[] { lateNight, leapDay }, Found("taken:2019..2020"));
+        Assert.Equal(new[] { leapDay }, Found("taken:2020-02-29"));
+        Assert.Equal(new[] { modifiedOnly }, Found("taken:none"));
+        Assert.Contains("taken:2019-06", AssetSmartFilterService.Filter(index, "taken:2019-06").ActiveFilters);
+        Assert.False(AssetSmartFilterService.TryParseTaken("2021..2019", out _, out _));
+        Assert.False(AssetSmartFilterService.TryParseTaken("2019-6", out _, out _));
+    }
+
     [Theory]
     [InlineData("2019-07-04", "2026-07-04", true)]
     [InlineData("2026-07-04", "2026-07-04", false)]
@@ -207,6 +235,19 @@ public sealed class AssetSmartFilterServiceTests
         };
         image.Write(path);
         File.SetLastWriteTimeUtc(path, modified.UtcDateTime);
+        return path;
+    }
+
+    internal static string WriteTakenJpeg(string folder, string fileName, string taken, string? offset)
+    {
+        var path = Path.Combine(folder, fileName);
+        using var image = new MagickImage(MagickColors.Teal, 64, 48) { Format = MagickFormat.Jpeg };
+        var exif = new ExifProfile();
+        exif.SetValue(ExifTag.DateTimeOriginal, taken);
+        if (offset is not null)
+            exif.SetValue(ExifTag.OffsetTimeOriginal, offset);
+        image.SetProfile(exif);
+        image.Write(path);
         return path;
     }
 }

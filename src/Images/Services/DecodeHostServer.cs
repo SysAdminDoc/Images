@@ -944,6 +944,9 @@ internal static class DecodeHostProtocol
         writer.Write(exif.CapturedUtc.HasValue);
         if (exif.CapturedUtc is { } captured)
         {
+            // The time crosses on the camera's clock, so the offset it was written in comes through (V140-383).
+            if (exif.CapturedOffsetMinutes is { } minutes)
+                captured = captured.ToOffset(TimeSpan.FromMinutes(minutes));
             writer.Write(captured.Ticks);
             writer.Write((short)captured.Offset.TotalMinutes);
         }
@@ -1000,8 +1003,8 @@ internal static class DecodeHostProtocol
         int? iso = reader.ReadBoolean() ? reader.ReadInt32() : null;
         return header with
         {
-            Exif = new CatalogExifFacts(latitude, longitude, captured, make, model, lens, iso,
-                ReadOptionalDouble(reader), ReadOptionalDouble(reader), ReadOptionalDouble(reader)),
+            Exif = new CatalogExifFacts(latitude, longitude, null, make, model, lens, iso,
+                ReadOptionalDouble(reader), ReadOptionalDouble(reader), ReadOptionalDouble(reader)).WithCaptured(captured),
         };
     }
 

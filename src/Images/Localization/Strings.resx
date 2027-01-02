@@ -8981,7 +8981,7 @@ Details written to:
     <value>Open gallery (G)</value>
   </data>
   <data name="MainGalleryFilterTooltip" xml:space="preserve">
-    <value>Filter by name/path or use smart filters such as format:png, orientation:landscape, size:large, date:week, duplicate:yes, rating:5, tag:portrait, or palette:blue. Use tag:none, location:none or date:none to find photos missing keywords, a place or a capture date.</value>
+    <value>Filter by name/path or use smart filters such as format:png, orientation:landscape, size:large, date:week, taken:2019-06, duplicate:yes, rating:5, tag:portrait, or palette:blue. Use taken:2019..2021 for a span of years, and tag:none, location:none or date:none to find photos missing keywords, a place or a capture date.</value>
   </data>
   <data name="MainGalleryStackExpand" xml:space="preserve">
     <value>Expand stack</value>
@@ -13696,6 +13696,9 @@ Details written to:
   </data>
   <data name="AssetSmartFilterDateNone" xml:space="preserve">
     <value>date:none</value>
+  </data>
+  <data name="AssetSmartFilterTaken" xml:space="preserve">
+    <value>taken</value>
   </data>
   <data name="AssetSmartFilterPalette" xml:space="preserve">
     <value>palette</value>

@@ -3759,6 +3759,7 @@ public static class Strings
     public static string AssetSmartFilterDimensions => Get(nameof(AssetSmartFilterDimensions));
     public static string AssetSmartFilterDate => Get(nameof(AssetSmartFilterDate));
     public static string AssetSmartFilterDateNone => Get(nameof(AssetSmartFilterDateNone));
+    public static string AssetSmartFilterTaken => Get(nameof(AssetSmartFilterTaken));
     public static string AssetSmartFilterPalette => Get(nameof(AssetSmartFilterPalette));
     public static string AssetSmartFilterTag => Get(nameof(AssetSmartFilterTag));
     public static string AssetSmartFilterTagNone => Get(nameof(AssetSmartFilterTagNone));

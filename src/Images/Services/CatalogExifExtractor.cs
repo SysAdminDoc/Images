@@ -22,6 +22,19 @@ public sealed record CatalogExifFacts(
     public static readonly CatalogExifFacts Empty =
         new(null, null, null, null, null, null, null, null, null, null);
 
+    /// <summary>
+    /// Minutes east of UTC the capture time was written in (this PC's zone when the file named none),
+    /// so the day a photo was taken is the day on the camera's clock (V140-383). Null when unknown.
+    /// </summary>
+    public int? CapturedOffsetMinutes { get; init; }
+
+    /// <summary>These facts with the capture time set to <paramref name="taken"/>, in UTC with its offset kept.</summary>
+    public CatalogExifFacts WithCaptured(DateTimeOffset? taken) => this with
+    {
+        CapturedUtc = taken?.ToUniversalTime(),
+        CapturedOffsetMinutes = taken is { } value ? (int)value.Offset.TotalMinutes : null
+    };
+
     /// <summary>True only when both axes resolved — a lone axis is never stored.</summary>
     public bool HasGeo => Latitude is not null && Longitude is not null;
 
@@ -83,14 +96,14 @@ public static class CatalogExifExtractor
         return new CatalogExifFacts(
             latitude,
             longitude,
-            captured.Value?.ToUniversalTime(),
+            null,
             Clean(ReadString(exif, ExifTag.Make)),
             Clean(ReadString(exif, ExifTag.Model)),
             Clean(ReadString(exif, ExifTag.LensModel)),
             ReadIso(exif),
             ReadPositiveRational(exif, ExifTag.FocalLength),
             ReadPositiveRational(exif, ExifTag.FNumber),
-            ReadPositiveRational(exif, ExifTag.ExposureTime));
+            ReadPositiveRational(exif, ExifTag.ExposureTime)).WithCaptured(captured.Value);
     }
 
     private static string? ReadString(IExifProfile profile, ExifTag<string> tag)

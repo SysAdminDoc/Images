@@ -51,6 +51,9 @@ public sealed record AssetSmartFilterItem(
     /// <summary>The EXIF capture time, or null when the file has none.</summary>
     public DateTimeOffset? CapturedUtc { get; init; }
 
+    /// <summary>Minutes east of UTC <see cref="CapturedUtc"/> was written in, when known.</summary>
+    public int? CapturedOffsetMinutes { get; init; }
+
     /// <summary>
     /// False when the file's metadata couldn't be read (online only, held back, unreadable), so a
     /// missing capture date or place there is unknown rather than absent.
@@ -210,12 +213,56 @@ public static class AssetSmartFilterService
             Latitude = signals.Exif.Latitude,
             Longitude = signals.Exif.Longitude,
             CapturedUtc = signals.Exif.CapturedUtc,
+            CapturedOffsetMinutes = signals.Exif.CapturedOffsetMinutes,
             MetadataRead = !ReferenceEquals(signals, ImageSignals.Empty),
             ColorLabel = sidecar.Label,
             FaceCount = sidecar.FaceCount,
             ContentKind = contentKind
         };
     }
+
+    /// <summary>
+    /// V140-383: <c>taken:2019</c>, <c>taken:2019-06</c>, <c>taken:2019-06-14</c> and <c>taken:2019..2021</c>
+    /// as the days they cover on the camera's clock, from <paramref name="start"/> up to but not
+    /// including <paramref name="end"/>. The folder filter and the catalog search both read it.
+    /// </summary>
+    internal static bool TryParseTaken(string value, out DateTime start, out DateTime end)
+    {
+        var dots = value.IndexOf("..", StringComparison.Ordinal);
+        if (dots < 0)
+            return TryParseTakenPeriod(value, out start, out end);
+
+        if (TryParseTakenPeriod(value[..dots], out start, out _) &&
+            TryParseTakenPeriod(value[(dots + 2)..], out var last, out end) &&
+            last >= start)
+        {
+            return true;
+        }
+
+        start = end = default;
+        return false;
+    }
+
+    private static bool TryParseTakenPeriod(string value, out DateTime start, out DateTime end)
+    {
+        var format = value.Length switch { 4 => "yyyy", 7 => "yyyy-MM", 10 => "yyyy-MM-dd", _ => null };
+        if (format is null ||
+            !DateTime.TryParseExact(value, format, CultureInfo.InvariantCulture, DateTimeStyles.None, out start) ||
+            start.Year >= 9999)
+        {
+            start = end = default;
+            return false;
+        }
+
+        end = value.Length switch { 4 => start.AddYears(1), 7 => start.AddMonths(1), _ => start.AddDays(1) };
+        return true;
+    }
+
+    /// <summary>The clock time a photo was taken at: in the offset it was written with, else this PC's zone.</summary>
+    internal static DateTime CaptureClockTime(DateTimeOffset captured, int? offsetMinutes)
+        => offsetMinutes is { } minutes
+            ? captured.UtcDateTime.AddMinutes(minutes)
+            : captured.ToLocalTime().DateTime;
 
     internal static string ClassifyPalette(byte red, byte green, byte blue)
     {
@@ -517,6 +564,7 @@ public static class AssetSmartFilterService
         private readonly List<string> _orientations = [];
         private readonly List<string> _dimensions = [];
         private readonly List<string> _dates = [];
+        private readonly List<(string Text, DateTime Start, DateTime End)> _taken = [];
         private readonly List<string> _palettes = [];
         private readonly List<string> _tags = [];
         private readonly List<RatingFilter> _ratings = [];
@@ -532,6 +580,7 @@ public static class AssetSmartFilterService
             _orientations.Count == 0 &&
             _dimensions.Count == 0 &&
             _dates.Count == 0 &&
+            _taken.Count == 0 &&
             _palettes.Count == 0 &&
             _tags.Count == 0 &&
             _ratings.Count == 0 &&
@@ -552,6 +601,7 @@ public static class AssetSmartFilterService
                 AddFilter(filters, Strings.AssetSmartFilterOrientation, _orientations);
                 AddFilter(filters, Strings.AssetSmartFilterDimensions, _dimensions);
                 AddFilter(filters, Strings.AssetSmartFilterDate, _dates);
+                AddFilter(filters, Strings.AssetSmartFilterTaken, _taken.Select(span => span.Text).ToList());
                 if (_noCaptureDate)
                     filters.Add(Strings.AssetSmartFilterDateNone);
                 AddFilter(filters, Strings.AssetSmartFilterPalette, _palettes);
@@ -598,6 +648,7 @@ public static class AssetSmartFilterService
                    MatchesAny(_orientations, item.Orientation) &&
                    MatchesDimensions(item) &&
                    MatchesAny(_dates, item.DateBucket) &&
+                   MatchesTaken(item) &&
                    MatchesAny(_palettes, item.Palette) &&
                    MatchesTags(item) &&
                    MatchesRating(item) &&
@@ -636,6 +687,9 @@ public static class AssetSmartFilterService
                 case "date" when normalized is "none" or "missing":
                 case "taken" when normalized is "none" or "missing":
                     _noCaptureDate = true;
+                    break;
+                case "taken" when TryParseTaken(normalized, out var takenStart, out var takenEnd):
+                    _taken.Add((normalized, takenStart, takenEnd));
                     break;
                 case "date":
                 case "modified":
@@ -689,6 +743,18 @@ public static class AssetSmartFilterService
                 Contains(item.DateBucket, term) ||
                 Contains(item.Palette, term) ||
                 item.Tags.Any(tag => Contains(tag, term)));
+        }
+
+        // Any one taken: span matches, the way any one date: bucket does.
+        private bool MatchesTaken(AssetSmartFilterItem item)
+        {
+            if (_taken.Count == 0)
+                return true;
+            if (item.CapturedUtc is not { } captured)
+                return false;
+
+            var clock = CaptureClockTime(captured, item.CapturedOffsetMinutes);
+            return _taken.Any(span => clock >= span.Start && clock < span.End);
         }
 
         private bool MatchesDimensions(AssetSmartFilterItem item)

@@ -258,7 +258,7 @@ public sealed class CatalogServiceTests
 
         var service = new CatalogService(dbPath);
         Assert.True(service.IsAvailable);
-        Assert.Equal(11, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(12, ReadInt(dbPath, "PRAGMA user_version;"));
 
         // A file that can't be read keeps its place in line.
         CatalogRebuildResult locked;
@@ -616,12 +616,12 @@ public sealed class CatalogServiceTests
         var service = new CatalogService(dbPath);
 
         Assert.True(service.IsAvailable);
-        Assert.Equal(11, ReadInt(dbPath, "PRAGMA user_version;"));
-        Assert.Equal(11, ReadInt(dbPath, "SELECT schema_version FROM catalog_schema_canary WHERE id = 1;"));
+        Assert.Equal(12, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(12, ReadInt(dbPath, "SELECT schema_version FROM catalog_schema_canary WHERE id = 1;"));
         Assert.Equal(1, ReadInt(dbPath, "SELECT COUNT(*) FROM pragma_table_info('catalog_assets') WHERE name = 'perceptual_hash';"));
         // V140-206: after an upgrade that goes through, only the copy made last is kept. It still
         // holds what the catalog had before the upgrade.
-        var backupPath = dbPath + ".bak.v10-11";
+        var backupPath = dbPath + ".bak.v11-12";
         Assert.True(File.Exists(backupPath));
         Assert.False(File.Exists(dbPath + ".bak.v0-1"));
         Assert.Single(Directory.GetFiles(temp.Path, "catalog.db.bak.v*"));
@@ -666,7 +666,7 @@ public sealed class CatalogServiceTests
         Assert.NotNull(service.SetAsidePath);
         Assert.StartsWith(dbPath + ".set-aside-", service.SetAsidePath);
         Assert.Equal(99, ReadInt(service.SetAsidePath!, "PRAGMA user_version;"));
-        Assert.Equal(10, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(12, ReadInt(dbPath, "PRAGMA user_version;"));
         Assert.False(File.Exists(dbPath + ".bak.v99-100"));
     }
 
@@ -704,7 +704,7 @@ public sealed class CatalogServiceTests
         Assert.True(service.IsAvailable);
         Assert.Equal(service.SetAsidePath, announced);
         Assert.Equal(8192, new FileInfo(service.SetAsidePath!).Length);
-        Assert.Equal(10, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(12, ReadInt(dbPath, "PRAGMA user_version;"));
         Assert.Equal("ok", ReadString(dbPath, "PRAGMA integrity_check;"));
     }
 
@@ -1006,8 +1006,37 @@ public sealed class CatalogServiceTests
 
         var migrated = new CatalogService(dbPath);
 
-        Assert.Equal(11, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(12, ReadInt(dbPath, "PRAGMA user_version;"));
         Assert.Equal(tower, Assert.Single(migrated.SearchText("タワー")).SourcePath);
+    }
+
+    // V140-383: the catalog search reads the capture day on the camera's clock, as the folder filter does.
+    [Fact]
+    public void Search_FindsPhotosByTheDayTheyWereTaken_OnTheCamerasClock()
+    {
+        using var temp = TestDirectory.Create();
+        AssetSmartFilterServiceTests.WriteTakenJpeg(temp.Path, "late.jpg", "2019:06:14 23:00:00", "-04:00");
+        AssetSmartFilterServiceTests.WriteTakenJpeg(temp.Path, "noon.jpg", "2021:03:02 12:00:00", offset: null);
+        var plain = WriteImage(temp.Path, "plain.png", 8, 8);
+        File.SetLastWriteTimeUtc(plain, new DateTime(2019, 6, 14, 12, 0, 0, DateTimeKind.Utc));
+        var dbPath = Path.Combine(temp.Path, "catalog.db");
+        var catalog = new CatalogService(dbPath);
+        catalog.Rebuild([temp.Path]);
+
+        string[] Found(string query) => catalog.Search(query).Assets
+            .Select(asset => Path.GetFileName(asset.SourcePath))
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        Assert.Equal(new[] { "late.jpg" }, Found("taken:2019-06-14"));
+        Assert.Empty(Found("taken:2019-06-15"));
+        Assert.Equal(new[] { "late.jpg", "noon.jpg" }, Found("taken:2019..2021"));
+        Assert.Equal(new[] { "plain.png" }, Found("taken:none"));
+        Assert.Equal(new[] { "noon.jpg", "plain.png" }, Found("-taken:2019"));
+
+        // A photo catalogued before the offset was kept is read on this PC's clock.
+        ExecuteSql(dbPath, "UPDATE catalog_assets SET captured_offset_min = NULL;");
+        Assert.Equal(new[] { "noon.jpg" }, Found("taken:2021-03-02"));
     }
 
     private static void StoreText(CatalogService catalog, string path, string text)
@@ -1124,7 +1153,7 @@ public sealed class CatalogServiceTests
             """);
 
         var service = new CatalogService(dbPath) { PlaceNames = WritePlaceTable(temp.Path) };
-        Assert.Equal(10, ReadInt(dbPath, "PRAGMA user_version;"));
+        Assert.Equal(12, ReadInt(dbPath, "PRAGMA user_version;"));
         Assert.Empty(service.Search("paris").Assets);
         var result = service.Rebuild([photos]);
 

@@ -277,6 +277,8 @@ public static class CliReport
         sb.AppendLine("  Images.exe --catalog-search \"<terms>\"");
         sb.AppendLine("    Print indexed assets matching every filename, metadata, or tag term.");
         sb.AppendLine("    A term starting with - leaves out what matches it: \"sky -clouds\".");
+        sb.AppendLine("    taken:2019, taken:2019-06, taken:2019-06-14 or taken:2019..2021 find photos by the");
+        sb.AppendLine("    day they were taken, and taken:none finds photos with no capture date.");
         sb.AppendLine();
         sb.AppendLine("  Images.exe --catalog-near <lat> <lon> <radiusKm>");
         sb.AppendLine("    Print indexed assets within the requested great-circle radius.");
